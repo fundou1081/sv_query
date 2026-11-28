@@ -151,6 +151,7 @@
 | [validation/CODE_SMELL_AUDIT_2026-11-23.md](validation/CODE_SMELL_AUDIT_2026-11-23.md) | **P197**: verify/cache/semantic heuristics audit; P194.5d blocked |
 | [validation/P19810_PART_SELECT_2026-11-25.md](validation/P19810_PART_SELECT_2026-11-25.md) | **P198.10** part-select investigation; fix split into 10a/10b/10c |
 | [validation/P199_ARCH_REVIEW_2026-11-28.md](validation/P199_ARCH_REVIEW_2026-11-28.md) | **0.3.9 architecture review**: requirement→gap and P1/P2 table |
+| [validation/reviews/2026-11-29_d84f92d7.md](validation/reviews/2026-11-29_d84f92d7.md) | P199.4 re-audit: PASS; session arguments/checks |
 | [validation/reviews/2026-11-28_8cc6d9c4.md](validation/reviews/2026-11-28_8cc6d9c4.md) | P199.3 review: PASS WITH CAVEATS; semantic CONST |
 | [validation/reviews/2026-11-28_558cd32f.md](validation/reviews/2026-11-28_558cd32f.md) | P199.2 re-audit: PASS; assignment authority |
 | [validation/reviews/2026-11-28_93078f13.md](validation/reviews/2026-11-28_93078f13.md) | P199.1 review: PASS; data-edge authority |

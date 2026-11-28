@@ -107,6 +107,7 @@
 | C-87 | all default fanin surfaces exclude CLOCK/RESET; `drivers --depth 1`, `verify claim type=driver`, recursive fanin and snapshot evidence all use `DATA_EDGE_KINDS` (W039-01/04) | code/test | `test_p199_1_edge_authority.py` (4 tests) + real CLI cross-surface | `verified` |
 | C-88 | `trace evidence is_verified=true` requires an authoritative LHS assignment (or class/constraint declaration), not condition/token text; connection aliases bind via assignment_signal (W039-02) | code/test | `test_p199_2_evidence_authority.py` (6 tests) + real picorv32 | `verified` |
 | C-89 | verification classifies literals by semantic `NodeKind.CONST`, not ID regex (W039-03) | code/test | `test_p199_3_literal_kind.py` + picorv32 full (36->0) | `verified` |
+| C-90 | session accepts documented `arguments` mapping and verify_consistency supports connection/reciprocity/bit with CLI parity; unresolved signal/empty checks are not verified (P199.4) | code/test | `test_p199_4_session_contract.py` (9 tests) | `verified` |
 
 ---
 

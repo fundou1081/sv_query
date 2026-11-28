@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P199.4 session contract** `<进行中>`
+- **当前 item**: **P199.5 ports module/instance identity** `<待做>`
 - **发布**: 0.3.9 已上 PyPI/GitHub；0.3.10 为 P1 修复 fast-follow，未发布。
 - **架构复审**: [P199_ARCH_REVIEW_2026-11-28.md](docs/validation/P199_ARCH_REVIEW_2026-11-28.md)
 - **worker 原始报告**: [2026-11-28_fe379c03.md](docs/validation/reviews/2026-11-28_fe379c03.md)
@@ -24,7 +24,7 @@
 1. P199.1 edge authority（P1）
 2. P199.2 evidence authority ✅（P1）
 3. P199.3 semantic literal classification ✅（P1）
-4. P199.4 session contract
+4. P199.4 session contract ✅
 5. P199.5/6 identity + snapshot metadata
 6. P199.7 tri-state
 7. P199.0 release gate + independent review
