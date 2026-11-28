@@ -6,8 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from sv_query.cli.core.semantic.verify import _check_reciprocity, _is_literal_node
 from sv_query.trace.core.graph.models import EdgeKind, NodeKind, SignalGraph, TraceEdge, TraceNode
+from sv_query.trace.core.query.consistency import _check_reciprocity, _is_literal_node
 
 ROOT = Path(__file__).resolve().parents[3]
 

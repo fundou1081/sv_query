@@ -72,7 +72,7 @@ SESSION_CONTRACT = {
     "request": {
         "op": "graph_nodes|graph_edges|drivers|loads|paths|dataflow|version",
         "request_id": "optional string, echoed on success/failure",
-        "arguments": "op-specific fields; see sv_query capabilities --json",
+        "arguments": "optional mapping of op-specific fields; merged into the request (top-level fields also accepted)",
     },
     "success": {"ok": True, "op": "string", "result": "object"},
     "failure": {
@@ -80,6 +80,11 @@ SESSION_CONTRACT = {
         "op": "string when known; omitted when the request cannot be parsed",
         "error_code": "E_INVALID_REQUEST|E_UNSUPPORTED_OP|E_HANDLER_FAILED|E_SIGNAL_NOT_FOUND",
         "error": {"type": "string", "message": "string"},
+    },
+    "verify_consistency": {
+        "checks": ["connection", "reciprocity", "bit"],
+        "default": ["connection"],
+        "note": "unsupported names are returned as unknown checks",
     },
     "notes": [
         "one graph per process; refresh checks source identity per request",
@@ -135,7 +140,10 @@ class Session:
         handler = self._handlers.get(op)
         if handler is None:
             return _failure(op, request_id, E_UNSUPPORTED_OP, f"unsupported op: {op}")
-        return _run_handler(op, request_id, handler, request)
+        normalized, failure = _merge_arguments(request)
+        if failure is not None:
+            return failure
+        return _run_handler(op, request_id, handler, normalized)
 
 
 def _parse_request(
@@ -185,6 +193,29 @@ def _parse_request(
         )
 
     return None, op, request_id
+
+
+def _merge_arguments(
+    request: Mapping[str, object],
+) -> tuple[Mapping[str, object], dict[str, object] | None]:
+    """Accept both documented ``arguments`` and legacy top-level fields."""
+    args = request.get("arguments", _MISSING)
+    if args is _MISSING:
+        return request, None
+    if not isinstance(args, Mapping):
+        op = request.get("op")
+        return request, _failure(
+            op if isinstance(op, str) else None,
+            request.get("request_id", _MISSING),
+            E_INVALID_REQUEST, "arguments must be a mapping")
+    merged = dict(request)
+    merged.pop("arguments", None)
+    merged.update(args)
+    # Envelope fields are authoritative; arguments cannot override them.
+    merged["op"] = request.get("op")
+    if "request_id" in request:
+        merged["request_id"] = request.get("request_id")
+    return merged, None
 
 
 def _run_handler(

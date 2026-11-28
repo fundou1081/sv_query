@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from ..graph.models import NodeKind
 from . import verification as shared_verify
+from .consistency import _check_bit_mapping, _check_reciprocity
 
 
 def _resolve(graph, signal: str) -> tuple[str, str | None]:
@@ -42,28 +43,47 @@ def _connection_check(tracer, graph) -> dict:
     return shared_verify.connection_check(tracer, graph)
 
 
-def verify_consistency(tracer, checks=("connection",), signal=None,
-                       max_nodes=200, full=False) -> dict:
-    """Conservative consistency report; only connection is implemented here."""
-    graph = tracer.get_graph()
-    wanted = [str(c) for c in checks]
-    results = []
-    for name in wanted:
-        if name == "connection":
-            results.append(_connection_check(tracer, graph))
-        else:
-            results.append({"check": name, "status": "unknown", "checked": 0,
-                            "skipped": 0, "violations": [],
-                            "error": "check not implemented in local session"})
+def _consistency_check(tracer, graph, name, signals, max_nodes, full):
+    if name == "connection":
+        return _connection_check(tracer, graph)
+    if name == "reciprocity":
+        return _check_reciprocity(tracer, graph, signals, int(max_nodes), bool(full))
+    if name == "bit":
+        return _check_bit_mapping(graph, signals)
+    return {"check": name, "status": "unknown", "checked": 0,
+            "skipped": 0, "violations": [], "error": "unknown check"}
+
+
+def _consistency_summary(results):
     total = sum(len(c.get("violations", [])) for c in results)
     unknown = [c["check"] for c in results if c.get("status") not in ("pass", "fail")]
-    coverage = not unknown and not any(c.get("truncated") for c in results)
+    partial = [c["check"] for c in results if c.get("truncated") is True]
+    coverage = not unknown and not partial
     return {"verified": total == 0 and coverage,
             "coverage_complete": coverage,
-            "partial_checks": [],
+            "partial_checks": partial,
             "total_violations": total,
             "unknown_checks": unknown,
             "checks": results}
+
+
+def verify_consistency(tracer, checks=("connection",), signal=None,
+                       max_nodes=200, full=False) -> dict:
+    """Consistency checks shared with CLI: reciprocity/bit/connection."""
+    graph = tracer.get_graph()
+    if isinstance(checks, str):
+        wanted = [c.strip() for c in checks.split(",") if c.strip()]
+    else:
+        wanted = [str(c) for c in checks]
+    signals = None
+    if signal:
+        resolved, _ = _resolve(graph, str(signal))
+        signals = [resolved] if resolved else [str(signal)]
+        if not resolved:
+            wanted = []
+    results = [_consistency_check(tracer, graph, name, signals, max_nodes, full)
+               for name in wanted]
+    return _consistency_summary(results)
 
 
 def _instance_rows(tracer) -> list[dict]:
