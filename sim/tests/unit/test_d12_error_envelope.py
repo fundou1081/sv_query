@@ -368,6 +368,8 @@ def _normalise_intentional_paths_metadata(stdout: str) -> dict:
     if isinstance(payload, dict):
         payload.pop("source_text_truncated", None)
         payload.pop("enclosing_chain_truncated", None)
+        payload.pop("verification_basis", None)
+        payload.pop("is_verified", None)  # P199.2 desc update
     data.get("json_contract", {}).pop("stats_result", None)
     return data
 

@@ -987,7 +987,8 @@ JSON_CONTRACT = {
         "enclosing_chain": {"type": "array<string>", "desc": "enclosing chain"},
         "enclosing_chain_truncated": {"type": "boolean", "desc": "P194.5.11 chain cap applied"},
         "source_text_truncated": {"type": "boolean", "desc": "P194.5.11 source cap applied"},
-        "is_verified": {"type": "boolean", "desc": "evidence verified flag"},
+        "verification_basis": {"type": "string", "desc": "assignment|condition|none (P199.2)"},
+        "is_verified": {"type": "boolean", "desc": "assignment-authority verified flag"},
         "credibility_score": {"type": "number", "desc": "0..1 heuristic score"},
     },
     "evidence_signal": {

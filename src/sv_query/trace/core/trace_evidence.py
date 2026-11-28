@@ -27,6 +27,7 @@ from .source_assignment import (
 from .source_assignment import (
     find_assignment_near,
     find_functional_assignment,
+    line_has_assignment,
     line_is_lhs,
     signal_token_present,
     source_expr_present,
@@ -106,6 +107,17 @@ class Evidence:
         return False
 
     @property
+    def verification_basis(self) -> str:
+        """What the primary source line proves: assignment vs condition/none."""
+        if self.enclosing_class or self.enclosing_constraint:
+            return "declaration"
+        if not self.source_text:
+            return "none"
+        if line_has_assignment(self.source_text):
+            return "assignment"
+        return "condition"
+
+    @property
     def is_verified(self) -> bool:
         """evidence 是否交叉验证通过
 
@@ -122,7 +134,9 @@ class Evidence:
                 self.enclosing_constraint,
             ]
         )
-        return snippet_present and (self.matches_source_expr or self.matches_signal_name)
+        return (self.verification_basis in ("assignment", "declaration")
+                and snippet_present
+                and (self.matches_source_expr or self.matches_signal_name))
 
     @property
     def credibility_score(self) -> float:
@@ -147,6 +161,10 @@ class Evidence:
         )
         if any_snippet:
             score += 0.2
+        if self.verification_basis == "declaration":
+            return max(0.6, score) if self.matches_signal_name else min(0.4, score)
+        if self.verification_basis != "assignment":
+            return min(0.4, score)
         if self.matches_source_expr:
             score += 0.4
         if self.matches_signal_name:
