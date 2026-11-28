@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P199.3 semantic literal classification** `<进行中>`
+- **当前 item**: **P199.4 session contract** `<待做>`
 - **发布**: 0.3.9 已上 PyPI/GitHub；0.3.10 为 P1 修复 fast-follow，未发布。
 - **架构复审**: [P199_ARCH_REVIEW_2026-11-28.md](docs/validation/P199_ARCH_REVIEW_2026-11-28.md)
 - **worker 原始报告**: [2026-11-28_fe379c03.md](docs/validation/reviews/2026-11-28_fe379c03.md)
@@ -23,7 +23,7 @@
 ```text
 1. P199.1 edge authority（P1）
 2. P199.2 evidence authority ✅（P1）
-3. P199.3 semantic literal classification（P1）
+3. P199.3 semantic literal classification ✅（P1）
 4. P199.4 session contract
 5. P199.5/6 identity + snapshot metadata
 6. P199.7 tri-state
@@ -45,15 +45,15 @@ opensource: 112 passed / 11 skipped / 0 failed
 
 ---
 
-## 🚨 0.3.9 已知 P1（0.3.10 必修）
+## 🚨 0.3.9 历史 P1（已由 P199.1–P199.3 修复）
 
 ```text
-W039-01  drivers --depth 1 / verify_driver 接受 CLOCK 边
-W039-02  trace evidence is_verified 可以落在 condition line
-W039-03  verification 用 ID regex 判 literal -> picorv32 36 个假 violation
+W039-01  CLOCK 边 -> 已修（P199.1）
+W039-02  is_verified condition line -> 已修（P199.2）
+W039-03  ID regex literal -> 已修（P199.3）
 ```
 
-Claims 状态：C-87 / C-88 / C-89 `known-broken`；Known Limitations §3.30。
+Claims：C-87 / C-88 / C-89 `verified`。0.3.10 尚余 P2 项 P199.4–P199.11。
 
 ### 0.3.9 已知 P2
 

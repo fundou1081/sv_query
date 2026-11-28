@@ -749,8 +749,9 @@ width/text heuristics. This limitation is closed.
 - W039-02 (condition text as `is_verified`) is **fixed** by P199.2:
   `verification_basis` is assignment|condition|declaration and verification
   requires an authoritative LHS assignment (or class declaration).
-- `verify consistency` still classifies `32'dx`/`1'bx` literals by ID regex and
-  emits false reciprocity violations on picorv32 (W039-03 / P199.3).
+- W039-03 (`32'dx`/`1'bx` false reciprocity) is **fixed** by P199.3:
+  literals are classified by semantic `NodeKind.CONST`; picorv32 full
+  reciprocity is 36 violations -> 0 with the checked set unchanged.
 
 Accepted P2: `always @*` one-line LHS (P199.9), one-line if/else source-line
 selection (P199.10), snapshot connection alias authority (P199.11).

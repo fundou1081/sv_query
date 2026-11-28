@@ -21,8 +21,9 @@ class _FakeTracer:
                 if _ == nid and self.graph.get_node(s) is not None]
 
     def trace_fanout(self, nid, **kwargs):
-        return [self.graph.get_node(d) for _, d in self.graph.edges()
-                if _ == nid and self.graph.get_node(d) is not None]
+        # Deliberately asymmetric: the CONST must be excluded semantically,
+        # otherwise this becomes a fanin_not_reciprocal violation.
+        return []
 
 
 def _graph_with_x_literal():
