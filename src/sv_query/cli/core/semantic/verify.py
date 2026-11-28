@@ -95,10 +95,10 @@ def _claim_result(claim: dict, status: str, *, reason="", evidence=None,
 # ----------------------------------------------------------------------------
 # verify consistency
 # ----------------------------------------------------------------------------
-def _is_literal_id(nid: str) -> bool:
-    import re
-    return bool(re.match(r"^-?\d+'[sS]?[bodhBODH][0-9a-fA-F_]+$", nid or "")
-                or re.match(r"^-?\d+$", nid or ""))
+def _is_literal_node(graph, nid: str) -> bool:
+    """Semantic literal classification: graph NodeKind.CONST only."""
+    node = graph.get_node(nid) if graph is not None else None
+    return getattr(getattr(node, "kind", None), "name", "") == "CONST"
 
 
 def _is_bit_like(node) -> bool:
@@ -184,7 +184,7 @@ def _check_reciprocity(tracer, graph, signals: list[str] | None,
             if d == n:
                 continue
             d_node = graph.get_node(d)
-            if _is_literal_id(d):
+            if _is_literal_node(graph, d):
                 excluded["constant"] += 1
                 continue
             # 父总线/位切片是聚合关系，不是 fanin/fanout 的互逆边
@@ -203,7 +203,7 @@ def _check_reciprocity(tracer, graph, signals: list[str] | None,
             if load == n:
                 continue
             load_node = graph.get_node(load)
-            if _is_literal_id(load):
+            if _is_literal_node(graph, load):
                 excluded["constant"] += 1
                 continue
             if (_is_bit_like(load_node) or getattr(node, "parent", None) == load
