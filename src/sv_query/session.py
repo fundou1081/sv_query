@@ -82,7 +82,7 @@ SESSION_CONTRACT = {
         "error": {"type": "string", "message": "string"},
     },
     "verify_consistency": {
-        "checks": ["connection", "reciprocity", "bit"],
+        "checks": ["reciprocity", "bit", "connection"],
         "default": ["connection"],
         "note": "unsupported names are returned as unknown checks",
     },
@@ -199,22 +199,29 @@ def _merge_arguments(
     request: Mapping[str, object],
 ) -> tuple[Mapping[str, object], dict[str, object] | None]:
     """Accept both documented ``arguments`` and legacy top-level fields."""
-    args = request.get("arguments", _MISSING)
+    try:
+        args = request.get("arguments", _MISSING)
+        raw_op = request.get("op")
+        raw_request_id = request.get("request_id", _MISSING)
+    except Exception as exc:
+        logger.debug("arguments mapping access failed: %s", exc)
+        return request, _failure(
+            None, _MISSING, E_INVALID_REQUEST,
+            f"arguments access failed: {type(exc).__name__}: {exc}")
     if args is _MISSING:
         return request, None
     if not isinstance(args, Mapping):
-        op = request.get("op")
         return request, _failure(
-            op if isinstance(op, str) else None,
-            request.get("request_id", _MISSING),
+            raw_op if isinstance(raw_op, str) else None,
+            raw_request_id,
             E_INVALID_REQUEST, "arguments must be a mapping")
     merged = dict(request)
     merged.pop("arguments", None)
     merged.update(args)
     # Envelope fields are authoritative; arguments cannot override them.
-    merged["op"] = request.get("op")
-    if "request_id" in request:
-        merged["request_id"] = request.get("request_id")
+    merged["op"] = raw_op
+    if raw_request_id is not _MISSING:
+        merged["request_id"] = raw_request_id
     return merged, None
 
 

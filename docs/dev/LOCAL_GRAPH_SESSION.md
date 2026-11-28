@@ -54,6 +54,8 @@ One JSON request per line, one JSON response per line:
 ```json
 {"op":"graph_nodes","match":"valid"}
 {"op":"graph_edges","kind":"DRIVER"}
+{"op":"drivers","arguments":{"signal":"top.sig","depth":1}}
+{"op":"verify_consistency","arguments":{"checks":["reciprocity","bit","connection"],"full":true}}
 ```
 
 The process builds/hydrates one graph and serves all requests; errors are

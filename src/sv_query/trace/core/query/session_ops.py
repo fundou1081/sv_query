@@ -43,6 +43,10 @@ def _connection_check(tracer, graph) -> dict:
     return shared_verify.connection_check(tracer, graph)
 
 
+def _check_name(name: str) -> str:
+    return "bit_mapping" if name == "bit" else name
+
+
 def _consistency_check(tracer, graph, name, signals, max_nodes, full):
     if name == "connection":
         return _connection_check(tracer, graph)
@@ -58,8 +62,8 @@ def _consistency_summary(results):
     total = sum(len(c.get("violations", [])) for c in results)
     unknown = [c["check"] for c in results if c.get("status") not in ("pass", "fail")]
     partial = [c["check"] for c in results if c.get("truncated") is True]
-    coverage = not unknown and not partial
-    return {"verified": total == 0 and coverage,
+    coverage = bool(results) and not unknown and not partial
+    return {"verified": bool(results) and total == 0 and coverage,
             "coverage_complete": coverage,
             "partial_checks": partial,
             "total_violations": total,
@@ -75,14 +79,23 @@ def verify_consistency(tracer, checks=("connection",), signal=None,
         wanted = [c.strip() for c in checks.split(",") if c.strip()]
     else:
         wanted = [str(c) for c in checks]
+    canonical = ("reciprocity", "bit", "connection")
+    wanted = ([c for c in canonical if c in wanted]
+              + [c for c in wanted if c not in canonical])
     signals = None
+    unresolved = False
     if signal:
         resolved, _ = _resolve(graph, str(signal))
         signals = [resolved] if resolved else [str(signal)]
-        if not resolved:
-            wanted = []
-    results = [_consistency_check(tracer, graph, name, signals, max_nodes, full)
-               for name in wanted]
+        unresolved = not resolved
+    if unresolved:
+        results = [{"check": _check_name(name), "status": "unknown", "checked": 0,
+                    "skipped": 0, "violations": [],
+                    "error": f"signal not resolved: {signal}"}
+                   for name in wanted]
+    else:
+        results = [_consistency_check(tracer, graph, name, signals, max_nodes, full)
+                   for name in wanted]
     return _consistency_summary(results)
 
 

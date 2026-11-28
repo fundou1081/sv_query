@@ -236,6 +236,8 @@ def _check_bit_mapping(graph, signals: list[str] | None) -> dict:
             continue
         checked += 1
         parent = _bit_parent(n, node, graph, violations)
+        if parent is None:
+            continue
         has_bits = (node.parent_bit_start is not None
                     or node.parent_bit_end is not None
                     or node.bit_range is not None)
@@ -243,8 +245,6 @@ def _check_bit_mapping(graph, signals: list[str] | None) -> dict:
             index_like += 1
             continue
         range_checked += 1
-        if parent is None:
-            continue
         _bit_width_mismatch(n, node, violations)
         _bit_parent_bounds(n, node, parent, violations)
         _bit_range_mismatch(n, node, violations)

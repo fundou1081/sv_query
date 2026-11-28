@@ -63,7 +63,7 @@ def test_session_verify_consistency_supports_all_checks(tmp_path):
     assert statuses["bit_mapping"] == "pass"
     assert statuses["connection"] in ("pass", "unknown")
     assert SESSION_CONTRACT["verify_consistency"]["checks"] == [
-        "connection", "reciprocity", "bit"]
+        "reciprocity", "bit", "connection"]
 
 
 def test_session_verify_checks_match_cli(tmp_path):
@@ -81,3 +81,60 @@ def test_session_verify_checks_match_cli(tmp_path):
     assert [(c["check"], c["status"], c.get("checked"))
             for c in session["checks"]] == [
         (c["check"], c["status"], c.get("checked")) for c in cli["checks"]]
+
+
+def test_unresolved_signal_is_explicit_unknown(tmp_path):
+    sv = _sv(tmp_path)
+    with GraphSession(file=str(sv), use_cache=False) as gs:
+        report = gs.verify_consistency(checks=["bit"], signal="no_such_signal")
+    assert report["verified"] is False
+    assert report["coverage_complete"] is False
+    assert report["unknown_checks"] == ["bit_mapping"]
+    assert report["checks"][0]["status"] == "unknown"
+    assert "not resolved" in report["checks"][0]["error"]
+
+
+def test_empty_check_set_is_not_verified(tmp_path):
+    sv = _sv(tmp_path)
+    with GraphSession(file=str(sv), use_cache=False) as gs:
+        report = gs.verify_consistency(checks=[])
+    assert report["checks"] == []
+    assert report["verified"] is False
+    assert report["coverage_complete"] is False
+
+
+def test_hostile_arguments_mapping_is_structured():
+    from sv_query.session import Session
+
+    class Hostile(dict):
+        def get(self, key, default=None):
+            if key == "arguments":
+                raise RuntimeError("boom")
+            return super().get(key, default)
+
+    session = Session(handlers={"drivers": lambda request: {"signal": "x"}})
+    response = session.execute(Hostile({"op": "drivers"}))
+    assert response["ok"] is False
+    assert response["error_code"] == "E_INVALID_REQUEST"
+
+
+def test_check_order_is_canonical(tmp_path):
+    sv = _sv(tmp_path)
+    with GraphSession(file=str(sv), use_cache=False) as gs:
+        report = gs.verify_consistency(
+            checks=["connection", "bit", "reciprocity"], full=True)
+    assert [c["check"] for c in report["checks"]] == [
+        "reciprocity", "bit_mapping", "connection"]
+
+
+def test_missing_parent_bit_node_not_counted_as_checked_bit():
+    from sv_query.trace.core.graph.models import NodeKind, SignalGraph, TraceNode
+    from sv_query.trace.core.query.consistency import _check_bit_mapping
+
+    graph = SignalGraph()
+    graph.add_trace_node(TraceNode(
+        id="top.bus[3]", name="bus[3]", module="top", kind=NodeKind.WIRE,
+        parent="top.bus_missing", bit_range="[3]", width=(0, 0)))
+    result = _check_bit_mapping(graph, None)
+    assert result["bit_select_checked"] == 0
+    assert result["violations"][0]["kind"] == "parent_missing"
