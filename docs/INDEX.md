@@ -151,6 +151,7 @@
 | [validation/CODE_SMELL_AUDIT_2026-11-23.md](validation/CODE_SMELL_AUDIT_2026-11-23.md) | **P197**: verify/cache/semantic heuristics audit; P194.5d blocked |
 | [validation/P19810_PART_SELECT_2026-11-25.md](validation/P19810_PART_SELECT_2026-11-25.md) | **P198.10** part-select investigation; fix split into 10a/10b/10c |
 | [validation/P199_ARCH_REVIEW_2026-11-28.md](validation/P199_ARCH_REVIEW_2026-11-28.md) | **0.3.9 architecture review**: requirement→gap and P1/P2 table |
+| [validation/reviews/2026-11-28_558cd32f.md](validation/reviews/2026-11-28_558cd32f.md) | P199.2 re-audit: PASS; assignment authority |
 | [validation/reviews/2026-11-28_93078f13.md](validation/reviews/2026-11-28_93078f13.md) | P199.1 review: PASS; data-edge authority |
 | [validation/reviews/2026-11-28_fe379c03.md](validation/reviews/2026-11-28_fe379c03.md) | **0.3.9** independent architecture audit: 3 P1, 7 P2 |
 | [validation/P1945M_SERV_BIT_TRIAGE_2026-11-28.md](validation/P1945M_SERV_BIT_TRIAGE_2026-11-28.md) | **P194.5m**: SERV bit_mapping false-positive triage |

@@ -745,10 +745,12 @@ width/text heuristics. This limitation is closed.
 ### 3.30 0.3.9 architecture review — known P1s (W039-01/02/03)
 
 - W039-01/04 (CLOCK on `drivers --depth 1` / snapshot evidence) are **fixed**
-  by P199.1; all default fanin surfaces use `DATA_EDGE_KINDS`.
-- `trace evidence is_verified` can still be true on a condition line, not the
-  LHS assignment (W039-02 / P199.2).
-- `verify consistency` classifies `32'dx`/`1'bx` literals by ID regex and emits
-  false reciprocity violations on picorv32 (W039-03 / P199.3).
+  by P199.1.
+- W039-02 (condition text as `is_verified`) is **fixed** by P199.2:
+  `verification_basis` is assignment|condition|declaration and verification
+  requires an authoritative LHS assignment (or class declaration).
+- `verify consistency` still classifies `32'dx`/`1'bx` literals by ID regex and
+  emits false reciprocity violations on picorv32 (W039-03 / P199.3).
 
-Do not treat `is_verified` as assignment authority until P199.2 lands.
+Accepted P2: `always @*` one-line LHS (P199.9), one-line if/else source-line
+selection (P199.10), snapshot connection alias authority (P199.11).
