@@ -372,6 +372,15 @@ def _normalise_intentional_paths_metadata(stdout: str) -> dict:
         if isinstance(payload.get("is_verified"), dict):
             payload["is_verified"] = {
                 **payload["is_verified"], "desc": "<P199.2 desc normalized>"}
+    ports = data.get("json_contract", {}).get("ports_result")
+    if isinstance(ports, dict):
+        ports.pop("resolved_scopes", None)
+        ports.pop("ambiguous", None)
+        if isinstance(ports.get("module"), dict):
+            ports["module"] = {**ports["module"], "desc": "<normalized>"}
+    port_item = data.get("json_contract", {}).get("port_item")
+    if isinstance(port_item, dict):
+        port_item.pop("instance", None)
     data.get("json_contract", {}).pop("stats_result", None)
     return data
 

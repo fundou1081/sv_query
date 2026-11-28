@@ -1164,6 +1164,7 @@ JSON_CONTRACT = {
     "port_item": {
         "port": {"type": "string", "desc": "port name"},
         "id": {"type": "string", "desc": "graph node id"},
+        "instance": {"type": "string", "desc": "elaborated instance scope"},
         "direction": {"type": "string", "desc": "input/output/inout"},
         "width": {"type": "array", "desc": "[msb, lsb]"},
         "in_edges": {"type": "integer", "desc": "incoming edge count"},
@@ -1171,9 +1172,11 @@ JSON_CONTRACT = {
     },
     "ports_result": {
         "ok": {"type": "boolean", "desc": "query succeeded"},
-        "module": {"type": "string", "desc": "instance path"},
+        "module": {"type": "string", "desc": "module name or instance path"},
         "count": {"type": "integer", "desc": "port count"},
         "by_direction": {"type": "object", "desc": "direction -> count"},
+        "resolved_scopes": {"type": "array<string>", "desc": "elaborated instance scopes"},
+        "ambiguous": {"type": "boolean", "desc": "true when a module name matched multiple instances"},
         "ports": {"type": "array<port_item>", "desc": "port list"},
     },
     "param_item": {

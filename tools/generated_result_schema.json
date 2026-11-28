@@ -368,18 +368,22 @@
     },
     "ports": {
       "optional": [
+        "ambiguous",
         "by_direction",
         "count",
         "module",
         "ok",
-        "ports"
+        "ports",
+        "resolved_scopes"
       ],
       "properties": {
+        "ambiguous": {},
         "by_direction": {},
         "count": {},
         "module": {},
         "ok": {},
-        "ports": {}
+        "ports": {},
+        "resolved_scopes": {}
       },
       "required": []
     },
