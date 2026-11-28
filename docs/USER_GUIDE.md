@@ -63,7 +63,9 @@ sv_query verify claim \
 sv_query scope top --filelist rtl.f --json
 sv_query instances --filelist rtl.f --json
 sv_query hierarchy --filelist rtl.f --json
-sv_query ports top --filelist rtl.f --json
+sv_query ports top
+sv_query ports serv_csr               # module name -> all elaborated scopes
+sv_query ports serv_rf_top.cpu.gen_csr.csr  # exact instance -> single scope --filelist rtl.f --json
 sv_query params top --filelist rtl.f --json
 sv_query connections top.u0 --filelist rtl.f --json
 ```

@@ -108,6 +108,7 @@
 | C-88 | `trace evidence is_verified=true` requires an authoritative LHS assignment (or class/constraint declaration), not condition/token text; connection aliases bind via assignment_signal (W039-02) | code/test | `test_p199_2_evidence_authority.py` (6 tests) + real picorv32 | `verified` |
 | C-89 | verification classifies literals by semantic `NodeKind.CONST`, not ID regex (W039-03) | code/test | `test_p199_3_literal_kind.py` + picorv32 full (36->0) | `verified` |
 | C-90 | session accepts documented `arguments` mapping and verify_consistency supports connection/reciprocity/bit with CLI parity; unresolved signal/empty checks are not verified (P199.4) | code/test | `test_p199_4_session_contract.py` (9 tests) | `verified` |
+| C-91 | `ports <module>` resolves every elaborated instance of that module, reports all scopes + `ambiguous`; exact instance paths remain single-scope (P199.5) | code/test | `test_p199_5_ports_scope.py`; SERV 84=3x28, exact 28 | `verified` |
 
 ---
 

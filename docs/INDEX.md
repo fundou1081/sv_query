@@ -10,9 +10,9 @@
 
 | 项 | 值 | 说明 |
 |---|---|---|
-| 源码规模 | 160 文件 / 54,175 行 | `find src -name "*.py"`（2026-11-16 实测） |
-| 测试规模 | 505 测试文件 / 74,522 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
-| 全量 (canonical) | **3431 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 123 `deferred` (opensource suite); 35 subtests) | **2026-11-28 P194.5.19 全量复核（3431）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 源码规模 | 160 文件 / 54,179 行 | `find src -name "*.py"`（2026-11-16 实测） |
+| 测试规模 | 505 测试文件 / 74,546 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
+| 全量 (canonical) | **3432 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 123 `deferred` (opensource suite); 35 subtests) | **2026-11-28 P194.5.19 全量复核（3432）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -151,6 +151,7 @@
 | [validation/CODE_SMELL_AUDIT_2026-11-23.md](validation/CODE_SMELL_AUDIT_2026-11-23.md) | **P197**: verify/cache/semantic heuristics audit; P194.5d blocked |
 | [validation/P19810_PART_SELECT_2026-11-25.md](validation/P19810_PART_SELECT_2026-11-25.md) | **P198.10** part-select investigation; fix split into 10a/10b/10c |
 | [validation/P199_ARCH_REVIEW_2026-11-28.md](validation/P199_ARCH_REVIEW_2026-11-28.md) | **0.3.9 architecture review**: requirement→gap and P1/P2 table |
+| [validation/reviews/2026-11-29_ceb95079.md](validation/reviews/2026-11-29_ceb95079.md) | P199.5 review: PASS WITH CAVEATS; ports scope resolution |
 | [validation/reviews/2026-11-29_d84f92d7.md](validation/reviews/2026-11-29_d84f92d7.md) | P199.4 re-audit: PASS; session arguments/checks |
 | [validation/reviews/2026-11-28_8cc6d9c4.md](validation/reviews/2026-11-28_8cc6d9c4.md) | P199.3 review: PASS WITH CAVEATS; semantic CONST |
 | [validation/reviews/2026-11-28_558cd32f.md](validation/reviews/2026-11-28_558cd32f.md) | P199.2 re-audit: PASS; assignment authority |

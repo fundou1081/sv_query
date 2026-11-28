@@ -36,6 +36,7 @@ def test_module_name_resolves_one_instance(tmp_path):
     assert data["resolved_scopes"] == ["top.u_child"]
     assert data["ambiguous"] is False
     assert {p["instance"] for p in data["ports"]} == {"top.u_child"}
+    assert len({(p["port"], p["instance"]) for p in data["ports"]}) == data["count"]
 
 
 def test_elaborated_path_is_exact(tmp_path):
@@ -61,3 +62,14 @@ def test_ambiguous_module_name_is_explicit(tmp_path):
     assert data["count"] == 4
     assert data["resolved_scopes"] == ["top.u0", "top.u1"]
     assert {p["instance"] for p in data["ports"]} == {"top.u0", "top.u1"}
+
+
+def test_unknown_module_fails_structured(tmp_path):
+    proc = subprocess.run(
+        [sys.executable, "run_cli.py", "ports", "definitely_no_such_module",
+         "-f", str(_unique(tmp_path)), "--json"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert proc.returncode == 1
+    data = json.loads(proc.stdout)
+    assert data["ok"] is False
+    assert "module has no ports" in data["error"]

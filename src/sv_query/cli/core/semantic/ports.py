@@ -45,7 +45,8 @@ def _resolve_port_scopes(tracer, module: str) -> list[str]:
     graph = tracer.get_graph()
     try:
         instances = list(tracer.get_instances())
-    except Exception:
+    except Exception as e:
+        logging.getLogger(__name__).debug("ports instance lookup failed: %s", e)
         instances = []
     for inst in instances:
         if inst.full_path == module:

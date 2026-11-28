@@ -263,6 +263,9 @@ def test_ports_contract():
     _, c = _contract()
     data = json.loads(_run(["ports", "top.u", "-f", STRUCT, "--json"]).stdout)
     assert set(data) == set(c["ports_result"])
+    assert c["ports_result"]["resolved_scopes"]["type"] == "array<string>"
+    assert c["ports_result"]["ambiguous"]["type"] == "boolean"
+    assert c["port_item"]["instance"]["type"] == "string"
     assert set(data["ports"][0]) == set(c["port_item"])
 
 
