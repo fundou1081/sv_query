@@ -369,7 +369,9 @@ def _normalise_intentional_paths_metadata(stdout: str) -> dict:
         payload.pop("source_text_truncated", None)
         payload.pop("enclosing_chain_truncated", None)
         payload.pop("verification_basis", None)
-        payload.pop("is_verified", None)  # P199.2 desc update
+        if isinstance(payload.get("is_verified"), dict):
+            payload["is_verified"] = {
+                **payload["is_verified"], "desc": "<P199.2 desc normalized>"}
     data.get("json_contract", {}).pop("stats_result", None)
     return data
 

@@ -52,6 +52,8 @@ def test_evidence_compact_keeps_only_source_projection(tmp_path):
                        "source_text_truncated", "verification_basis",
                        "is_verified", "credibility_score"}
     assert "enclosing_chain" not in ev
+    nested = data["result"]["signals"][0]["evidence"]
+    assert set(nested) == set(ev)
 
 
 def test_compact_preserves_depth_truncation_marker(tmp_path):

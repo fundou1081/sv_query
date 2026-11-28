@@ -32,9 +32,6 @@ from sv_query.trace.core.source_assignment import (
     is_reset_condition as _is_reset_condition,
 )
 from sv_query.trace.core.source_assignment import (
-    line_has_assignment as _line_has_assignment,
-)
-from sv_query.trace.core.source_assignment import (
     line_is_lhs as _line_is_lhs,
 )
 from sv_query.trace.core.source_assignment import signal_token_present
@@ -166,7 +163,7 @@ def _snapshot_edge_evidence(graph, signal: str, sources=None) -> dict | None:
         "enclosing_constraint": None,
         "enclosing_chain": [],
         "verification_basis": (
-            "assignment" if _line_has_assignment(source_text) else "condition"),
+            "assignment" if _line_is_lhs(source_text, signal) else "condition"),
         "is_verified": line_ok,
         "credibility_score": 1.0 if line_ok else 0.2,
     }
@@ -213,9 +210,9 @@ def _with_functional_line(ev_dict, signal: str, sources=None):
     ev_dict["source_location"] = {**ev_dict["source_location"],
                                   "line_start": line, "line_end": line}
     ev_dict["source_text"] = source
-    ok = _line_has_assignment(source) and signal_token_present(signal, source)
+    ok = _line_is_lhs(source, signal) and signal_token_present(signal, source)
     ev_dict["is_verified"] = ok
-    ev_dict["verification_basis"] = "assignment" if _line_has_assignment(source) else "condition"
+    ev_dict["verification_basis"] = "assignment" if _line_is_lhs(source, signal) else "condition"
     ev_dict["credibility_score"] = 1.0 if ok else 0.2
     return ev_dict
 
@@ -245,6 +242,8 @@ def _compact_evidence_result(data: dict) -> dict:
         evidence = entry.get("evidence")
         if isinstance(evidence, list):
             entry["evidence"] = [_compact_evidence(e) for e in evidence]
+        elif isinstance(evidence, dict):
+            entry["evidence"] = _compact_evidence(evidence)
     data.setdefault("result", {})["compact"] = True
     return data
 

@@ -27,7 +27,6 @@ from .source_assignment import (
 from .source_assignment import (
     find_assignment_near,
     find_functional_assignment,
-    line_has_assignment,
     line_is_lhs,
     signal_token_present,
     source_expr_present,
@@ -56,6 +55,7 @@ class Evidence:
         enclosing_chain: 完整 enclosing scope 链 (从内到外, 列表)
     """
     signal: str
+    assignment_signal: str | None = None  # authoritative LHS signal (may differ for aliases)
     source_location: SourceLocation | None = None
     source_text: str = ""
     source_expr: str = ""  # [V4] 驱动表达式 (cross-validation 用)
@@ -113,7 +113,7 @@ class Evidence:
             return "declaration"
         if not self.source_text:
             return "none"
-        if line_has_assignment(self.source_text):
+        if line_is_lhs(self.source_text, self.assignment_signal or self.signal):
             return "assignment"
         return "condition"
 
@@ -252,7 +252,7 @@ class TraceEvidenceResolver:
         if signal_id in seen:
             return Evidence(signal=signal_id)
         seen = {*seen, signal_id}
-        ev = Evidence(signal=signal_id)
+        ev = Evidence(signal=signal_id, assignment_signal=signal_id)
 
         # 0. [V4] class/constraint 节点特殊处理
         if self._is_class_or_constraint_node(signal_id):

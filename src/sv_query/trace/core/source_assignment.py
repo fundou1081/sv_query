@@ -81,17 +81,6 @@ def strip_block_comments(text: str) -> str:
     return re.sub(r"/\*.*?\*/", _blank, text, flags=re.S)
 
 
-def line_has_assignment(text: str) -> bool:
-    """True if the line contains a real assignment (not a comparison)."""
-    code = strip_block_comments(text or "").split("//")[0]
-    pattern = re.compile(
-        r"(?:^|[;:)]\s*)"
-        r"(?:always(?:_comb|_ff|_latch)?\s+(?:@\s*\([^)]*\)\s*)?)?"
-        r"(?:assign\s+)?"
-        r"[A-Za-z_$][\w$.]*(?:\s*\[[^\]]+\])?\s*(?:<=|=(?!=))")
-    return bool(pattern.search(code))
-
-
 def line_is_lhs(text: str, signal: str) -> bool:
     leaf = signal.rsplit(".", 1)[-1]
     code = strip_block_comments(text or "").split("//")[0].strip()
