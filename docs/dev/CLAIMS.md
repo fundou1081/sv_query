@@ -112,6 +112,7 @@
 | C-92 | snapshot `edge_count` is canonical unique pairs; `edge_record_count` preserves raw edge records; `snapshot save --json` errors are structured `E_INVALID_REQUEST` with clean stderr (P199.6) | code/test | `test_p199_6_snapshot_metadata.py`; picorv32 4540/5771 | `verified` |
 | C-93 | driver condition availability is tri-state: `condition_unconditional` is true/false/null and `condition_status` is unconditional/conditional/unknown; no path evidence is null, never guessed false (P199.7) | code/test | `test_p199_7_condition_tristate.py`; picorv32 cpuregs 145 null, trap true/false | `verified` |
 | C-94 | fanin/fanout defaults, `_is_control_edge`, and `include_conditional` are single-sourced from `DATA_EDGE_KINDS`/`CONTROL_EDGE_KINDS`/`CONDITIONAL_EDGE_KINDS`; real-project output byte-identical to parent (P199.8) | code/test | `test_p199_8_edge_policy.py`; picorv32/SERV probe parity | `verified` |
+| C-95 | `trace evidence` recognizes `always @*` / `always @(*)` one-line and begin-block LHS assignments as assignment authority (P199.9) | code/test | `test_p199_9_at_star.py` | `verified` |
 
 ---
 
