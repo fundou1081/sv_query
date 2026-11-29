@@ -150,6 +150,7 @@
 | [agent/AGENT_TASK_CORPUS.md](agent/AGENT_TASK_CORPUS.md) | **P145**: 15 个可执行 agent 任务 + false-confident/found 指标 |
 | [validation/CODE_SMELL_AUDIT_2026-11-23.md](validation/CODE_SMELL_AUDIT_2026-11-23.md) | **P197**: verify/cache/semantic heuristics audit; P194.5d blocked |
 | [validation/P19810_PART_SELECT_2026-11-25.md](validation/P19810_PART_SELECT_2026-11-25.md) | **P198.10** part-select investigation; fix split into 10a/10b/10c |
+| [validation/P199_RESET_SEMANTIC_2026-11-30.md](validation/P199_RESET_SEMANTIC_2026-11-30.md) | **P199.21–P199.24 reset semantics** validation: 0 name-reset marks, cache 3→4, limitations |
 | [validation/P199_ARCH_REVIEW_2026-11-28.md](validation/P199_ARCH_REVIEW_2026-11-28.md) | **0.3.9 architecture review**: requirement→gap and P1/P2 table |
 | [validation/reviews/2026-11-29_e5300635.md](validation/reviews/2026-11-29_e5300635.md) | P199.18 review: FAIL; condition-line merge |
 | [validation/reviews/2026-11-29_p19920_initial_fail.md](validation/reviews/2026-11-29_p19920_initial_fail.md) | P199.20 review: FAIL; dead path/scanner breadth |

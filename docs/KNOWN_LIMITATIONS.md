@@ -768,3 +768,19 @@ existing functional-line heuristic; continuous assigns, class/constraint
 declarations, macro-expanded lines, and snapshot evidence keep text or
 declaration authority. These remaining scopes are tracked under P199.17
 follow-ups, not claimed as fully semantic.
+
+### 3.32 Reset semantics after P199.21–P199.24
+
+- Async reset identity requires an event-control signal plus a same-signal guard
+  with matching polarity. Sync reset, unguarded async events, OR guards, and
+  left-literal comparisons produce no RESET edge / no `is_reset` flag (unknown).
+- `is_reset` comes only from semantic RESET edges; signal names are not used.
+- Evidence prefers non-literal functional assignments; a non-literal reset-branch
+  RHS can still be selected for display. This is line selection, not verification
+  authority.
+- `trace profile` may therefore report `resets=[]` on projects whose reset idiom
+  is not recognized. Do not infer reset from the empty list.
+- Cache graph semantics is 4. Old sem=3 cache entries are invalid; old snapshot
+  files may retain historical `is_reset` flags.
+- Residual name-based reset helpers in profile/FSM/advisory consumers are tracked
+  as P199.27.
