@@ -160,3 +160,31 @@ def test_hostile_arguments_mapping_during_merge_is_structured():
     assert response["ok"] is False
     assert response["error_code"] == "E_INVALID_REQUEST"
     assert "arguments merge failed" in response["error"]["message"]
+
+
+def test_hostile_request_mapping_during_dict_copy_is_structured():
+    from collections.abc import Mapping
+
+    from sv_query.session import Session
+
+    class EvilRequest(Mapping):
+        def get(self, key, default=None):
+            return {"op": "drivers", "arguments": {"signal": "x"}}.get(key, default)
+
+        def __contains__(self, key):
+            return key in ("op", "arguments")
+
+        def __getitem__(self, key):
+            raise RuntimeError("copy-boom")
+
+        def __iter__(self):
+            raise RuntimeError("copy-boom")
+
+        def __len__(self):
+            return 2
+
+    session = Session(handlers={"drivers": lambda request: {"signal": "x"}})
+    response = session.execute(EvilRequest())
+    assert response["ok"] is False
+    assert response["error_code"] == "E_INVALID_REQUEST"
+    assert "arguments merge failed" in response["error"]["message"]
