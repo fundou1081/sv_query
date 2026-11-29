@@ -215,9 +215,17 @@ def _merge_arguments(
             raw_op if isinstance(raw_op, str) else None,
             raw_request_id,
             E_INVALID_REQUEST, "arguments must be a mapping")
-    merged = dict(request)
-    merged.pop("arguments", None)
-    merged.update(args)
+    try:
+        merged = dict(request)
+        merged.pop("arguments", None)
+        merged.update(args)
+    except Exception as exc:
+        logger.debug("arguments merge failed: %s", exc)
+        return request, _failure(
+            raw_op if isinstance(raw_op, str) else None,
+            raw_request_id,
+            E_INVALID_REQUEST,
+            f"arguments merge failed: {type(exc).__name__}: {exc}")
     # Envelope fields are authoritative; arguments cannot override them.
     merged["op"] = raw_op
     if raw_request_id is not _MISSING:

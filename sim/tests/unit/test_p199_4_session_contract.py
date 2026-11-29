@@ -138,3 +138,25 @@ def test_missing_parent_bit_node_not_counted_as_checked_bit():
     result = _check_bit_mapping(graph, None)
     assert result["bit_select_checked"] == 0
     assert result["violations"][0]["kind"] == "parent_missing"
+
+
+def test_hostile_arguments_mapping_during_merge_is_structured():
+    from collections.abc import Mapping
+
+    from sv_query.session import Session
+
+    class EvilArgs(Mapping):
+        def __getitem__(self, key):
+            raise RuntimeError("arg-boom")
+
+        def __iter__(self):
+            return iter(("signal",))
+
+        def __len__(self):
+            return 1
+
+    session = Session(handlers={"drivers": lambda request: {"signal": "x"}})
+    response = session.execute({"op": "drivers", "arguments": EvilArgs()})
+    assert response["ok"] is False
+    assert response["error_code"] == "E_INVALID_REQUEST"
+    assert "arguments merge failed" in response["error"]["message"]
