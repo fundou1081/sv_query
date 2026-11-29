@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P199.20 string-heuristic policy + full-source scanner** `<待做>`
+- **当前 item**: **P199.20 string-heuristic policy + full-source scanner** `<进行中>`
 - **发布**: 0.3.9 已上 PyPI/GitHub；0.3.10 未发布，等 P199.20–P199.26 和 release gate。
 - **regex 审计**: 166 条命中（130 semantic-critical；40 P1 候选；77 P2；13 P3）。
 - **未完成叶子**:

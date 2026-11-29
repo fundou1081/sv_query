@@ -220,5 +220,4 @@ max 142，CC>10 占 25.8% —— 存量债不该阻塞每次提交。棘轮只�
   semantic AST/图元数据证明时，输出 `unknown`/空，不得猜 true。
 - 任何字符串/regex 语义判断（包括已登记例外）都必须被扫描并上报；allowlist
   只能标注风险，不得静默跳过。用户对例外做最终判断。
-- 机械检查：`python3 tools/check_semantic_regex.py`（P199.20 将扩展为全 src +
-  上报 allowlist 命中）；详细规则见 DISCIPLINE §3.5。
+- 机械检查：`python3 tools/check_semantic_regex.py`（P199.20: 全 src 扫描，allowlist/known 仍上报）；详细规则见 DISCIPLINE §3.5。
