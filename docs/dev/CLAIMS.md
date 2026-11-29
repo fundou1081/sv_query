@@ -109,6 +109,7 @@
 | C-89 | verification classifies literals by semantic `NodeKind.CONST`, not ID regex (W039-03) | code/test | `test_p199_3_literal_kind.py` + picorv32 full (36->0) | `verified` |
 | C-90 | session accepts documented `arguments` mapping and verify_consistency supports connection/reciprocity/bit with CLI parity; unresolved signal/empty checks are not verified (P199.4) | code/test | `test_p199_4_session_contract.py` (9 tests) | `verified` |
 | C-91 | `ports <module>` resolves every elaborated instance of that module, reports all scopes + `ambiguous`; exact instance paths remain single-scope (P199.5) | code/test | `test_p199_5_ports_scope.py`; SERV 84=3x28, exact 28 | `verified` |
+| C-92 | snapshot `edge_count` is canonical unique pairs; `edge_record_count` preserves raw edge records; `snapshot save --json` errors are structured `E_INVALID_REQUEST` with clean stderr (P199.6) | code/test | `test_p199_6_snapshot_metadata.py`; picorv32 4540/5771 | `verified` |
 
 ---
 
