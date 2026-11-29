@@ -160,6 +160,7 @@ def _snapshot_edge_evidence(graph, signal: str, sources=None) -> dict | None:
         "source_text": source_text,
         "enclosing_always": None,
         "enclosing_always_comb": None,
+        "enclosing_initial": None,
         "enclosing_if": None,
         "enclosing_assign": None,
         "enclosing_class": None,
@@ -223,14 +224,27 @@ def _with_functional_line(ev_dict, signal: str, sources=None):
     ev_dict["credibility_score"] = 1.0 if ok else 0.2
     return ev_dict
 
+def _merge_snapshot_authority(ev_dict: dict, fallback: dict | None) -> dict:
+    if (fallback is None or ev_dict.get("semantic_assignment")
+            or ev_dict.get("assignment_line") is not None):
+        return ev_dict
+    for key in ("assignment_signal", "assignment_line", "assignment_authority",
+                "verification_basis", "is_verified", "credibility_score"):
+        if fallback.get(key) is not None:
+            ev_dict[key] = fallback[key]
+    return ev_dict
+
+
 def _resolve_evidence_dict(resolver, graph, signal: str, sources=None) -> dict | None:
     ev_dict = _evidence_to_dict(resolver.resolve(signal))
     fallback = _snapshot_edge_evidence(graph, signal, sources)
     text, _ = _evidence_source(ev_dict)
+    ev_dict = _merge_snapshot_authority(ev_dict, fallback)
     if not ev_dict or not text:
         return _with_functional_line(
             fallback if fallback is not None else ev_dict, signal, sources)
-    if (fallback is not None and _evidence_is_reset(graph, signal, ev_dict)
+    if (fallback is not None and not ev_dict.get("semantic_assignment")
+            and _evidence_is_reset(graph, signal, ev_dict)
             and not _evidence_is_reset(graph, signal, fallback)):
         return _with_functional_line(fallback, signal, sources)
     return _with_functional_line(ev_dict, signal, sources)
@@ -239,8 +253,9 @@ def _compact_evidence(entry):
     if not isinstance(entry, dict):
         return entry
     keep = ("signal", "source_location", "source_text",
-            "source_text_truncated", "assignment_signal", "semantic_assignment",
-            "assignment_line", "assignment_authority", "verification_basis",
+            "source_text_truncated", "enclosing_initial", "assignment_signal",
+            "semantic_assignment", "assignment_line", "assignment_authority",
+            "verification_basis",
             "is_verified",
             "credibility_score")
     return {k: entry[k] for k in keep if k in entry}

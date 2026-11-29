@@ -986,6 +986,7 @@ JSON_CONTRACT = {
         "source_text": {"type": "string", "desc": "enclosing source snippet"},
         "enclosing_always": {"type": "string|null", "desc": "always block kind"},
         "enclosing_always_comb": {"type": "string|null", "desc": "always_comb marker"},
+        "enclosing_initial": {"type": "string|null", "desc": "initial block marker"},
         "enclosing_if": {"type": "string|null", "desc": "if condition"},
         "enclosing_assign": {"type": "string|null", "desc": "assign statement"},
         "enclosing_class": {"type": "string|null", "desc": "class context"},

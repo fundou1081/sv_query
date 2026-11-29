@@ -143,6 +143,7 @@ def evidence_to_dict(ev) -> dict | None:
         "source_text_truncated": len(ev.source_text or "") > MAX_EVIDENCE_SOURCE_CHARS,
         "enclosing_always": snippet_to_dict(ev.enclosing_always),
         "enclosing_always_comb": snippet_to_dict(ev.enclosing_always_comb),
+        "enclosing_initial": snippet_to_dict(ev.enclosing_initial),
         "enclosing_if": snippet_to_dict(ev.enclosing_if),
         "enclosing_assign": snippet_to_dict(ev.enclosing_assign),
         "enclosing_class": snippet_to_dict(ev.enclosing_class),

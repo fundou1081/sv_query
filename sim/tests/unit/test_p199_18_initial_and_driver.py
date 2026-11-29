@@ -1,0 +1,49 @@
+"""P199.18 — evidence prefers data drivers and supports initial blocks."""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def _evidence(sv: Path, signal: str) -> dict:
+    proc = subprocess.run(
+        [sys.executable, "run_cli.py", "trace", "evidence", signal,
+         "-f", str(sv), "--json", "--no-cache"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert proc.returncode == 0, proc.stderr[-400:]
+    return json.loads(proc.stdout)["result"]["signals"][0]["evidence"]
+
+
+def test_initial_block_evidence(tmp_path):
+    sv = tmp_path / "initial.sv"
+    sv.write_text(
+        "module top(input logic d, output logic q);\n"
+        "  initial q = d;\n"
+        "endmodule\n")
+    ev = _evidence(sv, "top.q")
+    assert ev["semantic_assignment"] is True
+    assert ev["assignment_authority"] == "semantic"
+    assert ev["enclosing_initial"] is not None
+    assert ev["source_location"]["line_start"] == 2
+    assert ev["is_verified"] is True
+
+
+def test_evidence_does_not_pick_clock_edge(tmp_path):
+    sv = tmp_path / "clock_driver.sv"
+    sv.write_text(
+        "module top(input logic clk, input logic en, input logic d, "
+        "output logic q);\n"
+        "  always_ff @(posedge clk) begin\n"
+        "    q <= 1'b0;\n"
+        "    if (en) q <= d;\n"
+        "  end\n"
+        "endmodule\n")
+    ev = _evidence(sv, "top.q")
+    assert ev["source_location"]["line_start"] in (3, 4)
+    assert "clk" not in ev["source_text"]
+    assert ev["assignment_authority"] == "semantic"
+    assert ev["is_verified"] is True

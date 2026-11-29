@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .coverage_models import SourceLocation, SourceSnippet
+from .graph.contracts import is_data_edge
 from .graph.models import NodeKind, TraceEdge
 from .source_assignment import (
     compiled_line_shift as _compiled_line_shift,
@@ -64,6 +65,7 @@ class Evidence:
     source_expr: str = ""  # [V4] 驱动表达式 (cross-validation 用)
     enclosing_always: SourceSnippet | None = None
     enclosing_always_comb: SourceSnippet | None = None
+    enclosing_initial: SourceSnippet | None = None
     enclosing_if: SourceSnippet | None = None
     enclosing_assign: SourceSnippet | None = None
     enclosing_class: SourceSnippet | None = None
@@ -82,6 +84,7 @@ class Evidence:
         for snippet in [
             self.enclosing_always,
             self.enclosing_always_comb,
+            self.enclosing_initial,
             self.enclosing_if,
             self.enclosing_assign,
             self.enclosing_class,
@@ -99,6 +102,7 @@ class Evidence:
         for snippet in [
             self.enclosing_always,
             self.enclosing_always_comb,
+            self.enclosing_initial,
             self.enclosing_if,
             self.enclosing_assign,
             self.enclosing_class,
@@ -144,6 +148,7 @@ class Evidence:
             for s in [
                 self.enclosing_always,
                 self.enclosing_always_comb,
+                self.enclosing_initial,
                 self.enclosing_if,
                 self.enclosing_assign,
                 self.enclosing_class,
@@ -169,6 +174,7 @@ class Evidence:
             for s in [
                 self.enclosing_always,
                 self.enclosing_always_comb,
+                self.enclosing_initial,
                 self.enclosing_if,
                 self.enclosing_assign,
                 self.enclosing_class,
@@ -363,12 +369,11 @@ class TraceEvidenceResolver:
     def _pick_semantic_assignment(candidates, want_line: int):
         if not candidates:
             return None
-        pool = [c for c in candidates if not c[3]] or candidates
         if want_line:
-            for fname, line, node, _reset in pool:
+            for fname, line, node, _reset in candidates:
                 if line == want_line:
                     return fname, line, node
-        return pool[0][0], pool[0][1], pool[0][2]
+        return candidates[0][0], candidates[0][1], candidates[0][2]
 
     def _find_semantic_assignment(self, signal_id: str, edge):
         """Find the semantic AssignmentExpression for this driver and signal.
@@ -386,11 +391,12 @@ class TraceEvidenceResolver:
         want_file = getattr(loc, "file", "") or ""
         want_line = getattr(loc, "line_start", 0) or 0
         candidates = self._semantic_assignment_candidates(lhs_name, want_file)
-        # Reset-branch polarity is a text heuristic today (P197.5); let the
-        # existing functional-line fallback own that case instead of guessing.
-        if any(c[3] for c in candidates):
+        # Reset-branch polarity is a text heuristic today (P197.5); only the
+        # selected driver's own line disables semantic authority.
+        if any(c[3] and c[1] == want_line for c in candidates):
             return None
-        return self._pick_semantic_assignment(candidates, want_line)
+        non_reset = [c for c in candidates if not c[3]]
+        return self._pick_semantic_assignment(non_reset, want_line)
 
     def resolve(self, signal_id: str, _seen: set[str] | None = None) -> Evidence:
         """解析单个信号的 evidence
@@ -501,7 +507,9 @@ class TraceEvidenceResolver:
             snippet = self._snippet_from_syntax(n)
             if snippet is None:
                 continue
-            if "AlwaysFF" in kind and ev.enclosing_always is None:
+            if "Initial" in kind and ev.enclosing_initial is None:
+                ev.enclosing_initial = snippet
+            elif "AlwaysFF" in kind and ev.enclosing_always is None:
                 ev.enclosing_always = snippet
             elif "AlwaysComb" in kind:
                 if ev.enclosing_always is None:
@@ -653,18 +661,19 @@ class TraceEvidenceResolver:
     # ==================================================================
 
     def _find_incoming_edge(self, signal_id: str) -> TraceEdge | None:
-        """找 signal_id 的 incoming edge, 优先有 condition_ast 的"""
+        """Find the incoming data edge for evidence; CLOCK/RESET are not drivers."""
         if self.graph is None:
             return None
-        best = None
-        for _key, edges in self.graph._edge_data.items():
-            for edge in edges:
-                if edge.dst == signal_id:
-                    if edge.condition_ast is not None:
-                        return edge
-                    if best is None:
-                        best = edge
-        return best
+        candidates = [e for edges in self.graph._edge_data.values()
+                      for e in edges
+                      if e.dst == signal_id and is_data_edge(e)]
+        if not candidates:
+            return None
+        # Multi-driver: choose the latest assignment line deterministically
+        # (prior evidence behavior preferred the functional/branch assignment).
+        return min(candidates, key=lambda e: (
+            getattr(getattr(e, "source_location", None), "line_start", 0),
+            getattr(e, "condition_ast", None) is not None))
 
     def _get_drivers(self, signal_id: str) -> list[str]:
         if self.graph is None:
@@ -1076,7 +1085,7 @@ class TraceEvidenceResolver:
                 if 'ProceduralBlock' not in str(getattr(member, 'kind', '')):
                     continue
                 proc_kind = str(getattr(member, 'procedureKind', None) or "")
-                if 'Always' not in proc_kind:
+                if 'Always' not in proc_kind and 'Initial' not in proc_kind:
                     continue
                 syn = getattr(member, 'syntax', None)
                 text = self.adapter.get_source_text(syn) if syn is not None else ""

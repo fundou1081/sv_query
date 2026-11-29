@@ -87,6 +87,7 @@ def line_is_lhs(text: str, signal: str) -> bool:
     pat = re.compile(
         rf"^(?:(?:begin\s+|end\s+|else\s+|"
         rf"if\s*\([^)]*\)\s*|"
+        rf"initial\s+|"
         rf"always(?:_comb|_ff|_latch)?\s+|"
         rf"@\s*(?:\([^)]*\)|\*)\s*)){{0,5}}"
         rf"(?:[^:;]+:\s*)?(?:begin\s+)?(?:assign\s+)?"
