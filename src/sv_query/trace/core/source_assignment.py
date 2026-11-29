@@ -85,9 +85,10 @@ def line_is_lhs(text: str, signal: str) -> bool:
     leaf = signal.rsplit(".", 1)[-1]
     code = strip_block_comments(text or "").split("//")[0].strip()
     pat = re.compile(
-        rf"^(?:always(?:_comb|_ff|_latch)?\s+)?"
-        rf"(?:@\s*(?:\([^)]*\)|\*)\s*)?"
-        rf"(?:begin\s+|if\s*\([^)]*\)\s*|else\s+){{0,4}}"
+        rf"^(?:(?:begin\s+|end\s+|else\s+|"
+        rf"if\s*\([^)]*\)\s*|"
+        rf"always(?:_comb|_ff|_latch)?\s+|"
+        rf"@\s*(?:\([^)]*\)|\*)\s*)){{0,5}}"
         rf"(?:[^:;]+:\s*)?(?:begin\s+)?(?:assign\s+)?"
         rf"{re.escape(leaf)}\b\s*(?:\[[^\]]+\])?\s*(?:<=|=(?!=))")
     return bool(pat.search(code))

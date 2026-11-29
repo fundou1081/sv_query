@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P199.10 evidence source-line selection for one-line if/else condition branches <进行中>
+current item : P199.11 snapshot connection alias carries assignment_signal (top.y from snapshot) <待做>
 
 ## 计划树
 
@@ -650,7 +650,7 @@ P199 requirements → architecture hardening (0.3.9 worker review) <待做>
 -- P199.7 condition availability tri-state instead of false/unconditional sentinel (W039-05) <已完成>
 -- P199.8 consolidate hardcoded control/data edge sets in recursive fanin onto contracts.py <已完成>
 -- P199.9 line_is_lhs support @* event control (always @* q = d) <已完成>
--- P199.10 evidence source-line selection for one-line if/else condition branches <进行中>
+-- P199.10 evidence source-line selection for one-line if/else condition branches <已完成>
 -- P199.11 snapshot connection alias carries assignment_signal (top.y from snapshot) <待做>
 -- P199.12 hostile Mapping during arguments merge must return structured E_INVALID_REQUEST <待做>
 -- P199.13 ports_cmd complexity extraction (CC 18->20; non-blocking) <待做>
@@ -659,6 +659,7 @@ P199 requirements → architecture hardening (0.3.9 worker review) <待做>
 -- P199.16 condition tri-state golden coverage + D12 type lock + condition_status naming review <待做>
 -- P199.17 semantic assignment authority for procedural evidence (resolver binds non-reset always/initial AssignmentExpression; semantic_assignment/assignment_line) <已完成>
 -- P199.18 semantic candidate selection per driver/bit (multi-driver trap, reset scope) + initial evidence; remove dead pool filter <待做>
+-- P199.19 line_is_lhs else-only/compound-condition/deep-prefix gaps (P2) <待做>
 P198 typed semantic expression IR (2026-11-24) <已完成>
 -- P198.1 Expr/AssignmentExpr/ExpressionStore + strict serialization <已完成>
 -- P198.2 semantic AST builder for IR <已完成>

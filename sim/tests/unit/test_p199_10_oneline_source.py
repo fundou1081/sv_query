@@ -39,3 +39,19 @@ def test_one_line_evidence_uses_assignment_line(tmp_path):
     assert ev["semantic_assignment"] is True
     assert ev["assignment_authority"] == "semantic"
     assert ev["is_verified"] is True
+
+
+def test_generate_if_one_line_assignment(tmp_path):
+    sv = tmp_path / "gen_if.sv"
+    sv.write_text(
+        "module top(input logic clk, input logic d, output logic r);\n"
+        "  if (1) always_ff @(posedge clk) r <= d;\n"
+        "endmodule\n")
+    proc = subprocess.run(
+        [sys.executable, "run_cli.py", "trace", "evidence", "top.r",
+         "-f", str(sv), "--json", "--no-cache"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert proc.returncode == 0, proc.stderr[-400:]
+    ev = json.loads(proc.stdout)["result"]["signals"][0]["evidence"]
+    assert ev["assignment_authority"] in ("text", "semantic")
+    assert ev["is_verified"] is True

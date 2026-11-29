@@ -10,9 +10,9 @@
 
 | 项 | 值 | 说明 |
 |---|---|---|
-| 源码规模 | 161 文件 / 54,395 行 | `find src -name "*.py"`（2026-11-16 实测） |
-| 测试规模 | 511 测试文件 / 74,843 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
-| 全量 (canonical) | **3448 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 123 `deferred` (opensource suite); 35 subtests) | **2026-11-29 P199.17 全量复核（3448）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 源码规模 | 161 文件 / 54,396 行 | `find src -name "*.py"`（2026-11-16 实测） |
+| 测试规模 | 511 测试文件 / 74,859 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
+| 全量 (canonical) | **3449 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 123 `deferred` (opensource suite); 35 subtests) | **2026-11-29 P199.10 全量复核（3449）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -151,6 +151,7 @@
 | [validation/CODE_SMELL_AUDIT_2026-11-23.md](validation/CODE_SMELL_AUDIT_2026-11-23.md) | **P197**: verify/cache/semantic heuristics audit; P194.5d blocked |
 | [validation/P19810_PART_SELECT_2026-11-25.md](validation/P19810_PART_SELECT_2026-11-25.md) | **P198.10** part-select investigation; fix split into 10a/10b/10c |
 | [validation/P199_ARCH_REVIEW_2026-11-28.md](validation/P199_ARCH_REVIEW_2026-11-28.md) | **0.3.9 architecture review**: requirement→gap and P1/P2 table |
+| [validation/reviews/2026-11-29_663964d4.md](validation/reviews/2026-11-29_663964d4.md) | P199.10 review: PASS WITH CAVEATS; one-line if/else line selection |
 | [validation/reviews/2026-11-29_f662a379.md](validation/reviews/2026-11-29_f662a379.md) | P199.17 review: PASS WITH CAVEATS; semantic procedural evidence |
 | [validation/reviews/2026-11-29_b2e1507.md](validation/reviews/2026-11-29_b2e1507.md) | P199.9 review: PASS WITH CAVEATS; always @* LHS |
 | [validation/reviews/2026-11-29_022c100.md](validation/reviews/2026-11-29_022c100.md) | P199.8 review: PASS WITH CAVEATS; edge policy single-sourced |

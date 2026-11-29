@@ -753,8 +753,9 @@ width/text heuristics. This limitation is closed.
   literals are classified by semantic `NodeKind.CONST`; picorv32 full
   reciprocity is 36 violations -> 0 with the checked set unchanged.
 
-Accepted P2: `always @*` one-line LHS (P199.9), one-line if/else source-line
-selection (P199.10), snapshot connection alias authority (P199.11).
+Accepted P2: `always @*` one-line LHS (P199.9, now semantic for non-reset
+always), snapshot connection alias authority (P199.11), and else-only /
+compound-condition / >5-prefix one-line forms (P199.19).
 
 ### 3.31 evidence event-control recognition is text-layer, not semantic assignment authority
 
