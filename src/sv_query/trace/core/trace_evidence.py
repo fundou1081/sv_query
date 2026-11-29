@@ -28,7 +28,6 @@ from .source_assignment import (
 from .source_assignment import (
     find_assignment_near,
     find_functional_assignment,
-    is_reset_condition,
     line_is_lhs,
     signal_token_present,
     source_expr_present,
@@ -306,30 +305,6 @@ class TraceEvidenceResolver:
             logger.debug("semantic assignment visit failed: %s", e)
         return found
 
-    def _reset_conditional_at(self, syn, node) -> bool:
-        pred = getattr(syn, "predicate", None)
-        if pred is None or not is_reset_condition(
-                self.adapter.get_source_text(pred) or ""):
-            return False
-        parent = getattr(node, "syntax", None)
-        while parent is not None and parent is not syn:
-            if "ElseClause" in str(getattr(parent, "kind", "")):
-                return False
-            parent = getattr(parent, "parent", None)
-        return True
-
-    def _assignment_is_reset(self, node, line: int) -> bool:
-        """True when the assignment is in a reset branch of an enclosing if."""
-        syn = getattr(node, "syntax", None)
-        depth = 0
-        while syn is not None and depth < 8:
-            depth += 1
-            if ("Conditional" in str(getattr(syn, "kind", ""))
-                    and self._reset_conditional_at(syn, node)):
-                return True
-            syn = getattr(syn, "parent", None)
-        return False
-
     def _semantic_candidate_for_node(self, node, want_file: str, lhs_name: str):
         try:
             fname, line, _col, _ = self.adapter.get_source_location(
@@ -344,7 +319,7 @@ class TraceEvidenceResolver:
             return None
         if want_file and not str(fname).endswith(Path(str(want_file)).name):
             return None
-        return (fname, line, node, self._assignment_is_reset(node, line))
+        return (fname, line, node)
 
     def _semantic_assignment_candidates(self, lhs_name: str, want_file: str):
         candidates = []
@@ -366,14 +341,25 @@ class TraceEvidenceResolver:
         return candidates
 
     @staticmethod
-    def _pick_semantic_assignment(candidates, want_line: int):
+    def _rhs_is_literal(node) -> bool:
+        rhs = getattr(node, "right", None)
+        if rhs is None:
+            return True
+        if "Literal" in str(getattr(rhs, "kind", "")):
+            return True
+        return bool(getattr(rhs, "constant", None))
+
+    @classmethod
+    def _pick_semantic_assignment(cls, candidates, want_line: int):
         if not candidates:
             return None
+        functional = [c for c in candidates
+                      if not cls._rhs_is_literal(c[2])] or candidates
         if want_line:
-            for fname, line, node, _reset in candidates:
+            for fname, line, node in functional:
                 if line == want_line:
                     return fname, line, node
-        return candidates[0][0], candidates[0][1], candidates[0][2]
+        return functional[0][0], functional[0][1], functional[0][2]
 
     def _find_semantic_assignment(self, signal_id: str, edge):
         """Find the semantic AssignmentExpression for this driver and signal.
@@ -391,12 +377,7 @@ class TraceEvidenceResolver:
         want_file = getattr(loc, "file", "") or ""
         want_line = getattr(loc, "line_start", 0) or 0
         candidates = self._semantic_assignment_candidates(lhs_name, want_file)
-        # Reset-branch polarity is a text heuristic today (P197.5); only the
-        # selected driver's own line disables semantic authority.
-        if any(c[3] and c[1] == want_line for c in candidates):
-            return None
-        non_reset = [c for c in candidates if not c[3]]
-        return self._pick_semantic_assignment(non_reset, want_line)
+        return self._pick_semantic_assignment(candidates, want_line)
 
     def resolve(self, signal_id: str, _seen: set[str] | None = None) -> Evidence:
         """解析单个信号的 evidence

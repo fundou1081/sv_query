@@ -29,9 +29,6 @@ from sv_query.trace.core.source_assignment import (
     find_functional_assignment as _find_functional_assignment,
 )
 from sv_query.trace.core.source_assignment import (
-    is_reset_condition as _is_reset_condition,
-)
-from sv_query.trace.core.source_assignment import (
     line_is_lhs as _line_is_lhs,
 )
 from sv_query.trace.core.source_assignment import signal_token_present
@@ -65,21 +62,6 @@ def _read_source_text(file_name: str, sources: dict[str, str] | None = None) -> 
         except OSError:
             continue
     return None
-
-
-def _line_has_reset_edge(graph, signal: str, line: int) -> bool:
-    if graph is None or not line:
-        return False
-    for src, dst in graph.edges():
-        if dst != signal:
-            continue
-        for edge in graph.get_edges(src, dst):
-            loc = getattr(edge, "source_location", None)
-            if loc is None or getattr(loc, "line_start", 0) != line:
-                continue
-            if _is_reset_condition(getattr(edge, "condition", "") or ""):
-                return True
-    return False
 
 
 def _is_const_edge(graph, edge) -> bool:
@@ -143,7 +125,6 @@ def _snapshot_edge_evidence(graph, signal: str, sources=None) -> dict | None:
     # Prefer a functional data assignment over a reset/const edge.
     candidates.sort(key=lambda item: (
         _is_const_edge(graph, item[0]),
-        _is_reset_condition(getattr(item[0], "condition", "") or ""),
         not bool(getattr(item[0], "expression", "")),
         getattr(item[1], "line_start", 0),
         item[0].src,
@@ -180,13 +161,6 @@ def _evidence_source(d):
         return "", 0
     loc = d.get("source_location") or {}
     return d.get("source_text", "") or "", loc.get("line_start", 0)
-
-
-def _evidence_is_reset(graph, signal, d):
-    text, line = _evidence_source(d)
-    if _is_reset_condition(text):
-        return True
-    return _line_has_reset_edge(graph, signal, line)
 
 
 def _functional_line_for(ev_dict, signal: str, sources=None):
@@ -259,10 +233,6 @@ def _resolve_evidence_dict(resolver, graph, signal: str, sources=None) -> dict |
     if not ev_dict or not text:
         return _with_functional_line(
             fallback if fallback is not None else ev_dict, signal, sources)
-    if (fallback is not None and not ev_dict.get("semantic_assignment")
-            and _evidence_is_reset(graph, signal, ev_dict)
-            and not _evidence_is_reset(graph, signal, fallback)):
-        return _with_functional_line(fallback, signal, sources)
     return _with_functional_line(ev_dict, signal, sources)
 
 def _compact_evidence(entry):
