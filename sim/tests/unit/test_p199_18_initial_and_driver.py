@@ -33,6 +33,9 @@ def test_initial_block_evidence(tmp_path):
 
 
 def test_evidence_does_not_pick_clock_edge(tmp_path):
+    from sv_query.trace.core.graph.contracts import is_data_edge
+    from sv_query.trace.core.trace_evidence import TraceEvidenceResolver
+    from sv_query.trace.unified_tracer import UnifiedTracer
     sv = tmp_path / "clock_driver.sv"
     sv.write_text(
         "module top(input logic clk, input logic en, input logic d, "
@@ -42,6 +45,10 @@ def test_evidence_does_not_pick_clock_edge(tmp_path):
         "    if (en) q <= d;\n"
         "  end\n"
         "endmodule\n")
+    tracer = UnifiedTracer(files=[str(sv)], log_level="ERROR")
+    graph = tracer.build_graph()
+    resolver = TraceEvidenceResolver(graph, tracer._get_adapter())
+    assert is_data_edge(resolver._find_incoming_edge("top.q")) is True
     ev = _evidence(sv, "top.q")
     assert ev["source_location"]["line_start"] in (3, 4)
     assert "clk" not in ev["source_text"]

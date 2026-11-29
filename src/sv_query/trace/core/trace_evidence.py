@@ -669,8 +669,8 @@ class TraceEvidenceResolver:
                       if e.dst == signal_id and is_data_edge(e)]
         if not candidates:
             return None
-        # Multi-driver: choose the latest assignment line deterministically
-        # (prior evidence behavior preferred the functional/branch assignment).
+        # Multi-driver: choose the earliest assignment line deterministically.
+        # (Functional-branch selection is handled by the reset fallback.)
         return min(candidates, key=lambda e: (
             getattr(getattr(e, "source_location", None), "line_start", 0),
             getattr(e, "condition_ast", None) is not None))

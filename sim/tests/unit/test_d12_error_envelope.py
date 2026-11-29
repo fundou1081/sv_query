@@ -382,6 +382,8 @@ def _normalise_intentional_paths_metadata(stdout: str) -> dict:
             assert payload["assignment_authority"]["type"] == "string"
         if "assignment_signal" in payload:
             assert payload["assignment_signal"]["type"] == "string|null"
+        if "enclosing_initial" in payload:
+            assert payload["enclosing_initial"]["type"] == "string|null"
         payload.pop("enclosing_initial", None)
         payload.pop("assignment_signal", None)
         payload.pop("semantic_assignment", None)

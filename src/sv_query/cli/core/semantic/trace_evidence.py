@@ -241,10 +241,13 @@ def _can_merge_snapshot_authority(ev_dict: dict, fallback: dict | None) -> bool:
 def _merge_snapshot_authority(ev_dict: dict, fallback: dict | None) -> dict:
     if not _can_merge_snapshot_authority(ev_dict, fallback):
         return ev_dict
-    for key in ("assignment_signal", "assignment_line", "assignment_authority",
+    for key in ("assignment_signal", "assignment_authority",
                 "verification_basis", "is_verified", "credibility_score"):
         if fallback.get(key) is not None:
             ev_dict[key] = fallback[key]
+    ev_line = (ev_dict.get("source_location") or {}).get("line_start")
+    if fallback.get("assignment_line") == ev_line:
+        ev_dict["assignment_line"] = fallback["assignment_line"]
     return ev_dict
 
 
