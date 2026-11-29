@@ -35,6 +35,8 @@ def _get_tracer_from_file(file_path, ):
                 if f.endswith(".sv") or f.endswith(".svh"):
                     sv_files.append(Path(root) / f)
     elif file_path.suffix in (".sv", ".svh"):
+        if not file_path.is_file():
+            raise ValueError(f"File not found: {file_path}")
         sv_files = [file_path]
     else:
         raise ValueError(f"Unsupported file type: {file_path}")
@@ -51,6 +53,9 @@ def _get_tracer_from_file(file_path, ):
         except Exception as e:
             logger.warning(f"Failed to read {f}: {e}")
             continue
+
+    if not sources_dict:
+        raise ValueError(f"Failed to read any .sv source in {file_path}")
 
     tracer = UnifiedTracer(sources=sources_dict)
     tracer.build_graph()
