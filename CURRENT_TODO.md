@@ -22,10 +22,10 @@
 
 ```text
 1. P199.20 全 src 字符串启发式扫描 + 允许项也上报 + 修死门禁
-2. P199.21 semantic reset authority（event-control + guard）
-3. P199.22 删除 is_reset 名字标志/边
-4. P199.23 evidence reset 选择 semantic/unknown
-5. P199.24 tests/goldens/claims + real-project regression
+2. P199.21 semantic reset authority（event-control + guard；async only，sync/不可证 => unknown）
+3. P199.22 删除 is_reset 名字标志/边（graph_builder / connection_extractor / source_assignment / architecture）
+4. P199.23 evidence reset 选择 semantic/unknown，禁止文本 reset 决定 is_verified
+5. P199.24 tests/goldens/claims + SERV/picorv32；必要时 bump graph/cache semantics
 6. P199.25 CDC 留存评估
 7. P199.26 CDC 执行（移出 core 或 exp）
 8. P199.0 release gate + independent review
@@ -64,6 +64,16 @@ clock/reset 名字启发式、CDC "sync" 名字、wrapper/bit-select ID regex
 禁止用信号名/字符串启发式推断 reset/clock/CDC/类型等 RTL 语义。
 任何字符串/regex 语义判断（含已许可例外）都必须被扫描并上报；
 allowlist 只能标注风险，不得静默跳过；用户做最终判断。
+```
+
+Reset 计划要点（P199.21–24）：
+
+```text
+- 只从 event control + 同信号 guard 推导 async reset
+- 同步 reset / 无法证明 -> unknown，不按名字猜
+- 删除 is_reset 名字标志与 RESET 边名字过滤
+- profile resets 允许为空/unknown，不伪造
+- evidence reset 分支不再由文本启发式决定 is_verified
 ```
 
 已知高风险（待 P199.20+ 处理）：
