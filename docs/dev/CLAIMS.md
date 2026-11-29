@@ -114,6 +114,7 @@
 | C-94 | fanin/fanout defaults, `_is_control_edge`, and `include_conditional` are single-sourced from `DATA_EDGE_KINDS`/`CONTROL_EDGE_KINDS`/`CONDITIONAL_EDGE_KINDS`; real-project output byte-identical to parent (P199.8) | code/test | `test_p199_8_edge_policy.py`; picorv32/SERV probe parity | `verified` |
 | C-95 | `trace evidence` recognizes `always @*` / `always @(*)` one-line and begin-block LHS assignments as assignment authority (P199.9) | code/test | `test_p199_9_at_star.py` + `test_p199_17_semantic_assignment.py` | `scoped` (non-reset always uses semantic binding; line regex remains fallback) |
 | C-96 | non-reset procedural (always/initial) evidence binds to a semantic `AssignmentExpression`, emits `semantic_assignment`/`assignment_line`/`assignment_authority`, and validates the corrected line is a real LHS (P199.17) | code/test | `test_p199_17_semantic_assignment.py`; picorv32 mem_rdata_q 470 | `scoped` (reset branches, macro-expanded lines, and continuous assigns fall back to text) |
+| C-97 | snapshot connection-alias evidence carries the driver `assignment_signal`, so alias LHS verification uses the driver leaf (P199.11) | code/test | `test_p199_11_snapshot_alias.py` | `scoped` (snapshot fallback; reset/multi-driver follow P199.18) |
 
 ---
 

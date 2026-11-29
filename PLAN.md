@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P199.11 snapshot connection alias carries assignment_signal (top.y from snapshot) <进行中>
+current item : P199.12 hostile Mapping during arguments merge must return structured E_INVALID_REQUEST <待做>
 
 ## 计划树
 
@@ -651,7 +651,7 @@ P199 requirements → architecture hardening (0.3.9 worker review) <待做>
 -- P199.8 consolidate hardcoded control/data edge sets in recursive fanin onto contracts.py <已完成>
 -- P199.9 line_is_lhs support @* event control (always @* q = d) <已完成>
 -- P199.10 evidence source-line selection for one-line if/else condition branches <已完成>
--- P199.11 snapshot connection alias carries assignment_signal (top.y from snapshot) <进行中>
+-- P199.11 snapshot connection alias carries assignment_signal (top.y from snapshot) <已完成>
 -- P199.12 hostile Mapping during arguments merge must return structured E_INVALID_REQUEST <待做>
 -- P199.13 ports_cmd complexity extraction (CC 18->20; non-blocking) <待做>
 -- P199.14 snapshot save missing .sv path must fail structured (not empty snapshot) <待做>
