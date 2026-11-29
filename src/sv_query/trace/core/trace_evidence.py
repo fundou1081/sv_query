@@ -27,6 +27,7 @@ from .source_assignment import (
 from .source_assignment import (
     find_assignment_near,
     find_functional_assignment,
+    is_reset_condition,
     line_is_lhs,
     signal_token_present,
     source_expr_present,
@@ -56,6 +57,8 @@ class Evidence:
     """
     signal: str
     assignment_signal: str | None = None  # authoritative LHS signal (may differ for aliases)
+    semantic_assignment: bool = False  # found by semantic AssignmentExpression, not text
+    assignment_line: int | None = None
     source_location: SourceLocation | None = None
     source_text: str = ""
     source_expr: str = ""  # [V4] 驱动表达式 (cross-validation 用)
@@ -111,11 +114,24 @@ class Evidence:
         """What the primary source line proves: assignment vs condition/none."""
         if self.enclosing_class or self.enclosing_constraint:
             return "declaration"
+        if self.semantic_assignment:
+            return "assignment"
         if not self.source_text:
             return "none"
         if line_is_lhs(self.source_text, self.assignment_signal or self.signal):
             return "assignment"
         return "condition"
+
+    @property
+    def assignment_authority(self) -> str:
+        if self.enclosing_class or self.enclosing_constraint:
+            return "declaration"
+        if self.semantic_assignment:
+            return "semantic"
+        if (self.source_text
+                and line_is_lhs(self.source_text, self.assignment_signal or self.signal)):
+            return "text"
+        return "none"
 
     @property
     def is_verified(self) -> bool:
@@ -241,6 +257,135 @@ class TraceEvidenceResolver:
         except OSError as e:
             logger.debug("evidence source line read failed: %s", e)
 
+    def _semantic_assignment_line(self, fname: str, line: int, syntax_text: str) -> int:
+        """Correct pyslang's source-line offset by matching the syntax text."""
+        first = next((x.strip() for x in (syntax_text or "").splitlines()
+                      if x.strip()), "")
+        if not first:
+            return line
+        try:
+            lines = Path(fname).read_text(errors="ignore").splitlines()
+        except OSError:
+            return line
+        for delta in (0, -1, 1, -2, 2, -3, 3):
+            candidate = line + delta
+            if 1 <= candidate <= len(lines) and first in lines[candidate - 1]:
+                return candidate
+        return line
+
+    @staticmethod
+    def _semantic_assignments_for_block(member, lhs_name: str):
+        found = []
+
+        def visit(node):
+            if "Assignment" not in str(getattr(node, "kind", "")):
+                return True
+            left = getattr(node, "left", None)
+            sym = getattr(left, "symbol", None)
+            if sym is None:
+                value = getattr(left, "value", None)
+                sym = getattr(value, "symbol", None)
+            name = str(getattr(sym, "name", "")) if sym is not None else ""
+            if name == lhs_name:
+                found.append(node)
+            return True
+
+        try:
+            member.visit(visit)
+        except Exception as e:
+            logger.debug("semantic assignment visit failed: %s", e)
+        return found
+
+    def _reset_conditional_at(self, syn, node) -> bool:
+        pred = getattr(syn, "predicate", None)
+        if pred is None or not is_reset_condition(
+                self.adapter.get_source_text(pred) or ""):
+            return False
+        parent = getattr(node, "syntax", None)
+        while parent is not None and parent is not syn:
+            if "ElseClause" in str(getattr(parent, "kind", "")):
+                return False
+            parent = getattr(parent, "parent", None)
+        return True
+
+    def _assignment_is_reset(self, node, line: int) -> bool:
+        """True when the assignment is in a reset branch of an enclosing if."""
+        syn = getattr(node, "syntax", None)
+        depth = 0
+        while syn is not None and depth < 8:
+            depth += 1
+            if ("Conditional" in str(getattr(syn, "kind", ""))
+                    and self._reset_conditional_at(syn, node)):
+                return True
+            syn = getattr(syn, "parent", None)
+        return False
+
+    def _semantic_candidate_for_node(self, node, want_file: str):
+        try:
+            fname, line, _col, _ = self.adapter.get_source_location(
+                getattr(node, "syntax", None))
+        except Exception:
+            return None
+        syntax_text = getattr(
+            self.adapter, "get_source_text", lambda _x: ""
+        )(getattr(node, "syntax", None)) or ""
+        line = self._semantic_assignment_line(fname, line, syntax_text)
+        if want_file and not str(fname).endswith(Path(str(want_file)).name):
+            return None
+        return (fname, line, node, self._assignment_is_reset(node, line))
+
+    def _semantic_assignment_candidates(self, lhs_name: str, want_file: str):
+        candidates = []
+        try:
+            getter = getattr(self.adapter, "get_all_module_definitions", None)
+            modules = (getter() if getter is not None
+                       else self.adapter.get_modules())
+        except Exception as e:
+            logger.debug("semantic assignment module lookup failed: %s", e)
+            return candidates
+        for module in modules:
+            for member in getattr(module, "body", ()):
+                if "ProceduralBlock" not in str(getattr(member, "kind", "")):
+                    continue
+                for node in self._semantic_assignments_for_block(member, lhs_name):
+                    cand = self._semantic_candidate_for_node(node, want_file)
+                    if cand is not None:
+                        candidates.append(cand)
+        return candidates
+
+    @staticmethod
+    def _pick_semantic_assignment(candidates, want_line: int):
+        if not candidates:
+            return None
+        pool = [c for c in candidates if not c[3]] or candidates
+        if want_line:
+            for fname, line, node, _reset in pool:
+                if line == want_line:
+                    return fname, line, node
+        return pool[0][0], pool[0][1], pool[0][2]
+
+    def _find_semantic_assignment(self, signal_id: str, edge):
+        """Find the semantic AssignmentExpression for this driver and signal.
+
+        A reset-branch assignment is used only when no functional assignment
+        exists; this preserves the P197.5 functional-else evidence contract.
+        """
+        if edge is None or edge.assign_type == "continuous":
+            return None
+        lhs_name = signal_id.split(".")[-1] if signal_id else ""
+        lhs_name = lhs_name.split("[", 1)[0]
+        if not lhs_name:
+            return None
+        loc = getattr(edge, "source_location", None)
+        want_file = getattr(loc, "file", "") or ""
+        want_line = getattr(loc, "line_start", 0) or 0
+        candidates = self._semantic_assignment_candidates(lhs_name, want_file)
+        # Reset-branch polarity is a text heuristic today (P197.5); let the
+        # existing functional-line fallback own that case instead of guessing.
+        if any(c[3] for c in candidates):
+            return None
+        return self._pick_semantic_assignment(candidates, want_line)
+
     def resolve(self, signal_id: str, _seen: set[str] | None = None) -> Evidence:
         """解析单个信号的 evidence
 
@@ -289,13 +434,32 @@ class TraceEvidenceResolver:
             source_expr = edge.condition or edge.expression or ""
         ev.source_expr = source_expr
 
+        # 2b. [P199.17] semantic assignment authority for procedural assigns.
+        sem = self._find_semantic_assignment(signal_id, edge)
+        if sem is not None:
+            fname, line, _node = sem
+            ev.semantic_assignment = True
+            ev.assignment_line = line
+            ev.source_location = SourceLocation(
+                file=fname, line_start=line, line_end=line, column=0)
+            try:
+                lines = Path(fname).read_text(errors="ignore").splitlines()
+                if 1 <= line <= len(lines):
+                    ev.source_text = lines[line - 1].strip()
+            except OSError as e:
+                logger.debug("semantic assignment source read failed: %s", e)
+            ev.assignment_signal = signal_id
+
         # 3. source_location + source_text (从 edge)
-        ev.source_location = edge.source_location
-        if ev.source_location and not ev.source_location.is_empty():
-            # [V4-FIX] 用 edge.condition_ast (semantic) 拿 source text, 不用我们自己的 SourceLocation
-            full_text = self.adapter.get_source_text(edge.condition_ast) if edge.condition_ast else ""
-            if full_text:
-                ev.source_text = self._extract_line_by_offset(full_text, ev.source_location)
+        if not ev.semantic_assignment:
+            ev.source_location = edge.source_location
+            if ev.source_location and not ev.source_location.is_empty():
+                # [V4-FIX] 用 edge.condition_ast (semantic) 拿 source text
+                full_text = (self.adapter.get_source_text(edge.condition_ast)
+                             if edge.condition_ast else "")
+                if full_text:
+                    ev.source_text = self._extract_line_by_offset(
+                        full_text, ev.source_location)
 
         # 4. 找 start_syn (用于 walk parent chain)
         # V4: 优先用 condition_ast.syntax, fallback 用 semantic API
@@ -315,7 +479,8 @@ class TraceEvidenceResolver:
         if start_syn is None:
             self._source_line_from_file(ev)
             return ev
-        self._apply_syntax_location(ev, start_syn, signal_id)
+        if not ev.semantic_assignment:
+            self._apply_syntax_location(ev, start_syn, signal_id)
 
         # 5. 走 parent chain
         chain_syn = self._walk_parent_chain(start_syn, max_depth=8)
@@ -370,12 +535,13 @@ class TraceEvidenceResolver:
 
         # 7. source_text fallback（优先真正的 LHS 赋值行，而不是 if 条件行）
         lhs_name = signal_id.split(".")[-1] if signal_id else ""
+        if ev.semantic_assignment:
+            return ev
         if ev.source_location is not None and ev.source_location.file:
             text, line_no = self._assignment_line_from_file(
                 ev.source_location.file, ev.source_location.line_start, lhs_name)
             if text and line_no:
                 ev.source_text = text
-                from .coverage_models import SourceLocation
                 loc = ev.source_location
                 ev.source_location = SourceLocation(
                     file=loc.file, line_start=line_no, line_end=line_no,
@@ -394,7 +560,6 @@ class TraceEvidenceResolver:
                 ev.source_text = text
                 if snippet is not None and line_no:
                     loc = snippet.location
-                    from .coverage_models import SourceLocation
                     ev.source_location = SourceLocation(
                         file=loc.file, line_start=line_no, line_end=line_no,
                         column=loc.column,

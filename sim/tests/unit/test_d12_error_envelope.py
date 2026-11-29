@@ -374,6 +374,9 @@ def _normalise_intentional_paths_metadata(stdout: str) -> dict:
         payload.pop("source_text_truncated", None)
         payload.pop("enclosing_chain_truncated", None)
         payload.pop("verification_basis", None)
+        payload.pop("semantic_assignment", None)
+        payload.pop("assignment_line", None)
+        payload.pop("assignment_authority", None)
         if isinstance(payload.get("is_verified"), dict):
             payload["is_verified"] = {
                 **payload["is_verified"], "desc": "<P199.2 desc normalized>"}

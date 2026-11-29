@@ -200,6 +200,8 @@ def _functional_line_for(ev_dict, signal: str, sources=None):
 def _with_functional_line(ev_dict, signal: str, sources=None):
     if not isinstance(ev_dict, dict):
         return ev_dict
+    if ev_dict.get("semantic_assignment"):
+        return ev_dict
     if ev_dict.get("enclosing_class") or ev_dict.get("enclosing_constraint"):
         return ev_dict
     found = _functional_line_for(ev_dict, signal, sources)
@@ -232,7 +234,8 @@ def _compact_evidence(entry):
     if not isinstance(entry, dict):
         return entry
     keep = ("signal", "source_location", "source_text",
-            "source_text_truncated", "verification_basis", "is_verified",
+            "source_text_truncated", "semantic_assignment", "assignment_line",
+            "assignment_authority", "verification_basis", "is_verified",
             "credibility_score")
     return {k: entry[k] for k in keep if k in entry}
 
