@@ -5,7 +5,7 @@ import logging
 # ==============================================================================
 from dataclasses import dataclass
 
-from ..graph.contracts import DATA_EDGE_KINDS
+from ..graph.contracts import CONTROL_EDGE_KINDS, DATA_EDGE_KINDS
 from ..graph.models import DriverInfo, EdgeKind, NodeKind, SignalGraph, TraceNode
 
 logger = logging.getLogger(__name__)
@@ -1240,17 +1240,7 @@ class SignalTracer:
     @staticmethod
     def _is_control_edge(kind) -> bool:
         """控制类边不是数据驱动源（时钟/复位/三目分支/case）。"""
-        return kind in (
-            EdgeKind.CLOCK,
-            EdgeKind.RESET,
-            EdgeKind.BRANCH_CONDITION,
-            EdgeKind.BRANCH_TRUE,
-            EdgeKind.BRANCH_FALSE,
-            EdgeKind.BRANCH_RESULT,
-            EdgeKind.CASE_SELECT,
-            EdgeKind.CASE_ITEM,
-            EdgeKind.CASE_RESULT,
-        )
+        return kind in CONTROL_EDGE_KINDS
 
     def _pick_driver_edge(self, src, dst):
         """同一 (src,dst) 有多条边时优先取 DRIVER（wrapper_passthrough 与 CONNECTION 并存）。"""
@@ -1568,7 +1558,7 @@ class SignalTracer:
             return signal_id
         has_load = any(
             dst != signal_id
-            and any(e.kind in (EdgeKind.DRIVER, EdgeKind.CONNECTION)
+            and any(e.kind in DATA_EDGE_KINDS
                     for e in self.graph.get_edges(signal_id, dst))
             for dst in self.graph.successors(signal_id)
         )
@@ -1606,9 +1596,9 @@ class SignalTracer:
         loads = []
         seen_ids = set()
 
-        # [ADD 2026-06-11 Req-12] 默认 None 走 DRIVER+CONNECTION; 指定 allowed_kinds 则照走
+        # [P199.8] default data-edge policy is single-sourced from contracts.
         if allowed_kinds is None:
-            allowed_kinds = {EdgeKind.DRIVER, EdgeKind.CONNECTION}
+            allowed_kinds = set(DATA_EDGE_KINDS)
 
         for succ in self.graph.successors(signal_id):
             if succ == signal_id:
@@ -1687,7 +1677,7 @@ class SignalTracer:
         loads = []
         seen_ids = set()
         if allowed_kinds is None:
-            allowed_kinds = {EdgeKind.DRIVER, EdgeKind.CONNECTION}
+            allowed_kinds = set(DATA_EDGE_KINDS)
         # [iter_240] 不再需要"零结果时补一条 MIG"的兜底 —— 跨模块跳转已是遍历的一步
         # (跨模块边已在图里)。
         self._trace_loads_recursive(signal_id, loads, seen_ids, current_depth=0, max_depth=max_depth,
@@ -1735,7 +1725,7 @@ class SignalTracer:
         seen_ids.add(signal_id)
 
         if allowed_kinds is None:
-            allowed_kinds = {EdgeKind.DRIVER, EdgeKind.CONNECTION}
+            allowed_kinds = set(DATA_EDGE_KINDS)
 
         for src, dst in self._outgoing_pairs(signal_id):
             if src == signal_id:
@@ -1872,22 +1862,15 @@ class SignalTracer:
             # 与 fanin 的 F2 对称（位节点可能只是切片展开产物，真实负载挂在总线上）。
             signal_id = self._load_bus_fallback(signal_id)
         # [ADD 2026-06-11 Req-12] 计算要包含的边类型
-        allowed_kinds = {EdgeKind.DRIVER, EdgeKind.CONNECTION}
+        allowed_kinds = set(DATA_EDGE_KINDS)
         if include_clock:
             allowed_kinds.add(EdgeKind.CLOCK)
         if include_reset:
             allowed_kinds.add(EdgeKind.RESET)
         # [FIX 2026-08-21 Plan B Step 2] 包含 conditional branches (?: / case)
         if include_conditional:
-            allowed_kinds.update({
-                EdgeKind.BRANCH_CONDITION,
-                EdgeKind.BRANCH_TRUE,
-                EdgeKind.BRANCH_FALSE,
-                EdgeKind.BRANCH_RESULT,
-                EdgeKind.CASE_SELECT,
-                EdgeKind.CASE_ITEM,
-                EdgeKind.CASE_RESULT,
-            })
+            allowed_kinds.update(CONTROL_EDGE_KINDS - {
+                EdgeKind.CLOCK, EdgeKind.RESET})
         # [iter_240] 作用域: 指定了 module (限定查询) → 不跨模块边界, 只答该模块内
         allow_cross = (module is None) if allow_cross_module is None else allow_cross_module
         scope_prefix = self._scope_prefix_for(signal_id, allow_cross)
