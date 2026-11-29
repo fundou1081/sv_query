@@ -10,7 +10,7 @@
 
 | 项 | 值 | 说明 |
 |---|---|---|
-| 源码规模 | 160 文件 / 54,203 行 | `find src -name "*.py"`（2026-11-16 实测） |
+| 源码规模 | 161 文件 / 54,203 行 | `find src -name "*.py"`（2026-11-16 实测） |
 | 测试规模 | 508 测试文件 / 74,688 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
 | 全量 (canonical) | **3441 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 123 `deferred` (opensource suite); 35 subtests) | **2026-11-28 P194.5.19 全量复核（3441）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
@@ -151,6 +151,7 @@
 | [validation/CODE_SMELL_AUDIT_2026-11-23.md](validation/CODE_SMELL_AUDIT_2026-11-23.md) | **P197**: verify/cache/semantic heuristics audit; P194.5d blocked |
 | [validation/P19810_PART_SELECT_2026-11-25.md](validation/P19810_PART_SELECT_2026-11-25.md) | **P198.10** part-select investigation; fix split into 10a/10b/10c |
 | [validation/P199_ARCH_REVIEW_2026-11-28.md](validation/P199_ARCH_REVIEW_2026-11-28.md) | **0.3.9 architecture review**: requirement→gap and P1/P2 table |
+| [validation/reviews/2026-11-29_022c100.md](validation/reviews/2026-11-29_022c100.md) | P199.8 review: PASS WITH CAVEATS; edge policy single-sourced |
 | [validation/reviews/2026-11-29_2f57fbf5.md](validation/reviews/2026-11-29_2f57fbf5.md) | P199.7 review: PASS WITH CAVEATS; condition tri-state |
 | [validation/reviews/2026-11-29_67edb23c.md](validation/reviews/2026-11-29_67edb23c.md) | P199.6 review: PASS WITH CAVEATS; canonical edge counts |
 | [validation/reviews/2026-11-29_ceb95079.md](validation/reviews/2026-11-29_ceb95079.md) | P199.5 review: PASS WITH CAVEATS; ports scope resolution |

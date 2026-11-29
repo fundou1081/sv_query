@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P199.8 consolidate hardcoded control/data edge sets in recursive fanin onto contracts.py <进行中>
+current item : P199.9 line_is_lhs support @* event control (always @* q = d) <待做>
 
 ## 计划树
 
@@ -648,7 +648,7 @@ P199 requirements → architecture hardening (0.3.9 worker review) <待做>
 -- P199.5 ports module-name -> elaborated instance resolution (W039-08) <已完成>
 -- P199.6 snapshot canonical edge_count + structured JSON save errors (W039-09/10) <已完成>
 -- P199.7 condition availability tri-state instead of false/unconditional sentinel (W039-05) <已完成>
--- P199.8 consolidate hardcoded control/data edge sets in recursive fanin onto contracts.py <进行中>
+-- P199.8 consolidate hardcoded control/data edge sets in recursive fanin onto contracts.py <已完成>
 -- P199.9 line_is_lhs support @* event control (always @* q = d) <待做>
 -- P199.10 evidence source-line selection for one-line if/else condition branches <待做>
 -- P199.11 snapshot connection alias carries assignment_signal (top.y from snapshot) <待做>

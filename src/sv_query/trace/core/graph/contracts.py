@@ -57,6 +57,17 @@ CONTROL_EDGE_KINDS: frozenset[EdgeKind] = frozenset({
     EdgeKind.CASE_RESULT,
 })
 
+#: 条件边 —— 三目/case 分支；不含 CLOCK/RESET 时序边。
+CONDITIONAL_EDGE_KINDS: frozenset[EdgeKind] = frozenset({
+    EdgeKind.BRANCH_CONDITION,
+    EdgeKind.BRANCH_TRUE,
+    EdgeKind.BRANCH_FALSE,
+    EdgeKind.BRANCH_RESULT,
+    EdgeKind.CASE_SELECT,
+    EdgeKind.CASE_ITEM,
+    EdgeKind.CASE_RESULT,
+})
+
 #: 结构边 —— 位 / 成员聚合与层级定位。不能冒充数据驱动。
 STRUCTURAL_EDGE_KINDS: frozenset[EdgeKind] = frozenset({
     EdgeKind.BIT_SELECT,
@@ -166,6 +177,7 @@ def data_edge_view(signal_graph):
 __all__ = [
     "DATA_EDGE_KINDS",
     "CONTROL_EDGE_KINDS",
+    "CONDITIONAL_EDGE_KINDS",
     "STRUCTURAL_EDGE_KINDS",
     "CLASS_EDGE_KINDS",
     "SIGNAL_EDGE_KINDS",

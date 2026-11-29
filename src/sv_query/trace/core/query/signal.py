@@ -5,7 +5,7 @@ import logging
 # ==============================================================================
 from dataclasses import dataclass
 
-from ..graph.contracts import CONTROL_EDGE_KINDS, DATA_EDGE_KINDS
+from ..graph.contracts import CONDITIONAL_EDGE_KINDS, CONTROL_EDGE_KINDS, DATA_EDGE_KINDS
 from ..graph.models import DriverInfo, EdgeKind, NodeKind, SignalGraph, TraceNode
 
 logger = logging.getLogger(__name__)
@@ -1845,7 +1845,7 @@ class SignalTracer:
         if include_control:
             raise ValueError(
                 "include_control is unsupported: graph builder emits no CONTROL edges; "
-                "use include_conditional / --include-conditional for branch conditions"
+                "use include_conditional (Python API) or `graph subgraph --edge-kinds branch` for branch conditions"
             )
         signal_id = self.make_id(signal, module)
         # [iter_294 / PLAN P6.2] 记录原始位索引：lift/回退到总线后仍按位映射表达式负载
@@ -1869,8 +1869,7 @@ class SignalTracer:
             allowed_kinds.add(EdgeKind.RESET)
         # [FIX 2026-08-21 Plan B Step 2] 包含 conditional branches (?: / case)
         if include_conditional:
-            allowed_kinds.update(CONTROL_EDGE_KINDS - {
-                EdgeKind.CLOCK, EdgeKind.RESET})
+            allowed_kinds.update(CONDITIONAL_EDGE_KINDS)
         # [iter_240] 作用域: 指定了 module (限定查询) → 不跨模块边界, 只答该模块内
         allow_cross = (module is None) if allow_cross_module is None else allow_cross_module
         scope_prefix = self._scope_prefix_for(signal_id, allow_cross)
@@ -1938,7 +1937,7 @@ class SignalTracer:
         if include_control:
             raise ValueError(
                 "include_control is unsupported: graph builder emits no CONTROL edges; "
-                "use include_conditional / --include-conditional for branch conditions"
+                "use include_conditional (Python API) or `graph subgraph --edge-kinds branch` for branch conditions"
             )
         signal_id = self.make_id(signal, module)
         # [iter_240] 作用域同上 (显式覆盖优先: 内部调用已传完整 id, 不能再按 module 推导)
