@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P199.19 line_is_lhs else-only/compound-condition/deep-prefix gaps (P2) <进行中>
+current item : P199.0 0.3.10 fast-follow release gate: P199.1–P199.3 P1 closed + independent review <待做>
 
 ## 计划树
 
@@ -659,7 +659,7 @@ P199 requirements → architecture hardening (0.3.9 worker review) <待做>
 -- P199.16 condition tri-state golden coverage + D12 type lock + condition_status naming review <已完成>
 -- P199.17 semantic assignment authority for procedural evidence (resolver binds non-reset always/initial AssignmentExpression; semantic_assignment/assignment_line) <已完成>
 -- P199.18 semantic candidate selection per driver/bit (multi-driver trap, reset scope) + initial evidence; remove dead pool filter <已完成>
--- P199.19 line_is_lhs else-only/compound-condition/deep-prefix gaps (P2) <进行中>
+-- P199.19 line_is_lhs else-only/compound-condition/deep-prefix gaps (P2) <已完成>
 P198 typed semantic expression IR (2026-11-24) <已完成>
 -- P198.1 Expr/AssignmentExpr/ExpressionStore + strict serialization <已完成>
 -- P198.2 semantic AST builder for IR <已完成>

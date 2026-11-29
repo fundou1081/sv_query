@@ -101,8 +101,12 @@ def line_is_lhs(text: str, signal: str) -> bool:
     leaf = (signal or "").rsplit(".", 1)[-1].split("[", 1)[0]
     if not leaf:
         return False
-    code = strip_block_comments(text or "").split("//")[0]
+    code = strip_block_comments(text or "")
     code = _without_string_literals(code)
+    code = code.split("//")[0]
+    if re.match(r"^\s*(?:logic|wire|reg|bit|input|output|inout|parameter|localparam|constraint|`define)\b",
+                code):
+        return False
     code = _blank_parenthesized(code)
     # Any statement position (after ; begin else end label) may hold the LHS.
     prefix = r"(?:[A-Za-z_$][\w$]*\s*\.\s*)*"

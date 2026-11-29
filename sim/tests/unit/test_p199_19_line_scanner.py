@@ -8,6 +8,9 @@ def test_else_only_assignment_after_other_statement():
     text = "always_comb begin if (s) q <= d; else r <= 1'b0; end"
     assert line_is_lhs(text, "q") is True
     assert line_is_lhs(text, "r") is True
+    assert line_is_lhs("logic q = d;", "q") is False
+    assert line_is_lhs("parameter q = 8;", "q") is False
+    assert line_is_lhs("constraint c { q <= d; }", "q") is False
 
 
 def test_compound_condition_does_not_become_lhs():
@@ -25,3 +28,6 @@ def test_deep_prefixes_and_non_statement_assignments():
     assert line_is_lhs('$display("q <= d");', "q") is False
     assert line_is_lhs("// q <= d", "q") is False
     assert line_is_lhs("q == d;", "q") is False
+    assert line_is_lhs("mem[0] <= d;", "top.mem[0]") is True
+    assert line_is_lhs('msg = "q <= d";', "q") is False
+    assert line_is_lhs('$display("http://x"); q <= d;', "q") is True
