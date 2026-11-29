@@ -32,7 +32,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from pyslang.pyslang.ast import ExpressionKind, StatementKind  # [V6.9] semantic AST only
+from pyslang.pyslang.ast import ExpressionKind, StatementKind, UnaryOperator  # [V6.9] semantic AST only
 
 from ..ast_utils import kind_matches, unwrap
 from ..graph.models import EdgeKind, NodeKind, TraceNode
@@ -895,6 +895,9 @@ def _expr_signal_names(expr, h) -> set[str]:
 
 def _apply_unary_polarity(expr, h, out: dict[str, set[bool]]) -> bool:
     if "Unary" not in str(getattr(expr, "kind", "")):
+        return False
+    if getattr(expr, "op", None) not in (
+            UnaryOperator.LogicalNot, UnaryOperator.BitwiseNot):
         return False
     operand = getattr(expr, "operand", None)
     sub = _expr_leaf_name(operand, h) if operand is not None else ""

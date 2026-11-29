@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P199.21 semantic reset authority** `<进行中>`
+- **当前 item**: **P199.22 remove is_reset name flags/edges** `<待做>`
 - **发布**: 0.3.9 已上 PyPI/GitHub；0.3.10 未发布，等 P199.20–P199.26 和 release gate。
 - **regex 审计**: 166 条命中（130 semantic-critical；40 P1 候选；77 P2；13 P3）。
 - **未完成叶子**:
@@ -36,7 +36,7 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3475 passed / 0 failed / 123 deferred / 0 unexecuted
+canonical:  3479 passed / 0 failed / 123 deferred / 0 unexecuted
 opensource: 112 passed / 11 skipped / 0 failed
 ```
 

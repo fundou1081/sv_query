@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P199.21 semantic reset authority: match event-control signal + guard polarity (negedge+!rst / posedge+rst); async only, sync reset and unprovable cases => unknown; no signal-name substring <进行中>
+current item : P199.22 remove name-based reset inference: graph_builder is_reset flag, connection_extractor port reset flag, always/event reset assumptions, source_assignment reset condition/active-low/nearest-if, architecture clock-reset name check; remove or emit unknown, never true by name <待做>
 
 ## 计划树
 
@@ -641,10 +641,10 @@ P196 independent review follow-up (2026-11-22) <已完成>
 
 P199 requirements → architecture hardening (0.3.9 worker review) <待做>
 -- P199.20 string-heuristic policy + full-source scanner: scan all src, report allowlisted exceptions too, fix dead check_discipline path <已完成>
--- P199.21 semantic reset authority: match event-control signal + guard polarity (negedge+!rst / posedge+rst); async only, sync reset and unprovable cases => unknown; no signal-name substring <进行中>
+-- P199.21 semantic reset authority: match event-control signal + guard polarity (negedge+!rst / posedge+rst); async only, sync reset and unprovable cases => unknown; no signal-name substring <已完成>
 -- P199.22 remove name-based reset inference: graph_builder is_reset flag, connection_extractor port reset flag, always/event reset assumptions, source_assignment reset condition/active-low/nearest-if, architecture clock-reset name check; remove or emit unknown, never true by name <待做>
 -- P199.23 evidence reset selection: use semantic reset metadata; when reset identity is unknown, choose functional assignment or return unknown; never let text-derived reset heuristic decide is_verified <待做>
--- P199.24 reset-removal validation: update tests/goldens/claims; SERV/picorv32 real-project regression; profile resets may be empty/unknown; bump graph/cache semantics if serialized flags change; document user-visible reset degradation <待做>
+-- P199.24 reset-removal validation: update tests/goldens/claims; SERV/picorv32 real-project regression; profile resets may be empty/unknown; bump graph/cache semantics if serialized flags change; document OR-guard/left-literal/sync-reset false negatives <待做>
 -- P199.25 CDC retention decision: audit API/CLI/tests/claims + name-based clock/reset/sync dependencies <待做>
 -- P199.26 CDC execute: remove from core or move to exp with explicit heuristic labels/limitations <待做>
 -- P199.0 0.3.10 fast-follow release gate: P199.1–P199.26 closed + independent review <待做>
