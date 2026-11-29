@@ -81,17 +81,34 @@ def strip_block_comments(text: str) -> str:
     return re.sub(r"/\*.*?\*/", _blank, text, flags=re.S)
 
 
+def _blank_parenthesized(code: str) -> str:
+    """Blank every parenthesized group (conditions, calls, event controls)."""
+    out = []
+    depth = 0
+    for ch in code:
+        if ch == "(":
+            depth += 1
+            out.append(" ")
+        elif ch == ")":
+            depth = max(0, depth - 1)
+            out.append(" ")
+        else:
+            out.append(" " if depth else ch)
+    return "".join(out)
+
+
 def line_is_lhs(text: str, signal: str) -> bool:
-    leaf = signal.rsplit(".", 1)[-1]
-    code = strip_block_comments(text or "").split("//")[0].strip()
+    leaf = (signal or "").rsplit(".", 1)[-1].split("[", 1)[0]
+    if not leaf:
+        return False
+    code = strip_block_comments(text or "").split("//")[0]
+    code = _without_string_literals(code)
+    code = _blank_parenthesized(code)
+    # Any statement position (after ; begin else end label) may hold the LHS.
+    prefix = r"(?:[A-Za-z_$][\w$]*\s*\.\s*)*"
     pat = re.compile(
-        rf"^(?:(?:begin\s+|end\s+|else\s+|"
-        rf"if\s*\([^)]*\)\s*|"
-        rf"initial\s+|"
-        rf"always(?:_comb|_ff|_latch)?\s+|"
-        rf"@\s*(?:\([^)]*\)|\*)\s*)){{0,5}}"
-        rf"(?:[^:;]+:\s*)?(?:begin\s+)?(?:assign\s+)?"
-        rf"{re.escape(leaf)}\b\s*(?:\[[^\]]+\])?\s*(?:<=|=(?!=))")
+        rf"(?<![\w$]){prefix}{re.escape(leaf)}(?![\w$])"
+        rf"\s*(?:\[[^\]]+\])?\s*(?:<=|=(?!=))")
     return bool(pat.search(code))
 
 
