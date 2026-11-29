@@ -257,7 +257,7 @@ module top(input clk, input [7:0] d, input [1:0] i, output reg [7:0] q);
   logic t;
   assign mem[1] = d;
   assign t = mem[i][0];
-  always_ff @(posedge clk or negedge t) q <= d;
+  always_ff @(posedge clk or negedge t) if (!t) q <= 0; else q <= d;
 endmodule"""
         s = _run("fanin", "top.q", src, tmp_path)
         assert s["precision"] == "unknown"

@@ -856,48 +856,157 @@ def _collect_stmts_with_context(n, ctx=None, *, h: 'AlwaysHelpers', genvar_ctx: 
 
 
 
-def _extract_reset_from_always(n, *, h: 'AlwaysHelpers') -> str:
-    """[V6.9] 提取 reset 信号 — 优先 semantic AST .timing.events, fallback syntax tree。
+def _expr_leaf_name(node, h) -> str:
+    sym = getattr(node, "symbol", None)
+    if sym is None:
+        return ""
+    raw = getattr(node, "syntax", None)
+    sig = h.get_signal(node) if raw is not None else ""
+    if not sig:
+        sig = getattr(sym, "name", "") or ""
+    return str(sig).rsplit(".", 1)[-1].split("[", 1)[0]
 
-    策略:
-    1. 优先找 NegEdge event（异步低有效复位）
-    2. 如果 events >= 2, 第二个 event 的信号也是 reset（posedge rst 场景）
+
+def _expr_children(node):
+    for attr in ("operand", "left", "right", "value"):
+        child = getattr(node, attr, None)
+        if child is not None and child is not node:
+            yield child
+
+
+def _expr_signal_names(expr, h) -> set[str]:
+    """Collect signal leaves from a semantic condition expression (no text)."""
+    names: set[str] = set()
+    if expr is None:
+        return names
+
+    def walk(node) -> None:
+        if node is None:
+            return
+        leaf = _expr_leaf_name(node, h)
+        if leaf:
+            names.add(leaf)
+        for child in _expr_children(node):
+            walk(child)
+
+    walk(expr)
+    return names
+
+
+def _apply_unary_polarity(expr, h, out: dict[str, set[bool]]) -> bool:
+    if "Unary" not in str(getattr(expr, "kind", "")):
+        return False
+    operand = getattr(expr, "operand", None)
+    sub = _expr_leaf_name(operand, h) if operand is not None else ""
+    if not sub:
+        return False
+    out.setdefault(sub, set()).add(False)
+    return True
+
+
+def _equality_polarity(expr, h, out: dict[str, set[bool]]) -> None:
+    op = str(getattr(expr, "op", "")).lower()
+    left, right = getattr(expr, "left", None), getattr(expr, "right", None)
+    target = _expr_leaf_name(left, h) or _expr_leaf_name(right, h)
+    lit = str(getattr(right, "constant", "") or "")
+    negated = "inequality" in op
+    if not target:
+        return
+    if lit in ("1'b0", "0", "'0"):
+        out.setdefault(target, set()).add(negated)
+    elif lit in ("1'b1", "1", "'1"):
+        out.setdefault(target, set()).add(not negated)
+
+
+def _binary_polarities(expr, h, out: dict[str, set[bool]]) -> None:
+    op = str(getattr(expr, "op", "")).lower()
+    if "and" in op:
+        _expr_polarities(getattr(expr, "left", None), h, out)
+        _expr_polarities(getattr(expr, "right", None), h, out)
+    elif "equality" in op or "inequality" in op:
+        _equality_polarity(expr, h, out)
+
+
+def _expr_polarities(expr, h, out: dict[str, set[bool]]) -> None:
+    """Collect (signal -> asserted-high/low) from a semantic guard expression."""
+    if expr is None or _apply_unary_polarity(expr, h, out):
+        return
+    leaf = _expr_leaf_name(expr, h)
+    if leaf:
+        out.setdefault(leaf, set()).add(True)
+        return
+    if "Binary" in str(getattr(expr, "kind", "")):
+        _binary_polarities(expr, h, out)
+
+
+def _guard_polarities(n, h) -> dict[str, set[bool]]:
+    """Signals and asserted polarity in conditional predicates."""
+    out: dict[str, set[bool]] = {}
+    body = getattr(n, "body", None)
+    if body is None or not hasattr(body, "visit"):
+        return out
+
+    def visit(node) -> bool:
+        if "Conditional" in str(getattr(node, "kind", "")):
+            try:
+                conditions = list(getattr(node, "conditions", ()) or ())
+            except TypeError:
+                conditions = []
+            for cond in conditions:
+                _expr_polarities(getattr(cond, "expr", None), h, out)
+        return True
+
+    try:
+        body.visit(visit)
+    except Exception as e:
+        logger.debug("semantic reset guard walk failed: %s", e)
+    return out
+
+
+def _event_signal(evt, h) -> tuple[str, str]:
+    expr = getattr(evt, "expr", None) or getattr(evt, "expression", None)
+    if expr is None:
+        return "", ""
+    sig = h.get_signal(expr) or ""
+    leaf = str(sig).rsplit(".", 1)[-1].split("[", 1)[0]
+    edge = str(getattr(evt, "edge", ""))
+    return leaf, edge
+
+
+def _extract_reset_from_always(n, *, h: 'AlwaysHelpers') -> str:
+    """Reset from semantic relation: event signal must appear in a guard.
+
+    Async reset identity is accepted only when exactly one event-control
+    signal is referenced by a conditional predicate. Sync reset, unguarded
+    resets, and ambiguous multi-clock/reset event lists return "" (unknown).
+    No signal-name substring is used.
     """
-    reset_signal = ""
-    events = []
-    # [V6.9] 优先 semantic AST: TimedStatement.timing.events (SignalEventControl list)
     body = getattr(n, "body", None)
     timing = getattr(body, "timing", None) if body else None
-    if timing:
-        events = getattr(timing, "events", None) or []
-    # Fallback: syntax tree timingControl.events
+    events = list(getattr(timing, "events", ()) or ()) if timing else []
     if not events:
         syntax = getattr(n, "syntax", None)
-        if syntax:
-            tc = getattr(syntax, "timingControl", None)
-            if tc:
-                events = getattr(tc, "events", []) or []
-    if events and hasattr(events, "__iter__") and not isinstance(events, str):
-        evt_list = list(events)
-        # 策略 1: 找 NegEdge（异步低有效复位）
-        for evt in evt_list:
-            edge_str = str(getattr(evt, "edge", ""))
-            if "NegEdge" in edge_str:
-                expr = getattr(evt, "expr", None) or getattr(evt, "expression", None)
-                if expr:
-                    sig = h.get_signal(expr)
-                    reset_signal = sig if (sig and not sig.startswith("Expression(")) else str(expr).strip()
-                    break
-        # 策略 2: 如果没有 NegEdge 但 events >= 2, 第二个是 reset（posedge rst 场景）
-        if not reset_signal and len(evt_list) >= 2:
-            evt = evt_list[1]
-            expr = getattr(evt, "expr", None) or getattr(evt, "expression", None)
-            if expr:
-                sig = h.get_signal(expr)
-                reset_signal = sig if (sig and not sig.startswith("Expression(")) else str(expr).strip()
-    return reset_signal
+        tc = getattr(syntax, "timingControl", None) if syntax else None
+        events = list(getattr(tc, "events", ()) or ()) if tc else []
+    if not events:
+        return ""
 
-
+    guard_polarities = _guard_polarities(n, h)
+    if not guard_polarities:
+        return ""
+    candidates = []
+    for evt in events:
+        leaf, edge = _event_signal(evt, h)
+        polarities = guard_polarities.get(leaf, set())
+        expected = (False if "NegEdge" in edge
+                    else True if "PosEdge" in edge else None)
+        if expected is not None and expected in polarities:
+            candidates.append(leaf)
+    # Ambiguous (clock and reset both appear in guards) => unknown.
+    unique = list(dict.fromkeys(candidates))
+    if len(unique) != 1:
+        return ""
+    return unique[0]
 
 
 def _get_always_body_items(n, *, h: 'AlwaysHelpers') -> list:

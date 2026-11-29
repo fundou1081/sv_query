@@ -491,7 +491,7 @@ endmodule'''
         """
         source = '''
 module top(input clk, input rst_n, output logic q);
-    always_ff @(posedge clk or negedge rst_n) q <= 1;
+    always_ff @(posedge clk or negedge rst_n) if (!rst_n) q <= 1'b0; else q <= 1;
 endmodule'''
         graph = self._build_graph(source)
 

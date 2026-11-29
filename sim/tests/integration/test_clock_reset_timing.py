@@ -122,7 +122,7 @@ class TestResetEdge(unittest.TestCase):
         """
         source = '''
 module top(input clk, input rst, output logic q);
-    always_ff @(posedge clk or posedge rst) q <= 1'b0;
+    always_ff @(posedge clk or posedge rst) if (rst) q <= 1'b0; else q <= q;
 endmodule'''
 
         graph = self._build_graph(source)
@@ -150,7 +150,7 @@ endmodule'''
         """
         source = '''
 module top(input clk, input rst_n, output logic q);
-    always_ff @(posedge clk or negedge rst_n) q <= 1'b0;
+    always_ff @(posedge clk or negedge rst_n) if (!rst_n) q <= 1'b0; else q <= q;
 endmodule'''
 
         graph = self._build_graph(source)
