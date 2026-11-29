@@ -2,32 +2,33 @@
 
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验；动态值由外部波形工具提供。
-> **状态**: 0.3.9 已发布；worker 架构复审发现 3 个 pre-existing P1，进入 P199/0.3.10 fast-follow。
-> **最后更新**: 2026-11-28 (0.3.9 architecture review)
+> **状态**: 0.3.9 已发布；P199.1–P199.19 完成；regex/字符串审计后进入 P199.20–P199.26。
+> **最后更新**: 2026-11-29 (regex/string heuristic audit)
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P199.0 0.3.10 release gate** `<待做>`
-- **发布**: 0.3.9 已上 PyPI/GitHub；0.3.10 为 P1 修复 fast-follow，未发布。
-- **架构复审**: [P199_ARCH_REVIEW_2026-11-28.md](docs/validation/P199_ARCH_REVIEW_2026-11-28.md)
-- **worker 原始报告**: [2026-11-28_fe379c03.md](docs/validation/reviews/2026-11-28_fe379c03.md)
+- **当前 item**: **P199.20 string-heuristic policy + full-source scanner** `<待做>`
+- **发布**: 0.3.9 已上 PyPI/GitHub；0.3.10 未发布，等 P199.20–P199.26 和 release gate。
+- **regex 审计**: 166 条命中（130 semantic-critical；40 P1 候选；77 P2；13 P3）。
 - **未完成叶子**:
-  - P199.1–P199.7（0.3.10 内部工作）
+  - P199.20–P199.26（内部）
+  - P199.0（0.3.10 release gate，最后）
   - P194.5d（blocked，外部 benchmark）
   - P193.10（外部 trial users）
 
 ### 0.3.10 顺序
 
 ```text
-1. P199.1 edge authority（P1）
-2. P199.2 evidence authority ✅（P1）
-3. P199.3 semantic literal classification ✅（P1）
-4. P199.4 session contract ✅
-5. P199.5/6 identity + snapshot metadata
-6. P199.7 tri-state
-7. P199.0 release gate + independent review
+1. P199.20 全 src 字符串启发式扫描 + 允许项也上报 + 修死门禁
+2. P199.21 semantic reset authority（event-control + guard）
+3. P199.22 删除 is_reset 名字标志/边
+4. P199.23 evidence reset 选择 semantic/unknown
+5. P199.24 tests/goldens/claims + real-project regression
+6. P199.25 CDC 留存评估
+7. P199.26 CDC 执行（移出 core 或 exp）
+8. P199.0 release gate + independent review
 ```
 
 ---
@@ -45,29 +46,35 @@ opensource: 112 passed / 11 skipped / 0 failed
 
 ---
 
-## 🚨 0.3.9 历史 P1（已由 P199.1–P199.3 修复）
+## 🚨 字符串启发式审计（2026-11-29）
+
+完整清单：`/tmp/regex_inventory.md` / `/tmp/regex_inventory.csv`（worker 只读产物）。
+
+结论：
 
 ```text
-W039-01  CLOCK 边 -> 已修（P199.1）
-W039-02  is_verified condition line -> 已修（P199.2）
-W039-03  ID regex literal -> 已修（P199.3）
+最近 P199 的 evidence authority 仍叠加在 line_is_lhs 文本层上。
+clock/reset 名字启发式、CDC "sync" 名字、wrapper/bit-select ID regex
+等是更高风险的历史债。
 ```
 
-Claims：C-87 / C-88 / C-89 `verified`。0.3.10 尚余 P2 项 P199.4–P199.11。
-
-### 0.3.9 已知 P2
+规则（已写入 AGENTS.md 铁律 15 / CODING_STYLE §13）：
 
 ```text
-W039-04 snapshot evidence 选 CLOCK 边
-W039-05 condition 缺失被写成 false/unconditional
-W039-06 session `arguments` contract mismatch
-W039-07 session verify_consistency 只支持 connection
-W039-08 ports module-name 与 instance-path namespace 不一致
-W039-09 snapshot edge_count raw vs canonical 不一致
-W039-10 snapshot save 文件类型错误无结构化 JSON
+禁止用信号名/字符串启发式推断 reset/clock/CDC/类型等 RTL 语义。
+任何字符串/regex 语义判断（含已许可例外）都必须被扫描并上报；
+allowlist 只能标注风险，不得静默跳过；用户做最终判断。
 ```
 
----
+已知高风险（待 P199.20+ 处理）：
+
+```text
+graph_builder is_clock/is_reset 按名字 -> role/profile
+connection_extractor port is_clock/is_reset 按名字
+driver_extractor reset 名字/第二 event 假设
+source_assignment reset condition/polarity/near-if 文本
+clock_domain CDC 依赖 is_clock/is_reset + "sync" 名字
+```
 
 ## 🧭 产品边界
 
@@ -76,10 +83,10 @@ W039-10 snapshot save 文件类型错误无结构化 JSON
 ```
 
 - 39 core + 6 exp（exp 是 hidden 直接命令，不是 `svq exp` 命名空间）；
-- coverage generation / `coverage.gen` 暂不推进；若重启，以 sv_query 为基底单开项目；
-- RTL typo detection / ranking 属于独立项目 `rtl_typo_checker`；
+- coverage generation 暂不推进；RTL typo detection 属于独立项目；
 - interactive debug（P62.2）no-go，不开发 UI/REPL；
-- 外部 benchmark / 真实用户验证仍由 P194.5d / P193.10 承担，未完成。
+- CDC 当前无 CLI 命令，仅有内部 `ClockDomainTracer` 和 Python API；P199.25/26 决定去留；
+- 外部 benchmark / 真实用户验证由 P194.5d / P193.10 承担。
 
 ## 🚫 不要再做的事
 
@@ -87,4 +94,4 @@ W039-10 snapshot save 文件类型错误无结构化 JSON
 - 不要用旧 `visualize` / `cdc` / `timing` / `sva` / `risk` 作为当前示例；
 - 不要把 123 deferred 写成 unexecuted；
 - 不要在未标定的 `trace impact` 风险分上做绝对风险声明；
-- 不要把 `drivers --depth 1` 或 `is_verified` 在 W039-01/02 修复前当作最终权威。
+- 禁止新增“按信号名猜 reset/clock/CDC/类型”的语义逻辑，除非 PLAN/CLAIMS 显式许可且扫描器上报。

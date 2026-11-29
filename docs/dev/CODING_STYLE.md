@@ -214,7 +214,11 @@ max 142，CC>10 占 25.8% —— 存量债不该阻塞每次提交。棘轮只�
 `uvm_declare_p_sequencer` / `type_id::create` / factory create）。
 原因：预处理器把宏从 semantic syntax 中去掉，当前 pyslang 版本不提供宏节点。
 
-- 例外代码只允许在 `src/sv_query/trace/core/query/uvm.py`；
+- UVM 宏例外代码只允许在 `src/sv_query/trace/core/query/uvm.py`；
 - 输出必须标 `confidence: "syntactic"`；
-- 机械检查：`python3 tools/check_semantic_regex.py`；
-- 详细规则见 DISCIPLINE §3.5。
+- **禁止用信号名/字符串启发式推断 reset/clock/CDC/类型等 RTL 语义**；无法从
+  semantic AST/图元数据证明时，输出 `unknown`/空，不得猜 true。
+- 任何字符串/regex 语义判断（包括已登记例外）都必须被扫描并上报；allowlist
+  只能标注风险，不得静默跳过。用户对例外做最终判断。
+- 机械检查：`python3 tools/check_semantic_regex.py`（P199.20 将扩展为全 src +
+  上报 allowlist 命中）；详细规则见 DISCIPLINE §3.5。

@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P199.0 0.3.10 fast-follow release gate: P199.1–P199.3 P1 closed + independent review <待做>
+current item : P199.20 string-heuristic policy + full-source scanner: scan all src, report allowlisted exceptions too, fix dead check_discipline path <待做>
 
 ## 计划树
 
@@ -640,7 +640,14 @@ P196 independent review follow-up (2026-11-22) <已完成>
 -- P196.5 reconcile C-49 scope + stdio envelope contract + docs/count attribution <已完成>
 
 P199 requirements → architecture hardening (0.3.9 worker review) <待做>
--- P199.0 0.3.10 fast-follow release gate: P199.1–P199.3 P1 closed + independent review <待做>
+-- P199.20 string-heuristic policy + full-source scanner: scan all src, report allowlisted exceptions too, fix dead check_discipline path <待做>
+-- P199.21 semantic reset authority from event-control + guard relation (no name substring) <待做>
+-- P199.22 remove is_reset name flags/edges from graph_builder / connection_extractor / driver_extractor; unknown when unprovable <待做>
+-- P199.23 evidence reset-branch selection uses semantic reset metadata or explicit unknown; retire source_assignment name heuristics <待做>
+-- P199.24 reset-removal tests/goldens/claims + SERV/picorv32 regression <待做>
+-- P199.25 CDC retention decision: audit API/CLI/tests/claims + name-based clock/reset/sync dependencies <待做>
+-- P199.26 CDC execute: remove from core or move to exp with explicit heuristic labels/limitations <待做>
+-- P199.0 0.3.10 fast-follow release gate: P199.1–P199.26 closed + independent review <待做>
 -- P199.1 data-edge authority for all fanin surfaces (drivers depth=1, verify_driver, snapshot evidence; W039-01/04) <已完成>
 -- P199.2 evidence is_verified requires assignment/semantic assignment_id, not token/condition (W039-02) <已完成>
 -- P199.3 semantic NodeKind.CONST literal classification (no id regex) in verification (W039-03) <已完成>

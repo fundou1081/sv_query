@@ -58,13 +58,16 @@ RTL/filelist/snapshot
 8. 同一语义只允许一份实现。
 9. 降级必须显式；实验能力进 `exp/`。
 10. 缺陷登记写“什么输入 → 什么错误输出”。
-11. 语义提取走 pyslang semantic AST；仅 UVM 宏允许源码 regex。
+11. 语义提取走 pyslang semantic AST；仅 UVM 宏允许源码 regex。禁止以信号名/字符串启发式推断 reset/clock/CDC/类型等 RTL 语义。
 12. 项目适配放 `examples/project_adaptations/`。
 13. CLOCK/RESET 不是数据边；sample/truncated 不得写成 verified。
 14. **审核独立性**: P0/P1 或语义/cache/session/verification 改动必须由**独立 worker 只读审查**
     （[CODE_REVIEW_PROTOCOL](docs/dev/CODE_REVIEW_PROTOCOL.md)）；implementer 自审无效。
     审查发现 P0/P1 必须重改并由独立 worker 复审；未关闭不得合并/发布。审查产物存
     `docs/validation/reviews/`，原文不得改写。
+15. **字符串启发式禁止默认放行**: 任何字符串/regex 语义判断（含历史遗留和“已许可”例外）
+    都必须被扫描并上报；allowlist 只能标注风险，不得静默跳过。是否接受由用户最终判断，
+    新增例外必须在 PLAN/CLAIMS 明确登记。
 
 ## 4. 工作流程
 
