@@ -658,6 +658,7 @@ P199 requirements → architecture hardening (0.3.9 worker review) <待做>
 -- P199.15 snapshot list human output shows raw + canonical edge count <待做>
 -- P199.16 condition tri-state golden coverage + D12 type lock + condition_status naming review <待做>
 -- P199.17 semantic assignment authority for procedural evidence (resolver binds non-reset always/initial AssignmentExpression; semantic_assignment/assignment_line) <已完成>
+-- P199.18 semantic candidate selection per driver/bit (multi-driver trap, reset scope) + initial evidence; remove dead pool filter <待做>
 P198 typed semantic expression IR (2026-11-24) <已完成>
 -- P198.1 Expr/AssignmentExpr/ExpressionStore + strict serialization <已完成>
 -- P198.2 semantic AST builder for IR <已完成>
