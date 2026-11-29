@@ -993,6 +993,7 @@ JSON_CONTRACT = {
         "enclosing_chain": {"type": "array<string>", "desc": "enclosing chain"},
         "enclosing_chain_truncated": {"type": "boolean", "desc": "P194.5.11 chain cap applied"},
         "source_text_truncated": {"type": "boolean", "desc": "P194.5.11 source cap applied"},
+        "assignment_signal": {"type": "string|null", "desc": "authoritative LHS signal (alias-aware)"},
         "semantic_assignment": {"type": "boolean", "desc": "semantic AssignmentExpression authority (P199.17)"},
         "assignment_line": {"type": "integer|null", "desc": "semantic assignment source line"},
         "assignment_authority": {"type": "string", "desc": "semantic|text|declaration|none"},

@@ -49,8 +49,8 @@ def test_evidence_compact_keeps_only_source_projection(tmp_path):
     assert data["result"]["compact"] is True
     ev = data["evidence"]
     assert set(ev) == {"signal", "source_location", "source_text",
-                       "source_text_truncated", "semantic_assignment",
-                       "assignment_line", "assignment_authority",
+                       "source_text_truncated", "assignment_signal",
+                       "semantic_assignment", "assignment_line", "assignment_authority",
                        "verification_basis", "is_verified",
                        "credibility_score"}
     assert "enclosing_chain" not in ev

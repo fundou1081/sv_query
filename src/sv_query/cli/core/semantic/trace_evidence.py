@@ -150,9 +150,12 @@ def _snapshot_edge_evidence(graph, signal: str, sources=None) -> dict | None:
     ))
     edge, loc = candidates[0]
     source_text = _edge_source_text(loc, getattr(edge, "expression", "") or "", sources)
-    line_ok = _edge_line_ok(source_text, signal)
+    assignment_signal = getattr(edge, "dst", "") or signal
+    assignment_leaf = assignment_signal.rsplit(".", 1)[-1].split("[", 1)[0]
+    line_ok = _edge_line_ok(source_text, assignment_leaf)
     return {
         "signal": signal,
+        "assignment_signal": assignment_signal,
         "source_location": loc.to_dict(),
         "source_text": source_text,
         "enclosing_always": None,
@@ -162,8 +165,10 @@ def _snapshot_edge_evidence(graph, signal: str, sources=None) -> dict | None:
         "enclosing_class": None,
         "enclosing_constraint": None,
         "enclosing_chain": [],
-        "verification_basis": (
-            "assignment" if _line_is_lhs(source_text, signal) else "condition"),
+        "semantic_assignment": False,
+        "assignment_line": (getattr(loc, "line_start", None) if line_ok else None),
+        "assignment_authority": "text" if line_ok else "none",
+        "verification_basis": "assignment" if line_ok else "condition",
         "is_verified": line_ok,
         "credibility_score": 1.0 if line_ok else 0.2,
     }
@@ -234,8 +239,9 @@ def _compact_evidence(entry):
     if not isinstance(entry, dict):
         return entry
     keep = ("signal", "source_location", "source_text",
-            "source_text_truncated", "semantic_assignment", "assignment_line",
-            "assignment_authority", "verification_basis", "is_verified",
+            "source_text_truncated", "assignment_signal", "semantic_assignment",
+            "assignment_line", "assignment_authority", "verification_basis",
+            "is_verified",
             "credibility_score")
     return {k: entry[k] for k in keep if k in entry}
 

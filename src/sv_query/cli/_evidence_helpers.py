@@ -151,6 +151,7 @@ def evidence_to_dict(ev) -> dict | None:
             snippet_to_dict(s) for s in ev.enclosing_chain[:MAX_EVIDENCE_CHAIN_ITEMS]
         ],
         "enclosing_chain_truncated": len(ev.enclosing_chain) > MAX_EVIDENCE_CHAIN_ITEMS,
+        "assignment_signal": ev.assignment_signal,
         "semantic_assignment": ev.semantic_assignment,
         "assignment_line": ev.assignment_line,
         "assignment_authority": ev.assignment_authority,
