@@ -151,6 +151,7 @@
 | [validation/CODE_SMELL_AUDIT_2026-11-23.md](validation/CODE_SMELL_AUDIT_2026-11-23.md) | **P197**: verify/cache/semantic heuristics audit; P194.5d blocked |
 | [validation/P19810_PART_SELECT_2026-11-25.md](validation/P19810_PART_SELECT_2026-11-25.md) | **P198.10** part-select investigation; fix split into 10a/10b/10c |
 | [validation/P199_ARCH_REVIEW_2026-11-28.md](validation/P199_ARCH_REVIEW_2026-11-28.md) | **0.3.9 architecture review**: requirement→gap and P1/P2 table |
+| [validation/reviews/2026-11-29_2f57fbf5.md](validation/reviews/2026-11-29_2f57fbf5.md) | P199.7 review: PASS WITH CAVEATS; condition tri-state |
 | [validation/reviews/2026-11-29_67edb23c.md](validation/reviews/2026-11-29_67edb23c.md) | P199.6 review: PASS WITH CAVEATS; canonical edge counts |
 | [validation/reviews/2026-11-29_ceb95079.md](validation/reviews/2026-11-29_ceb95079.md) | P199.5 review: PASS WITH CAVEATS; ports scope resolution |
 | [validation/reviews/2026-11-29_d84f92d7.md](validation/reviews/2026-11-29_d84f92d7.md) | P199.4 re-audit: PASS; session arguments/checks |

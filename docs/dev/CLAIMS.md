@@ -110,6 +110,7 @@
 | C-90 | session accepts documented `arguments` mapping and verify_consistency supports connection/reciprocity/bit with CLI parity; unresolved signal/empty checks are not verified (P199.4) | code/test | `test_p199_4_session_contract.py` (9 tests) | `verified` |
 | C-91 | `ports <module>` resolves every elaborated instance of that module, reports all scopes + `ambiguous`; exact instance paths remain single-scope (P199.5) | code/test | `test_p199_5_ports_scope.py`; SERV 84=3x28, exact 28 | `verified` |
 | C-92 | snapshot `edge_count` is canonical unique pairs; `edge_record_count` preserves raw edge records; `snapshot save --json` errors are structured `E_INVALID_REQUEST` with clean stderr (P199.6) | code/test | `test_p199_6_snapshot_metadata.py`; picorv32 4540/5771 | `verified` |
+| C-93 | driver condition availability is tri-state: `condition_unconditional` is true/false/null and `condition_status` is unconditional/conditional/unknown; no path evidence is null, never guessed false (P199.7) | code/test | `test_p199_7_condition_tristate.py`; picorv32 cpuregs 145 null, trap true/false | `verified` |
 
 ---
 

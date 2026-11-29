@@ -726,7 +726,8 @@ def attach_edge_conditions(graph, items: list[dict], endpoints: list[str | None]
       - conditions: 保留原本多条件（直接边原列表 / 每路径组合）
       - condition_paths: [{condition, path:[原始条件...]}, ...]
       - condition_path: 第一条路径的原始条件（兼容 P23）
-      - condition_unconditional: 是否存在无条件路径
+      - condition_unconditional: true/false/None; None = no path/edge evidence
+      - condition_status: unconditional|conditional|unknown
       - condition_truncated: 路径枚举是否触顶
     depth=1 只取直接边；depth=None/递归才枚举多路径。
     """

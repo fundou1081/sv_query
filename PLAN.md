@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P199.7 condition availability tri-state instead of false/unconditional sentinel (W039-05) <进行中>
+current item : P199.8 consolidate hardcoded control/data edge sets in recursive fanin onto contracts.py <待做>
 
 ## 计划树
 
@@ -647,7 +647,7 @@ P199 requirements → architecture hardening (0.3.9 worker review) <待做>
 -- P199.4 session contract: documented `arguments` shape + verify_consistency check support (W039-06/07) <已完成>
 -- P199.5 ports module-name -> elaborated instance resolution (W039-08) <已完成>
 -- P199.6 snapshot canonical edge_count + structured JSON save errors (W039-09/10) <已完成>
--- P199.7 condition availability tri-state instead of false/unconditional sentinel (W039-05) <进行中>
+-- P199.7 condition availability tri-state instead of false/unconditional sentinel (W039-05) <已完成>
 -- P199.8 consolidate hardcoded control/data edge sets in recursive fanin onto contracts.py <待做>
 -- P199.9 line_is_lhs support @* event control (always @* q = d) <待做>
 -- P199.10 evidence source-line selection for one-line if/else condition branches <待做>
@@ -656,6 +656,7 @@ P199 requirements → architecture hardening (0.3.9 worker review) <待做>
 -- P199.13 ports_cmd complexity extraction (CC 18->20; non-blocking) <待做>
 -- P199.14 snapshot save missing .sv path must fail structured (not empty snapshot) <待做>
 -- P199.15 snapshot list human output shows raw + canonical edge count <待做>
+-- P199.16 condition tri-state golden coverage + D12 type lock + condition_status naming review <待做>
 P198 typed semantic expression IR (2026-11-24) <已完成>
 -- P198.1 Expr/AssignmentExpr/ExpressionStore + strict serialization <已完成>
 -- P198.2 semantic AST builder for IR <已完成>
