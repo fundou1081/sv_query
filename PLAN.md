@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P199.21 semantic reset authority from event-control + guard relation (no name substring) <待做>
+current item : P199.21 semantic reset authority: match event-control signal + guard polarity (negedge+!rst / posedge+rst); async only, sync reset and unprovable cases => unknown; no signal-name substring <待做>
 
 ## 计划树
 
