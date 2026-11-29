@@ -122,6 +122,7 @@
 | C-103 | `line_is_lhs` handles else-only, compound-condition and deep-prefix one-line assignments; declarations/strings/comments/function args are rejected (P199.19) | code/test | `test_p199_19_line_scanner.py` | `verified` |
 | C-104 | full-source semantic regex/string scanner reports allowed and known debt, fails new findings, scans all src, and `check_discipline` uses it (P199.20) | code/test | `test_discipline_semantic_regex.py`; scanner 2482 findings/10 allowed/0 new | `verified` |
 | C-105 | async reset identity is semantic: event-control signal must appear in a guard with matching polarity; name-only, unguarded, sync, ambiguous => unknown (P199.21) | code/test | `test_p199_21_semantic_reset.py`; picorv32/SERV reset probes | `scoped` |
+| C-106 | graph `is_reset` is set only from semantic RESET edges; connection ports/architecture/dead helpers no longer infer reset by name (P199.22) | code/test | `test_p199_22_reset_flags.py`; picorv32/SERV 0 name-reset marks | `scoped` |
 
 ---
 
