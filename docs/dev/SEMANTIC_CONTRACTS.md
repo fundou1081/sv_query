@@ -336,3 +336,11 @@ worker / reviewer 的 `APPROVE` 不是证据。必须提供：
 
 **规则**：没有机械 gate 的契约，在 P158 完成前只能算“目标契约”，
 不得在汇报中写成“已保证”。
+
+### 2.6 trace condition_status namespace (P199.16)
+
+Trace node items expose `condition_status` = `unconditional|conditional|unknown`
+plus tri-state `condition_unconditional` (true/false/null). This is distinct from
+`controlflow analyze`'s `condition_status` = `complete|partial|not_modeled|unknown`;
+the two fields live in different result envelopes. The trace field is kept for
+backward compatibility rather than renamed to `condition_availability`.

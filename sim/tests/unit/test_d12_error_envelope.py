@@ -402,6 +402,8 @@ def _normalise_intentional_paths_metadata(stdout: str) -> dict:
     if isinstance(trace_node, dict):
         trace_node.pop("condition_status", None)
         if isinstance(trace_node.get("condition_unconditional"), dict):
+            kind = trace_node["condition_unconditional"].get("type")
+            assert kind in ("boolean", "boolean|null"), kind
             trace_node["condition_unconditional"] = {
                 **trace_node["condition_unconditional"],
                 "type": "boolean", "desc": "<normalized>"}

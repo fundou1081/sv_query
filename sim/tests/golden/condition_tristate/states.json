@@ -1,0 +1,17 @@
+{
+  "conditional": {
+    "condition": "en",
+    "condition_status": "conditional",
+    "condition_unconditional": false
+  },
+  "unconditional": {
+    "condition": "",
+    "condition_status": "unconditional",
+    "condition_unconditional": true
+  },
+  "unknown": {
+    "condition": "",
+    "condition_status": "unknown",
+    "condition_unconditional": null
+  }
+}

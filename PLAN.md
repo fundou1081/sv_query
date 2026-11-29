@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P199.16 condition tri-state golden coverage + D12 type lock + condition_status naming review <待做>
+current item : P199.18 semantic candidate selection per driver/bit (multi-driver trap, reset scope) + initial evidence; remove dead pool filter <待做>
 
 ## 计划树
 
@@ -656,7 +656,7 @@ P199 requirements → architecture hardening (0.3.9 worker review) <待做>
 -- P199.13 ports_cmd complexity extraction (CC 18->20; non-blocking) <已完成>
 -- P199.14 snapshot save missing .sv path must fail structured (not empty snapshot) <已完成>
 -- P199.15 snapshot list human output shows raw + canonical edge count <已完成>
--- P199.16 condition tri-state golden coverage + D12 type lock + condition_status naming review <待做>
+-- P199.16 condition tri-state golden coverage + D12 type lock + condition_status naming review <已完成>
 -- P199.17 semantic assignment authority for procedural evidence (resolver binds non-reset always/initial AssignmentExpression; semantic_assignment/assignment_line) <已完成>
 -- P199.18 semantic candidate selection per driver/bit (multi-driver trap, reset scope) + initial evidence; remove dead pool filter <待做>
 -- P199.19 line_is_lhs else-only/compound-condition/deep-prefix gaps (P2) <待做>
