@@ -2466,8 +2466,14 @@ class GraphBuilder:
             if "clk" in name_lower or "clock" in name_lower:
                 node.is_clock = True
 
-            if "rst" in name_lower or "reset" in name_lower:
-                node.is_reset = True
+        # [P199.22] Reset identity comes only from semantic RESET edges.
+        for edges in self.graph._edge_data.values():
+            for edge in edges:
+                if edge.kind != EdgeKind.RESET:
+                    continue
+                node = self.graph.get_node(edge.src)
+                if node is not None:
+                    node.is_reset = True
 
     def stats(self) -> dict:
         return {"nodes": self.graph.number_of_nodes(), "edges": self.graph.number_of_edges(), **self.graph.stats()}

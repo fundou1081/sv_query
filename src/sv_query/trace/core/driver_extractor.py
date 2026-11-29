@@ -29,7 +29,6 @@ from .ast_utils import unwrap  # [V6.3+3 2026-07-27] (kind_matches 已随 Step 6
 from .builder.subroutine_expander import SubroutineExpander  # [Step 7] CallSiteInfo 已随 function_extractor 拆走
 from .edge_factory import TraceEdgeFactory
 from .extractor_models import ExtractorResult  # [P1 cycle 9] 共享
-from .extractors._common import safe_symbol_name  # [iter_141] symbol 名安全提取
 from .graph.models import EdgeKind, NodeKind, SignalSource, TraceNode
 from .semantic_adapter import SemanticAdapter
 
@@ -438,65 +437,6 @@ class DriverExtractor:
         from .extractors._common import fold_constant
         return fold_constant(expr, ctx)
 
-
-    def _extract_reset_from_event_ctrl(self, n) -> str:
-        """从 TimingControl 提取复位信号(处理 or 连接的多个事件)"""
-        # [FIX] EventList has events, not expr
-        if hasattr(n, "events"):
-            for evt in n.events:
-                reset = self._extract_reset_from_event_ctrl(evt)
-                if reset:
-                    return reset
-            return ""
-
-        # [FIX] pyslang TimedStatement uses .timing, handle both forms
-        e = getattr(n, "expr", None) or getattr(n, "timing", None)
-        if not e:
-            return ""
-        # Unwrap parenthesized expression
-        e = getattr(e, "expr", None) or e
-
-        def find_reset(expr: object) -> str:
-            if expr is None:
-                return ""
-            # [FIX] Handle SignalEvent directly (it has edge and expr)
-            if hasattr(expr, "kind") and "SignalEvent" in str(expr.kind):
-                edge_str = str(getattr(expr, "edge", ""))
-                if "negedge" in edge_str.lower() or "NegEdge" in edge_str:
-                    ce = getattr(expr, "expr", None)
-                    if ce and hasattr(ce, "symbol"):
-                        # [iter_141] hasattr/str(safe_str(safe_attr(sym, "name", ""))) 非 utf8 identifier
-                        # pybind UnicodeDecodeError (CVA6) → safe_symbol_name
-                        _cn = safe_symbol_name(getattr(ce, "symbol", None))
-                        if _cn:
-                            return _cn
-                    return str(ce).strip() if ce else ""
-                # posedge is clock, not reset
-                return ""
-            # [FIX] NamedValueExpression with symbol - extract name directly, but only if it's a reset signal
-            if hasattr(expr, "symbol"):
-                _cn = safe_symbol_name(getattr(expr, "symbol", None))
-                if _cn:
-                    # Only return if it looks like a reset signal
-                    if "rst" in _cn.lower() or "reset" in _cn.lower():
-                        return _cn
-                return ""
-            if hasattr(expr, "left") and hasattr(expr, "right"):
-                left = find_reset(expr.left)
-                if left:
-                    return left
-                return find_reset(expr.right)
-            edge_str = str(getattr(expr, "edge", ""))
-            if "negedge" in edge_str.lower() or "NegEdge" in edge_str:
-                ce = getattr(expr, "expr", None)
-                if ce and hasattr(ce, "symbol"):
-                    _cn = safe_symbol_name(getattr(ce, "symbol", None))
-                    if _cn:
-                        return _cn
-                return str(ce).strip() if ce else ""
-            return ""
-
-        return find_reset(e)
 
     def _create_port_nodes(self, module, result, module_name):
         """[铁律4] 为端口创建 TraceNode (根据方向创建正确的 kind)"""

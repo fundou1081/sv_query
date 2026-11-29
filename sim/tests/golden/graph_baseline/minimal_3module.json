@@ -1134,7 +1134,7 @@
       "is_clock": false,
       "is_enable": false,
       "is_port": true,
-      "is_reset": true,
+      "is_reset": false,
       "is_signed": false,
       "kind": "PORT_IN",
       "modport_dir": null,

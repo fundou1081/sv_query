@@ -175,10 +175,10 @@ def _esc(text: str) -> str:
     return str(text).replace("\\", "\\\\").replace('"', '\\"')
 
 
-def _is_clock_reset(net: str) -> bool:
+def _is_clock_name(net: str) -> bool:
+    # [P199.22] reset is no longer inferred from the net name.
     leaf = str(net).rsplit(".", 1)[-1].lower()
-    return (leaf.startswith("clk") or leaf.startswith("rst")
-            or leaf in {"reset", "resetn", "reset_n", "scan_en", "scanmode"})
+    return leaf.startswith("clk")
 
 
 def to_dot(arch: Architecture, rankdir: str = "LR",
@@ -192,7 +192,7 @@ def to_dot(arch: Architecture, rankdir: str = "LR",
         label = _esc(node.id) + "\\n" + _esc(node.module)
         lines.append(f'  "{_esc(node.id)}" [label="{label}"];')
     for edge in arch.edges:
-        if not include_clock_reset and _is_clock_reset(edge.net):
+        if not include_clock_reset and _is_clock_name(edge.net):
             continue
         label = _esc(edge.net) + "\\n" + _esc(edge.src_port) + " -> " + _esc(edge.dst_port)
         arrow = "both" if edge.src_direction == edge.dst_direction == "inout" else "forward"

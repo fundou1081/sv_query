@@ -484,7 +484,7 @@ class ConnectionExtractor:
         result.nodes.append(TraceNode(
             id=inst_port_id, name=port_name, module=inst_path, kind=kind,
             width=width, is_port=True,
-            is_clock=("clk" in lower), is_reset=("rst" in lower),
+            is_clock=("clk" in lower), is_reset=False,
             extra={**extra, "width": width}))
         if iface is not None:
             return
