@@ -364,8 +364,9 @@ class TraceEvidenceResolver:
     def _find_semantic_assignment(self, signal_id: str, edge):
         """Find the semantic AssignmentExpression for this driver and signal.
 
-        A reset-branch assignment is used only when no functional assignment
-        exists; this preserves the P197.5 functional-else evidence contract.
+        Prefer an assignment with a non-literal RHS (usually the functional
+        branch); reset identity is not inferred here. This is line selection,
+        not verification authority.
         """
         if edge is None or edge.assign_type == "continuous":
             return None
@@ -650,8 +651,8 @@ class TraceEvidenceResolver:
                       if e.dst == signal_id and is_data_edge(e)]
         if not candidates:
             return None
-        # Multi-driver: choose the earliest assignment line deterministically.
-        # (Functional-branch selection is handled by the reset fallback.)
+        # Multi-driver: choose the earliest data assignment line deterministically.
+        # (Reset branch selection is not inferred at this layer.)
         return min(candidates, key=lambda e: (
             getattr(getattr(e, "source_location", None), "line_start", 0),
             getattr(e, "condition_ast", None) is not None))

@@ -115,14 +115,13 @@ def _snapshot_edge_evidence(graph, signal: str, sources=None) -> dict | None:
     """Build assignment-level evidence from snapshot edges.
 
     A snapshot has no source text, but P119 edges carry source_location and
-    expression. Prefer a functional driver edge with an expression over a
-    clock/reset edge, so evidence points at the assignment rather than the
-    declaration or reset branch.
+    expression. Prefer a non-const data edge with an expression; reset identity
+    is not inferred from edge text.
     """
     candidates = _snapshot_candidates(graph, signal)
     if not candidates:
         return None
-    # Prefer a functional data assignment over a reset/const edge.
+    # Prefer a non-const data edge with an expression.
     candidates.sort(key=lambda item: (
         _is_const_edge(graph, item[0]),
         not bool(getattr(item[0], "expression", "")),
