@@ -755,3 +755,14 @@ width/text heuristics. This limitation is closed.
 
 Accepted P2: `always @*` one-line LHS (P199.9), one-line if/else source-line
 selection (P199.10), snapshot connection alias authority (P199.11).
+
+### 3.31 evidence event-control recognition is text-layer, not semantic assignment authority
+
+`line_is_lhs` (including the P199.9 `@*` support) decides whether a source
+**line** is an assignment. Event-control syntax itself is parsed by pyslang and
+the enclosing always/continuous-assign block is semantic, but procedural
+assignments do not yet carry an `assignment_id`; only continuous assignments
+populate the IR assignment table. Therefore evidence authority for `always_ff`
+/ `always_comb` remains a line-level check (C-88/C-95 `scoped`). P199.17 tracks
+populating semantic assignment provenance for procedural assignments and making
+`is_verified` bind to that provenance.
