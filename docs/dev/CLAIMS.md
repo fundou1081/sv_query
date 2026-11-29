@@ -117,6 +117,7 @@
 | C-97 | snapshot connection-alias evidence carries the driver `assignment_signal`, so alias LHS verification uses the driver leaf (P199.11) | code/test | `test_p199_11_snapshot_alias.py` | `scoped` (snapshot fallback; reset/multi-driver follow P199.18) |
 | C-98 | hostile request/`arguments` mappings that raise during access, copy, or merge return structured `E_INVALID_REQUEST`; handlers are not invoked (P199.12) | code/test | `test_p199_4_session_contract.py` hostile tests | `verified` |
 | C-99 | `snapshot save` rejects missing and empty `.sv` sources with structured `E_INVALID_REQUEST` and writes no empty snapshot (P199.14) | code/test | `test_p199_14_missing_sv.py` (3 tests) | `verified` |
+| C-100 | human `snapshot list`/detail show canonical unique and raw edge counts; legacy missing raw displays unknown, not zero (P199.15) | code/test | `test_p199_15_snapshot_human_counts.py` | `verified` |
 
 ---
 

@@ -184,6 +184,12 @@ def save(
         raise typer.Exit(code=1) from None
 
 
+def _edge_count_text(info: dict) -> str:
+    canonical = info.get("edge_count", 0)
+    raw = info.get("edge_record_count", 0)
+    return f"{canonical}/{raw}" if raw else f"{canonical}/?"
+
+
 @snapshot_app.command("list")
 def list_cmd(
     tag: str = typer.Argument(None, help="[iter_262] 给 tag → 显示该快照详情 (原 snapshot show); 省略 → 列出全部"),
@@ -222,7 +228,8 @@ def list_cmd(
             print("No snapshots found. Run: sv_query snapshot save <file> -t <tag>")
             return
         print(f"Found {len(snapshots)} snapshots:\n")
-        print(f"{'Tag':<20} {'Created':<25} {'Nodes':<8} {'Edges':<8} Files")
+        print(f"{'Tag':<20} {'Created':<25} {'Nodes':<8} "
+              f"{'Edges(u/r)':<12} Files")
         print("-" * 100)
         for s in snapshots:
             created = s.get("created_at", "")[:19]
@@ -232,7 +239,8 @@ def list_cmd(
             files = ", ".join([Path(f).name for f in s.get("files", [])[:3]])
             if len(s.get("files", [])) > 3:
                 files += f" +{len(s['files']) - 3} more"
-            print(f"{s['tag']:<20} {created:<25} {s['node_count']:<8} {s['edge_count']:<8} {files}")
+            print(f"{s['tag']:<20} {created:<25} {s['node_count']:<8} "
+                  f"{_edge_count_text(s):<12} {files}")
 
 
 def _emit_snapshot_detail(manager, tag: str, json_output: bool) -> None:
@@ -263,7 +271,9 @@ def _emit_snapshot_detail(manager, tag: str, json_output: bool) -> None:
         for f in info.get("files", []):
             print(f"  - {f}")
         print(f"Nodes: {info['node_count']}")
-        print(f"Edges: {info['edge_count']}")
+        raw = info.get('edge_record_count', 0)
+        print(f"Edges: {info['edge_count']} unique / {raw} records" if raw
+              else f"Edges: {info['edge_count']} unique / unknown records")
         if info.get("elaboration_errors"):
             print(f"\nElaboration errors: {len(info['elaboration_errors'])}")
 
