@@ -71,7 +71,8 @@ class TestSnapshotRobust(unittest.TestCase):
             env['SVQ_SNAPSHOT_MAX_MB'] = '0.001'  # 1 KB, fixture is larger
             p = _run(['snapshot', 'save', _FIX, '--tag', 'too_big'], env)
             self.assertEqual(1, p.returncode)
-            self.assertIn('snapshot too large', p.stderr)
+            self.assertIn('snapshot too large', p.stdout)
+            self.assertEqual('E_INVALID_REQUEST', json.loads(p.stdout)['error_code'])
             self.assertFalse(os.path.exists(os.path.join(td, 'too_big.json')))
 
     def test_dataflow_uses_snapshot(self):

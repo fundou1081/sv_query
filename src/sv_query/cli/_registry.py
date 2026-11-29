@@ -756,11 +756,13 @@ JSON_CONTRACT = {
         },
         "snapshot save": {
             "result_fields": ["ok", "tag", "path", "files", "node_count",
-                              "edge_count", "elaboration_errors", "failed_files"],
+                              "edge_count", "edge_record_count",
+                              "elaboration_errors", "failed_files"],
         },
         "snapshot list": {
             "result_fields": ["tag", "file", "created_at", "git_commit", "files",
-                              "node_count", "edge_count", "module_graph_present",
+                              "node_count", "edge_count", "edge_record_count",
+                              "module_graph_present",
                               "module_graph_instances", "module_graph_ports",
                               "tag_mismatch", "error"],
         },

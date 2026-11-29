@@ -118,6 +118,7 @@ class SnapshotManager:
                     "files": data.get("files", []),
                     "node_count": data.get("node_count", 0),
                     "edge_count": data.get("edge_count", 0),
+                    "edge_record_count": data.get("edge_record_count", 0),
                     "file_size_bytes": path.stat().st_size,
                     "module_graph_present": bool(mig_instances),
                     "module_graph_instances": len(mig_instances),
@@ -136,6 +137,7 @@ class SnapshotManager:
                     "error": f"invalid snapshot: {e}",
                     "node_count": 0,
                     "edge_count": 0,
+                    "edge_record_count": 0,
                     "module_graph_present": False,
                 })
         return snapshots
@@ -268,6 +270,7 @@ class SnapshotManager:
             "files": data.get("files", []),
             "node_count": data.get("node_count", 0),
             "edge_count": data.get("edge_count", 0),
+            "edge_record_count": data.get("edge_record_count", 0),
             "file_size_bytes": self._snapshot_path(tag).stat().st_size,
             "module_graph_present": bool(mig_instances),
             "module_graph_instances": len(mig_instances),

@@ -764,7 +764,9 @@ class SignalGraph(nx.DiGraph):
             "version": "1.0",
             "created_at": "",  # 由调用方填充
             "node_count": len(nodes_data),
-            "edge_count": len(edges_data),
+            # [P199.6] canonical unique (src,dst) pairs vs raw parallel records.
+            "edge_count": self.number_of_edges(),
+            "edge_record_count": len(edges_data),
             "nodes": nodes_data,
             "edges": edges_data,
             # [REFACTOR 2026-08-07 A计划] 持久化表达式树/常量/函数信息

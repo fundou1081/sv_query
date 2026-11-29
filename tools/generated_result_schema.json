@@ -488,6 +488,7 @@
       "properties": {
         "created_at": {},
         "edge_count": {},
+        "edge_record_count": {},
         "error": {},
         "file": {},
         "files": {},
@@ -507,6 +508,7 @@
         "files",
         "node_count",
         "edge_count",
+        "edge_record_count",
         "module_graph_present",
         "module_graph_instances",
         "module_graph_ports",
@@ -518,6 +520,7 @@
       "optional": [],
       "properties": {
         "edge_count": {},
+        "edge_record_count": {},
         "elaboration_errors": {},
         "failed_files": {},
         "files": {},
@@ -533,6 +536,7 @@
         "files",
         "node_count",
         "edge_count",
+        "edge_record_count",
         "elaboration_errors",
         "failed_files"
       ]

@@ -361,6 +361,11 @@ def _normalise_intentional_paths_metadata(stdout: str) -> dict:
     for key in ("drivers", "loads", "trace fanin", "trace fanout",
                 "trace covergroup", "filelist prune", "controlflow analyze"):
         commands.pop(key, None)
+    for key in ("snapshot save", "snapshot list"):
+        fields = commands.get(key, {}).get("result_fields")
+        if isinstance(fields, list) and "edge_record_count" in fields:
+            commands[key]["result_fields"] = [
+                f for f in fields if f != "edge_record_count"]
     data.get("json_contract", {}).pop("dataflow_result", None)
     # P194.5.11 adds two additive evidence-payload truncation markers; drop
     # only those, keeping the rest of the frozen contract comparable.

@@ -138,6 +138,7 @@ def save(
                 "files": len(files),
                 "node_count": graph_data["node_count"],
                 "edge_count": graph_data["edge_count"],
+                "edge_record_count": graph_data.get("edge_record_count", 0),
                 "snapshot_bytes": snapshot_bytes,
                 "elaboration_errors": len(elaboration_errors),
                 "failed_files": [str(f) for f in (failed_files or [])],
@@ -148,7 +149,8 @@ def save(
         print(f"   Path: {saved_path}")
         print(f"   Files: {len(files)}")
         print(f"   Nodes: {graph_data['node_count']}")
-        print(f"   Edges: {graph_data['edge_count']}")
+        print(f"   Edges: {graph_data['edge_count']} unique / "
+          f"{graph_data.get('edge_record_count', 0)} records")
         print(f"   Size:  {snapshot_bytes / 1024 / 1024:.2f} MB")
         if elaboration_errors:
             n_errors = len(elaboration_errors)
@@ -166,7 +168,12 @@ def save(
                 print(f"      Failed files: {shown}{more}")
 
     except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
+        if json_output:
+            print(json.dumps({"ok": False, "error_code": "E_INVALID_REQUEST",
+                              "error": str(e)},
+                             indent=2 if pretty else None, ensure_ascii=False))
+        else:
+            print(f"Error: {e}", file=sys.stderr)
         raise typer.Exit(code=1) from None
 
 
