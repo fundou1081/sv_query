@@ -386,6 +386,13 @@ def _normalise_intentional_paths_metadata(stdout: str) -> dict:
     port_item = data.get("json_contract", {}).get("port_item")
     if isinstance(port_item, dict):
         port_item.pop("instance", None)
+    trace_node = data.get("json_contract", {}).get("trace_node")
+    if isinstance(trace_node, dict):
+        trace_node.pop("condition_status", None)
+        if isinstance(trace_node.get("condition_unconditional"), dict):
+            trace_node["condition_unconditional"] = {
+                **trace_node["condition_unconditional"],
+                "type": "boolean", "desc": "<normalized>"}
     data.get("json_contract", {}).pop("stats_result", None)
     return data
 

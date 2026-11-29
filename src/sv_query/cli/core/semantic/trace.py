@@ -649,7 +649,7 @@ _COMPACT_ITEM = (
     "id", "kind", "module", "distance", "width_msb", "width_lsb", "width",
     "precision", "is_signed", "parent", "bit_range", "dynamic_index",
     "function_call", "runtime_system_call",
-    "condition", "condition_unconditional", "condition_simplified",
+    "condition", "condition_unconditional", "condition_status", "condition_simplified",
     "condition_truncated", "condition_analysis_incomplete",
     "resolution", "evidence", "source_location",
 )

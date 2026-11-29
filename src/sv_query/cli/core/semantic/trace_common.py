@@ -658,6 +658,24 @@ def _direct_paths(graph, nid: str, eps: list[str], reverse: bool) -> list[dict]:
     return paths
 
 
+def _unconditional_state(path_infos: list[dict]):
+    if not path_infos:
+        return None
+    return any(not x.get("condition") for x in path_infos)
+
+
+def _condition_status(uncond):
+    if uncond is None:
+        return "unknown"
+    return "unconditional" if uncond else "conditional"
+
+
+def _condition_text(uncond, conds, simplified):
+    if uncond is None or uncond:
+        return "", ""
+    return _or_conditions(conds), _or_conditions(simplified)
+
+
 def _apply_paths(item: dict, path_infos: list[dict], truncated: bool) -> list[str]:
     """把路径结果写进 item；原始条件保留，附加化简/分析派生字段。"""
     conds = []
@@ -672,14 +690,17 @@ def _apply_paths(item: dict, path_infos: list[dict], truncated: bool) -> list[st
             conds.append(raw)
             simplified.append(ana["simplified"])
             analyses.append(ana)
-    uncond = any(not x.get("condition") for x in path_infos)
+    # [P199.7] Tri-state: no path/edge evidence is unknown, not conditional.
+    uncond = _unconditional_state(path_infos)
+    condition, condition_simplified = _condition_text(uncond, conds, simplified)
     item["condition_paths"] = path_infos
     item["conditions"] = conds
     item["conditions_simplified"] = simplified
     item["condition_path"] = path_infos[0]["path"] if path_infos else []
     item["condition_unconditional"] = uncond
-    item["condition"] = "" if uncond else _or_conditions(conds)
-    item["condition_simplified"] = "" if uncond else _or_conditions(simplified)
+    item["condition_status"] = _condition_status(uncond)
+    item["condition"] = condition
+    item["condition_simplified"] = condition_simplified
     item["condition_analysis"] = {
         "changed": any(a["changed"] for a in analyses),
         "method": "local_bool_v1",
@@ -776,7 +797,8 @@ def _node_to_dict(node) -> dict:
         "conditions": [],
         "condition_path": [],
         "condition_paths": [],
-        "condition_unconditional": False,
+        "condition_unconditional": None,
+        "condition_status": "unknown",
         "condition_truncated": False,
         # [iter_349 / PLAN P48] 派生字段（原始条件不改写）
         "condition_simplified": "",

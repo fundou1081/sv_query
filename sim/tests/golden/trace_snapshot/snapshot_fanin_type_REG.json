@@ -98,6 +98,7 @@
               }
             ],
             "condition_simplified": "(rst_ni && {push_i && !full_o, pop_i && !empty_o} == 2'b1) || (rst_ni && {push_i && !full_o, pop_i && !empty_o} == 2'b10)",
+            "condition_status": "conditional",
             "condition_truncated": false,
             "condition_unconditional": false,
             "conditions": [

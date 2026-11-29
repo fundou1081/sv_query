@@ -520,8 +520,12 @@ JSON_CONTRACT = {
             "desc": "each path: raw condition + raw sequence + L1 simplified/analysis",
         },
         "condition_unconditional": {
-            "type": "boolean",
-            "desc": "at least one path has no condition -> condition is empty",
+            "type": "boolean|null",
+            "desc": "true=unconditional path, false=conditional, null=no path/edge evidence",
+        },
+        "condition_status": {
+            "type": "string",
+            "desc": "unconditional|conditional|unknown",
         },
         "condition_truncated": {
             "type": "boolean",
