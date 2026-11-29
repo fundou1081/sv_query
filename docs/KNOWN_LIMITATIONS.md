@@ -758,11 +758,12 @@ selection (P199.10), snapshot connection alias authority (P199.11).
 
 ### 3.31 evidence event-control recognition is text-layer, not semantic assignment authority
 
-`line_is_lhs` (including the P199.9 `@*` support) decides whether a source
-**line** is an assignment. Event-control syntax itself is parsed by pyslang and
-the enclosing always/continuous-assign block is semantic, but procedural
-assignments do not yet carry an `assignment_id`; only continuous assignments
-populate the IR assignment table. Therefore evidence authority for `always_ff`
-/ `always_comb` remains a line-level check (C-88/C-95 `scoped`). P199.17 tracks
-populating semantic assignment provenance for procedural assignments and making
-`is_verified` bind to that provenance.
+P199.17 binds non-reset procedural assignments to a semantic
+`AssignmentExpression` (resolver-side `semantic_assignment`,
+`assignment_line`, `assignment_authority`), so `always @* q = d` no longer
+depends on the `line_is_lhs` `@*` regex. The corrected line is accepted only if
+it is a real LHS assignment. Reset branches deliberately fall back to the
+existing functional-line heuristic; continuous assigns, class/constraint
+declarations, macro-expanded lines, and snapshot evidence keep text or
+declaration authority. These remaining scopes are tracked under P199.17
+follow-ups, not claimed as fully semantic.

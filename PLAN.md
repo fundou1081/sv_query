@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P199.17 semantic assignment authority for procedural evidence (replace line_is_lhs/@* regex; populate assignment_id for always/initial) <进行中>
+current item : P199.10 evidence source-line selection for one-line if/else condition branches <待做>
 
 ## 计划树
 
@@ -657,7 +657,7 @@ P199 requirements → architecture hardening (0.3.9 worker review) <待做>
 -- P199.14 snapshot save missing .sv path must fail structured (not empty snapshot) <待做>
 -- P199.15 snapshot list human output shows raw + canonical edge count <待做>
 -- P199.16 condition tri-state golden coverage + D12 type lock + condition_status naming review <待做>
--- P199.17 semantic assignment authority for procedural evidence (replace line_is_lhs/@* regex; populate assignment_id for always/initial) <进行中>
+-- P199.17 semantic assignment authority for procedural evidence (resolver binds non-reset always/initial AssignmentExpression; semantic_assignment/assignment_line) <已完成>
 P198 typed semantic expression IR (2026-11-24) <已完成>
 -- P198.1 Expr/AssignmentExpr/ExpressionStore + strict serialization <已完成>
 -- P198.2 semantic AST builder for IR <已完成>

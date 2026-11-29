@@ -374,6 +374,12 @@ def _normalise_intentional_paths_metadata(stdout: str) -> dict:
         payload.pop("source_text_truncated", None)
         payload.pop("enclosing_chain_truncated", None)
         payload.pop("verification_basis", None)
+        if "semantic_assignment" in payload:
+            assert payload["semantic_assignment"]["type"] == "boolean"
+        if "assignment_line" in payload:
+            assert payload["assignment_line"]["type"] == "integer|null"
+        if "assignment_authority" in payload:
+            assert payload["assignment_authority"]["type"] == "string"
         payload.pop("semantic_assignment", None)
         payload.pop("assignment_line", None)
         payload.pop("assignment_authority", None)

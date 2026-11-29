@@ -257,21 +257,25 @@ class TraceEvidenceResolver:
         except OSError as e:
             logger.debug("evidence source line read failed: %s", e)
 
-    def _semantic_assignment_line(self, fname: str, line: int, syntax_text: str) -> int:
-        """Correct pyslang's source-line offset by matching the syntax text."""
+    def _semantic_assignment_line(self, fname: str, line: int,
+                                  syntax_text: str, lhs_name: str) -> int | None:
+        """Correct pyslang's line offset, accepting only a real LHS line."""
         first = next((x.strip() for x in (syntax_text or "").splitlines()
                       if x.strip()), "")
         if not first:
-            return line
+            return None
         try:
             lines = Path(fname).read_text(errors="ignore").splitlines()
         except OSError:
-            return line
+            return None
         for delta in (0, -1, 1, -2, 2, -3, 3):
             candidate = line + delta
-            if 1 <= candidate <= len(lines) and first in lines[candidate - 1]:
+            if not (1 <= candidate <= len(lines)):
+                continue
+            text = lines[candidate - 1]
+            if first in text and line_is_lhs(text, lhs_name):
                 return candidate
-        return line
+        return None
 
     @staticmethod
     def _semantic_assignments_for_block(member, lhs_name: str):
@@ -320,7 +324,7 @@ class TraceEvidenceResolver:
             syn = getattr(syn, "parent", None)
         return False
 
-    def _semantic_candidate_for_node(self, node, want_file: str):
+    def _semantic_candidate_for_node(self, node, want_file: str, lhs_name: str):
         try:
             fname, line, _col, _ = self.adapter.get_source_location(
                 getattr(node, "syntax", None))
@@ -329,7 +333,9 @@ class TraceEvidenceResolver:
         syntax_text = getattr(
             self.adapter, "get_source_text", lambda _x: ""
         )(getattr(node, "syntax", None)) or ""
-        line = self._semantic_assignment_line(fname, line, syntax_text)
+        line = self._semantic_assignment_line(fname, line, syntax_text, lhs_name)
+        if line is None:
+            return None
         if want_file and not str(fname).endswith(Path(str(want_file)).name):
             return None
         return (fname, line, node, self._assignment_is_reset(node, line))
@@ -348,7 +354,7 @@ class TraceEvidenceResolver:
                 if "ProceduralBlock" not in str(getattr(member, "kind", "")):
                     continue
                 for node in self._semantic_assignments_for_block(member, lhs_name):
-                    cand = self._semantic_candidate_for_node(node, want_file)
+                    cand = self._semantic_candidate_for_node(node, want_file, lhs_name)
                     if cand is not None:
                         candidates.append(cand)
         return candidates
