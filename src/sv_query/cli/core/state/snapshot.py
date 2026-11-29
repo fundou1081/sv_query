@@ -56,6 +56,8 @@ def _get_tracer_from_file(file_path, ):
 
     if not sources_dict:
         raise ValueError(f"Failed to read any .sv source in {file_path}")
+    if not any(text.strip() for text in sources_dict.values()):
+        raise ValueError(f"No non-empty .sv source in {file_path}")
 
     tracer = UnifiedTracer(sources=sources_dict)
     tracer.build_graph()

@@ -116,6 +116,7 @@
 | C-96 | non-reset procedural (always/initial) evidence binds to a semantic `AssignmentExpression`, emits `semantic_assignment`/`assignment_line`/`assignment_authority`, and validates the corrected line is a real LHS (P199.17) | code/test | `test_p199_17_semantic_assignment.py`; picorv32 mem_rdata_q 470 | `scoped` (reset branches, macro-expanded lines, and continuous assigns fall back to text) |
 | C-97 | snapshot connection-alias evidence carries the driver `assignment_signal`, so alias LHS verification uses the driver leaf (P199.11) | code/test | `test_p199_11_snapshot_alias.py` | `scoped` (snapshot fallback; reset/multi-driver follow P199.18) |
 | C-98 | hostile request/`arguments` mappings that raise during access, copy, or merge return structured `E_INVALID_REQUEST`; handlers are not invoked (P199.12) | code/test | `test_p199_4_session_contract.py` hostile tests | `verified` |
+| C-99 | `snapshot save` rejects missing and empty `.sv` sources with structured `E_INVALID_REQUEST` and writes no empty snapshot (P199.14) | code/test | `test_p199_14_missing_sv.py` (3 tests) | `verified` |
 
 ---
 

@@ -37,3 +37,16 @@ def test_missing_sv_human_uses_stderr(tmp_path):
     assert proc.returncode == 1
     assert "File not found" in proc.stderr
     assert proc.stdout == ""
+
+
+def test_empty_sv_is_not_saved_as_empty_snapshot(tmp_path):
+    empty = tmp_path / "empty.sv"
+    empty.write_text("")
+    proc = _run(tmp_path, str(empty), "--tag", "empty")
+    assert proc.returncode == 1
+    assert proc.stderr == ""
+    data = json.loads(proc.stdout)
+    assert data["ok"] is False
+    assert data["error_code"] == "E_INVALID_REQUEST"
+    assert "No non-empty .sv source" in data["error"]
+    assert not (tmp_path / "snaps" / "empty.json").exists()

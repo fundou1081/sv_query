@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P199.14 snapshot save missing .sv path must fail structured (not empty snapshot) <进行中>
+current item : P199.15 snapshot list human output shows raw + canonical edge count <待做>
 
 ## 计划树
 
@@ -654,7 +654,7 @@ P199 requirements → architecture hardening (0.3.9 worker review) <待做>
 -- P199.11 snapshot connection alias carries assignment_signal (top.y from snapshot) <已完成>
 -- P199.12 hostile Mapping during arguments merge must return structured E_INVALID_REQUEST <已完成>
 -- P199.13 ports_cmd complexity extraction (CC 18->20; non-blocking) <已完成>
--- P199.14 snapshot save missing .sv path must fail structured (not empty snapshot) <进行中>
+-- P199.14 snapshot save missing .sv path must fail structured (not empty snapshot) <已完成>
 -- P199.15 snapshot list human output shows raw + canonical edge count <待做>
 -- P199.16 condition tri-state golden coverage + D12 type lock + condition_status naming review <待做>
 -- P199.17 semantic assignment authority for procedural evidence (resolver binds non-reset always/initial AssignmentExpression; semantic_assignment/assignment_line) <已完成>
