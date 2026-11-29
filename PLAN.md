@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P199.24 reset-removal validation: update tests/goldens/claims; SERV/picorv32 real-project regression; profile resets may be empty/unknown; bump graph/cache semantics if serialized flags change; document OR-guard/left-literal/sync-reset and non-literal reset-branch selection limitations <进行中>
+current item : P199.25 CDC retention decision: audit API/CLI/tests/claims + name-based clock/reset/sync dependencies <待做>
 
 ## 计划树
 
@@ -644,7 +644,7 @@ P199 requirements → architecture hardening (0.3.9 worker review) <待做>
 -- P199.21 semantic reset authority: match event-control signal + guard polarity (negedge+!rst / posedge+rst); async only, sync reset and unprovable cases => unknown; no signal-name substring <已完成>
 -- P199.22 remove name-based reset inference: graph_builder is_reset flag, connection_extractor port reset flag, dead event-reset name helper, architecture reset-name filtering; mark is_reset only from semantic RESET edges; never true by name <已完成>
 -- P199.23 evidence reset selection: main semantic evidence path no longer uses reset-name heuristics; prefer non-literal functional assignment; reset-only remains semantic; residual source_assignment fallback/profile/FSM tracked P199.24/P199.27 <已完成>
--- P199.24 reset-removal validation: update tests/goldens/claims; SERV/picorv32 real-project regression; profile resets may be empty/unknown; bump graph/cache semantics if serialized flags change; document OR-guard/left-literal/sync-reset and non-literal reset-branch selection limitations <进行中>
+-- P199.24 reset-removal validation: update tests/goldens/claims; SERV/picorv32 real-project regression; profile resets may be empty/unknown; bump graph/cache semantics if serialized flags change; document OR-guard/left-literal/sync-reset and non-literal reset-branch selection limitations <已完成>
 -- P199.25 CDC retention decision: audit API/CLI/tests/claims + name-based clock/reset/sync dependencies <待做>
 -- P199.26 CDC execute: remove from core or move to exp with explicit heuristic labels/limitations <待做>
 -- P199.27 residual name-based reset heuristics outside P199.22 scope: graph/models condition reset, audit role, sva auto-signal exclusion, advisory trace/main; semantize or label unknown <待做>

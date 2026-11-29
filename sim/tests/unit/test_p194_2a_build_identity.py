@@ -21,7 +21,7 @@ BASE = {
     "bit_bridge": "one",
     "cache_schema": "3.5",
     "pyslang_version": "11",
-    "sv_query_version": "0.3.3",
+    "sv_query_version": "0.3.9",
 }
 
 
@@ -42,7 +42,7 @@ def test_key_changes_when_any_graph_input_changes():
         _identity(cache_schema="4.0"),
         _identity(graph_semantics="5"),
         _identity(pyslang_version="12"),
-        _identity(sv_query_version="0.3.9"),
+        _identity(sv_query_version="0.3.10"),
     ]
     assert base.key() == _identity().key()  # stable for equal inputs
     assert all(base.key() != v.key() for v in variants)
@@ -96,3 +96,13 @@ def test_old_semantics_entry_cannot_hydrate_new_cache(tmp_path):
     cache.put_by_key(old.key(), {"payload": "old"}, project_key="proj")
     assert cache.get_by_key(old.key()) is not None
     assert cache.get_by_key(_identity().key()) is None
+
+
+def test_manifest_graph_semantics_is_enforced_at_hydration():
+    from sv_query.trace.unified_tracer import UnifiedTracer
+
+    base = {"graph_data": {"nodes": []}, "module_graph_data": None,
+            "manifest": {"capabilities": ["graph"], "graph_semantics": "3"}}
+    assert UnifiedTracer._cache_entry_usable(base, frozenset({"graph"})) is False
+    base["manifest"]["graph_semantics"] = "4"
+    assert UnifiedTracer._cache_entry_usable(base, frozenset({"graph"})) is True

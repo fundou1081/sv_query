@@ -373,7 +373,11 @@ class UnifiedTracer:
         if not payload.get("graph_data"):
             return False
         actual = {"graph", "mig"} if payload.get("module_graph_data") is not None else {"graph"}
-        declared = set((payload.get("manifest") or {}).get("capabilities") or ())
+        manifest = payload.get("manifest") or {}
+        declared = set(manifest.get("capabilities") or ())
+        from .core.cache.build_identity import GRAPH_SEMANTICS_VERSION
+        if manifest.get("graph_semantics") != GRAPH_SEMANTICS_VERSION:
+            return False
         return required <= actual and required <= declared and declared <= actual
 
     def _try_hydrate_cache(self, cache_key, required, force, project_key) -> bool:

@@ -50,7 +50,7 @@ user artifacts and are not rewritten; an old snapshot can still carry old
 - `test_p199_23_evidence_reset.py`: functional branch selected, reset-only
   semantic evidence, name-only no steering.
 - `test_p194_2a_build_identity.py`: graph_semantics 2/3 keys do not hydrate 4.
-- Graph baselines regenerated for the intentional `*.rst_n.is_reset` changes.
+- Graph baselines were regenerated in P199.22 for the intentional `*.rst_n.is_reset` changes; P199.24 validates them unchanged.
 
 ## Residual limitations
 
