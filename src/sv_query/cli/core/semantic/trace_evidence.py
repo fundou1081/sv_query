@@ -224,9 +224,22 @@ def _with_functional_line(ev_dict, signal: str, sources=None):
     ev_dict["credibility_score"] = 1.0 if ok else 0.2
     return ev_dict
 
-def _merge_snapshot_authority(ev_dict: dict, fallback: dict | None) -> dict:
+def _can_merge_snapshot_authority(ev_dict: dict, fallback: dict | None) -> bool:
     if (fallback is None or ev_dict.get("semantic_assignment")
             or ev_dict.get("assignment_line") is not None):
+        return False
+    text = ev_dict.get("source_text") or ""
+    if not text:
+        return True
+    lhs = (fallback.get("assignment_signal")
+           or ev_dict.get("assignment_signal")
+           or ev_dict.get("signal") or "")
+    leaf = lhs.rsplit(".", 1)[-1].split("[", 1)[0]
+    return bool(leaf and _line_is_lhs(text, leaf))
+
+
+def _merge_snapshot_authority(ev_dict: dict, fallback: dict | None) -> dict:
+    if not _can_merge_snapshot_authority(ev_dict, fallback):
         return ev_dict
     for key in ("assignment_signal", "assignment_line", "assignment_authority",
                 "verification_basis", "is_verified", "credibility_score"):

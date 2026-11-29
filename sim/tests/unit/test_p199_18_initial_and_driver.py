@@ -47,3 +47,26 @@ def test_evidence_does_not_pick_clock_edge(tmp_path):
     assert "clk" not in ev["source_text"]
     assert ev["assignment_authority"] == "semantic"
     assert ev["is_verified"] is True
+
+
+def test_snapshot_merge_does_not_verify_condition_text():
+    from sv_query.cli.core.semantic.trace_evidence import _merge_snapshot_authority
+
+    ev = {
+        "signal": "top.cpuregs[latched_rd]",
+        "source_text": "if (resetn && cpuregs_write && latched_rd)",
+        "assignment_signal": "top.cpuregs[latched_rd]",
+        "assignment_line": None,
+        "semantic_assignment": False,
+    }
+    fallback = {
+        "assignment_signal": "top.cpuregs[latched_rd]",
+        "assignment_line": 1344,
+        "assignment_authority": "text",
+        "verification_basis": "assignment",
+        "is_verified": True,
+        "credibility_score": 1.0,
+    }
+    merged = _merge_snapshot_authority(ev, fallback)
+    assert merged.get("is_verified") is not True
+    assert merged.get("assignment_line") is None
