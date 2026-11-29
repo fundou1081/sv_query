@@ -29,6 +29,10 @@ STRING_METHODS = frozenset({
     "startswith", "endswith", "split", "rsplit", "splitlines",
     "find", "rfind", "index", "rindex", "partition", "rpartition",
     "replace", "lower", "upper", "casefold", "strip", "lstrip", "rstrip",
+    "join", "count", "isidentifier", "isalnum", "isdigit", "isalpha",
+    "isspace", "encode", "decode", "format", "ljust", "rjust", "center",
+    "zfill", "title", "capitalize", "swapcase", "expandtabs",
+    "removeprefix", "removesuffix",
 })
 SEMANTIC_HINTS = (
     "signal", "node", "kind", "type", "name", "port", "module", "clock",
@@ -149,7 +153,13 @@ def scan_text(text: str, rel: str) -> list[Finding]:
                               and isinstance(node.left.value, str))
                 right_const = (isinstance(right, ast.Constant)
                                and isinstance(right.value, str))
-                if isinstance(op, (ast.In, ast.NotIn)) and (left_const or right_const):
+                literal_collection = (
+                    isinstance(right, (ast.Tuple, ast.Set, ast.List))
+                    and right.elts
+                    and all(isinstance(e, ast.Constant)
+                            and isinstance(e.value, str) for e in right.elts))
+                if (isinstance(op, (ast.In, ast.NotIn))
+                        and (left_const or right_const or literal_collection)):
                     probe = _source(text, right if left_const else node.left)
                     add(node, "str-in",
                         semantic=_semantic(probe, _context(node, parents)))

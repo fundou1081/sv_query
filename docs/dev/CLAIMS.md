@@ -120,6 +120,7 @@
 | C-100 | human `snapshot list`/detail show canonical unique and raw edge counts; legacy missing raw displays unknown, not zero (P199.15) | code/test | `test_p199_15_snapshot_human_counts.py` | `verified` |
 | C-102 | evidence resolver selects only data edges and binds initial/non-reset procedural assignments; condition-line authority merge is blocked (P199.18) | code/test | `test_p199_18_initial_and_driver.py`; picorv32 4→0 false condition verifies | `verified` |
 | C-103 | `line_is_lhs` handles else-only, compound-condition and deep-prefix one-line assignments; declarations/strings/comments/function args are rejected (P199.19) | code/test | `test_p199_19_line_scanner.py` | `verified` |
+| C-104 | full-source semantic regex/string scanner reports allowed and known debt, fails new findings, scans all src, and `check_discipline` uses it (P199.20) | code/test | `test_discipline_semantic_regex.py`; scanner 2482 findings/10 allowed/0 new | `verified` |
 
 ---
 

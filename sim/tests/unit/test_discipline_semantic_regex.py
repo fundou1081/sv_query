@@ -80,6 +80,35 @@ def test_scan_repo_covers_all_non_archived_src_files():
     assert not any(f.kind == "syntax_error" for f in findings)
 
 
+def test_container_membership_and_extra_methods_are_scanned():
+    text = ("def f(direction, text):\n"
+            "    return direction in {'input', 'output'} and text.join(['a'])\n")
+    findings = csr.scan_text(text, "src/sv_query/x.py")
+    kinds = {f.kind for f in findings}
+    assert "str-in" in kinds
+    assert "str.join" in kinds
+
+
+def test_allowlist_tightening_makes_allowed_hits_new(monkeypatch):
+    text = "import re\n_RE = re.compile(r'`uvm_object_utils')\n"
+    rel = "src/sv_query/trace/core/query/uvm.py"
+    findings = csr.scan_text(text, rel)
+    assert findings and all(f.allowed for f in findings)
+    monkeypatch.setattr(csr, "ALLOWED", set())
+    findings = csr.scan_text(text, rel)
+    assert findings and not any(f.allowed for f in findings)
+    assert all(csr.classify([f], set())[0]["status"] == "new" for f in findings)
+
+
+def test_main_end_to_end_new_finding_fails(monkeypatch, capsys):
+    finding = csr.Finding(
+        "src/sv_query/x.py", 1, "str-in", "", '"clk" in name', True)
+    monkeypatch.setattr(csr, "scan_repo", lambda: [finding])
+    monkeypatch.setattr(sys, "argv", ["check_semantic_regex.py"])
+    assert csr.main() == 1
+    assert "[new]" in capsys.readouterr().out
+
+
 def test_alias_and_kind_equality_are_scanned():
     alias = "import re as rx\ndef f(x):\n    return rx.search('a', x)\n"
     assert any(f.kind == "re.search" for f in csr.scan_text(alias, "src/sv_query/x.py"))

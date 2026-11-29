@@ -12,7 +12,7 @@
 |---|---|---|
 | 源码规模 | 161 文件 / 54,517 行 | `find src -name "*.py"`（2026-11-16 实测） |
 | 测试规模 | 517 测试文件 / 75,225 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
-| 全量 (canonical) | **3466 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 123 `deferred` (opensource suite); 35 subtests) | **2026-11-29 P199.11 全量复核（3466）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 全量 (canonical) | **3475 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 123 `deferred` (opensource suite); 35 subtests) | **2026-11-29 P199.11 全量复核（3475）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -152,6 +152,8 @@
 | [validation/P19810_PART_SELECT_2026-11-25.md](validation/P19810_PART_SELECT_2026-11-25.md) | **P198.10** part-select investigation; fix split into 10a/10b/10c |
 | [validation/P199_ARCH_REVIEW_2026-11-28.md](validation/P199_ARCH_REVIEW_2026-11-28.md) | **0.3.9 architecture review**: requirement→gap and P1/P2 table |
 | [validation/reviews/2026-11-29_e5300635.md](validation/reviews/2026-11-29_e5300635.md) | P199.18 review: FAIL; condition-line merge |
+| [validation/reviews/2026-11-29_p19920_initial_fail.md](validation/reviews/2026-11-29_p19920_initial_fail.md) | P199.20 review: FAIL; dead path/scanner breadth |
+| [validation/reviews/2026-11-29_1d828bae.md](validation/reviews/2026-11-29_1d828bae.md) | P199.20 re-audit: PASS WITH CAVEATS; scanner accepted |
 | [validation/reviews/2026-11-29_433bf202.md](validation/reviews/2026-11-29_433bf202.md) | P199.19 review: PASS WITH CAVEATS; robust line scanner |
 | [validation/reviews/2026-11-29_0a179dc8.md](validation/reviews/2026-11-29_0a179dc8.md) | P199.18 re-audit: PASS WITH CAVEATS; P1 closed |
 | [validation/reviews/2026-11-29_4f1d6b61.md](validation/reviews/2026-11-29_4f1d6b61.md) | P199.14 review: PASS WITH CAVEATS; missing/empty source |
