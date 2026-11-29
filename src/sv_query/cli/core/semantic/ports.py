@@ -14,6 +14,11 @@ import typer
 
 from sv_query.cli.core.semantic._common import build_tracer, emit, fail
 from sv_query.cli.core.semantic.trace_common import _load_tracer_from_snapshot
+from sv_query.trace.core.graph.models import NodeKind
+
+_PORT_KINDS = {NodeKind.PORT_IN, NodeKind.PORT_OUT, NodeKind.PORT_INOUT}
+_DIRECTIONS = {NodeKind.PORT_IN: "input", NodeKind.PORT_OUT: "output",
+               NodeKind.PORT_INOUT: "inout"}
 
 
 def _module_port_directions(tracer, module: str) -> dict[str, str]:
@@ -73,6 +78,56 @@ def _scope_module_type(tracer, scope: str) -> str:
     return scope
 
 
+def _port_direction(port, declared: dict[str, str]) -> str | None:
+    direction = _DIRECTIONS.get(port.kind)
+    if direction is None:
+        direction = (getattr(port, "extra", {}) or {}).get("direction", "")
+    if direction not in {"input", "output", "inout"}:
+        direction = declared.get(getattr(port, "name", ""), "")
+    return direction if direction in {"input", "output", "inout"} else None
+
+
+def _port_row(graph, nid: str, port, scope: str,
+              declared: dict[str, str]) -> dict | None:
+    port_name = getattr(port, "name", "")
+    if port.kind not in _PORT_KINDS and not getattr(port, "is_port", False):
+        return None
+    direction = _port_direction(port, declared)
+    if direction is None:
+        return None
+    return {
+        "port": port_name,
+        "id": port.id,
+        "instance": scope,
+        "direction": direction,
+        "width": list(port.width) if port.width else None,
+        "in_edges": len(list(graph.predecessors(nid))),
+        "out_edges": len(list(graph.successors(nid))),
+    }
+
+
+def _collect_port_rows(graph, scopes: list[str],
+                       declared_cache: dict[str, dict[str, str]]) -> list[dict]:
+    rows = []
+    for scope in scopes:
+        declared = declared_cache[scope]
+        for nid in graph.nodes():
+            port = graph.get_node(nid)
+            if port is None or getattr(port, "module", None) != scope:
+                continue
+            row = _port_row(graph, nid, port, scope, declared)
+            if row is not None:
+                rows.append(row)
+    return rows
+
+
+def _by_direction(rows: list[dict]) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for row in rows:
+        out[row["direction"]] = out.get(row["direction"], 0) + 1
+    return out
+
+
 def ports_cmd(
     module: str = typer.Argument(..., help="模块名 (如 dma_top)"),
     file: Path = typer.Option(None, "--file", "-f", help="SystemVerilog source file"),
@@ -92,50 +147,19 @@ def ports_cmd(
     if tracer is None:
         return
 
-    from sv_query.trace.core.graph.models import NodeKind
-
     graph = tracer.get_graph()
-    port_kinds = {NodeKind.PORT_IN, NodeKind.PORT_OUT, NodeKind.PORT_INOUT}
     scopes = _resolve_port_scopes(tracer, module)
     if not scopes:
         fail("module has no ports (or module not found)", json_output, pretty, module=module,
              hint="用 `sv_query instances --json` / `sv_query hierarchy --json` 确认模块名")
     declared_cache = {scope: _module_port_directions(
         tracer, _scope_module_type(tracer, scope)) for scope in scopes}
-    rows = []
-    for scope in scopes:
-        declared = declared_cache[scope]
-        for nid in graph.nodes():
-            n = graph.get_node(nid)
-            if n is None or getattr(n, "module", None) != scope:
-                continue
-            if n.kind not in port_kinds and not getattr(n, "is_port", False):
-                continue
-            direction = {NodeKind.PORT_IN: "input", NodeKind.PORT_OUT: "output",
-                         NodeKind.PORT_INOUT: "inout"}.get(n.kind)
-            if direction is None:
-                direction = (getattr(n, "extra", {}) or {}).get("direction", "")
-            if direction not in {"input", "output", "inout"}:
-                direction = declared.get(n.name, "")
-            if direction not in {"input", "output", "inout"}:
-                continue
-            rows.append({
-                "port": n.name,
-                "id": n.id,
-                "instance": scope,
-                "direction": direction,
-                "width": list(n.width) if n.width else None,
-                "in_edges": len(list(graph.predecessors(nid))) if nid in graph else 0,
-                "out_edges": len(list(graph.successors(nid))) if nid in graph else 0,
-            })
+    rows = _collect_port_rows(graph, scopes, declared_cache)
     if not rows:
         fail("module has no ports (or module not found)", json_output, pretty, module=module,
              hint="用 `sv_query instances --json` / `sv_query hierarchy --json` 确认模块名")
     rows.sort(key=lambda r: (r["direction"], r["port"] or "", r["instance"]))
-    by_dir: dict[str, int] = {}
-    for r in rows:
-        by_dir[r["direction"]] = by_dir.get(r["direction"], 0) + 1
     result = {"ok": True, "module": module, "count": len(rows),
-              "by_direction": by_dir, "resolved_scopes": scopes,
+              "by_direction": _by_direction(rows), "resolved_scopes": scopes,
               "ambiguous": len(scopes) > 1, "ports": rows}
     emit(result, json_output, pretty)
