@@ -392,6 +392,10 @@ def _normalise_intentional_paths_metadata(stdout: str) -> dict:
         if isinstance(payload.get("is_verified"), dict):
             payload["is_verified"] = {
                 **payload["is_verified"], "desc": "<P199.2 desc normalized>"}
+    profile_reset = data.get("json_contract", {}).get("profile_reset")
+    if isinstance(profile_reset, dict) and isinstance(profile_reset.get("active_low"), dict):
+        profile_reset["active_low"] = {
+            **profile_reset["active_low"], "desc": "<P199.28 desc normalized>"}
     ports = data.get("json_contract", {}).get("ports_result")
     if isinstance(ports, dict):
         ports.pop("resolved_scopes", None)

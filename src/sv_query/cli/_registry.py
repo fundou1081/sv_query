@@ -1350,7 +1350,7 @@ JSON_CONTRACT = {
         "condition": {"type": "string", "desc": "reset condition"},
         "edge": {"type": "string|null", "desc": "posedge/negedge (async reset)"},
         "async": {"type": "boolean", "desc": "reset appears in sensitivity list"},
-        "active_low": {"type": "boolean|null", "desc": "active-low (condition/name)"},
+        "active_low": {"type": "boolean|null", "desc": "active-low from condition only; null if unprovable"},
     },
     "enum_value": {
         "name": {"type": "string", "desc": "enum member name"},

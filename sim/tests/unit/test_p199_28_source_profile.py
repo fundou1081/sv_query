@@ -26,3 +26,18 @@ def test_profile_active_low_does_not_fall_back_to_signal_name():
     assert _active_low("", "top.rst_n") is None
     assert _active_low("!rst_n", "top.rst_n") is True
     assert _active_low("rst == 1'b0", "top.rst") is True
+
+
+def test_fsm_reset_state_is_deterministic_min_fallback():
+    from pathlib import Path
+
+    from sv_query.trace.unified_tracer import UnifiedTracer
+
+    root = Path(__file__).resolve().parents[3]
+    tracer = UnifiedTracer(
+        files=[str(root / "sim/tests/fixtures/golden_mini/fsm_demo.sv")],
+        log_level="ERROR")
+    fsm = tracer.analyze_fsm("state_q", "fsm_demo")
+    assert fsm is not None
+    assert fsm.states
+    assert fsm.reset_state == min(fsm.states)

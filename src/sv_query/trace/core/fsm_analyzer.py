@@ -15,6 +15,7 @@ import re
 from dataclasses import dataclass
 
 
+@dataclass
 class StateTransition:
     """单个状态转换"""
 
