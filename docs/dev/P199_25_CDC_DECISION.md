@@ -1,7 +1,7 @@
 # P199.25 CDC retention decision
 
 **Date**: 2026-11-30
-**Status**: decision — execute in P199.26
+**Status**: executed in P199.26 (2026-11-30)
 **Decision**: **remove CDC conclusion surfaces from core/exp audit**; keep only
 clock-domain edge metadata used by profile/dataflow.
 

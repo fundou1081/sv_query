@@ -300,8 +300,8 @@ endmodule'''
         self.assertEqual(len(clk1_edges), 1, "clk1应有1条CLOCK边")
         self.assertEqual(len(clk2_edges), 1, "clk2应有1条CLOCK边")
 
-    def test_clock_domain_cdc(self):
-        """[边界][金标准] CDC crossing (跨时钟域)
+    def test_dual_clock_data_transfer(self):
+        """[边界][金标准] dual-clock data transfer (no CDC conclusion)
 
         金标准:
         RTL:
@@ -311,7 +311,7 @@ endmodule'''
         - CLOCK 边: clk1 -> sync (clk1 域)
         - CLOCK 边: clk2 -> q (clk2 域)
         - DRIVER 边: sync -> q (CDC 数据传递)
-        - sync 作为 CDC 中继信号
+        - sync 作为跨域中继信号
         """
         source = '''
 module top(input clk1, clk2, input d1, output logic q);

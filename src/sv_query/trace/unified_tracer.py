@@ -72,8 +72,6 @@ from .core.graph import SignalGraph
 from .core.graph_builder import GraphBuilder
 from .core.module_instance_graph import ModuleInstanceGraph, PathResolver
 from .core.query import (
-    ClockDomainTrace,
-    ClockDomainTracer,
     LoadChain,
     LoadTracer,
     ModuleConnections,
@@ -189,7 +187,6 @@ class UnifiedTracer:
         self._covergroup_cgs = None  # [G3 iter_165] 惰性 covergroup 定义
         self._signal_tracer: SignalTracer | None = None
         self._module_tracer: ModuleTracer | None = None
-        self._clock_tracer: ClockDomainTracer | None = None
         self._load_tracer: LoadTracer | None = None
         self._include_dirs = include_dirs or []
         self._preprocess_macros = preprocess_macros  # [Req-20 2026-06-12] 默认跨文件宏展开
@@ -358,7 +355,6 @@ class UnifiedTracer:
         self._adapter = None
         self._signal_tracer = None
         self._module_tracer = None
-        self._clock_tracer = None
         self._load_tracer = None
         self._module_graph = None
         self._path_resolver = None
@@ -1247,25 +1243,6 @@ class UnifiedTracer:
             cg_name, cp_name, instance)
 
     # =========================================================================
-    # 时钟域追踪 API
-    # =========================================================================
-    def trace_clock_domain(self, clock: str) -> ClockDomainTrace:
-        self.build_graph()
-        return self._clock_tracer.trace(clock)
-
-    def trace_all_domains(self) -> list:
-        self.build_graph()
-        return self._clock_tracer.trace_all_domains()
-
-    def find_synchronizers(self, clock: str) -> list:
-        self.build_graph()
-        return self._clock_tracer.find_synchronizers(clock)
-
-    def check_cdc_violations(self) -> list:
-        self.build_graph()
-        return self._clock_tracer.check_cdc_violations()
-
-    # =========================================================================
     # 分析 API
     # =========================================================================
     def find_path(self, src: str, dst: str) -> list:
@@ -1286,7 +1263,6 @@ class UnifiedTracer:
         # mig 在 build_graph() 里已经创建 (unified_tracer.py:434).
         self._signal_tracer = SignalTracer(self._graph, mig=getattr(self, "_module_graph", None))
         self._module_tracer = ModuleTracer(self._graph)
-        self._clock_tracer = ClockDomainTracer(self._graph)
         # [iter_241] LoadTracer 现在是 SignalTracer 的薄适配层, 同样需要 mig
         # (此前不给 mig → API `trace_loads` 的跨模块结果恒空)
         self._load_tracer = LoadTracer(self._graph, mig=getattr(self, "_module_graph", None))

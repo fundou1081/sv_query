@@ -75,10 +75,10 @@ def test_condition_query_mutation():
 
 
 @pytest.mark.skipif(shutil.which("verilator") is None, reason="verilator not installed")
-def test_cdc_bypass_mutation():
+def test_dataflow_sync_bypass_mutation():
     mod = _load()
     task = {
-        "id": "cdc",
+        "id": "sync_bypass",
         "source": "sim/tests/integration/dataflow_fixtures/two_flop_sync.sv",
         "top": "two_flop_sync",
         "query": "dataflow",

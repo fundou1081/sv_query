@@ -52,8 +52,9 @@ Each item was observed in the local task corpora or reproduced in 2026-11-15 rev
     coverage from a reverse lookup alone.
 
 11. **`audit` is exp/heuristic**  
-    `audit --checks cdc,risk` is hidden, unstable, and not a fact. It does not
-    return evidence; do not present its CDC/risk findings as verified.
+    `audit --checks risk` is hidden, unstable, and not a fact. It does not
+    return evidence; do not present its risk findings as verified. CDC was
+    removed in P199.26 (name-based synchronizer hints are not proof).
 
 12. **`driver_count` is not `len(drivers)`**  
     It counts distinct DRIVER-edge sources (PORT_IN/CONST can count); it excludes

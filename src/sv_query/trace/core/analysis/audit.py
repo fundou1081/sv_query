@@ -9,8 +9,7 @@
   6. verification_gaps    验证缺口排序（4+5+风险 聚合）
   7. risk                 改动风险分级（结构启发式）
   8. constraints          rand 变量与约束覆盖（文本模式，pattern）
-  9. cdc                  跨时钟域候选（clock_domain 边 + 同步器名称，heuristic）
- 10. timing               组合链长度估计（结构，heuristic）
+  9. timing               组合链长度估计（结构，heuristic）
 
 为什么不把旧 exp 代码搬回来：旧实现输出的是"结论"（协议判定/死锁），
 本模块输出"证据 + 候选 + 置信度"，并且每条规则都有可复现的测试。
@@ -25,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 CHECKS = (
     "protocols", "handshakes", "backpressure_cycles", "assertions",
-    "coverage", "verification_gaps", "risk", "constraints", "cdc", "timing",
+    "coverage", "verification_gaps", "risk", "constraints", "timing",
 )
 
 # 关键信号角色（用于缺口/风险排序）
@@ -436,82 +435,6 @@ def check_constraints(tracer) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# 9. CDC 候选
-# ---------------------------------------------------------------------------
-_SYNC_RE = re.compile(r"sync|ff2|meta|cdc|async", re.I)
-
-
-def check_cdc(tracer) -> list[dict]:
-    """跨时钟域候选：把 DRIVER 边上的 clock_domain 沿 CONNECTION 传播 2 跳，
-    同一网络节点上出现 ≥2 个域 → 候选；路径上有 sync/ff2/meta 命名 → 标注可能已同步。
-
-    只报"候选"：同步器判定是名称启发式，不保证正确（见 confidence）。
-    """
-    graph = tracer.get_graph()
-    CONN = "CONNECTION"
-    domains_on: dict[str, set[str]] = defaultdict(set)
-
-    def spread(start_node: str, domain: str, forward: bool, hops: int = 2) -> None:
-        domains_on[start_node].add(domain)
-        frontier = [(start_node, 0)]
-        seen = {start_node}
-        while frontier:
-            cur, depth = frontier.pop()
-            if depth >= hops:
-                continue
-            nbrs = graph.successors(cur) if forward else graph.predecessors(cur)
-            for nxt in nbrs:
-                edges = (graph.get_edges(cur, nxt) if forward else graph.get_edges(nxt, cur))
-                if not any(e.kind.name == CONN for e in edges):
-                    continue
-                domains_on[nxt].add(domain)
-                if nxt not in seen:
-                    seen.add(nxt)
-                    frontier.append((nxt, depth + 1))
-
-    for (src, dst), edges in graph._edge_data.items():
-        for e in edges:
-            if e.kind.name != "DRIVER" or not e.clock_domain:
-                continue
-            spread(dst, e.clock_domain, forward=True)    # 驱动端寄存器 → 后续网络
-            spread(src, e.clock_domain, forward=False)   # 采样端寄存器 → 上游网络
-
-    out = []
-    for node_id, domains in sorted(domains_on.items()):
-        if len(domains) < 2:
-            continue
-        node = graph.get_node(node_id)
-        if node is None or node.kind.name not in ("SIGNAL", "REG", "PORT_IN", "PORT_OUT"):
-            continue
-        out.append({
-            "signal": node_id,
-            "domains": sorted(domains),
-            "has_sync_hint": _has_sync_between(graph, node_id),
-            "confidence": "heuristic",
-        })
-        if len(out) >= 30:
-            break
-    return out
-
-
-def _has_sync_between(graph, node_id: str, max_depth: int = 6) -> bool:
-    seen = {node_id}
-    q = deque([(node_id, 0)])
-    while q:
-        cur, depth = q.popleft()
-        if depth >= max_depth:
-            continue
-        for nxt in list(graph.successors(cur)) + list(graph.predecessors(cur)):
-            if _SYNC_RE.search(nxt.rsplit(".", 1)[-1]):
-                return True
-            if nxt in seen:
-                continue
-            seen.add(nxt)
-            q.append((nxt, depth + 1))
-    return False
-
-
-# ---------------------------------------------------------------------------
 # 10. 组合链长度估计
 # ---------------------------------------------------------------------------
 def check_timing(tracer, top_n: int = 10) -> list[dict]:
@@ -604,8 +527,6 @@ def run_audit(tracer, checks: list[str] | None = None) -> dict:
             value = check_risk(tracer)
         elif name == "constraints":
             value = check_constraints(tracer)
-        elif name == "cdc":
-            value = check_cdc(tracer)
         elif name == "timing":
             value = check_timing(tracer)
         result["sections"][name] = value

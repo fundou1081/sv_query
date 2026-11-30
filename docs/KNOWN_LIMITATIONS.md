@@ -784,3 +784,12 @@ follow-ups, not claimed as fully semantic.
   files may retain historical `is_reset` flags.
 - Residual name-based reset helpers in profile/FSM/advisory consumers are tracked
   as P199.27.
+
+### 3.33 CDC conclusion surfaces removed
+
+P199.26 removes the exp `audit` CDC section, `ClockDomainTracer`,
+`trace_clock_domain`, `check_cdc_violations`, and the dead CDC formatter. CDC was
+based on signal-name synchronizer hints and cannot support a verification claim.
+`TraceEdge.clock_domain` remains as metadata for profile/dataflow; it is not a
+CDC conclusion. A future CDC feature needs semantic synchronizer detection,
+confidence contract, tests, and independent review.

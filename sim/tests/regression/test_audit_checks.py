@@ -11,8 +11,7 @@
   6 verification_gaps    高风险信号无断言/无覆盖被列出
   7 risk                 时钟信号分数高于数据信号
   8 constraints          rand 变量与约束提及判定
-  9 cdc                  跨时钟域候选（clk_a → clk_b）
- 10 timing               组合链长度（>=3）
+  9 timing               组合链长度（>=3）
 """
 from __future__ import annotations
 
@@ -90,7 +89,7 @@ def audit():
 def test_all_checks_present(audit):
     assert audit["checks"] == list(CHECKS)
     assert set(audit["sections"]) == set(CHECKS)
-    assert audit["summary"]["checks"] == 10
+    assert audit["summary"]["checks"] == 9
 
 
 def test_protocol_detected(audit):
@@ -157,18 +156,6 @@ def test_constraints_cover_rand_vars(audit):
     assert set(pkt["rand_vars"]) == {"addr", "data"}
     # addr 被 constraint 提及，data 没有
     assert pkt["rand_vars_without_constraint"] == ["data"]
-
-
-def test_cdc_candidate(audit):
-    rows = audit["sections"]["cdc"]
-    assert rows, "clk_a → clk_b 应产生 CDC 候选"
-    signals = {r["signal"] for r in rows}
-    assert any("q_a" in s for s in signals), signals
-    assert all(r["confidence"] == "heuristic" for r in rows)
-    # fixture 没有同步器 → has_sync_hint 为 False
-    crossing = next(r for r in rows if "q_a_w" in r["signal"])
-    assert crossing["has_sync_hint"] is False
-    assert "clk_a" in crossing["domains"] and "clk_b" in crossing["domains"]
 
 
 def test_timing_chain(audit):

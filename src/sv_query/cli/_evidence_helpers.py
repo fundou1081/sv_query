@@ -580,65 +580,7 @@ def format_controlflow_human(signal: str, conditioned_drivers: list, tree: bool 
     return "\n".join(lines)
 
 
-def format_cdc_human(cdc_paths: list, tree: bool = False) -> str:
-    """cdc analyze human 输出: clk_a: A -> B (NO SYNC, HIGH risk)
-
-    CDC 路径是 2-节点, 不会变长, tree 参数只作为一致接口 (保留扩展性)
-    """
-    if not cdc_paths:
-        return _color("no CDC paths found", _ANSI_GREEN)
-
-    lines = ["CDC Paths:", ""]
-    for p in cdc_paths:
-        src_clk = p.get("source_domain_short", "?")
-        p.get("target_domain_short", "?")
-        src = p.get("source", "?")
-        dst = p.get("target", "?")
-        sync = "SYNC" if p.get("has_synchronizer") else "NO SYNC"
-        risk = p.get("risk", "?").upper()
-        sync_color = _ANSI_GREEN if sync == "SYNC" else _ANSI_RED
-
-        chain = (
-            f"{_color(src_clk + ':', _ANSI_DIM)} "
-            f"{_color(src, _ANSI_BOLD)} {_ARROW} "
-            f"{_color(dst, _ANSI_BOLD)}"
-        )
-        tags = (
-            f" [{_color(sync, sync_color)}] "
-            f"[{_risk_color(risk)}]"
-        )
-        lines.append(f"  {chain}{tags}")
-
-        # evidence hint
-        for field in ("source_evidence", "target_evidence"):
-            ev = p.get(field) or {}
-            loc = ev.get("source_location", {}) if ev else {}
-            if loc:
-                lines.append(
-                    f"    {_color('└─ ' + field.replace('_evidence', ''), _ANSI_DIM)} "
-                    f"{loc.get('file', '?')}:{loc.get('line_start', '?')}"
-                )
-    return "\n".join(lines)
-
-
-# ----------------------------------------------------------------------------
-# 5. Tree output (--tree flag, Stage 6 part 4: 横向太长自动转竖向 tree)
-# ----------------------------------------------------------------------------
-#
-# Tree 字符 (类 Unix 'tree' 命令):
-#   |--  中间节点, 有兄弟
-#   +--  未节点
-#   |   纵向连接中间节点的缩进
-#       (4 spaces) 未节点之后占位
-#
-# 示例输入: root + children = [a, b, c] (b 有子节点 [b1, b2])
-#   root
-#   |-- a
-#   |-- b
-#   |   |-- b1
-#   |   +-- b2
-#   +-- c
-
+# Tree render characters.
 _TREE_BRANCH = "|-- "
 _TREE_LAST = "+-- "
 _TREE_VERTICAL = "|   "

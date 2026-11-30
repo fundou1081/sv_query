@@ -125,6 +125,7 @@
 | C-106 | graph `is_reset` is set only from semantic RESET edges; connection ports/architecture/dead helpers no longer infer reset by name (P199.22) | code/test | `test_p199_22_reset_flags.py`; picorv32/SERV 0 name-reset marks | `scoped` |
 | C-107 | procedural evidence no longer uses reset-name heuristics; semantic candidates prefer non-literal functional assignments and reset-only evidence remains semantic (P199.23) | code/test | `test_p199_23_evidence_reset.py`; 104 targeted tests | `scoped` |
 | C-108 | reset-removal graph semantics is 4 and hydration rejects manifests with other graph semantics; old sem2/3 keys are invalid (P199.24) | code/test | `test_p194_2a_build_identity.py`; picorv32/SERV metrics in validation doc | `verified` |
+| C-109 | heuristic CDC conclusion surfaces are removed; `clock_domain` remains metadata only (P199.26) | code/test | `test_audit_checks.py`; no CDC exports/API; gate | `verified` |
 
 ---
 

@@ -10,7 +10,7 @@ RTL: module top(... output reg q); always_ff @(posedge clk) q <= d;
 期望:
   - top.q: is_port=True, kind=REG
   - query_module 能找到 q 作为输出端口
-  - ClockDomainTracer 能找到 q 作为寄存器
+  - 图节点 q 是 REG
 """
 import os
 import sys
@@ -21,7 +21,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', '..', 'sr
 import pyslang
 
 from sv_query.trace.core.graph.models import EdgeKind, NodeKind
-from sv_query.trace.core.query.clock_domain import ClockDomainTracer
 from sv_query.trace.core.query.module import ModuleTracer
 from sv_query.trace.unified_tracer import UnifiedTracer
 
@@ -73,23 +72,23 @@ endmodule'''
 
         self.assertIn('q', ports, "q 应该被识别为端口")
 
-    def test_clock_domain_finds_register(self):
-        """[金标准] ClockDomainTracer 应该能找到 output reg q
-
-        期望: trace('clk').registers 包含 q
-        """
+    def test_graph_finds_output_reg(self):
+        """[金标准] 图节点 q 应识别为 REG，并有 clk CLOCK 边"""
         source = '''
 module top(input clk, input d, output reg q);
     always_ff @(posedge clk) q <= d;
 endmodule'''
 
         graph = self._build_graph(source)
-        cdt = ClockDomainTracer(graph)
-        result = cdt.trace('clk')
-
-        register_ids = [r.id for r in result.registers]
-        self.assertIn('top.q', register_ids,
-            f"q 应该被识别为寄存器，实际 registers={register_ids}")
+        q = graph.get_node('top.q')
+        self.assertIsNotNone(q, "q 节点应存在")
+        self.assertEqual(q.kind.name, 'REG', f"q 应为 REG，实际 {q.kind}")
+        clock_pairs = [
+            (src, dst) for src, dst in graph.edges()
+            for edge in graph.get_edges(src, dst)
+            if edge.kind.name == 'CLOCK'
+        ]
+        self.assertIn(('top.clk', 'top.q'), clock_pairs)
 
     def test_input_port_is_not_reg(self):
         """[边界] input 端口不应该是 REG

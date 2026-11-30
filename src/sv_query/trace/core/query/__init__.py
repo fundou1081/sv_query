@@ -2,11 +2,6 @@
 # sv_query.trace.core.query - 查询接口
 # ==============================================================================
 
-from .clock_domain import (
-    ClockDomainTrace,
-    ClockDomainTracer,
-    CrossingRisk,
-)
 from .load import (
     LoadChain,
     LoadTracer,
@@ -32,8 +27,4 @@ __all__ = [
     # Module Query
     "ModuleTracer",
     "ModuleConnections",
-    # Clock Domain Query
-    "ClockDomainTracer",
-    "ClockDomainTrace",
-    "CrossingRisk",
 ]

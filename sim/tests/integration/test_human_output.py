@@ -1,7 +1,7 @@
 """
 [Stage 6] --human friendly arrow-based output tests
 
-验证 6 个命令 (trace fanin/fanout/impact + dataflow + controlflow + cdc)
+验证 5 个命令 (trace fanin/fanout/impact + dataflow + controlflow)
 加 --human flag 后输出:
 1. 包含箭头 (→ ⇢ ⤷) 表示前后关系
 2. 包含关键信号名 (from, to, signal)
@@ -14,7 +14,6 @@ from pathlib import Path
 # [Stage 6] parents[3] = repo root (sim/tests/integration/test_*.py → sim → repo)
 REPO_ROOT = Path(__file__).resolve().parents[3]
 TEST_FILE = str(REPO_ROOT / "sim" / "test_simple.sv")
-TEST_CDC_FILE = str(REPO_ROOT / "sim" / "test_cdc.sv")
 
 
 def _run_cli(*args, timeout=60):

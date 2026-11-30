@@ -21,9 +21,6 @@ from .graph_builder import (
     GraphBuilder,
 )
 from .query import (
-    ClockDomainTrace,
-    ClockDomainTracer,
-    CrossingRisk,
     LoadChain,
     LoadTracer,
     ModuleConnections,
@@ -57,9 +54,5 @@ __all__ = [
     # Module Query
     "ModuleTracer",
     "ModuleConnections",
-    # Clock Domain Query
-    "ClockDomainTracer",
-    "ClockDomainTrace",
-    "CrossingRisk",
     # Syntax Layer
 ]

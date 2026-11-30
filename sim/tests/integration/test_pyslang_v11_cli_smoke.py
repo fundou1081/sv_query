@@ -3,7 +3,7 @@ v11-only: CLI smoke test (D5 实施后)
 
 [Stage 6] 旧版本来测 v10/v11 双版本都能跑. D5 锁定 v11 only 后, 本测试简化为:
 1. 验证 pyslang v11 已安装
-2. 验证 7 个主 CLI 命令 (trace/verify/risk/dataflow/controlflow/cdc) 在 v11 上 work
+2. 验证主 CLI 命令 (trace/dataflow/controlflow) 在 v11 上 work
 
 CLI 测试保留 (跟 v10/v11 兼容无关, 是 sv_query 自身功能的验证).
 """
@@ -15,11 +15,9 @@ from pathlib import Path
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(_REPO_ROOT / "src"))
 
-import pytest  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 TEST_FILE = str(REPO_ROOT / "sim" / "test_simple.sv")
-TEST_CDC_FILE = str(REPO_ROOT / "sim" / "test_cdc.sv")
 
 
 def _run_cli(*args, timeout=60):

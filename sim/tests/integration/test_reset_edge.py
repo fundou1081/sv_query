@@ -24,7 +24,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', '..', 'sr
 import pyslang
 
 from sv_query.trace.core.graph.models import EdgeKind
-from sv_query.trace.core.query.clock_domain import ClockDomainTracer
 from sv_query.trace.unified_tracer import UnifiedTracer
 
 
@@ -79,10 +78,10 @@ endmodule'''
         self.assertIn('top.rst_n', reset_preds,
             f"应该有 RESET 边: rst_n -> q，实际前驱是 {reset_preds}")
 
-    def test_reset_tree_detection(self):
-        """[金标准] ClockDomainTracer 应该检测到复位树
+    def test_reset_edge_detection(self):
+        """[金标准] RESET 边检测
 
-        期望: trace('clk').reset_tree 非空
+        期望: clk -> q CLOCK 边; rst_n -> q RESET 边
         """
         source = '''
 module top(input wire clk, input wire rst_n, input wire d, output logic q);
@@ -95,12 +94,13 @@ module top(input wire clk, input wire rst_n, input wire d, output logic q);
 endmodule'''
 
         graph = self._build_graph(source)
-        cdt = ClockDomainTracer(graph)
-        result = cdt.trace('clk')
-
-        reset_tree_strs = [f"{e.src}->{e.dst}" for e in result.reset_tree]
-        self.assertIn('top.rst_n->top.q', reset_tree_strs,
-            f"复位树应该包含 rst_n->q，实际是 {reset_tree_strs}")
+        reset_pairs = [
+            (src, dst) for src, dst in graph.edges()
+            for edge in graph.get_edges(src, dst)
+            if edge.kind == EdgeKind.RESET
+        ]
+        self.assertIn(("top.rst_n", "top.q"), reset_pairs,
+                      f"应有 RESET 边 rst_n->q，实际是 {reset_pairs}")
 
     def test_without_reset_no_reset_edge(self):
         """[边界] 没有 reset 的 always_ff 不应创建 RESET 边

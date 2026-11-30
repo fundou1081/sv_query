@@ -3,6 +3,19 @@
 > 完整历史 changelog. README 短版只展示"为什么用 sv_query" + 5 分钟上手.
 > 详细 release notes 看这里.
 
+## 2026-11-30 (0.3.10 unreleased — semantic reset / CDC removal)
+
+- P199.21–24: async reset identity from semantic event+guard polarity;
+  `is_reset` only from semantic RESET edges; evidence no longer uses reset
+  names; graph cache semantics 3 → 4.
+- P199.20: full-src semantic regex/string scanner reports allowlisted and known
+  hits; new unreviewed findings fail.
+- P199.26: removed heuristic CDC conclusion surfaces (`audit` cdc section,
+  `ClockDomainTracer`, `trace_clock_domain`, `check_cdc_violations`, dead
+  formatter). `clock_domain` edge metadata remains for profile/dataflow.
+- No reset-name guessing: sync/unguarded resets are unknown; profile resets may
+  be empty (KNOWN_LIMITATIONS §3.32).
+
 ## 2026-11-28 (0.3.9 beta — P194.5 provenance/cache/evidence)
 
 - P194.5.10a/10: semantic assignment provenance on DRIVER edges; `drivers

@@ -28,13 +28,13 @@ def audit_cmd(
     checks: str = typer.Option(
         None, "--checks",
         help="逗号分隔的检查项 (默认全部): protocols,handshakes,backpressure_cycles,"
-             "assertions,coverage,verification_gaps,risk,constraints,cdc,timing",
+             "assertions,coverage,verification_gaps,risk,constraints,timing",
     ),
     json_output: bool = typer.Option(False, "--json", "-j", help="Output JSON"),
     pretty: bool = typer.Option(False, "--pretty", "-p", help="Pretty-print JSON"),
     log_level: str = typer.Option("WARNING", "--log-level"),
 ) -> None:
-    """设计审计：协议/握手/反压/断言/覆盖/风险/CDC/时序链（只读，启发式有标注）。
+    """设计审计：协议/握手/反压/断言/覆盖/风险/时序链（只读，启发式有标注）。
 
     - 每条检查输出 `confidence`（pattern / measured / heuristic）
     - 启发式结果用 `candidates` 措辞，不当作结论

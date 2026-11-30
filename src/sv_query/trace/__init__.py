@@ -1,3 +1,4 @@
+# ruff: noqa: E402
 # ==============================================================================
 # sv_query.trace - SystemVerilog 信号追踪框架
 # ==============================================================================
@@ -10,12 +11,13 @@
 # 任何 pyslang.X 找不到时, 自动去 pyslang.ast 找. 这不是 v9/v10 compat, 是 v11 子模块
 # → 顶层的通用 bridge. 加 noqa 因为我们有意扩展 pyslang.
 
-import sys as _sys
+import sys as _sys  # noqa: F401  (kept for pyslang bridge comment)
+
 import pyslang as _pyslang
-from pyslang import ast as _pyslang_ast
-from pyslang import syntax as _pyslang_syntax
-from pyslang import parsing as _pyslang_parsing
 from pyslang import analysis as _pyslang_analysis
+from pyslang import ast as _pyslang_ast
+from pyslang import parsing as _pyslang_parsing
+from pyslang import syntax as _pyslang_syntax
 
 
 # PEP 562: module-level __getattr__ 让 pyslang.X 找不到时去 v11 子模块找
@@ -41,7 +43,6 @@ del _pyslang_getattr
 # [D5] pyslang v11 only. No more compat shim — code uses `pyslang.ast` /
 # `pyslang.syntax` / `pyslang.parsing` / `pyslang.analysis` directly.
 from .core import (
-    ClockDomainTracer,
     ModuleTracer,
     SignalGraph,
     SignalTracer,
@@ -53,5 +54,4 @@ __all__ = [
     "SignalGraph",
     "SignalTracer",
     "ModuleTracer",
-    "ClockDomainTracer",
 ]

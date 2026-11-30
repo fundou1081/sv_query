@@ -107,7 +107,8 @@ for d in drivers:
 ## 8. 当前不做什么
 
 - 不做全设计图 / `visualize`；
-- 不做 CDC/timing/SVA/risk 独立命令（部分逻辑只在 exp `audit`）；
+- 不做 CDC 独立命令；CDC 结论面已于 P199.26 移除（clock_domain 元数据保留给 profile/dataflow）；
+- 不做 timing/SVA/risk 独立命令（部分逻辑只在 exp `audit`）；
 - 不做交互式 debug（P62.2 gate no-go）；
 - 不做 coverage 生成（历史 POC；若重启，单开项目）。
 
