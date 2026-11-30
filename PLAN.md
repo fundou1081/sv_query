@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P193.10 外部 trial users 试用与反馈收集 <待做>
+current item : P193.10 first 2–3 heterogeneous trial users + feedback loop <待做>
 
 ## 计划树
 
