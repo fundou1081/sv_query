@@ -3,7 +3,7 @@
 > 完整历史 changelog. README 短版只展示"为什么用 sv_query" + 5 分钟上手.
 > 详细 release notes 看这里.
 
-## 2026-11-30 (0.3.10 unreleased — semantic reset / CDC removal)
+## 2026-11-30 (0.3.10 beta — semantic reset / CDC removal)
 
 - P199.21–24: async reset identity from semantic event+guard polarity;
   `is_reset` only from semantic RESET edges; evidence no longer uses reset

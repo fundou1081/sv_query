@@ -64,8 +64,8 @@ python3 -m venv /tmp/svq-release-venv
 ```bash
 git checkout main
 git pull
-git tag -a v0.3.9 -m "sv_query 0.3.9 beta"
-git push origin v0.3.9
+git tag -a v0.3.10 -m "sv_query 0.3.10 beta"
+git push origin v0.3.10
 ```
 
 Pushing a `v*` tag triggers `.github/workflows/release.yml`:
@@ -79,7 +79,7 @@ After publish:
 ```bash
 pip index versions sv_query
 python3 -m venv /tmp/svq-pypi-smoke
-/tmp/svq-pypi-smoke/bin/pip install sv_query==0.3.9
+/tmp/svq-pypi-smoke/bin/pip install sv_query==0.3.10
 /tmp/svq-pypi-smoke/bin/sv_query capabilities --json
 ```
 
