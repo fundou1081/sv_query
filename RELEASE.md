@@ -9,6 +9,7 @@
   - `docs/validation/reviews/2026-11-27_c0d24e56.md` (P1 re-audit, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-11-27_48224bd1.md` (0.3.8 release review, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-11-28_664dc7f2.md` (0.3.9 release review, PASS WITH CAVEATS)
+  - `docs/validation/reviews/2026-11-30_83139024.md` (0.3.10 release review, PASS WITH CAVEATS)
   - reviewer: independent OpenCode worker (`hy4-flash-free`), read-only.
 
 - [x] `PLAN.md` current item and release scope agree.
@@ -56,7 +57,7 @@ python3 -m venv /tmp/svq-release-venv
   - repo: `sv_query`
   - workflow: `release.yml`
   - environment: `pypi`
-- [ ] No long-lived PyPI token is stored in the repository.
+- [x] No long-lived PyPI token is stored in the repository.
 - [x] GitHub environment `pypi` exists.
 
 ## 4. Tag and publish
@@ -98,6 +99,7 @@ sv_query 0.3.6  published (P196 snapshot/session correctness)
 sv_query 0.3.7  published 2026-11-27 (P194/P197/P198 correctness + docs)
 sv_query 0.3.8  published 2026-11-27 (P194.5j real-project P1 fixes)
 sv_query 0.3.9  published 2026-11-28 (P194.5 provenance/cache/evidence)
+sv_query 0.3.10 built/reviewed 2026-11-30 (P199 semantic reset / CDC removal / scanner; publish pending)
 ```
 
 ## 5. Rollback
