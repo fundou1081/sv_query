@@ -349,7 +349,7 @@ def _generate_suggestion(signal_id: str, fanout: int, kind: str, info: dict) -> 
             return "🟠 时钟扇出较大，考虑优化"
 
     # 复位信号
-    if info.get("is_reset", False) or "rst" in signal_name.lower() or "reset" in signal_name.lower():
+    if info.get("is_reset", False):
         if fanout > 100:
             return "🔴 复位网络过重，建议分模块复位"
         elif fanout > 50:

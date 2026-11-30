@@ -573,8 +573,6 @@ class SignalGraph(nx.DiGraph):
         if not condition or "&&" not in condition:
             return condition
 
-        import re
-
         # 移除空格
         stripped = condition.replace(" ", "")
 
@@ -584,11 +582,6 @@ class SignalGraph(nx.DiGraph):
         # 找最后一个包含 == 或 =~ 或信号引用的部分
         for part in reversed(parts):
             part = part.strip()
-            # 跳过 reset 条件
-            if re.match(r"^(!|~~|~)rst", part, re.IGNORECASE):
-                continue
-            if re.match(r"^(!|~~|~)reset", part, re.IGNORECASE):
-                continue
             # 保留其他部分
             return part
 
@@ -609,17 +602,9 @@ class SignalGraph(nx.DiGraph):
         lifo_priority = getattr(self, "_lifo_priority", {})
 
         def edge_priority(e: TraceEdge) -> tuple:
-            # reset 条件 = 不包含 && 或 || 且包含 rst/reset
-            is_reset = False
-            if e.condition:
-                stripped = e.condition.replace(" ", "")
-                has_logical = "&&" in stripped or "||" in stripped
-                has_reset = "rst" in stripped.lower() or "reset" in stripped.lower()
-                is_reset = has_reset and not has_logical
-
             # 提取 from_state (从 condition 中找 state == X)
             from_state = None
-            if e.condition and not is_reset:
+            if e.condition:
                 import re
 
                 m = re.search(r"state\s*(?:==|===)\s*(\w+)", e.condition)
@@ -633,8 +618,8 @@ class SignalGraph(nx.DiGraph):
                 pos = lifo_priority[from_state]
                 state_priority = len(lifo_priority) - pos  # 逆序：后面的优先级高
 
-            # (是否是 reset, LIFO 优先级, condition 长度, condition 字符串)
-            return (not is_reset, state_priority, len(e.condition or ""), e.condition or "")
+            # (LIFO 优先级, condition 长度, condition 字符串)
+            return (state_priority, len(e.condition or ""), e.condition or "")
 
         return sorted(edges, key=edge_priority)
 

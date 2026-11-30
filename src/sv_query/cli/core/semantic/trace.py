@@ -1274,8 +1274,6 @@ def _calculate_risk(
     signal_name = signal.split(".")[-1].lower()
     if "clk" in signal_name or "clock" in signal_name:
         score += 20
-    if "rst" in signal_name or "reset" in signal_name:
-        score += 20
 
     # 驱动条件复杂性
     if condition:
@@ -1306,9 +1304,9 @@ def _generate_suggestion(path_nodes: list, risk: str, target_covered: bool, node
         if fanout > 10:
             suggestions.append(f"High fanout ({fanout}), consider local buffering")
 
-    if "clk" in signal_name.lower() or "rst" in signal_name.lower():
+    if "clk" in signal_name.lower():
         if fanout > 50:
-            suggestions.append("Clock/reset network too heavy, consider clock gating or split reset")
+            suggestions.append("Clock network too heavy, consider clock gating")
 
     if not node_covered and len(path_nodes) > 2:
         suggestions.append("Long path without coverage, add intermediate checks")

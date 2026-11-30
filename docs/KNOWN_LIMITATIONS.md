@@ -782,8 +782,7 @@ follow-ups, not claimed as fully semantic.
   is not recognized. Do not infer reset from the empty list.
 - Cache graph semantics is 4. Old sem=3 cache entries are invalid; old snapshot
   files may retain historical `is_reset` flags.
-- Residual name-based reset helpers in profile/FSM/advisory consumers are tracked
-  as P199.27.
+- Residual source_assignment/profile/FSM reset helpers are tracked as P199.28.
 
 ### 3.33 CDC conclusion surfaces removed
 

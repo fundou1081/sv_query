@@ -6,10 +6,9 @@
 # [铁律3] 不可信则不输出
 
 import logging
-
-from .._safe import safe_attr, safe_str  # [iter_183]
 import re
 
+from .._safe import safe_attr  # [iter_183]
 from .compiler import SVCompiler
 from .graph.sva_models import SVAAssertionNode, SVAGraph, SVAPropertyNode, SVASequenceNode
 
@@ -618,7 +617,7 @@ class SVAExtractor:
                 ck = str(getattr(child, "kind", ""))
                 if "IdentifierName" in ck:
                     name = self._get_identifier_name(child)
-                    if name and name not in ("clk", "clk_i", "rst_n"):
+                    if name and name not in ("clk", "clk_i"):
                         return name
                 else:
                     ref = self._find_property_ref(child)
@@ -630,7 +629,7 @@ class SVAExtractor:
             for child in self._iter_children(node):
                 if type(child).__name__ == "IdentifierNameSyntax":
                     name = self._get_identifier_name(child)
-                    if name and name not in ("clk", "clk_i", "rst_n"):
+                    if name and name not in ("clk", "clk_i"):
                         return name
             return ""
 
@@ -673,7 +672,7 @@ class SVAExtractor:
             ck = str(getattr(child, "kind", ""))
             if "IdentifierName" in ck:
                 name = self._get_identifier_name(child)
-                if name and name not in ("clk", "clk_i", "rst_n"):
+                if name and name not in ("clk", "clk_i"):
                     signals.append(name)
             elif "IdentifierSelectName" in type(child).__name__:
                 # [iter_121] y[i] / y[3:0]: base 名是首个 Token 子节点 (y),
@@ -682,7 +681,7 @@ class SVAExtractor:
                 for _c in self._iter_children(child):
                     if "Token" in type(_c).__name__:
                         nm = str(_c).strip()
-                        if nm and nm not in ("clk", "clk_i", "rst_n"):
+                        if nm and nm not in ("clk", "clk_i"):
                             signals.append(nm)
                         break
                     break  # 非 Token (selector 子树) → 停止
@@ -913,7 +912,7 @@ class SVAExtractor:
                 seq.signals = list(resolve_seq(seq.name))
 
         # property: 引用展开 + 实参并入
-        for pid, prop in graph.properties.items():
+        for _pid, prop in graph.properties.items():
             final = []
             for sig in prop.signals:
                 if sig in seq_by_name:

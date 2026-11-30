@@ -29,7 +29,6 @@ CHECKS = (
 
 # 关键信号角色（用于缺口/风险排序）
 _CLOCK_RE = re.compile(r"(^|_)(clk|clock|aclk|hclk|pclk|sclk)(_|$)", re.I)
-_RESET_RE = re.compile(r"(^|_)(rst|reset|arst|rst_n|resetn|por)(_|$)", re.I)
 _VALID_RE = re.compile(r"valid|req$|_req|grant|gnt", re.I)
 _READY_RE = re.compile(r"ready|ack", re.I)
 
@@ -339,8 +338,9 @@ def check_verification_gaps(tracer, assertions: dict, coverage: dict) -> list[di
     gaps = []
     for node_id in graph.nodes():
         name = node_id.rsplit(".", 1)[-1].lower()
-        if not (_CLOCK_RE.search(name) or _RESET_RE.search(name)
-                or _VALID_RE.search(name) or _READY_RE.search(name)):
+        node = graph.get_node(node_id)
+        role, role_source = _role_for_node(name, node)
+        if role == "data":
             continue
         has_sva = any(name in ref or ref in name for ref in sva_refs if ref)
         has_cov = any(name == s or name in s for s in cov_sigs if s)
@@ -349,25 +349,27 @@ def check_verification_gaps(tracer, assertions: dict, coverage: dict) -> list[di
             continue
         if load_count < 2:
             continue
-        gaps.append({"signal": node_id, "role": _role(name),
-                     "role_source": "name_heuristic",
-                     "role_method": "name_regex_v1",
+        gaps.append({"signal": node_id, "role": role,
+                     "role_source": role_source,
+                     "role_method": "graph_flags_or_name_regex",
                      "loads": load_count,
                      "has_assertion": has_sva, "has_coverage": has_cov})
     gaps.sort(key=lambda g: (-g["loads"], g["signal"]))
     return gaps[:40]
 
 
-def _role(name: str) -> str:
+def _role_for_node(name: str, node) -> tuple[str, str]:
+    if node is not None and node.is_reset:
+        return "reset", "graph"
+    if node is not None and node.is_clock:
+        return "clock", "graph"
     if _CLOCK_RE.search(name):
-        return "clock"
-    if _RESET_RE.search(name):
-        return "reset"
+        return "clock", "name_heuristic"
     if _VALID_RE.search(name):
-        return "valid"
+        return "valid", "name_heuristic"
     if _READY_RE.search(name):
-        return "ready"
-    return "data"
+        return "ready", "name_heuristic"
+    return "data", "name_heuristic"
 
 
 # ---------------------------------------------------------------------------
@@ -383,7 +385,7 @@ def check_risk(tracer) -> list[dict]:
         name = node_id.rsplit(".", 1)[-1].lower()
         if node.kind.name not in ("SIGNAL", "REG", "PORT_IN", "PORT_OUT", "PORT_INOUT"):
             continue
-        role = _role(name)
+        role, role_source = _role_for_node(name, node)
         base = {"clock": 3, "reset": 3, "valid": 2, "ready": 2}.get(role, 1)
         loads = len(list(graph.successors(node_id)))
         drivers = len(list(graph.predecessors(node_id)))
@@ -391,8 +393,8 @@ def check_risk(tracer) -> list[dict]:
 
         score = base * (1 + math.log10(1 + loads + drivers))
         rows.append({"signal": node_id, "role": role,
-                     "role_source": "name_heuristic",
-                     "role_method": "name_regex_v1",
+                     "role_source": role_source,
+                     "role_method": "graph_flags_or_name_regex",
                      "loads": loads, "drivers": drivers,
                      "score": round(score, 2)})
     rows.sort(key=lambda r: (-r["score"], r["signal"]))
