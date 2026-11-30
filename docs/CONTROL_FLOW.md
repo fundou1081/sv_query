@@ -309,7 +309,6 @@ print(f"Data flows when: {result.data_flow_when}")
 | StatementCollectorVisitor | 条件语句来源 |
 | SignalExpressionVisitor.extract() | 条件信号提取 |
 | TraceEdge.condition | 边条件信息 |
-| ClockDomainTracer | 状态机状态分析复用 |
 | DataFlowResult | 融合控制流结果 |
 
 ---

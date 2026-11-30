@@ -3,7 +3,7 @@
 CLI 公共 evidence helpers
 =========================
 
-集中 evidence 召回的 helper 函数,供 5 个命令(trace, cdc, verify, risk,
+集中 evidence 召回的 helper 函数,供 trace, verify, risk,
 dataflow, controlflow)复用。
 
 设计原则:

@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P199.26 CDC execute** `<进行中>`
+- **当前 item**: **P199.27 residual reset name heuristics** `<待做>`
 - **发布**: 0.3.9 已上 PyPI/GitHub；0.3.10 未发布，等 P199.20–P199.26 和 release gate。
 - **regex 审计**: 166 条命中（130 semantic-critical；40 P1 候选；77 P2；13 P3）。
 - **未完成叶子**:
@@ -36,7 +36,7 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3486 passed / 0 failed / 123 deferred / 0 unexecuted
+canonical:  3476 passed / 0 failed / 123 deferred / 0 unexecuted
 opensource: 112 passed / 11 skipped / 0 failed
 ```
 
@@ -95,7 +95,7 @@ clock_domain CDC 依赖 is_clock/is_reset + "sync" 名字
 - 39 core + 6 exp（exp 是 hidden 直接命令，不是 `svq exp` 命名空间）；
 - coverage generation 暂不推进；RTL typo detection 属于独立项目；
 - interactive debug（P62.2）no-go，不开发 UI/REPL；
-- CDC 当前无 CLI 命令，仅有内部 `ClockDomainTracer` 和 Python API；P199.25/26 决定去留；
+- CDC 结论面已移除（P199.26）；clock_domain 仅作为 profile/dataflow 元数据；
 - 外部 benchmark / 真实用户验证由 P194.5d / P193.10 承担。
 
 ## 🚫 不要再做的事

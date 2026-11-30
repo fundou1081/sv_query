@@ -1,3 +1,5 @@
+> **Historical design record (2026-08-26).** CDC/ClockDomainTracer was removed in P199.26 (2026-11-30); current API is in `docs/USER_GUIDE.md`.
+
 # 方案 A: core/ 目录重组计划
 
 > 记录时间: 2026-05-14

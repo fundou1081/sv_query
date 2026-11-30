@@ -1,6 +1,6 @@
 """[iter_288 / PLAN P3.3] 设计审计分析 —— 原 exp 10 条创意的重新实现。
 
-十条想法（docs/EXP_IDEAS.md）在这里落成 8 个可锁定语义的检查：
+十条想法（docs/EXP_IDEAS.md）中的 9 项在这里落成可锁定语义的检查（CDC 已移除）：
   1. protocols            总线协议识别（名称模式，pattern）
   2. handshakes           valid/ready 配对与依赖方向（图可达性，heuristic）
   3. backpressure_cycles  反压环路候选（heuristic）

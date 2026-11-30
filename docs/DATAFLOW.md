@@ -385,7 +385,6 @@ DataFlowResult:
 
 | 组件 | 关系 |
 |------|------|
-| ClockDomainTracer | 被 DataFlowAnalyzer 复用，复用其 _build_timing_chain 等逻辑 |
 | SignalTracer | SignalTracer 是单信号查询，DataFlow 是信号对查询 |
 | EdgeKind.CLOCK | 被用于识别时钟驱动的边 |
 | NodeKind.REG | 被用于识别路径中的寄存器 |# Designer Workflow: 看 A→B 的 Dataflow + Controlflow

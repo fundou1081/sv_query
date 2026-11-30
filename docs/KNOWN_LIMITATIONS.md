@@ -792,4 +792,5 @@ P199.26 removes the exp `audit` CDC section, `ClockDomainTracer`,
 based on signal-name synchronizer hints and cannot support a verification claim.
 `TraceEdge.clock_domain` remains as metadata for profile/dataflow; it is not a
 CDC conclusion. A future CDC feature needs semantic synchronizer detection,
-confidence contract, tests, and independent review.
+confidence contract, tests, and independent review. Historical fixture/corpus names
+(`sim/test_cdc.sv`, `cdc_bypass_first_stage`) remain as dataflow test labels only.

@@ -9,7 +9,6 @@
 │   UnifiedTracer                                       │
 │   - trace_signal(sig)    → 场景A: driver→load        │
 │   - trace_module(mod)    → 场景B: 端口连接            │
-│   - trace_clock_domain(clk) → 场景C: 时钟域寄存器链   │
 ├─────────────────────────────────────────────────────────────┤
 │           Graph Layer (图表层)                        │
 ├─────────────────────────────────────────────────────────────┤
@@ -40,8 +39,7 @@ sv_query/
             ├── graph_models.py      # Graph Layer
             ├── graph_builder.py # Builder Layer
             ├── query_signal.py  # 场景A
-            ├── query_module.py  # 场景B
-            └── query_clock_domain.py  # 场景C
+            └── query_module.py  # 场景B
 ```
 
 ## API
@@ -58,8 +56,6 @@ chain = tracer.trace_signal("data")
 # 场景B
 conn = tracer.trace_module("top")
 
-# 场景C
-domain = tracer.trace_clock_domain("clk")
 ```
 
 ---

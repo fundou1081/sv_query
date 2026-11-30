@@ -1,4 +1,4 @@
-"""[iter_288 / PLAN P3.3] `svq audit` 十条检查的回归。
+"""[iter_288 / PLAN P3.3] `svq audit` 九条检查的回归。
 
 原 exp 10 条创意（docs/EXP_IDEAS.md）在 `sv_query.trace.core.analysis.audit` 里重新实现，
 本文件锁定每条检查的**可观察输出**（不是内部实现）：

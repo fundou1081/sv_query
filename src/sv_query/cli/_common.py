@@ -243,7 +243,7 @@ def display_path(file, sources, filelist) -> str:
     而 `--file` 模式过去直接显示 CLI 原始参数 → 同一文件两种模式输出不同字符串
     (parity 测试实测: `/var/...` vs `/private/var/...`, 9 个测试因此长期失败)。
 
-    5+ 处命令 (risk / cdc / sva / ...) 曾各自复制这段逻辑 → 收敛到这里。
+    5+ 处命令 (risk / sva / ...) 曾各自复制这段逻辑 → 收敛到这里。
     """
     if file:
         return str(Path(file).resolve())
