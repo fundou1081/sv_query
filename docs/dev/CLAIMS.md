@@ -128,6 +128,7 @@
 | C-109 | heuristic CDC conclusion surfaces are removed; `clock_domain` remains metadata only (P199.26) | code/test | `test_audit_checks.py`; no CDC exports/API; gate | `verified` |
 | C-110 | residual reset-name heuristics removed from graph effective-condition/edge priority, audit roles, SVA exclusions, and advisory risk/suggestions (P199.27) | code/test | `test_p199_27_residual_reset.py`; gate 3483 | `verified` |
 | C-111 | source_assignment/profile/FSM no longer infer reset from names; active_low is condition-only and FSM reset_state is a deterministic fallback (P199.28) | code/test | `test_p199_28_source_profile.py`; gate 3483 | `verified` |
+| C-112 | sv_query 0.3.10 is published on PyPI from tag v0.3.10 after release gate + independent review (P199.0) | release | PyPI JSON latest 0.3.10; release workflow 46413058945 success | `verified` |
 
 ---
 

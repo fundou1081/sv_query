@@ -2,17 +2,16 @@
 
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验；动态值由外部波形工具提供。
-> **状态**: 0.3.10 release candidate；P199.1–P199.28 全部完成；P199.0 release gate 进行中。
-> **最后更新**: 2026-11-30 (0.3.10 release gate)
+> **状态**: 0.3.10 已发布；P199.1–P199.28 全部完成；P199.0 release gate 完成。
+> **最后更新**: 2026-11-30 (0.3.10 published)
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P199.0 0.3.10 release gate** `<进行中>`
-- **发布**: 0.3.9 已上 PyPI/GitHub；0.3.10 已 bump/build/review，等待 tag/publish。
+- **当前 item**: **P193.10 外部 trial users** `<待做>`
+- **发布**: 0.3.10 已上 PyPI/GitHub（tag `v0.3.10`）。
 - **未完成叶子**:
-  - P199.0（0.3.10 release gate，最后）
   - P194.5d（blocked，外部 benchmark）
   - P193.10（外部 trial users）
 
@@ -25,8 +24,8 @@
 [x] build + twine check
 [x] clean-venv wheel smoke
 [x] independent release review archived
-[ ] push tag v0.3.10
-[ ] PyPI publish verified
+[x] push tag v0.3.10
+[x] PyPI publish verified (latest 0.3.10)
 ```
 
 P199 完成摘要：

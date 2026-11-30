@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P199.0 0.3.10 fast-follow release gate: P199.1–P199.28 closed + independent review <进行中>
+current item : P193.10 外部 trial users 试用与反馈收集 <待做>
 
 ## 计划树
 
@@ -649,7 +649,7 @@ P199 requirements → architecture hardening (0.3.9 worker review) <待做>
 -- P199.26 CDC execute: remove CDC from audit/API/core exports, delete dead formatter/tests, document removal <已完成>
 -- P199.27 residual name-based reset heuristics outside P199.22 scope: graph/models condition reset, audit role, sva auto-signal exclusion, advisory trace/main; semantize or label unknown <已完成>
 -- P199.28 residual source_assignment/profile/FSM reset-name helpers: remove or label unknown; profile active_low/reset_state schema <已完成>
--- P199.0 0.3.10 fast-follow release gate: P199.1–P199.28 closed + independent review <进行中>
+-- P199.0 0.3.10 fast-follow release gate: P199.1–P199.28 closed + independent review <已完成>
 -- P199.1 data-edge authority for all fanin surfaces (drivers depth=1, verify_driver, snapshot evidence; W039-01/04) <已完成>
 -- P199.2 evidence is_verified requires assignment/semantic assignment_id, not token/condition (W039-02) <已完成>
 -- P199.3 semantic NodeKind.CONST literal classification (no id regex) in verification (W039-03) <已完成>
