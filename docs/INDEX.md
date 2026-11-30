@@ -10,9 +10,9 @@
 
 | 项 | 值 | 说明 |
 |---|---|---|
-| 源码规模 | 161 文件 / 54,112 行 | `find src -name "*.py"`（2026-11-16 实测） |
-| 测试规模 | 517 测试文件 / 75,198 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
-| 全量 (canonical) | **3476 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 123 `deferred` (opensource suite); 35 subtests) | **2026-11-30 P199.26 全量复核（3476）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 源码规模 | 161 文件 / 54,087 行 | `find src -name "*.py"`（2026-11-16 实测） |
+| 测试规模 | 518 测试文件 / 75,277 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
+| 全量 (canonical) | **3483 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 123 `deferred` (opensource suite); 35 subtests) | **2026-11-30 P199.27 全量复核（3483）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -155,6 +155,7 @@
 | [validation/P199_ARCH_REVIEW_2026-11-28.md](validation/P199_ARCH_REVIEW_2026-11-28.md) | **0.3.9 architecture review**: requirement→gap and P1/P2 table |
 | [validation/reviews/2026-11-29_e5300635.md](validation/reviews/2026-11-29_e5300635.md) | P199.18 review: FAIL; condition-line merge |
 | [validation/reviews/2026-11-29_p19920_initial_fail.md](validation/reviews/2026-11-29_p19920_initial_fail.md) | P199.20 review: FAIL; dead path/scanner breadth |
+| [validation/reviews/2026-11-30_93ce4b16.md](validation/reviews/2026-11-30_93ce4b16.md) | P199.27 review: PASS WITH CAVEATS; residual reset-name heuristics removed |
 | [validation/reviews/2026-11-30_da8786d6.md](validation/reviews/2026-11-30_da8786d6.md) | P199.26 review: PASS WITH CAVEATS; CDC surfaces removed |
 | [validation/reviews/2026-11-30_3fbec353.md](validation/reviews/2026-11-30_3fbec353.md) | P199.24 review: PASS WITH CAVEATS; reset validation/cache sem4 |
 | [validation/reviews/2026-11-30_05e14a15.md](validation/reviews/2026-11-30_05e14a15.md) | P199.23 review: PASS WITH CAVEATS; semantic reset-aware evidence |

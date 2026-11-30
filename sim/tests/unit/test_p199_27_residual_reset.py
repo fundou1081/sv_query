@@ -54,3 +54,25 @@ def test_audit_json_has_no_cdc_section():
     data = json.loads(proc.stdout)
     assert "cdc" not in data["sections"]
     assert "cdc" not in data["checks"]
+
+
+def test_impact_suggestion_reset_branch_is_semantic_only():
+    from sv_query.cli.main import _generate_suggestion
+
+    assert "复位" not in _generate_suggestion(
+        "top.rst_n", 80, "SIGNAL", {"is_reset": False})
+    assert "复位" in _generate_suggestion(
+        "top.rst_n", 80, "SIGNAL", {"is_reset": True})
+
+
+def test_edge_sort_does_not_prioritize_reset_name():
+    from sv_query.trace.core.graph.models import EdgeKind, SignalGraph, TraceEdge
+
+    graph = SignalGraph()
+    edges = [
+        TraceEdge(src="a", dst="q", kind=EdgeKind.DRIVER, condition="state == DONE"),
+        TraceEdge(src="b", dst="q", kind=EdgeKind.DRIVER, condition="!rst_n"),
+        TraceEdge(src="c", dst="q", kind=EdgeKind.DRIVER, condition="en"),
+    ]
+    ordered = graph._sort_edges(edges)
+    assert [e.condition for e in ordered] == ["en", "!rst_n", "state == DONE"]

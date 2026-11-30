@@ -568,24 +568,12 @@ class SignalGraph(nx.DiGraph):
         规则:
             1. 如果 condition 中包含 '&&' 或 '||'
             2. 提取最后一个逻辑单元（通常是状态判断或信号本身）
-            3. 忽略简单的 reset 条件（如 '!rst_n'）
+            3. 取最后一个逻辑单元，不做 reset 名字判断
         """
         if not condition or "&&" not in condition:
             return condition
-
-        # 移除空格
-        stripped = condition.replace(" ", "")
-
-        # 分割 && 部分
-        parts = stripped.split("&&")
-
-        # 找最后一个包含 == 或 =~ 或信号引用的部分
-        for part in reversed(parts):
-            part = part.strip()
-            # 保留其他部分
-            return part
-
-        return condition
+        parts = condition.replace(" ", "").split("&&")
+        return parts[-1].strip() if parts else condition
 
     def set_lifo_order(self, state_values: list[str]) -> None:
         """设置 LIFO 顺序的状态值列表，用于边排序
@@ -598,7 +586,10 @@ class SignalGraph(nx.DiGraph):
         self._lifo_priority = {sv: i for i, sv in enumerate(state_values)}
 
     def _sort_edges(self, edges: list[TraceEdge]) -> list[TraceEdge]:
-        """边排序：reset 条件优先，然后按 LIFO 顺序（from_state 优先级）"""
+        """边排序：按 LIFO 状态优先级、条件长度和条件文本。
+
+        Reset identity is not inferred from condition text.
+        """
         lifo_priority = getattr(self, "_lifo_priority", {})
 
         def edge_priority(e: TraceEdge) -> tuple:
