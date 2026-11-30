@@ -14,8 +14,6 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from .source_assignment import is_reset_condition
-
 
 class StateTransition:
     """单个状态转换"""
@@ -104,7 +102,6 @@ class StateMachineAnalyzer:
 
         states = set()
         transitions = []
-        reset_state = None
 
         # [FIX] 遍历所有边而不是只检查 get_edge(src, dst)
         for src_node in self.graph.nodes:
@@ -131,10 +128,7 @@ class StateMachineAnalyzer:
                 if from_state:
                     states.add(from_state)
 
-                # 检查是否是复位转换
-                if self._is_reset_condition(condition):
-                    reset_state = from_state or to_state
-                elif from_state:
+                if from_state:
                     extra_cond = self._strip_state_condition(condition, state_signal)
                     transitions.append(
                         StateTransition(
@@ -150,7 +144,8 @@ class StateMachineAnalyzer:
         else:
             mod = module or "top"
 
-        reset_state = reset_state or min(states)
+        # No reset-name inference: use deterministic state ordering as fallback.
+        reset_state = min(states)
 
         return StateMachineInfo(
             name=f"FSM_{state_signal.replace('.', '_')}",
@@ -172,10 +167,6 @@ class StateMachineAnalyzer:
         if m:
             return m.group(1)
         return None
-
-    def _is_reset_condition(self, condition: str) -> bool:
-        """Reset condition; shared semantics with evidence/profile."""
-        return is_reset_condition(condition)
 
     def _strip_state_condition(self, condition: str, state_signal: str) -> str:
         """移除条件中的 state == X 部分，只保留额外条件

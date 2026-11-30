@@ -17,9 +17,8 @@ from sv_query.cli.core.semantic.trace_common import (
 from sv_query.trace.core.compiler import CompilationError
 from sv_query.trace.core.source_assignment import (
     compiled_line_shift,
+    condition_literal_value,
     find_functional_assignment,
-    reset_literal_value,
-    signal_is_active_low,
 )
 from sv_query.trace.core.trace_evidence import TraceEvidenceResolver
 
@@ -66,11 +65,9 @@ def _active_low(cond: str, signal: str) -> bool | None:
     c = (cond or "").replace(" ", "")
     if re.search(rf"!\b{re.escape(leaf)}\b", c):
         return True
-    value = reset_literal_value(c)
+    value = condition_literal_value(c)
     if value is not None:
         return value == 0
-    if signal_is_active_low(leaf):
-        return True
     if re.search(rf"\b{re.escape(leaf)}\b", c):
         return False
     return None

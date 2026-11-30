@@ -782,7 +782,10 @@ follow-ups, not claimed as fully semantic.
   is not recognized. Do not infer reset from the empty list.
 - Cache graph semantics is 4. Old sem=3 cache entries are invalid; old snapshot
   files may retain historical `is_reset` flags.
-- Residual source_assignment/profile/FSM reset helpers are tracked as P199.28.
+- Source_assignment reset-name helpers, profile name-based active_low fallback,
+and FSM reset-condition detection were removed in P199.28. FSM `reset_state`
+falls back to deterministic minimum state; profile `active_low` is derived only
+from the edge condition (`!sig` or literal 0/1) and is null otherwise.
 
 ### 3.33 CDC conclusion surfaces removed
 

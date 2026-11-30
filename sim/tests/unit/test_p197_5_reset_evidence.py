@@ -1,15 +1,8 @@
-"""P197.5 — semantic reset classification and evidence LHS verification."""
+"""P197.5 — evidence LHS verification (reset name helpers retired in P199.28)."""
 from __future__ import annotations
 
 from sv_query.trace.core.coverage_models import SourceLocation, SourceSnippet
-from sv_query.trace.core.source_assignment import is_reset_condition
 from sv_query.trace.core.trace_evidence import Evidence
-
-
-def test_assignment_is_not_a_reset_condition():
-    assert not is_reset_condition("assign reset_counter = data;")
-    assert is_reset_condition("!rst_n && en")
-    assert is_reset_condition("rst_n")
 
 
 def test_evidence_does_not_verify_by_substring():
@@ -48,12 +41,6 @@ def test_cli_evidence_does_not_score_metadata_as_data(tmp_path):
     assert ev["is_verified"] is False
 
 
-def test_reset_substring_tokens_are_not_reset():
-    assert not is_reset_condition("check_reset_status && valid")
-    assert is_reset_condition("soft_reset && valid")
-    assert is_reset_condition("rst_n")
-
-
 def test_source_expr_does_not_match_substring():
     snippet = SourceSnippet(
         location=SourceLocation(file="x.sv", line_start=1, line_end=1),
@@ -62,15 +49,6 @@ def test_source_expr_does_not_match_substring():
     assert ev.matches_source_expr is False
     snippet.text = "always_comb y = data;"
     assert ev.matches_source_expr is True
-
-
-def test_reset_exotic_suffixes_are_recognized():
-    for cond in ("rst_n_i", "reset2", "rst_n1", "aresetn_i"):
-        assert is_reset_condition(cond), cond
-
-
-def test_declaration_is_not_a_reset_condition():
-    assert not is_reset_condition("logic reset;")
 
 
 def test_hierarchical_source_expr_requires_full_name():

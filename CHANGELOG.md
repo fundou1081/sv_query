@@ -13,6 +13,8 @@
 - P199.26: removed heuristic CDC conclusion surfaces (`audit` cdc section,
   `ClockDomainTracer`, `trace_clock_domain`, `check_cdc_violations`, dead
   formatter). `clock_domain` edge metadata remains for profile/dataflow.
+- P199.28: retired remaining source_assignment/profile/FSM reset-name helpers;
+  FSM reset_state falls back to minimum state, profile active_low is condition-only.
 - No reset-name guessing: sync/unguarded resets are unknown; profile resets may
   be empty (KNOWN_LIMITATIONS §3.32).
 

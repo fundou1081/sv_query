@@ -59,5 +59,6 @@ user artifacts and are not rewritten; an old snapshot can still carry old
 - Sync resets and unguarded async events produce no RESET edge (unknown).
 - Functional selection prefers non-literal RHS; a non-literal reset branch can
   still be selected for display.
-- Profile/FSM/source_assignment still contain name-based reset helpers
-  (P199.28).
+- P199.28 removed the remaining source_assignment/profile/FSM reset-name
+  helpers; FSM reset_state is a deterministic minimum-state fallback, and
+  profile active_low is condition-only (null when unprovable).
