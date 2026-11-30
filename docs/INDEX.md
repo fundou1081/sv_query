@@ -155,6 +155,7 @@
 | [validation/P199_ARCH_REVIEW_2026-11-28.md](validation/P199_ARCH_REVIEW_2026-11-28.md) | **0.3.9 architecture review**: requirement→gap and P1/P2 table |
 | [validation/reviews/2026-11-29_e5300635.md](validation/reviews/2026-11-29_e5300635.md) | P199.18 review: FAIL; condition-line merge |
 | [validation/reviews/2026-11-29_p19920_initial_fail.md](validation/reviews/2026-11-29_p19920_initial_fail.md) | P199.20 review: FAIL; dead path/scanner breadth |
+| [validation/reviews/2026-11-30_1591d6ad.md](validation/reviews/2026-11-30_1591d6ad.md) | **0.3.10 release re-audit**: PASS WITH CAVEATS; artifacts verified, one doc residual |
 | [validation/reviews/2026-11-30_83139024.md](validation/reviews/2026-11-30_83139024.md) | **0.3.10 release** independent review: PASS WITH CAVEATS |
 | [validation/reviews/2026-11-30_d803d5bc.md](validation/reviews/2026-11-30_d803d5bc.md) | P199.28 review: PASS WITH CAVEATS; source/profile/FSM reset helpers retired |
 | [validation/reviews/2026-11-30_93ce4b16.md](validation/reviews/2026-11-30_93ce4b16.md) | P199.27 review: PASS WITH CAVEATS; residual reset-name heuristics removed |
