@@ -7,6 +7,7 @@
 import logging
 import os
 from dataclasses import dataclass
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
@@ -155,6 +156,7 @@ class UnifiedTracer:
         preprocess_macros: bool = True,
         inject_timescale: bool = True,
         top_modules: list[str] = None,
+        defines: dict[str, str] | None = None,
     ):
         """初始化 UnifiedTracer
 
@@ -197,6 +199,8 @@ class UnifiedTracer:
         self._hydrated_without_sources = False
         self._preprocessed = False  # 标记是否已 preprocess
         self._top_modules = list(top_modules) if top_modules else None  # [iter_145]
+        self._defines = dict(defines or {})
+        self._filelist_sources_loaded = False
 
         # 日志级别控制
         if log_level is not None:
@@ -219,11 +223,11 @@ class UnifiedTracer:
         cache = get_cache()
         try:
             source_map = self._sources if sources_override is None else sources_override
-            if source_map:
-                source_hash = cache.compute_sources_hash(source_map, self._include_dirs)
-            elif self._filelist:
+            if self._filelist and sources_override is None:
                 source_hash = cache.compute_filelist_hash(
                     self._filelist, self._include_dirs)
+            elif source_map:
+                source_hash = cache.compute_sources_hash(source_map, self._include_dirs)
             else:
                 return None
         except (OSError, FileNotFoundError, ValueError) as e:
@@ -281,6 +285,45 @@ class UnifiedTracer:
         """获取当前日志级别名称"""
         return logging.getLevelName(_root_logger.level)
 
+    def _load_filelist_sources(self) -> None:
+        """Load filelist into sources before preprocessing.
+
+        The trace command uses UnifiedTracer(filelist=...) directly; without
+        this, +define+/+incdir+ never reach preprocessing and graph/trace
+        disagree. Missing entries are fatal and structured.
+        """
+        if not self._filelist or self._sources:
+            return
+        from .core.compiler import CompilationError
+        from .core.filelist import parse_filelist
+
+        fl = Path(self._filelist)
+        spec = parse_filelist(str(fl), base_dirs=[fl.parent, Path.cwd()])
+        if spec.missing:
+            raise CompilationError(
+                f"filelist {self._filelist} 有 {len(spec.missing)} 个条目缺失: "
+                + ", ".join(spec.missing[:5]),
+                error_code="E_FILELIST_INCOMPLETE",
+            )
+        sources = {}
+        for fname in spec.files:
+            try:
+                sources[str(Path(fname).resolve())] = Path(fname).read_text(
+                    encoding="utf-8", errors="replace")
+            except OSError as exc:
+                raise CompilationError(
+                    f"filelist source read failed: {fname}: {exc}",
+                    error_code="E_FILELIST_INCOMPLETE",
+                ) from None
+        self._sources = sources
+        self._defines = {**spec.defines, **self._defines}
+        for raw in spec.include_dirs:
+            for one in raw.split(","):
+                one = one.strip()
+                if one and one not in self._include_dirs:
+                    self._include_dirs.append(one)
+        self._filelist_sources_loaded = True
+
     def _ensure_preprocessed(self):
         """[Req-20 2026-06-12] 跨文件宏展开 (默认开启)
 
@@ -292,7 +335,10 @@ class UnifiedTracer:
           - coherence:103 $clog2(`L2_CACHE_WAY)  →  $clog2(8)
           - npu_defines:100 typedef enum 展开成 64
         """
-        if self._preprocessed or not self._preprocess_macros or not self._sources:
+        if self._preprocessed or not self._preprocess_macros:
+            return
+        self._load_filelist_sources()
+        if not self._sources:
             return
         from .core.sv_preprocessor import preprocess_all
         _main_logger.info(
@@ -301,6 +347,7 @@ class UnifiedTracer:
         before = dict(self._sources)
         self._sources = preprocess_all(
             self._sources, enable_timescale_injection=self._inject_timescale,
+            defines=self._defines,
         )
         self._timescale_injected = {
             path: ("`timescale" not in before.get(path, "")[:500]
@@ -321,7 +368,7 @@ class UnifiedTracer:
                 self._compiler.add_include_dir(d)
             if self._files:
                 self._compiler.add_files(self._files)
-            if self._filelist:
+            if self._filelist and not self._filelist_sources_loaded:
                 self._compiler.add_filelist(self._filelist)
         return self._compiler
 

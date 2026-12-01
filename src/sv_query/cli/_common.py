@@ -83,7 +83,8 @@ def _build_tracer(
         # Heuristic: 用 filelist 中第一个 relative path 的最长公共前缀作为 base_dir.
         filelist_path = Path(_resolved_filelist).resolve()
         base_dir = _detect_filelist_base_dir(filelist_path, fallback=Path.cwd())
-        sources, _fl_incdirs = _read_filelist_full(filelist_path, base_dir=base_dir)
+        sources, _fl_incdirs, _fl_defines = _read_filelist_full(
+            filelist_path, base_dir=base_dir)
         # [iter_207 R4-3] 合并 filelist 的 +incdir+ (过去丢弃 → 同一 filelist 在
         # graph/stats 失败而在 trace 正常)
         _merged = list(include_dirs or [])
@@ -97,6 +98,7 @@ def _build_tracer(
 
             preprocess_macros=preprocess_macros,  # [Req-20 2026-06-12]
             inject_timescale=inject_timescale,
+            defines=_fl_defines,
         )
     elif _resolved_file is not None:
         if not _resolved_file.exists():
@@ -135,7 +137,8 @@ def _build_pruned_tracer(
         raise FileNotFoundError(f"Filelist not found: {filelist}")
     if not top:
         raise ValueError("--prune requires --top")
-    sources, incdirs = _read_filelist_full(str(fl), base_dir=fl.parent.resolve())
+    sources, incdirs, defines = _read_filelist_full(
+        str(fl), base_dir=fl.parent.resolve())
     pruned = prune_sources(sources, top)
 
     def make(selected: list[str]) -> UnifiedTracer:
@@ -145,6 +148,7 @@ def _build_pruned_tracer(
             include_dirs=incdirs,
             preprocess_macros=preprocess_macros,
             top_modules=[top],
+            defines=defines,
         )
 
     def info(fallback: bool, reason: str = "") -> dict:
@@ -198,7 +202,9 @@ def _detect_filelist_base_dir(filelist_path: Path, fallback: Path) -> Path:
     return filelist_path.parent.resolve()
 
 
-def _read_filelist_full(filelist_path: str, base_dir: Path) -> tuple[dict[str, str], list[str]]:
+def _read_filelist_full(
+    filelist_path: str, base_dir: Path, strict: bool = True,
+) -> tuple[dict[str, str], list[str], dict[str, str]]:
     """[iter_207 R4-3] 读 filelist → (sources, include_dirs)。
 
     过去只返回 sources, **`+incdir+` 被丢弃** → `stats` / `visualize *` 走
@@ -219,19 +225,27 @@ def _read_filelist_full(filelist_path: str, base_dir: Path) -> tuple[dict[str, s
             sources[f] = Path(f).read_text(encoding="utf-8", errors="replace")
         except OSError as e:
             logger.warning("filelist 条目读取失败, 跳过: %s (%s)", f, e)
+    if strict and spec.missing:
+        raise CompilationError(
+            f"filelist {filelist_path} 有 {len(spec.missing)} 个条目缺失/不可解析: "
+            + ", ".join(spec.missing[:5]),
+            error_code="E_FILELIST_INCOMPLETE",
+        )
     spec.warn_missing(filelist_path)
     if not sources:
         raise CompilationError(
-            f"filelist {filelist_path} 没有解析到任何源文件 "
-            f"({len(spec.missing)} 个条目缺失/不可解析) — 请检查路径与基准目录",
+            f"filelist {filelist_path} 没有解析到任何源文件 — 请检查路径与基准目录",
             error_code="E_FILELIST_INCOMPLETE",
         )
-    return sources, list(spec.include_dirs)
+    incdirs = [one.strip() for d in spec.include_dirs
+               for one in d.split(",") if one.strip()]
+    return sources, incdirs, dict(spec.defines)
 
 
 def _read_filelist(filelist_path: str, base_dir: Path) -> dict[str, str]:
     """读 filelist → sources dict (兼容 API; 需要 include dirs 用 `_read_filelist_full`)。"""
-    sources, _incdirs = _read_filelist_full(filelist_path, base_dir)
+    sources, _incdirs, _defines = _read_filelist_full(
+        filelist_path, base_dir, strict=False)
     return sources
 
 

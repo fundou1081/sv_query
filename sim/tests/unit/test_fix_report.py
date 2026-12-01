@@ -149,7 +149,7 @@ def test_fix_report_unresolvable_filelist_fails_loudly():
     assert r.returncode != 0, f"应非零退出, 实际 rc=0\nstdout={r.stdout}"
     assert "Project is clean" not in (r.stdout + r.stderr), "不得把'输入无效'报成 clean"
     combined = r.stdout + r.stderr
-    assert "没有解析到任何源文件" in combined, f"应说明根因, 实际: {combined[:400]}"
+    assert "缺失/不可解析" in combined or "没有解析到任何源文件" in combined, f"应说明根因, 实际: {combined[:400]}"
     print("✅ fix report: 无诊断可拿 → 非零退出 + 根因可见")
 
 

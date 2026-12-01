@@ -60,7 +60,7 @@ def prune_cmd(
     fl = Path(filelist)
     if not fl.exists():
         raise typer.BadParameter(f"filelist not found: {fl}")
-    sources, _incdirs = _read_filelist_full(str(fl), base_dir=fl.parent.resolve())
+    sources, _incdirs, _defines = _read_filelist_full(str(fl), base_dir=fl.parent.resolve())
     result = prune_sources(sources, top)
     data = {
         "ok": True,

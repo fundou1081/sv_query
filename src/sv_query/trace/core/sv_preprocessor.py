@@ -34,8 +34,8 @@ from pathlib import Path
     - 嵌套太深的递归 (visited set 保护)
 """
 
-import re
 import logging
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -94,26 +94,111 @@ def _resolve_macro_recursive(
     return _strip_comment(result)
 
 
-def preprocess_macros(sources: dict[str, str]) -> dict[str, str]:
-    """跨文件宏展开
+def _directive_parts(line: str) -> tuple[str, str]:
+    text = line.strip()
+    if not text.startswith("`"):
+        return "", ""
+    parts = text.split(None, 1)
+    return parts[0], (parts[1].strip() if len(parts) > 1 else "")
 
-    Args:
-        sources: {filename: source_code} 字典
 
-    Returns:
-        替换后的新 sources dict (原 dict 不变)
+def _cond_start(token: str, name: str, macros: dict[str, str],
+                active: bool, stack: list) -> tuple[bool, list, bool]:
+    if name not in macros:
+        return active, stack, True
+    cond = name in macros
+    if token == "`ifndef":
+        cond = not cond
+    stack = stack + [(active, cond)]
+    return active and cond, stack, False
 
-    Algorithm:
-        1. 从所有 sources 收集 `define NAME VALUE
-        2. 递归解析每个 macro (支持 indirect)
-        3. 跨文件替换 `MACRO → literal value (跳过 `define 行)
-    """
-    # 1. 跨文件收集 macro 定义
-    all_macros: dict[str, str] = {}
+
+def _cond_elsif(token: str, name: str, macros: dict[str, str],
+                active: bool, stack: list) -> tuple[bool, list]:
+    if not stack:
+        return active, stack
+    parent, taken = stack[-1]
+    new_active = parent and not taken and name in macros
+    return new_active, stack[:-1] + [(parent, taken or new_active)]
+
+
+def _cond_else(active: bool, stack: list) -> tuple[bool, list]:
+    if not stack:
+        return active, stack
+    parent, taken = stack[-1]
+    return parent and not taken, stack[:-1] + [(parent, True)]
+
+
+def _cond_end(active: bool, stack: list) -> tuple[bool, list]:
+    if not stack:
+        return active, stack
+    return stack[-1][0], stack[:-1]
+
+
+def _defer_step(token: str, depth: int) -> int:
+    if token in ("`ifdef", "`ifndef"):
+        return depth + 1
+    if token == "`endif":
+        return depth - 1
+    return depth
+
+
+def _process_conditional(token: str, name: str, macros: dict[str, str],
+                         active: bool, stack: list) -> tuple[bool, list, bool, bool]:
+    if token in ("`ifdef", "`ifndef"):
+        active, stack, deferred = _cond_start(token, name, macros, active, stack)
+        return active, stack, deferred, True
+    if token == "`elsif" and stack:
+        active, stack = _cond_elsif(token, name, macros, active, stack)
+        return active, stack, False, True
+    if token == "`else" and stack:
+        active, stack = _cond_else(active, stack)
+        return active, stack, False, True
+    if token == "`endif" and stack:
+        active, stack = _cond_end(active, stack)
+        return active, stack, False, True
+    return active, stack, False, False
+
+
+def _filter_conditionals(content: str, macros: dict[str, str]) -> str:
+    """Drop known `ifdef branches; leave unknown blocks to pyslang."""
+    out = []
+    active = True
+    defer_depth = 0
+    stack: list[tuple[bool, bool]] = []
+    for line in content.split("\n"):
+        token, name = _directive_parts(line)
+        if defer_depth:
+            out.append(line)
+            defer_depth = _defer_step(token, defer_depth)
+            continue
+        active, stack, deferred, handled = _process_conditional(
+            token, name, macros, active, stack)
+        if deferred:
+            defer_depth = 1
+            out.append(line)
+        elif handled:
+            out.append("")
+        else:
+            out.append(line if active else "")
+    return "\n".join(out)
+
+
+def preprocess_macros(sources: dict[str, str], defines: dict[str, str] | None = None) -> dict[str, str]:
+    """跨文件宏展开 + `ifdef 条件裁剪（line count 不变）。"""
+    # 1. 跨文件收集 macro 定义 (filelist +define 作为初始值, source 可覆盖)
+    all_macros: dict[str, str] = dict(defines or {})
     for content in sources.values():
-        for m in re.finditer(r"`define\s+(\w+)\s+(.+)", content):
-            name, val = m.group(1), m.group(2).strip()
-            all_macros[name] = val
+        for line in content.splitlines():
+            stripped = line.lstrip()
+            if not stripped.startswith("`define"):
+                continue
+            m = re.match(r"`define\s+(\w+)\s+(.+)", stripped)
+            if m:
+                all_macros[m.group(1)] = m.group(2).strip()
+    # 条件裁剪先于宏替换，保留原始行号。
+    sources = {name: _filter_conditionals(content, all_macros)
+               for name, content in sources.items()}
 
     # 2. 递归解析, 收集 resolved 表
     resolved: dict[str, str] = {}
@@ -275,6 +360,7 @@ def preprocess_all(
     enable_macros: bool = True,
     enable_import_injection: bool = True,
     enable_timescale_injection: bool = True,
+    defines: dict[str, str] | None = None,
 ) -> dict[str, str]:
     """[新增 2026-06-25] 组合所有 preprocess phases.
 
@@ -285,7 +371,7 @@ def preprocess_all(
     """
     out = dict(sources)
     if enable_macros:
-        out = preprocess_macros(out)
+        out = preprocess_macros(out, defines=defines)
     if enable_import_injection:
         out = auto_inject_package_imports(out)
     if enable_timescale_injection:
