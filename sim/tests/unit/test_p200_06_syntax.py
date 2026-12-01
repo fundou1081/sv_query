@@ -170,3 +170,51 @@ endmodule
         assert [d["id"] for d in drivers] == ["top.b"]
     finally:
         gs.close()
+
+
+def test_a14_include_without_final_newline(tmp_path):
+    (tmp_path / "defs.svh").write_text("`define USE_A")  # no trailing newline
+    sv = tmp_path / "top.sv"
+    sv.write_text("""`include "defs.svh"
+module top(input logic a, b, output logic y);
+  `ifdef USE_A assign y = a; `else assign y = b; `endif
+endmodule
+""")
+    rc, data = _run("graph", "edges", "--file", str(sv))
+    assert rc == 0, data
+    assert ("top.a", "top.y") in {(e["src"], e["dst"])
+                                  for e in data["result"]["edges"]}
+
+
+def test_a14_macro_include_path_and_cache(tmp_path):
+    (tmp_path / "defs.svh").write_text("`define USE_A\n")
+    sv = tmp_path / "top.sv"
+    sv.write_text("""`define HDR "defs.svh"
+`include `HDR
+module top(input logic a, b, output logic y);
+  `ifdef USE_A assign y = a; `else assign y = b; `endif
+endmodule
+""")
+    rc, first = _run("graph", "edges", "--file", str(sv))
+    assert rc == 0, first
+    assert ("top.a", "top.y") in {(e["src"], e["dst"])
+                                  for e in first["result"]["edges"]}
+    (tmp_path / "defs.svh").write_text("`define USE_B\n")
+    rc, second = _run("graph", "edges", "--file", str(sv))
+    assert rc == 0, second
+    assert ("top.b", "top.y") in {(e["src"], e["dst"])
+                                  for e in second["result"]["edges"]}
+
+
+def test_a14_repeated_and_diamond_includes(tmp_path):
+    (tmp_path / "common.svh").write_text("`define C 1\n")
+    (tmp_path / "a.svh").write_text('`include "common.svh"\n')
+    (tmp_path / "b.svh").write_text('`include "common.svh"\n')
+    sv = tmp_path / "top.sv"
+    sv.write_text("""`include "a.svh"
+`include "b.svh"
+`include "common.svh"
+module top(input logic a, output logic y); assign y = a; endmodule
+""")
+    rc, data = _run("graph", "edges", "--file", str(sv))
+    assert rc == 0, data

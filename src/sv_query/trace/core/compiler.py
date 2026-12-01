@@ -374,42 +374,70 @@ class SVCompiler:
         if not text.startswith("`include"):
             return None
         rest = text[len("`include"):].strip()
-        if not rest.startswith('"'):
+        if rest.startswith('"'):
+            end = rest.find('"', 1)
+            return rest[1:end] if end > 1 else None
+        if rest.startswith("`"):
+            name = rest[1:].split()[0] if len(rest) > 1 else ""
+            return f"`{name}" if name else None
+        return None
+
+    @staticmethod
+    def _define_target(line: str) -> tuple[str, str] | None:
+        text = line.strip()
+        if not text.startswith("`define"):
             return None
-        end = rest.find('"', 1)
-        return rest[1:end] if end > 1 else None
+        rest = text[len("`define"):].strip()
+        if not rest:
+            return None
+        parts = rest.split(None, 1)
+        return parts[0], (parts[1] if len(parts) > 1 else "")
+
+    def _inline_one_include(self, target: str, line: str, base: Path,
+                            stack: set[str], macros: dict[str, str]) -> str:
+        if target.startswith("`"):
+            target = macros.get(target[1:], "").strip().strip('"')
+        header = (base / target).resolve() if target else None
+        if header is None or not header.is_file() or str(header) in stack:
+            return "" if header is not None and str(header) in stack else line
+        try:
+            text = header.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            logger.debug("local include read failed: %s", exc)
+            return line
+        if not text.endswith("\n"):
+            text += "\n"
+        stack.add(str(header))
+        try:
+            return self._inline_local_includes(text, str(header), stack, macros)
+        finally:
+            stack.discard(str(header))
 
     def _inline_local_includes(self, source: str, fname: str,
-                               seen: set[str] | None = None) -> str:
+                               stack: set[str] | None = None,
+                               macros: dict[str, str] | None = None) -> str:
         """Inline quoted includes relative to the including file.
 
-        Global include directories cannot express per-file lookup; this keeps
-        same-named headers file-local. Unresolved includes are left in place so
-        the parser reports them fatally.
+        Includes are resolved per file (same-named headers stay local), macro
+        include paths use in-file ``define`` values, repeated includes are
+        expanded again, and include cycles are dropped instead of left raw.
         """
+        stack = set() if stack is None else stack
+        macros = {} if macros is None else macros
         path = Path(fname)
         if not path.is_file():
             return source
-        seen = set() if seen is None else seen
         base = path.resolve().parent
         out = []
         for line in source.splitlines(keepends=True):
+            definition = self._define_target(line)
+            if definition:
+                macros[definition[0]] = definition[1].strip()
+                out.append(line)
+                continue
             target = self._include_target(line)
-            if not target:
-                out.append(line)
-                continue
-            header = (base / target).resolve()
-            if not header.is_file() or str(header) in seen:
-                out.append(line)
-                continue
-            seen.add(str(header))
-            try:
-                text = header.read_text(encoding="utf-8", errors="replace")
-            except OSError as exc:
-                logger.debug("local include read failed: %s", exc)
-                out.append(line)
-                continue
-            out.append(self._inline_local_includes(text, str(header), seen))
+            out.append(line if not target else self._inline_one_include(
+                target, line, base, stack, macros))
         return "".join(out)
 
     def _do_compile(self):
@@ -503,10 +531,10 @@ class SVCompiler:
             self._source_manager = sm
 
         for fname, source in self._sources.items():
-            source = self._inline_local_includes(source, fname)
             # A UTF-8 BOM is a transport artifact, not SV syntax.  Remove it
             # even after a synthetic line (e.g. injected timescale) was prepended.
             source = source.replace("\ufeff", "")
+            source = self._inline_local_includes(source, fname)
             try:
                 if sm:
                     tree = pyslang.SyntaxTree.fromText(source, sourceManager=sm, name=fname)

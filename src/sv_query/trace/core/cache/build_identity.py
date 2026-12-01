@@ -12,7 +12,7 @@ from importlib import metadata
 
 from sv_query.session import PACKAGE_VERSION
 
-GRAPH_SEMANTICS_VERSION = "16"
+GRAPH_SEMANTICS_VERSION = "17"
 GRAPH_CAPABILITY = "graph"
 
 

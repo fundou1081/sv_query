@@ -114,34 +114,54 @@ def _hash_header_dirs(hasher, dirs, base: Path) -> None:
                     _hash_file(hasher, hf)
 
 
-def _hash_local_includes(hasher, fname: str, text: str, seen: set[str]) -> None:
-    """Hash quoted includes resolved relative to their including file."""
+def _hash_include_target(stripped: str, macros: dict[str, str]) -> str | None:
+    rest = stripped[len("`include"):].strip()
+    if rest.startswith('"'):
+        end = rest.find('"', 1)
+        return rest[1:end] if end > 1 else None
+    if rest.startswith("`"):
+        name = rest[1:].split()[0] if len(rest) > 1 else ""
+        return macros.get(name, "").strip().strip('"')
+    return None
+
+
+def _hash_one_header(hasher, header: Path, seen: set[str],
+                     macros: dict[str, str]) -> None:
+    key = str(header)
+    if key in seen or not header.is_file():
+        return
+    try:
+        content = header.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return
+    seen.add(key)
+    hasher.update(key.encode())
+    hasher.update(content.encode())
+    _hash_local_includes(hasher, key, content, seen, macros)
+    seen.discard(key)
+
+
+def _hash_local_includes(hasher, fname: str, text: str, seen: set[str],
+                         macros: dict[str, str] | None = None) -> None:
+    """Hash quoted or macro-expanded includes resolved per including file."""
     path = Path(fname)
     if not path.is_file():
         return
     base = path.resolve().parent
+    macros = {} if macros is None else macros
     for line in text.splitlines():
         stripped = line.strip()
+        if stripped.startswith("`define"):
+            rest = stripped[len("`define"):].strip()
+            parts = rest.split(None, 1)
+            if parts:
+                macros[parts[0]] = parts[1].strip() if len(parts) > 1 else ""
+            continue
         if not stripped.startswith("`include"):
             continue
-        rest = stripped[len("`include"):].strip()
-        if not rest.startswith('"'):
-            continue
-        end = rest.find('"', 1)
-        if end <= 1:
-            continue
-        header = (base / rest[1:end]).resolve()
-        key = str(header)
-        if key in seen or not header.is_file():
-            continue
-        seen.add(key)
-        try:
-            content = header.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        hasher.update(key.encode())
-        hasher.update(content.encode())
-        _hash_local_includes(hasher, key, content, seen)
+        target = _hash_include_target(stripped, macros)
+        if target:
+            _hash_one_header(hasher, (base / target).resolve(), seen, macros)
 
 
 class ASTCache:
