@@ -120,6 +120,7 @@ def consistency_cmd(
         if unknown:
             raise ValueError(f"unknown check(s): {', '.join(unknown)}")
         signals = None
+        resolution_error = ""
         if signal:
             r = resolve_signal(graph, signal)
             if not r["ok"]:
@@ -130,6 +131,8 @@ def consistency_cmd(
                                     "suggestions": r.get("suggestions", [])}]}
                 _emit(data, json_output, pretty)
                 raise typer.Exit(code=1)
+            if r.get("status") == "bit_base_fallback":
+                resolution_error = "bit node missing; only parent bus exists"
             signals = [r["resolved"]]
         if not wanted:
             raise ValueError("no checks selected (use --checks reciprocity,bit,connection)")
@@ -145,7 +148,7 @@ def consistency_cmd(
         partial_checks = [c["check"] for c in results if c.get("truncated") is True]
         unknown_checks = [c["check"] for c in results
                           if c.get("status") not in ("pass", "fail")]
-        coverage_complete = _coverage_complete(results)
+        coverage_complete = _coverage_complete(results) and not resolution_error
         data = {
             "ok": True,
             "command": "verify_consistency",
@@ -160,6 +163,8 @@ def consistency_cmd(
                 "total_violations": total,
                 "unknown_checks": unknown_checks,
                 "checks": results,
+                **({"signal_error": resolution_error}
+                   if resolution_error else {}),
             },
             "errors": [],
         }

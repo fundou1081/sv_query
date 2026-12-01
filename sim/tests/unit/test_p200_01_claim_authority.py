@@ -159,3 +159,14 @@ def test_a02_session_default_unresolved_signal_is_not_verified():
         result = gs.verify_consistency(**kwargs)
         assert result["verified"] is False, (signal, checks, result)
         assert result["coverage_complete"] is False
+
+
+def test_a02_cli_connection_only_bit_fallback_not_verified():
+    sv = ROOT / "sim/tests/fixtures/json_contract/struct.sv"
+    rc, data = _run("verify", "consistency", "--file", str(sv),
+                    "--checks", "connection", "--signal", "top.u.y[3]")
+    assert rc == 0, data
+    result = data["result"]
+    assert result["verified"] is False
+    assert result["coverage_complete"] is False
+    assert result.get("signal_error")
