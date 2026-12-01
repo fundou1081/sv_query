@@ -400,11 +400,15 @@ class GraphBuilder:
                 return expr in (src, short)
 
             def _unary_slice_expr(e) -> bool:
-                # `~d[2:0] -> q[15:13]`: dependency is still the selected
-                # source bits; inversion is not a new dependency.
-                return (":" in src
-                        and bool(re.match(r"^\s*[~!]\s*",
-                                          getattr(e, "expression", "") or "")))
+                # Exactly `~<src-slice>` / `!<src-slice>` is a bitwise copy of
+                # dependencies.  Comparisons/reductions are not.
+                if ":" not in src:
+                    return False
+                expr = (getattr(e, "expression", "") or "").strip()
+                if not expr or expr[0] not in "~!":
+                    return False
+                operand = expr[1:].strip()
+                return operand in (src, src.rsplit(".", 1)[-1])
 
             if not any(_direct_expr(e) or _unary_slice_expr(e)
                        for e in edges if e.kind == EdgeKind.DRIVER):

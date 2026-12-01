@@ -129,7 +129,7 @@ endmodule
 def test_a08_arbitrary_unary_expression_not_bit_copy(tmp_path):
     sv = _fixture(tmp_path, "reduce.sv", """module top(input logic [2:0] d,
   output logic [15:0] q);
-  always_comb q[15:13] = ~(d == 3'b101);
+  always_comb q[15:13] = ~(d[2:0] == 3'b101);
 endmodule
 """)
     assert _claim(sv, type="driver", signal="top.q[15]",
@@ -165,7 +165,7 @@ endmodule
 def test_a08_ascending_signed_source_no_false_extension(tmp_path):
     sv = _fixture(tmp_path, "asc.sv", """module top(input logic signed [0:1] a,
   output logic [7:4] y);
-  assign y = a;
+  assign y[7:4] = a;
 endmodule
 """)
     assert _claim(sv, type="driver", signal="top.y[6]",

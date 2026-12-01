@@ -320,14 +320,8 @@ def resolve_node_id(graph, signal_id: str) -> str | None:
                 except (TypeError, ValueError):
                     width = 0
             if width == 1:
-                # If a whole-bus driver exists, conflict detection must include
-                # it; otherwise the bit node's slice drivers are authoritative.
-                parent_has_bus_driver = any(
-                    dst == parent and getattr(e.kind, "name", "") == "DRIVER"
-                    for src, dst in graph.edges()
-                    for e in graph.get_edges(src, dst))
-                if parent_has_bus_driver:
-                    return parent
+                # Bit stats merge this bit node with whole-bus parent drivers;
+                # returning only the parent would hide overlapping slice drivers.
                 return signal_id
         if not (node.extra or {}).get("array_element") and "[" in signal_id:
             base = signal_id.rsplit("[", 1)[0]
@@ -341,24 +335,31 @@ def resolve_node_id(graph, signal_id: str) -> str | None:
     return None
 
 
-def driver_stats(graph, node_id: str | None) -> tuple[int, bool, bool]:
-    """[iter_307 / PLAN P13.6] 直接驱动统计。
+def _stats_nodes(graph, node_id: str) -> set[str]:
+    """Node ids whose DRIVER edges contribute to a bit/parent stats answer."""
+    nodes = {node_id}
+    node = graph.get_node(node_id)
+    parent = getattr(node, "parent", None) if node is not None else None
+    if parent in graph and not (node.extra or {}).get("array_element"):
+        w = getattr(node, "width", None)
+        if isinstance(w, (tuple, list)) and len(w) >= 2:
+            try:
+                if int(w[0]) - int(w[1]) + 1 == 1:
+                    nodes.add(parent)
+            except (TypeError, ValueError) as exc:
+                logger.debug("driver_stats width parse failed for %s: %s",
+                             node_id, exc)
+    return nodes
 
-    返回 `(driver_count, multi_driver, conditional_drivers)`：
-      - driver_count: 直接 DRIVER 边的**不同源**数量（含条件分支；排除 self/port artifact）
-      - multi_driver: 有 >=2 个**无条件**直接源（潜在冲突；条件 mux 不算）
-      - conditional_drivers: 存在带条件的直接驱动（ternary/case/if）
-    """
-    if graph is None or node_id is None or node_id not in graph:
-        return 0, False, False
-    srcs = set()
-    unconditional = set()
+
+def _driver_sets(graph, stats_nodes: set[str], node_id: str,
+                 parent: str | None) -> tuple[set[str], set[str], bool]:
+    srcs: set[str] = set()
+    unconditional: set[str] = set()
     conditional = False
     for src, dst in graph.edges():
-        if dst != node_id:
-            continue
-        if src == node_id:
-            continue  # [P71] output-port self edge is a graph artifact, not a driver
+        if dst not in stats_nodes or src in (node_id, parent):
+            continue  # skip P71 self/port artifact
         for e in graph.get_edges(src, dst):
             if getattr(e.kind, "name", "") != "DRIVER":
                 continue
@@ -367,8 +368,21 @@ def driver_stats(graph, node_id: str | None) -> tuple[int, bool, bool]:
                 conditional = True
             else:
                 unconditional.add(src)
-    return len(srcs), len(unconditional) >= 2, conditional
+    return srcs, unconditional, conditional
 
+
+def driver_stats(graph, node_id: str | None) -> tuple[int, bool, bool]:
+    """[iter_307 / PLAN P13.6] 直接驱动统计。
+
+    位节点统计同时合并 whole-bus 父边，避免 mixed bus+slice 冲突漏报。
+    """
+    if graph is None or node_id is None or node_id not in graph:
+        return 0, False, False
+    node = graph.get_node(node_id)
+    parent = getattr(node, "parent", None) if node is not None else None
+    srcs, unconditional, conditional = _driver_sets(
+        graph, _stats_nodes(graph, node_id), node_id, parent)
+    return len(srcs), len(unconditional) >= 2, conditional
 
 def detect_cycles(graph, root: str | None, reverse: bool,
                   max_nodes: int = 20000, max_edges: int = 100000) -> bool | None:
