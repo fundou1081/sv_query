@@ -132,6 +132,7 @@
 | C-113 | bit claims require data edges (bus->bit/scalar/bus-bus allowed; CLOCK/RESET rejected); bit-base fallback is unknown; claim booleans strict; CLI/session consistency fallback false (P200.1) | code/test | `test_p200_01_claim_authority.py`; gate green | `verified` |
 | C-114 | bit layout: unsigned constant slices and narrow zero-extension are bit-precise; overlapping slices expose both drivers; bit stats merge whole-bus conflicts; signed/unknown cases stay unknown (P200.2) | code/test | `test_p200_02_bit_layout.py`; gate green; graph semantics 6 | `scoped` |
 | C-115 | packed struct whole assignments expand by semantic member offsets (not names); unknown destination members are not parent-lifted; chains/nets/ports/block locals covered (P200.3) | code/test | `test_p200_03_struct_layout.py`; gate 3516; graph semantics 10 | `scoped` |
+| C-116 | evidence resolves continuous/procedural syntax in the signal module and `--chain` follows data edges only, not CLOCK/RESET/control (P200.4) | code/test | `test_p200_04_evidence.py`; gate 3518 | `scoped` |
 
 ---
 
