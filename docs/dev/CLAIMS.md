@@ -120,15 +120,16 @@
 | C-100 | human `snapshot list`/detail show canonical unique and raw edge counts; legacy missing raw displays unknown, not zero (P199.15) | code/test | `test_p199_15_snapshot_human_counts.py` | `verified` |
 | C-102 | evidence resolver selects only data edges and binds initial/non-reset procedural assignments; condition-line authority merge is blocked (P199.18) | code/test | `test_p199_18_initial_and_driver.py`; picorv32 4→0 false condition verifies | `verified` |
 | C-103 | `line_is_lhs` handles else-only, compound-condition and deep-prefix one-line assignments; declarations/strings/comments/function args are rejected (P199.19) | code/test | `test_p199_19_line_scanner.py` | `verified` |
-| C-104 | full-source semantic regex/string scanner reports allowed and known debt, fails new findings, scans all src, and `check_discipline` uses it (P199.20) | code/test | `test_discipline_semantic_regex.py`; scanner 2443 findings/10 allowed/0 new | `verified` |
+| C-104 | full-source semantic regex/string scanner reports allowed and known debt, fails new findings, scans all src, and `check_discipline` uses it (P199.20) | code/test | `test_discipline_semantic_regex.py`; scanner 2423 findings/10 allowed/0 new | `verified` |
 | C-105 | async reset identity is semantic: event-control signal must appear in a guard with matching polarity; name-only, unguarded, sync, ambiguous => unknown (P199.21) | code/test | `test_p199_21_semantic_reset.py`; picorv32/SERV reset probes | `scoped` |
 | C-106 | graph `is_reset` is set only from semantic RESET edges; connection ports/architecture/dead helpers no longer infer reset by name (P199.22) | code/test | `test_p199_22_reset_flags.py`; picorv32/SERV 0 name-reset marks | `scoped` |
 | C-107 | procedural evidence no longer uses reset-name heuristics; semantic candidates prefer non-literal functional assignments and reset-only evidence remains semantic (P199.23) | code/test | `test_p199_23_evidence_reset.py`; 104 targeted tests | `scoped` |
 | C-108 | reset-removal graph semantics is 4 and hydration rejects manifests with other graph semantics; old sem2/3 keys are invalid (P199.24) | code/test | `test_p194_2a_build_identity.py`; picorv32/SERV metrics in validation doc | `verified` |
 | C-109 | heuristic CDC conclusion surfaces are removed; `clock_domain` remains metadata only (P199.26) | code/test | `test_audit_checks.py`; no CDC exports/API; gate | `verified` |
-| C-110 | residual reset-name heuristics removed from graph effective-condition/edge priority, audit roles, SVA exclusions, and advisory risk/suggestions (P199.27) | code/test | `test_p199_27_residual_reset.py`; gate 3483 | `verified` |
-| C-111 | source_assignment/profile/FSM no longer infer reset from names; active_low is condition-only and FSM reset_state is a deterministic fallback (P199.28) | code/test | `test_p199_28_source_profile.py`; gate 3483 | `verified` |
+| C-110 | residual reset-name heuristics removed from graph effective-condition/edge priority, audit roles, SVA exclusions, and advisory risk/suggestions (P199.27) | code/test | `test_p199_27_residual_reset.py`; gate green | `verified` |
+| C-111 | source_assignment/profile/FSM no longer infer reset from names; active_low is condition-only and FSM reset_state is a deterministic fallback (P199.28) | code/test | `test_p199_28_source_profile.py`; gate green | `verified` |
 | C-112 | sv_query 0.3.10 is published on PyPI from tag v0.3.10 after release gate + independent review (P199.0) | release | PyPI JSON latest 0.3.10; release workflow 46413058945 success | `verified` |
+| C-113 | bit claims require data edges (bus->bit/scalar/bus-bus allowed; CLOCK/RESET rejected); bit-base fallback is unknown; claim booleans strict; CLI/session consistency fallback false (P200.1) | code/test | `test_p200_01_claim_authority.py`; gate 3495 | `verified` |
 
 ---
 

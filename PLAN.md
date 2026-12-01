@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P200.1 verification authority (ClaimEvaluator): bit claim data edges only but bus->bit allowed; driver bit_base_fallback => unknown; strict boolean claim fields; CLI/session verdict parity (issues P200-A01/A02; test test_p200_01_claim_authority.py) <进行中>
+current item : P200.2 bit mapping (BitProjection): constant part-select offset; narrow RHS zero-extension; overlapping part-select fanin; bit driver_count/multi_driver (issues P200-A07/A08/A09/A10; test test_p200_02_bit_layout.py) <进行中>
 
 ## 计划树
 
@@ -1050,8 +1050,8 @@ P56 generate if/case 嵌套 generate-for <已完成>
 -- P5.5 F4 bus↔无位节点侧合成位桥（one 默认 / full 可选；iter_293） <已完成>
 
 P200 0.3.11 audit fixes from 2026-12-01 worker review <待做>
--- P200.1 verification authority (ClaimEvaluator): bit claim data edges only but bus->bit allowed; driver bit_base_fallback => unknown; strict boolean claim fields; CLI/session verdict parity (issues P200-A01/A02; test test_p200_01_claim_authority.py) <进行中>
--- P200.2 bit mapping (BitProjection): constant part-select offset; narrow RHS zero-extension; overlapping part-select fanin; bit driver_count/multi_driver (issues P200-A07/A08/A09/A10; test test_p200_02_bit_layout.py) <待做>
+-- P200.1 verification authority (ClaimEvaluator): bit claim data edges only but bus->bit allowed; driver bit_base_fallback => unknown; strict boolean claim fields; CLI/session verdict parity (issues P200-A01/A02; test test_p200_01_claim_authority.py) <已完成>
+-- P200.2 bit mapping (BitProjection): constant part-select offset; narrow RHS zero-extension; overlapping part-select fanin; bit driver_count/multi_driver (issues P200-A07/A08/A09/A10; test test_p200_02_bit_layout.py) <进行中>
 -- P200.3 struct assignment (PackedLayout): packed member offset layout, not member-name mapping (issue P200-A03; test test_p200_03_struct_layout.py) <待做>
 -- P200.4 evidence provenance: resolve assignment in correct module; evidence --chain only data edges, no CLOCK/RESET (issues P200-A04/A05; test test_p200_04_evidence.py) <待做>
 -- P200.5 clock/reset event order: derive from guard/edge semantics, not first event (issue P200-A06; test test_p200_05_event_role.py) <待做>
