@@ -780,7 +780,7 @@ follow-ups, not claimed as fully semantic.
   authority.
 - `trace profile` may therefore report `resets=[]` on projects whose reset idiom
   is not recognized. Do not infer reset from the empty list.
-- Cache graph semantics is 28. Old sem<=27 cache entries are invalid; old snapshot
+- Cache graph semantics is 29. Old sem<=28 cache entries are invalid; old snapshot
   files may retain historical `is_reset` flags.
 - Source_assignment reset-name helpers, profile name-based active_low fallback,
 and FSM reset-condition detection were removed in P199.28. FSM `reset_state`

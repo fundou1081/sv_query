@@ -222,8 +222,45 @@ _DIRECTIVE_RE = re.compile(
     r"`(ifdef|ifndef|elsif|else|endif|define|undef|include)\b")
 
 
+def _strip_arg_comment(rest: str) -> str:
+    for marker in ("//", "/*"):
+        idx = rest.find(marker)
+        if idx >= 0:
+            rest = rest[:idx]
+    return rest.strip()
+
+
+def _mask_span(text: str, start: int, end: int) -> str:
+    return text[:start] + " " * (end - start) + text[end:]
+
+
+def _code_mask(line: str, in_block: bool) -> tuple[str, bool]:
+    """Mask strings and comments so directives inside them are ignored."""
+    text = line
+    if in_block:
+        close = text.find("*/")
+        if close < 0:
+            return " " * len(text), True
+        text = _mask_span(text, 0, close + 2)
+    # Strings first: comment markers inside strings are not comments.
+    text = re.sub(r'"(?:\\.|[^"\\])*"',
+                  lambda m: " " * len(m.group(0)), text)
+    open_block = text.find("/*")
+    if open_block >= 0:
+        close = text.find("*/", open_block + 2)
+        if close < 0:
+            text = _mask_span(text, open_block, len(text))
+            in_block = True
+        else:
+            text = _mask_span(text, open_block, close + 2)
+    line_comment = text.find("//")
+    if line_comment >= 0:
+        text = _mask_span(text, line_comment, len(text))
+    return text, in_block
+
+
 def _split_cond(token: str, rest: str) -> list[str]:
-    words = rest.strip().split(None, 1)
+    words = _strip_arg_comment(rest).split(None, 1)
     arg = words[0] if words else ""
     segments = [f"`{token} {arg}".rstrip()]
     if len(words) > 1:
@@ -250,13 +287,12 @@ def _split_include(rest: str, chunk: str) -> list[str]:
     return [chunk]
 
 
-def _split_directive_line(line: str) -> list[str]:
+def _split_directive_line(line: str, in_block: bool = False) -> tuple[list[str], bool]:
     """Split a line into directive/code segments (one-line conditionals)."""
-    if line.lstrip().startswith("//"):
-        return [line]
-    matches = list(_DIRECTIVE_RE.finditer(line))
+    masked, in_block = _code_mask(line, in_block)
+    matches = list(_DIRECTIVE_RE.finditer(masked))
     if not matches:
-        return [line]
+        return [line], in_block
     segments = []
     prefix = line[:matches[0].start()]
     if prefix:
@@ -276,16 +312,18 @@ def _split_directive_line(line: str) -> list[str]:
             segments.extend(_split_include(rest, chunk))
         else:  # define / undef consume the rest of the line
             segments.append(chunk)
-    return segments
+    return segments, in_block
 
 
 def _process_segments(raw_line: str, active: bool,
                        cond_stack: list[tuple[bool, bool]],
                        macros: dict[str, str], bases: list[Path], dirs: list[str],
-                       include_stack: set[str]) -> tuple[str, bool, list, bool]:
+                       include_stack: set[str],
+                       block_comment: bool = False) -> tuple[str, bool, list, bool, bool]:
     line_out = []
     in_macro = False
-    for line in _split_directive_line(raw_line):
+    segments, block_comment = _split_directive_line(raw_line, block_comment)
+    for line in segments:
         token, name = _directive_parts(line)
         if token in ("`ifdef", "`ifndef", "`elsif", "`else", "`endif"):
             active, cond_stack = _apply_conditional(
@@ -296,7 +334,7 @@ def _process_segments(raw_line: str, active: bool,
         text, in_macro = _active_line(line, macros, bases, dirs, include_stack)
         if text.strip():
             line_out.append(text)
-    return "\n".join(line_out), active, cond_stack, in_macro
+    return "\n".join(line_out), active, cond_stack, in_macro, block_comment
 
 
 def _process_source(content: str, macros: dict[str, str], fname: str = "",
@@ -307,6 +345,7 @@ def _process_source(content: str, macros: dict[str, str], fname: str = "",
     include_stack = set() if stack is None else stack
     cond_stack: list[tuple[bool, bool]] = []
     in_macro = False
+    block_comment = False
     path = Path(fname)
     bases = [path.resolve().parent] if path.is_file() else []
     bases += [Path(d).resolve() for d in (include_dirs or [])]
@@ -318,8 +357,9 @@ def _process_source(content: str, macros: dict[str, str], fname: str = "",
             if not raw_line.rstrip().endswith("\\"):
                 in_macro = False
             continue
-        text, active, cond_stack, in_macro = _process_segments(
-            raw_line, active, cond_stack, macros, bases, dirs, include_stack)
+        text, active, cond_stack, in_macro, block_comment = _process_segments(
+            raw_line, active, cond_stack, macros, bases, dirs, include_stack,
+            block_comment)
         out.append(text)
     return "\n".join(out)
 

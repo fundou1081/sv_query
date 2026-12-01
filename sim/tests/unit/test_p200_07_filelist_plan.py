@@ -221,3 +221,21 @@ def test_p1_source_order_affects_cache_key(tmp_path):
     k1 = UnifiedTracer(filelist=str(f1))._build_identity(None).key()
     k2 = UnifiedTracer(filelist=str(f2))._build_identity(None).key()
     assert k1 != k2
+
+
+def test_p1_directive_text_in_comments_and_strings_is_inert(tmp_path):
+    (tmp_path / "top.sv").write_text(
+        "module top(input logic a, b, output logic y);\n"
+        '`ifdef ENABLE\n'
+        "assign y = a; // `else\n"
+        "assign y = b; /* `endif */\n"
+        "`endif\n"
+        'string s;\n'
+        'assign s = "`ifdef NOTREAL";\n'
+        "endmodule\n")
+    fl = tmp_path / "files.f"
+    fl.write_text(f"+define+ENABLE\n{tmp_path/'top.sv'}\n")
+    rc, data = _run("graph", "edges", "--filelist", str(fl))
+    assert rc == 0, data
+    assert ("top.a", "top.y") in {(e["src"], e["dst"])
+                                   for e in data["result"]["edges"]}
