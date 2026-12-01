@@ -307,8 +307,9 @@ class SVCompiler:
             file_paths: SV 源文件路径列表
         """
         for path in file_paths:
+            resolved = str(Path(path).resolve())
             with open(path, encoding="utf-8", errors="replace") as f:
-                self._sources[os.path.basename(path)] = f.read()
+                self._sources[resolved] = f.read()
         self._comp = None
 
     def add_filelist(self, filelist_path: str, env: dict[str, str] | None = None,

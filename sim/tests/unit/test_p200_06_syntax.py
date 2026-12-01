@@ -147,3 +147,26 @@ endmodule
     assert rc == 0
     assert ("top.b", "top.y") in {(e["src"], e["dst"])
                                   for e in second["result"]["edges"]}
+
+
+def test_a14_graph_session_filelist_resolves_local_include(tmp_path):
+    from sv_query.graph_session import GraphSession
+
+    (tmp_path / "defs.svh").write_text("`define USE_A\n")
+    (tmp_path / "top.sv").write_text("""`include "defs.svh"
+module top(input logic a, b, output logic y);
+  `ifdef USE_A assign y = a; `else assign y = b; `endif
+endmodule
+""")
+    fl = tmp_path / "all.f"
+    fl.write_text(f"{tmp_path / 'top.sv'}\n")
+    gs = GraphSession(filelist=str(fl))
+    try:
+        drivers = gs.drivers("top.y", depth=1)["drivers"]
+        assert [d["id"] for d in drivers] == ["top.a"]
+        (tmp_path / "defs.svh").write_text("`define USE_B\n")
+        assert gs.refresh() is True
+        drivers = gs.drivers("top.y", depth=1)["drivers"]
+        assert [d["id"] for d in drivers] == ["top.b"]
+    finally:
+        gs.close()

@@ -198,6 +198,11 @@ class ASTCache:
             _hash_file(hasher, Path(fl_path))
         for source in sorted(spec.files):
             _hash_file(hasher, Path(source))
+            try:
+                text = Path(source).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            _hash_local_includes(hasher, source, text, set())
         for key, value in sorted(spec.defines.items()):
             hasher.update(f"define:{key}={value}".encode())
         includes = list(spec.include_dirs)
