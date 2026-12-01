@@ -234,3 +234,21 @@ endmodule
         cwd=ROOT, capture_output=True, text=True, timeout=120)
     assert proc.returncode == 0, proc.stderr[-400:]
     assert json.loads(proc.stdout)["result"]["status"] != "verified"
+
+
+def test_a03_generate_local_struct(tmp_path):
+    sv = tmp_path / "gen.sv"
+    sv.write_text("""typedef struct packed { logic [7:0] data; logic [7:0] other; } t_t;
+module top(input logic [7:0] din, output logic [7:0] dout);
+  generate if (1'b1) begin : GEN
+    t_t a,b;
+    assign a.data=din; assign a.other=8'hAA;
+    assign b=a;
+    assign dout=b.data;
+  end endgenerate
+endmodule
+""")
+    rc, data = _run("drivers", "top.dout", "--file", str(sv))
+    assert rc == 0, data
+    ids = {d["id"] for d in data["result"]["signals"][0]["drivers"]}
+    assert {"top.GEN.b.data", "top.GEN.a.data", "top.din"} <= ids

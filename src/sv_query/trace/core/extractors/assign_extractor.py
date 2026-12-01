@@ -388,7 +388,7 @@ def _prepare_lhs_and_dst(assign, module, result, module_name, genvar_ctx, *, h: 
 
     返回 (lhs, rhs, rhs_expr, dst_node_id); 任一为 None 时主函数早返。
     """
-    lhs, rhs, rhs_expr = h.parse_assign(assign)
+    lhs, rhs, rhs_expr = h.parse_assign(assign, genvar_ctx)
     if not (lhs and (rhs or rhs_expr is not None)):
         # 行为 1:1: 原函数此时 `return` (空函数提前返回, 不算 dst_node_id 等后续)。
         # 主函数检测 lhs 为 None 时早返。

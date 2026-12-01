@@ -5,9 +5,14 @@
 # 从 semantic_adapter.py 移出以便各域 mixin 复用 (避免循环 import)。
 """表达式信号抽取 helpers (纯粹基于 kind 字符串分派, adapter 传入以支持递归)."""
 import logging
+from typing import TYPE_CHECKING
+
+from ..._safe import _safe_attr, _safe_str, safe_attr, safe_str  # noqa: F401
+
+if TYPE_CHECKING:
+    from ..semantic_adapter import SemanticAdapter
 
 logger = logging.getLogger(__name__)
-from ..._safe import _safe_attr, _safe_str, safe_attr, safe_str  # noqa: F401
 
 
 
@@ -42,19 +47,19 @@ def _fold_select_index(sel: object, ctx: dict):
     if "BinaryOp" in sk:
         op = getattr(sel, "op", None)
         opn = str(getattr(op, "name", op)).lower()
-        l = _fold_select_index(getattr(sel, "left", None), ctx)
-        r = _fold_select_index(getattr(sel, "right", None), ctx)
-        if l is None or r is None:
+        left_val = _fold_select_index(getattr(sel, "left", None), ctx)
+        right_val = _fold_select_index(getattr(sel, "right", None), ctx)
+        if left_val is None or right_val is None:
             return None
         try:
             if opn in ("add", "plus", "+"):
-                return l + r
+                return left_val + right_val
             if opn in ("subtract", "minus", "-"):
-                return l - r
+                return left_val - right_val
             if opn in ("multiply", "times", "*"):
-                return l * r
+                return left_val * right_val
             if opn in ("divide", "div", "/"):
-                return int(l / r) if r else None
+                return int(left_val / right_val) if right_val else None
         except (ValueError, TypeError, ZeroDivisionError):
             return None
         return None
@@ -64,6 +69,12 @@ def _fold_select_index(sel: object, ctx: dict):
 
 
 
+def _scope_name(name: str, ctx: dict) -> str:
+    scope = ctx.get("__scope_path__")
+    locals_ = ctx.get("__scope_locals__") or ()
+    return f"{scope}.{name}" if scope and name in locals_ else name
+
+
 def _expr_identifier_name(adapter: "SemanticAdapter", expr, ctx: dict) -> list[str]:
     """[iter_174 Step 3] syntax IdentifierName"""
     signals: list[str] = []
@@ -71,7 +82,7 @@ def _expr_identifier_name(adapter: "SemanticAdapter", expr, ctx: dict) -> list[s
     if ident:
         val = getattr(ident, "value", None) or str(ident).strip()
         if val:
-            signals.append(val.strip())
+            signals.append(_scope_name(val.strip(), ctx))
     return signals
 
 
@@ -82,9 +93,9 @@ def _expr_scoped_name(adapter: "SemanticAdapter", expr, ctx: dict) -> list[str]:
     right = getattr(expr, "right", None)
     left_parts = []
     if left:
-        left_parts = adapter._extract_signals_from_expr(left)
+        left_parts = adapter._extract_signals_from_expr(left, ctx)
     if right:
-        right_parts = adapter._extract_signals_from_expr(right)
+        right_parts = adapter._extract_signals_from_expr(right, ctx)
     # Build dotted path: left_part.right_part
     if left_parts and right_parts:
         for lp in left_parts:
@@ -106,7 +117,7 @@ def _expr_named_value(adapter: "SemanticAdapter", expr, ctx: dict) -> list[str]:
             if name_str in ctx:
                 signals.append(str(ctx[name_str]))
             else:
-                signals.append(name_str)
+                signals.append(_scope_name(name_str, ctx))
     return signals
 
 

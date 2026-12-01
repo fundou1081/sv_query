@@ -1641,12 +1641,43 @@ class GraphBuilder:
                 if hp:
                     symbols[hp] = member
 
+            def _collect_generate(sym) -> None:
+                syn = getattr(sym, "syntax", None)
+                if syn is None or not hasattr(syn, "visit"):
+                    return
+
+                def visit(node) -> bool:
+                    if "DataDeclaration" not in str(getattr(node, "kind", "")):
+                        return True
+                    for decl in getattr(node, "declarators", ()) or ():
+                        raw = getattr(getattr(decl, "name", None), "value", None)
+                        if raw is None:
+                            continue
+                        found = sym.lookupName(str(raw))
+                        if found is not None:
+                            _add_symbol(found)
+                    return True
+
+                try:
+                    syn.visit(visit)
+                except Exception as exc:
+                    logger.debug("generate symbol walk failed: %s", exc)
+
             def _collect_from_body(body) -> None:
                 for member in body:
                     kind = str(getattr(member, "kind", ""))
                     if kind in ("SymbolKind.Variable", "SymbolKind.Net",
                                 "SymbolKind.Port"):
                         _add_symbol(member)
+                        continue
+                    if "GenerateBlockArray" in kind:
+                        for entry in getattr(member, "entries", ()) or ():
+                            if not getattr(entry, "isUninstantiated", False):
+                                _collect_generate(entry)
+                        continue
+                    if "GenerateBlock" in kind:
+                        if not getattr(member, "isUninstantiated", False):
+                            _collect_generate(member)
                         continue
                     if "Procedural" not in kind and "StatementBlock" not in kind:
                         continue

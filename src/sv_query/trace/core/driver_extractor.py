@@ -1333,7 +1333,7 @@ class DriverExtractor:
 
         return result
 
-    def _parse_assign(self, assign) -> tuple:
+    def _parse_assign(self, assign, ctx: dict | None = None) -> tuple:
         """
         解析赋值语句,返回 (lhs_name, rhs_name, rhs_expr)
         - lhs_name: 左操作数信号名
@@ -1358,7 +1358,10 @@ class DriverExtractor:
 
         # [Plan F1] 读 genvar_ctx (由 semantic_adapter.get_genvar_context() 提供)
         # pyslang symbol 不可 setattr, 所以 context 存在 adapter._genvar_context (id-keyed dict)
-        genvar_ctx = self.adapter.get_genvar_context(assign) if self.adapter else {}
+        genvar_ctx = (
+            ctx if ctx is not None
+            else (self.adapter.get_genvar_context(assign) if self.adapter else {})
+        )
 
         try:
             # [P1] DataDeclaration 处理 (class 实例化等)
