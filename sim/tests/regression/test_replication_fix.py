@@ -74,7 +74,7 @@ class TestReplicationFix(unittest.TestCase):
         注意: 当前实现将 {2{a}} 部分打包为单一表达式节点, b
         可能直接驱动 y (或经 {2{a},b} 节点). 验证至少1条入边.
         """
-        src = 'module top(input a,b, output [4:0] y); assign y = {2{a},b}; endmodule'
+        src = 'module top(input a,b, output [4:0] y); assign y = {{2{a}},b}; endmodule'
         pyslang.SyntaxTree.fromText(src)
         tracer = UnifiedTracer(sources={'t.sv': src})
         result = tracer.trace_signal('y', 'top')

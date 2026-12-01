@@ -22,6 +22,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', '..', 'src'))
 
+from sv_query.trace.core.compiler import CompilationError
 from sv_query.trace.core.covergroup_extractor import CovergroupExtractor
 
 
@@ -165,11 +166,10 @@ endmodule'''
     endgroup
     cg cg_inst = new();
 endmodule'''
-        cgs = self._extract(source)
-        self.assertEqual(len(cgs), 1, "参数化 covergroup 声明应被提取")
-        self.assertEqual(cgs[0].name, 'cg')
-        cp = cgs[0].coverpoints[0]
-        self.assertEqual(len(cp.bins), 2, "参数化 covergroup 的 bins 应被提取")
+        # pyslang v11 rejects parameterized covergroup declarations; syntax
+        # failure is explicit and must not yield a fabricated covergroup.
+        with self.assertRaises(CompilationError):
+            self._extract(source)
 
     def test_sample_function(self):
         """[Golden] 显式采样函数 — with function sample(...)"""

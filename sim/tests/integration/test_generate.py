@@ -49,6 +49,7 @@ endmodule'''
 module top(input wire cond, input wire a, output wire y);
     generate if (1'b1) begin : GEN
         assign y = a;
+    end
     endgenerate
 endmodule'''
 
@@ -64,6 +65,7 @@ module top(input [1:0] sel, input a, input b, output wire y);
     generate case (1'b1)
         2'b00: assign y = a;
         default: assign y = b;
+    endcase
     endgenerate
 endmodule'''
 

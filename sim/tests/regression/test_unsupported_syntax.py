@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', '..', 'sr
 
 import pyslang
 
+from sv_query.trace.core.compiler import CompilationError
 from sv_query.trace.unified_tracer import UnifiedTracer
 
 #==============================================================================
@@ -208,10 +209,10 @@ module top;
 endmodule'''
 
         tracer = self._make_tracer(source)
-        tracer.build_graph()
-
-        # 金标准: 能建立图
-        self.assertIsNotNone(tracer.get_graph())
+        # pyslang v11 does not parse this randsequence form; P200.6 requires
+        # unsupported syntax to fail explicitly instead of building a partial graph.
+        with self.assertRaises(CompilationError):
+            tracer.build_graph()
 
 
 class TestPackageImport(unittest.TestCase):
@@ -230,7 +231,7 @@ class TestPackageImport(unittest.TestCase):
         """
         source = '''
 package my_pkg;
-    typedef struct logic [7:0] byte_t;
+    typedef struct packed { logic [7:0] data; } byte_t;
 endpackage
 
 module top;

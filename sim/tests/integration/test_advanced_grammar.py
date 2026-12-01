@@ -132,9 +132,10 @@ class TestClockingBlockExtraction(unittest.TestCase):
         """
         source = '''
 module top(input clk);
+    logic data, enable;
     clocking cb @(posedge clk);
-        input logic data;
-        output logic enable;
+        input data;
+        output enable;
     endclocking
 endmodule'''
 
@@ -157,7 +158,7 @@ class TestSequencePropertyExtraction(unittest.TestCase):
         source = '''
 module top(logic req, logic ack);
     sequence s1;
-        req |-> ##1 ack;
+        req ##1 ack;
     endsequence
 endmodule'''
 

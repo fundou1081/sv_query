@@ -148,8 +148,8 @@ module Listbuffer(
     input  wire rst_n,
     input  wire [7:0] data_in
 );
-    reg [7:0] buf [0:3];
-    always @(posedge clk) buf[0] <= data_in;
+    reg [7:0] buf_q [0:3];
+    always @(posedge clk) buf_q[0] <= data_in;
 endmodule
 
 module directory_test(

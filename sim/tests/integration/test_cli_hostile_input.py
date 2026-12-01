@@ -32,6 +32,7 @@ BAD_INPUTS = {
     "目录当文件": ["-f", str(FIXTURES / "a_dir.sv")],
     "文件不存在": ["-f", str(FIXTURES / "no_such_file.sv")],
     "filelist 不存在": ["--filelist", str(FIXTURES / "no_such.f")],
+    "裸 endmodule": ["-f", str(FIXTURES / "only_endmodule.sv")],
 }
 
 # 合法但极端: 期望 rc == 0 (守卫不能误伤)
@@ -39,7 +40,6 @@ GOOD_INPUTS = {
     "空文件": ["-f", str(FIXTURES / "empty.sv")],
     "仅注释": ["-f", str(FIXTURES / "only_comment.sv")],
     "仅 define": ["-f", str(FIXTURES / "only_define.sv")],
-    "裸 endmodule": ["-f", str(FIXTURES / "only_endmodule.sv")],
     "CRLF + BOM": ["-f", str(FIXTURES / "bom_crlf.sv")],
     "正常 module": ["-f", str(FIXTURES / "normal.sv")],
 }

@@ -208,10 +208,10 @@ class TestSVAUnsupported(unittest.TestCase):
     expect property (p_req);
 endmodule'''
         g = _extract(source)
-        # property 本身被提取; expect 的 expect 关键字在 pyslang 语义层丢失
-        # (呈现为 'property (p_req);' 空 Property, 无法与普通 property 引用区分)
-        # → pyslang 限制, 记录在 EXTRACTION_COVERAGE #39
-        self.assertEqual(len(g.properties), 1, "property 应被提取")
+        # pyslang v11 does not parse `expect property`; P200.6 turns this into
+        # an explicit extraction error instead of a silent empty partial AST.
+        self.assertTrue(g.errors)
+        self.assertEqual(len(g.properties), 0)
 
     def test_immediate_assertion(self):
         """Immediate assertion — 过程块内 assert/assume/cover 语句.

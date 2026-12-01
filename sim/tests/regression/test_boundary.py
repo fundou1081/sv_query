@@ -440,6 +440,7 @@ module top(input wire clk, output wire out);
     generate for (i=0; i<1; i=i+1) begin
         assign out = clk;
     end
+    endgenerate
 endmodule'''
 
         tracer = self._make_tracer(source)

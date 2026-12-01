@@ -160,7 +160,7 @@ MULTI_TERMINAL = '''module g (input a, b, output o1, o2, o3, o4, o5);
   not u_not(o3, b);
   tran u_tr(t, a);              // Fixed 双向: t ⇄ a
   bufif1 u_b1(o4, b, a);        // Fixed: Out,In,In
-  supply0 u_s0(o5);             // 常量驱动 (无输入端子)
+  supply0 o5;                   // 常量驱动 (无输入端子)
 endmodule
 '''
 

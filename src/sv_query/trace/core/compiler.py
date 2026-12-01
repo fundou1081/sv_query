@@ -456,12 +456,27 @@ class SVCompiler:
             self._source_manager = sm
 
         for fname, source in self._sources.items():
+            # A UTF-8 BOM is a transport artifact, not SV syntax.  Remove it
+            # even after a synthetic line (e.g. injected timescale) was prepended.
+            source = source.replace("\ufeff", "")
             try:
                 if sm:
                     tree = pyslang.SyntaxTree.fromText(source, sourceManager=sm, name=fname)
                 else:
                     tree = pyslang.SyntaxTree.fromText(source, fname)
+                # Expression roots (filelist-as-source) must get the actionable
+                # design-unit error before syntax diagnostics are considered.
                 _reject_non_design_unit(tree, fname, source)  # [iter_189/209]
+                parse_errors = self._format_parse_errors(tree, fname)
+                if parse_errors:
+                    report = pyslang.DiagnosticEngine.reportAll(
+                        tree.sourceManager, [
+                            d for d in getattr(tree, "diagnostics", ())
+                            if d.isError()])
+                    raise CompilationError(
+                        f"Syntax errors in {fname}:\n{report}",
+                        errors=parse_errors,
+                    )
                 self._comp.addSyntaxTree(tree)
             except CompilationError:
                 raise
@@ -583,6 +598,48 @@ class SVCompiler:
         self._elaboration_errors = []
         self._do_compile()
         return True
+
+    @staticmethod
+    def _diagnostic_location(sm, loc, fallback: str) -> tuple[str, int, int]:
+        file, line, col = fallback, 0, 0
+        if sm is None or loc is None:
+            return file, line, col
+        try:
+            file = sm.getFileName(loc) or fallback
+            line = sm.getLineNumber(loc) or 0
+            col = sm.getColumnNumber(loc) or 0
+        except Exception as exc:
+            logger.debug("syntax location read failed: %s", exc)
+        return file, line, col
+
+    def _parse_error_record(self, d, sm, fname: str) -> dict:
+        file, line, col = self._diagnostic_location(
+            sm, getattr(d, "location", None), fname)
+        code = str(getattr(d, "code", "") or "unknown")
+        if "(" in code and code.endswith(")"):
+            code = code.split("(", 1)[1].rstrip(")")
+        args = getattr(d, "args", []) or []
+        ident = args[0] if args and isinstance(args[0], str) else None
+        return {
+            "file": file, "line": line, "column": col, "code": code,
+            "message": self._format_diagnostic(d).strip(),
+            "identifier": ident,
+        }
+
+    def _format_parse_errors(self, tree, fname: str) -> list[dict]:
+        """Structured fatal errors from SyntaxTree parse diagnostics."""
+        try:
+            diagnostics = list(getattr(tree, "diagnostics", ()) or ())
+        except Exception as exc:
+            logger.debug("syntax diagnostics read failed: %s", exc)
+            return []
+        errors = [
+            d for d in diagnostics
+            if d.isError()
+            and "CouldNotOpenIncludeFile" not in str(getattr(d, "code", ""))
+        ]
+        sm = getattr(tree, "sourceManager", None)
+        return [self._parse_error_record(d, sm, fname) for d in errors]
 
     def _format_elaboration_errors(self, errors: list) -> list[dict]:
         """[FIX 2026-06-11 Issue 17] 把 pyslang 诊断转结构化 dict

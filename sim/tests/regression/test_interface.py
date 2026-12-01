@@ -76,7 +76,6 @@ endinterface'''
 
     modport master(output data, valid);
     modport slave(input data, valid);
-endmodule  // dummy module to make compilation happy
 endinterface'''
         tracer = self._make_tracer(source)
         tracer.build_graph()

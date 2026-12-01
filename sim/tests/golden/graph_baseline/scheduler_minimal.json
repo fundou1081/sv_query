@@ -372,11 +372,39 @@
       "confidence": "high",
       "dst": "Scheduler_minimal.Listbuffer_dut",
       "effective_condition": "",
-      "expression": "<id:empty-decl>",
+      "expression": "buf_q",
       "function_return": false,
       "is_function_call": false,
       "kind": "BIT_SELECT",
-      "src": "Scheduler_minimal.Listbuffer_dut.<id:empty-decl>"
+      "src": "Scheduler_minimal.Listbuffer_dut.buf_q"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.Listbuffer_dut",
+      "effective_condition": "",
+      "expression": "buf_q[0]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.Listbuffer_dut.buf_q[0]"
+    },
+    {
+      "assign_type": "",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.Listbuffer_dut.buf_q",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.Listbuffer_dut.buf_q[0]"
     },
     {
       "assign_type": "internal",
@@ -393,6 +421,20 @@
       "src": "Scheduler_minimal.Listbuffer_dut.clk"
     },
     {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "clk",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.Listbuffer_dut.buf_q[0]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CLOCK",
+      "src": "Scheduler_minimal.Listbuffer_dut.clk"
+    },
+    {
       "assign_type": "internal",
       "bit_slice": "",
       "clock_domain": "",
@@ -404,6 +446,20 @@
       "function_return": false,
       "is_function_call": false,
       "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.Listbuffer_dut.data_in"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "clk",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.Listbuffer_dut.buf_q[0]",
+      "effective_condition": "",
+      "expression": "data_in",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
       "src": "Scheduler_minimal.Listbuffer_dut.data_in"
     },
     {
@@ -3262,7 +3318,7 @@
     },
     {
       "bit_range": null,
-      "id": "Scheduler_minimal.Listbuffer_dut.<id:empty-decl>",
+      "id": "Scheduler_minimal.Listbuffer_dut.buf_q",
       "is_clock": false,
       "is_enable": false,
       "is_port": false,
@@ -3272,6 +3328,23 @@
       "modport_dir": null,
       "module": "Scheduler_minimal.Listbuffer_dut",
       "parent": null,
+      "width": [
+        7,
+        0
+      ]
+    },
+    {
+      "bit_range": null,
+      "id": "Scheduler_minimal.Listbuffer_dut.buf_q[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "REG",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.Listbuffer_dut",
+      "parent": "Scheduler_minimal.Listbuffer_dut.buf_q",
       "width": [
         7,
         0
@@ -4725,26 +4798,26 @@
   ],
   "summary": {
     "edge_kinds": {
-      "BIT_SELECT": 29,
+      "BIT_SELECT": 31,
       "BRANCH_CONDITION": 1,
       "BRANCH_FALSE": 1,
       "BRANCH_RESULT": 1,
-      "CLOCK": 52,
+      "CLOCK": 53,
       "CONNECTION": 33,
-      "DRIVER": 61,
+      "DRIVER": 62,
       "RESET": 52
     },
-    "edges": 230,
+    "edges": 234,
     "node_kinds": {
       "CONST": 1,
       "INSTANTIATED_MODULE": 7,
       "OP_TERNARY": 1,
       "PORT_IN": 24,
       "PORT_OUT": 7,
-      "REG": 26,
+      "REG": 27,
       "SIGNAL": 22
     },
-    "nodes": 88
+    "nodes": 89
   },
   "target": null,
   "version": 1

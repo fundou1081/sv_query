@@ -12,6 +12,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', '..', 'src'))
 
+from sv_query.trace.core.compiler import CompilationError
 from sv_query.trace.core.covergroup_extractor import CovergroupExtractor
 
 
@@ -239,11 +240,10 @@ class TestEdgeCases(unittest.TestCase):
       bins lo2[] = {[0:100]};
     endgroup
   endclass'''
-        cgs = _cgs(src)
-        self.assertGreaterEqual(len(cgs), 1)
-        for cg in cgs:
-            for cp in cg.coverpoints:
-                self.assertIsInstance(cp.sampled, list)
+        # Bare covergroup-level bins are invalid; pyslang reports syntax errors
+        # and the extractor returns no partial covergroup.
+        with self.assertRaises(CompilationError):
+            _cgs(src)
 
     def test_bins_inside_cp_still_extracted(self):
         """class cp 内 bins 提取不受 sampled 影响"""

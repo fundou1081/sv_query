@@ -163,7 +163,7 @@ module top; endmodule'''
     rand bit [7:0] val;
     rand bit [3:0] lo, hi;
     constraint c_not_in {
-        val not inside { [lo:hi] };
+        !(val inside { [lo:hi] });
         lo < hi;
     }
 endclass

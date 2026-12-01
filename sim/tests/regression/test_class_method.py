@@ -26,7 +26,6 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', '..', 'src'))
 
-import pyslang
 
 from sv_query.trace.unified_tracer import UnifiedTracer
 
@@ -239,6 +238,7 @@ endmodule'''
         """
         source = '''class packet;
     static function void init();
+    endfunction
 endclass
 module top();
 endmodule'''
