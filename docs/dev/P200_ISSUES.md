@@ -55,4 +55,4 @@ work can be reviewed as vertical slices.
 ## Completed
 
 - ✅ P200-A01, P200-A02 — P200.1; tests in `sim/tests/unit/test_p200_01_claim_authority.py`
-  (10 tests; CLI/session fallback parity, control-edge rejection, strict bool).
+  (12 tests; CLI/session fallback parity, control-edge rejection, strict bool).
