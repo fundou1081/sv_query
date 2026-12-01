@@ -9,8 +9,8 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P200.1 verification authority** `<待做>`
-- **0.3.11**: 计划见 [docs/dev/P200_PLAN.md](docs/dev/P200_PLAN.md)；issue/test 台账见 [docs/dev/P200_ISSUES.md](docs/dev/P200_ISSUES.md)；P200.1–P200.14 待做，尚未改代码。
+- **当前 item**: **P200.1 verification authority** `<进行中>`
+- **0.3.11**: 计划见 [docs/dev/P200_PLAN.md](docs/dev/P200_PLAN.md)；issue/test 台账见 [docs/dev/P200_ISSUES.md](docs/dev/P200_ISSUES.md)；P200.1–P200.14 进行中（先做 P200.1）。
 - **发布**: 0.3.10 已上 PyPI/GitHub（tag `v0.3.10`）；0.3.10 不 retag，修复走 0.3.11。
 - **未完成叶子**:
   - P200.1–P200.14（0.3.11 audit fixes）

@@ -1,0 +1,77 @@
+"""P200-A01/A02 — claim authority: data-only bit proof, fallback unknown, strict bool."""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def _run(*args: str) -> tuple[int, dict]:
+    proc = subprocess.run(
+        [sys.executable, "run_cli.py", *args, "--json"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120)
+    return proc.returncode, json.loads(proc.stdout) if proc.stdout.strip() else {}
+
+
+def _fixture(tmp_path: Path, body: str) -> Path:
+    sv = tmp_path / "claim.sv"
+    sv.write_text(body)
+    return sv
+
+
+def test_a01_bit_claim_does_not_verify_clock(tmp_path):
+    sv = _fixture(tmp_path, """module top(input logic clk, input logic a, output logic q);
+  always_ff @(posedge clk) q <= a;
+endmodule
+""")
+    rc, data = _run("verify", "claim", "--file", str(sv),
+                    "--claim", '{"type":"bit","source":"top.clk","target":"top.q"}')
+    assert rc == 0, data
+    assert data["result"]["status"] != "verified"
+    assert data["result"]["status"] in ("unknown", "contradicted")
+
+
+def test_a01_bus_to_bit_data_edge_is_allowed(tmp_path):
+    sv = _fixture(tmp_path, """module top(input logic [7:0] a, output logic [3:0] y);
+  assign y[3] = a;
+endmodule
+""")
+    rc, data = _run("verify", "claim", "--file", str(sv),
+                    "--claim", '{"type":"bit","source":"top.a","target":"top.y[3]"}')
+    assert rc == 0, data
+    assert data["result"]["status"] == "verified"
+
+
+def test_a02_driver_bit_fallback_is_unknown(tmp_path):
+    sv = ROOT / "sim/tests/fixtures/json_contract/struct.sv"
+    rc, data = _run("verify", "claim", "--file", str(sv),
+                    "--claim", '{"type":"driver","signal":"top.u.y[3]",'
+                               '"driver":"top.u.a[3]"}')
+    assert rc == 0, data
+    assert data["result"]["status"] == "unknown"
+    assert data["result"]["machine"]["unknown_kind"] == "unverifiable"
+
+
+def test_a02_claim_boolean_fields_are_strict(tmp_path):
+    sv = _fixture(tmp_path, """module top(input logic a, output logic y);
+  assign y = a;
+endmodule
+""")
+    rc, data = _run("verify", "claim", "--file", str(sv),
+                    "--claim", '{"type":"driver","signal":"top.y",'
+                               '"driver":"top.a","transitive":"false"}')
+    assert rc == 1
+    assert data["ok"] is False
+    assert "transitive" in data["error"]
+
+
+def test_a02_session_fallback_matches_cli(tmp_path):
+    from sv_query.graph_session import GraphSession
+
+    sv = ROOT / "sim/tests/fixtures/json_contract/struct.sv"
+    claim = {"type": "driver", "signal": "top.u.y[3]", "driver": "top.u.a[3]"}
+    session = GraphSession(file=str(sv)).verify_claim(claim)
+    assert session["status"] == "unknown"

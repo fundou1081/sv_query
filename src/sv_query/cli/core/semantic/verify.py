@@ -223,20 +223,10 @@ def claim_cmd(
         obj = json.loads(raw)
         if not isinstance(obj, dict):
             raise ValueError("claim must be a JSON object")
-        typ = obj.get("type")
+        shared_verify.validate_claim(obj)
         tracer = _build(file, filelist, log_level, from_snapshot=from_snapshot)
-        graph = tracer.get_graph()
-        if typ == "driver":
-            result = _verify_driver(tracer, graph, obj)
-        elif typ == "path":
-            result = _verify_path(tracer, graph, obj)
-        elif typ == "connection":
-            result = _verify_connection(tracer, graph, obj)
-        elif typ == "bit":
-            result = _verify_bit(tracer, graph, obj)
-        else:
-            raise ValueError(f"unknown claim type: {typ!r} "
-                             "(driver|path|connection|bit)")
+        result = shared_verify.verify_claim(
+            tracer, obj, _cli_resolve, strict_type=True)
         data = {"ok": True, "command": "verify_claim",
                 "params": {"file": str(file) if file else None,
                            "filelist": filelist,

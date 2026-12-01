@@ -44,7 +44,7 @@ implemented inside the listed P200 items, not as a separate rewrite:
 | P200.4 | evidence provenance | resolve assignments in the correct module; `--chain` data edges only |
 | P200.5 | event order | identify clock/reset from guard/edge semantics, not first event position |
 | P200.6 | syntax diagnostics | malformed RTL fatal `E_ELABORATION_FAILED`, never `ok:true` partial graph |
-| P200.7 | filelist semantics (CompilationPlan) | `+define+` applied per decision; preprocess parity across commands; comma incdir; missing entries structured |
+| P200.7 | filelist semantics (CompilationPlan) | `+define+` applied to RTL preprocessing (including `ifdef`); preprocess parity across commands; comma incdir; missing entries structured |
 | P200.8 | session contract (QueryService) | scope parameters, `$root`, invalid claim type, error envelopes match CLI |
 | P200.9 | snapshot/JSON safety | no prompts in JSON, structured missing errors, skipped files visible, version validation |
 | P200.10 | deterministic graph/cache | fanin independent of hit/order; UVM include dirs in key; eviction only own files |
@@ -62,10 +62,13 @@ Every audited finding has an ID and a planned regression test:
 Rules: the issue repro is the test; it must fail on 0.3.10 and pass after the
 fix; tests are added per P200 item, not all upfront.
 
-## Open decisions
+## Resolved decisions (2026-12-01)
 
-- `+define+`: RTL preprocessing vs filelist variable expansion only.
-- `verify bit`: exact bit data edge only vs bus→bit data edge allowed.
+- `+define+` is **RTL preprocessing**: defines must reach the preprocessor,
+  including `ifdef`; filelist variable expansion alone is insufficient.
+- `verify bit` **allows bus→bit data edges**. Control edges are never proof;
+  missing bit nodes/`bit_base_fallback` remain `unknown`.
+- **0.3.11 fixes all P200.1–P200.13** in one release; P200.14 gates it.
 
 ## Order
 

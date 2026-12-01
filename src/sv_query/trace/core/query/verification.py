@@ -23,6 +23,33 @@ def claim_result(claim: dict, status: str, *, reason="", evidence=None,
     return result
 
 
+_CLAIM_TYPES = ("driver", "path", "connection", "bit")
+_BOOL_FIELDS = ("transitive", "bidirectional")
+
+
+def validate_claim(claim: object) -> str:
+    """Validate the public claim shape and return its type.
+
+    Input-shape errors are errors, not ``unknown`` verdicts.  Both CLI and
+    GraphSession call this before dispatch so a string ``"false"`` cannot
+    become a truthy ``transitive`` proof.
+    """
+    if not isinstance(claim, dict):
+        raise ValueError("claim must be an object")
+    typ = claim.get("type")
+    if not isinstance(typ, str) or typ not in _CLAIM_TYPES:
+        raise ValueError(
+            f"unknown claim type: {typ!r} (driver|path|connection|bit)")
+    for field in _BOOL_FIELDS:
+        if field in claim and not isinstance(claim[field], bool):
+            raise ValueError(f"claim.{field} must be boolean")
+    return typ
+
+
+def _is_bit_endpoint(node_id: str) -> bool:
+    return "[" in node_id and "]" in node_id
+
+
 def verify_driver(tracer, graph, claim: dict, resolve) -> dict:
     sig, drv = claim.get("signal"), claim.get("driver")
     if not sig or not drv:
@@ -31,10 +58,18 @@ def verify_driver(tracer, graph, claim: dict, resolve) -> dict:
     if not sid:
         return claim_result(claim, "unknown", reason=f"signal {sig!r} {sstat}",
                             unknown_kind="unresolved_endpoint")
+    if sstat == "bit_base_fallback":
+        return claim_result(claim, "unknown",
+                            reason="bit node missing; only parent bus exists",
+                            unknown_kind="unverifiable")
     did, dstat = resolve(graph, drv)
     if not did:
         return claim_result(claim, "unknown", reason=f"driver {drv!r} {dstat}",
                             unknown_kind="unresolved_endpoint")
+    if dstat == "bit_base_fallback":
+        return claim_result(claim, "unknown",
+                            reason="bit node missing; only parent bus exists",
+                            unknown_kind="unverifiable")
     depth = None if claim.get("transitive") else 1
     drivers = {x.id for x in tracer.trace_fanin(sid, depth=depth)}
     if did in drivers:
@@ -144,40 +179,61 @@ def verify_connection(tracer, graph, claim: dict, resolve=None) -> dict:
                         counterevidence=[{"actual_internal_signal": actual}])
 
 
-def verify_bit(tracer, graph, claim: dict, resolve) -> dict:
-    target, source = claim.get("target"), claim.get("source")
-    if not target or not source:
-        return claim_result(claim, "unknown", reason="claim requires target + source")
-    tid, tstat = resolve(graph, target)
-    sid, sstat = resolve(graph, source)
-    if not tid or not sid:
-        return claim_result(claim, "unknown",
-                            reason=f"bit endpoint unresolved: {target!r}/{source!r}",
-                            unknown_kind="unresolved_endpoint")
-    if tstat == "bit_base_fallback" or sstat == "bit_base_fallback":
-        return claim_result(claim, "unknown",
-                            reason="bit node missing; only parent bus exists",
-                            unknown_kind="unverifiable")
-    if graph.has_edge(sid, tid):
+def _bit_edge_result(claim: dict, graph, sid: str, tid: str) -> dict:
+    edges = graph.get_edges(sid, tid)
+    if contracts.has_data_edge(edges):
+        # Bus -> bit is accepted; CLOCK/RESET/structural edges are not proof.
         return claim_result(claim, "verified", evidence=[
-            {"kind": "edge", "from": sid, "to": tid}])
+            {"kind": "data_edge", "from": sid, "to": tid}])
+    if edges:
+        return claim_result(claim, "contradicted",
+                            reason="no data edge (control/metadata only)",
+                            counterevidence=[{"from": sid, "to": tid,
+                                              "edge_policy": "data_edges_only"}])
     return claim_result(claim, "contradicted",
                         reason=f"no direct edge {sid} -> {tid}",
                         counterevidence=[{"from": sid, "to": tid}])
 
 
+def _bit_endpoints(claim: dict, graph, resolve):
+    target, source = claim.get("target"), claim.get("source")
+    if not target or not source:
+        return "", "", claim_result(
+            claim, "unknown", reason="claim requires target + source")
+    tid, tstat = resolve(graph, target)
+    sid, sstat = resolve(graph, source)
+    if not tid or not sid:
+        return "", "", claim_result(
+            claim, "unknown",
+            reason=f"bit endpoint unresolved: {target!r}/{source!r}",
+            unknown_kind="unresolved_endpoint")
+    if tstat == "bit_base_fallback" or sstat == "bit_base_fallback":
+        return "", "", claim_result(
+            claim, "unknown",
+            reason="bit node missing; only parent bus exists",
+            unknown_kind="unverifiable")
+    if not (_is_bit_endpoint(tid) or _is_bit_endpoint(sid)):
+        return "", "", claim_result(
+            claim, "unknown",
+            reason="bit claim requires at least one bit endpoint",
+            unknown_kind="unverifiable")
+    return sid, tid, None
+
+
+def verify_bit(tracer, graph, claim: dict, resolve) -> dict:
+    sid, tid, error = _bit_endpoints(claim, graph, resolve)
+    if error is not None:
+        return error
+    return _bit_edge_result(claim, graph, sid, tid)
+
 def verify_claim(tracer, claim: object, resolve, *, strict_type: bool = False) -> dict:
-    if not isinstance(claim, dict):
-        raise ValueError("claim must be an object")
-    typ = claim.get("type")
+    typ = validate_claim(claim)
+    assert isinstance(claim, dict)
     handlers = {"driver": verify_driver, "path": verify_path,
                 "connection": verify_connection, "bit": verify_bit}
-    fn = handlers.get(typ) if isinstance(typ, str) else None
-    if fn is None:
-        if strict_type:
-            raise ValueError(f"unknown claim type: {typ!r} (driver|path|connection|bit)")
-        return claim_result(claim, "unknown",
-                            reason=f"unsupported claim type: {typ!r}")
+    fn = handlers.get(typ)
+    if fn is None:  # validate_claim already rejects this; keep type narrowing explicit
+        raise ValueError(f"unknown claim type: {typ!r} (driver|path|connection|bit)")
     graph = tracer.get_graph()
     return fn(tracer, graph, claim, resolve)
 
