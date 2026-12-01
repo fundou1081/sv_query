@@ -136,6 +136,7 @@
 | C-117 | async clock/reset roles come from guard/edge semantics, not event-list position; reversed event lists keep CLOCK/RESET distinct (P200.5) | code/test | `test_p200_05_event_role.py`; gate 3521; graph semantics 11 | `scoped` |
 | C-118 | syntax diagnostics are fatal; local quoted/macro/repeated includes resolve per file; header closure participates in cache keys (P200.6) | code/test | `test_p200_06_syntax.py`; gate 3533; graph semantics 17 | `scoped` |
 | C-119 | filelist +define/+incdir drive sequential preprocessing (headers/ifdef/one-line); missing entries and syntax are structured fatal; define/order/header inputs are in cache keys (P200.7) | code/test | `test_p200_07_filelist_plan.py`; gate 3553; graph semantics 29 | `scoped` |
+| C-120 | QueryService/GraphSession and CLI share scope/instances/verify semantics, `$root` normalization, and E_INVALID_REQUEST for malformed claims/scopes (P200.8) | code/test | `test_p200_08_query_service.py`; gate 3562 | `scoped` |
 
 ---
 
