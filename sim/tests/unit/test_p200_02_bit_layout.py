@@ -170,3 +170,26 @@ endmodule
 """)
     assert _claim(sv, type="driver", signal="top.y[6]",
                   driver="top.a[1]")["status"] != "verified"
+
+
+def test_a08_logical_not_is_not_bitwise_copy(tmp_path):
+    sv = _fixture(tmp_path, "lognot.sv", """module top(input logic [2:0] d,
+  output logic [15:0] q);
+  always_comb q[15:13] = !d[2:0];
+endmodule
+""")
+    assert _claim(sv, type="driver", signal="top.q[15]",
+                  driver="top.d[2]")["status"] != "verified"
+
+
+def test_a10_single_bit_mixed_bus_and_slice_driver_stats(tmp_path):
+    sv = _fixture(tmp_path, "single.sv", """module top(input logic [7:0] a,
+  input logic c, output logic [7:0] y);
+  assign y = a;
+  assign y[4] = c;
+endmodule
+""")
+    row = _drivers(sv, "top.y[4]")
+    assert {d["id"] for d in row["drivers"]} == {"top.a", "top.c"}
+    assert row["driver_count"] == 2
+    assert row["multi_driver"] is True

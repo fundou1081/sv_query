@@ -311,6 +311,15 @@ def resolve_node_id(graph, signal_id: str) -> str | None:
         if is_dynamic_index(signal_id):
             return signal_id  # 动态索引节点自身就是"未知"来源，不再回退父数组
         parent = getattr(node, "parent", None)
+        parent_node = graph.get_node(parent) if parent in graph else None
+        if (parent_node is not None
+                and (parent_node.extra or {}).get("dynamic")):
+            return parent
+        if (parent in graph and not (node.extra or {}).get("array_element")
+                and _BIT_SUFFIX_RE.search(signal_id)):
+            # Single-bit node can still carry (1,0) width; keep it so
+            # driver_stats can merge slice and whole-bus drivers.
+            return signal_id
         if (parent in graph and not (node.extra or {}).get("array_element")):
             w = getattr(node, "width", None)
             width = 0
@@ -340,15 +349,11 @@ def _stats_nodes(graph, node_id: str) -> set[str]:
     nodes = {node_id}
     node = graph.get_node(node_id)
     parent = getattr(node, "parent", None) if node is not None else None
-    if parent in graph and not (node.extra or {}).get("array_element"):
-        w = getattr(node, "width", None)
-        if isinstance(w, (tuple, list)) and len(w) >= 2:
-            try:
-                if int(w[0]) - int(w[1]) + 1 == 1:
-                    nodes.add(parent)
-            except (TypeError, ValueError) as exc:
-                logger.debug("driver_stats width parse failed for %s: %s",
-                             node_id, exc)
+    is_bit_node = (getattr(node, "parent_bit_start", None) is not None
+                   or bool(_BIT_SUFFIX_RE.search(node_id)))
+    if (parent in graph and not (node.extra or {}).get("array_element")
+            and is_bit_node):
+        nodes.add(parent)
     return nodes
 
 
@@ -368,7 +373,16 @@ def _driver_sets(graph, stats_nodes: set[str], node_id: str,
                 conditional = True
             else:
                 unconditional.add(src)
-    return srcs, unconditional, conditional
+
+    def _without_covered_bits(values: set[str]) -> set[str]:
+        def covered(value: str) -> bool:
+            node = graph.get_node(value)
+            root = getattr(node, "parent", None) if node is not None else None
+            return bool(root and root in values)
+        return {v for v in values if not covered(v)}
+
+    return (_without_covered_bits(srcs),
+            _without_covered_bits(unconditional), conditional)
 
 
 def driver_stats(graph, node_id: str | None) -> tuple[int, bool, bool]:

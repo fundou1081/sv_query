@@ -405,8 +405,8 @@ class GraphBuilder:
                 if ":" not in src:
                     return False
                 expr = (getattr(e, "expression", "") or "").strip()
-                if not expr or expr[0] not in "~!":
-                    return False
+                if not expr or expr[0] != "~":
+                    return False  # `!` is logical, not bitwise copy
                 operand = expr[1:].strip()
                 return operand in (src, src.rsplit(".", 1)[-1])
 
