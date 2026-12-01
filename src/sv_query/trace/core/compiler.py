@@ -367,6 +367,50 @@ class SVCompiler:
         text = re.sub(r"\$([A-Za-z_][A-Za-z0-9_]*)", replace_simple, text)
         return text
 
+    @staticmethod
+    def _include_target(line: str) -> str | None:
+        text = line.strip()
+        if not text.startswith("`include"):
+            return None
+        rest = text[len("`include"):].strip()
+        if not rest.startswith('"'):
+            return None
+        end = rest.find('"', 1)
+        return rest[1:end] if end > 1 else None
+
+    def _inline_local_includes(self, source: str, fname: str,
+                               seen: set[str] | None = None) -> str:
+        """Inline quoted includes relative to the including file.
+
+        Global include directories cannot express per-file lookup; this keeps
+        same-named headers file-local. Unresolved includes are left in place so
+        the parser reports them fatally.
+        """
+        path = Path(fname)
+        if not path.is_file():
+            return source
+        seen = set() if seen is None else seen
+        base = path.resolve().parent
+        out = []
+        for line in source.splitlines(keepends=True):
+            target = self._include_target(line)
+            if not target:
+                out.append(line)
+                continue
+            header = (base / target).resolve()
+            if not header.is_file() or str(header) in seen:
+                out.append(line)
+                continue
+            seen.add(str(header))
+            try:
+                text = header.read_text(encoding="utf-8", errors="replace")
+            except OSError as exc:
+                logger.debug("local include read failed: %s", exc)
+                out.append(line)
+                continue
+            out.append(self._inline_local_includes(text, str(header), seen))
+        return "".join(out)
+
     def _do_compile(self):
         """执行编译 [铁律1] 使用 Semantic AST"""
         if self._comp is not None:
@@ -430,17 +474,11 @@ class SVCompiler:
             self._param_overrides = list(_overrides)
             self._comp.options.paramOverrides = self._comp.options.paramOverrides + _overrides
 
-        # 设置 include 搜索路径。SystemVerilog resolves a quoted include
-        # relative to the including file; add each source's directory.
+        # 设置 include 搜索路径。Quoted local includes are inlined by
+        # _inline_local_includes before parsing, so no global source-parent
+        # directories are injected (same-named headers must stay file-local).
         sm = None
         include_dirs = list(self._include_dirs)
-        for src_name in self._sources:
-            src_path = Path(src_name)
-            if not src_path.is_file() or "`include" not in self._sources[src_name]:
-                continue
-            parent = str(src_path.resolve().parent)
-            if parent not in include_dirs:
-                include_dirs.append(parent)
 
         # 检测是否需要 UVM (源码中有 uvm_pkg 或 uvm_ 相关引用)
         needs_uvm = False
@@ -464,6 +502,7 @@ class SVCompiler:
             self._source_manager = sm
 
         for fname, source in self._sources.items():
+            source = self._inline_local_includes(source, fname)
             # A UTF-8 BOM is a transport artifact, not SV syntax.  Remove it
             # even after a synthetic line (e.g. injected timescale) was prepended.
             source = source.replace("\ufeff", "")

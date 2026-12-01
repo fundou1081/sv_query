@@ -83,3 +83,67 @@ def test_a14_missing_include_is_fatal(tmp_path):
     assert any("no_such_header" in e["message"]
                or "CouldNotOpenIncludeFile" in e["code"]
                for e in data["elaboration_errors"])
+
+
+def test_a14_same_name_headers_are_file_local(tmp_path):
+    d1 = tmp_path / "d1"
+    d2 = tmp_path / "d2"
+    d1.mkdir()
+    d2.mkdir()
+    (d1 / "defs.svh").write_text("`define USE_A\n")
+    (d2 / "defs.svh").write_text("`define USE_B\n")
+    (d1 / "ma.sv").write_text("""`include "defs.svh"
+module ma(input logic a, b, output logic y);
+  `ifdef USE_A assign y = a; `else assign y = b; `endif
+endmodule
+""")
+    (d2 / "mb.sv").write_text("""`include "defs.svh"
+module mb(input logic a, b, output logic y);
+  `ifdef USE_B assign y = b; `else assign y = a; `endif
+endmodule
+""")
+    fl = tmp_path / "files.f"
+    fl.write_text(f"{d1/'ma.sv'}\n{d2/'mb.sv'}\n")
+    rc, data = _run("graph", "edges", "--filelist", str(fl))
+    assert rc == 0, data
+    edges = {(e["src"], e["dst"]) for e in data["result"]["edges"]}
+    assert ("ma.a", "ma.y") in edges
+    assert ("mb.b", "mb.y") in edges
+
+
+def test_a14_missing_local_include_not_masked_by_other_dir(tmp_path):
+    d1 = tmp_path / "d1"
+    d2 = tmp_path / "d2"
+    d1.mkdir()
+    d2.mkdir()
+    (d1 / "top.sv").write_text("""`include "defs.svh"
+module top(input logic a, output logic y); assign y = a; endmodule
+""")
+    (d2 / "defs.svh").write_text("`define OTHER 1\n")
+    (d2 / "other.sv").write_text("""`include "defs.svh"
+module other; endmodule
+""")
+    fl = tmp_path / "files.f"
+    fl.write_text(f"{d1/'top.sv'}\n{d2/'other.sv'}\n")
+    rc, data = _run("stats", "--filelist", str(fl))
+    assert rc != 0
+    assert data["ok"] is False
+
+
+def test_a14_header_edit_invalidates_cache(tmp_path):
+    (tmp_path / "defs.svh").write_text("`define USE_A\n")
+    sv = tmp_path / "top.sv"
+    sv.write_text("""`include "defs.svh"
+module top(input logic a, b, output logic y);
+  `ifdef USE_A assign y = a; `else assign y = b; `endif
+endmodule
+""")
+    rc, first = _run("graph", "edges", "--file", str(sv))
+    assert rc == 0
+    assert ("top.a", "top.y") in {(e["src"], e["dst"])
+                                  for e in first["result"]["edges"]}
+    (tmp_path / "defs.svh").write_text("`define USE_B\n")
+    rc, second = _run("graph", "edges", "--file", str(sv))
+    assert rc == 0
+    assert ("top.b", "top.y") in {(e["src"], e["dst"])
+                                  for e in second["result"]["edges"]}

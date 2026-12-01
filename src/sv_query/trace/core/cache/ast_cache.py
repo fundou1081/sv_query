@@ -114,6 +114,36 @@ def _hash_header_dirs(hasher, dirs, base: Path) -> None:
                     _hash_file(hasher, hf)
 
 
+def _hash_local_includes(hasher, fname: str, text: str, seen: set[str]) -> None:
+    """Hash quoted includes resolved relative to their including file."""
+    path = Path(fname)
+    if not path.is_file():
+        return
+    base = path.resolve().parent
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("`include"):
+            continue
+        rest = stripped[len("`include"):].strip()
+        if not rest.startswith('"'):
+            continue
+        end = rest.find('"', 1)
+        if end <= 1:
+            continue
+        header = (base / rest[1:end]).resolve()
+        key = str(header)
+        if key in seen or not header.is_file():
+            continue
+        seen.add(key)
+        try:
+            content = header.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        hasher.update(key.encode())
+        hasher.update(content.encode())
+        _hash_local_includes(hasher, key, content, seen)
+
+
 class ASTCache:
 
     """AST 解析缓存管理器
@@ -142,6 +172,7 @@ class ASTCache:
         for fname in sorted(sources.keys()):
             hasher.update(str(Path(fname).resolve()).encode())
             hasher.update(sources[fname].encode())
+            _hash_local_includes(hasher, fname, sources[fname], set())
         _hash_header_dirs(hasher, include_dirs, Path.cwd())
         return hasher.hexdigest()[:16]
 
