@@ -56,17 +56,20 @@ def _consistency_check(tracer, graph, name, signals, max_nodes, full):
             "skipped": 0, "violations": [], "error": "unknown check"}
 
 
-def _consistency_summary(results):
+def _consistency_summary(results, resolution_error: str = ""):
     total = sum(len(c.get("violations", [])) for c in results)
     unknown = [c["check"] for c in results if c.get("status") not in ("pass", "fail")]
     partial = [c["check"] for c in results if c.get("truncated") is True]
-    coverage = bool(results) and not unknown and not partial
-    return {"verified": bool(results) and total == 0 and coverage,
-            "coverage_complete": coverage,
-            "partial_checks": partial,
-            "total_violations": total,
-            "unknown_checks": unknown,
-            "checks": results}
+    coverage = bool(results) and not unknown and not partial and not resolution_error
+    summary = {"verified": bool(results) and total == 0 and coverage,
+               "coverage_complete": coverage,
+               "partial_checks": partial,
+               "total_violations": total,
+               "unknown_checks": unknown,
+               "checks": results}
+    if resolution_error:
+        summary["signal_error"] = resolution_error
+    return summary
 
 
 def _resolve_error_results(tracer, graph, wanted, signals, max_nodes, full,
@@ -109,7 +112,7 @@ def verify_consistency(tracer, checks=("connection",), signal=None,
     else:
         results = [_consistency_check(tracer, graph, name, signals, max_nodes, full)
                    for name in wanted]
-    return _consistency_summary(results)
+    return _consistency_summary(results, resolve_error)
 
 
 def _instance_rows(tracer) -> list[dict]:

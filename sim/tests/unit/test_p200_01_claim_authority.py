@@ -144,3 +144,18 @@ def test_a02_session_consistency_bit_fallback_is_unknown(tmp_path):
     assert session["verified"] is False
     assert session["coverage_complete"] is False
     assert session["unknown_checks"] == ["reciprocity"]
+
+
+def test_a02_session_default_unresolved_signal_is_not_verified():
+    from sv_query.graph_session import GraphSession
+
+    struct = ROOT / "sim/tests/fixtures/json_contract/struct.sv"
+    for signal, checks in (("top.u.y[3]", None), ("no_such_signal", None),
+                           ("top.u.y[3]", ("connection",))):
+        gs = GraphSession(file=str(struct))
+        kwargs = {"signal": signal}
+        if checks is not None:
+            kwargs["checks"] = checks
+        result = gs.verify_consistency(**kwargs)
+        assert result["verified"] is False, (signal, checks, result)
+        assert result["coverage_complete"] is False
