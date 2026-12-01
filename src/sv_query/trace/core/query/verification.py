@@ -23,8 +23,30 @@ def claim_result(claim: dict, status: str, *, reason="", evidence=None,
     return result
 
 
+class ClaimValidationError(ValueError):
+    """Claim shape is invalid (request error, not a verdict)."""
+
+    error_code = "E_INVALID_REQUEST"
+
+
 _CLAIM_TYPES = ("driver", "path", "connection", "bit")
 _BOOL_FIELDS = ("transitive", "bidirectional")
+
+
+def _validate_claim_fields(claim: dict, typ: str) -> None:
+    string_fields = {
+        "driver": ("signal", "driver"),
+        "path": ("from", "to"),
+        "connection": ("instance", "port", "internal"),
+        "bit": ("source", "target"),
+    }[typ]
+    for field in string_fields:
+        if field in claim and not isinstance(claim[field], str):
+            raise ClaimValidationError(f"claim.{field} must be a string")
+    nodes = claim.get("nodes")
+    if nodes is not None and (not isinstance(nodes, list)
+                              or not all(isinstance(n, str) for n in nodes)):
+        raise ClaimValidationError("claim.nodes must be a list of strings")
 
 
 def validate_claim(claim: object) -> str:
@@ -35,14 +57,15 @@ def validate_claim(claim: object) -> str:
     become a truthy ``transitive`` proof.
     """
     if not isinstance(claim, dict):
-        raise ValueError("claim must be an object")
+        raise ClaimValidationError("claim must be an object")
     typ = claim.get("type")
     if not isinstance(typ, str) or typ not in _CLAIM_TYPES:
-        raise ValueError(
+        raise ClaimValidationError(
             f"unknown claim type: {typ!r} (driver|path|connection|bit)")
     for field in _BOOL_FIELDS:
         if field in claim and not isinstance(claim[field], bool):
-            raise ValueError(f"claim.{field} must be boolean")
+            raise ClaimValidationError(f"claim.{field} must be boolean")
+    _validate_claim_fields(claim, typ)
     return typ
 
 

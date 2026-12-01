@@ -12,6 +12,8 @@ from . import errors as _errors
 from .trace._safe import safe_attr
 from .trace.core.graph.dataflow import DataFlowGraph
 from .trace.core.query import session_ops
+from .trace.core.query.session_ops import SessionQueryError  # noqa: F401
+from .trace.core.query.verification import ClaimValidationError
 from .trace.core.snapshot_manager import SnapshotManager
 from .trace.unified_tracer import SnapshotCapabilityError, UnifiedTracer
 
@@ -22,7 +24,7 @@ class SignalNotFoundError(ValueError):
     error_code = _errors.E_SIGNAL_NOT_FOUND
 
 
-class InvalidClaimError(ValueError):
+class InvalidClaimError(ClaimValidationError):
     """Claim-shape error, as a structured request failure."""
 
     error_code = _errors.E_INVALID_REQUEST
@@ -294,7 +296,7 @@ class GraphSession:
         self._require_mig()
         try:
             return session_ops.verify_claim(self.tracer, claim)
-        except ValueError as exc:
+        except ClaimValidationError as exc:
             raise InvalidClaimError(str(exc)) from None
 
     def verify_consistency(self, *, checks=("connection",), signal=None,

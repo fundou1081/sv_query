@@ -110,3 +110,52 @@ def test_a19_root_verify_claim_parity(tmp_path):
     finally:
         gs.close()
     assert sess["status"] == cli["result"]["status"]
+
+
+def test_a19_class_scope_matches_cli(tmp_path):
+    fixture = "sim/tests/fixtures/golden_mini/golden_dataflow_35_class_oop.sv"
+    rc, cli = _cli("scope", "packet", "--file", fixture)
+    assert rc == 0, cli
+    from sv_query.graph_session import GraphSession
+    gs = GraphSession(file=str(ROOT / fixture))
+    try:
+        sess = gs.scope("packet")
+    finally:
+        gs.close()
+    assert sess["kind"] == cli["result"]["kind"] == "class"
+    assert [(m["id"], m["module"], m["width"]) for m in sess["members"]] == [
+        (m["id"], m["module"], m["width"]) for m in cli["result"]["members"]]
+
+
+def test_a19_snapshot_scope_and_missing_instance(tmp_path, monkeypatch):
+    snap = tmp_path / "snap"
+    cache = tmp_path / "cache"
+    env = {**os.environ, "SVQ_SNAPSHOT_DIR": str(snap),
+           "SVQ_CACHE_DIR": str(cache)}
+    proc = subprocess.run(
+        [sys.executable, "run_cli.py", "snapshot", "save", FIXTURE,
+         "--filelist", FIXTURE, "--tag", "s", "--json"],
+        cwd=ROOT, capture_output=True, text=True, timeout=180, env=env)
+    assert proc.returncode == 0, proc.stderr[-400:]
+    from sv_query.graph_session import GraphSession, SessionQueryError
+    from sv_query.session import Session
+    monkeypatch.setenv("SVQ_SNAPSHOT_DIR", str(snap))
+    monkeypatch.setenv("SVQ_CACHE_DIR", str(cache))
+    gs = GraphSession(from_snapshot="s")
+    try:
+        root = gs.scope("$root")
+        assert root["scope"] == "Scheduler_minimal"
+        assert root["kind"] == "instance"
+        assert len(root["ports"]) > 0
+        assert gs.drivers("$root.Scheduler_minimal.clk")["count"] >= 0
+        try:
+            gs.instances(path="no.such.instance")
+        except SessionQueryError as exc:
+            assert exc.error_code == "E_INVALID_REQUEST"
+        else:
+            raise AssertionError("missing instance did not raise")
+        session = Session(gs.handlers())
+        bad = session.execute({"op": "instances", "path": "no.such.instance"})
+        assert bad["ok"] is False and bad["error_code"] == "E_INVALID_REQUEST"
+    finally:
+        gs.close()

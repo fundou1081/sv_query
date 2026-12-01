@@ -38,6 +38,10 @@ def normalize_scope_path(tracer, path: object) -> str:
                          for t in getattr(adapter._root, "topInstances", [])]
             except Exception:
                 roots = []
+        if not roots:
+            paths = [nid.split(".", 1)[0] for nid in tracer.get_graph().nodes()
+                     if "." in nid]
+            roots = sorted(set(paths))
         return next((r for r in roots if r), raw)
     return normalize_query_path(raw)
 
@@ -167,7 +171,7 @@ def _instance_ports(tracer, path: str) -> list[dict]:
 def _instance_detail(tracer, rows: list[dict], path: str) -> dict:
     me = next((r for r in rows if r["full_path"] == path), None)
     if me is None:
-        raise ValueError(f"instance not found: {path}")
+        raise SessionQueryError(f"instance not found: {path}")
     return {"instance": me,
             "children": [r for r in rows if r["parent"] == path],
             "ports": _instance_ports(tracer, path)}
@@ -286,17 +290,34 @@ def _scope_ports(tracer, path: str, inst) -> list[dict]:
 def _scope_fallback(tracer, path: str) -> dict | None:
     graph = tracer.get_graph()
     under = any(n.startswith(path + ".") for n in graph.nodes())
-    is_class = path in set(tracer.list_classes())
+    classes = set(tracer.list_classes())
+    node = graph.get_node(path)
+    is_class = path in classes or (
+        node is not None and getattr(getattr(node, "kind", None), "name", "") == "CLASS")
     if not under and not is_class:
         return None
     if is_class:
-        return {"ok": True, "scope": path, "canonical_id": path,
+        return {"scope": path, "canonical_id": path,
                 "kind": "class", "module_type": path, "parent": None,
                 "children": [], "ports": [], "parameters": [],
                 "signals": [],
                 "members": session_ops_node_dicts(tracer.trace_class_members(path)),
                 "instances": session_ops_node_dicts(tracer.trace_class_instances(path))}
-    return {"ok": True, "scope": path, "canonical_id": path,
+    if "." not in path:
+        # Snapshot/live roots may be absent from MIG.topInstances; a dotted
+        # generate scope is handled below.  A no-dot prefix with descendants is
+        # the top scope, not a generate block.
+        children = [{"full_path": i.full_path, "name": i.name,
+                     "module_type": i.module_type, "canonical_id": i.full_path}
+                    for i in tracer.get_instances() if i.parent == path]
+        signals = _scope_signals(tracer, path)
+        ports = [{**s, "internal_signal": s["canonical_id"]}
+                 for s in signals if s.get("is_port")]
+        return {"scope": path, "canonical_id": path, "kind": "instance",
+                "module_type": path, "parent": None, "children": children,
+                "ports": ports, "parameters": [], "signals": signals,
+                "members": [], "instances": []}
+    return {"scope": path, "canonical_id": path,
             "kind": "generate", "module_type": "generate",
             "parent": path.rsplit(".", 1)[0] if "." in path else None,
             "children": [], "ports": [], "parameters": [],
@@ -323,7 +344,7 @@ def scope(tracer, path: str) -> dict:
                 for i in tracer.get_instances() if i.parent == path]
     module_type = (inst.module_type if inst is not None
                    else getattr(top, "name", path))
-    return {"ok": True, "scope": path, "canonical_id": path,
+    return {"scope": path, "canonical_id": path,
             "kind": "instance", "module_type": module_type,
             "parent": inst.parent if inst is not None else None,
             "children": children, "ports": _scope_ports(tracer, path, inst),
@@ -335,10 +356,13 @@ def scope(tracer, path: str) -> dict:
 def session_ops_node_dicts(nodes) -> list[dict]:
     rows = []
     for node in nodes:
+        width = getattr(node, "width", None)
         rows.append({
             "id": getattr(node, "id", None),
             "name": getattr(node, "name", None),
             "kind": getattr(getattr(node, "kind", None), "name",
                             str(getattr(node, "kind", ""))),
+            "module": getattr(node, "module", None),
+            "width": list(width) if width else None,
         })
     return rows

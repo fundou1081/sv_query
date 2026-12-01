@@ -26,6 +26,7 @@ from sv_query.trace.core.query.consistency import (
     _check_reciprocity,
 )
 from sv_query.trace.core.query.structural import StructuralError, symmetry_findings
+from sv_query.trace.core.query.verification import ClaimValidationError
 
 verify_app = typer.Typer(help="客观检查：双向一致性 + claim verification (只读, JSON-first)")
 
@@ -197,11 +198,14 @@ def claim_cmd(
     """验证一条 claim；status = verified / contradicted / unknown。"""
     try:
         if not claim and not claim_file:
-            raise ValueError("provide --claim JSON or --claim-file")
-        raw = Path(claim_file).read_text() if claim_file else claim
-        obj = json.loads(raw)
+            raise ClaimValidationError("provide --claim JSON or --claim-file")
+        try:
+            raw = Path(claim_file).read_text() if claim_file else claim
+            obj = json.loads(raw)
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ClaimValidationError(f"invalid claim JSON: {exc}") from None
         if not isinstance(obj, dict):
-            raise ValueError("claim must be a JSON object")
+            raise ClaimValidationError("claim must be a JSON object")
         shared_verify.validate_claim(obj)
         tracer = _build(file, filelist, log_level, from_snapshot=from_snapshot)
         result = shared_verify.verify_claim(tracer, obj, _cli_resolve)
@@ -213,12 +217,15 @@ def claim_cmd(
         _emit(data, json_output, pretty)
     except CompilationError as e:
         handle_compilation_error(e)
+    except ClaimValidationError as e:
+        data = {"ok": False, "command": "verify_claim", "error": str(e),
+                "error_code": "E_INVALID_REQUEST",
+                "errors": [str(e)]}
+        _emit(data, json_output, pretty)
+        raise typer.Exit(code=1) from None
     except Exception as e:
         data = {"ok": False, "command": "verify_claim", "error": str(e),
                 "errors": [str(e)]}
-        if "claim" in str(e).lower():
-            from sv_query.cli.errors import ErrorCode
-            data["error_code"] = ErrorCode.E_INVALID_REQUEST.value
         _emit(data, json_output, pretty)
         raise typer.Exit(code=1) from None
 
