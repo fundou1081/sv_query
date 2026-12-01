@@ -56,6 +56,8 @@ work can be reviewed as vertical slices.
 
 - ✅ P200-A01, P200-A02 — P200.1; tests in `sim/tests/unit/test_p200_01_claim_authority.py`
   (12 tests; CLI/session fallback parity, control-edge rejection, strict bool).
+- ✅ P200-A15–A18 — P200.7; tests in `sim/tests/unit/test_p200_07_filelist_plan.py`
+  (16 tests; defines/ifdef, one-line directives, headers, incdir, missing, cache).
 - ✅ P200-A14 — P200.6; tests in `sim/tests/unit/test_p200_06_syntax.py`
   (12 tests; fatal syntax, local/macro/repeated includes, sem17).
 - ✅ P200-A06 — P200.5; tests in `sim/tests/unit/test_p200_05_event_role.py`
