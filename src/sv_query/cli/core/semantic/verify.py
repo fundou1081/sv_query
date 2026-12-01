@@ -223,10 +223,8 @@ def claim_cmd(
         obj = json.loads(raw)
         if not isinstance(obj, dict):
             raise ValueError("claim must be a JSON object")
-        shared_verify.validate_claim(obj)
         tracer = _build(file, filelist, log_level, from_snapshot=from_snapshot)
-        result = shared_verify.verify_claim(
-            tracer, obj, _cli_resolve, strict_type=True)
+        result = shared_verify.verify_claim(tracer, obj, _cli_resolve)
         data = {"ok": True, "command": "verify_claim",
                 "params": {"file": str(file) if file else None,
                            "filelist": filelist,

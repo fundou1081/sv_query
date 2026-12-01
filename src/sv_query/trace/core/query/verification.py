@@ -46,10 +46,6 @@ def validate_claim(claim: object) -> str:
     return typ
 
 
-def _is_bit_endpoint(node_id: str) -> bool:
-    return "[" in node_id and "]" in node_id
-
-
 def verify_driver(tracer, graph, claim: dict, resolve) -> dict:
     sig, drv = claim.get("signal"), claim.get("driver")
     if not sig or not drv:
@@ -184,7 +180,8 @@ def _bit_edge_result(claim: dict, graph, sid: str, tid: str) -> dict:
     if contracts.has_data_edge(edges):
         # Bus -> bit is accepted; CLOCK/RESET/structural edges are not proof.
         return claim_result(claim, "verified", evidence=[
-            {"kind": "data_edge", "from": sid, "to": tid}])
+            {"kind": "edge", "from": sid, "to": tid,
+             "edge_policy": "data_edges_only"}])
     if edges:
         return claim_result(claim, "contradicted",
                             reason="no data edge (control/metadata only)",
@@ -212,11 +209,6 @@ def _bit_endpoints(claim: dict, graph, resolve):
             claim, "unknown",
             reason="bit node missing; only parent bus exists",
             unknown_kind="unverifiable")
-    if not (_is_bit_endpoint(tid) or _is_bit_endpoint(sid)):
-        return "", "", claim_result(
-            claim, "unknown",
-            reason="bit claim requires at least one bit endpoint",
-            unknown_kind="unverifiable")
     return sid, tid, None
 
 
@@ -226,16 +218,13 @@ def verify_bit(tracer, graph, claim: dict, resolve) -> dict:
         return error
     return _bit_edge_result(claim, graph, sid, tid)
 
-def verify_claim(tracer, claim: object, resolve, *, strict_type: bool = False) -> dict:
+def verify_claim(tracer, claim: object, resolve) -> dict:
     typ = validate_claim(claim)
     assert isinstance(claim, dict)
     handlers = {"driver": verify_driver, "path": verify_path,
                 "connection": verify_connection, "bit": verify_bit}
-    fn = handlers.get(typ)
-    if fn is None:  # validate_claim already rejects this; keep type narrowing explicit
-        raise ValueError(f"unknown claim type: {typ!r} (driver|path|connection|bit)")
     graph = tracer.get_graph()
-    return fn(tracer, graph, claim, resolve)
+    return handlers[typ](tracer, graph, claim, resolve)
 
 
 def connection_check(tracer, graph) -> dict:

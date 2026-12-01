@@ -22,7 +22,7 @@ def _fixture(tmp_path: Path, body: str) -> Path:
     return sv
 
 
-def test_a01_bit_claim_does_not_verify_clock(tmp_path):
+def test_a01_bit_claim_rejects_control_edges(tmp_path):
     sv = _fixture(tmp_path, """module top(input logic clk, input logic a, output logic q);
   always_ff @(posedge clk) q <= a;
 endmodule
@@ -30,8 +30,9 @@ endmodule
     rc, data = _run("verify", "claim", "--file", str(sv),
                     "--claim", '{"type":"bit","source":"top.clk","target":"top.q"}')
     assert rc == 0, data
-    assert data["result"]["status"] != "verified"
-    assert data["result"]["status"] in ("unknown", "contradicted")
+    assert data["result"]["status"] == "contradicted"
+    assert "control" in data["result"]["reason"].lower() or \
+        "data edge" in data["result"]["reason"].lower()
 
 
 def test_a01_bus_to_bit_data_edge_is_allowed(tmp_path):
@@ -41,6 +42,17 @@ endmodule
 """)
     rc, data = _run("verify", "claim", "--file", str(sv),
                     "--claim", '{"type":"bit","source":"top.a","target":"top.y[3]"}')
+    assert rc == 0, data
+    assert data["result"]["status"] == "verified"
+
+
+def test_a01_scalar_bit_claim_remains_verified(tmp_path):
+    sv = _fixture(tmp_path, """module top(input logic a, output logic q);
+  assign q = a;
+endmodule
+""")
+    rc, data = _run("verify", "claim", "--file", str(sv),
+                    "--claim", '{"type":"bit","source":"top.a","target":"top.q"}')
     assert rc == 0, data
     assert data["result"]["status"] == "verified"
 
@@ -75,3 +87,24 @@ def test_a02_session_fallback_matches_cli(tmp_path):
     claim = {"type": "driver", "signal": "top.u.y[3]", "driver": "top.u.a[3]"}
     session = GraphSession(file=str(sv)).verify_claim(claim)
     assert session["status"] == "unknown"
+
+
+def test_a02_driver_fallback_unknown_and_strict_bool(tmp_path):
+    """Registered A02 regression: fallback unknown + strict bool + session parity."""
+    from sv_query.graph_session import GraphSession
+
+    struct = ROOT / "sim/tests/fixtures/json_contract/struct.sv"
+    claim = {"type": "driver", "signal": "top.u.y[3]", "driver": "top.u.a[3]"}
+    rc, data = _run("verify", "claim", "--file", str(struct),
+                    "--claim", json.dumps(claim))
+    assert rc == 0, data
+    assert data["result"]["status"] == "unknown"
+    assert data["result"]["machine"]["unknown_kind"] == "unverifiable"
+    assert GraphSession(file=str(struct)).verify_claim(claim)["status"] == "unknown"
+
+    sv = _fixture(tmp_path, "module top(input logic a, output logic y); assign y=a; endmodule\n")
+    rc, data = _run("verify", "claim", "--file", str(sv),
+                    "--claim", '{"type":"driver","signal":"top.y",'
+                               '"driver":"top.a","transitive":"false"}')
+    assert rc == 1 and data["ok"] is False
+    assert "transitive" in data["error"]

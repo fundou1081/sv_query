@@ -12,13 +12,19 @@ from .consistency import _check_bit_mapping, _check_reciprocity
 
 
 def _resolve(graph, signal: str) -> tuple[str, str | None]:
-    """Resolve an exact graph id, then a unique dotted suffix."""
+    """Resolve exact id, unique dotted suffix, then an explicit bit-base fallback."""
     if signal in graph:
         return signal, "exact"
     suffix = "." + signal
     hits = [nid for nid in graph.nodes() if nid == signal or nid.endswith(suffix)]
     if len(hits) == 1:
         return hits[0], "relative"
+    if "[" in signal:
+        base = signal.split("[", 1)[0]
+        base_hits = [nid for nid in graph.nodes()
+                     if nid == base or nid.endswith("." + base)]
+        if len(base_hits) == 1:
+            return base_hits[0], "bit_base_fallback"
     return "", None
 
 
@@ -35,8 +41,7 @@ def _claim_result(claim: dict, status: str, *, reason="", evidence=None,
 
 
 def verify_claim(tracer, claim: object) -> dict:
-    return shared_verify.verify_claim(
-        tracer, claim, _session_resolve, strict_type=False)
+    return shared_verify.verify_claim(tracer, claim, _session_resolve)
 
 
 def _connection_check(tracer, graph) -> dict:
