@@ -9,8 +9,8 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P200.2 bit mapping** `<进行中>`
-- **0.3.11**: 计划见 [docs/dev/P200_PLAN.md](docs/dev/P200_PLAN.md)；issue/test 台账见 [docs/dev/P200_ISSUES.md](docs/dev/P200_ISSUES.md)；P200.1 ✅；P200.2–P200.14 待做。
+- **当前 item**: **P200.3 struct layout** `<进行中>`
+- **0.3.11**: 计划见 [docs/dev/P200_PLAN.md](docs/dev/P200_PLAN.md)；issue/test 台账见 [docs/dev/P200_ISSUES.md](docs/dev/P200_ISSUES.md)；P200.1–P200.2 ✅；P200.3–P200.14 待做。
 - **发布**: 0.3.10 已上 PyPI/GitHub（tag `v0.3.10`）；0.3.10 不 retag，修复走 0.3.11。
 - **未完成叶子**:
   - P200.1–P200.14（0.3.11 audit fixes）
@@ -49,7 +49,7 @@ P199.28 source_assignment/profile/FSM reset-name helpers retired
 ## 📌 当前真实基线
 
 ```text
-canonical:  3495 passed / 0 failed / 123 deferred / 0 unexecuted
+canonical:  3507 passed / 0 failed / 123 deferred / 0 unexecuted
 opensource: 112 passed / 11 skipped / 0 failed
 ```
 

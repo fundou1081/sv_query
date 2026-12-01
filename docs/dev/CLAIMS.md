@@ -129,7 +129,8 @@
 | C-110 | residual reset-name heuristics removed from graph effective-condition/edge priority, audit roles, SVA exclusions, and advisory risk/suggestions (P199.27) | code/test | `test_p199_27_residual_reset.py`; gate green | `verified` |
 | C-111 | source_assignment/profile/FSM no longer infer reset from names; active_low is condition-only and FSM reset_state is a deterministic fallback (P199.28) | code/test | `test_p199_28_source_profile.py`; gate green | `verified` |
 | C-112 | sv_query 0.3.10 is published on PyPI from tag v0.3.10 after release gate + independent review (P199.0) | release | PyPI JSON latest 0.3.10; release workflow 46413058945 success | `verified` |
-| C-113 | bit claims require data edges (bus->bit/scalar/bus-bus allowed; CLOCK/RESET rejected); bit-base fallback is unknown; claim booleans strict; CLI/session consistency fallback false (P200.1) | code/test | `test_p200_01_claim_authority.py`; gate 3495 | `verified` |
+| C-113 | bit claims require data edges (bus->bit/scalar/bus-bus allowed; CLOCK/RESET rejected); bit-base fallback is unknown; claim booleans strict; CLI/session consistency fallback false (P200.1) | code/test | `test_p200_01_claim_authority.py`; gate green | `verified` |
+| C-114 | bit layout: unsigned constant slices and narrow zero-extension are bit-precise; overlapping slices expose both drivers; bit stats merge whole-bus conflicts; signed/unknown cases stay unknown (P200.2) | code/test | `test_p200_02_bit_layout.py`; gate 3507; graph semantics 6 | `scoped` |
 
 ---
 

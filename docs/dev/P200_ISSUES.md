@@ -56,3 +56,7 @@ work can be reviewed as vertical slices.
 
 - ✅ P200-A01, P200-A02 — P200.1; tests in `sim/tests/unit/test_p200_01_claim_authority.py`
   (12 tests; CLI/session fallback parity, control-edge rejection, strict bool).
+- ✅ P200-A07, P200-A08, P200-A09, P200-A10 — P200.2; tests in
+  `sim/tests/unit/test_p200_02_bit_layout.py` (12 tests; const/narrow/overlap,
+  conditions, mixed/single-bit stats, sem6). Residual: explicit RHS slice and
+  signed narrow constant remain coarse unknown, never verified.
