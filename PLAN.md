@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P200.8 session contract: scope parameters, $root, invalid claim type, error envelopes match CLI (issue P200-A19; test test_p200_08_query_service.py) <进行中>
+current item : P200.8 session contract (QueryService): scope parameters, $root, invalid claim type, error envelopes match CLI (issue P200-A19; test test_p200_08_query_service.py) <进行中>
 
 ## 计划树
 
