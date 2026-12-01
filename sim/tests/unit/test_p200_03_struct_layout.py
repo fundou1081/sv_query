@@ -58,3 +58,62 @@ def test_a03_dataflow_does_not_cross_wrong_member(tmp_path):
     assert proc.returncode == 0, proc.stderr[-400:]
     data = json.loads(proc.stdout)
     assert data["result"]["is_reachable"] is False
+
+
+def test_a03_chained_struct_assignments(tmp_path):
+    sv = tmp_path / "chain.sv"
+    sv.write_text("""typedef struct packed { logic [7:0] data; logic [7:0] other; } t_t;
+module top(input logic [7:0] din, output logic [7:0] dout);
+  t_t p1,p2,p3;
+  assign p1.data=din; assign p1.other=8'hAA;
+  assign p2=p1; assign p3=p2; assign dout=p3.data;
+endmodule
+""")
+    rc, data = _run("drivers", "top.p3.data", "--file", str(sv))
+    assert rc == 0, data
+    ids = {d["id"] for d in data["result"]["signals"][0]["drivers"]}
+    assert {"top.p2.data", "top.p1.data", "top.din"} <= ids
+
+
+def test_a03_net_and_port_structs(tmp_path):
+    sv = tmp_path / "wire.sv"
+    sv.write_text("""typedef struct packed { logic [7:0] data; logic [7:0] other; } t_t;
+module top(input t_t p, output t_t q);
+  wire t_t p1,p2;
+  assign p1=p; assign p2=p1; assign q=p2;
+endmodule
+""")
+    rc, data = _run("drivers", "top.q.data", "--file", str(sv))
+    assert rc == 0, data
+    ids = {d["id"] for d in data["result"]["signals"][0]["drivers"]}
+    assert "top.p.data" in ids
+
+
+def test_a03_block_local_struct(tmp_path):
+    sv = tmp_path / "block.sv"
+    sv.write_text("""typedef struct packed { logic [7:0] data; logic [7:0] other; } t_t;
+module top(input logic [7:0] din, output logic [7:0] dout);
+  always_comb begin
+    t_t a,b;
+    a.data=din; a.other=8'hAA;
+    b=a;
+    dout=b.data;
+  end
+endmodule
+""")
+    rc, data = _run("drivers", "top.b.data", "--file", str(sv))
+    assert rc == 0, data
+    ids = {d["id"] for d in data["result"]["signals"][0]["drivers"]}
+    assert "top.din" in ids
+
+
+def test_a03_single_member_struct(tmp_path):
+    sv = tmp_path / "one.sv"
+    sv.write_text("""typedef struct packed { logic [7:0] data; } one_t;
+module top(input logic [7:0] din, output logic [7:0] dout);
+  one_t a,b; assign a.data=din; assign b=a; assign dout=b.data;
+endmodule
+""")
+    rc, data = _run("drivers", "top.b.data", "--file", str(sv))
+    assert rc == 0, data
+    assert "top.din" in {d["id"] for d in data["result"]["signals"][0]["drivers"]}

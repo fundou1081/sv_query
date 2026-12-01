@@ -1636,16 +1636,39 @@ class GraphBuilder:
                 sym = getattr(wrapper, "_symbol", None)
                 if sym is not None:
                     instances.append(sym)
+            def _add_symbol(member) -> None:
+                hp = str(getattr(member, "hierarchicalPath", "") or "")
+                if hp:
+                    symbols[hp] = member
+
+            def _collect_from_body(body) -> None:
+                for member in body:
+                    kind = str(getattr(member, "kind", ""))
+                    if kind in ("SymbolKind.Variable", "SymbolKind.Net",
+                                "SymbolKind.Port"):
+                        _add_symbol(member)
+                        continue
+                    if "Procedural" not in kind and "StatementBlock" not in kind:
+                        continue
+                    inner = getattr(member, "body", None)
+                    if inner is None or not hasattr(inner, "visit"):
+                        continue
+
+                    def visit(node) -> bool:
+                        if "Variable" in str(getattr(node, "kind", "")):
+                            sym = getattr(node, "symbol", None)
+                            if sym is not None:
+                                _add_symbol(sym)
+                        return True
+                    try:
+                        inner.visit(visit)
+                    except Exception as exc:
+                        logger.debug("packed block-local walk failed: %s", exc)
+
             for sym in instances:
                 body = getattr(sym, "body", None)
-                if body is None:
-                    continue
-                for member in body:
-                    if str(getattr(member, "kind", "")) != "SymbolKind.Variable":
-                        continue
-                    hp = str(getattr(member, "hierarchicalPath", "") or "")
-                    if hp:
-                        symbols[hp] = member
+                if body is not None:
+                    _collect_from_body(body)
         except Exception as e:
             logger.debug("%s: packed 成员符号收集失败: %s", __name__, e)
             return
@@ -1725,6 +1748,18 @@ class GraphBuilder:
         # 成员节点的 offset/width 由 packed layout pass 提供；提前跑一次，
         # 让本 pass 与最终布局使用同一份语义数据。
         self._apply_packed_member_layout()
+        active_structs: set[str] = set()
+        for src_id, dst_id in self.graph.edges():
+            for edge in self.graph.get_edges(src_id, dst_id):
+                if edge.kind != EdgeKind.DRIVER:
+                    continue
+                if (src_id in self._struct_layouts
+                        and dst_id in self._struct_layouts):
+                    active_structs.update((src_id, dst_id))
+        for sid in active_structs:
+            layout = self._struct_layouts.get(sid)
+            if layout:
+                self._struct_members.setdefault(sid, set(layout))
 
         def _layout(struct_id: str) -> dict[str, tuple[int, int]]:
             layout = dict(self._struct_layouts.get(struct_id) or {})
@@ -1739,8 +1774,8 @@ class GraphBuilder:
                 if not isinstance(w, (tuple, list)) or len(w) < 2:
                     continue
                 width = abs(int(w[0]) - int(w[1])) + 1
-                off = node.parent_bit_end if node.parent_bit_end is not None else min(
-                    node.parent_bit_start, node.parent_bit_start)
+                off = (node.parent_bit_end if node.parent_bit_end is not None
+                       else node.parent_bit_start)
                 layout[nid.rsplit(".", 1)[-1]] = (int(off), width)
             return layout
 
@@ -1750,7 +1785,7 @@ class GraphBuilder:
                 if edge.kind != EdgeKind.DRIVER:
                     continue
                 if (src_id in self._struct_members
-                        and len(self._struct_members.get(src_id, set())) > 1):
+                        and self._struct_members.get(src_id)):
                     edges_to_expand.append((src_id, dst_id, edge))
                     break
 
