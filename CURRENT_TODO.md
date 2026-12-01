@@ -2,31 +2,34 @@
 
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验；动态值由外部波形工具提供。
-> **状态**: 0.3.10 已发布；P199.1–P199.28 全部完成；P199.0 release gate 完成。
-> **最后更新**: 2026-11-30 (0.3.10 published)
+> **状态**: 0.3.10 已发布；2026-12-01 worker audit 发现 0 P0 / 20 P1；0.3.11 hotfix 计划已登记，尚未执行。
+> **最后更新**: 2026-12-01 (P200 0.3.11 plan)
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P193.10 外部 trial users** `<待做>`
-- **发布**: 0.3.10 已上 PyPI/GitHub（tag `v0.3.10`）。
+- **当前 item**: **P200.1 verification authority** `<待做>`
+- **0.3.11**: 计划见 [docs/dev/P200_PLAN.md](docs/dev/P200_PLAN.md)；P200.1–P200.14 待做，尚未改代码。
+- **发布**: 0.3.10 已上 PyPI/GitHub（tag `v0.3.10`）；0.3.10 不 retag，修复走 0.3.11。
 - **未完成叶子**:
+  - P200.1–P200.14（0.3.11 audit fixes）
   - P194.5d（blocked，外部 benchmark）
-  - P193.10（外部 trial users）
+  - P193.10（外部 trial users，排在 hotfix 后）
 
-### 0.3.10 release gate
+### 0.3.11 audit-fix order
 
 ```text
-[x] P199.1–P199.28 closed
-[x] version 0.3.10 single-sourced
-[x] canonical gate 3483
-[x] build + twine check
-[x] clean-venv wheel smoke
-[x] independent release review archived
-[x] push tag v0.3.10
-[x] PyPI publish verified (latest 0.3.10)
+1. P200.1–P200.3 false verified / wrong bit/struct answers
+2. P200.4–P200.5 evidence / clock ordering
+3. P200.6–P200.7 syntax / filelist semantics
+4. P200.8–P200.10 session / snapshot / cache
+5. P200.11 control / dataflow
+6. P200.12–P200.13 smells / claims
+7. P200.14 release gate + independent review
 ```
+
+审计基线：0 P0 / 20 P1；详细验收见 [docs/dev/P200_PLAN.md](docs/dev/P200_PLAN.md)。
 
 P199 完成摘要：
 

@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P193.10 first 2–3 heterogeneous trial users + feedback loop <待做>
+current item : P200.1 verification authority: bit claim only data edges; driver bit_base_fallback => unknown; strict boolean claim fields; CLI/session verdict parity <待做>
 
 ## 计划树
 
@@ -1049,6 +1049,22 @@ P56 generate if/case 嵌套 generate-for <已完成>
 -- P5.6 F5 load 方向位精度（fanout 按位；表达式驱动需逐位边） <已完成>
 -- P5.5 F4 bus↔无位节点侧合成位桥（one 默认 / full 可选；iter_293） <已完成>
 
+P200 0.3.11 audit fixes from 2026-12-01 worker review <待做>
+-- P200.1 verification authority: bit claim only data edges; driver bit_base_fallback => unknown; strict boolean claim fields; CLI/session verdict parity <待做>
+-- P200.2 bit mapping: constant part-select offset; narrow RHS zero-extension; overlapping part-select fanin; bit driver_count/multi_driver <待做>
+-- P200.3 struct assignment: packed member offset layout, not member-name mapping; false driver/verified regression <待做>
+-- P200.4 evidence provenance: resolve assignment in correct module; evidence --chain only data edges, no CLOCK/RESET <待做>
+-- P200.5 clock/reset event order: derive from guard/edge semantics, not first event; reversed event regression <待做>
+-- P200.6 syntax diagnostics: malformed RTL => E_ELABORATION_FAILED, never ok:true partial graph <待做>
+-- P200.7 filelist semantics: +define+ applied; preprocess parity across stats/trace/session/snapshot; comma incdir; missing entry structured <待做>
+-- P200.8 session contract: scope parameters, $root, invalid claim type, error envelopes match CLI <待做>
+-- P200.9 snapshot/JSON safety: no prompt in JSON; structured missing errors; skipped files visible; snapshot version validated <待做>
+-- P200.10 cache determinism/key: order/hit-independent fanin; UVM include dirs in key; eviction only own files <待做>
+-- P200.11 control/dataflow: control edges not conditional drivers; register-boundary latency; budgeted timeout; per-path conditions; path dedupe; no fabricated impact path <待做>
+-- P200.12 P2 hardening: broad-except gate scope, clock name heuristic, edge dedup key, duplicate path APIs, config packaging <待做>
+-- P200.13 claims/docs/CI: C-26/C-39/C-58/C-104, paths canonical wording, FILELIST docs, dependency/CI pins <待做>
+-- P200.14 0.3.11 release gate: full gate, real projects, version bump, wheel smoke, independent release review <待做>
+
 P4 已完成归档 <已完成>
 -- P4.1 单一命名空间收口：影子节点归零、extractor 4→2（iter_276） <已完成>
 -- P4.2 删除 `port_to_internal` 自映射（iter_277） <已完成>
@@ -1071,3 +1087,4 @@ P4 已完成归档 <已完成>
 | 2026-11-13~14 | P171 CI/evidence-chain repair：依赖 pin、fixture hermeticity、verify structural coverage、fanin/fanout 合并、deferred 口径、mutation gate、risk_model/role_source、docs/CLAIMS；canonical 2746 |
 | 2026-11-14 | P172 CI hygiene：退役 stale coverage-gen workflow；check_crap 本地默认 --base HEAD~1；P62.2 gate 评估 no-go |
 | 2026-11-15 | P173 full status/evidence cleanup（review 后）：CLI/exp truth、当前状态文档、zombie tests/旧示例 |
+| 2026-12-01 | 2026-12-01 worker audit（0 P0 / 20 P1）登记 P200.1–P200.14；0.3.10 保持不可变，目标 0.3.11 |
