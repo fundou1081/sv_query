@@ -48,6 +48,7 @@
 | [dev/CLAIMS.md](dev/CLAIMS.md) | **claim 台账**: 公开能力的证据与状态 |
 | [dev/CODING_STYLE.md](dev/CODING_STYLE.md) | 编码风格与设计决策: 先探索后决策 / 单一实现 / 修根因 / 函数职责 / 结构化数据 / 影响面 / 协作规则 |
 | [dev/LOCAL_GRAPH_SESSION.md](dev/LOCAL_GRAPH_SESSION.md) | **P194.2d**: GraphSession + stdio graph server + snapshot hydrate |
+| [dev/P200_ISSUES.md](dev/P200_ISSUES.md) | **P200 issue/test register**: stable IDs, plan mapping, regression-test names |
 | [dev/P200_PLAN.md](dev/P200_PLAN.md) | **P200 0.3.11**: audit-fix workstreams and exit criteria |
 | [dev/P199_25_CDC_DECISION.md](dev/P199_25_CDC_DECISION.md) | **P199.25**: remove name-based CDC conclusion surfaces in P199.26 |
 | [dev/WIDTH_CONVENTION.md](dev/WIDTH_CONVENTION.md) | **P195.3**: scalar width `(0,0)` / width 1; `[1:0]` remains width 2 |
