@@ -98,7 +98,7 @@ class TestDriverStats:
         assert s["multi_driver"] is False
         assert s["conditional_drivers"] is False
 
-    def test_bit_query_uses_parent_stats(self, tmp_path):
+    def test_bit_query_with_bus_drivers_uses_parent_stats(self, tmp_path):
         src = """
 module top(input [7:0] a, b, output [7:0] y, output z);
   assign y = a;

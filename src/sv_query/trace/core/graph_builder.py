@@ -297,7 +297,8 @@ class GraphBuilder:
 
         约束（避免造假节点 / 爆炸）：
           - 只处理**显式切片节点**（id 带 `[hi:lo]`、hi>lo、宽度 = 源宽）
-          - 常量源（4'h0 / 1'b1 等）不展开（值位映射不在本版）
+          - 无符号常量源逐位展开；有符号常量/未知宽度 placeholder 保守回退
+          - 窄无符号源高位补 1'b0；有符号窄源暂不扩高位（方向未定）
           - 逐位节点**不加 BIT_SELECT 聚合边**（iter_143 的教训：避免父总线提升
             把兄弟位的驱动带回来）
           - 新节点总量上限 20000；超限显式 warning 并停止（不静默截断）
@@ -365,14 +366,19 @@ class GraphBuilder:
                 return int(w[1]) + k if int(w[0]) > int(w[1]) else int(w[1]) - k
             return k
 
-        def _add_driver(src_bit: str, dst_bit: str) -> None:
+        def _add_driver(src_bit: str, dst_bit: str, *, edge=None) -> None:
             if src_bit is None or dst_bit is None:
                 return
             existing = self.graph._edge_data.get((src_bit, dst_bit), [])
             if any(e.kind == EdgeKind.DRIVER for e in existing):
                 return
+            edge = edge or {}
             self.graph.add_trace_edge(TraceEdge(
-                src=src_bit, dst=dst_bit, kind=EdgeKind.DRIVER, assign_type="continuous"))
+                src=src_bit, dst=dst_bit, kind=EdgeKind.DRIVER,
+                assign_type=getattr(edge, "assign_type", "continuous") or "continuous",
+                condition=getattr(edge, "condition", "") or "",
+                condition_chain=list(getattr(edge, "condition_chain", ()) or ()),
+                source_location=getattr(edge, "source_location", None)))
 
         for (src, dst), edges in list(self.graph._edge_data.items()):
             if not any(e.kind == EdgeKind.DRIVER for e in edges):
@@ -404,6 +410,8 @@ class GraphBuilder:
                        for e in edges if e.kind == EdgeKind.DRIVER):
                 continue
 
+            driver_edge = next(
+                (e for e in edges if e.kind == EdgeKind.DRIVER), None)
             dst_slice = _slice_range(dst)
             src_slice = _slice_range(src)
 
@@ -439,38 +447,48 @@ class GraphBuilder:
                         continue
                     for k in range(width):
                         _add_driver(_ensure_bit(sbase, _slice_bit(shi, slo, k)),
-                                    _ensure_bit(base, _slice_bit(hi, lo, k)))
+                                    _ensure_bit(base, _slice_bit(hi, lo, k)),
+                                    edge=driver_edge)
                 elif src_node.kind.name == "CONST":
                     edge_expr = next(
                         (getattr(e, "expression", "") for e in edges
                          if e.kind == EdgeKind.DRIVER and getattr(e, "expression", "")),
                         "")
                     parsed = _const_literal(edge_expr or src)
-                    if parsed is not None:
+                    # Signed constants need full SV sign-extension semantics;
+                    # do not fabricate zero bits for them.  Unsigned constants
+                    # map exactly.
+                    if parsed is not None and not parsed[2]:
                         value, cwidth, _signed = parsed
                         for k in range(width):
                             _add_driver(
                                 _const_bit(value, cwidth, k),
-                                _ensure_bit(base, _slice_bit(hi, lo, k)))
+                                _ensure_bit(base, _slice_bit(hi, lo, k)),
+                                edge=driver_edge)
                     continue
                 elif src_node.kind.name in ("OP_TERNARY", "OP_CASE"):
                     continue  # 运算节点：值位映射不在本版
                 else:
-                    # 源比切片窄时：SV 高位零扩展/有符号扩展；显式造出常量/符号位依赖。
+                    if (src_node.extra or {}).get("placeholder"):
+                        # Unary/unsized literal placeholders have no trustworthy
+                        # width/sign; keep the coarse edge instead of fabricating.
+                        continue
                     src_w = _width_of(src_node)
+                    signed_src = bool(getattr(src_node, "is_signed", False))
                     limit = min(width, src_w) if src_w else width
                     for k in range(limit):
                         _add_driver(_ensure_bit(src, _bus_bit(src_node, k)),
-                                    _ensure_bit(base, _slice_bit(hi, lo, k)))
-                    if width > limit:
-                        if src_w and getattr(src_node, "is_signed", False):
-                            ext_src = _ensure_bit(src, _bus_bit(src_node, src_w - 1))
-                        else:
-                            ext_src = "1'b0"
+                                    _ensure_bit(base, _slice_bit(hi, lo, k)),
+                                    edge=driver_edge)
+                    if width > limit and not signed_src:
+                        # Unsigned zero-extension is exact.  Signed extension is
+                        # deferred until ascending declaration orientation is
+                        # authoritative at this stage.
                         for k in range(limit, width):
                             _add_driver(
-                                ext_src,
-                                _ensure_bit(base, _slice_bit(hi, lo, k)))
+                                "1'b0",
+                                _ensure_bit(base, _slice_bit(hi, lo, k)),
+                                edge=driver_edge)
                 continue
 
             # --- RHS 切片: bus = S[hi:lo] ---
@@ -486,7 +504,8 @@ class GraphBuilder:
                 limit = min(width, dst_w) if dst_w is not None else width
                 for k in range(limit):
                     _add_driver(_ensure_bit(sbase, _slice_bit(shi, slo, k)),
-                                _ensure_bit(dst, _bus_bit(dst_node, k)))
+                                _ensure_bit(dst, _bus_bit(dst_node, k)),
+                                edge=driver_edge)
 
         logger.debug("_expand_slice_bit_nodes: 新增 %d 个位节点", new_nodes)
 

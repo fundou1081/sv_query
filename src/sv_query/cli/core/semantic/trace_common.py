@@ -300,7 +300,8 @@ def query_precision(signal: str, items: list[dict], graph=None) -> tuple[str, bo
 def resolve_node_id(graph, signal_id: str) -> str | None:
     """[iter_307 / PLAN P13.6] 驱动统计用节点 id。
 
-    位查询优先用**父总线**统计（多驱动冲突是总线级事实；位节点可能只建了一部分边）；
+    位查询默认用**位节点**统计；仅当父总线还有 whole-bus DRIVER 时回到父总线
+    统计（否则会漏掉 whole-bus 冲突边）。
     unpacked array 元素节点例外（它本身是完整元素）。
     """
     if graph is None:
@@ -319,8 +320,14 @@ def resolve_node_id(graph, signal_id: str) -> str | None:
                 except (TypeError, ValueError):
                     width = 0
             if width == 1:
-                # Bit queries report the bit node's own drivers; the parent bus
-                # is coarser and can hide overlapping slice drivers (P200-A10).
+                # If a whole-bus driver exists, conflict detection must include
+                # it; otherwise the bit node's slice drivers are authoritative.
+                parent_has_bus_driver = any(
+                    dst == parent and getattr(e.kind, "name", "") == "DRIVER"
+                    for src, dst in graph.edges()
+                    for e in graph.get_edges(src, dst))
+                if parent_has_bus_driver:
+                    return parent
                 return signal_id
         if not (node.extra or {}).get("array_element") and "[" in signal_id:
             base = signal_id.rsplit("[", 1)[0]

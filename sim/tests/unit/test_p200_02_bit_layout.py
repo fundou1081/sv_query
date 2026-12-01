@@ -34,7 +34,7 @@ def _drivers(sv: Path, signal: str) -> dict:
     return data["result"]["signals"][0]
 
 
-def test_a07_constant_part_select_bits(tmp_path):
+def test_a07_const_part_select(tmp_path):
     sv = _fixture(tmp_path, "const.sv", """module top(input logic [7:0] d,
   output logic [7:0] v);
   assign v[7:4] = 4'b1010;
@@ -97,3 +97,76 @@ endmodule
     assert row["driver_count"] == 2
     assert row["multi_driver"] is True
     assert row["precision"] == "bit"
+
+
+def _claim(sv: Path, **claim) -> dict:
+    proc = subprocess.run(
+        [sys.executable, "run_cli.py", "verify", "claim", "--file", str(sv),
+         "--claim", json.dumps(claim), "--json"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert proc.returncode == 0, proc.stderr[-400:]
+    return json.loads(proc.stdout)["result"]
+
+
+def test_a08_signed_constant_not_zero_extended_false_verified(tmp_path):
+    sv = _fixture(tmp_path, "sd.sv", """module top(output logic [9:0] v);
+  assign v[9:4] = 4'sb1010;
+endmodule
+""")
+    assert _claim(sv, type="driver", signal="top.v[8]",
+                  driver="1'b0")["status"] != "verified"
+
+
+def test_a08_unary_literal_placeholder_not_fabricated(tmp_path):
+    sv = _fixture(tmp_path, "neg.sv", """module top(output logic [9:0] v);
+  assign v[9:4] = -1;
+endmodule
+""")
+    assert _claim(sv, type="driver", signal="top.v[5]",
+                  driver="1'b0")["status"] != "verified"
+
+
+def test_a08_arbitrary_unary_expression_not_bit_copy(tmp_path):
+    sv = _fixture(tmp_path, "reduce.sv", """module top(input logic [2:0] d,
+  output logic [15:0] q);
+  always_comb q[15:13] = ~(d == 3'b101);
+endmodule
+""")
+    assert _claim(sv, type="driver", signal="top.q[15]",
+                  driver="top.d[2]")["status"] != "verified"
+
+
+def test_a10_conditional_slice_keeps_conditions(tmp_path):
+    sv = _fixture(tmp_path, "cond.sv", """module top(input logic sel,
+  input logic [3:0] a, b, output logic [3:0] q);
+  always_comb if (sel) q[3:0] = a[3:0]; else q[3:0] = b[3:0];
+endmodule
+""")
+    row = _drivers(sv, "top.q[2]")
+    assert row["driver_count"] == 2
+    assert row["multi_driver"] is False
+    assert row["conditional_drivers"] is True
+    assert all(d.get("condition") for d in row["drivers"])
+
+
+def test_a10_mixed_bus_and_slice_drivers_keep_conflict(tmp_path):
+    sv = _fixture(tmp_path, "mixed.sv", """module top(input logic [7:0] a, b,
+  input logic [1:0] c, output logic [7:0] y);
+  assign y = a;
+  assign y = b;
+  assign y[5:4] = c[1:0];
+endmodule
+""")
+    row = _drivers(sv, "top.y[4]")
+    assert row["driver_count"] >= 2
+    assert row["multi_driver"] is True
+
+
+def test_a08_ascending_signed_source_no_false_extension(tmp_path):
+    sv = _fixture(tmp_path, "asc.sv", """module top(input logic signed [0:1] a,
+  output logic [7:4] y);
+  assign y = a;
+endmodule
+""")
+    assert _claim(sv, type="driver", signal="top.y[6]",
+                  driver="top.a[1]")["status"] != "verified"

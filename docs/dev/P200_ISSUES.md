@@ -16,7 +16,7 @@ work can be reviewed as vertical slices.
 | P200-A07 | P1 | constant part-select bits are wrong (double offset) | P200.2 | `test_p200_02_bit_layout.py::test_a07_const_part_select` |
 | P200-A08 | P1 | narrow RHS slice misses zero-extension bits | P200.2 | `...::test_a08_narrow_rhs_zero_extension` |
 | P200-A09 | P1 | overlapping part-select fanin drops a driver | P200.2 | `...::test_a09_overlapping_part_select_drivers` |
-| P200-A10 | P1 | bit `driver_count`/`multi_driver` uses parent bus | P200.2 | `...::test_a10_bit_driver_count` |
+| P200-A10 | P1 | bit `driver_count`/`multi_driver` uses parent bus | P200.2 | `...::test_a10_bit_driver_count_and_multi_driver` |
 | P200-A11 | P1 | controlflow reports CLOCK/RESET as conditional driver | P200.11 | `test_p200_11_control_dataflow.py::test_a11_control_edges_not_drivers` |
 | P200-A12 | P1 | dataflow REG-source latency is off by one | P200.11 | `...::test_a12_register_boundary_latency` |
 | P200-A13 | P1 | dataflow timeout bypassed by bit-hint searches | P200.11 | `...::test_a13_timeout_budget_covers_bit_hints` |
