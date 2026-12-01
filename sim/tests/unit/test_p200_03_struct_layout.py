@@ -213,3 +213,24 @@ endmodule
     rc, data = _run("drivers", "top.p.b", "--file", str(sv))
     assert rc == 0, data
     assert data["result"]["signals"][0]["drivers"] == []
+
+
+def test_a03_whole_struct_concat_source_not_member_expanded(tmp_path):
+    sv = tmp_path / "concat.sv"
+    sv.write_text("""typedef struct packed { logic [7:0] a; logic [7:0] b; } t_t;
+module top(input logic [7:0] x, output logic [15:0] z);
+  t_t p;
+  assign p = {x, 8'h00};
+  assign z = p;
+endmodule
+""")
+    rc, data = _run("drivers", "top.p.b", "--file", str(sv))
+    assert rc == 0, data
+    assert data["result"]["signals"][0]["drivers"] == []
+    proc = subprocess.run(
+        [sys.executable, "run_cli.py", "verify", "claim", "--file", str(sv),
+         "--claim", '{"type":"driver","signal":"top.p.b","driver":"top.x",'
+                    '"transitive":true}', "--json"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert proc.returncode == 0, proc.stderr[-400:]
+    assert json.loads(proc.stdout)["result"]["status"] != "verified"

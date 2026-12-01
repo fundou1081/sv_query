@@ -1834,7 +1834,7 @@ class GraphBuilder:
                     processed.add(key)
                     if orig.kind not in (EdgeKind.DRIVER, EdgeKind.CONNECTION):
                         continue
-                    if src_id not in self._struct_layouts and dst_id not in self._struct_layouts:
+                    if not _layout(src_id) or not _layout(dst_id):
                         continue
                     active_structs.update((src_id, dst_id))
                     if _expand_pair(src_id, dst_id, orig):
