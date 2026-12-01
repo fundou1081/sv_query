@@ -216,6 +216,9 @@ def claim_cmd(
     except Exception as e:
         data = {"ok": False, "command": "verify_claim", "error": str(e),
                 "errors": [str(e)]}
+        if "claim" in str(e).lower():
+            from sv_query.cli.errors import ErrorCode
+            data["error_code"] = ErrorCode.E_INVALID_REQUEST.value
         _emit(data, json_output, pretty)
         raise typer.Exit(code=1) from None
 

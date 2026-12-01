@@ -22,6 +22,12 @@ class SignalNotFoundError(ValueError):
     error_code = _errors.E_SIGNAL_NOT_FOUND
 
 
+class InvalidClaimError(ValueError):
+    """Claim-shape error, as a structured request failure."""
+
+    error_code = _errors.E_INVALID_REQUEST
+
+
 class GraphSession:
     """One built graph, reusable graph queries, optional snapshot hydration."""
 
@@ -193,10 +199,15 @@ class GraphSession:
             rows.append({"src": e_src, "dst": e_dst, "kind": edge_kind})
         return {"edges": rows, "total": len(rows)}
 
+    @staticmethod
+    def _query_path(path: object) -> str:
+        return session_ops.normalize_query_path(path)
+
     def drivers(self, signal: str, *, depth: int | None = None,
                 module: str | None = None) -> dict:
         self._ensure_open()
         self._require_mig()
+        signal = self._query_path(signal)
         rows = self.tracer.trace_fanin_detailed(signal, module=module, depth=depth)
         return {
             "signal": signal,
@@ -216,6 +227,7 @@ class GraphSession:
               module: str | None = None) -> dict:
         self._ensure_open()
         self._require_mig()
+        signal = self._query_path(signal)
         rows = self.tracer.trace_fanout(signal, module=module, depth=depth)
         return {
             "signal": signal,
@@ -230,6 +242,7 @@ class GraphSession:
     def paths(self, src: str, dst: str, *, directed: bool = False) -> dict:
         self._ensure_open()
         self._require_mig()
+        src, dst = self._query_path(src), self._query_path(dst)
         graph = self.tracer.get_graph()
         unknown = [x for x in (src, dst) if x not in graph.nodes()]
         if unknown:
@@ -248,6 +261,7 @@ class GraphSession:
     def dataflow(self, src: str, dst: str, *, max_paths: int = 100) -> dict:
         self._ensure_open()
         self._require_mig()
+        src, dst = self._query_path(src), self._query_path(dst)
         graph = self.graph
         if src not in graph.nodes() or dst not in graph.nodes():
             raise ValueError("signal id not found in graph")
@@ -278,7 +292,10 @@ class GraphSession:
     def verify_claim(self, claim: object) -> dict:
         self._ensure_open()
         self._require_mig()
-        return session_ops.verify_claim(self.tracer, claim)
+        try:
+            return session_ops.verify_claim(self.tracer, claim)
+        except ValueError as exc:
+            raise InvalidClaimError(str(exc)) from None
 
     def verify_consistency(self, *, checks=("connection",), signal=None,
                            max_nodes: int = 200, full: bool = False) -> dict:

@@ -6,13 +6,45 @@ Verification is intentionally conservative: unsupported checks are reported as
 """
 from __future__ import annotations
 
+from .... import errors as _errors
 from ..graph.models import NodeKind
 from . import verification as shared_verify
 from .consistency import _check_bit_mapping, _check_reciprocity
 
 
+class SessionQueryError(ValueError):
+    """A malformed/unresolvable request, not a handler failure."""
+
+    error_code = _errors.E_INVALID_REQUEST
+
+
+def normalize_query_path(path: object) -> str:
+    """Strip ``$root.`` / whitespace; ``$root`` itself means the top scope."""
+    text = str(path).strip()
+    if text.startswith("$root."):
+        return text[len("$root."):]
+    return text
+
+
+def normalize_scope_path(tracer, path: object) -> str:
+    raw = str(path).strip()
+    if raw in ("$root", "$root."):
+        instances = tracer.get_instances()
+        roots = [i.full_path for i in instances if not getattr(i, "parent", None)]
+        if not roots:
+            try:
+                adapter = tracer._get_adapter()
+                roots = [str(getattr(t, "hierarchicalPath", ""))
+                         for t in getattr(adapter._root, "topInstances", [])]
+            except Exception:
+                roots = []
+        return next((r for r in roots if r), raw)
+    return normalize_query_path(raw)
+
+
 def _resolve(graph, signal: str) -> tuple[str, str | None]:
     """Resolve exact id, unique dotted suffix, then an explicit bit-base fallback."""
+    signal = normalize_query_path(signal)
     if signal in graph:
         return signal, "exact"
     suffix = "." + signal
@@ -142,6 +174,10 @@ def _instance_detail(tracer, rows: list[dict], path: str) -> dict:
 
 
 def instances(tracer, path=None, module=None, depth=None) -> dict:
+    if path:
+        path = normalize_scope_path(tracer, path)
+    if module:
+        module = normalize_scope_path(tracer, module)
     rows = _instance_rows(tracer)
     if path:
         return _instance_detail(tracer, rows, path)
@@ -172,20 +208,137 @@ def _signals_under(graph, path: str) -> list[dict]:
     return sorted(out, key=lambda x: x["name"])
 
 
+def _scope_signals(tracer, path: str) -> list[dict]:
+    graph = tracer.get_graph()
+    prefix = path + "."
+    out = []
+    for nid in graph.nodes():
+        if not nid.startswith(prefix):
+            continue
+        rest = nid[len(prefix):]
+        if not rest or "." in rest:
+            continue
+        node = graph.get_node(nid)
+        if node is None:
+            continue
+        kind = getattr(getattr(node, "kind", None), "name", "")
+        if kind in ("INSTANTIATED_MODULE", "GENERATE_BLOCK"):
+            continue
+        direction = {"PORT_IN": "input", "PORT_OUT": "output",
+                     "PORT_INOUT": "inout"}.get(kind, "")
+        out.append({"name": rest, "canonical_id": nid, "kind": kind,
+                    "width": list(node.width) if node.width else None,
+                    "is_port": bool(getattr(node, "is_port", False))
+                    or kind.startswith("PORT_"),
+                    "direction": direction})
+    return sorted(out, key=lambda x: x["name"])
+
+
+def _scope_parameters(tracer, path: str) -> list[dict]:
+    try:
+        adapter = tracer._get_adapter()
+        for wrapper in adapter.get_module_instances():
+            sym = getattr(wrapper, "_symbol", None)
+            if getattr(sym, "hierarchicalPath", None) != path:
+                continue
+            body = getattr(sym, "body", None)
+            rows = []
+            for p in getattr(body, "parameters", []) or []:
+                val = getattr(p, "value", None)
+                try:
+                    text = val.toString() if hasattr(val, "toString") else str(val)
+                except Exception:
+                    text = None
+                rows.append({"name": str(getattr(p, "name", "")),
+                             "value": text,
+                             "is_overridden": bool(getattr(p, "isOverridden", False)),
+                             "is_local_param": bool(getattr(p, "isLocalParam", False))})
+            return rows
+    except Exception:
+        return []
+    return []
+
+
+def _scope_ports(tracer, path: str, inst) -> list[dict]:
+    if inst is not None:
+        return [{"name": name, "direction": port.direction,
+                 "width": list(port.width) if port.width else None,
+                 "canonical_id": f"{path}.{name}",
+                 "internal_signal": port.internal_signal}
+                for name, port in sorted(inst.ports.items())]
+    adapter = tracer._get_adapter()
+    top = next((t for t in getattr(adapter._root, "topInstances", [])
+                if getattr(t, "hierarchicalPath", None) == path), None)
+    if top is None:
+        return []
+    rows = []
+    for pd in adapter.get_port_declarations(top):
+        name = adapter.get_port_name(pd)
+        direction = adapter.get_port_name_and_direction(pd)[1]
+        bw = getattr(getattr(pd, "type", None), "bitWidth", None)
+        rows.append({"name": name, "direction": direction,
+                     "width": [int(bw) - 1, 0] if bw else None,
+                     "canonical_id": f"{path}.{name}",
+                     "internal_signal": f"{path}.{name}"})
+    return sorted(rows, key=lambda x: x["name"])
+
+
+def _scope_fallback(tracer, path: str) -> dict | None:
+    graph = tracer.get_graph()
+    under = any(n.startswith(path + ".") for n in graph.nodes())
+    is_class = path in set(tracer.list_classes())
+    if not under and not is_class:
+        return None
+    if is_class:
+        return {"ok": True, "scope": path, "canonical_id": path,
+                "kind": "class", "module_type": path, "parent": None,
+                "children": [], "ports": [], "parameters": [],
+                "signals": [],
+                "members": session_ops_node_dicts(tracer.trace_class_members(path)),
+                "instances": session_ops_node_dicts(tracer.trace_class_instances(path))}
+    return {"ok": True, "scope": path, "canonical_id": path,
+            "kind": "generate", "module_type": "generate",
+            "parent": path.rsplit(".", 1)[0] if "." in path else None,
+            "children": [], "ports": [], "parameters": [],
+            "signals": _scope_signals(tracer, path),
+            "members": [], "instances": []}
+
+
 def scope(tracer, path: str) -> dict:
+    path = normalize_scope_path(tracer, path)
     mig = tracer.get_module_graph()
     inst = mig.get_instance(path) if mig is not None else None
+    top = None
     if inst is None:
-        raise ValueError(f"scope not found: {path}")
+        adapter = tracer._get_adapter()
+        top = next((t for t in getattr(adapter._root, "topInstances", [])
+                    if getattr(t, "hierarchicalPath", None) == path), None)
+    if inst is None and top is None:
+        fallback = _scope_fallback(tracer, path)
+        if fallback is None:
+            raise SessionQueryError(f"scope not found: {path}")
+        return fallback
     children = [{"full_path": i.full_path, "name": i.name,
-                 "module_type": i.module_type}
+                 "module_type": i.module_type, "canonical_id": i.full_path}
                 for i in tracer.get_instances() if i.parent == path]
-    ports = [{"name": name, "direction": p.direction,
-              "width": list(p.width) if p.width else None,
-              "canonical_id": f"{path}.{name}",
-              "internal_signal": p.internal_signal}
-             for name, p in sorted(inst.ports.items())]
+    module_type = (inst.module_type if inst is not None
+                   else getattr(top, "name", path))
     return {"ok": True, "scope": path, "canonical_id": path,
-            "kind": "instance", "module_type": inst.module_type,
-            "parent": inst.parent, "children": children, "ports": ports,
-            "parameters": [], "signals": _signals_under(tracer.get_graph(), path)}
+            "kind": "instance", "module_type": module_type,
+            "parent": inst.parent if inst is not None else None,
+            "children": children, "ports": _scope_ports(tracer, path, inst),
+            "parameters": _scope_parameters(tracer, path),
+            "signals": _scope_signals(tracer, path),
+            "members": [], "instances": []}
+
+
+def session_ops_node_dicts(nodes) -> list[dict]:
+    rows = []
+    for node in nodes:
+        rows.append({
+            "id": getattr(node, "id", None),
+            "name": getattr(node, "name", None),
+            "kind": getattr(getattr(node, "kind", None), "name",
+                            str(getattr(node, "kind", ""))),
+        })
+    return rows

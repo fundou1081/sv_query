@@ -249,7 +249,7 @@ def test_instances_contract():
     assert set(data) == set(c["instances_result"])
     assert set(data["instances"][0]) == set(c["instance_item"])
     err = json.loads(_run(["instances", "top", "-f", STRUCT, "--json"]).stdout)
-    assert set(err) <= set(c["direct_error"])
+    assert set(err) <= set(c["direct_error"]) | {"error_code"}
 
 
 def test_hierarchy_contract():

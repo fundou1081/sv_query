@@ -115,6 +115,11 @@ def instances_cmd(
         handle_compilation_error(e)
         return
     _require_snapshot_mig(tracer, from_snapshot, "instances", json_output, pretty)
+    from sv_query.trace.core.query.session_ops import normalize_scope_path
+    if path is not None:
+        path = normalize_scope_path(tracer, path)
+    if module:
+        module = normalize_scope_path(tracer, module)
     all_inst = _instances(tracer)
     if path is not None:
         _emit_instance_detail(tracer, all_inst, path, json_output, pretty)
@@ -135,7 +140,8 @@ def _emit_instance_detail(tracer, all_inst: list[dict], path: str,
     """输出单个实例的详情 (类型/父/子/端口); 找不到 → 结构化失败 rc=1。"""
     me = next((i for i in all_inst if i["full_path"] == path), None)
     if me is None:
-        typer.echo(json.dumps({"ok": False, "error": "instance not found", "path": path,
+        typer.echo(json.dumps({"ok": False, "error": "instance not found",
+                               "error_code": "E_INVALID_REQUEST", "path": path,
                                "hint": "用 `sv_query instances --json` 看可用实例"},
                               indent=2 if pretty else None, ensure_ascii=False))
         raise typer.Exit(code=1)

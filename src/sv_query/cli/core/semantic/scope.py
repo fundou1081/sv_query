@@ -87,6 +87,8 @@ def scope_cmd(
     try:
         tracer = _build_tracer(file=file, filelist=filelist, log_level=log_level)
         tracer.build_graph()
+        from sv_query.trace.core.query.session_ops import normalize_scope_path
+        path = normalize_scope_path(tracer, path)
         mig = tracer.get_module_graph()
         node = mig.get_instance(path) if mig is not None else None
         top_sym = None
@@ -107,7 +109,9 @@ def scope_cmd(
                 data = {"ok": False, "command": "scope",
                         "params": {"path": path, "file": str(file) if file else None,
                                    "filelist": filelist},
-                        "error": "scope not found", "result": None,
+                        "error": "scope not found",
+                        "error_code": "E_INVALID_REQUEST",
+                        "result": None,
                         "errors": [{"error": "scope not found", "path": path,
                                     "hint": ("RTL scope 只支持 module/instance；"
                                              "class instance (如 top.e) 请用 `sv_query class <type>` "
