@@ -87,16 +87,6 @@ def _cli_resolve(graph, signal: str):
     return resolved, (result.get("status") if result else "unknown")
 
 
-def _claim_result(claim: dict, status: str, *, reason="", evidence=None,
-                  counterevidence=None, unknown_kind="") -> dict:
-    return shared_verify.claim_result(
-        claim, status, reason=reason, evidence=evidence,
-        counterevidence=counterevidence, unknown_kind=unknown_kind)
-
-
-# ----------------------------------------------------------------------------
-# verify consistency
-# ----------------------------------------------------------------------------
 def _check_connections(tracer, graph) -> dict:
     return shared_verify.connection_check(tracer, graph)
 
@@ -188,22 +178,6 @@ def consistency_cmd(
 # ----------------------------------------------------------------------------
 # verify claim
 # ----------------------------------------------------------------------------
-def _verify_driver(tracer, graph, claim: dict) -> dict:
-    return shared_verify.verify_driver(tracer, graph, claim, _cli_resolve)
-
-
-def _verify_path(tracer, graph, claim: dict) -> dict:
-    return shared_verify.verify_path(tracer, graph, claim, _cli_resolve)
-
-
-def _verify_connection(tracer, graph, claim: dict) -> dict:
-    return shared_verify.verify_connection(tracer, graph, claim, _cli_resolve)
-
-
-def _verify_bit(tracer, graph, claim: dict) -> dict:
-    return shared_verify.verify_bit(tracer, graph, claim, _cli_resolve)
-
-
 def claim_cmd(
     claim: str = typer.Option(None, "--claim", help="JSON claim string"),
     claim_file: Path = typer.Option(None, "--claim-file", help="JSON claim file"),
@@ -223,6 +197,7 @@ def claim_cmd(
         obj = json.loads(raw)
         if not isinstance(obj, dict):
             raise ValueError("claim must be a JSON object")
+        shared_verify.validate_claim(obj)
         tracer = _build(file, filelist, log_level, from_snapshot=from_snapshot)
         result = shared_verify.verify_claim(tracer, obj, _cli_resolve)
         data = {"ok": True, "command": "verify_claim",

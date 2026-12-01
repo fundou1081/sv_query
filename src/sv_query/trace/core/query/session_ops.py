@@ -20,7 +20,7 @@ def _resolve(graph, signal: str) -> tuple[str, str | None]:
     if len(hits) == 1:
         return hits[0], "relative"
     if "[" in signal:
-        base = signal.split("[", 1)[0]
+        base = signal.rsplit("[", 1)[0]
         base_hits = [nid for nid in graph.nodes()
                      if nid == base or nid.endswith("." + base)]
         if len(base_hits) == 1:
@@ -31,13 +31,6 @@ def _resolve(graph, signal: str) -> tuple[str, str | None]:
 def _session_resolve(graph, signal: str):
     rid, status = _resolve(graph, signal)
     return rid, status
-
-
-def _claim_result(claim: dict, status: str, *, reason="", evidence=None,
-                  counterevidence=None, unknown_kind="") -> dict:
-    return shared_verify.claim_result(
-        claim, status, reason=reason, evidence=evidence,
-        counterevidence=counterevidence, unknown_kind=unknown_kind)
 
 
 def verify_claim(tracer, claim: object) -> dict:
@@ -76,6 +69,20 @@ def _consistency_summary(results):
             "checks": results}
 
 
+def _resolve_error_results(tracer, graph, wanted, signals, max_nodes, full,
+                           error):
+    results = []
+    for name in wanted:
+        if name == "connection":
+            results.append(_consistency_check(
+                tracer, graph, name, signals, max_nodes, full))
+        else:
+            results.append({
+                "check": _check_name(name), "status": "unknown", "checked": 0,
+                "skipped": 0, "violations": [], "error": error})
+    return results
+
+
 def verify_consistency(tracer, checks=("connection",), signal=None,
                        max_nodes=200, full=False) -> dict:
     """Consistency checks shared with CLI: reciprocity/bit/connection."""
@@ -88,16 +95,17 @@ def verify_consistency(tracer, checks=("connection",), signal=None,
     wanted = ([c for c in canonical if c in wanted]
               + [c for c in wanted if c not in canonical])
     signals = None
-    unresolved = False
+    resolve_error = ""
     if signal:
-        resolved, _ = _resolve(graph, str(signal))
+        resolved, status = _resolve(graph, str(signal))
         signals = [resolved] if resolved else [str(signal)]
-        unresolved = not resolved
-    if unresolved:
-        results = [{"check": _check_name(name), "status": "unknown", "checked": 0,
-                    "skipped": 0, "violations": [],
-                    "error": f"signal not resolved: {signal}"}
-                   for name in wanted]
+        if not resolved:
+            resolve_error = f"signal not resolved: {signal}"
+        elif status == "bit_base_fallback":
+            resolve_error = "bit node missing; only parent bus exists"
+    if resolve_error:
+        results = _resolve_error_results(
+            tracer, graph, wanted, signals, max_nodes, full, resolve_error)
     else:
         results = [_consistency_check(tracer, graph, name, signals, max_nodes, full)
                    for name in wanted]
