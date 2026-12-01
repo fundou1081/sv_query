@@ -117,3 +117,54 @@ endmodule
     rc, data = _run("drivers", "top.b.data", "--file", str(sv))
     assert rc == 0, data
     assert "top.din" in {d["id"] for d in data["result"]["signals"][0]["drivers"]}
+
+
+def test_a03_unequal_partitions_do_not_parent_lift(tmp_path):
+    sv = tmp_path / "regran.sv"
+    sv.write_text("""typedef struct packed { logic [7:0] lo; logic [7:0] hi; } src_t;
+typedef struct packed { logic [3:0] a; logic [3:0] b; logic [7:0] hi; } dst_t;
+module top(input logic [7:0] din, output logic [7:0] dout);
+  src_t s; dst_t d;
+  assign s.hi = din; assign s.lo = 8'hAA;
+  assign d = s; assign dout = d.a;
+endmodule
+""")
+    rc, data = _run("drivers", "top.d.a", "--file", str(sv))
+    assert rc == 0, data
+    assert data["result"]["signals"][0]["drivers"] == []
+    assert _claim(sv, type="driver", signal="top.d.a",
+                  driver="top.din", transitive=True)["status"] != "verified"
+
+
+def test_a03_widening_high_member_not_parent_lifted(tmp_path):
+    sv = tmp_path / "widen.sv"
+    sv.write_text("""typedef struct packed { logic [7:0] data; } small_t;
+typedef struct packed { logic [7:0] data; logic [7:0] other; } big_t;
+module top(input logic [7:0] din, output logic [7:0] dout);
+  small_t s; big_t b;
+  assign s.data = din; assign b = s; assign dout = b.data;
+endmodule
+""")
+    rc, data = _run("drivers", "top.b.data", "--file", str(sv))
+    assert rc == 0, data
+    assert data["result"]["signals"][0]["drivers"] == []
+    assert _claim(sv, type="driver", signal="top.b.data",
+                  driver="top.din", transitive=True)["status"] != "verified"
+
+
+def test_a03_named_block_struct(tmp_path):
+    sv = tmp_path / "namedblock.sv"
+    sv.write_text("""typedef struct packed { logic [7:0] data; logic [7:0] other; } t_t;
+module top(input logic [7:0] din, output logic [7:0] dout);
+  always_comb begin: blk
+    t_t a,b;
+    a.data=din; a.other=8'hAA;
+    b=a;
+    dout=b.data;
+  end
+endmodule
+""")
+    rc, data = _run("drivers", "top.b.data", "--file", str(sv))
+    assert rc == 0, data
+    ids = {d["id"] for d in data["result"]["signals"][0]["drivers"]}
+    assert "top.din" in ids

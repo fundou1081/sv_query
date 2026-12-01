@@ -1730,8 +1730,21 @@ class GraphBuilder:
                     node.extra["packed_member"] = True
                 walk(item.get("children") or [], node_id, node)
 
-        for parent_path in set(parent_members) | set(symbols):
-            sym = symbols.get(parent_path)
+        def _resolve_struct_target(path: str) -> str:
+            if path in self.graph.nodes():
+                return path
+            leaf = path.rsplit(".", 1)[-1]
+            hits = [nid for nid in self.graph.nodes()
+                    if nid.rsplit(".", 1)[-1] == leaf]
+            return hits[0] if len(hits) == 1 else ""
+
+        targets: dict[str, object] = {}
+        for path, sym in symbols.items():
+            target = _resolve_struct_target(path)
+            if target:
+                targets[target] = sym
+        for parent_path in set(parent_members) | set(targets):
+            sym = targets.get(parent_path)
             if sym is None or parent_path not in self.graph.nodes():
                 continue
             tree = self.adapter.get_packed_member_tree(sym)
@@ -1789,6 +1802,7 @@ class GraphBuilder:
                     edges_to_expand.append((src_id, dst_id, edge))
                     break
 
+        blocked_members: dict[str, set[str]] = {}
         for src_struct, dst_struct, orig in edges_to_expand:
             src_layout = _layout(src_struct)
             dst_layout = _layout(dst_struct)
@@ -1802,6 +1816,7 @@ class GraphBuilder:
                     if soff <= doff and doff + dwidth <= soff + sw
                 ]
                 if not candidates:
+                    blocked_members.setdefault(dst_struct, set()).add(member)
                     continue
                 exact = [c for c in candidates if c[1] == doff and c[2] == dwidth]
                 if exact:
@@ -1811,11 +1826,13 @@ class GraphBuilder:
                 else:
                     # Partial/multi-source overlap is not representable as one
                     # member edge; leave it coarse rather than fabricate.
+                    blocked_members.setdefault(dst_struct, set()).add(member)
                     continue
                 src_member_id = f"{src_struct}.{chosen[0]}"
                 dst_member_id = f"{dst_struct}.{member}"
                 if src_member_id not in self.graph.nodes() or \
                         dst_member_id not in self.graph.nodes():
+                    blocked_members.setdefault(dst_struct, set()).add(member)
                     continue
                 self.graph.add_trace_edge(TraceEdge(
                     src=src_member_id, dst=dst_member_id,
@@ -1834,6 +1851,8 @@ class GraphBuilder:
                 continue
 
             for member in members:
+                if member in blocked_members.get(struct_id, set()):
+                    continue
                 member_id = f"{struct_id}.{member}"
                 if member_id in self.graph.nodes():
                     # 检查 MEMBER_SELECT 边是否已存在
