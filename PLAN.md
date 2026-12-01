@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P200.3 struct assignment (PackedLayout): packed member offset layout, not member-name mapping (issue P200-A03; test test_p200_03_struct_layout.py) <待做>
+current item : P200.7 filelist semantics (CompilationPlan): +define+ applied to RTL preprocessing incl ifdef; preprocess parity; comma incdir; missing entry structured (issues P200-A15/A16/A17/A18; test test_p200_07_filelist_plan.py) <进行中>
 
 ## 计划树
 
@@ -1049,14 +1049,14 @@ P56 generate if/case 嵌套 generate-for <已完成>
 -- P5.6 F5 load 方向位精度（fanout 按位；表达式驱动需逐位边） <已完成>
 -- P5.5 F4 bus↔无位节点侧合成位桥（one 默认 / full 可选；iter_293） <已完成>
 
-P200 0.3.11 audit fixes from 2026-12-01 worker review <待做>
+P200 0.3.11 audit fixes from 2026-12-01 worker review <进行中>
 -- P200.1 verification authority (ClaimEvaluator): bit claim data edges only but bus->bit allowed; driver bit_base_fallback => unknown; strict boolean claim fields; CLI/session verdict parity (issues P200-A01/A02; test test_p200_01_claim_authority.py) <已完成>
 -- P200.2 bit mapping (BitProjection): constant part-select offset; narrow RHS zero-extension; overlapping part-select fanin; bit driver_count/multi_driver (issues P200-A07/A08/A09/A10; test test_p200_02_bit_layout.py) <已完成>
--- P200.3 struct assignment (PackedLayout): packed member offset layout, not member-name mapping (issue P200-A03; test test_p200_03_struct_layout.py) <待做>
+-- P200.3 struct assignment (PackedLayout): packed member offset layout, not member-name mapping (issue P200-A03; test test_p200_03_struct_layout.py) <已完成>
 -- P200.4 evidence provenance: resolve assignment in correct module; evidence --chain only data edges, no CLOCK/RESET (issues P200-A04/A05; test test_p200_04_evidence.py) <已完成>
--- P200.5 clock/reset event order: derive from guard/edge semantics, not first event (issue P200-A06; test test_p200_05_event_role.py) <待做>
--- P200.6 syntax diagnostics: malformed RTL => E_ELABORATION_FAILED, never ok:true partial graph (issue P200-A14; test test_p200_06_syntax.py) <待做>
--- P200.7 filelist semantics (CompilationPlan): +define+ applied to RTL preprocessing incl ifdef; preprocess parity; comma incdir; missing entry structured (issues P200-A15/A16/A17/A18; test test_p200_07_filelist_plan.py) <待做>
+-- P200.5 clock/reset event order: derive from guard/edge semantics, not first event (issue P200-A06; test test_p200_05_event_role.py) <已完成>
+-- P200.6 syntax diagnostics: malformed RTL => E_ELABORATION_FAILED, never ok:true partial graph (issue P200-A14; test test_p200_06_syntax.py) <已完成>
+-- P200.7 filelist semantics (CompilationPlan): +define+ applied to RTL preprocessing incl ifdef; preprocess parity; comma incdir; missing entry structured (issues P200-A15/A16/A17/A18; test test_p200_07_filelist_plan.py) <进行中>
 -- P200.8 session contract (QueryService): scope parameters, $root, invalid claim type, error envelopes match CLI (issue P200-A19; test test_p200_08_query_service.py) <待做>
 -- P200.9 snapshot/JSON safety: no prompt in JSON; structured missing errors; skipped files visible; snapshot version validated (issues P200-A20/A21; test test_p200_09_snapshot_json.py) <待做>
 -- P200.10 deterministic graph/cache: order/hit-independent fanin; UVM include dirs in key; eviction only own files (issue P200-A22; test test_p200_10_determinism_cache.py) <待做>
