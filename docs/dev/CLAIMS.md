@@ -133,6 +133,7 @@
 | C-114 | bit layout: unsigned constant slices and narrow zero-extension are bit-precise; overlapping slices expose both drivers; bit stats merge whole-bus conflicts; signed/unknown cases stay unknown (P200.2) | code/test | `test_p200_02_bit_layout.py`; gate green; graph semantics 6 | `scoped` |
 | C-115 | packed struct whole assignments expand by semantic member offsets (not names); unknown destination members are not parent-lifted; chains/nets/ports/block locals covered (P200.3) | code/test | `test_p200_03_struct_layout.py`; gate 3516; graph semantics 10 | `scoped` |
 | C-116 | evidence resolves continuous/procedural syntax in the signal module and `--chain` follows data edges only, not CLOCK/RESET/control (P200.4) | code/test | `test_p200_04_evidence.py`; gate 3518 | `scoped` |
+| C-117 | async clock/reset roles come from guard/edge semantics, not event-list position; reversed event lists keep CLOCK/RESET distinct (P200.5) | code/test | `test_p200_05_event_role.py`; gate 3521; graph semantics 11 | `scoped` |
 
 ---
 

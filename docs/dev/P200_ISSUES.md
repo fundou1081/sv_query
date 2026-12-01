@@ -56,6 +56,8 @@ work can be reviewed as vertical slices.
 
 - ✅ P200-A01, P200-A02 — P200.1; tests in `sim/tests/unit/test_p200_01_claim_authority.py`
   (12 tests; CLI/session fallback parity, control-edge rejection, strict bool).
+- ✅ P200-A06 — P200.5; tests in `sim/tests/unit/test_p200_05_event_role.py`
+  (3 tests; reversed order, normal, sync reset).
 - ✅ P200-A04, P200-A05 — P200.4; tests in `sim/tests/unit/test_p200_04_evidence.py`
   (2 tests; module-scoped evidence, data-only chain).
 - ✅ P200-A03 — P200.3; tests in `sim/tests/unit/test_p200_03_struct_layout.py`
