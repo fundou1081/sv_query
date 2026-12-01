@@ -54,3 +54,32 @@ def test_a14_valid_syntax_still_ok(tmp_path):
     assert rc == 0
     assert data["ok"] is True
     assert data["result"]["total_nodes"] == 2
+
+
+def test_a14_local_include_is_resolved(tmp_path):
+    (tmp_path / "defs.svh").write_text("`define USE_A\n")
+    sv = tmp_path / "top.sv"
+    sv.write_text("""`include "defs.svh"
+module top(input logic a, b, output logic y);
+  `ifdef USE_A
+  assign y = a;
+  `else
+  assign y = b;
+  `endif
+endmodule
+""")
+    rc, data = _run("graph", "edges", "--file", str(sv))
+    assert rc == 0, data
+    edges = {(e["src"], e["dst"]) for e in data["result"]["edges"]}
+    assert ("top.a", "top.y") in edges
+
+
+def test_a14_missing_include_is_fatal(tmp_path):
+    sv = tmp_path / "top.sv"
+    sv.write_text('`include "no_such_header.svh"\nmodule top; endmodule\n')
+    rc, data = _run("stats", "--file", str(sv))
+    assert rc != 0
+    assert data["ok"] is False
+    assert any("no_such_header" in e["message"]
+               or "CouldNotOpenIncludeFile" in e["code"]
+               for e in data["elaboration_errors"])

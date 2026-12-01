@@ -430,9 +430,17 @@ class SVCompiler:
             self._param_overrides = list(_overrides)
             self._comp.options.paramOverrides = self._comp.options.paramOverrides + _overrides
 
-        # 设置 include 搜索路径
+        # 设置 include 搜索路径。SystemVerilog resolves a quoted include
+        # relative to the including file; add each source's directory.
         sm = None
         include_dirs = list(self._include_dirs)
+        for src_name in self._sources:
+            src_path = Path(src_name)
+            if not src_path.is_file() or "`include" not in self._sources[src_name]:
+                continue
+            parent = str(src_path.resolve().parent)
+            if parent not in include_dirs:
+                include_dirs.append(parent)
 
         # 检测是否需要 UVM (源码中有 uvm_pkg 或 uvm_ 相关引用)
         needs_uvm = False
@@ -633,11 +641,7 @@ class SVCompiler:
         except Exception as exc:
             logger.debug("syntax diagnostics read failed: %s", exc)
             return []
-        errors = [
-            d for d in diagnostics
-            if d.isError()
-            and "CouldNotOpenIncludeFile" not in str(getattr(d, "code", ""))
-        ]
+        errors = [d for d in diagnostics if d.isError()]
         sm = getattr(tree, "sourceManager", None)
         return [self._parse_error_record(d, sm, fname) for d in errors]
 

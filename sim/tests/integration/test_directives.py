@@ -57,13 +57,9 @@ module top(input a, output y);
 endmodule'''
 
         tracer = self._make_tracer(source)
-        result = tracer.trace_signal('y', 'top')
-
-        self.assertEqual(len(result.drivers), 1,
-            "`include 文件不存在时 y = a 应有 1 个驱动源 (a)")
-        self.assertIn('top.a', self._driver_ids(result),
-            "y 的驱动应包含 top.a")
-        self.assertEqual(result.confidence, 'high')
+        from sv_query.trace.core.compiler import CompilationError
+        with self.assertRaises(CompilationError):
+            tracer.trace_signal('y', 'top')
 
     def test_ifdef(self):
         """[Dir] `ifdef 条件编译
