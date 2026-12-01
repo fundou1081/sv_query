@@ -55,7 +55,7 @@ Every entry self-describes:
 ```json
 {
   "capabilities": ["graph", "mig"],
-  "graph_semantics": "30",
+  "graph_semantics": "31",
   "cache_schema": "3.5",
   "build_identity": {...}
 }

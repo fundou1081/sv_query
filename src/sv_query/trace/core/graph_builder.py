@@ -1636,10 +1636,17 @@ class GraphBuilder:
                 sym = getattr(wrapper, "_symbol", None)
                 if sym is not None:
                     instances.append(sym)
-            def _add_symbol(member) -> None:
+            def _add_symbol(member, allow_leaf: bool = False) -> None:
                 hp = str(getattr(member, "hierarchicalPath", "") or "")
-                if hp:
-                    symbols[hp] = member
+                if not hp:
+                    return
+                symbols[hp] = member
+                if allow_leaf and hp not in self.graph.nodes():
+                    leaf = hp.rsplit(".", 1)[-1]
+                    hits = [nid for nid in self.graph.nodes()
+                            if nid.rsplit(".", 1)[-1] == leaf]
+                    if len(hits) == 1:
+                        symbols.setdefault(hits[0], member)
 
             def _collect_generate(sym) -> None:
                 syn = getattr(sym, "syntax", None)
@@ -1689,7 +1696,7 @@ class GraphBuilder:
                         if "Variable" in str(getattr(node, "kind", "")):
                             sym = getattr(node, "symbol", None)
                             if sym is not None:
-                                _add_symbol(sym)
+                                _add_symbol(sym, allow_leaf=True)
                         return True
                     try:
                         inner.visit(visit)
@@ -1762,12 +1769,7 @@ class GraphBuilder:
                 walk(item.get("children") or [], node_id, node)
 
         def _resolve_struct_target(path: str) -> str:
-            if path in self.graph.nodes():
-                return path
-            leaf = path.rsplit(".", 1)[-1]
-            hits = [nid for nid in self.graph.nodes()
-                    if nid.rsplit(".", 1)[-1] == leaf]
-            return hits[0] if len(hits) == 1 else ""
+            return path if path in self.graph.nodes() else ""
 
         targets: dict[str, object] = {}
         for path, sym in symbols.items():
