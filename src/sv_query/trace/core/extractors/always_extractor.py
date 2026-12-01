@@ -73,26 +73,31 @@ _EXCLUDED_SYMBOL_KINDS = {
 }
 
 
-def _extract_clock_from_always(n, *, h: 'AlwaysHelpers') -> str:
-    """从 always_ff @(posedge clk) 提取时钟信号名"""
+def _extract_clock_from_always(n, *, h: 'AlwaysHelpers',
+                               exclude: set[str] | None = None) -> str:
+    """从 always_ff @(posedge clk) 提取时钟信号名。"""
     s = getattr(n, "statement", None) or getattr(n, "body", None)
     if not s:
         return ""
     # [FIX] pyslang TimedStatement uses .timing, not .timingControl
     tc = getattr(s, "timing", None) or getattr(s, "timingControl", None)
     if tc:
-        return _extract_clock_from_event_ctrl(tc, h=h)
+        return _extract_clock_from_event_ctrl(tc, h=h, exclude=exclude)
     return ""
 
 
 
 
-def _extract_clock_from_event_ctrl(n, *, h: 'AlwaysHelpers') -> str:
-    """从 TimingControl 提取时钟,处理 or 连接的多个事件"""
+def _extract_clock_from_event_ctrl(n, *, h: 'AlwaysHelpers',
+                                   exclude: set[str] | None = None) -> str:
+    """从 TimingControl 提取时钟,处理 or 连接的多个事件。"""
     # [FIX] EventList has events, not expr
     if hasattr(n, "events"):
         for evt in n.events:
-            clock = _extract_clock_from_event_ctrl(evt, h=h)
+            leaf, _edge = _event_signal(evt, h)
+            if exclude and leaf in exclude:
+                continue
+            clock = _extract_clock_from_event_ctrl(evt, h=h, exclude=exclude)
             if clock:
                 return clock
         return ""
@@ -790,9 +795,11 @@ def _collect_stmts_with_context(n, ctx=None, *, h: 'AlwaysHelpers', genvar_ctx: 
     if ctx is None:
         ctx = {}
 
-    # 1. 从 syntax 层提取 clock 和 reset 信号
-    clock = _extract_clock_from_always(n, h=h)
+    # 1. 从语义关系提取 reset，再排除 reset 事件后提取 clock；
+    #    event-list 顺序不能决定角色。
     reset = _extract_reset_from_always(n, h=h)
+    clock = _extract_clock_from_always(
+        n, h=h, exclude={reset} if reset else None)
     if clock:
         ctx["clock"] = clock
     if reset:
