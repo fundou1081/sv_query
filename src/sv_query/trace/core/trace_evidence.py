@@ -461,12 +461,13 @@ class TraceEvidenceResolver:
         # same condition text (`cpu_state == cpu_state_trap`) also appears in
         # debug statements and must not become the driver's source location.
         start_syn = None
+        scope = self._module_scope(signal_id)
         if edge.assign_type == "continuous":
-            start_syn = (self._find_continuous_assign_syntax_semantic(signal_id)
-                         or self._find_always_block_syntax_semantic(signal_id))
+            start_syn = (self._find_continuous_assign_syntax_semantic(signal_id, scope)
+                         or self._find_always_block_syntax_semantic(signal_id, scope))
         elif self._is_always_kind(edge.assign_type):
-            start_syn = (self._find_always_block_syntax_semantic(signal_id)
-                         or self._find_continuous_assign_syntax_semantic(signal_id))
+            start_syn = (self._find_always_block_syntax_semantic(signal_id, scope)
+                         or self._find_continuous_assign_syntax_semantic(signal_id, scope))
         if start_syn is None and edge.condition_ast is not None:
             start_syn = getattr(edge.condition_ast, "syntax", None)
 
@@ -511,7 +512,7 @@ class TraceEvidenceResolver:
         # parent chain 找不到。如果 enclosing_if 还没找到，在 always block 内做一次
         # descendant 搜索
         if ev.enclosing_if is None and self._is_always_kind(edge.assign_type):
-            always_syn = self._find_always_block_syntax_semantic(signal_id)
+            always_syn = self._find_always_block_syntax_semantic(signal_id, self._module_scope(signal_id))
             if always_syn is not None:
                 cond_snippet = self._find_conditional_statement_in(always_syn)
                 if cond_snippet is not None:
@@ -520,7 +521,7 @@ class TraceEvidenceResolver:
         # 6c. [iter_327 / PLAN P32] condition_ast 存在时 parent chain 可能不包含
         # always 块；只要 assign_type 是 always 且还没找到 enclosing_always，就补。
         if ev.enclosing_always is None and self._is_always_kind(edge.assign_type):
-            always_syn = self._find_always_block_syntax_semantic(signal_id)
+            always_syn = self._find_always_block_syntax_semantic(signal_id, self._module_scope(signal_id))
             if always_syn is not None:
                 snippet = self._snippet_from_syntax(always_syn)
                 if snippet is not None:
@@ -663,7 +664,8 @@ class TraceEvidenceResolver:
         drivers = []
         for _key, edges in self.graph._edge_data.items():
             for edge in edges:
-                if edge.dst == signal_id and edge.src not in drivers:
+                if (edge.dst == signal_id and is_data_edge(edge)
+                        and edge.src not in drivers):
                     drivers.append(edge.src)
         return drivers
 
@@ -982,7 +984,23 @@ class TraceEvidenceResolver:
     # V4: Continuous Assign — 改用 Semantic API
     # ==================================================================
 
-    def _find_continuous_assign_syntax_semantic(self, signal_id: str):
+    def _module_scope(self, signal_id: str) -> str:
+        node = self.graph.get_node(signal_id) if self.graph is not None else None
+        module = getattr(node, "module", "") if node is not None else ""
+        return str(module).rsplit(".", 1)[-1] if module else ""
+
+    @classmethod
+    def _scoped_modules(cls, modules, scope: str):
+        if not scope:
+            return modules
+        scoped = []
+        for module in modules:
+            name = str(getattr(module, "name", "") or "")
+            if name.rsplit(".", 1)[-1] == scope:
+                scoped.append(module)
+        return scoped or modules
+
+    def _find_continuous_assign_syntax_semantic(self, signal_id: str, scope: str = ""):
         """[V4] 用 semantic API 找驱动 signal_id 的 ContinuousAssignSyntax
 
         不递归 walk syntax tree:
@@ -1006,6 +1024,7 @@ class TraceEvidenceResolver:
             logger.debug("module list for continuous evidence failed: %s", e)
         if not modules:
             modules = list(root.topInstances)
+        modules = self._scoped_modules(modules, scope)
         for module in modules:
             for member in getattr(module, 'body', ()):
                 if 'ContinuousAssign' in str(getattr(member, 'kind', '')):
@@ -1037,7 +1056,7 @@ class TraceEvidenceResolver:
     # V4: Always Block (always_comb / always_ff) — 改用 Semantic API
     # ==================================================================
 
-    def _find_always_block_syntax_semantic(self, signal_id: str):
+    def _find_always_block_syntax_semantic(self, signal_id: str, scope: str = ""):
         """[V4] 用 semantic API 找驱动 signal_id 的 always 块
 
         走 module.body 找 ProceduralBlockSymbol:
@@ -1062,6 +1081,7 @@ class TraceEvidenceResolver:
             logger.debug("module list for always evidence failed: %s", e)
         if not modules:
             modules = list(root.topInstances)
+        modules = self._scoped_modules(modules, scope)
         for module in modules:
             for member in getattr(module, 'body', ()):
                 if 'ProceduralBlock' not in str(getattr(member, 'kind', '')):
