@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 import pyslang
@@ -392,12 +393,41 @@ class GraphBuilder:
                 short = src.rsplit(".", 1)[-1]
                 return expr in (src, short)
 
-            if not any(_direct_expr(e) for e in edges
-                       if e.kind == EdgeKind.DRIVER):
+            def _unary_slice_expr(e) -> bool:
+                # `~d[2:0] -> q[15:13]`: dependency is still the selected
+                # source bits; inversion is not a new dependency.
+                return (":" in src
+                        and bool(re.match(r"^\s*[~!]\s*",
+                                          getattr(e, "expression", "") or "")))
+
+            if not any(_direct_expr(e) or _unary_slice_expr(e)
+                       for e in edges if e.kind == EdgeKind.DRIVER):
                 continue
 
             dst_slice = _slice_range(dst)
             src_slice = _slice_range(src)
+
+            def _const_literal(token: str):
+                tok = (token or "").strip().replace("_", "")
+                m = re.match(
+                    r"^(-?)(\d+)'([sS]?)([bodhBODH])([0-9a-fA-F]+)$", tok)
+                if not m:
+                    return None
+                width = int(m.group(2))
+                signed = bool(m.group(3)) or m.group(1) == "-"
+                base = {"b": 2, "o": 8, "d": 10, "h": 16}[m.group(4).lower()]
+                try:
+                    value = int(m.group(5), base)
+                except ValueError:
+                    return None
+                if m.group(1) == "-":
+                    value = (-value) & ((1 << max(width, 1)) - 1)
+                return value, width, signed
+
+            def _const_bit(value: int, width: int, bit: int) -> str:
+                if bit < 0 or bit >= width:
+                    return "1'b0"
+                return f"1'b{(value >> bit) & 1}"
 
             # --- LHS 切片: X[hi:lo] = source ---
             if dst_slice is not None:
@@ -410,15 +440,37 @@ class GraphBuilder:
                     for k in range(width):
                         _add_driver(_ensure_bit(sbase, _slice_bit(shi, slo, k)),
                                     _ensure_bit(base, _slice_bit(hi, lo, k)))
-                elif src_node.kind.name in ("CONST", "OP_TERNARY", "OP_CASE"):
-                    continue  # 常量/运算节点：值位映射不在本版
+                elif src_node.kind.name == "CONST":
+                    edge_expr = next(
+                        (getattr(e, "expression", "") for e in edges
+                         if e.kind == EdgeKind.DRIVER and getattr(e, "expression", "")),
+                        "")
+                    parsed = _const_literal(edge_expr or src)
+                    if parsed is not None:
+                        value, cwidth, _signed = parsed
+                        for k in range(width):
+                            _add_driver(
+                                _const_bit(value, cwidth, k),
+                                _ensure_bit(base, _slice_bit(hi, lo, k)))
+                    continue
+                elif src_node.kind.name in ("OP_TERNARY", "OP_CASE"):
+                    continue  # 运算节点：值位映射不在本版
                 else:
-                    # 源比切片窄时只映射真实存在的位（SV 高位零扩展；不造不存在的 bit）
+                    # 源比切片窄时：SV 高位零扩展/有符号扩展；显式造出常量/符号位依赖。
                     src_w = _width_of(src_node)
                     limit = min(width, src_w) if src_w else width
                     for k in range(limit):
                         _add_driver(_ensure_bit(src, _bus_bit(src_node, k)),
                                     _ensure_bit(base, _slice_bit(hi, lo, k)))
+                    if width > limit:
+                        if src_w and getattr(src_node, "is_signed", False):
+                            ext_src = _ensure_bit(src, _bus_bit(src_node, src_w - 1))
+                        else:
+                            ext_src = "1'b0"
+                        for k in range(limit, width):
+                            _add_driver(
+                                ext_src,
+                                _ensure_bit(base, _slice_bit(hi, lo, k)))
                 continue
 
             # --- RHS 切片: bus = S[hi:lo] ---

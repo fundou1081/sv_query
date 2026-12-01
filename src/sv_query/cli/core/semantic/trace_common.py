@@ -319,7 +319,9 @@ def resolve_node_id(graph, signal_id: str) -> str | None:
                 except (TypeError, ValueError):
                     width = 0
             if width == 1:
-                return parent
+                # Bit queries report the bit node's own drivers; the parent bus
+                # is coarser and can hide overlapping slice drivers (P200-A10).
+                return signal_id
         if not (node.extra or {}).get("array_element") and "[" in signal_id:
             base = signal_id.rsplit("[", 1)[0]
             if base in graph:
