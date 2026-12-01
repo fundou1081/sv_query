@@ -189,7 +189,7 @@ class ASTCache:
     def compute_sources_hash(self, sources: dict[str, str], include_dirs=()) -> str:
         """Hash source text plus all HDL headers under explicit include dirs."""
         hasher = hashlib.sha256()
-        for fname in sorted(sources.keys()):
+        for fname in sources:
             hasher.update(str(Path(fname).resolve()).encode())
             hasher.update(sources[fname].encode())
             _hash_local_includes(hasher, fname, sources[fname], set())
@@ -216,7 +216,7 @@ class ASTCache:
         hasher = hashlib.sha256()
         for fl_path in spec.filelists:
             _hash_file(hasher, Path(fl_path))
-        for source in sorted(spec.files):
+        for source in spec.files:
             _hash_file(hasher, Path(source))
             try:
                 text = Path(source).read_text(encoding="utf-8", errors="replace")

@@ -171,3 +171,53 @@ def test_p1_define_participates_in_sources_cache_key(tmp_path):
     a = UnifiedTracer(sources=dict(src), defines={"USE_A": "1"})
     b = UnifiedTracer(sources=dict(src), defines={"USE_B": "1"})
     assert a._build_identity(None).key() != b._build_identity(None).key()
+
+
+def test_p1_one_line_conditionals_and_comments(tmp_path):
+    (tmp_path / "top.sv").write_text(
+        "module top(input logic a, b, output logic y);\n"
+        "`ifdef ENABLE // enable\nassign y=a;\n`else\nassign y=b;\n`endif\n"
+        "endmodule\n")
+    fl = tmp_path / "files.f"
+    fl.write_text(f"+define+ENABLE\n{tmp_path/'top.sv'}\n")
+    rc, data = _run("graph", "edges", "--filelist", str(fl))
+    assert rc == 0, data
+    assert ("top.a", "top.y") in {(e["src"], e["dst"])
+                                   for e in data["result"]["edges"]}
+
+
+def test_p1_one_line_conditional_code(tmp_path):
+    (tmp_path / "top.sv").write_text(
+        "module top(input logic a, b, output logic y); "
+        "`ifdef USE_A assign y=a; `else assign y=b; `endif endmodule\n")
+    fl = tmp_path / "files.f"
+    fl.write_text(f"+define+USE_A\n{tmp_path/'top.sv'}\n")
+    rc, data = _run("trace", "fanin", "top.y", "--filelist", str(fl))
+    assert rc == 0, data
+    assert data["result"]["signals"][0]["drivers"][0]["id"] == "top.a"
+
+
+def test_p1_function_macro_counts_as_defined(tmp_path):
+    (tmp_path / "top.sv").write_text(
+        "module top(input logic a, b, output logic y);\n"
+        "`define ADD(x) x\n`ifdef ADD\nassign y=a;\n`else\nassign y=b;\n"
+        "`endif\nendmodule\n")
+    rc, data = _run("graph", "edges", "--file", str(tmp_path / "top.sv"))
+    assert rc == 0, data
+    assert ("top.a", "top.y") in {(e["src"], e["dst"])
+                                   for e in data["result"]["edges"]}
+
+
+def test_p1_source_order_affects_cache_key(tmp_path):
+    a = tmp_path / "a.sv"
+    b = tmp_path / "b.sv"
+    a.write_text("module a; endmodule\n")
+    b.write_text("module b; endmodule\n")
+    f1 = tmp_path / "1.f"
+    f1.write_text(f"{a}\n{b}\n")
+    f2 = tmp_path / "2.f"
+    f2.write_text(f"{b}\n{a}\n")
+    from sv_query.trace.unified_tracer import UnifiedTracer
+    k1 = UnifiedTracer(filelist=str(f1))._build_identity(None).key()
+    k2 = UnifiedTracer(filelist=str(f2))._build_identity(None).key()
+    assert k1 != k2

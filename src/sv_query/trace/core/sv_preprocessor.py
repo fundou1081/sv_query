@@ -38,6 +38,7 @@ import logging
 import re
 
 logger = logging.getLogger(__name__)
+_FUNCTION_MACRO = "\x00function-like"
 
 
 # 行尾单行注释剥离
@@ -65,6 +66,8 @@ def _resolve_macro_recursive(
     visited = visited | {name}  # 不可变 copy, 透传给递归
 
     if name not in all_macros:
+        return None
+    if all_macros[name] == _FUNCTION_MACRO:
         return None
 
     val = all_macros[name].strip()
@@ -162,9 +165,10 @@ def _define_line(stripped: str, macros: dict[str, str]) -> bool:
     m = re.match(r"`define\s+(\w+)(\()?\s*(.*)", stripped)
     if not m:
         return False
-    # Function-like macros are not expanded by this object-macro pass; leave
-    # them for pyslang instead of corrupting their call sites.
+    # Function-like macros are defined for `ifdef but expanded by pyslang;
+    # expanding their call sites here would corrupt the macro body/calls.
     if m.group(2):
+        macros[m.group(1)] = _FUNCTION_MACRO
         return True
     macros[m.group(1)] = m.group(3).strip()
     return True
@@ -214,6 +218,87 @@ def _active_line(line: str, macros: dict[str, str], bases: list[Path],
     return _replace_macros(line, macros), False
 
 
+_DIRECTIVE_RE = re.compile(
+    r"`(ifdef|ifndef|elsif|else|endif|define|undef|include)\b")
+
+
+def _split_cond(token: str, rest: str) -> list[str]:
+    words = rest.strip().split(None, 1)
+    arg = words[0] if words else ""
+    segments = [f"`{token} {arg}".rstrip()]
+    if len(words) > 1:
+        segments.append(words[1])
+    return segments
+
+
+def _split_include(rest: str, chunk: str) -> list[str]:
+    stripped = rest.lstrip()
+    if stripped.startswith('"'):
+        close = stripped.find('"', 1)
+        if close <= 0:
+            return [chunk]
+        segments = [f"`include {stripped[:close + 1]}"]
+        if stripped[close + 1:]:
+            segments.append(stripped[close + 1:])
+        return segments
+    if stripped.startswith("`"):
+        parts = stripped.split(None, 1)
+        segments = [f"`include {parts[0]}"]
+        if len(parts) > 1:
+            segments.append(parts[1])
+        return segments
+    return [chunk]
+
+
+def _split_directive_line(line: str) -> list[str]:
+    """Split a line into directive/code segments (one-line conditionals)."""
+    if line.lstrip().startswith("//"):
+        return [line]
+    matches = list(_DIRECTIVE_RE.finditer(line))
+    if not matches:
+        return [line]
+    segments = []
+    prefix = line[:matches[0].start()]
+    if prefix:
+        segments.append(prefix)
+    for idx, match in enumerate(matches):
+        end = matches[idx + 1].start() if idx + 1 < len(matches) else len(line)
+        token = match.group(1)
+        chunk = line[match.start():end]
+        rest = chunk[match.end() - match.start():]
+        if token in ("ifdef", "ifndef", "elsif"):
+            segments.extend(_split_cond(token, rest))
+        elif token in ("else", "endif"):
+            segments.append(f"`{token}")
+            if rest:
+                segments.append(rest)
+        elif token == "include":
+            segments.extend(_split_include(rest, chunk))
+        else:  # define / undef consume the rest of the line
+            segments.append(chunk)
+    return segments
+
+
+def _process_segments(raw_line: str, active: bool,
+                       cond_stack: list[tuple[bool, bool]],
+                       macros: dict[str, str], bases: list[Path], dirs: list[str],
+                       include_stack: set[str]) -> tuple[str, bool, list, bool]:
+    line_out = []
+    in_macro = False
+    for line in _split_directive_line(raw_line):
+        token, name = _directive_parts(line)
+        if token in ("`ifdef", "`ifndef", "`elsif", "`else", "`endif"):
+            active, cond_stack = _apply_conditional(
+                token, name, active, cond_stack, macros)
+            continue
+        if not active:
+            continue
+        text, in_macro = _active_line(line, macros, bases, dirs, include_stack)
+        if text.strip():
+            line_out.append(text)
+    return "\n".join(line_out), active, cond_stack, in_macro
+
+
 def _process_source(content: str, macros: dict[str, str], fname: str = "",
                     include_dirs: list[str] | None = None,
                     stack: set[str] | None = None) -> str:
@@ -227,23 +312,14 @@ def _process_source(content: str, macros: dict[str, str], fname: str = "",
     bases += [Path(d).resolve() for d in (include_dirs or [])]
     dirs = list(include_dirs or [])
     out = []
-    for line in content.split("\n"):
+    for raw_line in content.split("\n"):
         if in_macro:
-            out.append(line)
-            if not line.rstrip().endswith("\\"):
+            out.append(raw_line)
+            if not raw_line.rstrip().endswith("\\"):
                 in_macro = False
             continue
-        token, name = _directive_parts(line)
-        if token in ("`ifdef", "`ifndef", "`elsif", "`else", "`endif"):
-            active, cond_stack = _apply_conditional(
-                token, name, active, cond_stack, macros)
-            out.append("")
-            continue
-        if not active:
-            out.append("")
-            continue
-        text, in_macro = _active_line(
-            line, macros, bases, dirs, include_stack)
+        text, active, cond_stack, in_macro = _process_segments(
+            raw_line, active, cond_stack, macros, bases, dirs, include_stack)
         out.append(text)
     return "\n".join(out)
 
