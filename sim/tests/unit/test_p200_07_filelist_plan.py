@@ -94,3 +94,80 @@ def test_a15_session_filelist_define(tmp_path):
         assert [d["id"] for d in drivers] == ["top.a"]
     finally:
         gs.close()
+
+
+def test_p1_conditional_definition_order(tmp_path):
+    src = """module top(output logic [7:0] y);
+`ifdef USE_X
+`define WIDTH 64
+`else
+`define WIDTH 32
+`endif
+  logic [`WIDTH-1:0] w;
+endmodule
+"""
+    (tmp_path / "top.sv").write_text(src)
+    fl = tmp_path / "files.f"
+    fl.write_text(f"+define+USE_X\n{tmp_path/'top.sv'}\n")
+    from sv_query.trace.unified_tracer import UnifiedTracer
+    tr = UnifiedTracer(filelist=str(fl), log_level="ERROR")
+    graph = tr.build_graph(use_cache=False)
+    assert graph.get_node("top.w").width == (63, 0)
+
+
+def test_p1_header_ifdef_sees_filelist_define(tmp_path):
+    inc = tmp_path / "inc"
+    inc.mkdir()
+    (inc / "widths.svh").write_text(
+        "`ifdef USE_WIDE\n`define WIDTH 32\n`else\n`define WIDTH 8\n`endif\n")
+    (tmp_path / "top.sv").write_text(
+        '`include "widths.svh"\nmodule top; logic [`WIDTH-1:0] w; endmodule\n')
+    fl = tmp_path / "files.f"
+    fl.write_text(f"+incdir+{inc}\n+define+USE_WIDE\n{tmp_path/'top.sv'}\n")
+    from sv_query.trace.unified_tracer import UnifiedTracer
+    tr = UnifiedTracer(filelist=str(fl), log_level="ERROR")
+    graph = tr.build_graph(use_cache=False)
+    assert graph.get_node("top.w").width == (31, 0)
+
+
+def test_p1_define_change_invalidates_filelist_cache(tmp_path):
+    (tmp_path / "top.sv").write_text(
+        "module top(input logic a, output logic y);\n"
+        "`ifdef USE_A\nassign y=a;\n`else\nassign y=1'b0;\n`endif\n"
+        "endmodule\n")
+    fl = tmp_path / "files.f"
+    fl.write_text(f"{tmp_path/'top.sv'}\n")
+    rc, first = _run("trace", "fanin", "top.y", "--filelist", str(fl))
+    assert rc == 0 and first["result"]["signals"][0]["drivers"][0]["id"] == "1'b0"
+    fl.write_text(f"+define+USE_A\n{tmp_path/'top.sv'}\n")
+    rc, second = _run("trace", "fanin", "top.y", "--filelist", str(fl))
+    assert rc == 0
+    assert second["result"]["signals"][0]["drivers"][0]["id"] == "top.a"
+
+
+def test_p1_missing_filelist_json_error_and_no_preprocess(tmp_path):
+    fl = tmp_path / "files.f"
+    fl.write_text(f"{tmp_path/'missing.sv'}\n")
+    rc, data = _run("graph", "edges", "--filelist", str(fl))
+    assert rc != 0 and data["ok"] is False
+    rc, data = _run("trace", "fanin", "top.y", "--filelist", str(fl),
+                    "--no-preprocess")
+    assert rc != 0 and data["ok"] is False
+
+
+def test_p1_no_preprocess_missing_valid_is_fatal(tmp_path):
+    (tmp_path / "top.sv").write_text("module top; endmodule\n")
+    fl = tmp_path / "files.f"
+    fl.write_text(f"{tmp_path/'top.sv'}\n{tmp_path/'missing.sv'}\n")
+    rc, data = _run("trace", "fanin", "top.y", "--filelist", str(fl),
+                    "--no-preprocess")
+    assert rc != 0 and data["ok"] is False
+
+
+def test_p1_define_participates_in_sources_cache_key(tmp_path):
+    from sv_query.trace.unified_tracer import UnifiedTracer
+
+    src = {str(tmp_path / "top.sv"): "module top; endmodule\n"}
+    a = UnifiedTracer(sources=dict(src), defines={"USE_A": "1"})
+    b = UnifiedTracer(sources=dict(src), defines={"USE_B": "1"})
+    assert a._build_identity(None).key() != b._build_identity(None).key()

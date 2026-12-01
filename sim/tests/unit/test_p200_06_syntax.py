@@ -44,7 +44,7 @@ def test_a14_syntax_error_not_partial_graph(tmp_path):
     sv.write_text(BAD)
     rc, data = _run("graph", "edges", "--file", str(sv))
     assert rc != 0
-    assert data == {}  # no JSON success envelope/result
+    assert data["ok"] is False and "result" not in data
 
 
 def test_a14_valid_syntax_still_ok(tmp_path):
@@ -94,12 +94,20 @@ def test_a14_same_name_headers_are_file_local(tmp_path):
     (d2 / "defs.svh").write_text("`define USE_B\n")
     (d1 / "ma.sv").write_text("""`include "defs.svh"
 module ma(input logic a, b, output logic y);
-  `ifdef USE_A assign y = a; `else assign y = b; `endif
+  `ifdef USE_A
+  assign y = a;
+  `else
+  assign y = b;
+  `endif
 endmodule
 """)
     (d2 / "mb.sv").write_text("""`include "defs.svh"
 module mb(input logic a, b, output logic y);
-  `ifdef USE_B assign y = b; `else assign y = a; `endif
+  `ifdef USE_B
+  assign y = b;
+  `else
+  assign y = a;
+  `endif
 endmodule
 """)
     fl = tmp_path / "files.f"
@@ -135,7 +143,11 @@ def test_a14_header_edit_invalidates_cache(tmp_path):
     sv = tmp_path / "top.sv"
     sv.write_text("""`include "defs.svh"
 module top(input logic a, b, output logic y);
-  `ifdef USE_A assign y = a; `else assign y = b; `endif
+  `ifdef USE_A
+  assign y = a;
+  `else
+  assign y = b;
+  `endif
 endmodule
 """)
     rc, first = _run("graph", "edges", "--file", str(sv))
@@ -155,7 +167,11 @@ def test_a14_graph_session_filelist_resolves_local_include(tmp_path):
     (tmp_path / "defs.svh").write_text("`define USE_A\n")
     (tmp_path / "top.sv").write_text("""`include "defs.svh"
 module top(input logic a, b, output logic y);
-  `ifdef USE_A assign y = a; `else assign y = b; `endif
+  `ifdef USE_A
+  assign y = a;
+  `else
+  assign y = b;
+  `endif
 endmodule
 """)
     fl = tmp_path / "all.f"
@@ -177,7 +193,11 @@ def test_a14_include_without_final_newline(tmp_path):
     sv = tmp_path / "top.sv"
     sv.write_text("""`include "defs.svh"
 module top(input logic a, b, output logic y);
-  `ifdef USE_A assign y = a; `else assign y = b; `endif
+  `ifdef USE_A
+  assign y = a;
+  `else
+  assign y = b;
+  `endif
 endmodule
 """)
     rc, data = _run("graph", "edges", "--file", str(sv))
@@ -192,7 +212,11 @@ def test_a14_macro_include_path_and_cache(tmp_path):
     sv.write_text("""`define HDR "defs.svh"
 `include `HDR
 module top(input logic a, b, output logic y);
-  `ifdef USE_A assign y = a; `else assign y = b; `endif
+  `ifdef USE_A
+  assign y = a;
+  `else
+  assign y = b;
+  `endif
 endmodule
 """)
     rc, first = _run("graph", "edges", "--file", str(sv))

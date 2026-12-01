@@ -12,7 +12,7 @@ from importlib import metadata
 
 from sv_query.session import PACKAGE_VERSION
 
-GRAPH_SEMANTICS_VERSION = "21"
+GRAPH_SEMANTICS_VERSION = "26"
 GRAPH_CAPABILITY = "graph"
 
 
@@ -29,6 +29,7 @@ class BuildIdentity:
 
     source_hash: str
     include_dirs: tuple[str, ...] = ()
+    defines: tuple[tuple[str, str], ...] = ()
     preprocess_macros: bool = True
     inject_timescale: bool = True
     top_modules: tuple[str, ...] = ()
@@ -43,6 +44,7 @@ class BuildIdentity:
         return {
             "source_hash": self.source_hash,
             "include_dirs": sorted(self.include_dirs),
+            "defines": list(self.defines),
             "preprocess_macros": self.preprocess_macros,
             "inject_timescale": self.inject_timescale,
             "top_modules": sorted(self.top_modules),

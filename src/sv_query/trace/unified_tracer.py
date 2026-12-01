@@ -227,7 +227,8 @@ class UnifiedTracer:
                 source_hash = cache.compute_filelist_hash(
                     self._filelist, self._include_dirs)
             elif source_map:
-                source_hash = cache.compute_sources_hash(source_map, self._include_dirs)
+                source_hash = cache.compute_sources_hash(
+                    source_map, self._include_dirs)
             else:
                 return None
         except (OSError, FileNotFoundError, ValueError) as e:
@@ -236,6 +237,7 @@ class UnifiedTracer:
         return BuildIdentity(
             source_hash=source_hash,
             include_dirs=tuple(str(d) for d in self._include_dirs),
+            defines=tuple(sorted(self._defines.items())),
             preprocess_macros=self._preprocess_macros,
             inject_timescale=self._inject_timescale,
             top_modules=tuple(self._top_modules or ()),
@@ -335,9 +337,21 @@ class UnifiedTracer:
           - coherence:103 $clog2(`L2_CACHE_WAY)  →  $clog2(8)
           - npu_defines:100 typedef enum 展开成 64
         """
-        if self._preprocessed or not self._preprocess_macros:
+        if self._preprocessed:
             return
+        # Filelist closure (and missing-entry checks) must run even when
+        # macro preprocessing is disabled; otherwise a missing entry can
+        # silently produce a partial graph.
         self._load_filelist_sources()
+        if not self._preprocess_macros:
+            if self._defines:
+                from .core.compiler import CompilationError
+                raise CompilationError(
+                    "+define+ filelist entries require preprocessing; "
+                    "remove --no-preprocess",
+                    error_code="E_PREPROCESS_REQUIRED",
+                )
+            return
         if not self._sources:
             return
         from .core.sv_preprocessor import preprocess_all
@@ -348,6 +362,7 @@ class UnifiedTracer:
         self._sources = preprocess_all(
             self._sources, enable_timescale_injection=self._inject_timescale,
             defines=self._defines,
+            include_dirs=self._include_dirs,
         )
         self._timescale_injected = {
             path: ("`timescale" not in before.get(path, "")[:500]

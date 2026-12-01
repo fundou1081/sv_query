@@ -102,24 +102,34 @@ def _directive_parts(line: str) -> tuple[str, str]:
     return parts[0], (parts[1].strip() if len(parts) > 1 else "")
 
 
-def _cond_start(token: str, name: str, macros: dict[str, str],
-                active: bool, stack: list) -> tuple[bool, list, bool]:
-    if name not in macros:
-        return active, stack, True
+def _resolve_value(name: str, macros: dict[str, str], visited: set | None = None) -> str | None:
+    return _resolve_macro_recursive(name, macros, visited)
+
+
+def _replace_macros(line: str, macros: dict[str, str]) -> str:
+    def repl(match):
+        value = _resolve_value(match.group(1), macros)
+        return value if value is not None else match.group(0)
+
+    return re.sub(r"`(\w+)", repl, line)
+
+
+def _cond_start(token: str, name: str, active: bool, stack: list,
+                macros: dict[str, str]) -> tuple[bool, list]:
     cond = name in macros
     if token == "`ifndef":
         cond = not cond
     stack = stack + [(active, cond)]
-    return active and cond, stack, False
+    return active and cond, stack
 
 
-def _cond_elsif(token: str, name: str, macros: dict[str, str],
-                active: bool, stack: list) -> tuple[bool, list]:
+def _cond_elsif(name: str, active: bool, stack: list,
+                macros: dict[str, str]) -> tuple[bool, list]:
     if not stack:
         return active, stack
     parent, taken = stack[-1]
-    new_active = parent and not taken and name in macros
-    return new_active, stack[:-1] + [(parent, taken or new_active)]
+    cond = not taken and name in macros
+    return parent and cond, stack[:-1] + [(parent, taken or cond)]
 
 
 def _cond_else(active: bool, stack: list) -> tuple[bool, list]:
@@ -135,105 +145,169 @@ def _cond_end(active: bool, stack: list) -> tuple[bool, list]:
     return stack[-1][0], stack[:-1]
 
 
-def _defer_step(token: str, depth: int) -> int:
+def _apply_conditional(token: str, name: str, active: bool, stack: list,
+                       macros: dict[str, str]) -> tuple[bool, list]:
     if token in ("`ifdef", "`ifndef"):
-        return depth + 1
+        return _cond_start(token, name, active, stack, macros)
+    if token == "`elsif":
+        return _cond_elsif(name, active, stack, macros)
+    if token == "`else":
+        return _cond_else(active, stack)
     if token == "`endif":
-        return depth - 1
-    return depth
+        return _cond_end(active, stack)
+    return active, stack
 
 
-def _process_conditional(token: str, name: str, macros: dict[str, str],
-                         active: bool, stack: list) -> tuple[bool, list, bool, bool]:
-    if token in ("`ifdef", "`ifndef"):
-        active, stack, deferred = _cond_start(token, name, macros, active, stack)
-        return active, stack, deferred, True
-    if token == "`elsif" and stack:
-        active, stack = _cond_elsif(token, name, macros, active, stack)
-        return active, stack, False, True
-    if token == "`else" and stack:
-        active, stack = _cond_else(active, stack)
-        return active, stack, False, True
-    if token == "`endif" and stack:
-        active, stack = _cond_end(active, stack)
-        return active, stack, False, True
-    return active, stack, False, False
+def _define_line(stripped: str, macros: dict[str, str]) -> bool:
+    m = re.match(r"`define\s+(\w+)(\()?\s*(.*)", stripped)
+    if not m:
+        return False
+    # Function-like macros are not expanded by this object-macro pass; leave
+    # them for pyslang instead of corrupting their call sites.
+    if m.group(2):
+        return True
+    macros[m.group(1)] = m.group(3).strip()
+    return True
 
 
-def _filter_conditionals(content: str, macros: dict[str, str]) -> str:
-    """Drop known `ifdef branches; leave unknown blocks to pyslang."""
-    out = []
+def _expand_include_line(line: str, macros: dict[str, str], bases: list[Path],
+                         include_dirs: list[str], stack: set[str]) -> str | None:
+    target = _include_target(line)
+    if target and target.startswith("`"):
+        target = macros.get(target[1:], "").strip().strip('"')
+    header = _resolve_header(target, bases) if target else None
+    if header is None or str(header) in stack:
+        return None
+    try:
+        text = header.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    if not text.endswith("\n"):
+        text += "\n"
+    stack.add(str(header))
+    try:
+        return _process_source(text, macros, str(header), include_dirs, stack)
+    finally:
+        stack.discard(str(header))
+
+
+def _process_define(line: str, token: str, name: str,
+                    macros: dict[str, str]) -> bool:
+    if token == "`define":
+        _define_line(line.strip(), macros)
+        return True
+    if token == "`undef":
+        macros.pop(name, None)
+        return True
+    return False
+
+
+def _active_line(line: str, macros: dict[str, str], bases: list[Path],
+                 dirs: list[str], include_stack: set[str]) -> tuple[str, bool]:
+    token, name = _directive_parts(line)
+    if token == "`include":
+        return (_expand_include_line(
+            line, macros, bases, dirs, include_stack) or line), False
+    if _process_define(line, token, name, macros):
+        multiline = token == "`define" and line.rstrip().endswith("\\")
+        return line, multiline
+    return _replace_macros(line, macros), False
+
+
+def _process_source(content: str, macros: dict[str, str], fname: str = "",
+                    include_dirs: list[str] | None = None,
+                    stack: set[str] | None = None) -> str:
+    """Sequential SV preprocess: conditionals, include, define/undef, macro use."""
     active = True
-    defer_depth = 0
-    stack: list[tuple[bool, bool]] = []
+    include_stack = set() if stack is None else stack
+    cond_stack: list[tuple[bool, bool]] = []
+    in_macro = False
+    path = Path(fname)
+    bases = [path.resolve().parent] if path.is_file() else []
+    bases += [Path(d).resolve() for d in (include_dirs or [])]
+    dirs = list(include_dirs or [])
+    out = []
     for line in content.split("\n"):
-        token, name = _directive_parts(line)
-        if defer_depth:
+        if in_macro:
             out.append(line)
-            defer_depth = _defer_step(token, defer_depth)
+            if not line.rstrip().endswith("\\"):
+                in_macro = False
             continue
-        active, stack, deferred, handled = _process_conditional(
-            token, name, macros, active, stack)
-        if deferred:
-            defer_depth = 1
-            out.append(line)
-        elif handled:
+        token, name = _directive_parts(line)
+        if token in ("`ifdef", "`ifndef", "`elsif", "`else", "`endif"):
+            active, cond_stack = _apply_conditional(
+                token, name, active, cond_stack, macros)
             out.append("")
-        else:
-            out.append(line if active else "")
+            continue
+        if not active:
+            out.append("")
+            continue
+        text, in_macro = _active_line(
+            line, macros, bases, dirs, include_stack)
+        out.append(text)
     return "\n".join(out)
 
 
-def preprocess_macros(sources: dict[str, str], defines: dict[str, str] | None = None) -> dict[str, str]:
-    """跨文件宏展开 + `ifdef 条件裁剪（line count 不变）。"""
-    # 1. 跨文件收集 macro 定义 (filelist +define 作为初始值, source 可覆盖)
-    all_macros: dict[str, str] = dict(defines or {})
-    for content in sources.values():
-        for line in content.splitlines():
-            stripped = line.lstrip()
-            if not stripped.startswith("`define"):
-                continue
-            m = re.match(r"`define\s+(\w+)\s+(.+)", stripped)
-            if m:
-                all_macros[m.group(1)] = m.group(2).strip()
-    # 条件裁剪先于宏替换，保留原始行号。
-    sources = {name: _filter_conditionals(content, all_macros)
-               for name, content in sources.items()}
+def _include_target(line: str) -> str | None:
+    text = line.strip()
+    if not text.startswith("`include"):
+        return None
+    rest = text[len("`include"):].strip()
+    if rest.startswith('"'):
+        end = rest.find('"', 1)
+        return rest[1:end] if end > 1 else None
+    if rest.startswith("`"):
+        name = rest[1:].split()[0] if len(rest) > 1 else ""
+        return f"`{name}" if name else None
+    return None
 
-    # 2. 递归解析, 收集 resolved 表
-    resolved: dict[str, str] = {}
-    for n in all_macros:
+
+def _resolve_header(target: str, bases: list[Path]) -> Path | None:
+    for base in bases:
+        candidate = (base / target).resolve()
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _expand_includes(content: str, fname: str, include_dirs: list[str],
+                     stack: set[str] | None = None) -> str:
+    """Inline quoted includes before conditional/macro processing."""
+    path = Path(fname)
+    stack = set() if stack is None else stack
+    bases = [path.resolve().parent] if path.is_file() else []
+    bases += [Path(d).resolve() for d in include_dirs]
+    out = []
+    for line in content.splitlines(keepends=True):
+        target = _include_target(line)
+        header = _resolve_header(target, bases) if target else None
+        if header is None or str(header) in stack:
+            out.append(line)
+            continue
         try:
-            r = _resolve_macro_recursive(n, all_macros)
-            if r is not None and not r.startswith("`"):
-                resolved[n] = r
-        except RecursionError as e:
-            logger.debug("%s: 忽略 RecursionError: %s", __name__, e)  # 跳过循环引用
+            text = header.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            out.append(line)
+            continue
+        if not text.endswith("\n"):
+            text += "\n"
+        stack.add(str(header))
+        out.append(_expand_includes(text, str(header), include_dirs, stack))
+        stack.discard(str(header))
+    return "".join(out)
 
-    # 3. 跨文件替换
-    out: dict[str, str] = {}
-    for name, content in sources.items():
-        lines = content.split("\n")
-        new_lines: list[str] = []
-        for line in lines:
-            # 不替换 `define 行本身
-            if line.strip().startswith("`define"):
-                new_lines.append(line)
-                continue
-            for macro_name, val in resolved.items():
-                # [Bug fix 2026-06-25] 用 lambda 做 replacement, 防止 val 里的 \
-                # 被 re 当作 escape sequence (e.g. val 含 \000 → bad escape).
-                # CVA6 cv64a60ax_config_pkg.sv 含 `define IFNDEF_DEFINE(...)` \` 多行宏,
-                # 展开后 val 含行尾 \, trigger 这个 bug.
-                line = re.sub(
-                    r"`" + macro_name + r"\b",
-                    lambda m, _v=val: _v,
-                    line,
-                )
-            new_lines.append(line)
-        out[name] = "\n".join(new_lines)
 
-    return out
+def preprocess_macros(sources: dict[str, str], defines: dict[str, str] | None = None,
+                      include_dirs: list[str] | None = None) -> dict[str, str]:
+    """Cross-file sequential macro/conditional preprocessing.
+
+    Order matters: filelist/source defines are applied as they are seen;
+    headers are inlined first so their conditionals see +define values.
+    """
+    macros: dict[str, str] = dict(defines or {})
+    dirs = list(include_dirs or [])
+    return {name: _process_source(content, macros, name, dirs)
+            for name, content in sources.items()}
 
 
 def auto_inject_package_imports(sources: dict[str, str]) -> dict[str, str]:
@@ -355,12 +429,15 @@ def inject_default_timescale(
     return out
 
 
+
+
 def preprocess_all(
     sources: dict[str, str],
     enable_macros: bool = True,
     enable_import_injection: bool = True,
     enable_timescale_injection: bool = True,
     defines: dict[str, str] | None = None,
+    include_dirs: list[str] | None = None,
 ) -> dict[str, str]:
     """[新增 2026-06-25] 组合所有 preprocess phases.
 
@@ -371,7 +448,7 @@ def preprocess_all(
     """
     out = dict(sources)
     if enable_macros:
-        out = preprocess_macros(out, defines=defines)
+        out = preprocess_macros(out, defines=defines, include_dirs=include_dirs)
     if enable_import_injection:
         out = auto_inject_package_imports(out)
     if enable_timescale_injection:

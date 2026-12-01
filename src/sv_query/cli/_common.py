@@ -384,6 +384,10 @@ def handle_compilation_error(e: CompilationError, ) -> None:
         e: 抛出的 CompilationError
     """
     msg = str(e)
+    if json_requested():
+        argv = sys.argv[1:]
+        command = next((a for a in argv if not a.startswith("-")), "unknown")
+        emit_json_error(command, e, getattr(e, "error_code", None))
     # CompilationError 格式: "Elaboration errors:\n<report>"
     # 提取前几行作为简短错误信息
     lines = msg.split("\n")
