@@ -1,0 +1,60 @@
+"""P200-A03 — packed struct assignment uses member offsets, not names."""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+
+FIXTURE = """typedef struct packed { logic [7:0] data; logic [7:0] other; } a_t;
+typedef struct packed { logic [7:0] other; logic [7:0] data; } b_t;
+module top(input logic [7:0] din, output logic [7:0] dout);
+  a_t p1; b_t p2;
+  assign p1.data = din; assign p1.other = 8'hAA;
+  assign p2 = p1; assign dout = p2.data;
+endmodule
+"""
+
+
+def _run(*args: str) -> tuple[int, dict]:
+    proc = subprocess.run(
+        [sys.executable, "run_cli.py", *args, "--json", "--no-cache"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120)
+    return proc.returncode, json.loads(proc.stdout) if proc.stdout.strip() else {}
+
+
+def _claim(sv: Path, **claim) -> dict:
+    proc = subprocess.run(
+        [sys.executable, "run_cli.py", "verify", "claim", "--file", str(sv),
+         "--claim", json.dumps(claim), "--json"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert proc.returncode == 0, proc.stderr[-400:]
+    return json.loads(proc.stdout)["result"]
+
+
+def test_a03_packed_member_offsets(tmp_path):
+    sv = tmp_path / "struct.sv"
+    sv.write_text(FIXTURE)
+    rc, data = _run("drivers", "top.p2.data", "--file", str(sv))
+    assert rc == 0, data
+    drivers = {d["id"] for d in data["result"]["signals"][0]["drivers"]}
+    assert "top.p1.other" in drivers
+    assert "top.p1.data" not in drivers
+    assert _claim(sv, type="driver", signal="top.p2.data",
+                  driver="top.p1.data")["status"] == "contradicted"
+    assert _claim(sv, type="driver", signal="top.p2.data",
+                  driver="top.p1.other")["status"] == "verified"
+
+
+def test_a03_dataflow_does_not_cross_wrong_member(tmp_path):
+    sv = tmp_path / "struct.sv"
+    sv.write_text(FIXTURE)
+    proc = subprocess.run(
+        [sys.executable, "run_cli.py", "dataflow", "analyze", "top.din",
+         "top.dout", "--file", str(sv), "--json"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert proc.returncode == 0, proc.stderr[-400:]
+    data = json.loads(proc.stdout)
+    assert data["result"]["is_reachable"] is False

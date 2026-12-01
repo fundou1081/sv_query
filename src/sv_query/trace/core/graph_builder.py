@@ -61,6 +61,7 @@ class GraphBuilder:
         # Key: struct variable id (e.g., "module.pkt2")
         # Value: set of member names (e.g., {"addr", "data", "valid"})
         self._struct_members: dict[str, set[str]] = {}
+        self._struct_layouts: dict[str, dict[str, tuple[int, int]]] = {}
         # [P198.3] instance paths populated by configure_instances; used to
         # attach expression IR with the same ids as driver edges.
         self._instance_paths: list[tuple[str, object]] = []
@@ -1675,6 +1676,7 @@ class GraphBuilder:
                 node_id = f"{parent_id}.{item['name']}"
                 w = item["width"]
                 off = item["offset"]
+                self._struct_layouts.setdefault(parent_id, {})[item["name"]] = (off, w)
                 br = f"[{off}]" if w == 1 else f"[{off + w - 1}:{off}]"
                 node = self.graph.get_node(node_id)
                 if node is None:
@@ -1715,89 +1717,79 @@ class GraphBuilder:
             walk(tree, parent_path, self.graph.get_node(parent_path))
 
     def _expand_struct_assignments(self):
-        """展开 struct 整体赋值为成员赋值
+        """按 packed 位偏移展开 struct 整体赋值，而不是按 member 名字。
 
-        当检测到 assign dst = src 时（src 是已知的 struct 类型，dst 也应该是同类型的 struct），
-        自动展开为: assign dst.member = src.member (对每个成员)
-
-        这确保了 dataflow 可以追踪: data_in → pkt1.data → pkt2.data → data_out
+        `p2 = p1` 是整块 packed value 的逐位拷贝。若两个 struct 的成员顺序
+        不同，按名字连接会产生错误的驱动；这里用 member 的 LSB offset 对齐。
         """
+        # 成员节点的 offset/width 由 packed layout pass 提供；提前跑一次，
+        # 让本 pass 与最终布局使用同一份语义数据。
+        self._apply_packed_member_layout()
 
-        # 找出需要展开的 struct 整体赋值
-        # 边类型是 DRIVER，且 src 是已知的 struct 变量
+        def _layout(struct_id: str) -> dict[str, tuple[int, int]]:
+            layout = dict(self._struct_layouts.get(struct_id) or {})
+            if layout:
+                return layout
+            for nid, node in self.graph._node_data.items():
+                if getattr(node, "parent", None) != struct_id:
+                    continue
+                if node.parent_bit_start is None:
+                    continue
+                w = getattr(node, "width", None)
+                if not isinstance(w, (tuple, list)) or len(w) < 2:
+                    continue
+                width = abs(int(w[0]) - int(w[1])) + 1
+                off = node.parent_bit_end if node.parent_bit_end is not None else min(
+                    node.parent_bit_start, node.parent_bit_start)
+                layout[nid.rsplit(".", 1)[-1]] = (int(off), width)
+            return layout
+
         edges_to_expand = []
-
         for src_id, dst_id in list(self.graph.edges()):
-            edge = self.graph.get_edge(src_id, dst_id)
-            if not edge or edge.kind != EdgeKind.DRIVER:
+            for edge in self.graph.get_edges(src_id, dst_id):
+                if edge.kind != EdgeKind.DRIVER:
+                    continue
+                if (src_id in self._struct_members
+                        and len(self._struct_members.get(src_id, set())) > 1):
+                    edges_to_expand.append((src_id, dst_id, edge))
+                    break
+
+        for src_struct, dst_struct, orig in edges_to_expand:
+            src_layout = _layout(src_struct)
+            dst_layout = _layout(dst_struct)
+            if not src_layout or not dst_layout:
                 continue
-
-            # 检查 src 是否是 struct 变量
-            src_is_struct = src_id in self._struct_members and len(self._struct_members.get(src_id, set())) > 1
-
-            if src_is_struct:
-                # src 是 struct，检查 dst 是否也是 struct
-                # 如果 dst 不是 struct，我们仍需要展开（dst 通过赋值继承了 src 的类型）
-                dst_is_struct = dst_id in self._struct_members and len(self._struct_members.get(dst_id, set())) > 1
-                members = self._struct_members[src_id]
-
-                # 如果 dst 不是 struct，注册它
-                if not dst_is_struct:
-                    self._struct_members[dst_id] = set(members)
-
-                edges_to_expand.append((src_id, dst_id, members))
-
-        # 为每个 struct 整体赋值，展开为成员赋值
-        for src_struct, dst_struct, members in edges_to_expand:
-            for member in members:
-                src_member_id = f"{src_struct}.{member}"
+            for member, (doff, dwidth) in sorted(
+                    dst_layout.items(), key=lambda item: item[1][0]):
+                candidates = [
+                    (sname, soff, sw)
+                    for sname, (soff, sw) in src_layout.items()
+                    if soff <= doff and doff + dwidth <= soff + sw
+                ]
+                if not candidates:
+                    continue
+                exact = [c for c in candidates if c[1] == doff and c[2] == dwidth]
+                if exact:
+                    chosen = exact[0]
+                elif len(candidates) == 1 and candidates[0][2] == dwidth:
+                    chosen = candidates[0]
+                else:
+                    # Partial/multi-source overlap is not representable as one
+                    # member edge; leave it coarse rather than fabricate.
+                    continue
+                src_member_id = f"{src_struct}.{chosen[0]}"
                 dst_member_id = f"{dst_struct}.{member}"
-
-                # 确保成员节点存在
-                if src_member_id not in self.graph.nodes():
-                    src_node = self.graph.get_node(src_struct)
-                    if src_node:
-                        # [V6.2 2026-07-20] Inherit file/line from parent struct node
-                        self.graph.add_trace_node(
-                            TraceNode(
-                                id=src_member_id,
-                                name=member,
-                                module=src_node.module,
-                                kind=NodeKind.SIGNAL,
-                                width=src_node.width,
-                                file=getattr(src_node, 'file', ''),
-                                line=getattr(src_node, 'line', 0),
-                            )
-                        )
-
-                if dst_member_id not in self.graph.nodes():
-                    dst_node = self.graph.get_node(dst_struct)
-                    if dst_node:
-                        # [V6.2 2026-07-20] Inherit file/line from parent struct node
-                        self.graph.add_trace_node(
-                            TraceNode(
-                                id=dst_member_id,
-                                name=member,
-                                module=dst_node.module,
-                                kind=NodeKind.SIGNAL,
-                                width=dst_node.width,
-                                file=getattr(dst_node, 'file', ''),
-                                line=getattr(dst_node, 'line', 0),
-                            )
-                        )
-
-                # 创建成员赋值边: src.member → dst.member
-                # 检查边是否已存在
-                existing = self.graph.get_edge(src_member_id, dst_member_id)
-                if not existing:
-                    edge = TraceEdge(
-                        src=src_member_id,
-                        dst=dst_member_id,
-                        kind=EdgeKind.DRIVER,
-                        assign_type=edge.assign_type,
-                        expression=f"{src_struct}.{member}",
-                    )
-                    self.graph.add_trace_edge(edge)
+                if src_member_id not in self.graph.nodes() or \
+                        dst_member_id not in self.graph.nodes():
+                    continue
+                self.graph.add_trace_edge(TraceEdge(
+                    src=src_member_id, dst=dst_member_id,
+                    kind=EdgeKind.DRIVER,
+                    assign_type=getattr(orig, "assign_type", "continuous"),
+                    expression=f"{src_struct}.{chosen[0]}",
+                    condition=getattr(orig, "condition", "") or "",
+                    condition_chain=list(getattr(orig, "condition_chain", ()) or ()),
+                    source_location=getattr(orig, "source_location", None)))
 
         # [NEW] 为所有 struct 变量创建 MEMBER_SELECT 边
         # 类似 BIT_SELECT: data_out.data → data_out

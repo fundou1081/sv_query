@@ -59,7 +59,7 @@ module top(input [7:0] a, output y);
 endmodule''')
         ids = _ids(tr, "top.y")
         assert "top.p.addr[3]" in ids
-        assert "top.a" in ids  # F2: 补到 p.addr 的（总线级）驱动
+        assert "top.a[3]" in ids  # bit-accurate struct member driver
 
     def test_bit_chain(self):
         tr = _build('''
