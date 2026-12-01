@@ -370,6 +370,14 @@ class SignalTracer:
                                           max_depth, allow_cross_module,
                                           bit_filter=child_bit)
 
+    def _has_real_incoming(self, node_id: str) -> bool:
+        """True when node has a non-structural DRIVER/CONNECTION incoming edge."""
+        for src in self.graph.predecessors(node_id):
+            for edge in self.graph.get_edges(src, node_id):
+                if edge.kind in (EdgeKind.DRIVER, EdgeKind.CONNECTION):
+                    return True
+        return False
+
     def _maybe_lift_to_parent_bus(self, signal_id, has_driver_edge, drivers, seen_ids,
                                   current_depth, max_depth, allow_cross_module,
                                   bit_filter=None):
@@ -385,6 +393,11 @@ class SignalTracer:
             return
         if self._has_incoming_connection(signal_id):
             return
+        node = self.graph.get_node(signal_id)
+        if node is not None and (node.extra or {}).get("packed_member"):
+            parent = getattr(node, "parent", None)
+            if not parent or not self._has_real_incoming(parent):
+                return
 
         # [iter_290 / P5.2 F2] 位节点死胡同：递归到这里时 drivers 已含该位节点
         # （它只是"别人驱动列表里的一项"），但位节点本身没有 incoming 驱动

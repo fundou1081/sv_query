@@ -168,3 +168,48 @@ endmodule
     assert rc == 0, data
     ids = {d["id"] for d in data["result"]["signals"][0]["drivers"]}
     assert "top.din" in ids
+
+
+def test_a03_nested_struct_recursive_expansion(tmp_path):
+    sv = tmp_path / "nested.sv"
+    sv.write_text("""typedef struct packed { logic [3:0] a; logic [3:0] b; } inner_t;
+typedef struct packed { inner_t i; logic [3:0] c; } outer_t;
+module top(input logic [3:0] din, output logic [7:0] dout);
+  outer_t x,y;
+  assign x.i.a = din; assign x.i.b = 4'h0; assign x.c = 4'h0;
+  assign y = x; assign dout = y.i;
+endmodule
+""")
+    rc, data = _run("drivers", "top.y.i.a", "--file", str(sv))
+    assert rc == 0, data
+    assert "top.x.i.a" in {d["id"] for d in data["result"]["signals"][0]["drivers"]}
+
+
+def test_a03_instance_struct_ports_expand(tmp_path):
+    sv = tmp_path / "inst.sv"
+    sv.write_text("""typedef struct packed { logic [7:0] data; logic [7:0] other; } t_t;
+module sub(input t_t i, output t_t o); assign o = i; endmodule
+module top(input logic [7:0] din, output logic [7:0] dout);
+  t_t a,b;
+  assign a.data=din; assign a.other=8'hAA;
+  sub u(.i(a), .o(b));
+  assign dout=b.data;
+endmodule
+""")
+    rc, data = _run("drivers", "top.b.data", "--file", str(sv))
+    assert rc == 0, data
+    assert "top.u.o.data" in {d["id"] for d in data["result"]["signals"][0]["drivers"]}
+
+
+def test_a03_undriven_member_not_hijacked(tmp_path):
+    sv = tmp_path / "hijack.sv"
+    sv.write_text("""typedef struct packed { logic [7:0] a; logic [7:0] b; } t_t;
+module top(input logic [7:0] x, output logic [15:0] z);
+  t_t p;
+  assign p.a = x;
+  assign z = {p.b, p.a};
+endmodule
+""")
+    rc, data = _run("drivers", "top.p.b", "--file", str(sv))
+    assert rc == 0, data
+    assert data["result"]["signals"][0]["drivers"] == []

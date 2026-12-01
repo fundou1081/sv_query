@@ -1762,17 +1762,6 @@ class GraphBuilder:
         # 让本 pass 与最终布局使用同一份语义数据。
         self._apply_packed_member_layout()
         active_structs: set[str] = set()
-        for src_id, dst_id in self.graph.edges():
-            for edge in self.graph.get_edges(src_id, dst_id):
-                if edge.kind != EdgeKind.DRIVER:
-                    continue
-                if (src_id in self._struct_layouts
-                        and dst_id in self._struct_layouts):
-                    active_structs.update((src_id, dst_id))
-        for sid in active_structs:
-            layout = self._struct_layouts.get(sid)
-            if layout:
-                self._struct_members.setdefault(sid, set(layout))
 
         def _layout(struct_id: str) -> dict[str, tuple[int, int]]:
             layout = dict(self._struct_layouts.get(struct_id) or {})
@@ -1792,22 +1781,12 @@ class GraphBuilder:
                 layout[nid.rsplit(".", 1)[-1]] = (int(off), width)
             return layout
 
-        edges_to_expand = []
-        for src_id, dst_id in list(self.graph.edges()):
-            for edge in self.graph.get_edges(src_id, dst_id):
-                if edge.kind != EdgeKind.DRIVER:
-                    continue
-                if (src_id in self._struct_members
-                        and self._struct_members.get(src_id)):
-                    edges_to_expand.append((src_id, dst_id, edge))
-                    break
-
-        blocked_members: dict[str, set[str]] = {}
-        for src_struct, dst_struct, orig in edges_to_expand:
+        def _expand_pair(src_struct: str, dst_struct: str, orig) -> int:
             src_layout = _layout(src_struct)
             dst_layout = _layout(dst_struct)
             if not src_layout or not dst_layout:
-                continue
+                return 0
+            added = 0
             for member, (doff, dwidth) in sorted(
                     dst_layout.items(), key=lambda item: item[1][0]):
                 candidates = [
@@ -1824,8 +1803,6 @@ class GraphBuilder:
                 elif len(candidates) == 1 and candidates[0][2] == dwidth:
                     chosen = candidates[0]
                 else:
-                    # Partial/multi-source overlap is not representable as one
-                    # member edge; leave it coarse rather than fabricate.
                     blocked_members.setdefault(dst_struct, set()).add(member)
                     continue
                 src_member_id = f"{src_struct}.{chosen[0]}"
@@ -1836,12 +1813,39 @@ class GraphBuilder:
                     continue
                 self.graph.add_trace_edge(TraceEdge(
                     src=src_member_id, dst=dst_member_id,
-                    kind=EdgeKind.DRIVER,
+                    kind=orig.kind,
                     assign_type=getattr(orig, "assign_type", "continuous"),
                     expression=f"{src_struct}.{chosen[0]}",
                     condition=getattr(orig, "condition", "") or "",
                     condition_chain=list(getattr(orig, "condition_chain", ()) or ()),
                     source_location=getattr(orig, "source_location", None)))
+                added += 1
+            return added
+
+        blocked_members: dict[str, set[str]] = {}
+        processed: set[tuple[str, str, str]] = set()
+        for _round in range(32):
+            progress = False
+            for src_id, dst_id in list(self.graph.edges()):
+                for orig in self.graph.get_edges(src_id, dst_id):
+                    key = (src_id, dst_id, orig.kind.name)
+                    if key in processed:
+                        continue
+                    processed.add(key)
+                    if orig.kind not in (EdgeKind.DRIVER, EdgeKind.CONNECTION):
+                        continue
+                    if src_id not in self._struct_layouts and dst_id not in self._struct_layouts:
+                        continue
+                    active_structs.update((src_id, dst_id))
+                    if _expand_pair(src_id, dst_id, orig):
+                        progress = True
+            if not progress:
+                break
+
+        for sid in active_structs:
+            layout = self._struct_layouts.get(sid)
+            if layout:
+                self._struct_members.setdefault(sid, set(layout))
 
         # [NEW] 为所有 struct 变量创建 MEMBER_SELECT 边
         # 类似 BIT_SELECT: data_out.data → data_out
