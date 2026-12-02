@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P200.14 0.3.11 release gate** `<已完成>`
+- **当前 item**: **P193.10 external trial users** `<待做>`（P200.14 gate ✅；0.3.11 未 tag/publish）
 - **0.3.11**: 计划见 [docs/dev/P200_PLAN.md](docs/dev/P200_PLAN.md)；issue/test 台账见 [docs/dev/P200_ISSUES.md](docs/dev/P200_ISSUES.md)；P200.1–P200.14 ✅；0.3.11 已准备，未 tag/publish。
 - **发布**: 0.3.10 已上 PyPI/GitHub（tag `v0.3.10`）；0.3.10 不 retag，修复走 0.3.11。
 - **未完成叶子**:

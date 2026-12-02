@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P200.14 0.3.11 release gate (P200.1–P200.13 all fixed): full gate, real projects, version bump, wheel smoke, independent release review <已完成>
+current item : P193.10 first 2–3 heterogeneous trial users + feedback loop <待做>
 
 ## 计划树
 
