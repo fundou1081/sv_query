@@ -12,7 +12,8 @@
   - `docs/validation/reviews/2026-11-30_83139024.md` (0.3.10 release review, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-12-02_69ae686c.md` (0.3.11 release review, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-12-02_d950ef1c_p20013.md` (P200.13 docs/CI addendum)
-  - reviewer: independent OpenCode worker, read-only.
+  - `docs/validation/reviews/2026-12-03_ddf92bc4.md` (0.3.11 final-HEAD re-audit, PASS WITH CAVEATS)
+  - reviewer: independent DeepSeek Harness worker (`deepseek-flash`), read-only.
 
 - [x] `PLAN.md` current item and release scope agree.
 - [x] `CHANGELOG.md` has the release entry.
@@ -22,7 +23,8 @@
 - [x] `docs/KNOWN_LIMITATIONS.md` is linked from README.
 - [x] No `package.json` / `package-lock.json` at the repository root.
 - [x] Dependency ranges are compatible ranges, not exact runtime pins.
-- [x] CI matrix is green on Ubuntu and macOS for Python 3.11/3.12.
+- [ ] CI matrix is green on Ubuntu and macOS for Python 3.11/3.12
+  (check GitHub Actions before tagging; preparation HEAD was still queued).
 
 ## 2. Local verification
 
@@ -88,7 +90,7 @@ python3 -m venv /tmp/svq-pypi-smoke
 
 Tag a GitHub Release with the changelog and KNOWN_LIMITATIONS link.
 
-Published status (2026-11-28):
+Published status (2026-12-03):
 
 ```text
 sv_query 0.3.0  published (PyPI description stale README; superseded)

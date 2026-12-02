@@ -161,6 +161,7 @@
 | [validation/reviews/2026-11-30_1591d6ad.md](validation/reviews/2026-11-30_1591d6ad.md) | **0.3.10 release re-audit**: PASS WITH CAVEATS; artifacts verified, one doc residual |
 | [validation/reviews/2026-12-01_869f56f6_p2007.md](validation/reviews/2026-12-01_869f56f6_p2007.md) | P200.7 filelist/preprocessing review: PASS |
 | [validation/reviews/2026-12-01_9ef9a8da_p2003b.md](validation/reviews/2026-12-01_9ef9a8da_p2003b.md) | P200.3b struct residual hardening review: PASS |
+| [validation/reviews/2026-12-03_ddf92bc4.md](validation/reviews/2026-12-03_ddf92bc4.md) | **0.3.11 final-HEAD re-audit**: PASS WITH CAVEATS (no P0/P1) |
 | [validation/reviews/2026-12-02_d950ef1c_p20013.md](validation/reviews/2026-12-02_d950ef1c_p20013.md) | P200.13 docs/CI addendum: PASS WITH CAVEATS (P2 fixed in follow-up) |
 | [validation/reviews/2026-12-02_69ae686c.md](validation/reviews/2026-12-02_69ae686c.md) | **0.3.11 release gate**: PASS WITH CAVEATS (R1-R5 closed in follow-up) |
 | [validation/reviews/2026-12-02_8a852e8c_p20012.md](validation/reviews/2026-12-02_8a852e8c_p20012.md) | P200.12 P2 hardening review: PASS |

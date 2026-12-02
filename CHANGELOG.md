@@ -8,7 +8,7 @@
 - P200.1–P200.13: bit/struct layouts, evidence, event roles, syntax,
   filelist/preprocess, session parity, snapshot safety, determinism/cache,
   control/dataflow, P2 hardening, claims/docs/CI.
-- Graph semantics 33; full gate 3583 passed.
+- Graph semantics 33; full gate 3584 passed.
 
 ## 2026-11-30 (0.3.10 beta — semantic reset / CDC removal)
 
