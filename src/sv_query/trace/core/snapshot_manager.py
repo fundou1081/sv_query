@@ -29,6 +29,15 @@ from .cache.ast_cache import resolve_cache_dir  # [iter_239] 缓存目录解析
 
 logger = logging.getLogger(__name__)
 SNAPSHOT_VERSION = "1.0"
+SUPPORTED_SNAPSHOT_VERSIONS = frozenset({SNAPSHOT_VERSION})
+
+
+def validate_snapshot_version(data: dict, tag: str = "") -> None:
+    version = data.get("version")
+    if version not in SUPPORTED_SNAPSHOT_VERSIONS:
+        raise ValueError(
+            f"unsupported snapshot version {version!r} for {tag or '<snapshot>'}; "
+            f"supported: {sorted(SUPPORTED_SNAPSHOT_VERSIONS)}")
 
 
 # ----------------------------------------------------------------------------
@@ -215,6 +224,7 @@ class SnapshotManager:
             raise ValueError(f"invalid snapshot {tag}: {e}") from e
         if not isinstance(data, dict):
             raise ValueError(f"invalid snapshot {tag}: root is not an object")
+        validate_snapshot_version(data, tag)
         return data
 
     def delete(self, tag: str) -> bool:

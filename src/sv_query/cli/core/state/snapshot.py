@@ -50,9 +50,8 @@ def _get_tracer_from_file(file_path, ):
         try:
             with open(f) as fp:
                 sources_dict[str(f)] = fp.read()
-        except Exception as e:
-            logger.warning(f"Failed to read {f}: {e}")
-            continue
+        except OSError as e:
+            raise ValueError(f"Failed to read source {f}: {e}") from e
 
     if not sources_dict:
         raise ValueError(f"Failed to read any .sv source in {file_path}")
@@ -247,11 +246,18 @@ def _emit_snapshot_detail(manager, tag: str, json_output: bool) -> None:
     """[iter_262] 单个快照详情 (原 `snapshot show` 的实现, 由 `snapshot list TAG` 分派)。"""
     info = manager.show(tag)
     if not info:
-        print(f"Snapshot not found: {tag}")
+        if json_output:
+            print(json.dumps({"ok": False, "tag": tag,
+                              "error": "snapshot not found",
+                              "error_code": "E_INVALID_REQUEST"},
+                             indent=2))
+        else:
+            print(f"Snapshot not found: {tag}")
         raise typer.Exit(code=1)
 
     if info.get("error"):
         if json_output:
+            info.setdefault("error_code", "E_INVALID_REQUEST")
             print(json.dumps(info, indent=2))
         else:
             print(f"Snapshot invalid: {tag}: {info['error']}")
@@ -278,6 +284,17 @@ def _emit_snapshot_detail(manager, tag: str, json_output: bool) -> None:
             print(f"\nElaboration errors: {len(info['elaboration_errors'])}")
 
 
+def _delete_json_guard(tag: str, force: bool, json_output: bool,
+                       pretty: bool) -> None:
+    if force or not json_output:
+        return
+    print(json.dumps({"ok": False, "tag": tag, "deleted": False,
+                      "error": "--force is required with --json",
+                      "error_code": "E_INVALID_REQUEST"},
+                     indent=2 if pretty else None, ensure_ascii=False))
+    raise typer.Exit(code=1)
+
+
 @snapshot_app.command()
 def delete(
     tag: str = typer.Argument(..., help="Snapshot tag"),
@@ -290,11 +307,13 @@ def delete(
     if not manager.show(tag):
         if json_output:
             print(json.dumps({"ok": False, "tag": tag, "deleted": False,
-                              "error": "snapshot not found"},
+                              "error": "snapshot not found",
+                              "error_code": "E_INVALID_REQUEST"},
                              indent=2 if pretty else None, ensure_ascii=False))
             raise typer.Exit(code=1)
         print(f"Snapshot not found: {tag}")
         raise typer.Exit(code=1)
+    _delete_json_guard(tag, force, json_output, pretty)
     if not force:
         confirm = input(f"Delete snapshot '{tag}'? [y/N]: ")
         if confirm.lower() != "y":
@@ -326,7 +345,8 @@ def _looks_like_file(arg: str) -> bool:
 def _snapshot_compare_error(tag: str, json_output: bool, pretty: bool) -> None:
     if json_output:
         print(json.dumps({"ok": False, "command": "snapshot_compare",
-                          "error": f"Snapshot not found: {tag}"},
+                          "error": f"Snapshot not found: {tag}",
+                          "error_code": "E_INVALID_REQUEST"},
                          indent=2 if pretty else None, ensure_ascii=False))
     else:
         print(f"Snapshot not found: {tag}")

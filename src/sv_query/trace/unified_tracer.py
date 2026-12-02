@@ -655,6 +655,8 @@ class UnifiedTracer:
 
         if not isinstance(snapshot, dict):
             raise ValueError("snapshot root is not an object")
+        from .core.snapshot_manager import validate_snapshot_version
+        validate_snapshot_version(snapshot)
         graph = SignalGraph.from_dict(snapshot)
         mig_data = snapshot.get("module_graph")
         if mig_data is not None and not isinstance(mig_data, dict):
