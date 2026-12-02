@@ -2639,10 +2639,27 @@ class GraphBuilder:
                     clock_nodes.add(other)
                     queue.append(other)
 
+    def _clock_alias_targets(self, clock_nodes: set[str]) -> set[str]:
+        targets: set[str] = set()
+        for (src, dst), edges in self.graph._edge_data.items():
+            if src not in clock_nodes and dst not in clock_nodes:
+                continue
+            leaf = src.rsplit(".", 1)[-1]
+            if any(e.kind == EdgeKind.DRIVER and not e.condition
+                   and e.expression.strip() == leaf for e in edges):
+                targets.update((src, dst))
+        return targets
+
     def _mark_special_signals(self):
-        # Clock identity comes only from semantic CLOCK edges + CONNECTION
-        # propagation; signal names must not decide RTL semantics (P200-A23).
-        self._propagate_connection_clock(self._semantic_clock_nodes())
+        # Clock identity comes only from semantic CLOCK edges + direct-copy
+        # DRIVER aliases + CONNECTION propagation; names never decide it.
+        clocks = self._semantic_clock_nodes()
+        while True:
+            self._propagate_connection_clock(clocks)
+            aliases = self._clock_alias_targets(clocks)
+            if aliases <= clocks:
+                break
+            clocks |= aliases
 
         # [P199.22] Reset identity comes only from semantic RESET edges.
         for edges in self.graph._edge_data.values():

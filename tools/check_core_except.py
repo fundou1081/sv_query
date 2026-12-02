@@ -101,8 +101,16 @@ def scan_source(path: Path) -> list[tuple[int, str]]:
     for node in ast.walk(tree):
         if not isinstance(node, ast.ExceptHandler):
             continue
-        is_broad = node.type is None or (
-            isinstance(node.type, ast.Name) and node.type.id == "Exception")
+        if node.type is None:
+            is_broad = True
+        elif isinstance(node.type, ast.Tuple):
+            is_broad = any(
+                isinstance(item, ast.Name)
+                and item.id in ("Exception", "BaseException")
+                for item in node.type.elts)
+        else:
+            is_broad = (isinstance(node.type, ast.Name)
+                        and node.type.id in ("Exception", "BaseException"))
         if not is_broad:
             continue
         body = _body_text(lines, node)

@@ -19,6 +19,15 @@ endmodule
     assert graph.get_node("top.clk").is_clock is True
     assert graph.get_node("top.clock_data").is_clock is False
 
+    alias = """module top(input logic clk, input logic d, output logic q);
+  logic clk_buf; assign clk_buf = clk;
+  always_ff @(posedge clk_buf) q <= d; endmodule
+"""
+    at = UnifiedTracer(sources={"top.sv": alias})
+    ag = at.build_graph()
+    assert ag.get_node("top.clk").is_clock is True
+    assert ag.get_node("top.clk_buf").is_clock is True
+
 
 def test_a24_edge_identity_keeps_semantics():
     from sv_query.trace.core.graph.models import EdgeKind, SignalGraph, TraceEdge
@@ -32,10 +41,19 @@ def test_a24_edge_identity_keeps_semantics():
     graph.add_trace_edge(TraceEdge(**common, clock_domain="clk_b"))
     graph.add_trace_edge(TraceEdge(**common, condition_chain=["en"]))
     graph.add_trace_edge(TraceEdge(**common, condition_chain=["!en"]))
-    assert len(graph.get_edges("top.a", "top.q")) == 6
+    from sv_query.trace.core.graph.models import SourceLocation
+
+    graph.add_trace_edge(TraceEdge(**common, source_location=SourceLocation(
+        file="a.sv", line_start=1, line_end=1)))
+    graph.add_trace_edge(TraceEdge(**common, source_location=SourceLocation(
+        file="a.sv", line_start=2, line_end=2)))
+    assert len(graph.get_edges("top.a", "top.q")) == 8
+    graph.add_trace_edge(TraceEdge(**common, bit_slice="[7]"))
+    graph.add_trace_edge(TraceEdge(**common, bit_slice="[7]"))
+    assert len(graph.get_edges("top.a", "top.q")) == 9
 
 
-def test_a25_except_gate_scope():
+def test_a25_except_gate_scope(tmp_path):
     sys.path.insert(0, str(ROOT / "tools"))
     import check_core_except as tool
 
@@ -44,6 +62,11 @@ def test_a25_except_gate_scope():
     assert "src/sv_query/trace/core/query/verification.py" in tool.CORE_FILES
     assert "src/sv_query/trace/core/graph/dataflow.py" in tool.CORE_FILES
     assert tool.scan(ROOT) == []
+    tuple_source = tmp_path / "tuple_except.py"
+    tuple_source.write_text(
+        "def f():\n    try:\n        return 1\n"
+        "    except (Exception,):\n        return []\n")
+    assert tool.scan_source(tuple_source)
 
 
 def test_a26_config_packaged(tmp_path, monkeypatch):

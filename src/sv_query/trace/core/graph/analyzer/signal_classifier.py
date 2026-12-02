@@ -19,12 +19,12 @@ signal_classifier — 基于现有图元数据区分 control 信号 vs data 信�
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from pathlib import Path
 
 from ..models import EdgeKind, NodeKind, SignalGraph, TraceEdge, TraceNode
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -102,8 +102,8 @@ def _auto_load_default_config() -> None:
     """[P1-4] 在 classify_graph() 首次调用时静默加载默认 YAML。
 
     路径探测顺序:
-      1. sv_query/config/signal_classify.yaml
-      2. CWD/config/signal_classify.yaml
+      1. CWD/config/signal_classify.yaml (project override)
+      2. 包内 sv_query/config/signal_classify.yaml (installed default)
       3. 不存在 → 不动, 用 builtin fallback
     """
     # sv_query/ 包根目录 (本文件所在位置的爷爷级别)
@@ -111,10 +111,9 @@ def _auto_load_default_config() -> None:
     _here = Path(__file__).resolve()
     # 1. sv_query/config/ 路径
     sv_query_root = _here.parents[4] if len(_here.parents) >= 5 else None
-    candidates = []
+    candidates = [Path.cwd() / "config" / "signal_classify.yaml"]
     if sv_query_root:
         candidates.append(sv_query_root / "config" / "signal_classify.yaml")
-    candidates.append(Path.cwd() / "config" / "signal_classify.yaml")
     for path in candidates:
         if path.exists():
             try:
