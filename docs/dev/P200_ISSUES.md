@@ -56,6 +56,8 @@ work can be reviewed as vertical slices.
 
 - ✅ P200-A01, P200-A02 — P200.1; tests in `sim/tests/unit/test_p200_01_claim_authority.py`
   (12 tests; CLI/session fallback parity, control-edge rejection, strict bool).
+- ✅ P200-A20/A21 — P200.9; tests in `sim/tests/unit/test_p200_09_snapshot_json.py`
+  (6 tests; non-interactive JSON, strict files/dirs, version validation).
 - ✅ P200-A19 — P200.8; tests in `sim/tests/unit/test_p200_08_query_service.py`
   (7 tests; snapshot/class scope, $root, invalid claim/instance envelopes).
 - ✅ P200-A15–A18 — P200.7; tests in `sim/tests/unit/test_p200_07_filelist_plan.py`
