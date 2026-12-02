@@ -21,8 +21,8 @@
 #   host_module (elaboration 路径; 多实例模块 = 逐实例记录, 定义级去重未来项)。
 # - Q3 约束作用于 rand 属性; 属性是否 rand 的标记 = 未来 (semantic 侧)。
 # ==============================================================================
-from dataclasses import dataclass, field
 import logging
+from dataclasses import dataclass, field
 
 logger = logging.getLogger(__name__)
 
@@ -178,7 +178,8 @@ class CovergroupTracer:
                     info.sampled.append(sid)
                     try:
                         info.drivers.extend(r.id for r in self._tr.trace_fanin(sid))
-                    except Exception:
+                    except Exception as exc:
+                        logger.debug("covergroup driver lookup skipped: %s", exc)
                         continue
                 # 驱动去重保序
                 seen = set()
@@ -259,7 +260,8 @@ class CovergroupTracer:
                     prop_id = f"{inst}.{s.name}" if inst else f"{cg.in_class}.{s.name}"
                     try:
                         cons = self._tr.trace_constraints(prop_id)
-                    except Exception:
+                    except Exception as exc:
+                        logger.debug("covergroup constraint lookup skipped: %s", exc)
                         cons = []
                     out.append(RandLinkage(
                         cg_name=cg.name, cp_name=cp.name,

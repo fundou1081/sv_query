@@ -342,7 +342,7 @@ def _generate_suggestion(signal_id: str, fanout: int, kind: str, info: dict) -> 
     signal_name = signal_id.split(".")[-1] if "." in signal_id else signal_id
 
     # 时钟信号
-    if info.get("is_clock", False) or "clk" in signal_name.lower():
+    if info.get("is_clock", False):
         if fanout > 100:
             return "🔴 时钟网络过重，建议 clock gating"
         elif fanout > 50:

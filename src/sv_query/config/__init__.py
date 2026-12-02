@@ -1,0 +1,1 @@
+"""Packaged signal-classification defaults."""

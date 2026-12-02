@@ -8,7 +8,10 @@
 """
 from __future__ import annotations
 
+import logging
 import re
+
+logger = logging.getLogger(__name__)
 
 
 _ROLE_BASES = (
@@ -37,7 +40,8 @@ _P_SEQ_RE = re.compile(r"`uvm_declare_p_sequencer\s*\(\s*([A-Za-z_]\w*)")
 def _source(adapter, cls) -> str:
     try:
         return adapter.get_source_text(cls) or ""
-    except Exception:
+    except Exception as exc:
+        logger.debug("UVM source text unavailable: %s", exc)
         return ""
 
 
@@ -115,7 +119,8 @@ def uvm_class_info(adapter, cls, class_name: str, hierarchy) -> dict:
     text = _source(adapter, cls)
     try:
         file_name, line, _, _ = adapter.get_source_location(cls)
-    except Exception:
+    except Exception as exc:
+        logger.debug("UVM source location unavailable: %s", exc)
         file_name, line = "", 0
     pseq = _P_SEQ_RE.search(text)
     return {

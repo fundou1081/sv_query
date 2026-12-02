@@ -6,10 +6,14 @@ Verification is intentionally conservative: unsupported checks are reported as
 """
 from __future__ import annotations
 
+import logging
+
 from .... import errors as _errors
 from ..graph.models import NodeKind
 from . import verification as shared_verify
 from .consistency import _check_bit_mapping, _check_reciprocity
+
+logger = logging.getLogger(__name__)
 
 
 class SessionQueryError(ValueError):
@@ -36,7 +40,8 @@ def normalize_scope_path(tracer, path: object) -> str:
                 adapter = tracer._get_adapter()
                 roots = [str(getattr(t, "hierarchicalPath", ""))
                          for t in getattr(adapter._root, "topInstances", [])]
-            except Exception:
+            except Exception as exc:
+                logger.debug("snapshot root discovery failed: %s", exc)
                 roots = []
         if not roots:
             paths = [nid.split(".", 1)[0] for nid in tracer.get_graph().nodes()
@@ -251,14 +256,16 @@ def _scope_parameters(tracer, path: str) -> list[dict]:
                 val = getattr(p, "value", None)
                 try:
                     text = val.toString() if hasattr(val, "toString") else str(val)
-                except Exception:
+                except Exception as exc:
+                    logger.debug("parameter stringify failed: %s", exc)
                     text = None
                 rows.append({"name": str(getattr(p, "name", "")),
                              "value": text,
                              "is_overridden": bool(getattr(p, "isOverridden", False)),
                              "is_local_param": bool(getattr(p, "isLocalParam", False))})
             return rows
-    except Exception:
+    except Exception as exc:
+        logger.debug("scope parameter scan failed: %s", exc)
         return []
     return []
 

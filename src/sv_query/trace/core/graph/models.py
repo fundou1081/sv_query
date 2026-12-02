@@ -516,6 +516,10 @@ class SignalGraph(nx.DiGraph):
                 and existing_edge.expression == edge.expression
                 and existing_edge.expr_id == edge.expr_id
                 and existing_edge.assignment_id == edge.assignment_id
+                and existing_edge.clock_domain == edge.clock_domain
+                and existing_edge.bit_slice == edge.bit_slice
+                and existing_edge.source_location == edge.source_location
+                and existing_edge.condition_chain == edge.condition_chain
             ):
                 return  # 完全重复，跳过
 

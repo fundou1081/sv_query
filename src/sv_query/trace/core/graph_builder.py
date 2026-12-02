@@ -2617,12 +2617,32 @@ class GraphBuilder:
 
         logger.debug("_elaborate_wrapper_passthroughs: added %d passthrough edges", added)
 
-    def _mark_special_signals(self):
-        for _node_id, node in self.graph._node_data.items():
-            name_lower = safe_str(safe_attr(node, "name", "")).lower()
+    def _semantic_clock_nodes(self) -> set[str]:
+        nodes: set[str] = set()
+        for edges in self.graph._edge_data.values():
+            nodes.update(e.src for e in edges if e.kind == EdgeKind.CLOCK)
+        return nodes
 
-            if "clk" in name_lower or "clock" in name_lower:
+    def _propagate_connection_clock(self, clock_nodes: set[str]) -> None:
+        queue = list(clock_nodes)
+        while queue:
+            nid = queue.pop()
+            node = self.graph.get_node(nid)
+            if node is not None:
                 node.is_clock = True
+            for (src, dst), edges in self.graph._edge_data.items():
+                if src != nid and dst != nid:
+                    continue
+                other = dst if src == nid else src
+                if (other not in clock_nodes
+                        and any(e.kind == EdgeKind.CONNECTION for e in edges)):
+                    clock_nodes.add(other)
+                    queue.append(other)
+
+    def _mark_special_signals(self):
+        # Clock identity comes only from semantic CLOCK edges + CONNECTION
+        # propagation; signal names must not decide RTL semantics (P200-A23).
+        self._propagate_connection_clock(self._semantic_clock_nodes())
 
         # [P199.22] Reset identity comes only from semantic RESET edges.
         for edges in self.graph._edge_data.values():

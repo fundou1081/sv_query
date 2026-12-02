@@ -105,6 +105,7 @@ namespaces = true
 
 [tool.setuptools.package-data]
 "sv_query.trace" = ["py.typed"]
+"sv_query.config" = ["*.yaml"]
 
 # -----------------------------------------------------------------------------
 # 测试

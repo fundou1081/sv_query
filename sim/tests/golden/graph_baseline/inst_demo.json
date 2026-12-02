@@ -297,7 +297,7 @@
     {
       "bit_range": null,
       "id": "inst_demo.clk",
-      "is_clock": true,
+      "is_clock": false,
       "is_enable": false,
       "is_port": true,
       "is_reset": false,

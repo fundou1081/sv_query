@@ -740,11 +740,7 @@ class DataFlowGraph:
                     match.group(1)
                     dst_struct_path = edge.expression[: match.start()]
                     # dst_struct_path 可能是相对路径如 pkt2,需要解析为完整路径
-                    # 尝试解析 dst_struct_path
-                    try:
-                        dst_struct_resolved = dst_struct_path
-                    except Exception:
-                        dst_struct_resolved = dst_struct_path
+                    dst_struct_resolved = dst_struct_path
 
                     # 确保 dst_struct_resolved 在图中
                     if dst_struct_resolved not in nx_graph.nodes():
@@ -1045,7 +1041,8 @@ class DataFlowGraph:
             if classification is None:
                 return []
             pipeline_info = detect_pipeline(self.signal_graph, classification)
-        except Exception:
+        except Exception as exc:
+            logger.debug("pipeline classification unavailable: %s", exc)
             return []
 
         if not pipeline_info.stages:

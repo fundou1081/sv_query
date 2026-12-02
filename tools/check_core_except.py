@@ -12,6 +12,9 @@ import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+CORE_DIRS = (
+    "src/sv_query/trace/core/query",
+)
 CORE_FILES = (
     "src/sv_query/cli/core/semantic/trace.py",
     "src/sv_query/cli/core/semantic/paths.py",
@@ -24,7 +27,16 @@ CORE_FILES = (
     "src/sv_query/cli/core/locate/session_cmd.py",
     "src/sv_query/trace/core/cache/ast_cache.py",
     "src/sv_query/trace/core/cache/build_identity.py",
+    "src/sv_query/trace/core/graph/dataflow.py",
+    "src/sv_query/trace/core/graph/analyzer/controlflow_analyzer.py",
+    "src/sv_query/trace/core/compiler.py",
+    "src/sv_query/trace/core/sv_preprocessor.py",
 )
+CORE_FILES = CORE_FILES + tuple(sorted(
+    str(path.relative_to(ROOT))
+    for directory in CORE_DIRS
+    for path in (ROOT / directory).glob("*.py")
+))
 EXPLICIT_NAMES = (
     "unknown", "partial", "error", "errors", "status", "truncated",
     "unresolved", "violations",

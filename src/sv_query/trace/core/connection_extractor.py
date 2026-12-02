@@ -480,11 +480,10 @@ class ConnectionExtractor:
         width = self._port_width(all_widths, inst_module_name, port_name,
                                  signal_name, inst_path)
         inst_port_id = f"{inst_path}.{port_name}"
-        lower = port_name.lower()
         result.nodes.append(TraceNode(
             id=inst_port_id, name=port_name, module=inst_path, kind=kind,
             width=width, is_port=True,
-            is_clock=("clk" in lower), is_reset=False,
+            is_clock=False, is_reset=False,
             extra={**extra, "width": width}))
         if iface is not None:
             return

@@ -898,6 +898,7 @@ endmodule
     except CompilationError as e:
         print(f"❌ 编译错误: {e}")
     except Exception as e:
+        logger.error("compile visitor failed: %s", e)
         print(f"❌ 错误: {e}")
         import traceback
 

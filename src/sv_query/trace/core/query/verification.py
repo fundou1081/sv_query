@@ -6,7 +6,11 @@ here exactly once.
 """
 from __future__ import annotations
 
+import logging
+
 from ..graph import contracts
+
+logger = logging.getLogger(__name__)
 
 
 def claim_result(claim: dict, status: str, *, reason="", evidence=None,
@@ -133,6 +137,7 @@ def _reachable_path(tracer, claim, sid, did) -> dict:
         reverse = (resolver.find_path(did, sid, directed=True) is not None
                    if bidirectional else None)
     except Exception as exc:
+        logger.debug("path search failed: %s", exc)
         return claim_result(claim, "unknown", reason=f"path search failed: {exc}")
     if reachable and (reverse is None or reverse):
         return claim_result(claim, "verified", evidence=[
