@@ -84,6 +84,15 @@ class CacheKeyError(ValueError):
 
 
 _HDL_EXTS = {".sv", ".svh", ".v", ".vh", ".inc"}
+_HEX = frozenset("0123456789abcdef")
+
+
+def _is_legacy_cache_name(path: Path) -> bool:
+    """Legacy plain-JSON caches are 64-hex content keys, not arbitrary user JSON."""
+    if path.suffix != LEGACY_SUFFIX:
+        return False
+    stem = path.stem
+    return len(stem) >= 16 and set(stem.lower()) <= _HEX
 
 
 def _read_for_key(path: Path) -> bytes:
@@ -343,6 +352,8 @@ class ASTCache:
         entries = []
         for p in list(self.cache_dir.glob(f"*{CACHE_SUFFIX}")) + \
                  list(self.cache_dir.glob(f"*{LEGACY_SUFFIX}")):
+            if p.suffix == LEGACY_SUFFIX and not _is_legacy_cache_name(p):
+                continue
             try:
                 st = p.stat()
             except OSError:
@@ -528,6 +539,17 @@ class ASTCache:
         # [iter_271] 写盘后检查总量上限, 按 mtime LRU 淘汰旧条目
         self._enforce_size_limit()
 
+    def _clear_all_files(self) -> None:
+        owned = [p for p in (
+            list(self.cache_dir.glob(f"*{CACHE_SUFFIX}"))
+            + list(self.cache_dir.glob(f"*{LEGACY_SUFFIX}")))
+            if p.suffix != LEGACY_SUFFIX or _is_legacy_cache_name(p)]
+        for p in owned:
+            try:
+                p.unlink()
+            except OSError as e:
+                logger.warning("缓存清除失败 (%s): %s", p, e)
+
     def invalidate(self, cache_key: str | None = None) -> None:
         """[Golden] 清除缓存
 
@@ -553,11 +575,7 @@ class ASTCache:
             self._memory_cache.clear()
             if not self.enabled:
                 return
-            for p in list(self.cache_dir.glob(f"*{CACHE_SUFFIX}")) + list(self.cache_dir.glob(f"*{LEGACY_SUFFIX}")):
-                try:
-                    p.unlink()
-                except OSError as e:
-                    logger.warning("缓存清除失败 (%s): %s", p, e)
+            self._clear_all_files()
             logger.info("All cache cleared")
 
     def list_cache(self) -> list[dict]:
@@ -568,6 +586,8 @@ class ASTCache:
         candidates = sorted(self.cache_dir.glob(f"*{CACHE_SUFFIX}")) + \
                      sorted(self.cache_dir.glob(f"*{LEGACY_SUFFIX}"))
         for p in candidates:
+            if p.suffix == LEGACY_SUFFIX and not _is_legacy_cache_name(p):
+                continue
             try:
                 if p.suffix == ".gz":
                     with gzip.open(p, "rt", encoding="utf-8") as f:

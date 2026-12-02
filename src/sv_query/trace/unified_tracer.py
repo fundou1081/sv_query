@@ -142,6 +142,37 @@ class SnapshotCapabilityError(RuntimeError):
         self.available = available
 
 
+def _literal_include_target(line: str) -> str:
+    stripped = line.strip()
+    if not stripped.startswith("`include"):
+        return ""
+    rest = stripped[len("`include"):].strip()
+    if not rest.startswith('"'):
+        return ""
+    end = rest.find('"', 1)
+    return rest[1:end] if end > 1 else ""
+
+
+def _source_contains_uvm(path: Path, text: str, seen: set[str]) -> bool:
+    if any(t in text for t in ("uvm_pkg", "uvm_sequence", "uvm_driver")):
+        return True
+    for line in text.splitlines():
+        target = _literal_include_target(line)
+        if not target:
+            continue
+        header = (path.parent / target).resolve()
+        if header in seen or not header.is_file():
+            continue
+        seen.add(header)
+        try:
+            content = header.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if _source_contains_uvm(header, content, seen):
+            return True
+    return False
+
+
 class UnifiedTracer:
 
     """统一追踪入口"""
@@ -214,17 +245,21 @@ class UnifiedTracer:
         mode = (_os.environ.get("SVQ_BIT_BRIDGE") or "one").strip().lower()
         return mode if mode in ("one", "full") else "one"
 
-    def _identity_include_dirs(self) -> tuple[str, ...]:
+    def _source_mentions_uvm(self, source_map=None) -> bool:
+        seen: set[str] = set()
+        for name, text in (source_map or self._sources or {}).items():
+            if _source_contains_uvm(Path(name).resolve(), text, seen):
+                return True
+        return False
+
+    def _identity_include_dirs(self, source_map=None) -> tuple[str, ...]:
         dirs = [str(d) for d in self._include_dirs]
         try:
             from .core.compiler import DEFAULT_UVM_SRC
         except ImportError:
             DEFAULT_UVM_SRC = None
-        needed = any(
-            "uvm_pkg" in text or "uvm_sequence" in text or "uvm_driver" in text
-            for text in (self._sources or {}).values()
-        )
-        if needed and DEFAULT_UVM_SRC and DEFAULT_UVM_SRC not in dirs:
+        if (self._source_mentions_uvm(source_map)
+                and DEFAULT_UVM_SRC and DEFAULT_UVM_SRC not in dirs):
             dirs.append(DEFAULT_UVM_SRC)
         return tuple(dirs)
 
@@ -237,7 +272,7 @@ class UnifiedTracer:
         cache = get_cache()
         try:
             source_map = self._sources if sources_override is None else sources_override
-            identity_dirs = self._identity_include_dirs()
+            identity_dirs = self._identity_include_dirs(source_map)
             if self._filelist and sources_override is None:
                 source_hash = cache.compute_filelist_hash(
                     self._filelist, identity_dirs)
@@ -1064,7 +1099,9 @@ class UnifiedTracer:
             depth: 1=只看直接后继, N=递归 N 层, None=递归到底
         """
         self.build_graph(required_capabilities={"graph", "mig"})
-        return self._load_tracer.trace(signal, module, depth=depth)
+        chain = self._load_tracer.trace(signal, module, depth=depth)
+        chain.loads.sort(key=lambda n: str(getattr(n, "id", n)))
+        return chain
 
     def trace_fanout(
         self,
@@ -1116,7 +1153,10 @@ class UnifiedTracer:
             DriverChain - 包含 DriverInfo 列表
         """
         self.build_graph(required_capabilities={"graph", "mig"})
-        return self._signal_tracer.trace_detailed(signal, module)
+        chain = self._signal_tracer.trace_detailed(signal, module)
+        chain.drivers.sort(key=lambda d: str(getattr(d, "id", "")))
+        chain.loads.sort(key=lambda n: str(getattr(n, "id", n)))
+        return chain
 
     def trace_fanin_detailed(self, signal: str, module: str = None, depth: int | None = None) -> list:
         """[方案C] Trace signal fanin with detailed driver information
