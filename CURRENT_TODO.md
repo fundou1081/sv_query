@@ -2,17 +2,20 @@
 
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验；动态值由外部波形工具提供。
-> **状态**: 0.3.10 已发布；2026-12-01 worker audit 发现 0 P0 / 20 P1；0.3.11 hotfix：P200.1–P200.14 已完成，等待 CI 绿后 tag/publish。
+> **状态**: 0.3.10 已发布；P200.1–P200.14 已完成（gate 3584）；0.3.11 等待 CI 全绿后 tag/publish；下一阶段 P201 real-project/differential hardening。
 > **最后更新**: 2026-12-03 (P200.14 release gate complete; not tagged/published)
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P193.10 external trial users** `<待做>`（P200.14 gate ✅；0.3.11 未 tag/publish）
+- **当前 item**: **P200.15 0.3.11 publication after CI** `<进行中>`（CI 全绿 → tag v0.3.11 → PyPI smoke）
 - **0.3.11**: 计划见 [docs/dev/P200_PLAN.md](docs/dev/P200_PLAN.md)；issue/test 台账见 [docs/dev/P200_ISSUES.md](docs/dev/P200_ISSUES.md)；P200.1–P200.14 ✅；0.3.11 已准备，未 tag/publish。
 - **发布**: 0.3.10 已上 PyPI/GitHub（tag `v0.3.10`）；0.3.10 不 retag，修复走 0.3.11。
 - **未完成叶子**:
+  - P200.15（0.3.11 tag/publish，等 CI）
+  - P201.1–P201.5（0.3.12：real-project closure / differential oracle /
+    residual P2 / blind trials / release gate）
   - P194.5d（blocked，外部 benchmark）
   - P193.10（外部 trial users，排在 hotfix 后）
 
@@ -29,6 +32,27 @@
 ```
 
 审计基线：0 P0 / 20 P1；详细验收见 [docs/dev/P200_PLAN.md](docs/dev/P200_PLAN.md)。
+
+### 0.3.11 发布收尾（P200.15）
+
+```text
+1. 等 GitHub Actions 4 个 test matrix job 全绿
+2. 确认 v0.3.10 tag/commit 未变
+3. git tag -a v0.3.11 && git push origin v0.3.11
+4. PyPI 发布后 smoke: pip install sv_query==0.3.11
+```
+
+### 0.3.12 实践计划（P201，待做）
+
+```text
+P201.1 real-project closure: CVA6 / openofdm / neorv32 filelist 修复，
+       至少 4 个真实项目跑 stats/drivers/paths/dataflow/verify
+P201.2 differential oracle: bit/struct/dataflow/latency 对照 Verilator/iverilog
+P201.3 residual P2: gated clock、nested generate-local、snapshot children、
+       cross-file `define guard
+P201.4 agent blind trials: false-verified / evidence reproducibility
+P201.5 0.3.12 release gate
+```
 
 P199 完成摘要：
 
