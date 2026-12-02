@@ -214,6 +214,20 @@ class UnifiedTracer:
         mode = (_os.environ.get("SVQ_BIT_BRIDGE") or "one").strip().lower()
         return mode if mode in ("one", "full") else "one"
 
+    def _identity_include_dirs(self) -> tuple[str, ...]:
+        dirs = [str(d) for d in self._include_dirs]
+        try:
+            from .core.compiler import DEFAULT_UVM_SRC
+        except ImportError:
+            DEFAULT_UVM_SRC = None
+        needed = any(
+            "uvm_pkg" in text or "uvm_sequence" in text or "uvm_driver" in text
+            for text in (self._sources or {}).values()
+        )
+        if needed and DEFAULT_UVM_SRC and DEFAULT_UVM_SRC not in dirs:
+            dirs.append(DEFAULT_UVM_SRC)
+        return tuple(dirs)
+
     def _build_identity(self, target_module: str | None, sources_override=None):
         """[P194.2a] single typed cache identity; no hand-built keys."""
         from sv_query.trace.core.cache import get_cache
@@ -223,12 +237,13 @@ class UnifiedTracer:
         cache = get_cache()
         try:
             source_map = self._sources if sources_override is None else sources_override
+            identity_dirs = self._identity_include_dirs()
             if self._filelist and sources_override is None:
                 source_hash = cache.compute_filelist_hash(
-                    self._filelist, self._include_dirs)
+                    self._filelist, identity_dirs)
             elif source_map:
                 source_hash = cache.compute_sources_hash(
-                    source_map, self._include_dirs)
+                    source_map, identity_dirs)
             else:
                 return None
         except (OSError, FileNotFoundError, ValueError) as e:
@@ -236,7 +251,7 @@ class UnifiedTracer:
             return None
         return BuildIdentity(
             source_hash=source_hash,
-            include_dirs=tuple(str(d) for d in self._include_dirs),
+            include_dirs=identity_dirs,
             defines=tuple(sorted(self._defines.items())),
             preprocess_macros=self._preprocess_macros,
             inject_timescale=self._inject_timescale,
@@ -508,6 +523,8 @@ class UnifiedTracer:
         self._build_error = None
         try:
             # 尝试从缓存加载
+            if use_cache and self._filelist:
+                self._load_filelist_sources()
             identity = self._build_identity(target_module) if use_cache else None
             cache_key = identity.key() if identity is not None else None
             self._cache_key = cache_key
@@ -1065,24 +1082,26 @@ class UnifiedTracer:
         看到条件表达式 (?: / case) 的两个分支.
         """
         self.build_graph(required_capabilities={"graph", "mig"})
-        return self._signal_tracer.trace_fanout(
+        rows = self._signal_tracer.trace_fanout(
             signal, module, depth,
             include_clock=include_clock,
             include_reset=include_reset,
             include_control=include_control,
             include_conditional=include_conditional,
         )
+        return sorted(rows, key=lambda n: str(getattr(n, "id", n)))
 
     def trace_fanin(self, signal: str, module: str = None, depth: int | None = None,
                     include_clock: bool = False, include_reset: bool = False,
                     include_control: bool = False) -> list:
         self.build_graph(required_capabilities={"graph", "mig"})
-        return self._signal_tracer.trace_fanin(
+        rows = self._signal_tracer.trace_fanin(
             signal, module, depth,
             include_clock=include_clock,
             include_reset=include_reset,
             include_control=include_control,
         )
+        return sorted(rows, key=lambda n: str(getattr(n, "id", n)))
 
     def trace_detailed(self, signal: str, module: str = None) -> DriverChain:
         """[方案C] Trace signal with detailed driver information
@@ -1111,7 +1130,9 @@ class UnifiedTracer:
             List[DriverInfo] - 驱动信息列表
         """
         self.build_graph(required_capabilities={"graph", "mig"})
-        return self._signal_tracer.trace_fanin_detailed(signal, module, depth)
+        rows = self._signal_tracer.trace_fanin_detailed(signal, module, depth)
+        return sorted(rows, key=lambda d: (
+            getattr(d, "distance", None) or 0, str(getattr(d, "id", ""))))
 
     # =========================================================================
     # 模块追踪 API
