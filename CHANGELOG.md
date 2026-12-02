@@ -3,6 +3,13 @@
 > 完整历史 changelog. README 短版只展示"为什么用 sv_query" + 5 分钟上手.
 > 详细 release notes 看这里.
 
+## 2026-12-02 (0.3.11 beta — P200 audit fixes)
+
+- P200.1–P200.13: bit/struct layouts, evidence, event roles, syntax,
+  filelist/preprocess, session parity, snapshot safety, determinism/cache,
+  control/dataflow, P2 hardening, claims/docs/CI.
+- Graph semantics 33; full gate 3583 passed.
+
 ## 2026-11-30 (0.3.10 beta — semantic reset / CDC removal)
 
 - P199.21–24: async reset identity from semantic event+guard polarity;

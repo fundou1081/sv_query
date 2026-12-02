@@ -16,7 +16,7 @@
 - [x] `CHANGELOG.md` has the release entry.
 - [x] Independent worker review artifact exists for HEAD, with no open P0/P1
   (see [CODE_REVIEW_PROTOCOL](docs/dev/CODE_REVIEW_PROTOCOL.md)).
-- [x] Version in `pyproject.toml` is final (`0.3.10` for the current beta).
+- [x] Version in `pyproject.toml` is final (`0.3.11` for the current beta).
 - [x] `docs/KNOWN_LIMITATIONS.md` is linked from README.
 - [x] No `package.json` / `package-lock.json` at the repository root.
 - [x] Dependency ranges are compatible ranges, not exact runtime pins.
@@ -65,8 +65,8 @@ python3 -m venv /tmp/svq-release-venv
 ```bash
 git checkout main
 git pull
-git tag -a v0.3.10 -m "sv_query 0.3.10 beta"
-git push origin v0.3.10
+git tag -a v0.3.11 -m "sv_query 0.3.11 beta"
+git push origin v0.3.11
 ```
 
 Pushing a `v*` tag triggers `.github/workflows/release.yml`:
@@ -80,7 +80,7 @@ After publish:
 ```bash
 pip index versions sv_query
 python3 -m venv /tmp/svq-pypi-smoke
-/tmp/svq-pypi-smoke/bin/pip install sv_query==0.3.10
+/tmp/svq-pypi-smoke/bin/pip install sv_query==0.3.11
 /tmp/svq-pypi-smoke/bin/sv_query capabilities --json
 ```
 
@@ -99,7 +99,7 @@ sv_query 0.3.6  published (P196 snapshot/session correctness)
 sv_query 0.3.7  published 2026-11-27 (P194/P197/P198 correctness + docs)
 sv_query 0.3.8  published 2026-11-27 (P194.5j real-project P1 fixes)
 sv_query 0.3.9  published 2026-11-28 (P194.5 provenance/cache/evidence)
-sv_query 0.3.10 published 2026-11-30 (P199 semantic reset / CDC removal / scanner)
+sv_query 0.3.11 published 2026-12-02 (P200 audit fixes)
 ```
 
 ## 5. Rollback
