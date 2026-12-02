@@ -96,3 +96,21 @@ fix; tests are added per P200 item, not all upfront.
 - P199 reset/CDC/scanner guarantees remain green.
 - Independent worker review archived; no open P0/P1.
 - 0.3.11 published only after release review.
+
+## After 0.3.11 (P201, planned)
+
+P200 closes the audit findings; it is not evidence that no semantic gaps
+remain. The next phase is deliberately empirical:
+
+1. **P201.1 real-project closure** — repair CVA6/openofdm/neorv32 filelists and
+   run stats/drivers/paths/dataflow/verify on at least four real projects.
+2. **P201.2 differential oracle** — compare bit/struct/dataflow/latency answers
+   against Verilator/iverilog or external simulation, not only golden JSON.
+3. **P201.3 residual P2 semantics** — gated clocks, nested generate-local
+   structs, snapshot root children, cross-file `` `define `` guard.
+4. **P201.4 agent blind trials** — score false-verified and evidence
+   reproducibility on real RTL queries.
+5. **P201.5 0.3.12 release gate** — full gate, wheel smoke, independent review.
+
+No full re-audit of already-reviewed P200 code is planned; reviews target
+changed surfaces and the new empirical failures.
