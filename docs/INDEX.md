@@ -11,8 +11,8 @@
 | 项 | 值 | 说明 |
 |---|---|---|
 | 源码规模 | 161 文件 / 53,977 行 | `find src -name "*.py"`（2026-11-16 实测） |
-| 测试规模 | 529 测试文件 / 76,895 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
-| 全量 (canonical) | **3570 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 123 `deferred` (opensource suite); 35 subtests) | **2026-12-01 P200.10 全量复核（3570）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 测试规模 | 530 测试文件 / 77,051 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
+| 全量 (canonical) | **3575 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 123 `deferred` (opensource suite); 35 subtests) | **2026-12-01 P200.11 全量复核（3575）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -160,6 +160,7 @@
 | [validation/reviews/2026-11-30_1591d6ad.md](validation/reviews/2026-11-30_1591d6ad.md) | **0.3.10 release re-audit**: PASS WITH CAVEATS; artifacts verified, one doc residual |
 | [validation/reviews/2026-12-01_869f56f6_p2007.md](validation/reviews/2026-12-01_869f56f6_p2007.md) | P200.7 filelist/preprocessing review: PASS |
 | [validation/reviews/2026-12-01_9ef9a8da_p2003b.md](validation/reviews/2026-12-01_9ef9a8da_p2003b.md) | P200.3b struct residual hardening review: PASS |
+| [validation/reviews/2026-12-02_02ba0da6_p20011.md](validation/reviews/2026-12-02_02ba0da6_p20011.md) | P200.11 control/dataflow review: PASS |
 | [validation/reviews/2026-12-02_17688fa8_p20010.md](validation/reviews/2026-12-02_17688fa8_p20010.md) | P200.10 deterministic graph/cache review: PASS |
 | [validation/reviews/2026-12-02_7b46ecea_p2009.md](validation/reviews/2026-12-02_7b46ecea_p2009.md) | P200.9 snapshot/JSON safety review: PASS |
 | [validation/reviews/2026-12-02_09af3d93_p2008.md](validation/reviews/2026-12-02_09af3d93_p2008.md) | P200.8 QueryService/session contract review: PASS |

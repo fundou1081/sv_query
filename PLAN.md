@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P200.11 control/dataflow: control edges not conditional drivers; register-boundary latency; budgeted timeout; per-path conditions; path dedupe; no fabricated impact path (issues P200-A11/A12/A13; test test_p200_11_control_dataflow.py) <进行中>
+current item : P200.12 P2 hardening: broad-except gate scope, clock name heuristic, edge dedup key, duplicate path APIs, config packaging (issues P200-A23/A24/A25/A26; test test_p200_12_smells.py) <进行中>
 
 ## 计划树
 
@@ -1060,8 +1060,8 @@ P200 0.3.11 audit fixes from 2026-12-01 worker review <进行中>
 -- P200.8 session contract (QueryService): scope parameters, $root, invalid claim type, error envelopes match CLI (issue P200-A19; test test_p200_08_query_service.py) <已完成>
 -- P200.9 snapshot/JSON safety: no prompt in JSON; structured missing errors; skipped files visible; snapshot version validated (issues P200-A20/A21; test test_p200_09_snapshot_json.py) <已完成>
 -- P200.10 deterministic graph/cache: order/hit-independent fanin; UVM include dirs in key; eviction only own files (issue P200-A22; test test_p200_10_determinism_cache.py) <已完成>
--- P200.11 control/dataflow: control edges not conditional drivers; register-boundary latency; budgeted timeout; per-path conditions; path dedupe; no fabricated impact path (issues P200-A11/A12/A13; test test_p200_11_control_dataflow.py) <进行中>
--- P200.12 P2 hardening: broad-except gate scope, clock name heuristic, edge dedup key, duplicate path APIs, config packaging (issues P200-A23/A24/A25/A26; test test_p200_12_smells.py) <待做>
+-- P200.11 control/dataflow: control edges not conditional drivers; register-boundary latency; budgeted timeout; per-path conditions; path dedupe; no fabricated impact path (issues P200-A11/A12/A13; test test_p200_11_control_dataflow.py) <已完成>
+-- P200.12 P2 hardening: broad-except gate scope, clock name heuristic, edge dedup key, duplicate path APIs, config packaging (issues P200-A23/A24/A25/A26; test test_p200_12_smells.py) <进行中>
 -- P200.13 claims/docs/CI: C-26/C-39/C-58/C-104, paths canonical wording, FILELIST docs, dependency/CI pins (issue P200-A27; checks tools/check_docs.py + claim tests) <待做>
 -- P200.14 0.3.11 release gate (P200.1–P200.13 all fixed): full gate, real projects, version bump, wheel smoke, independent release review <待做>
 

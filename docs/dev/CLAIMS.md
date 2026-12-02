@@ -139,6 +139,7 @@
 | C-120 | QueryService/GraphSession and CLI share scope/instances/verify semantics, `$root` normalization, and E_INVALID_REQUEST for malformed claims/scopes (P200.8) | code/test | `test_p200_08_query_service.py`; gate 3562 | `scoped` |
 | C-121 | snapshot JSON failures are structured/non-interactive; unreadable files/dirs abort save; snapshot version 1.0 is validated on load/list (P200.9) | code/test | `test_p200_09_snapshot_json.py`; gate 3568 | `scoped` |
 | C-122 | fanin/fanout ordering is canonical and cache-hit independent; UVM include content (incl. local headers) is part of the build key; cache eviction only removes svq-owned files (P200.10) | code/test | `test_p200_10_determinism_cache.py`; gate 3570 | `scoped` |
+| C-123 | controlflow never reports CLOCK/RESET as conditional data drivers; REG-source latency counts boundaries after the source; bit-hint probes share the dataflow timeout budget (P200.11) | code/test | `test_p200_11_control_dataflow.py`; gate 3575 | `scoped` |
 
 ---
 
