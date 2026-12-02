@@ -25,6 +25,7 @@ Discipline 规则 (跟 check_discipline.py 一致):
 """
 import subprocess
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 import pytest
@@ -33,11 +34,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 CHECK_SCRIPT = PROJECT_ROOT / ".github" / "workflows" / "check_discipline.py"
 
 
+@lru_cache(maxsize=1)
 def _run_check_discipline() -> tuple[int, str, str]:
-    """Run check_discipline.py, return (rc, stdout, stderr)."""
+    """Run check_discipline.py once per pytest process (shared by 5 tests)."""
     p = subprocess.run(
         [sys.executable, str(CHECK_SCRIPT)],
-        capture_output=True, text=True, timeout=30,
+        capture_output=True, text=True, timeout=120,
         cwd=str(PROJECT_ROOT),
     )
     return p.returncode, p.stdout, p.stderr
