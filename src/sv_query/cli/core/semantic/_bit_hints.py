@@ -5,6 +5,8 @@ produce optional road signs pointing at descendant bit-select nodes.
 """
 from __future__ import annotations
 
+import time
+
 
 def split_bit_range(node_id: str, bus_id: str) -> dict[str, str] | None:
     """Return {msb, lsb} for a direct ``bus_id[...]`` descendant."""
@@ -55,22 +57,50 @@ def bit_hint_payload(graph, bus_id: str, direction: str) -> dict:
     return payload
 
 
+def _probe_bit(dfg, bit: str, to_id: str, max_expansions: int,
+               deadline: float | None) -> tuple[dict | None, bool, bool]:
+    """Return (row, truncated, expired) for one bit probe."""
+    remaining = None
+    if deadline is not None:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None, True, True
+    try:
+        result = dfg.analyze(
+            bit, to_id, max_paths=1,
+            max_expansions=max_expansions, timeout_s=remaining)
+    except ValueError:
+        return None, False, False
+    row = None
+    if result.is_reachable is True and result.paths_count > 0:
+        row = {"from": bit, "path_count": result.paths_count}
+    return row, bool(result.truncated), False
+
+
 def dataflow_bit_paths(dfg, graph, from_id: str, to_id: str,
-                       *, max_expansions: int = 200_000) -> dict:
-    """Return additive dataflow hints when a bus endpoint has bit paths."""
+                       *, max_expansions: int = 200_000,
+                       timeout_s: float | None = None) -> dict:
+    """Return additive dataflow hints when a bus endpoint has bit paths.
+
+    ``timeout_s`` is one shared wall-clock budget for **all** bit probes, not a
+    fresh budget per bit (P200-A13).
+    """
     rows = []
+    deadline = None if timeout_s is None else time.monotonic() + max(0.0, timeout_s)
+    truncated = False
     for bit in descendant_bit_nodes(graph, from_id):
         if graph.out_degree(bit["id"]) == 0:
             continue
-        try:
-            result = dfg.analyze(
-                bit["id"], to_id, max_paths=1,
-                max_expansions=max_expansions,
-            )
-        except ValueError:
-            continue
-        if result.is_reachable is True and result.paths_count > 0:
-            rows.append({"from": bit["id"], "path_count": result.paths_count})
-    if not rows:
-        return {}
-    return {"bit_node_paths_exist": True, "bit_node_paths": rows}
+        row, bit_truncated, expired = _probe_bit(
+            dfg, bit["id"], to_id, max_expansions, deadline)
+        truncated = truncated or bit_truncated
+        if expired:
+            break
+        if row:
+            rows.append(row)
+    payload = {}
+    if rows:
+        payload.update({"bit_node_paths_exist": True, "bit_node_paths": rows})
+    if truncated:
+        payload["bit_node_paths_truncated"] = True
+    return payload

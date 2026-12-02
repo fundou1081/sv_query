@@ -2,6 +2,7 @@
 # dataflow.py - dataflow path analysis subcommand
 # ==============================================================================
 
+import time
 from pathlib import Path
 
 import typer
@@ -197,6 +198,7 @@ def analyze(
     from_id, to_id = src_info["resolved"], dst_info["resolved"]
 
     dfg = DataFlowGraph(tracer._graph, tracer._module_graph)
+    main_started = time.monotonic()
     try:
         result = dfg.analyze(from_id, to_id, max_paths=max_paths,
                              max_expansions=max_expansions, timeout_s=timeout_s)
@@ -281,9 +283,13 @@ def analyze(
     if result.is_reachable is False and result.paths_count == 0:
         graph = tracer.get_graph()
         if graph is not None:
+            remaining = None
+            if timeout_s is not None:
+                remaining = max(0.0, timeout_s - (time.monotonic() - main_started))
             data["result"].update(
-                dataflow_bit_paths(dfg, graph, from_id, to_id,
-                                   max_expansions=max_expansions)
+                dataflow_bit_paths(
+                    dfg, graph, from_id, to_id,
+                    max_expansions=max_expansions, timeout_s=remaining)
             )
 
     if result.search_status == "unknown":

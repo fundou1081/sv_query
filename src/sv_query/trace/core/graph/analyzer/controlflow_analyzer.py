@@ -7,8 +7,45 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ...graph_builder import GraphBuilder
+from ..contracts import is_data_edge
 from ..dataflow import DataFlowResult
-from ..models import TraceEdge
+from ..models import EdgeKind, TraceEdge
+
+# CLOCK/RESET are timing annotations and BIT_SELECT/MEMBER_SELECT are
+# structural; none is a conditional data driver.  Branch/case condition
+# edges remain legitimate controlflow inputs.
+_NON_CONDITION_EDGES = frozenset({
+    EdgeKind.CLOCK, EdgeKind.RESET,
+    EdgeKind.BIT_SELECT, EdgeKind.MEMBER_SELECT,
+})
+
+
+def _is_condition_edge(edge) -> bool:
+    return getattr(edge, "kind", None) not in _NON_CONDITION_EDGES
+
+
+def _data_condition_targets(graph) -> set[str]:
+    targets: set[str] = set()
+    for u, v in graph.edges():
+        if any(is_data_edge(e) and getattr(e, "condition", "")
+               for e in graph.get_edges(u, v)):
+            targets.add(v)
+    return targets
+
+
+def _incoming_condition_edges(graph, u: str, v: str,
+                              data_condition_targets=None) -> list:
+    """Prefer data/conditional edges; fall back to timing edges only when a
+    register has no data DRIVER edge at all (enum/case label gap)."""
+    edges = graph.get_edges(u, v)
+    targets = (data_condition_targets if data_condition_targets is not None
+               else _data_condition_targets(graph))
+    if v in targets:
+        return [e for e in edges
+                if getattr(e, "kind", None) not in _NON_CONDITION_EDGES]
+    structural = {EdgeKind.BIT_SELECT, EdgeKind.MEMBER_SELECT}
+    return [e for e in edges
+            if getattr(e, "kind", None) not in structural]
 
 
 @dataclass
@@ -172,13 +209,13 @@ class ControlFlowAnalyzer:
 
         graph = self.graph_builder.graph
         conditioned_signals = set()
+        targets = _data_condition_targets(graph)
 
         # 遍历所有边，找有 condition 的边
         # [FIX] 使用 get_edges 获取所有边（可能有多个不同 condition）
         for u, v in graph.edges():
-            edges = graph.get_edges(u, v)
-            for edge in edges:
-                if edge and hasattr(edge, "condition") and edge.condition:
+            for edge in _incoming_condition_edges(graph, u, v, targets):
+                if (edge and hasattr(edge, "condition") and edge.condition):
                     conditioned_signals.add(v)
 
         return sorted(conditioned_signals)
@@ -198,14 +235,14 @@ class ControlFlowAnalyzer:
 
         graph = self.graph_builder.graph
         conditions = []
+        targets = _data_condition_targets(graph)
 
         # 找所有指向该信号的边
         # [FIX] 使用 get_edges 获取所有边
         for u, v in graph.edges():
             if v == signal:
-                edges = graph.get_edges(u, v)
-                for edge in edges:
-                    if edge and hasattr(edge, "condition") and edge.condition:
+                for edge in _incoming_condition_edges(graph, u, v, targets):
+                    if (edge and hasattr(edge, "condition") and edge.condition):
                         conditions.append(edge.condition)
 
         return conditions
@@ -275,10 +312,11 @@ class ControlFlowAnalyzer:
     def _get_incoming_edges(self, graph, signal: str) -> list[TraceEdge]:
         """获取所有指向信号的边"""
         edges = []
+        targets = _data_condition_targets(graph)
         for u, v in graph.edges():
             if v == signal:
                 # [FIX] 使用 get_edges 获取所有边
-                edge_list = graph.get_edges(u, v)
+                edge_list = _incoming_condition_edges(graph, u, v, targets)
                 if edge_list:
                     edges.extend(edge_list)
         return edges

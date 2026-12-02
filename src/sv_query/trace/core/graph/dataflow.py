@@ -1005,8 +1005,11 @@ class DataFlowGraph:
         is_async = len(timing_set) > 1
 
         # 2. 数 path 上 REG 节点
+        # The source register's own launch is not a cycle *crossed* by this
+        # path.  Count REG boundaries after the source; this keeps
+        # input-port → 2-stage synchronizer at 2 while REG → REG is 1.
         reg_count = 0
-        for node_id in path:
+        for node_id in path[1:]:
             node = self.signal_graph.get_node(node_id)
             if node and node.kind.name == "REG":
                 reg_count += 1
