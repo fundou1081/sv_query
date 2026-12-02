@@ -59,7 +59,7 @@
 | C-36 | tracked symlink 不得指向绝对路径；`check_repo_hygiene.py` 进 gate | tool | `test_p193_1_repo_hygiene.py` | `verified` |
 | C-37 | 公开仓库无私人开发资产/作者绝对路径；privacy + repo-hygiene gate 绿 | tool | `test_p193_2_privacy.py` | `verified` |
 | C-38 | 安装后顶层包只有 `sv_query`；CLI 位于 `sv_query.cli`，entry `sv_query.cli._entry:main` | wheel / test | `test_packaging_rename.py` | `verified` |
-| C-39 | 核心查询/库/session 路径无静默宽 except；`check_core_except.py` 进 gate | tool | `test_p193_4_core_except.py` | `verified`（11 文件） |
+| C-39 | 核心查询/库/session 路径无静默宽 except；`check_core_except.py` 进 gate | tool | `test_p193_4_core_except.py` | `verified`（29 文件） |
 | C-40 | English USER_GUIDE + KNOWN_LIMITATIONS available; README links them; Chinese full docs remain canonical | doc/test | `test_p193_6_english_docs.py` | `verified` |
 | C-41 | Miss report template + guide require desensitized fixture / structural-only fallback; no proprietary RTL | template/doc/test | `test_p193_7_miss_report.py` | `verified` |
 | C-42 | installed runtime has no network/telemetry imports; cache/snapshot are local-only | tool/test | `test_p193_8_privacy.py` | `verified`（static） |
@@ -140,6 +140,7 @@
 | C-121 | snapshot JSON failures are structured/non-interactive; unreadable files/dirs abort save; snapshot version 1.0 is validated on load/list (P200.9) | code/test | `test_p200_09_snapshot_json.py`; gate 3568 | `scoped` |
 | C-122 | fanin/fanout ordering is canonical and cache-hit independent; UVM include content (incl. local headers) is part of the build key; cache eviction only removes svq-owned files (P200.10) | code/test | `test_p200_10_determinism_cache.py`; gate 3570 | `scoped` |
 | C-123 | controlflow never reports CLOCK/RESET as conditional data drivers; REG-source latency counts boundaries after the source; bit-hint probes share the dataflow timeout budget (P200.11) | code/test | `test_p200_11_control_dataflow.py`; gate 3575 | `scoped` |
+| C-124 | clock role is semantic (CLOCK edges/aliases/CONNECTION), edge identity includes bit_slice/clock_domain/source_location/condition_chain, except gate covers 29 declared files, config is packaged (P200.12) | code/test | `test_p200_12_smells.py`; gate 3579 | `scoped` |
 
 ---
 

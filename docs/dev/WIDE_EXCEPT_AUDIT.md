@@ -19,7 +19,7 @@
 
 ## 门禁
 
-`tools/check_core_except.py` 只扫描上述 5 个核心文件：
+`tools/check_core_except.py` 扫描 29 个声明的核心文件（含 `trace/core/query/*`、dataflow、compiler）：
 
 - 宽 `except Exception` / bare `except` 必须出现显式标记：
   ```text
@@ -31,7 +31,7 @@
 
 ```bash
 python3 tools/check_core_except.py
-# core-except: PASS (5 core files)
+# core-except: PASS (29 core files)
 ```
 
 ## 非核心路径
