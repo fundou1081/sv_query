@@ -228,8 +228,10 @@
 - **例**: `sv_query loads top.u.a --filelist rtl.f --json`
 
 #### `paths`
-- **canonical 字段**: `--canonical` 追加 `canonical_policy` 与
-  `candidate_count`；默认不加。
+- **canonical 字段**: `--canonical` 追加 `canonical: true`,
+  `canonical_policy`, `candidate_count`，且与 `--all` 互斥；默认不加。
+  canonical path 使用图节点 canonical id（elaborated instance path），
+  不是 module-definition 名。
 - **无向爆炸**: 默认无向，`--max-depth` 默认 50；大规模设计优先
   `--directed --canonical`，否则搜索空间指数增长。
 - **解决**: 两个信号之间是否存在结构路径；默认无向（逆流也可达），

@@ -115,7 +115,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install ruff
-        run: pip install ruff
+        run: pip install ruff==0.15.15
       - name: Run ruff (changed files only)
         env:
           SVQ_LINT_BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}

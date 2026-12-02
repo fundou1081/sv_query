@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P200.13 claims/docs/CI: C-26/C-39/C-58/C-104, paths canonical wording, FILELIST docs, dependency/CI pins (issue P200-A27; checks tools/check_docs.py + claim tests) <进行中>
+current item : P200.14 0.3.11 release gate (P200.1–P200.13 all fixed): full gate, real projects, version bump, wheel smoke, independent release review <进行中>
 
 ## 计划树
 
@@ -1062,8 +1062,8 @@ P200 0.3.11 audit fixes from 2026-12-01 worker review <进行中>
 -- P200.10 deterministic graph/cache: order/hit-independent fanin; UVM include dirs in key; eviction only own files (issue P200-A22; test test_p200_10_determinism_cache.py) <已完成>
 -- P200.11 control/dataflow: control edges not conditional drivers; register-boundary latency; budgeted timeout; per-path conditions; path dedupe; no fabricated impact path (issues P200-A11/A12/A13; test test_p200_11_control_dataflow.py) <已完成>
 -- P200.12 P2 hardening: broad-except gate scope, clock name heuristic, edge dedup key, duplicate path APIs, config packaging (issues P200-A23/A24/A25/A26; test test_p200_12_smells.py) <已完成>
--- P200.13 claims/docs/CI: C-26/C-39/C-58/C-104, paths canonical wording, FILELIST docs, dependency/CI pins (issue P200-A27; checks tools/check_docs.py + claim tests) <进行中>
--- P200.14 0.3.11 release gate (P200.1–P200.13 all fixed): full gate, real projects, version bump, wheel smoke, independent release review <待做>
+-- P200.13 claims/docs/CI: C-26/C-39/C-58/C-104, paths canonical wording, FILELIST docs, dependency/CI pins (issue P200-A27; checks tools/check_docs.py + claim tests) <已完成>
+-- P200.14 0.3.11 release gate (P200.1–P200.13 all fixed): full gate, real projects, version bump, wheel smoke, independent release review <进行中>
 
 P4 已完成归档 <已完成>
 -- P4.1 单一命名空间收口：影子节点归零、extractor 4→2（iter_276） <已完成>

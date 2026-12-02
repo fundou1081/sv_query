@@ -278,6 +278,26 @@ TARGET_CFG=cv64a6_imafdc_sv39 \
   sv_query stats --filelist Flist.cva6 --json
 ```
 
+
+---
+
+## Canonical contract (0.3.11)
+
+- `--filelist` is the only supported multi-file entry; never pass a filelist
+  to `-f/--file`.
+- `+define+` is applied to RTL preprocessing, including `` `ifdef `` in local
+  headers; it is not merely filelist variable expansion.
+- `+incdir+` accepts comma-separated dirs and resolves relative to the
+  declaring filelist.
+- Missing filelist entries/includes and syntax errors are fatal
+  (`E_FILELIST_INCOMPLETE` / syntax error); no `ok:true` partial graph.
+- `--no-preprocess` fails explicitly when cross-file defines or `+define+` are
+  present.
+- Source order and header content are part of the cache key.
+- Graph ids are elaborated paths (`top.u0.data`), not module-definition names;
+  discover them with `graph nodes --json` / `scope`, then use `paths`,
+  `drivers`, or the `$root.` prefix.
+
 ---
 
 ## 相关文档

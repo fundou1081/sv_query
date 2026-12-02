@@ -80,7 +80,8 @@ sv_query trace manifest --paths-file paths.txt --filelist rtl.f --json
 
 ## 6. Filelist
 
-- 一律用 `--filelist`，不要用 `-f/--file` 传 filelist；
+- 一律用 `--filelist`，不要用 `-f/--file` 传 filelist；完整 filelist 契约见
+  [FILELIST](FILELIST.md)；
 - 支持 `+incdir+`、`${VAR}`、相对路径；
 - 外部 corpus 用 `SVQ_OPENRTL_ROOT` 覆盖；
 - 路径不可解析时显式报 `E_FILELIST_INCOMPLETE`，不静默降级。

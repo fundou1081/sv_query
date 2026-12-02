@@ -56,6 +56,7 @@ work can be reviewed as vertical slices.
 
 - ✅ P200-A01, P200-A02 — P200.1; tests in `sim/tests/unit/test_p200_01_claim_authority.py`
   (12 tests; CLI/session fallback parity, control-edge rejection, strict bool).
+- ✅ P200-A27 — P200.13; claims/docs/CI pins reconciled; `test_p200_13_claims_docs.py`.
 - ✅ P200-A23/A24/A25/A26 — P200.12; tests in `sim/tests/unit/test_p200_12_smells.py`
   (4 tests; semantic clock, edge identity, except scope, packaged config).
 - ✅ P200-A11/A12/A13 — P200.11; tests in `sim/tests/unit/test_p200_11_control_dataflow.py`

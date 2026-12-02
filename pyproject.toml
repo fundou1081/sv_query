@@ -51,7 +51,7 @@ dev = [
     "pytest-cov>=4.0",
     "pytest-asyncio>=0.21",
     "pytest-randomly>=3.12",  # [P158.12 / R-024] 让 -p no:randomly 真正生效（默认禁用随机）
-    "ruff>=0.1.0",
+    "ruff==0.15.15",
     "jsonschema>=4.0",  # test_trace_schemas.py (P171.1)
     "PyYAML>=6.0",  # P165.4 filelist closure adapter
     "mypy>=1.8",  # P194.6 scoped static type gate
