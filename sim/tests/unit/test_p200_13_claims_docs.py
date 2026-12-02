@@ -19,7 +19,7 @@ def test_a27_claim_rows_match_evidence():
     assert "E_ELABORATION_FAILED" in _row("C-26")
     assert "29" in _row("C-39")
     assert "test_p200_08_query_service.py" in _row("C-58")
-    assert "scanner 2549 findings/10 allowed/0 new" in _row("C-104")
+    assert "scanner 2551 findings/10 allowed/0 new" in _row("C-104")
 
     sys.path.insert(0, str(ROOT / "tools"))
     import check_core_except as gate
@@ -33,7 +33,7 @@ def test_a27_scanner_count_matches_claim():
     assert proc.returncode == 0, proc.stderr[-400:]
     data = json.loads(proc.stdout)
     assert data["ok"] is True
-    assert len(data["findings"]) == 2549
+    assert len(data["findings"]) == 2551
 
 
 def test_a27_paths_and_filelist_wording():
@@ -53,3 +53,21 @@ def test_a27_ci_pins():
     assert '"ruff==0.15.15"' in pyproject
     assert "pip install ruff==0.15.15" in workflow
     assert (ROOT / "docs/dev/CI_PINS.md").is_file()
+
+
+def test_a27_paths_root_prefix():
+    import os
+    env = {**os.environ, "SVQ_CACHE_DIR": "/tmp/p2013_paths_cache"}
+    fixture = "sim/tests/fixtures/spi_corpus_fixture.sv"
+    raw = subprocess.run(
+        [sys.executable, "run_cli.py", "paths", "top.x", "top.z",
+         "--file", fixture, "--canonical", "--json"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120, env=env)
+    rooted = subprocess.run(
+        [sys.executable, "run_cli.py", "paths", "$root.top.x", "$root.top.z",
+         "--file", fixture, "--canonical", "--json"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120, env=env)
+    assert raw.returncode == rooted.returncode == 0
+    a, b = json.loads(raw.stdout), json.loads(rooted.stdout)
+    assert b["ok"] is True
+    assert a["hop_count"] == b["hop_count"]

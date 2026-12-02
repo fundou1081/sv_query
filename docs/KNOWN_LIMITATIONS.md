@@ -1,6 +1,6 @@
 # 已知限制
 
-> 更新: 2026-11-09 (P126.3 文档刷新 — 新增 §3.8~3.13 真实项目边界)
+> 更新: 2026-12-02 (0.3.11：P200 audit fixes / graph semantics 33)
 > 测试状态: 见 [INDEX.md 当前基线](INDEX.md#-当前基线-单一真相源--计数只写在这里)
 >
 > **架构决策**: `docs/architecture/case27_signal_graph_completeness_decision.md` (D1-D5 锁定, 含 v11-only)

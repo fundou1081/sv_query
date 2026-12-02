@@ -10,7 +10,9 @@
   - `docs/validation/reviews/2026-11-27_48224bd1.md` (0.3.8 release review, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-11-28_664dc7f2.md` (0.3.9 release review, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-11-30_83139024.md` (0.3.10 release review, PASS WITH CAVEATS)
-  - reviewer: independent OpenCode worker (`hy4-flash-free`), read-only.
+  - `docs/validation/reviews/2026-12-02_69ae686c.md` (0.3.11 release review, PASS WITH CAVEATS)
+  - `docs/validation/reviews/2026-12-02_d950ef1c_p20013.md` (P200.13 docs/CI addendum)
+  - reviewer: independent OpenCode worker, read-only.
 
 - [x] `PLAN.md` current item and release scope agree.
 - [x] `CHANGELOG.md` has the release entry.
@@ -99,7 +101,8 @@ sv_query 0.3.6  published (P196 snapshot/session correctness)
 sv_query 0.3.7  published 2026-11-27 (P194/P197/P198 correctness + docs)
 sv_query 0.3.8  published 2026-11-27 (P194.5j real-project P1 fixes)
 sv_query 0.3.9  published 2026-11-28 (P194.5 provenance/cache/evidence)
-sv_query 0.3.11 published 2026-12-02 (P200 audit fixes)
+sv_query 0.3.10 published 2026-11-30 (P199 semantic reset / CDC removal / scanner)
+# 0.3.11 prepared 2026-12-02 (P200 audit fixes); not tagged/published yet
 ```
 
 ## 5. Rollback

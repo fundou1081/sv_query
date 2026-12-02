@@ -95,6 +95,9 @@ def parse_bits(raw: str | None, names: tuple[str, ...] = ("src", "dst")) -> BitS
 
 def normalize_endpoint(graph, signal: str, span: BitRange | int | None) -> dict:
     """信号 + 可选位/范围 → 图节点 id + 精度信息。"""
+    signal = str(signal).strip()
+    if signal.startswith("$root."):
+        signal = signal[len("$root."):]
     if span is None:
         return {"requested_bit": None, "requested_range": None,
                 "resolved": signal, "precision": "bus",
