@@ -23,8 +23,8 @@
 - [x] `docs/KNOWN_LIMITATIONS.md` is linked from README.
 - [x] No `package.json` / `package-lock.json` at the repository root.
 - [x] Dependency ranges are compatible ranges, not exact runtime pins.
-- [ ] CI matrix is green on Ubuntu and macOS for Python 3.11/3.12
-  (check GitHub Actions before tagging; preparation HEAD was still queued).
+- [x] CI matrix is green on Ubuntu and macOS for Python 3.11/3.12
+  (verified on 2026-12-03 before v0.3.11 tag).
 
 ## 2. Local verification
 
