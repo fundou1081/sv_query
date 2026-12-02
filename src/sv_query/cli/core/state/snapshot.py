@@ -22,13 +22,17 @@ snapshot_app = typer.Typer(help="Snapshot management for graph diff")
 logger = logging.getLogger(__name__)
 
 
+def _walk_error(error: OSError) -> None:
+    raise ValueError(f"Failed to walk source directory: {error}") from error
+
+
 def _get_tracer_from_file(file_path, ):
     """从文件构建 UnifiedTracer"""
     import os
     # 收集所有 .sv 文件
     sv_files = []
     if file_path.is_dir():
-        for root, _walk_dirs, walk_files in os.walk(file_path):
+        for root, _walk_dirs, walk_files in os.walk(file_path, onerror=_walk_error):
             # 跳过隐藏目录和 build 目录
             _walk_dirs[:] = [d for d in _walk_dirs if not d.startswith(".") and d not in ("build", "sim", "__pycache__")]
             for f in walk_files:

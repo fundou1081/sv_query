@@ -80,3 +80,35 @@ def test_a21_unreadable_source_fails_snapshot(tmp_path):
     assert proc.returncode != 0
     assert data["ok"] is False
     assert "broken.sv" in data["error"]
+
+
+def test_a21_unreadable_directory_fails_snapshot(tmp_path):
+    src = tmp_path / "src"
+    ok = src / "okdir"
+    hidden = src / "hiddendir"
+    ok.mkdir(parents=True)
+    hidden.mkdir()
+    (ok / "ok.sv").write_text("module ok; endmodule\n")
+    (hidden / "hidden.sv").write_text("module hidden; endmodule\n")
+    hidden.chmod(0)
+    try:
+        env = {"SVQ_SNAPSHOT_DIR": str(tmp_path / "snaps"),
+               "SVQ_CACHE_DIR": str(tmp_path / "cache")}
+        proc, data = _run(["snapshot", "save", str(src), "--tag", "t"], env)
+        assert proc.returncode != 0
+        assert data["ok"] is False
+    finally:
+        hidden.chmod(0o755)
+
+
+def test_a21_list_rejects_unsupported_version(tmp_path):
+    snaps = tmp_path / "snaps"
+    snaps.mkdir()
+    (snaps / "bad.json").write_text(json.dumps({"version": "9.9"}))
+    env = {"SVQ_SNAPSHOT_DIR": str(snaps),
+           "SVQ_CACHE_DIR": str(tmp_path / "cache")}
+    proc, data = _run(["snapshot", "list"], env)
+    assert proc.returncode == 0
+    entry = [x for x in data if x["tag"] == "bad"][0]
+    assert "error" in entry
+    assert "unsupported snapshot version" in entry["error"]

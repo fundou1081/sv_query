@@ -34,7 +34,7 @@ SUPPORTED_SNAPSHOT_VERSIONS = frozenset({SNAPSHOT_VERSION})
 
 def validate_snapshot_version(data: dict, tag: str = "") -> None:
     version = data.get("version")
-    if version not in SUPPORTED_SNAPSHOT_VERSIONS:
+    if not isinstance(version, str) or version not in SUPPORTED_SNAPSHOT_VERSIONS:
         raise ValueError(
             f"unsupported snapshot version {version!r} for {tag or '<snapshot>'}; "
             f"supported: {sorted(SUPPORTED_SNAPSHOT_VERSIONS)}")
@@ -117,6 +117,7 @@ class SnapshotManager:
                     data = json.load(f)
                 if not isinstance(data, dict):
                     raise ValueError("snapshot root is not an object")
+                validate_snapshot_version(data, path.stem)
                 mig = data.get("module_graph") or {}
                 mig_instances = mig.get("instances") or {}
                 entry = {
