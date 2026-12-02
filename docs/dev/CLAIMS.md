@@ -142,6 +142,7 @@
 | C-123 | controlflow never reports CLOCK/RESET as conditional data drivers; REG-source latency counts boundaries after the source; bit-hint probes share the dataflow timeout budget (P200.11) | code/test | `test_p200_11_control_dataflow.py`; gate green | `scoped` |
 | C-124 | clock role is semantic (CLOCK edges/aliases/CONNECTION), edge identity includes bit_slice/clock_domain/source_location/condition_chain, except gate covers 29 declared files, config is packaged (P200.12) | code/test | `test_p200_12_smells.py`; gate green; graph semantics 33 | `scoped` |
 | C-125 | claims C-26/C-39/C-58/C-104, paths canonical wording, FILELIST contract and CI tool pins match shipped behavior/docs (P200.13) | docs/test | `test_p200_13_claims_docs.py`; `check_docs --strict`; gate green | `verified` |
+| C-126 | 0.3.11 is prepared from P200.1–P200.13 fixes: version single-sourced, full gate 3584 green, wheel/twine/venv smoke pass, independent release review PASS WITH CAVEATS; not tagged/published pending CI (P200.14) | release | `docs/validation/reviews/2026-12-03_ddf92bc4.md`; gate 3584; wheel smoke | `scoped` |
 
 ---
 

@@ -2,18 +2,17 @@
 
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验；动态值由外部波形工具提供。
-> **状态**: 0.3.10 已发布；2026-12-01 worker audit 发现 0 P0 / 20 P1；0.3.11 hotfix：P200.1–P200.13 已完成，release gate 进行中。
-> **最后更新**: 2026-12-02 (P200.13 complete; release gate)
+> **状态**: 0.3.10 已发布；2026-12-01 worker audit 发现 0 P0 / 20 P1；0.3.11 hotfix：P200.1–P200.14 已完成，等待 CI 绿后 tag/publish。
+> **最后更新**: 2026-12-03 (P200.14 release gate complete; not tagged/published)
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P200.14 0.3.11 release gate** `<进行中>`
-- **0.3.11**: 计划见 [docs/dev/P200_PLAN.md](docs/dev/P200_PLAN.md)；issue/test 台账见 [docs/dev/P200_ISSUES.md](docs/dev/P200_ISSUES.md)；P200.1–P200.13 ✅；P200.14 release gate 进行中。
+- **当前 item**: **P200.14 0.3.11 release gate** `<已完成>`
+- **0.3.11**: 计划见 [docs/dev/P200_PLAN.md](docs/dev/P200_PLAN.md)；issue/test 台账见 [docs/dev/P200_ISSUES.md](docs/dev/P200_ISSUES.md)；P200.1–P200.14 ✅；0.3.11 已准备，未 tag/publish。
 - **发布**: 0.3.10 已上 PyPI/GitHub（tag `v0.3.10`）；0.3.10 不 retag，修复走 0.3.11。
 - **未完成叶子**:
-  - P200.14（release gate）
   - P194.5d（blocked，外部 benchmark）
   - P193.10（外部 trial users，排在 hotfix 后）
 
