@@ -93,3 +93,64 @@ def test_a13_timeout_budget_covers_bit_hints():
     assert dfg.calls < 100
     assert elapsed < 0.5
     assert payload.get("bit_node_paths_truncated") is True
+
+
+def test_a11_reset_constant_branch_keeps_both_conditions(tmp_path):
+    sv = _write(tmp_path, """module synchronizer #(parameter WIDTH=1,
+  parameter RESET_STATE=0)
+  (input clk, input reset, output logic [WIDTH-1:0] data_o,
+   input [WIDTH-1:0] data_i);
+  logic [WIDTH-1:0] sync0;
+  always_ff @(posedge clk, posedge reset) begin
+    if (reset) sync0 <= WIDTH'(RESET_STATE);
+    else sync0 <= data_i;
+  end
+endmodule
+""")
+    proc, data = _run("controlflow", "analyze", "synchronizer.sync0",
+                      "--file", str(sv))
+    assert proc.returncode == 0, data
+    edges = [c["edge"] for cd in data["result"]["conditioned_drivers"]
+             for c in cd["conditions"]]
+    assert {e["src"] for e in edges} == {"synchronizer.data_i"}
+    assert not any(e["kind"] in ("CLOCK", "RESET") for e in edges)
+    assert any("reset" in w and "[Mutex]" in w
+               for w in data["result"]["warnings"])
+
+
+
+def test_a13_cli_passes_remaining_budget_to_bit_hints(tmp_path, monkeypatch,
+                                                      capsys):
+    from sv_query.cli.core.semantic import dataflow as dfcli
+    from sv_query.trace.core.graph import dataflow as dfcore
+
+    sv = _write(tmp_path, """module top(input logic [7:0] a,
+  output logic [7:0] y);
+  assign y = a;
+endmodule
+""")
+    fake_result = dfcore.DataFlowResult(
+        from_signal="top.a", to_signal="top.y",
+        is_reachable=False, paths_count=0)
+    monkeypatch.setattr(dfcore.DataFlowGraph, "analyze",
+                        lambda *args, **kwargs: fake_result)
+    seen = {}
+
+    def fake_hints(dfg, graph, from_id, to_id, *, max_expansions, timeout_s):
+        seen["timeout_s"] = timeout_s
+        return {"bit_node_paths_truncated": True}
+
+    monkeypatch.setattr(dfcli, "dataflow_bit_paths", fake_hints)
+    from typer.testing import CliRunner
+
+    from sv_query.cli.main import app as cli_app
+    result = CliRunner().invoke(
+        cli_app,
+        ["dataflow", "analyze", "top.a", "top.y", "--file", str(sv),
+         "--timeout", "1", "--json"])
+    assert result.exit_code == 0, result.output
+    assert 0.0 < seen["timeout_s"] <= 1.0
+    payload = [line for line in result.output.splitlines()
+               if line.strip().startswith("{")][-1]
+    data = json.loads(payload)
+    assert data["result"]["bit_node_paths_truncated"] is True

@@ -7,7 +7,6 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ...graph_builder import GraphBuilder
-from ..contracts import is_data_edge
 from ..dataflow import DataFlowResult
 from ..models import EdgeKind, TraceEdge
 
@@ -24,28 +23,27 @@ def _is_condition_edge(edge) -> bool:
     return getattr(edge, "kind", None) not in _NON_CONDITION_EDGES
 
 
-def _data_condition_targets(graph) -> set[str]:
-    targets: set[str] = set()
+def _incoming_condition_edges(graph, u: str, v: str) -> list:
+    """Condition data/branch edges; CLOCK/RESET are never conditional drivers."""
+    return [e for e in graph.get_edges(u, v) if _is_condition_edge(e)]
+
+
+def _timing_only_targets(graph) -> set[str]:
+    return {v for u, v in graph.edges()
+            if any(getattr(e, "condition", "") for e in graph.get_edges(u, v)
+                   if getattr(e, "kind", None) in (EdgeKind.CLOCK, EdgeKind.RESET))}
+
+
+def _timing_condition_edges(graph, signal: str) -> list:
+    """CLOCK/RESET edges carrying a condition (used only for warnings)."""
+    rows = []
     for u, v in graph.edges():
-        if any(is_data_edge(e) and getattr(e, "condition", "")
-               for e in graph.get_edges(u, v)):
-            targets.add(v)
-    return targets
-
-
-def _incoming_condition_edges(graph, u: str, v: str,
-                              data_condition_targets=None) -> list:
-    """Prefer data/conditional edges; fall back to timing edges only when a
-    register has no data DRIVER edge at all (enum/case label gap)."""
-    edges = graph.get_edges(u, v)
-    targets = (data_condition_targets if data_condition_targets is not None
-               else _data_condition_targets(graph))
-    if v in targets:
-        return [e for e in edges
-                if getattr(e, "kind", None) not in _NON_CONDITION_EDGES]
-    structural = {EdgeKind.BIT_SELECT, EdgeKind.MEMBER_SELECT}
-    return [e for e in edges
-            if getattr(e, "kind", None) not in structural]
+        if v != signal:
+            continue
+        rows.extend(e for e in graph.get_edges(u, v)
+                    if getattr(e, "kind", None) in (EdgeKind.CLOCK, EdgeKind.RESET)
+                    and getattr(e, "condition", ""))
+    return rows
 
 
 @dataclass
@@ -163,6 +161,7 @@ class ControlFlowAnalyzer:
 
         # 4. 检查警告
         self._check_warnings(result)
+        self._check_timing_mutex(graph, signal, result)
         self._label_unmodeled_inline(result, incoming_edges)
 
         return result
@@ -209,15 +208,19 @@ class ControlFlowAnalyzer:
 
         graph = self.graph_builder.graph
         conditioned_signals = set()
-        targets = _data_condition_targets(graph)
+        data_targets = set()
 
         # 遍历所有边，找有 condition 的边
         # [FIX] 使用 get_edges 获取所有边（可能有多个不同 condition）
         for u, v in graph.edges():
-            for edge in _incoming_condition_edges(graph, u, v, targets):
+            for edge in _incoming_condition_edges(graph, u, v):
                 if (edge and hasattr(edge, "condition") and edge.condition):
                     conditioned_signals.add(v)
+                    data_targets.add(v)
 
+        # CLOCK/RESET-only register branches are still conditional control
+        # even when the constant RHS has no data DRIVER edge.
+        conditioned_signals |= _timing_only_targets(graph) - data_targets
         return sorted(conditioned_signals)
 
     def get_conditions_for_signal(self, signal: str) -> list[str]:
@@ -235,13 +238,12 @@ class ControlFlowAnalyzer:
 
         graph = self.graph_builder.graph
         conditions = []
-        targets = _data_condition_targets(graph)
 
         # 找所有指向该信号的边
         # [FIX] 使用 get_edges 获取所有边
         for u, v in graph.edges():
             if v == signal:
-                for edge in _incoming_condition_edges(graph, u, v, targets):
+                for edge in _incoming_condition_edges(graph, u, v):
                     if (edge and hasattr(edge, "condition") and edge.condition):
                         conditions.append(edge.condition)
 
@@ -312,46 +314,51 @@ class ControlFlowAnalyzer:
     def _get_incoming_edges(self, graph, signal: str) -> list[TraceEdge]:
         """获取所有指向信号的边"""
         edges = []
-        targets = _data_condition_targets(graph)
         for u, v in graph.edges():
             if v == signal:
                 # [FIX] 使用 get_edges 获取所有边
-                edge_list = _incoming_condition_edges(graph, u, v, targets)
+                edge_list = _incoming_condition_edges(graph, u, v)
                 if edge_list:
                     edges.extend(edge_list)
         return edges
 
-    def _check_warnings(self, result: ControlFlowAnalysis):
-        """检查警告
-
-        [ADD 2026-06-11 Req-13 Issue 21] if/else 互斥分支是合法设计, 不能报"矛盾".
-        区分两种情况:
-        1. if/else mutex: 两个 negation 且都是简单标识符 (a vs !a) → 标记 [Mutex] 不报警
-        2. 真正矛盾: 多个同向条件互斥 (a vs !a 但还有 b vs !b) → 报警
-
-        启发式: 如果该 signal 只有 2 个条件且互为 negation, 当作 mutex
-                否则当作真矛盾报灖
-        """
-        for cd in result.conditioned_drivers:
-            conds = cd.conditions
-            if len(conds) != 2:
-                # 不止 2 个条件, 全部都检查 negation
-                for i, c1 in enumerate(conds):
-                    for c2 in conds[i + 1 :]:
-                        if self._is_negation(c1.expr, c2.expr):
-                            result.warnings.append(f"矛盾条件检测: {c1.expr} vs {c2.expr}")
-            else:
-                # 正好 2 个条件且互为 negation → if/else mutex, 不是矛盾
-                c1, c2 = conds
-                if self._is_negation(c1.expr, c2.expr) and self._is_simple_identifier_pair(c1.expr, c2.expr):
+    def _check_timing_mutex(self, graph, signal: str,
+                            result: ControlFlowAnalysis) -> None:
+        timing_conds = [e.condition for e in _timing_condition_edges(graph, signal)]
+        if not timing_conds:
+            return
+        data_conds = [c.expr for cd in result.conditioned_drivers
+                      for c in cd.conditions]
+        for tc in timing_conds:
+            for dc in data_conds:
+                if (tc != dc and self._is_negation(tc, dc)
+                        and self._is_simple_identifier_pair(tc, dc)):
                     result.warnings.append(
-                        f"[Mutex] if/else 互斥分支: {c1.expr} vs {c2.expr} (合法设计, 非矛盾)"
-                    )
-                else:
-                    # 2 个条件但不互为 negation, 或不是简单标识符对
-                    # 走原始检查
-                    if self._is_negation(c1.expr, c2.expr):
-                        result.warnings.append(f"矛盾条件检测: {c1.expr} vs {c2.expr}")
+                        f"[Mutex] if/else 互斥分支: {tc} vs {dc} "
+                        "(reset/clock branch has no data DRIVER edge; "
+                        "condition from timing edge)")
+
+    def _check_warnings(self, result: ControlFlowAnalysis):
+        """Warn on contradictions, but recognize legal if/else mutex branches.
+
+        Conditions are aggregated across source drivers: a reset branch may be
+        a compile-time constant (RESET_STATE) and the data branch a signal, so
+        per-source grouping would miss the `reset` vs `!reset` pair.
+        """
+        conds = [c for cd in result.conditioned_drivers for c in cd.conditions]
+        if len(conds) == 2:
+            c1, c2 = conds
+            if (self._is_negation(c1.expr, c2.expr)
+                    and self._is_simple_identifier_pair(c1.expr, c2.expr)):
+                result.warnings.append(
+                    f"[Mutex] if/else 互斥分支: {c1.expr} vs {c2.expr} (合法设计, 非矛盾)")
+            elif self._is_negation(c1.expr, c2.expr):
+                result.warnings.append(f"矛盾条件检测: {c1.expr} vs {c2.expr}")
+            return
+        for i, c1 in enumerate(conds):
+            for c2 in conds[i + 1:]:
+                if self._is_negation(c1.expr, c2.expr):
+                    result.warnings.append(f"矛盾条件检测: {c1.expr} vs {c2.expr}")
 
     def _is_simple_identifier_pair(self, expr1: str, expr2: str) -> bool:
         """检查两个表达式是否都是简单标识符 (a vs !a 形式)
