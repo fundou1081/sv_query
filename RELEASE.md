@@ -104,7 +104,7 @@ sv_query 0.3.7  published 2026-11-27 (P194/P197/P198 correctness + docs)
 sv_query 0.3.8  published 2026-11-27 (P194.5j real-project P1 fixes)
 sv_query 0.3.9  published 2026-11-28 (P194.5 provenance/cache/evidence)
 sv_query 0.3.10 published 2026-11-30 (P199 semantic reset / CDC removal / scanner)
-# 0.3.11 prepared 2026-12-02 (P200 audit fixes); not tagged/published yet
+sv_query 0.3.11 published 2026-12-03 (P200 audit fixes)
 ```
 
 ## 5. Rollback

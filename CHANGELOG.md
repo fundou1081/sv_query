@@ -3,7 +3,7 @@
 > 完整历史 changelog. README 短版只展示"为什么用 sv_query" + 5 分钟上手.
 > 详细 release notes 看这里.
 
-## 2026-12-02 (0.3.11 beta — P200 audit fixes)
+## 2026-12-03 (0.3.11 beta — P200 audit fixes, published)
 
 - P200.1–P200.13: bit/struct layouts, evidence, event roles, syntax,
   filelist/preprocess, session parity, snapshot safety, determinism/cache,

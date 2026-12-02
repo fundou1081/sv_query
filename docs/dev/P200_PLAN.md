@@ -95,7 +95,7 @@ fix; tests are added per P200 item, not all upfront.
 - Canonical gate green; new regression tests fail on 0.3.10.
 - P199 reset/CDC/scanner guarantees remain green.
 - Independent worker review archived; no open P0/P1.
-- 0.3.11 published only after release review.
+- 0.3.11 published only after release review. ✅ tag `v0.3.11` (3065ab35), release workflow 46935763327, PyPI latest 0.3.11.
 
 ## After 0.3.11 (P201, planned)
 

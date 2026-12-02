@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P200.15 0.3.11 publication after CI: wait for all matrix jobs green, verify v0.3.10 immutable, tag/push v0.3.11, PyPI smoke <进行中>
+current item : P201.1 real-project closure: repair CVA6/openofdm/neorv32 filelists; run stats/drivers/paths/dataflow/verify on >=4 real projects <待做>
 
 ## 计划树
 
@@ -1064,7 +1064,7 @@ P200 0.3.11 audit fixes from 2026-12-01 worker review <进行中>
 -- P200.12 P2 hardening: broad-except gate scope, clock name heuristic, edge dedup key, duplicate path APIs, config packaging (issues P200-A23/A24/A25/A26; test test_p200_12_smells.py) <已完成>
 -- P200.13 claims/docs/CI: C-26/C-39/C-58/C-104, paths canonical wording, FILELIST docs, dependency/CI pins (issue P200-A27; checks tools/check_docs.py + claim tests) <已完成>
 -- P200.14 0.3.11 release gate (P200.1–P200.13 all fixed): full gate, real projects, version bump, wheel smoke, independent release review <已完成>
--- P200.15 0.3.11 publication after CI: wait for all matrix jobs green, verify v0.3.10 immutable, tag/push v0.3.11, PyPI smoke <进行中>
+-- P200.15 0.3.11 publication after CI: wait for all matrix jobs green, verify v0.3.10 immutable, tag/push v0.3.11, PyPI smoke <已完成>
 
 P201 0.3.12 real-project + differential hardening <待做>
 -- P201.1 real-project closure: repair CVA6/openofdm/neorv32 filelists; run stats/drivers/paths/dataflow/verify on >=4 real projects <待做>
