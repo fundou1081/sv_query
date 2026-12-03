@@ -352,6 +352,44 @@ class ConnectionExtractor:
             self._gen_locals_index = index
         return index.get(parent_path, set())
 
+    def _generate_index(self) -> dict:
+        index = getattr(self, "_gen_locals_index", None)
+        if index is None:
+            getter = getattr(self.adapter, "get_generate_locals_index", None)
+            index = getter() if callable(getter) else {}
+            self._gen_locals_index = index
+        return index
+
+    def _strip_current_generate(self, gen_parent_path: str, gen_block: str) -> str:
+        if not gen_parent_path:
+            return ""
+        leaf = gen_parent_path.rsplit(".", 1)[-1]
+        if gen_block and (leaf == gen_block or leaf.startswith(gen_block + "[")):
+            return gen_parent_path.rsplit(".", 1)[0] if "." in gen_parent_path else ""
+        return ""
+
+    def _resolve_signal_scope(self, parent_path: str, signal_name: str,
+                              gen_parent_path: str,
+                              gen_locals: set[str],
+                              gen_block: str = "") -> str:
+        """Choose the scope where the connected net is actually declared.
+
+        A generate-local net stays under its generate block; a parent-module
+        net referenced from inside a generate block must not inherit the
+        generate path (P202-A4).
+        """
+        base_name = signal_name.split("[", 1)[0]
+        if gen_parent_path and (signal_name in gen_locals or base_name in gen_locals):
+            return gen_parent_path
+        stripped = self._strip_current_generate(gen_parent_path, gen_block)
+        if stripped:
+            return stripped
+        scope = gen_parent_path or parent_path
+        index = self._generate_index()
+        while scope and scope in index:
+            scope = scope.rsplit(".", 1)[0] if "." in scope else ""
+        return scope or parent_path
+
     def _add_generate_node(self, result, gen_path: str, gen_block: str) -> None:
         if any(node.id == gen_path for node in result.nodes):
             return
@@ -412,11 +450,9 @@ class ConnectionExtractor:
     def _connect_input(self, result, inst_path: str, inst_port_id: str,
                        port_name: str, signal_name: str, parent_path: str,
                        gen_parent_path: str, gen_locals: set[str],
-                       sig_scope: str | None) -> None:
-        if signal_name in gen_locals and gen_parent_path:
-            sig_parent = gen_parent_path
-        else:
-            sig_parent = sig_scope if sig_scope else parent_path
+                       sig_scope: str | None, gen_block: str = "") -> None:
+        sig_parent = self._resolve_signal_scope(
+            parent_path, signal_name, gen_parent_path, gen_locals, gen_block)
         parent_sig = f"{sig_parent}.{signal_name}"
         if parent_sig != inst_port_id:
             result.edges.append(TraceEdge(
@@ -431,12 +467,10 @@ class ConnectionExtractor:
     def _connect_output(self, result, inst_path: str, inst_port_id: str,
                         port_name: str, signal_name: str, parent_path: str,
                         gen_parent_path: str, gen_locals: set[str],
-                        sig_scope: str | None) -> None:
+                        sig_scope: str | None, gen_block: str = "") -> None:
         child_signal_id = f"{inst_path}.{port_name}"
-        if signal_name in gen_locals and gen_parent_path:
-            sig_parent = gen_parent_path
-        else:
-            sig_parent = sig_scope if sig_scope else parent_path
+        sig_parent = self._resolve_signal_scope(
+            parent_path, signal_name, gen_parent_path, gen_locals, gen_block)
         parent_signal = f"{sig_parent}.{signal_name}"
         if child_signal_id != inst_port_id:
             result.edges.append(TraceEdge(
@@ -449,11 +483,10 @@ class ConnectionExtractor:
 
     def _connect_inout(self, result, inst_port_id: str, signal_name: str,
                        parent_path: str, gen_parent_path: str,
-                       gen_locals: set[str], sig_scope: str | None) -> None:
-        if signal_name in gen_locals and gen_parent_path:
-            scope = gen_parent_path
-        else:
-            scope = sig_scope if sig_scope else parent_path
+                       gen_locals: set[str], sig_scope: str | None,
+                       gen_block: str = "") -> None:
+        scope = self._resolve_signal_scope(
+            parent_path, signal_name, gen_parent_path, gen_locals, gen_block)
         parent = f"{scope}.{signal_name}"
         if parent != inst_port_id:
             result.edges.append(TraceEdge(
@@ -464,7 +497,8 @@ class ConnectionExtractor:
                       signal_name: str, port_name: str, direction: str,
                       module_ports: dict, all_widths: dict,
                       iface_info, parent_path: str, gen_parent_path: str,
-                      gen_locals: set[str], sig_scope: str | None) -> None:
+                      gen_locals: set[str], sig_scope: str | None,
+                      gen_block: str = "") -> None:
         port_name = self.adapter.clean_name(port_name)
         signal_name = self.adapter.clean_name(signal_name)
         direction = module_ports.get(port_name, "unknown").strip()
@@ -492,14 +526,14 @@ class ConnectionExtractor:
         if direction_clean == "input":
             self._connect_input(result, inst_path, inst_port_id, port_name,
                                 signal_name, parent_path, gen_parent_path,
-                                gen_locals, sig_scope)
+                                gen_locals, sig_scope, gen_block)
         elif direction_clean == "output":
             self._connect_output(result, inst_path, inst_port_id, port_name,
                                  signal_name, parent_path, gen_parent_path,
-                                 gen_locals, sig_scope)
+                                 gen_locals, sig_scope, gen_block)
         elif "inout" in direction_clean:
             self._connect_inout(result, inst_port_id, signal_name, parent_path,
-                                gen_parent_path, gen_locals, sig_scope)
+                                gen_parent_path, gen_locals, sig_scope, gen_block)
 
     @staticmethod
     def _symbol_port_direction(port, fallback: str) -> str:
@@ -559,7 +593,7 @@ class ConnectionExtractor:
                     result, inst_path, inst_module_name, signal_name, port_name,
                     module_ports.get(port_name, "unknown"), module_ports,
                     all_widths, iface_info, parent_path, gen_parent_path,
-                    gen_locals, sig_scope)
+                    gen_locals, sig_scope, gen_block or "")
 
     @staticmethod
     def _find_node(nodes, node_id: str):

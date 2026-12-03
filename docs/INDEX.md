@@ -12,7 +12,7 @@
 |---|---|---|
 | 源码规模 | 161 文件 / 53,977 行 | `find src -name "*.py"`（2026-11-16 实测） |
 | 测试规模 | 535 测试文件 / 77,472 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
-| 全量 (canonical) | **3592 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 125 `deferred` (opensource suite); 35 subtests) | **2026-12-03 P201.3 全量复核（3592）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 全量 (canonical) | **3594 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 125 `deferred` (opensource suite); 35 subtests) | **2026-12-03 P201.3 全量复核（3592）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -154,6 +154,7 @@
 | [agent/AGENT_TASK_CORPUS.md](agent/AGENT_TASK_CORPUS.md) | **P145**: 15 个可执行 agent 任务 + false-confident/found 指标 |
 | [validation/CODE_SMELL_AUDIT_2026-11-23.md](validation/CODE_SMELL_AUDIT_2026-11-23.md) | **P197**: verify/cache/semantic heuristics audit; P194.5d blocked |
 | [validation/P19810_PART_SELECT_2026-11-25.md](validation/P19810_PART_SELECT_2026-11-25.md) | **P198.10** part-select investigation; fix split into 10a/10b/10c |
+| [validation/P202_CONNECTION_SCOPE_2026-12-03.md](validation/P202_CONNECTION_SCOPE_2026-12-03.md) | P202-A4 instance output connection scope fix |
 | [validation/P201_AGENT_TRIALS_2026-12-03.md](validation/P201_AGENT_TRIALS_2026-12-03.md) | P201.4 blind agent trials: 8/8 exact, 0 false-confident |
 | [validation/P201_3_RESIDUALS_2026-12-03.md](validation/P201_3_RESIDUALS_2026-12-03.md) | P201.3 residual P2 semantics: PASS |
 | [validation/P201_DIFFERENTIAL_2026-12-03.md](validation/P201_DIFFERENTIAL_2026-12-03.md) | P201.2 bit/struct/latency differential oracle: PASS |
