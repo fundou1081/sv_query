@@ -596,8 +596,9 @@ class ConnectionExtractor:
     @staticmethod
     def _connection_parent_scope(inst_path: str) -> str:
         parent_path = inst_path.rsplit(".", 1)[0] if "." in inst_path else ""
-        if (parent_path and "." in parent_path
-                and inst_path.rsplit(".", 1)[-1] == parent_path.rsplit(".", 1)[-1]):
+        leaf = inst_path.rsplit(".", 1)[-1]
+        if (parent_path and "." in parent_path and "[" in leaf
+                and leaf == parent_path.rsplit(".", 1)[-1]):
             return parent_path.rsplit(".", 1)[0]
         return parent_path
 

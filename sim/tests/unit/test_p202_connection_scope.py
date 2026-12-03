@@ -180,3 +180,28 @@ endmodule
     rc, drivers = _run("drivers", "top.y", "--file", str(sv))
     assert rc == 0, drivers
     assert drivers["result"]["signals"][0]["count"] == 2
+
+
+def test_same_name_nested_instance_not_treated_as_array(tmp_path):
+    sv = tmp_path / "same_name.sv"
+    sv.write_text("""module leaf(input logic a, output logic y);
+  assign y = a;
+endmodule
+module m2(input logic a, output logic y);
+  leaf u_leaf(.a(a), .y(y));
+endmodule
+module m1(output logic y);
+  logic m1_net;
+  m2 u(.a(m1_net), .y(y));
+  assign m1_net = 1'b1;
+endmodule
+module top(output logic y);
+  m1 u(.y(y));
+endmodule
+""")
+    rc, loads = _run("loads", "top.u.m1_net", "--file", str(sv))
+    assert rc == 0, loads
+    assert loads["result"]["signals"][0]["count"] == 6
+    rc, nodes = _run("graph", "nodes", "--file", str(sv))
+    ids = {n["id"] for n in nodes["result"]["nodes"]}
+    assert "top.m1_net" not in ids
