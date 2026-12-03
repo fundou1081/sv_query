@@ -608,7 +608,8 @@ class ConnectionExtractor:
         for p, i in zip(paths, infos, strict=True):
             parent = p.rsplit(".", 1)[0] if "." in p else ""
             leaf = p.rsplit(".", 1)[-1]
-            if (parent and leaf == parent.rsplit(".", 1)[-1]
+            if (parent and "[" in leaf
+                    and leaf == parent.rsplit(".", 1)[-1]
                     and parent not in mapping):
                 mapping[parent] = i["inst_module_name"]
         return mapping

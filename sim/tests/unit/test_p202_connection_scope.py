@@ -205,3 +205,27 @@ endmodule
     rc, nodes = _run("graph", "nodes", "--file", str(sv))
     ids = {n["id"] for n in nodes["result"]["nodes"]}
     assert "top.m1_net" not in ids
+
+
+def test_generate_label_instance_same_name_output(tmp_path):
+    sv = tmp_path / "gen_label_same.sv"
+    sv.write_text("""module leaf(input logic a, output logic y);
+  assign y = a;
+endmodule
+module top(output logic y);
+  generate if (1'b1) begin : G
+    logic net;
+    leaf G(.a(net), .y(y));
+    assign net = 1'b1;
+  end endgenerate
+endmodule
+""")
+    rc, drivers = _run("drivers", "top.y", "--file", str(sv))
+    assert rc == 0, drivers
+    assert [d["id"] for d in drivers["result"]["signals"][0]["drivers"]] == [
+        "top.G.G.y"]
+    rc, loads = _run("loads", "top.G.net", "--file", str(sv))
+    assert loads["result"]["signals"][0]["count"] == 3
+    rc, nodes = _run("graph", "nodes", "--file", str(sv))
+    ids = {n["id"] for n in nodes["result"]["nodes"]}
+    assert "top.G.y" not in ids
