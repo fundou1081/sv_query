@@ -1,4 +1,4 @@
-"""P202.2 — every tracer-backed command exposes the shared preprocess switch."""
+"""P202.2 — the core/public tracer commands expose the shared preprocess switch."""
 from __future__ import annotations
 
 import subprocess

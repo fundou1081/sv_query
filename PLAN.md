@@ -1109,4 +1109,4 @@ P4 已完成归档 <已完成>
 | 2026-12-03 | P201.4 完成：2 个 blind worker × 4 real-RTL tasks，8/8 exact，0 false-confident，8/8 evidence-reproducible |
 | 2026-12-03 | P201.5 完成：0.3.12 发布（tag v0.3.12, workflow 47098932488, PyPI latest）；P201.1–P201.5 全部完成 |
 | 2026-12-03 | P202 triage：A4 connection scope 已修复（sem36, gate 3594）；登记 option coverage / hierarchy suggestions / Ibex macro 三项 |
-| 2026-12-03 | P202.2 完成：PREPROCESS_OPTION 单一实现，20 个 tracer 命令统一支持 --no-preprocess；gate 3615 |
+| 2026-12-03 | P202.2 完成：PREPROCESS_OPTION 单一实现，25 个 core/public tracer 命令统一支持 --no-preprocess；gate 3627 |

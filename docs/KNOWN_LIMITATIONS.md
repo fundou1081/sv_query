@@ -815,3 +815,9 @@ produce edges. Cross-check `graph edges` / `connections`, then report
 `unknown` rather than `undriven` if the graph has no evidence. The P202.1 fix
 covers the common instance-output connection case; this discipline remains for
 other unmodeled cases.
+
+### P202.1 residual: instance array named like its generate block
+
+`sub G[2]` inside `generate ... begin : G` still produces edge names such as
+`top.G.G[0].G[0].a`; `loads top.a` / `drivers top.y` may be 0. This predates
+the P202.1 fixes and is not fixed by sem41; track under P202-A4 residual.

@@ -16,7 +16,9 @@ controlflow list-conditioned
 inline `typer.Option` copies were removed.
 
 `snapshot save` also forwards the flag in single-file/directory mode.
-Hidden/experimental commands that do not build a tracer are outside this claim.
+Hidden/experimental commands are outside this claim even when they build a
+tracer; they are tracked separately, not silently covered.
 
 Regression: `sim/tests/unit/test_p202_preprocess_option.py` (26 tests: help
-coverage for 25 commands + no inline declarations). Full gate: 3615 passed.
+coverage for 25 core/public commands + no inline declarations). Full gate:
+3627 passed.

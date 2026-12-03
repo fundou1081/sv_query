@@ -23,4 +23,4 @@ declaring scope; only generate-local names (or part-select bases declared
 locally) stay under the generate block. Graph semantics bumped to 41 (nested/instance-array scope fixes).
 
 Regression: `sim/tests/unit/test_p202_connection_scope.py` (9 tests: if/for/nested/instance-array/site/same-name/gen-label/outer-local); existing
-`test_nested_generate_instance.py` remains green.
+`test_nested_generate_instance.py` remains green. Known residual: instance array named like its containing generate block.
