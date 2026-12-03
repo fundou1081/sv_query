@@ -3,6 +3,13 @@
 > 完整历史 changelog. README 短版只展示"为什么用 sv_query" + 5 分钟上手.
 > 详细 release notes 看这里.
 
+## 2026-12-03 (0.3.12 beta — P201 empirical hardening)
+
+- P201.1 real-project closure (picorv32/SERV/CVA6 MMU subset/darkriscv).
+- P201.2 Verilator differential oracle (bit/struct/latency).
+- P201.3 nested generate layouts, snapshot children, define guard; sem35.
+- P201.4 blind agent trials (8/8 exact, 0 false-confident).
+
 ## 2026-12-03 (0.3.11 beta — P200 audit fixes, published)
 
 - P200.1–P200.13: bit/struct layouts, evidence, event roles, syntax,

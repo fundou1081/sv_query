@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P201.5 0.3.12 release gate: full gate, wheel smoke, independent release review <待做>
+current item : P201.5 0.3.12 release gate: full gate, wheel smoke, independent release review <进行中>
 
 ## 计划树
 
@@ -1071,7 +1071,7 @@ P201 0.3.12 real-project + differential hardening <进行中>
 -- P201.2 differential oracle: compare bit/struct/dataflow/latency answers against Verilator/iverilog or external simulation <已完成>
 -- P201.3 residual P2 semantics: gated clocks, nested generate-local structs, snapshot root children, cross-file `define guard <已完成>
 -- P201.4 agent blind trials: false-verified / evidence-reproducibility scoring on real RTL queries <已完成>
--- P201.5 0.3.12 release gate: full gate, wheel smoke, independent release review <待做>
+-- P201.5 0.3.12 release gate: full gate, wheel smoke, independent release review <进行中>
 
 P4 已完成归档 <已完成>
 -- P4.1 单一命名空间收口：影子节点归零、extractor 4→2（iter_276） <已完成>
