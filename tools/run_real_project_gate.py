@@ -134,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
         "ok": all(r["status"] == "pass" for r in rows),
         "projects": rows,
         "skipped_projects": SKIPPED,
-        "openrtl_root": str(OPENRTL),
+        "openrtl_root": "$SVQ_OPENRTL_ROOT",
     }
     if args.out:
         Path(args.out).write_text(json.dumps(report, indent=2) + "\n")

@@ -20,7 +20,7 @@
         "claim_verified": true,
         "connection_status": "pass"
       },
-      "elapsed_s": 2.23
+      "elapsed_s": 2.2
     },
     {
       "project": "serv",
@@ -41,7 +41,7 @@
         "claim_verified": true,
         "connection_status": "pass"
       },
-      "elapsed_s": 2.65
+      "elapsed_s": 2.58
     },
     {
       "project": "cva6_mmu_subset",
@@ -62,7 +62,7 @@
         "claim_verified": true,
         "connection_status": "pass"
       },
-      "elapsed_s": 27.28
+      "elapsed_s": 27.23
     },
     {
       "project": "darkriscv",
@@ -90,5 +90,5 @@
     "openofdm_tx": "missing generated openofdm_tx_pre_def.v + upstream use-before-declaration; external corpus incomplete",
     "neorv32": "upstream RTL is VHDL; pyslang v11 does not compile VHDL"
   },
-  "openrtl_root": "/Users/fundou/my_dv_proj/openrtl"
+  "openrtl_root": "$SVQ_OPENRTL_ROOT"
 }

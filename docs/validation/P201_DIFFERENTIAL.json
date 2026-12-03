@@ -1,0 +1,88 @@
+{
+  "ok": true,
+  "cases": [
+    {
+      "case": "bit",
+      "ok": true,
+      "bits": [
+        {
+          "bit": 0,
+          "driver": "top.a[0]",
+          "expected": 0,
+          "simulated": 0,
+          "ok": true
+        },
+        {
+          "bit": 1,
+          "driver": "top.a[1]",
+          "expected": 1,
+          "simulated": 1,
+          "ok": true
+        },
+        {
+          "bit": 2,
+          "driver": "top.a[2]",
+          "expected": 0,
+          "simulated": 0,
+          "ok": true
+        },
+        {
+          "bit": 3,
+          "driver": "top.a[3]",
+          "expected": 1,
+          "simulated": 1,
+          "ok": true
+        },
+        {
+          "bit": 4,
+          "driver": "top.b[0]",
+          "expected": 1,
+          "simulated": 1,
+          "ok": true
+        },
+        {
+          "bit": 5,
+          "driver": "top.b[1]",
+          "expected": 0,
+          "simulated": 0,
+          "ok": true
+        },
+        {
+          "bit": 6,
+          "driver": "top.b[2]",
+          "expected": 1,
+          "simulated": 1,
+          "ok": true
+        },
+        {
+          "bit": 7,
+          "driver": "top.b[3]",
+          "expected": 0,
+          "simulated": 0,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "case": "struct",
+      "ok": true,
+      "simulated_dout": "aa",
+      "expected_dout": "aa",
+      "claim_status": "verified",
+      "wrong_member_status": "contradicted"
+    },
+    {
+      "case": "latency",
+      "ok": true,
+      "simulated_cycles": 3,
+      "sv_query_latency": 3,
+      "sim_q": [
+        0,
+        0,
+        1,
+        1
+      ]
+    }
+  ],
+  "verilator": "Verilator 5.048 2026-04-26 rev vUNKNOWN-built20260426"
+}
