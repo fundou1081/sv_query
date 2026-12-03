@@ -154,6 +154,7 @@
 | [agent/AGENT_TASK_CORPUS.md](agent/AGENT_TASK_CORPUS.md) | **P145**: 15 个可执行 agent 任务 + false-confident/found 指标 |
 | [validation/CODE_SMELL_AUDIT_2026-11-23.md](validation/CODE_SMELL_AUDIT_2026-11-23.md) | **P197**: verify/cache/semantic heuristics audit; P194.5d blocked |
 | [validation/P19810_PART_SELECT_2026-11-25.md](validation/P19810_PART_SELECT_2026-11-25.md) | **P198.10** part-select investigation; fix split into 10a/10b/10c |
+| [dev/P202_ISSUES.md](dev/P202_ISSUES.md) | external FSDB-integration issue register |
 | [validation/P202_CONNECTION_SCOPE_2026-12-03.md](validation/P202_CONNECTION_SCOPE_2026-12-03.md) | P202-A4 instance output connection scope fix |
 | [validation/P201_AGENT_TRIALS_2026-12-03.md](validation/P201_AGENT_TRIALS_2026-12-03.md) | P201.4 blind agent trials: 8/8 exact, 0 false-confident |
 | [validation/P201_3_RESIDUALS_2026-12-03.md](validation/P201_3_RESIDUALS_2026-12-03.md) | P201.3 residual P2 semantics: PASS |

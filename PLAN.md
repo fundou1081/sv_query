@@ -1074,7 +1074,7 @@ P201 0.3.12 real-project + differential hardening <已完成>
 -- P201.5 0.3.12 release gate: full gate, wheel smoke, independent release review <已完成>
 
 P202 external FSDB-integration issue triage <待做>
--- P202.1 instance output connection scope: parent net, not phantom generate node <已完成>
+-- P202.1 instance output connection scope: parent net, not phantom generate node; minimal fixed, Ibex 41-pair validation pending materials <已完成>
 -- P202.2 --no-preprocess option coverage: shared PREPROCESS_OPTION across all tracer commands <待做>
 -- P202.3 hierarchy-aware suggestions: suggestion_kind + opt-in unique segment-gap acceptance <待做>
 -- P202.4 Ibex macro/include reproduction: filelist + prim_assert closure; no guessing <待做>
