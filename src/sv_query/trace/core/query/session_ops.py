@@ -294,6 +294,28 @@ def _scope_ports(tracer, path: str, inst) -> list[dict]:
     return sorted(rows, key=lambda x: x["name"])
 
 
+def _scope_children(tracer, path: str) -> list[dict]:
+    rows = [{"full_path": i.full_path, "name": i.name,
+             "module_type": i.module_type, "canonical_id": i.full_path}
+            for i in tracer.get_instances() if i.parent == path]
+    if rows:
+        return rows
+    # Snapshot hydration may have a MIG whose get_instances() does not expose
+    # the root's parent link.  Use direct id descendants as a fallback.
+    mig = tracer.get_module_graph()
+    prefix = path + "."
+    for iid, inst in sorted(getattr(mig, "instances", {}).items()):
+        if not iid.startswith(prefix):
+            continue
+        rest = iid[len(prefix):]
+        if "." in rest:
+            continue
+        rows.append({"full_path": iid, "name": rest,
+                     "module_type": getattr(inst, "module_type", ""),
+                     "canonical_id": iid})
+    return rows
+
+
 def _scope_fallback(tracer, path: str) -> dict | None:
     graph = tracer.get_graph()
     under = any(n.startswith(path + ".") for n in graph.nodes())
@@ -314,9 +336,7 @@ def _scope_fallback(tracer, path: str) -> dict | None:
         # Snapshot/live roots may be absent from MIG.topInstances; a dotted
         # generate scope is handled below.  A no-dot prefix with descendants is
         # the top scope, not a generate block.
-        children = [{"full_path": i.full_path, "name": i.name,
-                     "module_type": i.module_type, "canonical_id": i.full_path}
-                    for i in tracer.get_instances() if i.parent == path]
+        children = _scope_children(tracer, path)
         signals = _scope_signals(tracer, path)
         ports = [{**s, "internal_signal": s["canonical_id"]}
                  for s in signals if s.get("is_port")]

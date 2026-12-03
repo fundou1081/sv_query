@@ -401,6 +401,16 @@ class UnifiedTracer:
                     "remove --no-preprocess",
                     error_code="E_PREPROCESS_REQUIRED",
                 )
+            if len(self._sources) > 1 and any(
+                    line.lstrip().startswith("`define")
+                    for text in self._sources.values()
+                    for line in text.splitlines()):
+                from .core.compiler import CompilationError
+                raise CompilationError(
+                    "cross-file RTL `define requires preprocessing; "
+                    "remove --no-preprocess",
+                    error_code="E_PREPROCESS_REQUIRED",
+                )
             return
         if not self._sources:
             return

@@ -1649,26 +1649,31 @@ class GraphBuilder:
                         symbols.setdefault(hits[0], member)
 
             def _collect_generate(sym) -> None:
-                syn = getattr(sym, "syntax", None)
-                if syn is None or not hasattr(syn, "visit"):
-                    return
-
-                def visit(node) -> bool:
-                    if "DataDeclaration" not in str(getattr(node, "kind", "")):
-                        return True
-                    for decl in getattr(node, "declarators", ()) or ():
-                        raw = getattr(getattr(decl, "name", None), "value", None)
-                        if raw is None:
+                def walk(block_sym, block_syn) -> None:
+                    for node in getattr(block_syn, "members", ()) or ():
+                        kind = str(getattr(node, "kind", ""))
+                        if "DataDeclaration" in kind:
+                            for decl in getattr(node, "declarators", ()) or ():
+                                raw = getattr(getattr(decl, "name", None), "value", None)
+                                if raw is None:
+                                    continue
+                                found = block_sym.lookupName(str(raw))
+                                if found is not None:
+                                    _add_symbol(found)
                             continue
-                        found = sym.lookupName(str(raw))
-                        if found is not None:
-                            _add_symbol(found)
-                    return True
+                        nested = getattr(node, "block", None)
+                        if nested is None and hasattr(node, "elseClause"):
+                            nested = getattr(node.elseClause, "block", None)
+                        if nested is None:
+                            continue
+                        clause = getattr(nested, "beginName", None)
+                        label = getattr(getattr(clause, "name", None), "value", None)
+                        child = block_sym.lookupName(str(label)) if label else block_sym
+                        walk(child if child is not None else block_sym, nested)
 
-                try:
-                    syn.visit(visit)
-                except Exception as exc:
-                    logger.debug("generate symbol walk failed: %s", exc)
+                syn = getattr(sym, "syntax", None)
+                if syn is not None:
+                    walk(sym, syn)
 
             def _collect_from_body(body) -> None:
                 for member in body:

@@ -780,7 +780,7 @@ follow-ups, not claimed as fully semantic.
   authority.
 - `trace profile` may therefore report `resets=[]` on projects whose reset idiom
   is not recognized. Do not infer reset from the empty list.
-- Cache graph semantics is 33. Old sem<=32 cache entries are invalid; old snapshot
+- Cache graph semantics is 34. Old sem<=33 cache entries are invalid; old snapshot
   files may retain historical `is_reset` flags.
 - Source_assignment reset-name helpers, profile name-based active_low fallback,
 and FSM reset-condition detection were removed in P199.28. FSM `reset_state`
@@ -796,3 +796,12 @@ based on signal-name synchronizer hints and cannot support a verification claim.
 CDC conclusion. A future CDC feature needs semantic synchronizer detection,
 confidence contract, tests, and independent review. Historical fixture/corpus names
 (`sim/test_cdc.sv`, `cdc_bypass_first_stage`) remain as dataflow test labels only.
+
+## P201.3 residual
+
+- Gated clock outputs (`gclk = clk & en`) used by a clocked block are marked
+  `is_clock`; the upstream gate inputs are not automatically tagged because the
+  graph has no semantic distinction between the clock and enable operands.
+- P201.3 fixed nested generate-local struct paths (`OUTER.INNER`, no doubled
+  `OUTER`), snapshot root `children`, and cross-file `define` guards for
+  `--no-preprocess`.

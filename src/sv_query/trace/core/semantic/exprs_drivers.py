@@ -151,8 +151,10 @@ class ExprsDriversMixin:
             if not scope:
                 return ctx
             out = dict(ctx)
-            parent = out.get("__scope_path__", "")
-            out["__scope_path__"] = f"{parent}.{scope}" if parent else scope
+            # `scope` is already relative to the module (e.g. OUTER.INNER for a
+            # nested generate block).  Appending it to the parent duplicated
+            # OUTER: top.OUTER.OUTER.INNER.  Keep the absolute relative path.
+            out["__scope_path__"] = scope
             merged = set(out.get("__scope_locals__") or ())
             merged |= locals_
             out["__scope_locals__"] = merged

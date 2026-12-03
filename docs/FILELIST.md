@@ -291,10 +291,9 @@ TARGET_CFG=cv64a6_imafdc_sv39 \
   declaring filelist.
 - Missing filelist entries/includes and syntax errors are fatal
   (`E_FILELIST_INCOMPLETE` / syntax error); no `ok:true` partial graph.
-- `--no-preprocess` disables cross-file macro expansion. When filelist
-  `+define+` entries are present it fails explicitly; cross-file RTL
-  `` `define `` chains are *not* detected by this guard, so use the default
-  preprocessing mode for multi-file projects.
+- `--no-preprocess` disables cross-file macro expansion. It fails explicitly
+  when filelist `+define+` entries or cross-file RTL `` `define `` directives
+  are present; use the default preprocessing mode for multi-file projects.
 - Source order and header content are part of the cache key.
 - Graph ids are elaborated paths (`top.u0.data`), not module-definition names;
   discover them with `graph nodes --json` / `scope`. `drivers`/`loads`/`scope`
