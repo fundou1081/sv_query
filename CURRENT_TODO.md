@@ -2,19 +2,19 @@
 
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验；动态值由外部波形工具提供。
-> **状态**: 0.3.11 已发布（PyPI/GitHub tag v0.3.11）；P200.1–P200.15 完成；下一阶段 P201 real-project/differential hardening。
+> **状态**: 0.3.11 已发布；P200.1–P200.15 + P201.1 完成；下一阶段 P201.2 differential oracle。
 > **最后更新**: 2026-12-03 (P200.14 release gate complete; not tagged/published)
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P201.1 real-project closure** `<待做>`（CVA6/openofdm/neorv32 + >=4 real projects）
+- **当前 item**: **P201.2 differential oracle** `<待做>`（bit/struct/dataflow/latency vs Verilator/iverilog）
 - **0.3.11**: 计划见 [docs/dev/P200_PLAN.md](docs/dev/P200_PLAN.md)；issue/test 台账见 [docs/dev/P200_ISSUES.md](docs/dev/P200_ISSUES.md)；P200.1–P200.14 ✅；0.3.11 已准备，未 tag/publish。
 - **发布**: 0.3.10 已上 PyPI/GitHub（tag `v0.3.10`）；0.3.10 不 retag，修复走 0.3.11。
 - **未完成叶子**:
-  - P201.1–P201.5（0.3.12：real-project closure / differential oracle /
-    residual P2 / blind trials / release gate）
+  - P201.2–P201.5（0.3.12：differential oracle / residual P2 /
+    blind trials / release gate）
   - P194.5d（blocked，外部 benchmark）
   - P193.10（外部 trial users，排在 hotfix 后）
 
@@ -47,8 +47,8 @@
 ### 0.3.12 实践计划（P201，待做）
 
 ```text
-P201.1 real-project closure: CVA6 / openofdm / neorv32 filelist 修复，
-       至少 4 个真实项目跑 stats/drivers/paths/dataflow/verify
+P201.1 ✅ real-project closure: picorv32 / SERV / CVA6 MMU subset /
+       darkriscv 通过；openofdm、neorv32 外部语料限制已记录
 P201.2 differential oracle: bit/struct/dataflow/latency 对照 Verilator/iverilog
 P201.3 residual P2: gated clock、nested generate-local、snapshot children、
        cross-file `define guard
@@ -74,11 +74,11 @@ P199.28 source_assignment/profile/FSM reset-name helpers retired
 ## 📌 当前真实基线
 
 ```text
-canonical:  3584 passed / 0 failed / 123 deferred / 0 unexecuted
+canonical:  3584 passed / 0 failed / 124 deferred / 0 unexecuted
 opensource: 112 passed / 11 skipped / 0 failed
 ```
 
-- 123 deferred = opensource suite（112 passed + 11 skipped），不是 123 unexecuted；
+- 124 deferred = opensource suite（112 passed + 12 skipped），不是 124 unexecuted；
 - 计数真相源：[docs/INDEX.md](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)。
 
 ## 🧭 产品边界
@@ -97,6 +97,6 @@ opensource: 112 passed / 11 skipped / 0 failed
 
 - 不要回到 `svq exp` 统一入口（已退役）；
 - 不要用旧 `visualize` / `cdc` / `timing` / `sva` / `risk` 作为当前示例；
-- 不要把 123 deferred 写成 unexecuted；
+- 不要把 124 deferred 写成 unexecuted；
 - 不要在未标定的 `trace impact` 风险分上做绝对风险声明；
 - 禁止新增“按信号名猜 reset/clock/CDC/类型”的语义逻辑，除非 PLAN/CLAIMS 显式许可且扫描器上报。

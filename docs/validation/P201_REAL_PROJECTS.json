@@ -1,0 +1,94 @@
+{
+  "ok": true,
+  "projects": [
+    {
+      "project": "picorv32",
+      "status": "pass",
+      "nodes": 2530,
+      "edges": 4606,
+      "endpoints": {
+        "src": "picorv32_axi.axi_adapter.mem_axi_bvalid",
+        "dst": "picorv32_axi.axi_adapter.mem_ready"
+      },
+      "path_hops": 1,
+      "dataflow_paths": 1,
+      "checks": {
+        "drivers_has_src": true,
+        "loads_has_dst": true,
+        "path_found": true,
+        "dataflow_reachable": true,
+        "claim_verified": true,
+        "connection_status": "pass"
+      },
+      "elapsed_s": 2.23
+    },
+    {
+      "project": "serv",
+      "status": "pass",
+      "nodes": 2282,
+      "edges": 4297,
+      "endpoints": {
+        "src": "serv_rf_top.rf_ram_if.i_wreq",
+        "dst": "serv_rf_top.rf_ram_if.o_ready"
+      },
+      "path_hops": 1,
+      "dataflow_paths": 1,
+      "checks": {
+        "drivers_has_src": true,
+        "loads_has_dst": true,
+        "path_found": true,
+        "dataflow_reachable": true,
+        "claim_verified": true,
+        "connection_status": "pass"
+      },
+      "elapsed_s": 2.65
+    },
+    {
+      "project": "cva6_mmu_subset",
+      "status": "pass",
+      "nodes": 13293,
+      "edges": 22192,
+      "endpoints": {
+        "src": "p187_mmu_top.u_mmu.flush_i",
+        "dst": "p187_mmu_top.u_mmu.i_ptw.flush_i"
+      },
+      "path_hops": 1,
+      "dataflow_paths": 1,
+      "checks": {
+        "drivers_has_src": true,
+        "loads_has_dst": true,
+        "path_found": true,
+        "dataflow_reachable": true,
+        "claim_verified": true,
+        "connection_status": "pass"
+      },
+      "elapsed_s": 27.28
+    },
+    {
+      "project": "darkriscv",
+      "status": "pass",
+      "nodes": 269,
+      "edges": 517,
+      "endpoints": {
+        "src": "darkriscv.RES",
+        "dst": "darkriscv.XRES"
+      },
+      "path_hops": 1,
+      "dataflow_paths": 1,
+      "checks": {
+        "drivers_has_src": true,
+        "loads_has_dst": true,
+        "path_found": true,
+        "dataflow_reachable": true,
+        "claim_verified": true,
+        "connection_status": "unknown"
+      },
+      "elapsed_s": 0.28
+    }
+  ],
+  "skipped_projects": {
+    "openofdm_tx": "missing generated openofdm_tx_pre_def.v + upstream use-before-declaration; external corpus incomplete",
+    "neorv32": "upstream RTL is VHDL; pyslang v11 does not compile VHDL"
+  },
+  "openrtl_root": "/Users/fundou/my_dv_proj/openrtl"
+}

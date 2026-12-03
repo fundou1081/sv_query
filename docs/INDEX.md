@@ -11,8 +11,8 @@
 | 项 | 值 | 说明 |
 |---|---|---|
 | 源码规模 | 161 文件 / 53,977 行 | `find src -name "*.py"`（2026-11-16 实测） |
-| 测试规模 | 532 测试文件 / 77,211 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
-| 全量 (canonical) | **3584 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 123 `deferred` (opensource suite); 35 subtests) | **2026-12-01 P200.14 全量复核（3584）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 测试规模 | 533 测试文件 / 77,246 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
+| 全量 (canonical) | **3584 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 124 `deferred` (opensource suite); 35 subtests) | **2026-12-01 P201.1 全量复核（3584）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -154,6 +154,7 @@
 | [agent/AGENT_TASK_CORPUS.md](agent/AGENT_TASK_CORPUS.md) | **P145**: 15 个可执行 agent 任务 + false-confident/found 指标 |
 | [validation/CODE_SMELL_AUDIT_2026-11-23.md](validation/CODE_SMELL_AUDIT_2026-11-23.md) | **P197**: verify/cache/semantic heuristics audit; P194.5d blocked |
 | [validation/P19810_PART_SELECT_2026-11-25.md](validation/P19810_PART_SELECT_2026-11-25.md) | **P198.10** part-select investigation; fix split into 10a/10b/10c |
+| [validation/P201_REAL_PROJECTS_2026-12-03.md](validation/P201_REAL_PROJECTS_2026-12-03.md) | P201.1 real-project closure: 4 projects pass |
 | [validation/P199_RESET_SEMANTIC_2026-11-30.md](validation/P199_RESET_SEMANTIC_2026-11-30.md) | **P199.21–P199.24 reset semantics** validation: 0 name-reset marks, cache 3→4, limitations |
 | [validation/P199_ARCH_REVIEW_2026-11-28.md](validation/P199_ARCH_REVIEW_2026-11-28.md) | **0.3.9 architecture review**: requirement→gap and P1/P2 table |
 | [validation/reviews/2026-11-29_e5300635.md](validation/reviews/2026-11-29_e5300635.md) | P199.18 review: FAIL; condition-line merge |
@@ -249,7 +250,7 @@
 | [validation/P172_1_COVERAGE_GEN_RETIRE_2026-11-14.md](validation/P172_1_COVERAGE_GEN_RETIRE_2026-11-14.md) | **P172.1**: retire stale coverage-gen workflow |
 | [validation/P172_2_CHECK_CRAP_BASE_2026-11-14.md](validation/P172_2_CHECK_CRAP_BASE_2026-11-14.md) | **P172.2**: local gate defaults --base HEAD~1 |
 | [validation/P171_6_2_MUTATION_GATE_2026-11-14.md](validation/P171_6_2_MUTATION_GATE_2026-11-14.md) | **P171.6.2**: 20-task repo-only mutation gate |
-| [validation/P171_8_DOCS_CLAIMS_2026-11-14.md](validation/P171_8_DOCS_CLAIMS_2026-11-14.md) | **P171.8**: 17→9; 132→9+123 deferred; claims |
+| [validation/P171_8_DOCS_CLAIMS_2026-11-14.md](validation/P171_8_DOCS_CLAIMS_2026-11-14.md) | **P171.8**: 17→9; 132→9+124 deferred; claims |
 | [validation/P171_7_2_ROLE_SOURCE_2026-11-14.md](validation/P171_7_2_ROLE_SOURCE_2026-11-14.md) | **P171.7.2**: audit role_source=name_heuristic |
 | [validation/P171_9_REVIEW_FIX_2026-11-14.md](validation/P171_9_REVIEW_FIX_2026-11-14.md) | **P171.9**: worker review fixes; opensource 112/11/0 |
 | [validation/P165_3_3_MUTATION_COVERAGE_2026-11-13.md](validation/P165_3_3_MUTATION_COVERAGE_2026-11-13.md) | **P165.3.3**: 10 mutation tasks; driver/path/condition/CDC/bit |

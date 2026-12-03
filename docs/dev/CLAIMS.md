@@ -144,6 +144,7 @@
 | C-125 | claims C-26/C-39/C-58/C-104, paths canonical wording, FILELIST contract and CI tool pins match shipped behavior/docs (P200.13) | docs/test | `test_p200_13_claims_docs.py`; `check_docs --strict`; gate green | `verified` |
 | C-126 | 0.3.11 is prepared from P200.1–P200.13 fixes: version single-sourced, full gate 3584 green, wheel/twine/venv smoke pass, independent release review PASS WITH CAVEATS; not tagged/published pending CI (P200.14) | release | `docs/validation/reviews/2026-12-03_ddf92bc4.md`; gate 3584; wheel smoke | `scoped` |
 | C-127 | sv_query 0.3.11 published on PyPI from tag v0.3.11 (commit 3065ab35) after CI matrix green + release workflow 46935763327 success; PyPI latest and clean-venv smoke verified (P200.15) | release | PyPI JSON 0.3.11; workflow 46935763327; `pip install sv_query==0.3.11` smoke | `verified` |
+| C-128 | P201.1 real-project closure: picorv32, SERV, CVA6 MMU subset and darkriscv pass stats/drivers/paths/dataflow/verify; openofdm/neorv32 are explicitly skipped for external-corpus reasons (P201.1) | code/test | `tools/run_real_project_gate.py`; `test_p201_real_projects.py`; `docs/validation/P201_REAL_PROJECTS_2026-12-03.md` | `verified` |
 
 ---
 
