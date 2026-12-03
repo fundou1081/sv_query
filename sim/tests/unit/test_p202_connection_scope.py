@@ -63,3 +63,78 @@ endmodule
     assert rc == 0, data
     assert [d["id"] for d in data["result"]["signals"][0]["drivers"]] == [
         "top.gen.u_sub.rdata_o"]
+
+
+def test_nested_generate_for_module_net_keeps_parent_scope(tmp_path):
+    sv = tmp_path / "nested_for.sv"
+    sv.write_text("""module sub(output logic y); assign y = 1'b1; endmodule
+module top(output logic out);
+  wire y;
+  genvar i, j;
+  generate for (i=0;i<1;i=i+1) begin : G1
+    for (j=0;j<1;j=j+1) begin : G2
+      sub u_sub(.y(y));
+    end
+  end endgenerate
+  assign out = y;
+endmodule
+""")
+    rc, data = _run("drivers", "top.y", "--file", str(sv))
+    assert rc == 0, data
+    row = data["result"]["signals"][0]
+    assert [d["id"] for d in row["drivers"]] == [
+        "top.G1[0].G2[0].u_sub.y"]
+    rc, nodes = _run("graph", "nodes", "--file", str(sv))
+    ids = {n["id"] for n in nodes["result"]["nodes"]}
+    assert "top.G1[0].y" not in ids
+    assert "top.G1[0].G2[0].y" not in ids
+
+
+def test_outer_generate_local_survives_nested_for(tmp_path):
+    sv = tmp_path / "outer_local.sv"
+    sv.write_text("""module sub(output logic y); assign y=1'b1; endmodule
+module top(output logic out);
+  generate if (1'b1) begin : outer
+    logic outer_sig;
+    genvar j;
+    for (j=0;j<1;j=j+1) begin : G2
+      sub u_sub(.y(outer_sig));
+    end
+    assign out = outer_sig;
+  end endgenerate
+endmodule
+""")
+    rc, data = _run("drivers", "top.outer.outer_sig", "--file", str(sv))
+    assert rc == 0, data
+    row = data["result"]["signals"][0]
+    assert [d["id"] for d in row["drivers"]] == [
+        "top.outer.G2[0].u_sub.y"]
+    rc, nodes = _run("graph", "nodes", "--file", str(sv))
+    ids = {n["id"] for n in nodes["result"]["nodes"]}
+    assert "top.outer_sig" not in ids
+
+
+def test_generate_inside_instantiated_module(tmp_path):
+    sv = tmp_path / "nested_inst.sv"
+    sv.write_text("""module sub(output logic [7:0] rdata_o);
+  assign rdata_o = 8'h44;
+endmodule
+module m1(output logic [7:0] y);
+  genvar i;
+  generate for (i=0;i<1;i=i+1) begin : G
+    sub u_sub(.rdata_o(y));
+  end endgenerate
+endmodule
+module top(output logic [7:0] y);
+  m1 u_m1(.y(y));
+endmodule
+""")
+    rc, data = _run("drivers", "top.y", "--file", str(sv))
+    assert rc == 0, data
+    assert data["result"]["signals"][0]["count"] == 1
+    rc, inner = _run("drivers", "top.u_m1.y", "--file", str(sv))
+    assert [d["id"] for d in inner["result"]["signals"][0]["drivers"]] == [
+        "top.u_m1.G[0].u_sub.rdata_o"]
+    rc, nodes = _run("graph", "nodes", "--file", str(sv))
+    ids = {n["id"] for n in nodes["result"]["nodes"]}
+    assert "top.u_m1.G[0].y" not in ids

@@ -368,28 +368,54 @@ class ConnectionExtractor:
             return gen_parent_path.rsplit(".", 1)[0] if "." in gen_parent_path else ""
         return ""
 
+    def _module_declares_signal(self, module_name: str, signal_name: str) -> bool:
+        cache = getattr(self, "_module_decl_cache", None)
+        if cache is None:
+            cache = {}
+            getter = getattr(self.adapter, "get_modules", None)
+            for mod in (getter() if callable(getter) else ()):
+                mod_name = str(self.adapter.get_module_name(mod))
+                names = set()
+                declarations = (self.adapter.get_data_declarations(mod)
+                                + self.adapter.get_net_declarations(mod)
+                                + self.adapter.get_port_declarations(mod))
+                for sym in declarations:
+                    names.add(str(getattr(sym, "name", "") or ""))
+                cache[mod_name] = names
+            self._module_decl_cache = cache
+        names = cache.get(module_name)
+        if names is None:
+            return False
+        return signal_name in names or signal_name.split("[", 1)[0] in names
+
     def _resolve_signal_scope(self, parent_path: str, signal_name: str,
                               gen_parent_path: str,
                               gen_locals: set[str],
                               gen_block: str = "") -> str:
         """Choose the scope where the connected net is actually declared.
 
-        A generate-local net stays under its generate block; a parent-module
-        net referenced from inside a generate block must not inherit the
-        generate path (P202-A4).
+        Walk outward through generate scopes and stop at the first scope that
+        declares the net (including an outer generate-local).  A module-scope
+        net referenced from nested generate-for must resolve to the module, not
+        to the immediate generate parent (P202-A4/F1).
         """
         base_name = signal_name.split("[", 1)[0]
-        if gen_parent_path and (signal_name in gen_locals or base_name in gen_locals):
-            return gen_parent_path
-        stripped = self._strip_current_generate(gen_parent_path, gen_block)
-        if stripped:
-            return stripped
         scope = gen_parent_path or parent_path
         index = self._generate_index()
-        while scope and scope in index:
+        module_paths = getattr(self, "_module_paths", {})
+        module_widths = getattr(self, "_module_widths", {})
+        while scope:
+            local_names = index.get(scope, set())
+            if signal_name in local_names or base_name in local_names:
+                return scope
+            if scope in module_paths:
+                mod = module_paths[scope]
+                if self._module_declares_signal(mod, base_name):
+                    return scope
+                if base_name in module_widths.get(mod, {}):
+                    return scope
             scope = scope.rsplit(".", 1)[0] if "." in scope else ""
-        return scope or parent_path
-
+        return parent_path
     def _add_generate_node(self, result, gen_path: str, gen_block: str) -> None:
         if any(node.id == gen_path for node in result.nodes):
             return
@@ -587,6 +613,10 @@ class ConnectionExtractor:
             if gen_block:
                 self._add_generate_node(result, inst_path.rsplit(".", 1)[0], gen_block)
             self._add_instance_node(result, inst_path, inst_name, inst_module_name)
+            self._module_paths = {
+                p: i["inst_module_name"] for p, i in zip(paths, infos, strict=True)}
+            self._module_paths.setdefault(self.root_module_name, self.root_module_name)
+            self._module_widths = dict(all_widths)
             iface_info = all_iface.get(inst_module_name, {})
             for port_name, signal_name in named_conns.items():
                 self._extract_port(

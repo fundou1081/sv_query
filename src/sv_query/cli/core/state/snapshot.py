@@ -27,7 +27,7 @@ def _walk_error(error: OSError) -> None:
     raise ValueError(f"Failed to walk source directory: {error}") from error
 
 
-def _get_tracer_from_file(file_path, ):
+def _get_tracer_from_file(file_path, preprocess_macros: bool = True):
     """从文件构建 UnifiedTracer"""
     import os
     # 收集所有 .sv 文件
@@ -63,7 +63,8 @@ def _get_tracer_from_file(file_path, ):
     if not any(text.strip() for text in sources_dict.values()):
         raise ValueError(f"No non-empty .sv source in {file_path}")
 
-    tracer = UnifiedTracer(sources=sources_dict)
+    tracer = UnifiedTracer(sources=sources_dict,
+                           preprocess_macros=preprocess_macros)
     tracer.build_graph()
     return tracer, [str(f) for f in sv_files]
 
@@ -114,7 +115,8 @@ def save(
         if filelist:
             tracer, files = _get_tracer_from_filelist(filelist, preprocess_macros=preprocess_macros)
         else:
-            tracer, files = _get_tracer_from_file(path)
+            tracer, files = _get_tracer_from_file(
+                path, preprocess_macros=preprocess_macros)
         graph = tracer.get_graph()
 
         # 获取 elaboration 错误

@@ -15,6 +15,8 @@ COMMANDS = [
     "trace overview", "snapshot save", "stats", "graph nodes",
     "graph edges", "graph subgraph", "hierarchy", "verify claim",
     "verify consistency", "ports", "scope", "connections",
+    "instances", "trace fanin", "trace fanout", "trace impact",
+    "controlflow list-conditioned",
 ]
 
 

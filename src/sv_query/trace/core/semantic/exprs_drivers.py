@@ -90,6 +90,10 @@ class ExprsDriversMixin:
                     if p:
                         index[p] = locals_of(m)
                     walk_scope(m, depth + 1)
+                elif "Instance" in kind:
+                    body = getattr(m, "body", None)
+                    if body is not None:
+                        walk_scope(body, depth + 1)
 
         root = getattr(self, "_root", None)
         for top in getattr(root, "topInstances", []) or []:
