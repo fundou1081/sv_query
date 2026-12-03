@@ -66,10 +66,27 @@
 4. 结论用 `verify claim` 钉死；
 5. 大项目用 snapshot 复用图。
 
+## 4c. Zero drivers are not proof
+
+`drivers` returning `count:0` means **no DRIVER/CONNECTION data edge was modeled
+at this depth**, not "the net has no driver". This is deliberately conservative:
+CLOCK/RESET edges are excluded, and interface/package/unmodeled constructs may
+not be represented.
+
+Required follow-up before writing "undriven":
+
+1. `graph edges --src/--dst` (or `graph nodes`) to inspect CONNECTION and
+   BIT_SELECT edges;
+2. `connections <instance>` for port-level connections;
+3. `verify claim` for the candidate driver, if one exists;
+4. report `unknown`/`unresolved` rather than `undriven` when the graph has no
+   evidence either way.
+
 ## 5. Output interpretation
 
 | 现象 | 含义 |
 |---|---|
+| `drivers count=0` | 当前图没有数据驱动证据；不等于 undriven，按 §4c 复查 |
 | `ok=true` / 空数组 | 查询成功，确实没有匹配 |
 | `ok=false` / `found=false` | 目标不存在或未解析，不能当空结果 |
 | `truncated=true` | 结果被预算截断，不能声称完整 |

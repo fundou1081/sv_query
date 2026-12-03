@@ -210,6 +210,9 @@
   driver 节点：`id/module/kind/width/width_msb/width_lsb/distance/
   precision/is_signed/parent/bit_range/condition/conditions/
   condition_paths/condition_simplified/...`。
+- **坑**: `count:0` 只表示当前图没有 DRIVER/CONNECTION 数据边证据，
+  **不等于 undriven**。先查 `graph edges` / `connections`，再决定
+  unknown/undriven；CLOCK/RESET 默认不算数据驱动。
 - **坑**: 未知信号返回 `ok:false` 但 exit code 为 0（batch 语义），
   必须看 `ok`。`truncated` 是 `--max-results` 截断；`truncated_by_depth`
   是 depth 边界还有边；两者独立。`precision:unknown` 表示运行期索引/

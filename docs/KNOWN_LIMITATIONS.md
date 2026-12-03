@@ -805,3 +805,13 @@ confidence contract, tests, and independent review. Historical fixture/corpus na
 - P201.3 fixed nested generate-local struct paths (`OUTER.INNER`, no doubled
   `OUTER`), snapshot root `children`, and cross-file `define` guards for
   `--no-preprocess`.
+
+### P202.5 zero drives are not proof
+
+`drivers` returns only modeled data-side (DRIVER/CONNECTION) evidence. A
+`count:0` result is not a proof that the net is undriven: CLOCK/RESET are
+intentionally excluded, and unmodeled interface/package constructs may not
+produce edges. Cross-check `graph edges` / `connections`, then report
+`unknown` rather than `undriven` if the graph has no evidence. The P202.1 fix
+covers the common instance-output connection case; this discipline remains for
+other unmodeled cases.
