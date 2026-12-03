@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P193.10 first 2–3 heterogeneous trial users + feedback loop <待做>
+current item : P202.2 --no-preprocess option coverage: shared PREPROCESS_OPTION across all tracer commands <待做>
 
 ## 计划树
 
@@ -1073,6 +1073,12 @@ P201 0.3.12 real-project + differential hardening <已完成>
 -- P201.4 agent blind trials: false-verified / evidence-reproducibility scoring on real RTL queries <已完成>
 -- P201.5 0.3.12 release gate: full gate, wheel smoke, independent release review <已完成>
 
+P202 external FSDB-integration issue triage <待做>
+-- P202.1 instance output connection scope: parent net, not phantom generate node <已完成>
+-- P202.2 --no-preprocess option coverage: shared PREPROCESS_OPTION across all tracer commands <待做>
+-- P202.3 hierarchy-aware suggestions: suggestion_kind + opt-in unique segment-gap acceptance <待做>
+-- P202.4 Ibex macro/include reproduction: filelist + prim_assert closure; no guessing <待做>
+
 P4 已完成归档 <已完成>
 -- P4.1 单一命名空间收口：影子节点归零、extractor 4→2（iter_276） <已完成>
 -- P4.2 删除 `port_to_internal` 自映射（iter_277） <已完成>
@@ -1102,3 +1108,4 @@ P4 已完成归档 <已完成>
 | 2026-12-03 | P201.3 完成：nested for/else-if/case layout、outer-local scope、snapshot children、精确 cross-file define guard；sem35 |
 | 2026-12-03 | P201.4 完成：2 个 blind worker × 4 real-RTL tasks，8/8 exact，0 false-confident，8/8 evidence-reproducible |
 | 2026-12-03 | P201.5 完成：0.3.12 发布（tag v0.3.12, workflow 47098932488, PyPI latest）；P201.1–P201.5 全部完成 |
+| 2026-12-03 | P202 triage：A4 connection scope 已修复（sem36, gate 3594）；登记 option coverage / hierarchy suggestions / Ibex macro 三项 |

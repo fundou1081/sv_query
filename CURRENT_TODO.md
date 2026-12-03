@@ -9,11 +9,12 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P193.10 external trial users** `<待做>`（P200/P201 已完成；0.3.12 已发布）
+- **当前 item**: **P202.2 --no-preprocess option coverage** `<待做>`（P202.1 connection scope 已修复）
 - **0.3.11**: 已发布（PyPI/GitHub tag v0.3.11）；P200.1–P200.15 ✅。
 - **0.3.12**: 已发布（tag v0.3.12；P201.1–P201.5 ✅）。
 - **发布**: 0.3.11 已上 PyPI/GitHub（tag `v0.3.11`）；0.3.10 不 retag，修复走 0.3.11/0.3.12。
 - **未完成叶子**:
+  - P202.2–P202.4（option coverage / hierarchy suggestions / Ibex macro）
   - P193.10（外部 trial users）
   - P194.5d（blocked，外部 benchmark）
   - P193.10（外部 trial users，排在 hotfix 后）
