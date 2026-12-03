@@ -20,7 +20,7 @@ nets (including part-select connections) keep their generate scope.
 
 Implementation: `connection_extractor._resolve_signal_scope` uses the actual
 declaring scope; only generate-local names (or part-select bases declared
-locally) stay under the generate block. Graph semantics bumped to 38 (nested/instance-array scope fixes).
+locally) stay under the generate block. Graph semantics bumped to 39 (nested/instance-array scope fixes).
 
-Regression: `sim/tests/unit/test_p202_connection_scope.py` (6 tests: if/for/nested/instance-array/outer-local); existing
+Regression: `sim/tests/unit/test_p202_connection_scope.py` (7 tests: if/for/nested/instance-array/site/outer-local); existing
 `test_nested_generate_instance.py` remains green.

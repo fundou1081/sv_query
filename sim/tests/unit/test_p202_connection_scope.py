@@ -163,3 +163,20 @@ endmodule
     rc, nodes = _run("graph", "nodes", "--file", str(sv))
     ids = {n["id"] for n in nodes["result"]["nodes"]}
     assert "top.arr[0].G[0].mid_net" not in ids
+
+
+def test_instance_array_instantiation_site_uses_parent_net(tmp_path):
+    sv = tmp_path / "instarray_site.sv"
+    sv.write_text("""module sub(input logic a, output logic y);
+  assign y = a;
+endmodule
+module top(input logic a, output logic [1:0] y);
+  sub arr[2] (.a(a), .y(y));
+endmodule
+""")
+    rc, loads = _run("loads", "top.a", "--file", str(sv))
+    assert rc == 0, loads
+    assert loads["result"]["signals"][0]["count"] == 2
+    rc, drivers = _run("drivers", "top.y", "--file", str(sv))
+    assert rc == 0, drivers
+    assert drivers["result"]["signals"][0]["count"] == 2

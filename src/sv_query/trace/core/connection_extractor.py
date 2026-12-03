@@ -552,7 +552,6 @@ class ConnectionExtractor:
         if iface is not None:
             return
         direction_clean = direction.strip()
-        parent_path = inst_path.rsplit(".", 1)[0] if "." in inst_path else "top"
         if direction_clean == "input":
             self._connect_input(result, inst_path, inst_port_id, port_name,
                                 signal_name, parent_path, gen_parent_path,
@@ -594,6 +593,14 @@ class ConnectionExtractor:
                 widths[name] = (0, 0) if bw == 1 else (bw - 1, 0)
         return ports, widths
 
+    @staticmethod
+    def _connection_parent_scope(inst_path: str) -> str:
+        parent_path = inst_path.rsplit(".", 1)[0] if "." in inst_path else ""
+        if (parent_path and "." in parent_path
+                and inst_path.rsplit(".", 1)[-1] == parent_path.rsplit(".", 1)[-1]):
+            return parent_path.rsplit(".", 1)[0]
+        return parent_path
+
     def _build_module_paths(self, paths, infos) -> dict[str, str]:
         mapping = {p: i["inst_module_name"] for p, i in zip(paths, infos, strict=True)}
         mapping.setdefault(self.root_module_name, self.root_module_name)
@@ -622,7 +629,7 @@ class ConnectionExtractor:
             if not module_ports and conns and not self._module_source_known(inst_module_name):
                 self._missing_module_warning(inst_module_name, inst_name)
             named_conns = self._normalise_connections(module_ports, conns)
-            parent_path = inst_path.rsplit(".", 1)[0] if "." in inst_path else ""
+            parent_path = self._connection_parent_scope(inst_path)
             gen_parent_path = parent_path
             gen_locals = self._gen_local_names(gen_parent_path)
             if gen_block:
