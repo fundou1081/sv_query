@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P201.3 residual P2 semantics: gated clocks, nested generate-local structs, snapshot root children, cross-file `define guard <待做>
+current item : P201.4 agent blind trials: false-verified / evidence-reproducibility scoring on real RTL queries <待做>
 
 ## 计划树
 
@@ -1069,7 +1069,7 @@ P200 0.3.11 audit fixes from 2026-12-01 worker review <进行中>
 P201 0.3.12 real-project + differential hardening <进行中>
 -- P201.1 real-project closure: repair CVA6/openofdm/neorv32 filelists; run stats/drivers/paths/dataflow/verify on >=4 real projects <已完成>
 -- P201.2 differential oracle: compare bit/struct/dataflow/latency answers against Verilator/iverilog or external simulation <已完成>
--- P201.3 residual P2 semantics: gated clocks, nested generate-local structs, snapshot root children, cross-file `define guard <待做>
+-- P201.3 residual P2 semantics: gated clocks, nested generate-local structs, snapshot root children, cross-file `define guard <已完成>
 -- P201.4 agent blind trials: false-verified / evidence-reproducibility scoring on real RTL queries <待做>
 -- P201.5 0.3.12 release gate: full gate, wheel smoke, independent release review <待做>
 
@@ -1099,3 +1099,4 @@ P4 已完成归档 <已完成>
 | 2026-12-03 | P200.1–P200.14 完成（3584 gate）；0.3.11 已准备但未 tag/publish；新增 P200.15 发布收尾与 P201.1–P201.5 real-project/differential/blind-trial 计划 |
 | 2026-12-03 | P201.1 real-project closure 完成：picorv32/SERV/CVA6 MMU subset/darkriscv 通过 stats/drivers/paths/dataflow/verify；openofdm/neorv32 外部语料限制已记录 |
 | 2026-12-03 | P201.2 differential oracle 完成：bit slice / packed struct / pipeline latency 对 Verilator 5.048 全部一致 |
+| 2026-12-03 | P201.3 完成：nested for/else-if/case layout、outer-local scope、snapshot children、精确 cross-file define guard；sem35 |

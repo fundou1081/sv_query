@@ -70,6 +70,9 @@ def _fold_select_index(sel: object, ctx: dict):
 
 
 def _scope_name(name: str, ctx: dict) -> str:
+    local_map = ctx.get("__scope_local_map__") or {}
+    if name in local_map:
+        return f"{local_map[name]}.{name}"
     scope = ctx.get("__scope_path__")
     locals_ = ctx.get("__scope_locals__") or ()
     return f"{scope}.{name}" if scope and name in locals_ else name

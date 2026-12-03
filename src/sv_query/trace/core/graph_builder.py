@@ -1649,7 +1649,27 @@ class GraphBuilder:
                         symbols.setdefault(hits[0], member)
 
             def _collect_generate(sym) -> None:
-                def walk(block_sym, block_syn) -> None:
+                def _blocks_of(node) -> list:
+                    """GenerateBlockSyntax leaves, including else-if chains."""
+                    if "GenerateBlock" in str(getattr(node, "kind", "")):
+                        return [node]
+                    out = []
+                    block = getattr(node, "block", None)
+                    if block is not None:
+                        out.extend(_blocks_of(block))
+                    for item in getattr(node, "items", ()) or ():
+                        item_block = (getattr(item, "block", None)
+                                      or getattr(item, "clause", None))
+                        if item_block is not None:
+                            out.extend(_blocks_of(item_block))
+                    else_clause = getattr(node, "elseClause", None)
+                    if else_clause is not None:
+                        clause = getattr(else_clause, "clause", None)
+                        if clause is not None:
+                            out.extend(_blocks_of(clause))
+                    return out
+
+                def _walk_block(block_sym, block_syn) -> None:
                     for node in getattr(block_syn, "members", ()) or ():
                         kind = str(getattr(node, "kind", ""))
                         if "DataDeclaration" in kind:
@@ -1661,19 +1681,25 @@ class GraphBuilder:
                                 if found is not None:
                                     _add_symbol(found)
                             continue
-                        nested = getattr(node, "block", None)
-                        if nested is None and hasattr(node, "elseClause"):
-                            nested = getattr(node.elseClause, "block", None)
-                        if nested is None:
-                            continue
-                        clause = getattr(nested, "beginName", None)
-                        label = getattr(getattr(clause, "name", None), "value", None)
-                        child = block_sym.lookupName(str(label)) if label else block_sym
-                        walk(child if child is not None else block_sym, nested)
+                        blocks = _blocks_of(node)
+                        for nested in blocks:
+                            clause = getattr(nested, "beginName", None)
+                            label = getattr(getattr(clause, "name", None), "value", None)
+                            child = (block_sym.lookupName(str(label))
+                                     if label else block_sym)
+                            if child is None:
+                                child = block_sym
+                            if str(getattr(child, "kind", "")) == "SymbolKind.GenerateBlockArray":
+                                for entry in getattr(child, "entries", ()) or ():
+                                    if getattr(entry, "isUninstantiated", False):
+                                        continue
+                                    _walk_block(entry, getattr(entry, "syntax", nested))
+                            else:
+                                _walk_block(child, nested)
 
                 syn = getattr(sym, "syntax", None)
                 if syn is not None:
-                    walk(sym, syn)
+                    _walk_block(sym, syn)
 
             def _collect_from_body(body) -> None:
                 for member in body:

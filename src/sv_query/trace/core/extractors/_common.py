@@ -254,6 +254,9 @@ def get_signal(
                 # 在块内被引用时保持原名 (din[i] 仍是 din[i])。
                 scope = ctx.get("__scope_path__")
                 locals_ = ctx.get("__scope_locals__") or ()
+                local_map = ctx.get("__scope_local_map__") or {}
+                if name_str in local_map:
+                    return f"{local_map[name_str]}.{name_str}"
                 if scope and name_str in locals_:
                     return f"{scope}.{name_str}"
                 return name_str

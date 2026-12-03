@@ -158,6 +158,10 @@ class ExprsDriversMixin:
             merged = set(out.get("__scope_locals__") or ())
             merged |= locals_
             out["__scope_locals__"] = merged
+            local_map = dict(out.get("__scope_local_map__") or {})
+            for name in locals_:
+                local_map[name] = scope
+            out["__scope_local_map__"] = local_map
             return out
 
         def find_assignments(node: object, genvar_ctx: dict | None = None) -> None:

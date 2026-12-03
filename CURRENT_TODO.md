@@ -2,18 +2,18 @@
 
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验；动态值由外部波形工具提供。
-> **状态**: 0.3.11 已发布；P200.1–P200.15 + P201.1–P201.2 完成；下一阶段 P201.3 residual P2 semantics。
+> **状态**: 0.3.11 已发布；P200.1–P200.15 + P201.1–P201.3 完成；下一阶段 P201.4 agent blind trials。
 > **最后更新**: 2026-12-03 (P200.14 release gate complete; not tagged/published)
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P201.3 residual P2 semantics** `<待做>`（gated clock / nested generate-local / snapshot children / cross-file define guard）
+- **当前 item**: **P201.4 agent blind trials** `<待做>`（false-verified / evidence reproducibility）
 - **0.3.11**: 计划见 [docs/dev/P200_PLAN.md](docs/dev/P200_PLAN.md)；issue/test 台账见 [docs/dev/P200_ISSUES.md](docs/dev/P200_ISSUES.md)；P200.1–P200.14 ✅；0.3.11 已准备，未 tag/publish。
 - **发布**: 0.3.10 已上 PyPI/GitHub（tag `v0.3.10`）；0.3.10 不 retag，修复走 0.3.11。
 - **未完成叶子**:
-  - P201.3–P201.5（0.3.12：residual P2 / blind trials / release gate）
+  - P201.4–P201.5（0.3.12：blind trials / release gate）
   - P194.5d（blocked，外部 benchmark）
   - P193.10（外部 trial users，排在 hotfix 后）
 
@@ -73,11 +73,11 @@ P199.28 source_assignment/profile/FSM reset-name helpers retired
 ## 📌 当前真实基线
 
 ```text
-canonical:  3584 passed / 0 failed / 125 deferred / 0 unexecuted
+canonical:  3592 passed / 0 failed / 125 deferred / 0 unexecuted
 opensource: 112 passed / 11 skipped / 0 failed
 ```
 
-- 125 deferred = opensource suite（112 passed + 13 skipped），不是 125 unexecuted；
+- 125 deferred = opensource suite（外部 corpus/tool 缺失时按 marker skip），不是 125 unexecuted；
 - 计数真相源：[docs/INDEX.md](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)。
 
 ## 🧭 产品边界

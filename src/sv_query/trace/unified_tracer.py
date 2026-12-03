@@ -376,6 +376,57 @@ class UnifiedTracer:
                     self._include_dirs.append(one)
         self._filelist_sources_loaded = True
 
+    _PP_DIRECTIVES = frozenset({
+        "define", "undef", "undefineall", "ifdef", "ifndef", "elsif",
+        "else", "endif", "include", "timescale", "default_nettype",
+        "resetall", "celldefine", "endcelldefine", "line", "pragma",
+    })
+
+    def _source_defines(self) -> dict[str, set[str]]:
+        defs: dict[str, set[str]] = {}
+        for fname, text in self._sources.items():
+            names: set[str] = set()
+            for line in text.splitlines():
+                stripped = line.split("//", 1)[0].lstrip()
+                if not stripped.startswith("`define"):
+                    continue
+                parts = stripped[len("`define"):].strip().split(None, 1)
+                if parts:
+                    names.add(parts[0])
+            defs[fname] = names
+        return defs
+
+    def _source_macro_refs(self) -> list[tuple[str, str]]:
+        import re
+        refs: list[tuple[str, str]] = []
+        for fname, text in self._sources.items():
+            for line in text.splitlines():
+                code = line.split("//", 1)[0]
+                stripped = code.lstrip()
+                for directive in ("ifdef", "ifndef", "elsif"):
+                    prefix = "`" + directive
+                    if stripped.startswith(prefix):
+                        arg = stripped[len(prefix):].strip().split()
+                        if arg:
+                            refs.append((arg[0], fname))
+                for token in re.findall(r"`([A-Za-z_]\w*)", code):
+                    if token not in self._PP_DIRECTIVES:
+                        refs.append((token, fname))
+        return refs
+
+    def _cross_file_define(self) -> bool:
+        if len(self._sources) < 2:
+            return False
+        definitions = self._source_defines()
+        refs = self._source_macro_refs()
+        for name, fname in refs:
+            if name in definitions.get(fname, set()):
+                continue
+            if any(name in names for other, names in definitions.items()
+                   if other != fname):
+                return True
+        return False
+
     def _ensure_preprocessed(self):
         """[Req-20 2026-06-12] 跨文件宏展开 (默认开启)
 
@@ -401,10 +452,7 @@ class UnifiedTracer:
                     "remove --no-preprocess",
                     error_code="E_PREPROCESS_REQUIRED",
                 )
-            if len(self._sources) > 1 and any(
-                    line.lstrip().startswith("`define")
-                    for text in self._sources.values()
-                    for line in text.splitlines()):
+            if self._cross_file_define():
                 from .core.compiler import CompilationError
                 raise CompilationError(
                     "cross-file RTL `define requires preprocessing; "
