@@ -138,3 +138,28 @@ endmodule
     rc, nodes = _run("graph", "nodes", "--file", str(sv))
     ids = {n["id"] for n in nodes["result"]["nodes"]}
     assert "top.u_m1.G[0].y" not in ids
+
+
+def test_instance_array_generate_output_connection_scope(tmp_path):
+    sv = tmp_path / "instarray.sv"
+    sv.write_text("""module sub(output logic y); assign y = 1'b1; endmodule
+module mid(output logic y);
+  logic mid_net;
+  genvar i;
+  generate for (i=0;i<1;i=i+1) begin : G
+    sub u_sub(.y(mid_net));
+  end endgenerate
+  assign y = mid_net;
+endmodule
+module top(output logic [1:0] y);
+  mid arr[2] (.y(y));
+endmodule
+""")
+    rc, data = _run("drivers", "top.arr[0].mid_net", "--file", str(sv))
+    assert rc == 0, data
+    row = data["result"]["signals"][0]
+    assert [d["id"] for d in row["drivers"]] == [
+        "top.arr[0].G[0].u_sub.y"]
+    rc, nodes = _run("graph", "nodes", "--file", str(sv))
+    ids = {n["id"] for n in nodes["result"]["nodes"]}
+    assert "top.arr[0].G[0].mid_net" not in ids

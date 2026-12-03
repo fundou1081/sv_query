@@ -368,20 +368,24 @@ class ConnectionExtractor:
             return gen_parent_path.rsplit(".", 1)[0] if "." in gen_parent_path else ""
         return ""
 
+    def _module_local_names(self, mod) -> set[str]:
+        declarations = (self.adapter.get_data_declarations(mod)
+                        + self.adapter.get_net_declarations(mod)
+                        + self.adapter.get_port_declarations(mod))
+        names = {str(getattr(sym, "name", "") or "") for sym in declarations}
+        for param in self.adapter.get_module_parameters(mod):
+            if isinstance(param, dict):
+                names.add(str(param.get("name", "") or ""))
+        return names
+
     def _module_declares_signal(self, module_name: str, signal_name: str) -> bool:
         cache = getattr(self, "_module_decl_cache", None)
         if cache is None:
             cache = {}
-            getter = getattr(self.adapter, "get_modules", None)
+            getter = (getattr(self.adapter, "get_all_module_definitions", None)
+                      or getattr(self.adapter, "get_modules", None))
             for mod in (getter() if callable(getter) else ()):
-                mod_name = str(self.adapter.get_module_name(mod))
-                names = set()
-                declarations = (self.adapter.get_data_declarations(mod)
-                                + self.adapter.get_net_declarations(mod)
-                                + self.adapter.get_port_declarations(mod))
-                for sym in declarations:
-                    names.add(str(getattr(sym, "name", "") or ""))
-                cache[mod_name] = names
+                cache[str(self.adapter.get_module_name(mod))] = self._module_local_names(mod)
             self._module_decl_cache = cache
         names = cache.get(module_name)
         if names is None:
@@ -590,6 +594,17 @@ class ConnectionExtractor:
                 widths[name] = (0, 0) if bw == 1 else (bw - 1, 0)
         return ports, widths
 
+    def _build_module_paths(self, paths, infos) -> dict[str, str]:
+        mapping = {p: i["inst_module_name"] for p, i in zip(paths, infos, strict=True)}
+        mapping.setdefault(self.root_module_name, self.root_module_name)
+        for p, i in zip(paths, infos, strict=True):
+            parent = p.rsplit(".", 1)[0] if "." in p else ""
+            leaf = p.rsplit(".", 1)[-1]
+            if (parent and leaf == parent.rsplit(".", 1)[-1]
+                    and parent not in mapping):
+                mapping[parent] = i["inst_module_name"]
+        return mapping
+
     def _extract_connections(self, instances, infos, paths, all_ports,
                              all_widths, all_iface, result) -> None:
         for idx, inst in enumerate(instances):
@@ -613,9 +628,7 @@ class ConnectionExtractor:
             if gen_block:
                 self._add_generate_node(result, inst_path.rsplit(".", 1)[0], gen_block)
             self._add_instance_node(result, inst_path, inst_name, inst_module_name)
-            self._module_paths = {
-                p: i["inst_module_name"] for p, i in zip(paths, infos, strict=True)}
-            self._module_paths.setdefault(self.root_module_name, self.root_module_name)
+            self._module_paths = self._build_module_paths(paths, infos)
             self._module_widths = dict(all_widths)
             iface_info = all_iface.get(inst_module_name, {})
             for port_name, signal_name in named_conns.items():

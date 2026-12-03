@@ -90,6 +90,11 @@ class ExprsDriversMixin:
                     if p:
                         index[p] = locals_of(m)
                     walk_scope(m, depth + 1)
+                elif "InstanceArray" in kind:
+                    for elem in (getattr(m, "elements", None) or []):
+                        body = getattr(elem, "body", None)
+                        if body is not None:
+                            walk_scope(body, depth + 1)
                 elif "Instance" in kind:
                     body = getattr(m, "body", None)
                     if body is not None:
