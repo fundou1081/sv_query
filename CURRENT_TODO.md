@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P202.2 --no-preprocess option coverage** `<待做>`（P202.1 connection scope 已修复）
+- **当前 item**: **P202.3 hierarchy-aware suggestions** `<待做>`（P202.1/P202.2 已修复）
 - **0.3.11**: 已发布（PyPI/GitHub tag v0.3.11）；P200.1–P200.15 ✅。
 - **0.3.12**: 已发布（tag v0.3.12；P201.1–P201.5 ✅）。
 - **发布**: 0.3.11 已上 PyPI/GitHub（tag `v0.3.11`）；0.3.10 不 retag，修复走 0.3.11/0.3.12。
@@ -75,7 +75,7 @@ P199.28 source_assignment/profile/FSM reset-name helpers retired
 ## 📌 当前真实基线
 
 ```text
-canonical:  3594 passed / 0 failed / 125 deferred / 0 unexecuted
+canonical:  3615 passed / 0 failed / 125 deferred / 0 unexecuted
 opensource: 112 passed / 11 skipped / 0 failed
 ```
 

@@ -29,6 +29,7 @@ import typer  # noqa: E402
 # 在 pytest session 开始时跑一次, subprocess 不重复 reclaim.
 # reclaim_memory_if_needed() 函数仍保留供未来需要时调用.
 from sv_query.cli._common import (
+    PREPROCESS_OPTION,
     _build_tracer,
     handle_compilation_error,
     json_requested,
@@ -134,6 +135,7 @@ app.command("diagnose", hidden=True)(diagnose_cmd)
 def stats_callback(
     file: str = typer.Option(None, "--file", "-f", help="SystemVerilog source file (单文件模式)"),
     filelist: str = typer.Option(None, "--filelist", help="Path to filelist (.f/.fl) for multi-file projects (项目模式)"),
+    preprocess_macros: bool = PREPROCESS_OPTION,
     log_level: str = typer.Option("WARNING", "--log-level", help="Compiler log level (DEBUG/INFO/WARNING/ERROR)"),
     json_output: bool = typer.Option(False, "--json", "-j", help="Output JSON format"),
     pretty: bool = typer.Option(False, "--pretty", "-p", help="Pretty-print JSON"),
@@ -155,7 +157,7 @@ def stats_callback(
         tracer = _build_tracer(
             file=Path(file) if file else None,
             filelist=filelist,
-
+            preprocess_macros=preprocess_macros,
             log_level=log_level,
         )
         graph = tracer.build_graph()

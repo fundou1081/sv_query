@@ -6,7 +6,7 @@ from pathlib import Path
 
 import typer
 
-from sv_query.cli._common import _build_tracer, handle_compilation_error
+from sv_query.cli._common import PREPROCESS_OPTION, _build_tracer, handle_compilation_error
 from sv_query.cli._output import emit_json
 from sv_query.cli.core.semantic.trace_common import (
     SignalResolutionError,
@@ -473,6 +473,7 @@ def profile(
     signal: str = typer.Argument(None, help="Signal to profile (e.g., top.q). Optional with --batch/--batch-file."),
     file: Path = typer.Option(None, "--file", "-f", help="SystemVerilog source file"),
     filelist: str = typer.Option(None, "--filelist", help="filelist (.f/.fl) for multi-file projects"),
+    preprocess_macros: bool = PREPROCESS_OPTION,
     batch_file: str = typer.Option(None, "--batch-file", help="one signal per line"),
     batch: str = typer.Option(None, "--batch", help="comma-separated signals"),
     json_output: bool = typer.Option(False, "--json", "-j", help="Output JSON"),
@@ -482,7 +483,7 @@ def profile(
     """信号 profile：canonical/aliases/位映射/clock/reset/sequential/source。"""
     try:
         signals = _collect_signals(signal, batch_file, batch)
-        tracer = _build_tracer(file=file, filelist=filelist, log_level=log_level)
+        tracer = _build_tracer(file=file, filelist=filelist, log_level=log_level, preprocess_macros=preprocess_macros)
         graph = tracer.build_graph()
         out = []
         errors = []

@@ -11,7 +11,7 @@ from sv_query.cli._paths import PROJECT_ROOT, ensure_on_path  # noqa: E402
 
 ensure_on_path(PROJECT_ROOT)
 
-from sv_query.cli._common import _build_tracer, handle_compilation_error  # [iter_236 1a]  # noqa: E402
+from sv_query.cli._common import PREPROCESS_OPTION, _build_tracer, handle_compilation_error  # noqa: E402
 from sv_query.cli._output import emit_json  # noqa: E402
 from sv_query.cli.core.semantic.trace_common import resolve_signal  # [iter_362 P60]  # noqa: E402
 from sv_query.trace.core.compiler import CompilationError  # noqa: E402
@@ -28,6 +28,7 @@ graph_app = typer.Typer(help="Inspect signal graph")
 def list_nodes(
     file: Path = typer.Option(None, "--file", "-f", help="SystemVerilog source file"),
     filelist: str = typer.Option(None, "--filelist", help="[iter_236 1a] filelist (.f/.fl) 多文件项目"),
+    preprocess_macros: bool = PREPROCESS_OPTION,
     no_cache: bool = typer.Option(False, "--no-cache", help="Disable graph cache for this query"),
     kind: str | None = typer.Option(None, "--kind", "-k", help="Filter by node kind (SIGNAL, EXPRESSION, etc)"),
     module: str | None = typer.Option(None, "--module", "-m", help="Filter by module name"),
@@ -43,7 +44,7 @@ def list_nodes(
     整图导出请用 `graph nodes --detail --json` + `graph edges --json`。
     """
     try:
-        tracer = _build_tracer(file=file, filelist=filelist)
+        tracer = _build_tracer(file=file, filelist=filelist, preprocess_macros=preprocess_macros)
         graph = tracer.build_graph(use_cache=not no_cache)
 
         nodes = []
@@ -113,6 +114,7 @@ def list_nodes(
 def list_edges(
     file: Path = typer.Option(None, "--file", "-f", help="SystemVerilog source file"),
     filelist: str = typer.Option(None, "--filelist", help="[iter_236 1a] filelist (.f/.fl) 多文件项目"),
+    preprocess_macros: bool = PREPROCESS_OPTION,
     no_cache: bool = typer.Option(False, "--no-cache", help="Disable graph cache for this query"),
     kind: str | None = typer.Option(None, "--kind", "-k", help="Filter by edge kind (DRIVER, etc)"),
     src: str | None = typer.Option(None, "--src", "-s", help="Filter by source node"),
@@ -121,7 +123,7 @@ def list_edges(
 ) -> None:
     """List all edges in the graph"""
     try:
-        tracer = _build_tracer(file=file, filelist=filelist)
+        tracer = _build_tracer(file=file, filelist=filelist, preprocess_macros=preprocess_macros)
         graph = tracer.build_graph(use_cache=not no_cache)
 
         edges = []
@@ -220,6 +222,7 @@ def subgraph_cmd(
     seeds: list[str] = typer.Argument(..., help="Canonical/relative seed signal(s)"),
     file: Path = typer.Option(None, "--file", "-f", help="SystemVerilog source file"),
     filelist: str = typer.Option(None, "--filelist", help="filelist (.f/.fl) 多文件项目"),
+    preprocess_macros: bool = PREPROCESS_OPTION,
     no_cache: bool = typer.Option(False, "--no-cache", help="Disable graph cache for this query"),
     depth: int = typer.Option(2, "--depth", help="k-hop depth (0 = seeds only)"),
     direction: str = typer.Option("both", "--direction", help="in / out / both (relative to seeds)"),
@@ -232,7 +235,8 @@ def subgraph_cmd(
 ) -> None:
     """局部子图：从 seed 出发的 k-hop 邻域（有预算，不做全图 BFS）。"""
     try:
-        tracer = _build_tracer(file=file, filelist=filelist)
+        tracer = _build_tracer(file=file, filelist=filelist,
+                               preprocess_macros=preprocess_macros)
         graph = tracer.build_graph(use_cache=not no_cache)
         valid, seed_rows, seed_errors = _resolve_subgraph_seeds(graph, seeds)
         if not valid:

@@ -150,6 +150,7 @@
 | C-131 | P201.4 blind trials: two independent workers answered 4 real-RTL tasks from the public query surface with 8/8 exact, 0 false-confident, 8/8 reproducible evidence (pilot, not accuracy calibration) | code/test | `tools/agent/task_corpora/p201_blind_trials.json`; `tools/agent/score_blind_trials.py`; `docs/validation/P201_AGENT_TRIALS_2026-12-03.md` | `scoped` |
 | C-132 | sv_query 0.3.12 published on PyPI from tag v0.3.12 (commit 209c64a3) after CI matrix green + release workflow 47098932488 success (P201.5) | release | PyPI JSON 0.3.12; workflow 47098932488; clean-venv smoke | `verified` |
 | C-133 | instance output port connections target the declared parent net, not a phantom generate-scope node; generate-local nets keep their scope (P202-A4) | code/test | `test_p202_connection_scope.py`; gate 3594; graph semantics 36 | `verified` |
+| C-134 | all tracer-backed CLI commands share one `PREPROCESS_OPTION`; `--no-preprocess` is accepted by stats/graph/hierarchy/lookup/manifest/profile/verify/ports/scope/connections (P202.2) | code/test | `test_p202_preprocess_option.py`; gate 3615 | `verified` |
 
 ---
 

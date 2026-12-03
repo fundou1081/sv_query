@@ -11,7 +11,7 @@ from pathlib import Path
 
 import typer
 
-from sv_query.cli._common import _build_tracer, handle_compilation_error
+from sv_query.cli._common import PREPROCESS_OPTION, _build_tracer, handle_compilation_error
 from sv_query.cli._output import emit_json
 from sv_query.trace.core.compiler import CompilationError
 
@@ -78,6 +78,7 @@ def scope_cmd(
     path: str = typer.Argument(..., help="实例路径 (如 top.u_dut)"),
     file: Path = typer.Option(None, "--file", "-f", help="SystemVerilog source file"),
     filelist: str = typer.Option(None, "--filelist", help="filelist (.f/.fl) for multi-file projects"),
+    preprocess_macros: bool = PREPROCESS_OPTION,
     json_output: bool = typer.Option(False, "--json", "-j", help="Output JSON"),
     pretty: bool = typer.Option(False, "--pretty", "-p", help="Pretty-print JSON"),
     log_level: str = typer.Option("WARNING", "--log-level"),
@@ -94,7 +95,8 @@ def scope_cmd(
     params = {"path": path, "file": str(file) if file else None,
               "filelist": filelist}
     try:
-        tracer = _build_tracer(file=file, filelist=filelist, log_level=log_level)
+        tracer = _build_tracer(file=file, filelist=filelist, log_level=log_level,
+                               preprocess_macros=preprocess_macros)
         tracer.build_graph()
         path = normalize_scope_path(tracer, path)
         result = session_scope(tracer, path)

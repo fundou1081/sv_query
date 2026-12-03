@@ -7,7 +7,7 @@ from pathlib import Path
 
 import typer
 
-from sv_query.cli._common import _build_tracer, handle_compilation_error
+from sv_query.cli._common import PREPROCESS_OPTION, _build_tracer, handle_compilation_error
 from sv_query.cli._paths import PROJECT_ROOT, ensure_on_path  # noqa: E402
 from sv_query.cli.core.semantic._bit_args import normalize_endpoint, parse_bits  # [iter_309 P15]
 from sv_query.cli.core.semantic._bit_hints import dataflow_bit_paths
@@ -140,7 +140,7 @@ def analyze(
     filelist: str = typer.Option(None, "--filelist", help="Path to filelist (.f/.fl) for multi-file projects (项目模式)"),
     from_snapshot: str = typer.Option(None, "--from-snapshot",
                                       help="load graph/MIG from snapshot tag (skip parse)"),
-    preprocess_macros: bool = typer.Option(True, "--preprocess/--no-preprocess", help="Preprocess macros (default): 跨文件 `MACRO 展开, 避免 TooFewArguments. Use --no-preprocess 退回 pyslang 内置处理 (供不跨文件 define 的小项目用)"),
+    preprocess_macros: bool = PREPROCESS_OPTION,
 
     log_level: str = typer.Option("WARNING", "--log-level", help="Compiler log level (DEBUG/INFO/WARNING/ERROR)"),
     max_paths: int = typer.Option(100, "--max-paths", "-n", help="Maximum number of paths to return"),

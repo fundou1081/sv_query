@@ -14,7 +14,7 @@ from pathlib import Path
 
 import typer
 
-from sv_query.cli._common import _build_tracer, handle_compilation_error
+from sv_query.cli._common import PREPROCESS_OPTION, _build_tracer, handle_compilation_error
 from sv_query.cli._output import emit_json
 
 logger = logging.getLogger(__name__)
@@ -148,6 +148,7 @@ def lookup(
     paths_file: str = typer.Option(None, "--paths-file", help="file with one full path per line"),
     file: Path = typer.Option(None, "--file", "-f", help="SystemVerilog source file"),
     filelist: str = typer.Option(None, "--filelist", help="filelist (.f/.fl) for multi-file projects"),
+    preprocess_macros: bool = PREPROCESS_OPTION,
     json_output: bool = typer.Option(False, "--json", "-j", help="Output JSON"),
     pretty: bool = typer.Option(False, "--pretty", "-p", help="Pretty-print JSON"),
     log_level: str = typer.Option("WARNING", "--log-level"),
@@ -155,7 +156,7 @@ def lookup(
     """按完整 RTL hier path 严格映射到 canonical graph id。"""
     try:
         requested = _collect_paths(path, paths_file)
-        tracer = _build_tracer(file=file, filelist=filelist, log_level=log_level)
+        tracer = _build_tracer(file=file, filelist=filelist, log_level=log_level, preprocess_macros=preprocess_macros)
         graph = tracer.build_graph()
         aliases = _build_aliases(tracer, graph)
         items = [_lookup(graph, aliases, p) for p in requested]

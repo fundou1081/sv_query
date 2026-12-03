@@ -7,7 +7,12 @@ from pathlib import Path
 
 import typer
 
-from sv_query.cli._common import _build_tracer, display_path, handle_compilation_error  # [ADD 2026-06-11 Req-9]
+from sv_query.cli._common import (  # [ADD 2026-06-11 Req-9]
+    PREPROCESS_OPTION,
+    _build_tracer,
+    display_path,
+    handle_compilation_error,
+)
 from sv_query.cli._paths import PROJECT_ROOT, ensure_on_path  # noqa: E402
 from sv_query.trace.core.compiler import CompilationError  # [ADD 2026-06-11 任务3]
 
@@ -96,7 +101,7 @@ def analyze(
     signal: str = typer.Argument(..., help="Signal to analyze (e.g., top.q)"),
     file: Path = typer.Option(None, "--file", "-f", help="SystemVerilog source file (单文件模式)"),
     filelist: str = typer.Option(None, "--filelist", help="Path to filelist (.f/.fl) for multi-file projects (项目模式)"),
-    preprocess_macros: bool = typer.Option(True, "--preprocess/--no-preprocess", help="Preprocess macros (default): 跨文件 `MACRO 展开, 避免 TooFewArguments. Use --no-preprocess 退回 pyslang 内置处理 (供不跨文件 define 的小项目用)"),
+    preprocess_macros: bool = PREPROCESS_OPTION,
 
     log_level: str = typer.Option("WARNING", "--log-level", help="Compiler log level (DEBUG/INFO/WARNING/ERROR)"),
     json_output: bool = typer.Option(False, "--json", "-j", help="Output JSON format"),
@@ -233,7 +238,7 @@ def list_conditioned(
     file: Path = typer.Option(None, "--file", "-f", help="SystemVerilog source file (单文件模式)"),
     filelist: str = typer.Option(None, "--filelist", help="Path to filelist (.f/.fl) for multi-file projects (项目模式)"),
 
-    preprocess_macros: bool = typer.Option(True, "--preprocess/--no-preprocess", help="Preprocess macros (default): 跨文件 `MACRO 展开, 避免 TooFewArguments. Use --no-preprocess 退回 pyslang 内置处理"),
+    preprocess_macros: bool = PREPROCESS_OPTION,
     log_level: str = typer.Option("WARNING", "--log-level", help="Compiler log level (DEBUG/INFO/WARNING/ERROR)"),
     json_output: bool = typer.Option(False, "--json", "-j", help="Output JSON format"),
     pretty: bool = typer.Option(False, "--pretty", "-p", help="Pretty-print JSON"),

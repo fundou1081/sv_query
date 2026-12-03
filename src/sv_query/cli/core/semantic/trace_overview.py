@@ -15,6 +15,8 @@ from pathlib import Path
 
 import typer
 
+from sv_query.cli._common import PREPROCESS_OPTION
+
 logger = logging.getLogger(__name__)
 
 
@@ -27,7 +29,7 @@ def overview(
     to_signal: str = typer.Argument(..., help="Target signal (e.g., top.b)"),
     file: Path = typer.Option(None, "--file", "-f", help="SystemVerilog source file (单文件模式)"),
     filelist: str = typer.Option(None, "--filelist", help="Path to filelist (.f/.fl) for multi-file projects (项目模式)"),
-    preprocess_macros: bool = typer.Option(True, "--preprocess/--no-preprocess", help="Preprocess macros (default)"),
+    preprocess_macros: bool = PREPROCESS_OPTION,
     log_level: str = typer.Option("WARNING", "--log-level", help="Compiler log level (DEBUG/INFO/WARNING/ERROR)"),
     max_paths: int = typer.Option(100, "--max-paths", "-n", help="Maximum dataflow paths"),
     json_output: bool = typer.Option(False, "--json", "-j", help="Output JSON format"),

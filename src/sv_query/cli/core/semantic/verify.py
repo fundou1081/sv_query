@@ -16,7 +16,7 @@ from pathlib import Path
 
 import typer
 
-from sv_query.cli._common import _build_tracer, handle_compilation_error
+from sv_query.cli._common import PREPROCESS_OPTION, _build_tracer, handle_compilation_error
 from sv_query.cli._output import emit_json
 from sv_query.cli.core.semantic.trace_common import _load_tracer_from_snapshot, resolve_signal
 from sv_query.trace.core.compiler import CompilationError
@@ -34,14 +34,16 @@ verify_app = typer.Typer(help="客观检查：双向一致性 + claim verificati
 # ----------------------------------------------------------------------------
 # 共享
 # ----------------------------------------------------------------------------
-def _build(file, filelist, log_level: str, from_snapshot: str | None = None):
+def _build(file, filelist, log_level: str, from_snapshot: str | None = None,
+           preprocess_macros: bool = True):
     if from_snapshot:
         if file or filelist:
             raise ValueError("--from-snapshot is mutually exclusive with --file/--filelist")
         return _load_tracer_from_snapshot(from_snapshot, log_level=log_level)
     if not file and not filelist:
         raise ValueError("Either --file, --filelist, or --from-snapshot must be provided")
-    tracer = _build_tracer(file=file, filelist=filelist, log_level=log_level)
+    tracer = _build_tracer(file=file, filelist=filelist, log_level=log_level,
+                           preprocess_macros=preprocess_macros)
     tracer.build_graph()
     return tracer
 
@@ -100,6 +102,7 @@ def _coverage_complete(results: list[dict]) -> bool:
 def consistency_cmd(
     file: Path = typer.Option(None, "--file", "-f", help="SystemVerilog source file"),
     filelist: str = typer.Option(None, "--filelist", help="filelist (.f/.fl) for multi-file projects"),
+    preprocess_macros: bool = PREPROCESS_OPTION,
     from_snapshot: str = typer.Option(None, "--from-snapshot",
                                       help="load snapshot graph; connection check runs when "
                                            "module_graph is present, legacy snapshots report unknown"),
@@ -114,7 +117,8 @@ def consistency_cmd(
 ) -> None:
     """双向一致性检查：fanin/fanout、bit mapping、connection。"""
     try:
-        tracer = _build(file, filelist, log_level, from_snapshot=from_snapshot)
+        tracer = _build(file, filelist, log_level, from_snapshot=from_snapshot,
+                        preprocess_macros=preprocess_macros)
         graph = tracer.get_graph()
         wanted = [c.strip() for c in checks.split(",") if c.strip()]
         unknown = [c for c in wanted if c not in ("reciprocity", "bit", "connection")]
@@ -189,6 +193,7 @@ def claim_cmd(
     claim_file: Path = typer.Option(None, "--claim-file", help="JSON claim file"),
     file: Path = typer.Option(None, "--file", "-f", help="SystemVerilog source file"),
     filelist: str = typer.Option(None, "--filelist", help="filelist (.f/.fl) for multi-file projects"),
+    preprocess_macros: bool = PREPROCESS_OPTION,
     from_snapshot: str = typer.Option(None, "--from-snapshot",
                                       help="Load graph from a saved snapshot tag (skip SV parse)"),
     json_output: bool = typer.Option(False, "--json", "-j", help="Output JSON"),
@@ -207,7 +212,8 @@ def claim_cmd(
         if not isinstance(obj, dict):
             raise ClaimValidationError("claim must be a JSON object")
         shared_verify.validate_claim(obj)
-        tracer = _build(file, filelist, log_level, from_snapshot=from_snapshot)
+        tracer = _build(file, filelist, log_level, from_snapshot=from_snapshot,
+                        preprocess_macros=preprocess_macros)
         result = shared_verify.verify_claim(tracer, obj, _cli_resolve)
         data = {"ok": True, "command": "verify_claim",
                 "params": {"file": str(file) if file else None,

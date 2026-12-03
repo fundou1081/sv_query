@@ -9,6 +9,7 @@ from pathlib import Path
 
 import typer
 
+from sv_query.cli._common import PREPROCESS_OPTION
 from sv_query.cli._paths import PROJECT_ROOT, ensure_on_path  # noqa: E402
 
 ensure_on_path(PROJECT_ROOT)
@@ -86,7 +87,7 @@ def save(
     tag: str = typer.Option("", "--tag", "-t", help="Snapshot tag (e.g., v1.2.3)"),
     git: bool = typer.Option(False, "--git", "-g", help="Auto-capture git commit hash"),
     filelist: str = typer.Option(None, "--filelist", help="[Req-20 2026-06-12] Path to filelist (.f/.fl) for multi-file projects"),
-    preprocess_macros: bool = typer.Option(True, "--preprocess/--no-preprocess", help="[Req-20] 跨文件 `MACRO 展开"),
+    preprocess_macros: bool = PREPROCESS_OPTION,
     json_output: bool = typer.Option(False, "--json", "-j", help="[iter_231] Output JSON (core 契约)"),
     pretty: bool = typer.Option(False, "--pretty", "-p", help="[JSON] Pretty-print"),
 ):

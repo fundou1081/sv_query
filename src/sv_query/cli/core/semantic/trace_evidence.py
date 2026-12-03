@@ -15,6 +15,7 @@ from pathlib import Path
 
 import typer
 
+from sv_query.cli._common import PREPROCESS_OPTION
 from sv_query.cli._evidence_helpers import build_resolver as _build_evidence_resolver  # noqa: E402
 from sv_query.cli._evidence_helpers import evidence_to_dict as _evidence_to_dict  # noqa: E402
 from sv_query.cli._output import emit_json
@@ -267,7 +268,7 @@ def evidence(
     human: bool = typer.Option(False, "--human", "-H", help="Human-friendly tree output (default off)"),
     tree: bool = typer.Option(False, "--tree", "-T", help="Tree-style vertical output (default off; auto for chains > 6)"),
     filelist: str = typer.Option(None, "--filelist", help="Path to filelist (.f/.fl) for multi-file projects"),
-    preprocess_macros: bool = typer.Option(True, "--preprocess/--no-preprocess", help="Preprocess macros (default): 跨文件 `MACRO 展开, 避免 TooFewArguments"),
+    preprocess_macros: bool = PREPROCESS_OPTION,
     batch_file: str = typer.Option(None, "--batch-file", help="[B1 2026-07-03] Path to file with one signal per line (# comment, blank skipped)."),
     batch: str = typer.Option(None, "--batch", help="[B1 2026-07-03] Inline batch of signals, comma-separated (e.g., 'top.clk,top.rst_n')."),
     from_snapshot: str = typer.Option(None, "--from-snapshot", help="[B4 2026-07-03] Load graph from saved snapshot tag. Mutually exclusive with --file/--filelist."),

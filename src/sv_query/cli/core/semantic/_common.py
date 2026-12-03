@@ -13,13 +13,15 @@ from sv_query.cli._common import _build_tracer, handle_compilation_error
 from sv_query.trace.core.compiler import CompilationError
 
 
-def build_tracer(file, filelist, log_level: str = "WARNING"):
+def build_tracer(file, filelist, log_level: str = "WARNING",
+                 preprocess_macros: bool = True):
     """统一构建 tracer (支持 --file / --filelist) 并 build_graph。
 
     编译失败 → 走统一错误格式化 (结构化 exit), 返回 None (调用方直接 return)。
     """
     try:
-        tracer = _build_tracer(file=file, filelist=filelist, log_level=log_level)
+        tracer = _build_tracer(file=file, filelist=filelist, log_level=log_level,
+                               preprocess_macros=preprocess_macros)
         tracer.build_graph()
         return tracer
     except CompilationError as e:

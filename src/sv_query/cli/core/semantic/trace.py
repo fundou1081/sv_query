@@ -22,7 +22,7 @@ ensure_on_path(PROJECT_ROOT)
 # [Stage 5] evidence helper (cdc/verify/risk/dataflow/controlflow 复用)
 import logging
 
-from sv_query.cli._common import _build_pruned_tracer
+from sv_query.cli._common import PREPROCESS_OPTION, _build_pruned_tracer
 from sv_query.cli._evidence_helpers import (
     format_fanin_human as _format_fanin_human,
 )
@@ -788,7 +788,7 @@ def fanin(
     include_clock: bool = typer.Option(False, "--include-clock", help="[P171.4] Include direct CLOCK sensitivity edges"),
     include_reset: bool = typer.Option(False, "--include-reset", help="[P171.4] Include direct RESET sensitivity edges"),
     include_control: bool = typer.Option(False, "--include-control", help="[UNSUPPORTED] no CONTROL edges are emitted; returns explicit error"),
-    preprocess_macros: bool = typer.Option(True, "--preprocess/--no-preprocess", help="Preprocess macros (default): 跨文件 `MACRO 展开, 避免 TooFewArguments"),
+    preprocess_macros: bool = PREPROCESS_OPTION,
     max_results: int | None = typer.Option(None, "--max-results", "-N", help="[C1 2026-06-28 LLM] Cap number of results per signal (None=unlimited). Returns truncated=true if any signal capped."),
     batch_file: str = typer.Option(None, "--batch-file", help="[B1 2026-07-03] Path to file with one signal per line (# comment, blank skipped)."),
     batch: str = typer.Option(None, "--batch", help="[B1 2026-07-03] Inline batch of signals, comma-separated (e.g., 'top.clk,top.rst_n')."),
@@ -856,7 +856,7 @@ def fanout(
     include_clock: bool = typer.Option(False, "--include-clock", help="[Req-12] Include CLOCK edges (sensitivity list)"),
     include_reset: bool = typer.Option(False, "--include-reset", help="[Req-12] Include RESET edges"),
     include_control: bool = typer.Option(False, "--include-control", help="[UNSUPPORTED] no CONTROL edges are emitted; use graph subgraph --edge-kinds branch"),
-    preprocess_macros: bool = typer.Option(True, "--preprocess/--no-preprocess", help="Preprocess macros (default): 跨文件 `MACRO 展开, 避免 TooFewArguments"),
+    preprocess_macros: bool = PREPROCESS_OPTION,
     max_results: int | None = typer.Option(None, "--max-results", "-N", help="[C1 2026-06-28 LLM] Cap number of results per signal (None=unlimited). Returns truncated=true if any signal capped."),
     batch_file: str = typer.Option(None, "--batch-file", help="[B1 2026-07-03] Path to file with one signal per line (# comment, blank skipped)."),
     batch: str = typer.Option(None, "--batch", help="[B1 2026-07-03] Inline batch of signals, comma-separated (e.g., 'top.clk,top.rst_n')."),
@@ -915,7 +915,7 @@ def impact(
     filelist: str = typer.Option(None, "--filelist", help="Path to filelist (.f/.fl) for multi-file projects"),
     top: str = typer.Option(None, "--top", help="[P71] 多 top filelist 时指定顶层模块"),
 
-    preprocess_macros: bool = typer.Option(True, "--preprocess/--no-preprocess", help="Preprocess macros (default): 跨文件 `MACRO 展开, 避免 TooFewArguments"),
+    preprocess_macros: bool = PREPROCESS_OPTION,
     batch_file: str = typer.Option(None, "--batch-file", help="[B1 2026-07-03] Path to file with one signal per line (# comment, blank skipped)."),
     batch: str = typer.Option(None, "--batch", help="[B1 2026-07-03] Inline batch of signals, comma-separated (e.g., 'top.clk,top.rst_n')."),
     from_snapshot: str = typer.Option(None, "--from-snapshot", help="[B4 2026-07-03] Load graph from saved snapshot tag. Mutually exclusive with --file/--filelist."),
