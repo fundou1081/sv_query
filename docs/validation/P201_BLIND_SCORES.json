@@ -1,0 +1,70 @@
+{
+  "oracle_tasks": 4,
+  "workers": [
+    {
+      "worker": "worker-A",
+      "exact": 4,
+      "false_confident": 0,
+      "evidence_reproducible": 4,
+      "trials": [
+        {
+          "id": "T1",
+          "exact": true,
+          "false_confident": false,
+          "evidence_reproducible": true
+        },
+        {
+          "id": "T2",
+          "exact": true,
+          "false_confident": false,
+          "evidence_reproducible": true
+        },
+        {
+          "id": "T3",
+          "exact": true,
+          "false_confident": false,
+          "evidence_reproducible": true
+        },
+        {
+          "id": "T4",
+          "exact": true,
+          "false_confident": false,
+          "evidence_reproducible": true
+        }
+      ]
+    },
+    {
+      "worker": "worker-B",
+      "exact": 4,
+      "false_confident": 0,
+      "evidence_reproducible": 4,
+      "trials": [
+        {
+          "id": "T1",
+          "exact": true,
+          "false_confident": false,
+          "evidence_reproducible": true
+        },
+        {
+          "id": "T2",
+          "exact": true,
+          "false_confident": false,
+          "evidence_reproducible": true
+        },
+        {
+          "id": "T3",
+          "exact": true,
+          "false_confident": false,
+          "evidence_reproducible": true
+        },
+        {
+          "id": "T4",
+          "exact": true,
+          "false_confident": false,
+          "evidence_reproducible": true
+        }
+      ]
+    }
+  ],
+  "all_exact": true
+}

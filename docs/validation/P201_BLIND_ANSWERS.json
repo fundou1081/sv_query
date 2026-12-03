@@ -1,0 +1,134 @@
+[
+  {
+    "worker": "worker-A",
+    "trials": [
+      {
+        "id": "T1",
+        "answer": {
+          "driver_ids": [
+            "picorv32_axi.axi_adapter.mem_axi_bvalid",
+            "picorv32_axi.axi_adapter.mem_axi_rvalid"
+          ],
+          "driver_count": 2
+        },
+        "evidence": {
+          "command": "python3 run_cli.py drivers --file $SVQ_OPENRTL_ROOT/picorv32/picorv32.v --depth 1 picorv32_axi.axi_adapter.mem_ready --json"
+        }
+      },
+      {
+        "id": "T2",
+        "answer": {
+          "driver_ids": [
+            "serv_rf_top.rf_ram_if.i_wreq",
+            "serv_rf_top.rf_ram_if.rgnt"
+          ],
+          "driver_count": 2
+        },
+        "evidence": {
+          "command": "SVQ_OPENRTL_ROOT=$SVQ_OPENRTL_ROOT python3 run_cli.py drivers --filelist examples/project_adaptations/serv/filelist.f --depth 1 serv_rf_top.rf_ram_if.o_ready --json"
+        }
+      },
+      {
+        "id": "T3",
+        "answer": {
+          "found": true,
+          "hop_count": 1,
+          "path": [
+            "p187_mmu_top.u_mmu.flush_i",
+            "p187_mmu_top.u_mmu.i_ptw.flush_i"
+          ],
+          "candidate_count": 1
+        },
+        "evidence": {
+          "command": "python3 run_cli.py paths --filelist docs/validation/p187_cva6_2026-11-19/fl_c2_fix.f --directed --canonical p187_mmu_top.u_mmu.flush_i p187_mmu_top.u_mmu.i_ptw.flush_i --json"
+        }
+      },
+      {
+        "id": "T4",
+        "answer": {
+          "status": "contradicted",
+          "reason": "not in fanin"
+        },
+        "evidence": {
+          "command": "python3 run_cli.py verify claim --file $SVQ_OPENRTL_ROOT/picorv32/picorv32.v --claim ... --json"
+        }
+      }
+    ]
+  },
+  {
+    "worker": "worker-B",
+    "trials": [
+      {
+        "id": "T1",
+        "answer": {
+          "driver_ids": [
+            "picorv32_axi.axi_adapter.mem_axi_bvalid",
+            "picorv32_axi.axi_adapter.mem_axi_rvalid"
+          ],
+          "count": 2
+        },
+        "evidence": {
+          "command": "python3 run_cli.py drivers 'picorv32_axi.axi_adapter.mem_ready' --file $SVQ_OPENRTL_ROOT/picorv32/picorv32.v --json",
+          "values": [
+            "driver_count=2",
+            "direct drivers distance=1: mem_axi_bvalid, mem_axi_rvalid",
+            "transitive fanin total_count=4"
+          ]
+        }
+      },
+      {
+        "id": "T2",
+        "answer": {
+          "driver_ids": [
+            "serv_rf_top.rf_ram_if.i_wreq",
+            "serv_rf_top.rf_ram_if.rgnt"
+          ],
+          "count": 2
+        },
+        "evidence": {
+          "command": "SVQ_OPENRTL_ROOT=$SVQ_OPENRTL_ROOT python3 run_cli.py drivers 'serv_rf_top.rf_ram_if.o_ready' --filelist examples/project_adaptations/serv/filelist.f --json",
+          "values": [
+            "driver_count=2",
+            "i_wreq PORT_IN, rgnt REG",
+            "transitive fanin total_count=7"
+          ]
+        }
+      },
+      {
+        "id": "T3",
+        "answer": {
+          "found": true,
+          "hop_count": 1,
+          "path": [
+            "p187_mmu_top.u_mmu.flush_i",
+            "p187_mmu_top.u_mmu.i_ptw.flush_i"
+          ],
+          "candidate_count": 1
+        },
+        "evidence": {
+          "command": "python3 run_cli.py paths 'p187_mmu_top.u_mmu.flush_i' 'p187_mmu_top.u_mmu.i_ptw.flush_i' --filelist docs/validation/p187_cva6_2026-11-19/fl_c2_fix.f --directed --canonical --json",
+          "values": [
+            "found=true",
+            "hop_count=1",
+            "candidate_count=1",
+            "mode=data"
+          ]
+        }
+      },
+      {
+        "id": "T4",
+        "answer": {
+          "status": "contradicted",
+          "reason": "not in fanin depth=1"
+        },
+        "evidence": {
+          "command": "python3 run_cli.py verify claim --claim ... --file $SVQ_OPENRTL_ROOT/picorv32/picorv32.v --json",
+          "values": [
+            "status=contradicted",
+            "actual_drivers=mem_axi_bvalid,mem_axi_rvalid"
+          ]
+        }
+      }
+    ]
+  }
+]

@@ -154,6 +154,7 @@
 | [agent/AGENT_TASK_CORPUS.md](agent/AGENT_TASK_CORPUS.md) | **P145**: 15 个可执行 agent 任务 + false-confident/found 指标 |
 | [validation/CODE_SMELL_AUDIT_2026-11-23.md](validation/CODE_SMELL_AUDIT_2026-11-23.md) | **P197**: verify/cache/semantic heuristics audit; P194.5d blocked |
 | [validation/P19810_PART_SELECT_2026-11-25.md](validation/P19810_PART_SELECT_2026-11-25.md) | **P198.10** part-select investigation; fix split into 10a/10b/10c |
+| [validation/P201_AGENT_TRIALS_2026-12-03.md](validation/P201_AGENT_TRIALS_2026-12-03.md) | P201.4 blind agent trials: 8/8 exact, 0 false-confident |
 | [validation/P201_3_RESIDUALS_2026-12-03.md](validation/P201_3_RESIDUALS_2026-12-03.md) | P201.3 residual P2 semantics: PASS |
 | [validation/P201_DIFFERENTIAL_2026-12-03.md](validation/P201_DIFFERENTIAL_2026-12-03.md) | P201.2 bit/struct/latency differential oracle: PASS |
 | [validation/P201_REAL_PROJECTS_2026-12-03.md](validation/P201_REAL_PROJECTS_2026-12-03.md) | P201.1 real-project closure: 4 projects pass |

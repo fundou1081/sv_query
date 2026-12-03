@@ -1,0 +1,40 @@
+{
+  "meta": {
+    "name": "P201.4 real-RTL blind trials",
+    "oracle_source": "RTL source lines + independent CLI probes; not copied from an agent answer",
+    "tasks": 4
+  },
+  "oracles": {
+    "T1": {
+      "question": "direct drivers of picorv32_axi.axi_adapter.mem_ready",
+      "driver_ids": [
+        "picorv32_axi.axi_adapter.mem_axi_bvalid",
+        "picorv32_axi.axi_adapter.mem_axi_rvalid"
+      ],
+      "count": 2
+    },
+    "T2": {
+      "question": "direct drivers of serv_rf_top.rf_ram_if.o_ready",
+      "driver_ids": [
+        "serv_rf_top.rf_ram_if.i_wreq",
+        "serv_rf_top.rf_ram_if.rgnt"
+      ],
+      "count": 2
+    },
+    "T3": {
+      "question": "directed path flush_i -> i_ptw.flush_i (CVA6 MMU subset)",
+      "found": true,
+      "hop_count": 1,
+      "path": [
+        "p187_mmu_top.u_mmu.flush_i",
+        "p187_mmu_top.u_mmu.i_ptw.flush_i"
+      ],
+      "candidate_count": 1
+    },
+    "T4": {
+      "question": "claim mem_ready <- mem_axi_rdata (transitive=false)",
+      "status": "contradicted",
+      "reason_contains": "not in fanin"
+    }
+  }
+}
