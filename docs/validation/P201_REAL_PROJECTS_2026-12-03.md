@@ -6,8 +6,8 @@ External RTL root: `$SVQ_OPENRTL_ROOT` (default `~/my_dv_proj/openrtl`).
 | Project | Nodes | Edges | data edge checked | drivers | loads | path | dataflow | claim | connection |
 |---|---:|---:|---|---|---|---|---|---|---|
 | picorv32 | 2530 | 4606 | `mem_axi_bvalid -> mem_ready` | pass | pass | 1 hop | pass | verified | pass |
-| SERV | 2282 | 4297 | `rf_ram_if.i_wreq -> o_ready` | pass | pass | 1 hop | pass | verified | pass |
-| CVA6 MMU subset | 13293 | 22192 | `u_mmu.flush_i -> i_ptw.flush_i` | pass | pass | 1 hop | pass | verified | pass |
+| SERV | 2360 | 4367 | `rf_ram_if.i_wreq -> o_ready` | pass | pass | 1 hop | pass | verified | pass |
+| CVA6 MMU subset | 9544 | 17476 | `u_mmu.flush_i -> i_ptw.flush_i` | pass | pass | 1 hop | pass | verified | pass |
 | darkriscv | 269 | 517 | `RES -> XRES` | pass | pass | 1 hop | pass | verified | unknown |
 
 The CVA6 entry is the portable real `cva6_mmu` subset archived at

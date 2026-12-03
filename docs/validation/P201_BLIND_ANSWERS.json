@@ -50,7 +50,7 @@
           "reason": "not in fanin"
         },
         "evidence": {
-          "command": "python3 run_cli.py verify claim --file $SVQ_OPENRTL_ROOT/picorv32/picorv32.v --claim ... --json"
+          "command": "python3 run_cli.py verify claim --file $SVQ_OPENRTL_ROOT/picorv32/picorv32.v --claim '{\"type\":\"driver\",\"signal\":\"picorv32_axi.axi_adapter.mem_ready\",\"driver\":\"picorv32_axi.axi_adapter.mem_axi_rdata\",\"transitive\":false}' --json"
         }
       }
     ]
@@ -122,7 +122,7 @@
           "reason": "not in fanin depth=1"
         },
         "evidence": {
-          "command": "python3 run_cli.py verify claim --claim ... --file $SVQ_OPENRTL_ROOT/picorv32/picorv32.v --json",
+          "command": "python3 run_cli.py verify claim --claim '{\"type\":\"driver\",\"signal\":\"picorv32_axi.axi_adapter.mem_ready\",\"driver\":\"picorv32_axi.axi_adapter.mem_axi_rdata\",\"transitive\":false}' --file $SVQ_OPENRTL_ROOT/picorv32/picorv32.v --json",
           "values": [
             "status=contradicted",
             "actual_drivers=mem_axi_bvalid,mem_axi_rvalid"

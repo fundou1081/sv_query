@@ -13,6 +13,7 @@
   - `docs/validation/reviews/2026-12-02_69ae686c.md` (0.3.11 release review, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-12-02_d950ef1c_p20013.md` (P200.13 docs/CI addendum)
   - `docs/validation/reviews/2026-12-03_ddf92bc4.md` (0.3.11 final-HEAD re-audit, PASS WITH CAVEATS)
+  - `docs/validation/reviews/2026-12-03_84936205.md` (0.3.12 release review, PASS WITH CAVEATS)
   - reviewer: independent DeepSeek Harness worker (`deepseek-flash`), read-only.
 
 - [x] `PLAN.md` current item and release scope agree.

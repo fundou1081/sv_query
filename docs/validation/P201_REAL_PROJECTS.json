@@ -20,13 +20,13 @@
         "claim_verified": true,
         "connection_status": "pass"
       },
-      "elapsed_s": 2.2
+      "elapsed_s": 2.24
     },
     {
       "project": "serv",
       "status": "pass",
-      "nodes": 2282,
-      "edges": 4297,
+      "nodes": 2360,
+      "edges": 4367,
       "endpoints": {
         "src": "serv_rf_top.rf_ram_if.i_wreq",
         "dst": "serv_rf_top.rf_ram_if.o_ready"
@@ -41,13 +41,13 @@
         "claim_verified": true,
         "connection_status": "pass"
       },
-      "elapsed_s": 2.58
+      "elapsed_s": 2.67
     },
     {
       "project": "cva6_mmu_subset",
       "status": "pass",
-      "nodes": 13293,
-      "edges": 22192,
+      "nodes": 9544,
+      "edges": 17476,
       "endpoints": {
         "src": "p187_mmu_top.u_mmu.flush_i",
         "dst": "p187_mmu_top.u_mmu.i_ptw.flush_i"
@@ -62,7 +62,7 @@
         "claim_verified": true,
         "connection_status": "pass"
       },
-      "elapsed_s": 27.23
+      "elapsed_s": 21.04
     },
     {
       "project": "darkriscv",
@@ -83,7 +83,7 @@
         "claim_verified": true,
         "connection_status": "unknown"
       },
-      "elapsed_s": 0.28
+      "elapsed_s": 0.22
     }
   ],
   "skipped_projects": {

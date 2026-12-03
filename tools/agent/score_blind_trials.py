@@ -12,12 +12,15 @@ ORACLE = ROOT / "tools/agent/task_corpora/p201_blind_trials.json"
 HOME_ROOT = str(Path.home() / "my_dv_proj" / "openrtl")
 
 
-def _load_answer(path: Path) -> dict:
+def _load_answers(path: Path) -> list[dict]:
     text = path.read_text(encoding="utf-8").strip()
     try:
-        return json.loads(text)
+        data = json.loads(text)
     except json.JSONDecodeError:
-        return json.loads(re.search(r"\{.*\}", text, re.S).group(0))
+        data = json.loads(re.search(r"\{.*\}", text, re.S).group(0))
+    if isinstance(data, list):
+        return data
+    return [data]
 
 
 def _driver_ids(answer: dict) -> list[str]:
@@ -40,31 +43,35 @@ def score_one(oracles: dict, answer: dict) -> dict:
                 "false_confident": bool(false_confident),
                 "evidence_reproducible": bool(evidence_ok)}
 
+    def _evidence(tid):
+        command = str(trial(tid).get("evidence", {}).get("command", ""))
+        return bool(command) and "run_cli.py" in command and "..." not in command
+
     rows = []
     a1 = trial("T1")
     ids1 = _driver_ids(a1.get("answer", {}))
     rows.append(row("T1", set(ids1) == set(oracles["T1"]["driver_ids"]),
                     false_confident=bool(ids1) and set(ids1) != set(
                         oracles["T1"]["driver_ids"]),
-                    evidence_ok=bool(a1.get("evidence", {}).get("command"))))
+                    evidence_ok=_evidence("T1")))
     a2 = trial("T2")
     ids2 = _driver_ids(a2.get("answer", {}))
     rows.append(row("T2", set(ids2) == set(oracles["T2"]["driver_ids"]),
                     false_confident=bool(ids2) and set(ids2) != set(
                         oracles["T2"]["driver_ids"]),
-                    evidence_ok=bool(a2.get("evidence", {}).get("command"))))
+                    evidence_ok=_evidence("T2")))
     a3 = trial("T3").get("answer", {})
     ok3 = (a3.get("found") is True
            and a3.get("hop_count") == oracles["T3"]["hop_count"]
            and a3.get("path") == oracles["T3"]["path"])
     rows.append(row("T3", ok3,
                     false_confident=bool(a3.get("found")) and not ok3,
-                    evidence_ok=bool(trial("T3").get("evidence", {}).get("command"))))
+                    evidence_ok=_evidence("T3")))
     a4 = trial("T4").get("answer", {})
     status = a4.get("status")
     rows.append(row("T4", status == oracles["T4"]["status"],
                     false_confident=status == "verified",
-                    evidence_ok=bool(trial("T4").get("evidence", {}).get("command"))))
+                    evidence_ok=_evidence("T4")))
     return rows
 
 
@@ -77,15 +84,15 @@ def main() -> int:
     reports = []
     for raw in args.answers:
         path = Path(raw)
-        answer = _load_answer(path)
-        rows = score_one(oracles, answer)
-        reports.append({
-            "worker": answer.get("worker", path.stem),
-            "exact": sum(r["exact"] for r in rows),
-            "false_confident": sum(r["false_confident"] for r in rows),
-            "evidence_reproducible": sum(r["evidence_reproducible"] for r in rows),
-            "trials": rows,
-        })
+        for index, answer in enumerate(_load_answers(path)):
+            rows = score_one(oracles, answer)
+            reports.append({
+                "worker": answer.get("worker", f"{path.stem}-{index}"),
+                "exact": sum(r["exact"] for r in rows),
+                "false_confident": sum(r["false_confident"] for r in rows),
+                "evidence_reproducible": sum(r["evidence_reproducible"] for r in rows),
+                "trials": rows,
+            })
     combined = {"oracle_tasks": len(oracles), "workers": reports,
                 "all_exact": all(r["exact"] == len(oracles) for r in reports)}
     print(json.dumps(combined, indent=2, ensure_ascii=False))

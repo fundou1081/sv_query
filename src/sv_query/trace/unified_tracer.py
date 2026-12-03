@@ -173,6 +173,30 @@ def _source_contains_uvm(path: Path, text: str, seen: set[str]) -> bool:
     return False
 
 
+def _strip_sv_comments(text: str) -> str:
+    """Remove // and /* */ comments while preserving line structure."""
+    out = []
+    i = 0
+    n = len(text)
+    while i < n:
+        if text.startswith("//", i):
+            end = text.find("\n", i)
+            if end < 0:
+                break
+            out.append("\n")
+            i = end + 1
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            if end < 0:
+                break
+            out.append("\n" * text[i:end + 2].count("\n"))
+            i = end + 2
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
+
+
 class UnifiedTracer:
 
     """统一追踪入口"""
@@ -386,8 +410,8 @@ class UnifiedTracer:
         defs: dict[str, set[str]] = {}
         for fname, text in self._sources.items():
             names: set[str] = set()
-            for line in text.splitlines():
-                stripped = line.split("//", 1)[0].lstrip()
+            for line in _strip_sv_comments(text).splitlines():
+                stripped = line.lstrip()
                 if not stripped.startswith("`define"):
                     continue
                 parts = stripped[len("`define"):].strip().split(None, 1)
@@ -400,8 +424,8 @@ class UnifiedTracer:
         import re
         refs: list[tuple[str, str]] = []
         for fname, text in self._sources.items():
-            for line in text.splitlines():
-                code = line.split("//", 1)[0]
+            for line in _strip_sv_comments(text).splitlines():
+                code = line
                 stripped = code.lstrip()
                 for directive in ("ifdef", "ifndef", "elsif"):
                     prefix = "`" + directive

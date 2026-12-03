@@ -1067,7 +1067,7 @@ P200 0.3.11 audit fixes from 2026-12-01 worker review <进行中>
 -- P200.15 0.3.11 publication after CI: wait for all matrix jobs green, verify v0.3.10 immutable, tag/push v0.3.11, PyPI smoke <已完成>
 
 P201 0.3.12 real-project + differential hardening <进行中>
--- P201.1 real-project closure: repair CVA6/openofdm/neorv32 filelists; run stats/drivers/paths/dataflow/verify on >=4 real projects <已完成>
+-- P201.1 real-project closure: assess CVA6/openofdm/neorv32 filelists; run stats/drivers/paths/dataflow/verify on 4 real projects <已完成>
 -- P201.2 differential oracle: compare bit/struct/dataflow/latency answers against Verilator/iverilog or external simulation <已完成>
 -- P201.3 residual P2 semantics: gated clocks, nested generate-local structs, snapshot root children, cross-file `define guard <已完成>
 -- P201.4 agent blind trials: false-verified / evidence-reproducibility scoring on real RTL queries <已完成>

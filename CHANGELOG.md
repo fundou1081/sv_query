@@ -9,6 +9,7 @@
 - P201.2 Verilator differential oracle (bit/struct/latency).
 - P201.3 nested generate layouts, snapshot children, define guard; sem35.
 - P201.4 blind agent trials (8/8 exact, 0 false-confident).
+- Full gate: 3592 passed / 0 failed / 125 deferred; graph semantics 35.
 
 ## 2026-12-03 (0.3.11 beta — P200 audit fixes, published)
 

@@ -247,7 +247,8 @@ endmodule
     assert rc == 0, data
 
     c = tmp_path / "c.sv"
-    c.write_text("// mentions `W only in a comment\n"
+    c.write_text("// mentions `W only in a line comment\n"
+                 "/* a block comment mentions `define W too */\n"
                  "module m_c(input logic x, output logic y);"
                  " assign y=x; endmodule\n")
     comment = tmp_path / "comment.f"
