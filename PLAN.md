@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P201.5 0.3.12 release gate: full gate, wheel smoke, independent release review <进行中>
+current item : P193.10 first 2–3 heterogeneous trial users + feedback loop <待做>
 
 ## 计划树
 
@@ -1066,12 +1066,12 @@ P200 0.3.11 audit fixes from 2026-12-01 worker review <进行中>
 -- P200.14 0.3.11 release gate (P200.1–P200.13 all fixed): full gate, real projects, version bump, wheel smoke, independent release review <已完成>
 -- P200.15 0.3.11 publication after CI: wait for all matrix jobs green, verify v0.3.10 immutable, tag/push v0.3.11, PyPI smoke <已完成>
 
-P201 0.3.12 real-project + differential hardening <进行中>
+P201 0.3.12 real-project + differential hardening <已完成>
 -- P201.1 real-project closure: assess CVA6/openofdm/neorv32 filelists; run stats/drivers/paths/dataflow/verify on 4 real projects <已完成>
 -- P201.2 differential oracle: compare bit/struct/dataflow/latency answers against Verilator/iverilog or external simulation <已完成>
 -- P201.3 residual P2 semantics: gated clocks, nested generate-local structs, snapshot root children, cross-file `define guard <已完成>
 -- P201.4 agent blind trials: false-verified / evidence-reproducibility scoring on real RTL queries <已完成>
--- P201.5 0.3.12 release gate: full gate, wheel smoke, independent release review <进行中>
+-- P201.5 0.3.12 release gate: full gate, wheel smoke, independent release review <已完成>
 
 P4 已完成归档 <已完成>
 -- P4.1 单一命名空间收口：影子节点归零、extractor 4→2（iter_276） <已完成>
@@ -1101,3 +1101,4 @@ P4 已完成归档 <已完成>
 | 2026-12-03 | P201.2 differential oracle 完成：bit slice / packed struct / pipeline latency 对 Verilator 5.048 全部一致 |
 | 2026-12-03 | P201.3 完成：nested for/else-if/case layout、outer-local scope、snapshot children、精确 cross-file define guard；sem35 |
 | 2026-12-03 | P201.4 完成：2 个 blind worker × 4 real-RTL tasks，8/8 exact，0 false-confident，8/8 evidence-reproducible |
+| 2026-12-03 | P201.5 完成：0.3.12 发布（tag v0.3.12, workflow 47098932488, PyPI latest）；P201.1–P201.5 全部完成 |

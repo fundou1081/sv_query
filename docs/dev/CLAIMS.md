@@ -148,6 +148,7 @@
 | C-129 | P201.2 differential oracle: bit-slice fanin, packed-struct member offset and pipeline latency match Verilator simulation on generated fixtures (P201.2) | code/test | `tools/verilator_oracle.py`; `test_p201_2_verilator_oracle.py`; `docs/validation/P201_DIFFERENTIAL_2026-12-03.md` | `verified` |
 | C-130 | P201.3 fixes: nested for/if/else/case generate struct layouts, outer-local scope, snapshot root children, precise cross-file define guard; sem35 (P201.3) | code/test | `test_p201_3_semantics.py`; gate 3592; graph semantics 35 | `verified` |
 | C-131 | P201.4 blind trials: two independent workers answered 4 real-RTL tasks from the public query surface with 8/8 exact, 0 false-confident, 8/8 reproducible evidence (pilot, not accuracy calibration) | code/test | `tools/agent/task_corpora/p201_blind_trials.json`; `tools/agent/score_blind_trials.py`; `docs/validation/P201_AGENT_TRIALS_2026-12-03.md` | `scoped` |
+| C-132 | sv_query 0.3.12 published on PyPI from tag v0.3.12 (commit 209c64a3) after CI matrix green + release workflow 47098932488 success (P201.5) | release | PyPI JSON 0.3.12; workflow 47098932488; clean-venv smoke | `verified` |
 
 ---
 

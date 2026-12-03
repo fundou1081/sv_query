@@ -3,7 +3,7 @@
 > 完整历史 changelog. README 短版只展示"为什么用 sv_query" + 5 分钟上手.
 > 详细 release notes 看这里.
 
-## 2026-12-03 (0.3.12 beta — P201 empirical hardening)
+## 2026-12-03 (0.3.12 beta — P201 empirical hardening, published)
 
 - P201.1 real-project closure (picorv32/SERV/CVA6 MMU subset/darkriscv).
 - P201.2 Verilator differential oracle (bit/struct/latency).
