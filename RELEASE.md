@@ -15,6 +15,7 @@
   - `docs/validation/reviews/2026-12-03_ddf92bc4.md` (0.3.11 final-HEAD re-audit, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-12-03_84936205.md` (0.3.12 release review, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-12-04_936dfd00.md` (P202.1/P202.2 re-audit, PASS WITH CAVEATS)
+  - `docs/validation/reviews/2026-12-04_b432ec0c.md` (P202.5 re-audit, PASS WITH CAVEATS)
   - reviewer: independent DeepSeek Harness worker (`deepseek-flash`), read-only.
 
 - [x] `PLAN.md` current item and release scope agree.
