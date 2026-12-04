@@ -1114,4 +1114,4 @@ P4 已完成归档 <已完成>
 | 2026-12-03 | P202.2 完成：PREPROCESS_OPTION 单一实现，25 个 core/public tracer 命令统一支持 --no-preprocess；gate 3627 |
 | 2026-12-04 | P202.3 完成：suggestion_kind + 唯一 segment-gap 可选接受；gate 3630 |
 | 2026-12-04 | P202.4 完成：用真实 Ibex + prim_assert 复现 ASSERT_KNOWN；根因 function-like macro + per-file tree，修复转入 P202.5 |
-| 2026-12-04 | P202.5 完成：function-like macro 跨 source 共享 + `line 保留行号；Ibex ASSERT 宏错误消失；gate 3632 |
+| 2026-12-04 | P202.5 完成：function-like macro 跨 source 共享 + `line 保留行号；Ibex ASSERT 宏错误消失；gate 3636 |

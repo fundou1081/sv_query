@@ -549,26 +549,70 @@ def inject_default_timescale(
 
 
 
-def _macro_blocks(text: str) -> dict[str, str]:
-    """Collect active `` `define NAME ...`` blocks, including continuations."""
-    blocks: dict[str, str] = {}
-    lines = text.splitlines()
+_SHARED_MACRO_MARKER = "/* svq-shared-macros */"
+
+
+def _mask_code(text: str) -> str:
+    """Blank comments and strings while preserving newlines."""
+    def blank(match):
+        return "".join("\n" if ch == "\n" else " " for ch in match.group(0))
+
+    masked = re.sub(r"/\*.*?\*/", blank, text, flags=re.S)
+    masked = re.sub(r'"(?:\\.|[^"\\])*"', blank, masked)
+    masked = re.sub(r"//[^\n]*", blank, masked)
+    return masked
+
+
+def _macro_events(text: str) -> list[tuple[str, str, str]]:
+    """Yield (kind, name, block) for active define/undef events."""
+    source_lines = text.splitlines()
+    mask_lines = _mask_code(text).splitlines()
+    events: list[tuple[str, str, str]] = []
     i = 0
-    while i < len(lines):
-        line = lines[i]
-        m = re.match(r"\s*`define\s+([A-Za-z_]\w*)", line)
-        if not m:
-            i += 1
-            continue
-        block = [line]
-        while line.rstrip().endswith("\\") and i + 1 < len(lines):
-            i += 1
-            line = lines[i]
-            block.append(line)
-        blocks.setdefault(m.group(1), "\n".join(block))
+    while i < len(mask_lines):
+        mask = mask_lines[i]
+        defined = re.match(r"\s*`define\s+([A-Za-z_]\w*)", mask)
+        if defined:
+            block = [source_lines[i]]
+            while source_lines[i].rstrip().endswith("\\") and i + 1 < len(source_lines):
+                i += 1
+                block.append(source_lines[i])
+            events.append(("define", defined.group(1), "\n".join(block)))
+        else:
+            undefined = re.match(r"\s*`undef\s+([A-Za-z_]\w*)", mask)
+            if undefined:
+                events.append(("undef", undefined.group(1), ""))
         i += 1
+    return events
+
+
+def _macro_blocks(text: str) -> dict[str, str]:
+    """Collect active `` `define NAME ...`` blocks, honoring comments/undef."""
+    blocks: dict[str, str] = {}
+    for kind, name, block in _macro_events(text):
+        if kind == "define":
+            blocks.setdefault(name, block)
+        else:
+            blocks.pop(name, None)
     return blocks
 
+
+def _global_macro_blocks(sources: dict[str, str]) -> dict[str, str]:
+    """Collect non-conflicting definitions across sources in filelist order."""
+    blocks: dict[str, str] = {}
+    conflicts: set[str] = set()
+    for text in sources.values():
+        for kind, name, block in _macro_events(text):
+            if kind == "undef":
+                blocks.pop(name, None)
+                conflicts.discard(name)
+            elif name in blocks and blocks[name] != block:
+                conflicts.add(name)
+            else:
+                blocks.setdefault(name, block)
+    for name in conflicts:
+        blocks.pop(name, None)
+    return blocks
 
 def _macro_dependencies(block: str, global_defs: dict[str, str],
                         seen: set[str]) -> set[str]:
@@ -584,7 +628,7 @@ def _macro_dependencies(block: str, global_defs: dict[str, str],
 
 def _macro_prefix(fname: str, text: str, needed: set[str],
                   global_defs: dict[str, str], inject_timescale: bool) -> str:
-    prefix = []
+    prefix = [_SHARED_MACRO_MARKER]
     for name in sorted(needed):
         block = global_defs[name]
         prefix.append(f"`ifndef {name}\n{block}\n`endif")
@@ -600,10 +644,7 @@ def share_function_macros(sources: dict[str, str],
     Prefix the missing definitions to each source, then reset the reported line
     number with a `line directive so evidence keeps pointing at the original RTL.
     """
-    global_defs: dict[str, str] = {}
-    for text in sources.values():
-        for name, block in _macro_blocks(text).items():
-            global_defs.setdefault(name, block)
+    global_defs = _global_macro_blocks(sources)
     if not global_defs:
         return sources
 

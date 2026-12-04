@@ -57,3 +57,63 @@ endmodule
     lines = [e.get("line") for e in data.get("elaboration_errors", [])
              if e.get("code") == "ExpectedExpression"]
     assert 3 in lines, data.get("elaboration_errors")
+
+
+def test_commented_definition_is_not_injected(tmp_path):
+    header = tmp_path / "h.svh"
+    header.write_text('/* `define BAD(x) (x+1) */\n')
+    defs = tmp_path / "defs.sv"
+    defs.write_text('`include "h.svh"\nmodule defs; endmodule\n')
+    body = tmp_path / "body.sv"
+    body.write_text("""module body(input logic a, output logic y);
+  assign y = `BAD(a);
+endmodule
+""")
+    fl = tmp_path / "f.f"
+    fl.write_text(f"+incdir+{tmp_path}\n{defs}\n{body}\n")
+    rc, data = _run("stats", "--filelist", str(fl))
+    assert rc != 0, data
+    assert "UnknownDirective" in str(data.get("elaboration_errors", []))
+
+
+def test_undef_removes_definition_before_sharing(tmp_path):
+    shared = tmp_path / "u.svh"
+    shared.write_text("`define GONE(x) (x)\n`undef GONE\n")
+    defs = tmp_path / "defs.sv"
+    defs.write_text('`include "u.svh"\nmodule defs; endmodule\n')
+    body = tmp_path / "body.sv"
+    body.write_text("""module body(input logic a, output logic y);
+  assign y = `GONE(a);
+endmodule
+""")
+    fl = tmp_path / "f.f"
+    fl.write_text(f"+incdir+{tmp_path}\n{defs}\n{body}\n")
+    rc, data = _run("stats", "--filelist", str(fl))
+    assert rc != 0, data
+
+
+def test_conflicting_definitions_are_not_guessed(tmp_path):
+    a = tmp_path / "a.sv"
+    a.write_text('`define M(x) (x+1)\nmodule a; endmodule\n')
+    b = tmp_path / "b.sv"
+    b.write_text('`define M(x) (x+2)\nmodule b; endmodule\n')
+    body = tmp_path / "body.sv"
+    body.write_text("""module body(output logic [3:0] y);
+  assign y = `M(1);
+endmodule
+""")
+    fl = tmp_path / "f.f"
+    fl.write_text(f"{a}\n{b}\n{body}\n")
+    rc, data = _run("stats", "--filelist", str(fl))
+    assert rc != 0, data
+    assert "UnknownDirective" in str(data.get("elaboration_errors", []))
+
+
+def test_large_macro_prefix_is_recognized_by_line_shift():
+    from sv_query.trace.core.source_assignment import compiled_line_shift
+
+    text = ("`timescale 1ns/1ps\n"
+            "/* svq-shared-macros */\n"
+            + "`define FOO(x) (x)\n" * 100
+            + '`line 1 "x.sv" 0\nmodule x; endmodule\n')
+    assert compiled_line_shift("missing.sv", text) == 0

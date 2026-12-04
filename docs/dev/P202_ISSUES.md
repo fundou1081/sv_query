@@ -7,7 +7,7 @@ No user RTL/project files are modified.
 | ID | Sev | Issue | Status / plan |
 |---|---|---|---|
 | P202-A1 | P2 | `--no-preprocess` is documented for line-number work but is accepted by only part of the command surface; `PREPROCESS_OPTION` is unused and options are duplicated inline | ✅ fixed for the 25 core/public tracer commands in P202.2; hidden/exp commands are outside the claim |
-| P202-A2 | P1 | Ibex filelist fails with `unknown macro ASSERT_KNOWN`; root cause: function-like macros were not shared across per-source syntax trees | ✅ fixed — P202.5, `test_p202_5_shared_macros.py` |
+| P202-A2 | P1 | Ibex filelist fails with `unknown macro ASSERT_KNOWN`; root cause: function-like macros were not shared across per-source syntax trees | ✅ fixed — P202.5, 6 tests (comments/undef/conflicts/line reset) |
 | P202-A3 | P2 | `not_found` suggestions rank by leaf name only; correct same-subtree candidates are pushed out by common CSR names | ✅ fixed — P202.3, `test_p202_3_suggestions.py` |
 | P202-A4 | P1 | instance output port connection is attached to a generate-scope net instead of the declared parent net, so `drivers` returns 0 for `fetch_rdata` | ✅ fixed — `d3660ad4`, graph semantics 41, `test_p202_connection_scope.py` |
 | P202-A5 | P1 (discipline) | `drivers count=0` must not be reported as "undriven"; CLOCK/RESET, controlflow, bit-precision and DUT-boundary cases are intentional boundaries | ✅ documented — query protocol / KNOWN_LIMITATIONS |

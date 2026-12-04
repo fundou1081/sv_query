@@ -18,12 +18,16 @@ the injected function-like macros natively.
 
 Tests:
 
-- `test_p202_5_shared_macros.py`: defs.sv includes a header defining
-  `MY_ASSERT`; later source uses it -> graph builds; deliberate syntax error at
-  line 3 is still reported at line 3.
-- Existing gate: **3632 passed / 0 failed / 125 deferred**.
+- `test_p202_5_shared_macros.py` (6 tests): positive sharing, line preservation,
+  block-comment definitions ignored, `undef` removal, conflicting definitions
+  are not guessed, and large-prefix `line` reset recognized.
+- Existing gate: **3636 passed / 0 failed / 125 deferred**.
+- Known boundary: conflicting definitions are not resolved automatically; they
+  produce an explicit unknown-macro failure instead of an order-dependent
+  silent choice.
 
 Ibex smoke (OpenTitan `ibex_core.f` + prim/dv_utils incdirs): the prior
-`unknown macro ASSERT_KNOWN` / `ASSERT` errors are gone. Remaining elaboration
+`unknown macro ASSERT_KNOWN` / `ASSERT` errors are gone. Large-prefix evidence
+chain lines are checked separately against `trace evidence --chain`. Remaining elaboration
 errors in that partial filelist are unrelated top-binding / missing-file
 issues, not macro resolution.
