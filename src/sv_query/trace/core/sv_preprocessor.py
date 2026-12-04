@@ -547,6 +547,83 @@ def inject_default_timescale(
 
 
 
+
+
+def _macro_blocks(text: str) -> dict[str, str]:
+    """Collect active `` `define NAME ...`` blocks, including continuations."""
+    blocks: dict[str, str] = {}
+    lines = text.splitlines()
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        m = re.match(r"\s*`define\s+([A-Za-z_]\w*)", line)
+        if not m:
+            i += 1
+            continue
+        block = [line]
+        while line.rstrip().endswith("\\") and i + 1 < len(lines):
+            i += 1
+            line = lines[i]
+            block.append(line)
+        blocks.setdefault(m.group(1), "\n".join(block))
+        i += 1
+    return blocks
+
+
+def _macro_dependencies(block: str, global_defs: dict[str, str],
+                        seen: set[str]) -> set[str]:
+    out: set[str] = set()
+    for name in re.findall(r"`([A-Za-z_]\w*)", block):
+        if name in seen or name not in global_defs:
+            continue
+        seen.add(name)
+        out.add(name)
+        out |= _macro_dependencies(global_defs[name], global_defs, seen)
+    return out
+
+
+def _macro_prefix(fname: str, text: str, needed: set[str],
+                  global_defs: dict[str, str], inject_timescale: bool) -> str:
+    prefix = []
+    for name in sorted(needed):
+        block = global_defs[name]
+        prefix.append(f"`ifndef {name}\n{block}\n`endif")
+    safe_name = fname.replace("\\", "\\\\").replace('"', '\\"')
+    return "\n".join(prefix) + f'\n`line 1 "{safe_name}" 0\n'
+
+def share_function_macros(sources: dict[str, str],
+                          inject_timescale: bool = True) -> dict[str, str]:
+    """Expose function-like macros across per-file compilation units.
+
+    ``sv_preprocessor`` expands object-like macros but leaves function-like
+    definitions in place; pyslang only sees definitions in its own source tree.
+    Prefix the missing definitions to each source, then reset the reported line
+    number with a `line directive so evidence keeps pointing at the original RTL.
+    """
+    global_defs: dict[str, str] = {}
+    for text in sources.values():
+        for name, block in _macro_blocks(text).items():
+            global_defs.setdefault(name, block)
+    if not global_defs:
+        return sources
+
+    out: dict[str, str] = {}
+    for fname, text in sources.items():
+        own = _macro_blocks(text)
+        refs = set(re.findall(r"`([A-Za-z_]\w*)\s*\(", text))
+        missing = {name for name in refs if name in global_defs and name not in own}
+        needed: set[str] = set()
+        for name in missing:
+            needed.add(name)
+            needed |= _macro_dependencies(global_defs[name], global_defs, {name})
+        if not needed:
+            out[fname] = text
+            continue
+        out[fname] = _macro_prefix(fname, text, needed, global_defs,
+                                   inject_timescale) + text
+    return out
+
+
 def preprocess_all(
     sources: dict[str, str],
     enable_macros: bool = True,
@@ -565,6 +642,8 @@ def preprocess_all(
     out = dict(sources)
     if enable_macros:
         out = preprocess_macros(out, defines=defines, include_dirs=include_dirs)
+        out = share_function_macros(
+            out, inject_timescale=enable_timescale_injection)
     if enable_import_injection:
         out = auto_inject_package_imports(out)
     if enable_timescale_injection:

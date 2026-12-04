@@ -120,7 +120,7 @@
 | C-100 | human `snapshot list`/detail show canonical unique and raw edge counts; legacy missing raw displays unknown, not zero (P199.15) | code/test | `test_p199_15_snapshot_human_counts.py` | `verified` |
 | C-102 | evidence resolver selects only data edges and binds initial/non-reset procedural assignments; condition-line authority merge is blocked (P199.18) | code/test | `test_p199_18_initial_and_driver.py`; picorv32 4→0 false condition verifies | `verified` |
 | C-103 | `line_is_lhs` handles else-only, compound-condition and deep-prefix one-line assignments; declarations/strings/comments/function args are rejected (P199.19) | code/test | `test_p199_19_line_scanner.py` | `verified` |
-| C-104 | full-source semantic regex/string scanner reports allowed and known debt, fails new findings, scans all src, and `check_discipline` uses it (P199.20) | code/test | `test_discipline_semantic_regex.py`; scanner 2601 findings/10 allowed/0 new | `verified` |
+| C-104 | full-source semantic regex/string scanner reports allowed and known debt, fails new findings, scans all src, and `check_discipline` uses it (P199.20) | code/test | `test_discipline_semantic_regex.py`; scanner 2612 findings/10 allowed/0 new | `verified` |
 | C-105 | async reset identity is semantic: event-control signal must appear in a guard with matching polarity; name-only, unguarded, sync, ambiguous => unknown (P199.21) | code/test | `test_p199_21_semantic_reset.py`; picorv32/SERV reset probes | `scoped` |
 | C-106 | graph `is_reset` is set only from semantic RESET edges; connection ports/architecture/dead helpers no longer infer reset by name (P199.22) | code/test | `test_p199_22_reset_flags.py`; picorv32/SERV 0 name-reset marks | `scoped` |
 | C-107 | procedural evidence no longer uses reset-name heuristics; semantic candidates prefer non-literal functional assignments and reset-only evidence remains semantic (P199.23) | code/test | `test_p199_23_evidence_reset.py`; 104 targeted tests | `scoped` |
@@ -154,6 +154,7 @@
 | C-135 | connection scope resolution uses path-string declaration-scope walking (generate blocks, instance-array parents, module data/params); accepted as a scoped heuristic, scanner-baselined, not a general signal-name inference (P202.1) | code/test | `test_p202_connection_scope.py`; semantic scanner 2590/10/0 | `scoped` |
 | C-136 | not_found suggestions carry same_parent/segment_gap/leaf_only ranking; --accept-unique-segment-gap accepts only a unique one-segment gap and reports segment_gap_accepted (P202.3) | code/test | `test_p202_3_suggestions.py`; gate 3630 | `scoped` |
 | C-137 | function-like macros defined in one source/include closure are not shared with later per-file syntax trees; Ibex `ASSERT_KNOWN` reproduced and documented (P202.4) | code/docs | `docs/validation/P202_IBEX_MACRO_2026-12-04.md`; known limitation | `scoped` |
+| C-138 | missing function-like macro definitions are shared across per-file compilation units with guarded prefixes and a `line reset preserving original evidence lines; Ibex ASSERT macros resolve (P202.5) | code/test | `test_p202_5_shared_macros.py`; gate 3632 | `verified` |
 
 ---
 

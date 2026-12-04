@@ -150,6 +150,10 @@ def compiled_line_shift(filename: str, full_text: str) -> int:
     """Return 1 when preprocessing prepended a timescale line."""
     if not full_text or not full_text.lstrip().startswith("`timescale"):
         return 0
+    # A shared-macro prefix resets the reported line with a `line directive,
+    # so the timescale prepend no longer shifts evidence.
+    if "`line " in full_text[:1000]:
+        return 0
     try:
         disk = Path(filename).read_text(errors="ignore")
     except OSError as exc:
