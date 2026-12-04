@@ -37,3 +37,12 @@ assignments, so this is supporting evidence, not a proof of completeness.
 2. P202.4 Ibex case once filelist + `_upstream/macro_repro/` are available.
 3. P202.3 hierarchy-aware suggestions (additive, opt-in).
 4. Re-run the 41-pair Ibex probe after A4 to see whether it drops to zero.
+
+## P202.6 review caveats
+
+- Ordinary instance-array `top.arr[0].arr[0]` absence is covered by the
+  gen-label test but not a generic assertion.
+- `loads` default is transitive; `test_instance_array_instantiation_site`
+  intentionally checks `--depth 1` (default returns 6 for two elements).
+- `_array_self_parent` path-string heuristic is scanner-baselined; 2D arrays
+  remain a pre-existing unsupported case.

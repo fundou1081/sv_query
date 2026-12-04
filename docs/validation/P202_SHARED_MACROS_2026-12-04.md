@@ -22,7 +22,7 @@ Tests:
   block-comment definitions ignored, `undef` removal, conflicting definitions
   are not guessed, and large-prefix `line` reset recognized with a real
   `trace evidence --chain` assertion.
-- Existing gate: **3638 passed / 0 failed / 125 deferred**.
+- Existing gate: **3639 passed / 0 failed / 125 deferred**.
 - Cache: P202.5 changes preprocessed source/graph metadata; graph semantics is
   now **43**, so pre-P202.5 sem41 cache entries are rejected.
 - Known boundary: conflicting definitions are not resolved automatically; they
