@@ -607,7 +607,7 @@ P194.2c local session/server reuse + snapshot persistence <已完成>
 -- P194.5j real-project review P1 fixes: quiet logging, generate ports, evidence binding <已完成>
 -- P194.5.15 P2: bump GRAPH_SEMANTICS_VERSION for assignment provenance (warm-cache poisoning) <已完成>
 -- P194.5.16 P2: net-declaration continuous DRIVER provenance (wire x = y) <已完成>
--- P194.5k real-project evidence projection hardening (2026-11-27 audit P2) <待做>
+-- P194.5k real-project evidence projection hardening (2026-11-27 audit P2): audit points closed; residual boundaries documented <已完成>
 -- P194.5.10 P2: drivers --evidence conditional edge uses condition line (picorv32 trap: 1189) instead of assignment line; fixed via P194.5.10a semantic provenance <已完成>
 -- P194.5.14 semantic assignment provenance at edge creation (P194.5.10a) <已完成>
 -- P194.5.11 P2: trace evidence payload bloat (trap 453 KB, instr_trap 373 KB); cap/compact enclosing_chain while preserving verification <已完成>
@@ -1116,3 +1116,4 @@ P4 已完成归档 <已完成>
 | 2026-12-04 | P202.4 完成：用真实 Ibex + prim_assert 复现 ASSERT_KNOWN；根因 function-like macro + per-file tree，修复转入 P202.5 |
 | 2026-12-04 | P202.5 完成：function-like macro 跨 source 共享 + `line 保留行号；Ibex ASSERT 宏错误消失；gate 3638 |
 | 2026-12-04 | P202.6 完成：instance array 与 generate 同名路径修复；gate 3639；P202 全部完成 |
+| 2026-12-04 | P194.5k 完成：picorv32 trap 1488 / ack 分支行 / filelist 模式回归；instr_trap/cpu_state 边界记录 |

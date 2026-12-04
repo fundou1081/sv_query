@@ -15,7 +15,6 @@
 - **发布**: 0.3.12 已上 PyPI/GitHub（tag `v0.3.12`）；0.3.11/0.3.10 不 retag。
 - **未完成叶子**:
   - P193.10（外部 trial users）
-  - P194.5k（real-project evidence projection hardening）
   - P194.5d（blocked，外部 benchmark）
 
 ### 0.3.11 audit-fix order
@@ -74,7 +73,7 @@ P199.28 source_assignment/profile/FSM reset-name helpers retired
 ## 📌 当前真实基线
 
 ```text
-canonical:  3639 passed / 0 failed / 125 deferred / 0 unexecuted
+canonical:  3639 passed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 112 passed / 11 skipped / 0 failed
 ```
 
