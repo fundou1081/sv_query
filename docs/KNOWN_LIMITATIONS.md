@@ -821,3 +821,11 @@ other unmodeled cases.
 `sub G[2]` inside `generate ... begin : G` still produces edge names such as
 `top.G.G[0].G[0].a`; `loads top.a` / `drivers top.y` may be 0. This predates
 the P202.1 fixes and is not fixed by sem41; track under P202-A4 residual.
+
+### P202.4 function-like macros across compilation units
+
+Function-like macros (`` `ASSERT_KNOWN(...) ``) are not expanded by the custom
+preprocessor. If a header included by one source defines such a macro and a
+later source uses it, pyslang reports `UnknownDirective`; this is the Ibex
+`ASSERT_KNOWN` case. Object-like macros and includes still work. Workaround:
+external `slang -E` or inject the defining header per source. Tracked as P202.5.
