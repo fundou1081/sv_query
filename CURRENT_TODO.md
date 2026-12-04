@@ -43,7 +43,7 @@
 ✅ paths $root / stats smoke 通过
 ```
 
-### 0.3.12 实践计划（P201，待做）
+### 0.3.12 实践计划（P201，已完成）
 
 ```text
 P201.1 ✅ real-project closure: picorv32 / SERV / CVA6 MMU subset /

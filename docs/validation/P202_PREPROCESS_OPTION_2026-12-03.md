@@ -21,4 +21,4 @@ tracer; they are tracked separately, not silently covered.
 
 Regression: `sim/tests/unit/test_p202_preprocess_option.py` (26 tests: help
 coverage for 25 core/public commands + no inline declarations). Full gate:
-3627 passed.
+3639 passed.

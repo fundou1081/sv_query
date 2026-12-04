@@ -1,6 +1,6 @@
 # 已知限制
 
-> 更新: 2026-12-03 (0.3.12 beta：P201 empirical hardening / graph semantics 44)
+> 更新: 2026-12-04 (0.3.13 beta：P202 empirical hardening / graph semantics 44)
 > 测试状态: 见 [INDEX.md 当前基线](INDEX.md#-当前基线-单一真相源--计数只写在这里)
 >
 > **架构决策**: `docs/architecture/case27_signal_graph_completeness_decision.md` (D1-D5 锁定, 含 v11-only)
@@ -830,3 +830,10 @@ prefixing missing definitions and resetting reported line numbers with a
 are fixed for the repro filelist. Macro bodies still depend on pyslang; exotic
 preprocessor constructs or incomplete filelists can still produce unrelated
 elaboration errors.
+
+### P202.6 2D instance arrays
+
+Multi-dimensional instance arrays (e.g. `leaf arr[2][2]`) are not supported;
+currently this can surface as an `E_INTERNAL` `InstanceArraySymbol` error rather
+than a structured `E_UNSUPPORTED_ARRAY` result. 1D instance arrays are covered
+by P202.6.

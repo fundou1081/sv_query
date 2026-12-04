@@ -23,4 +23,4 @@ Only when exactly one `segment_gap` candidate exists; resolution becomes
 for manifest profiling. Default behavior is unchanged.
 
 Tests: `sim/tests/unit/test_p202_3_suggestions.py` (3 tests: ranking, unique
-acceptance/non-unique rejection, CLI opt-in). Full gate: 3630 passed.
+acceptance/non-unique rejection, CLI opt-in). Full gate: 3639 passed.

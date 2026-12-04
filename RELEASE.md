@@ -17,19 +17,19 @@
   - `docs/validation/reviews/2026-12-04_936dfd00.md` (P202.1/P202.2 re-audit, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-12-04_b432ec0c.md` (P202.5 re-audit, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-12-04_749ae222.md` (P202.6 review, PASS WITH CAVEATS)
-  - `docs/validation/reviews/` P203.1 0.3.13 release review (pending)
+  - `docs/validation/reviews/` P203.1 0.3.13 release review `docs/validation/reviews/2026-12-04_3bb7e422.md` (0.3.13 release review, PASS WITH CAVEATS)
   - reviewer: independent DeepSeek Harness worker (`deepseek-flash`), read-only.
 
 - [x] `PLAN.md` current item and release scope agree.
 - [x] `CHANGELOG.md` has the release entry.
-- [x] Independent worker review artifact exists for HEAD, with no open P0/P1
+- [x] Independent worker review artifact exists for HEAD (0.3.13: 2026-12-04_3bb7e422.md), with no open P0/P1
   (see [CODE_REVIEW_PROTOCOL](docs/dev/CODE_REVIEW_PROTOCOL.md)).
 - [x] Version in `pyproject.toml` is final (`0.3.13` for the current beta).
 - [x] `docs/KNOWN_LIMITATIONS.md` is linked from README.
 - [x] No `package.json` / `package-lock.json` at the repository root.
 - [x] Dependency ranges are compatible ranges, not exact runtime pins.
-- [x] CI matrix is green on Ubuntu and macOS for Python 3.11/3.12
-  (verified on 2026-12-04 before v0.3.13 tag).
+- [ ] CI matrix is green on Ubuntu and macOS for Python 3.11/3.12
+  (must be green on the final docs HEAD before v0.3.13 tag).
 
 ## 2. Local verification
 
@@ -74,7 +74,7 @@ python3 -m venv /tmp/svq-release-venv
 ```bash
 git checkout main
 git pull
-git tag -a v0.3.13 -m "sv_query 0.3.12 beta"
+git tag -a v0.3.13 -m "sv_query 0.3.13 beta"
 git push origin v0.3.13
 ```
 
@@ -111,6 +111,7 @@ sv_query 0.3.9  published 2026-11-28 (P194.5 provenance/cache/evidence)
 sv_query 0.3.10 published 2026-11-30 (P199 semantic reset / CDC removal / scanner)
 sv_query 0.3.11 published 2026-12-03 (P200 audit fixes)
 sv_query 0.3.12 published 2026-12-03 (P201 empirical hardening)
+sv_query 0.3.13 pending
 ```
 
 ## 5. Rollback

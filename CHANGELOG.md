@@ -3,7 +3,7 @@
 > 完整历史 changelog. README 短版只展示"为什么用 sv_query" + 5 分钟上手.
 > 详细 release notes 看这里.
 
-## 2026-12-04 (0.3.13 beta — P202 empirical hardening, published)
+## 2026-12-04 (0.3.13 beta — P202 empirical hardening)
 
 - P202.1 connection scope: nested/instance-array/same-name generate nets.
 - P202.2 shared `--no-preprocess` option coverage.

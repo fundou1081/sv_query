@@ -173,6 +173,7 @@
 | [validation/reviews/2026-11-30_1591d6ad.md](validation/reviews/2026-11-30_1591d6ad.md) | **0.3.10 release re-audit**: PASS WITH CAVEATS; artifacts verified, one doc residual |
 | [validation/reviews/2026-12-01_869f56f6_p2007.md](validation/reviews/2026-12-01_869f56f6_p2007.md) | P200.7 filelist/preprocessing review: PASS |
 | [validation/reviews/2026-12-01_9ef9a8da_p2003b.md](validation/reviews/2026-12-01_9ef9a8da_p2003b.md) | P200.3b struct residual hardening review: PASS |
+| [validation/reviews/2026-12-04_3bb7e422.md](validation/reviews/2026-12-04_3bb7e422.md) | **0.3.13 release review**: PASS WITH CAVEATS |
 | [validation/reviews/2026-12-04_749ae222.md](validation/reviews/2026-12-04_749ae222.md) | **P202.6 review**: PASS WITH CAVEATS (P2 recorded) |
 | [validation/reviews/2026-12-04_b432ec0c.md](validation/reviews/2026-12-04_b432ec0c.md) | **P202.5 re-audit**: PASS WITH CAVEATS (P2 caveats recorded) |
 | [validation/reviews/2026-12-04_936dfd00.md](validation/reviews/2026-12-04_936dfd00.md) | **P202.1/P202.2 re-audit**: PASS WITH CAVEATS (one documented residual) |
