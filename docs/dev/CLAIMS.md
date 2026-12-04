@@ -157,6 +157,7 @@
 | C-138 | missing function-like macro definitions are shared across per-file compilation units with guarded prefixes and a `line reset preserving original evidence lines; Ibex ASSERT macros resolve (P202.5) | code/test | `test_p202_5_shared_macros.py` (8 tests); gate 3639; comments/undef/conflict/large-prefix/formatting-conflict covered; sem44; P2 caveats recorded | `verified` |
 | C-139 | instance-array elements no longer append their element name twice, and the containing generate block resolves parent nets to the module; `drivers top.y` works for `sub G[2]` inside `begin : G` (P202.6) | code/test | `test_p202_connection_scope.py` (10 tests); gate 3639; graph semantics 44; P2 caveats recorded | `verified` |
 | C-140 | P194.5k evidence projection closure: picorv32 trap binds assignment 1488 (not condition 1188) in both file/filelist modes; ack_arvalid keeps condition-specific lines 2798/2803; literal/port evidence stays null (P194.5k) | code/test | `test_p201_real_projects.py::test_p194_5k_picorv32_evidence_projection`; opensource suite | `scoped` |
+| C-141 | sv_query 0.3.13 published from tag v0.3.13 (commit 95ba6fd1) after CI green + release workflow 47340986185 success; PyPI wheel/sdist 0.3.13 (P203) | release | PyPI JSON 0.3.13; workflow 47340986185; clean-venv smoke | `verified` |
 
 ---
 

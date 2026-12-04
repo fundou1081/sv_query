@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P203.1 version bump, full gate, wheel smoke, independent release review <进行中>
+current item : P193.10 first 2–3 heterogeneous trial users + feedback loop <待做>
 
 ## 计划树
 
@@ -1081,9 +1081,9 @@ P202 external FSDB-integration issue triage <已完成>
 -- P202.5 function-like macro support across compilation units: design and regression <已完成>
 -- P202.6 residual connection-scope hardening: instance array named like its generate block <已完成>
 
-P203 0.3.13 release gate for P202/P194.5k fixes <进行中>
--- P203.1 version bump, full gate, wheel smoke, independent release review <进行中>
--- P203.2 publish after CI green + immutable tag check, PyPI smoke <待做>
+P203 0.3.13 release gate for P202/P194.5k fixes <已完成>
+-- P203.1 version bump, full gate, wheel smoke, independent release review <已完成>
+-- P203.2 publish after CI green + immutable tag check, PyPI smoke <已完成>
 
 P4 已完成归档 <已完成>
 -- P4.1 单一命名空间收口：影子节点归零、extractor 4→2（iter_276） <已完成>
@@ -1121,3 +1121,4 @@ P4 已完成归档 <已完成>
 | 2026-12-04 | P202.5 完成：function-like macro 跨 source 共享 + `line 保留行号；Ibex ASSERT 宏错误消失；gate 3638 |
 | 2026-12-04 | P202.6 完成：instance array 与 generate 同名路径修复；gate 3639；P202 全部完成 |
 | 2026-12-04 | P194.5k 完成：picorv32 trap 1488 / ack 分支行 / filelist 模式回归；instr_trap/cpu_state 边界记录 |
+| 2026-12-04 | P203 完成：0.3.13 发布（tag v0.3.13, workflow 47340986185, PyPI latest）；P202 全部完成 |

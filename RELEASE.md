@@ -28,8 +28,8 @@
 - [x] `docs/KNOWN_LIMITATIONS.md` is linked from README.
 - [x] No `package.json` / `package-lock.json` at the repository root.
 - [x] Dependency ranges are compatible ranges, not exact runtime pins.
-- [ ] CI matrix is green on Ubuntu and macOS for Python 3.11/3.12
-  (must be green on the final docs HEAD before v0.3.13 tag).
+- [x] CI matrix is green on Ubuntu and macOS for Python 3.11/3.12
+  (verified on `95ba6fd1` before v0.3.13 tag).
 
 ## 2. Local verification
 
@@ -111,7 +111,7 @@ sv_query 0.3.9  published 2026-11-28 (P194.5 provenance/cache/evidence)
 sv_query 0.3.10 published 2026-11-30 (P199 semantic reset / CDC removal / scanner)
 sv_query 0.3.11 published 2026-12-03 (P200 audit fixes)
 sv_query 0.3.12 published 2026-12-03 (P201 empirical hardening)
-sv_query 0.3.13 pending
+sv_query 0.3.13 published 2026-12-04 (P202/P194.5k hardening)
 ```
 
 ## 5. Rollback
