@@ -3,7 +3,7 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验；动态值由外部波形工具提供。
 > **状态**: 0.3.12 已发布（PyPI/GitHub tag v0.3.12）；P200/P201 全部完成。
-> **最后更新**: 2026-12-03 (0.3.12 published)
+> **最后更新**: 2026-12-04 (P202 closed)
 
 ---
 
@@ -12,12 +12,11 @@
 - **当前 item**: **P193.10 external trial users** `<待做>`（P202 全部完成）
 - **0.3.11**: 已发布（PyPI/GitHub tag v0.3.11）；P200.1–P200.15 ✅。
 - **0.3.12**: 已发布（tag v0.3.12；P201.1–P201.5 ✅）。
-- **发布**: 0.3.11 已上 PyPI/GitHub（tag `v0.3.11`）；0.3.10 不 retag，修复走 0.3.11/0.3.12。
+- **发布**: 0.3.12 已上 PyPI/GitHub（tag `v0.3.12`）；0.3.11/0.3.10 不 retag。
 - **未完成叶子**:
-  - P202.2–P202.4（option coverage / hierarchy suggestions / Ibex macro）
   - P193.10（外部 trial users）
+  - P194.5k（real-project evidence projection hardening）
   - P194.5d（blocked，外部 benchmark）
-  - P193.10（外部 trial users，排在 hotfix 后）
 
 ### 0.3.11 audit-fix order
 

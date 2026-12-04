@@ -639,7 +639,7 @@ P196 independent review follow-up (2026-11-22) <已完成>
 -- P196.4 P1 remaining packed/fallback scalar width normalization; C-49 scope <已完成>
 -- P196.5 reconcile C-49 scope + stdio envelope contract + docs/count attribution <已完成>
 
-P199 requirements → architecture hardening (0.3.9 worker review) <待做>
+P199 requirements → architecture hardening (0.3.9 worker review) <已完成>
 -- P199.20 string-heuristic policy + full-source scanner: scan all src, report allowlisted exceptions too, fix dead check_discipline path <已完成>
 -- P199.21 semantic reset authority: match event-control signal + guard polarity (negedge+!rst / posedge+rst); async only, sync reset and unprovable cases => unknown; no signal-name substring <已完成>
 -- P199.22 remove name-based reset inference: graph_builder is_reset flag, connection_extractor port reset flag, dead event-reset name helper, architecture reset-name filtering; mark is_reset only from semantic RESET edges; never true by name <已完成>
@@ -1049,7 +1049,7 @@ P56 generate if/case 嵌套 generate-for <已完成>
 -- P5.6 F5 load 方向位精度（fanout 按位；表达式驱动需逐位边） <已完成>
 -- P5.5 F4 bus↔无位节点侧合成位桥（one 默认 / full 可选；iter_293） <已完成>
 
-P200 0.3.11 audit fixes from 2026-12-01 worker review <进行中>
+P200 0.3.11 audit fixes from 2026-12-01 worker review <已完成>
 -- P200.1 verification authority (ClaimEvaluator): bit claim data edges only but bus->bit allowed; driver bit_base_fallback => unknown; strict boolean claim fields; CLI/session verdict parity (issues P200-A01/A02; test test_p200_01_claim_authority.py) <已完成>
 -- P200.2 bit mapping (BitProjection): constant part-select offset; narrow RHS zero-extension; overlapping part-select fanin; bit driver_count/multi_driver (issues P200-A07/A08/A09/A10; test test_p200_02_bit_layout.py) <已完成>
 -- P200.3 struct assignment (PackedLayout): packed member offset layout, not member-name mapping (issue P200-A03; test test_p200_03_struct_layout.py) <已完成>
@@ -1073,7 +1073,7 @@ P201 0.3.12 real-project + differential hardening <已完成>
 -- P201.4 agent blind trials: false-verified / evidence-reproducibility scoring on real RTL queries <已完成>
 -- P201.5 0.3.12 release gate: full gate, wheel smoke, independent release review <已完成>
 
-P202 external FSDB-integration issue triage <待做>
+P202 external FSDB-integration issue triage <已完成>
 -- P202.1 instance output connection scope: parent net, not phantom generate node; minimal fixed, Ibex 41-pair validation pending materials <已完成>
 -- P202.2 --no-preprocess option coverage: shared PREPROCESS_OPTION across all tracer commands <已完成>
 -- P202.3 hierarchy-aware suggestions: suggestion_kind + opt-in unique segment-gap acceptance <已完成>
