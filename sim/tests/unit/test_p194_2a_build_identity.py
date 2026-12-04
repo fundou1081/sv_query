@@ -21,7 +21,7 @@ BASE = {
     "bit_bridge": "one",
     "cache_schema": "3.5",
     "pyslang_version": "11",
-    "sv_query_version": "0.3.12",
+    "sv_query_version": "0.3.13",
 }
 
 
@@ -42,7 +42,7 @@ def test_key_changes_when_any_graph_input_changes():
         _identity(cache_schema="4.0"),
         _identity(graph_semantics="45"),
         _identity(pyslang_version="12"),
-        _identity(sv_query_version="0.3.13"),
+        _identity(sv_query_version="0.3.14"),
     ]
     assert base.key() == _identity().key()  # stable for equal inputs
     assert all(base.key() != v.key() for v in variants)

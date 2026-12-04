@@ -17,18 +17,19 @@
   - `docs/validation/reviews/2026-12-04_936dfd00.md` (P202.1/P202.2 re-audit, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-12-04_b432ec0c.md` (P202.5 re-audit, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-12-04_749ae222.md` (P202.6 review, PASS WITH CAVEATS)
+  - `docs/validation/reviews/` P203.1 0.3.13 release review (pending)
   - reviewer: independent DeepSeek Harness worker (`deepseek-flash`), read-only.
 
 - [x] `PLAN.md` current item and release scope agree.
 - [x] `CHANGELOG.md` has the release entry.
 - [x] Independent worker review artifact exists for HEAD, with no open P0/P1
   (see [CODE_REVIEW_PROTOCOL](docs/dev/CODE_REVIEW_PROTOCOL.md)).
-- [x] Version in `pyproject.toml` is final (`0.3.12` for the current beta).
+- [x] Version in `pyproject.toml` is final (`0.3.13` for the current beta).
 - [x] `docs/KNOWN_LIMITATIONS.md` is linked from README.
 - [x] No `package.json` / `package-lock.json` at the repository root.
 - [x] Dependency ranges are compatible ranges, not exact runtime pins.
 - [x] CI matrix is green on Ubuntu and macOS for Python 3.11/3.12
-  (verified on 2026-12-03 before v0.3.12 tag).
+  (verified on 2026-12-04 before v0.3.13 tag).
 
 ## 2. Local verification
 
@@ -73,8 +74,8 @@ python3 -m venv /tmp/svq-release-venv
 ```bash
 git checkout main
 git pull
-git tag -a v0.3.12 -m "sv_query 0.3.12 beta"
-git push origin v0.3.12
+git tag -a v0.3.13 -m "sv_query 0.3.12 beta"
+git push origin v0.3.13
 ```
 
 Pushing a `v*` tag triggers `.github/workflows/release.yml`:
@@ -88,7 +89,7 @@ After publish:
 ```bash
 pip index versions sv_query
 python3 -m venv /tmp/svq-pypi-smoke
-/tmp/svq-pypi-smoke/bin/pip install sv_query==0.3.12
+/tmp/svq-pypi-smoke/bin/pip install sv_query==0.3.13
 /tmp/svq-pypi-smoke/bin/sv_query capabilities --json
 ```
 

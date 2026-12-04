@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P193.10 first 2–3 heterogeneous trial users + feedback loop <待做>
+current item : P203.1 version bump, full gate, wheel smoke, independent release review <进行中>
 
 ## 计划树
 
@@ -1080,6 +1080,10 @@ P202 external FSDB-integration issue triage <已完成>
 -- P202.4 Ibex macro/include reproduction: filelist + prim_assert closure; no guessing <已完成>
 -- P202.5 function-like macro support across compilation units: design and regression <已完成>
 -- P202.6 residual connection-scope hardening: instance array named like its generate block <已完成>
+
+P203 0.3.13 release gate for P202/P194.5k fixes <进行中>
+-- P203.1 version bump, full gate, wheel smoke, independent release review <进行中>
+-- P203.2 publish after CI green + immutable tag check, PyPI smoke <待做>
 
 P4 已完成归档 <已完成>
 -- P4.1 单一命名空间收口：影子节点归零、extractor 4→2（iter_276） <已完成>

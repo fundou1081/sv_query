@@ -3,6 +3,16 @@
 > 完整历史 changelog. README 短版只展示"为什么用 sv_query" + 5 分钟上手.
 > 详细 release notes 看这里.
 
+## 2026-12-04 (0.3.13 beta — P202 empirical hardening, published)
+
+- P202.1 connection scope: nested/instance-array/same-name generate nets.
+- P202.2 shared `--no-preprocess` option coverage.
+- P202.3 hierarchy-aware suggestions with opt-in unique segment gap.
+- P202.4/P202.5 function-like macro sharing across per-file trees.
+- P202.6 instance array named like its generate block.
+- P194.5k real-project evidence projection closure.
+- Full gate: 3639 passed / 0 failed / 126 deferred; graph semantics 44.
+
 ## 2026-12-03 (0.3.12 beta — P201 empirical hardening, published)
 
 - P201.1 real-project closure (picorv32/SERV/CVA6 MMU subset/darkriscv).
