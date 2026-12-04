@@ -154,7 +154,7 @@
 | C-135 | connection scope resolution uses path-string declaration-scope walking (generate blocks, instance-array parents, module data/params); accepted as a scoped heuristic, scanner-baselined, not a general signal-name inference (P202.1) | code/test | `test_p202_connection_scope.py`; semantic scanner 2590/10/0 | `scoped` |
 | C-136 | not_found suggestions carry same_parent/segment_gap/leaf_only ranking; --accept-unique-segment-gap accepts only a unique one-segment gap and reports segment_gap_accepted (P202.3) | code/test | `test_p202_3_suggestions.py`; gate 3630 | `scoped` |
 | C-137 | function-like macros defined in one source/include closure are not shared with later per-file syntax trees; Ibex `ASSERT_KNOWN` reproduced and documented (P202.4) | code/docs | `docs/validation/P202_IBEX_MACRO_2026-12-04.md`; known limitation | `scoped` |
-| C-138 | missing function-like macro definitions are shared across per-file compilation units with guarded prefixes and a `line reset preserving original evidence lines; Ibex ASSERT macros resolve (P202.5) | code/test | `test_p202_5_shared_macros.py`; gate 3632 | `verified` |
+| C-138 | missing function-like macro definitions are shared across per-file compilation units with guarded prefixes and a `line reset preserving original evidence lines; Ibex ASSERT macros resolve (P202.5) | code/test | `test_p202_5_shared_macros.py`; gate 3632; independent review pending | `scoped` |
 
 ---
 
