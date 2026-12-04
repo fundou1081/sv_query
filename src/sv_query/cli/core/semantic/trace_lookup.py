@@ -16,6 +16,7 @@ import typer
 
 from sv_query.cli._common import PREPROCESS_OPTION, _build_tracer, handle_compilation_error
 from sv_query.cli._output import emit_json
+from sv_query.cli.core.semantic.trace_common import signal_suggestions
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +75,8 @@ def _alias_index(aliases: dict[str, set[str]]) -> dict[str, set[str]]:
     return idx
 
 
-def _lookup(graph, aliases, requested: str) -> dict:
+def _lookup(graph, aliases, requested: str,
+            accept_unique_segment_gap: bool = False) -> dict:
     norm = _norm_path(requested)
     index = _alias_index(aliases)
     canonical = None
@@ -104,13 +106,19 @@ def _lookup(graph, aliases, requested: str) -> dict:
                 canonical, res, bit_suffix = base_canon, "bit_parent", m.group(2)
                 matched_via = "bit_parent"
     if canonical is None:
-        leaf = norm.split(".")[-1].split("[")[0]
-        suggestions = sorted(n for n in graph.nodes()
-                             if leaf and leaf in n)[:10]
-        return {"requested": requested, "found": False, "canonical": None,
-                "resolution": "not_found", "matched_via": None, "bit_suffix": None,
-                "aliases": [], "suggestions": suggestions,
-                "width": None, "kind": "", "module": ""}
+        details = signal_suggestions(graph, norm)
+        gaps = [d for d in details if d["suggestion_kind"] == "segment_gap"]
+        if accept_unique_segment_gap and len(gaps) == 1:
+            canonical = gaps[0]["id"]
+            res = "segment_gap_accepted"
+            matched_via = "segment_gap"
+        else:
+            return {"requested": requested, "found": False, "canonical": None,
+                    "resolution": "not_found", "matched_via": None,
+                    "bit_suffix": None, "aliases": [],
+                    "suggestions": [d["id"] for d in details],
+                    "suggestion_details": details,
+                    "width": None, "kind": "", "module": ""}
     node = graph.get_node(canonical)
     return {
         "requested": requested,
@@ -149,6 +157,9 @@ def lookup(
     file: Path = typer.Option(None, "--file", "-f", help="SystemVerilog source file"),
     filelist: str = typer.Option(None, "--filelist", help="filelist (.f/.fl) for multi-file projects"),
     preprocess_macros: bool = PREPROCESS_OPTION,
+    accept_unique_segment_gap: bool = typer.Option(
+        False, "--accept-unique-segment-gap",
+        help="Accept exactly one uniquely-matching one-segment hierarchy gap"),
     json_output: bool = typer.Option(False, "--json", "-j", help="Output JSON"),
     pretty: bool = typer.Option(False, "--pretty", "-p", help="Pretty-print JSON"),
     log_level: str = typer.Option("WARNING", "--log-level"),
@@ -159,7 +170,8 @@ def lookup(
         tracer = _build_tracer(file=file, filelist=filelist, log_level=log_level, preprocess_macros=preprocess_macros)
         graph = tracer.build_graph()
         aliases = _build_aliases(tracer, graph)
-        items = [_lookup(graph, aliases, p) for p in requested]
+        items = [_lookup(graph, aliases, p, accept_unique_segment_gap)
+                 for p in requested]
         failed = sum(1 for i in items if not i["found"])
         data = {
             "ok": True,

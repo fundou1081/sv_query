@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P202.3 hierarchy-aware suggestions: suggestion_kind + opt-in unique segment-gap acceptance <待做>
+current item : P202.4 Ibex macro/include reproduction: filelist + prim_assert closure; no guessing <待做>
 
 ## 计划树
 
@@ -1076,7 +1076,7 @@ P201 0.3.12 real-project + differential hardening <已完成>
 P202 external FSDB-integration issue triage <待做>
 -- P202.1 instance output connection scope: parent net, not phantom generate node; minimal fixed, Ibex 41-pair validation pending materials <已完成>
 -- P202.2 --no-preprocess option coverage: shared PREPROCESS_OPTION across all tracer commands <已完成>
--- P202.3 hierarchy-aware suggestions: suggestion_kind + opt-in unique segment-gap acceptance <待做>
+-- P202.3 hierarchy-aware suggestions: suggestion_kind + opt-in unique segment-gap acceptance <已完成>
 -- P202.4 Ibex macro/include reproduction: filelist + prim_assert closure; no guessing <待做>
 
 P4 已完成归档 <已完成>
@@ -1110,3 +1110,4 @@ P4 已完成归档 <已完成>
 | 2026-12-03 | P201.5 完成：0.3.12 发布（tag v0.3.12, workflow 47098932488, PyPI latest）；P201.1–P201.5 全部完成 |
 | 2026-12-03 | P202 triage：A4 connection scope 已修复（sem36, gate 3594）；登记 option coverage / hierarchy suggestions / Ibex macro 三项 |
 | 2026-12-03 | P202.2 完成：PREPROCESS_OPTION 单一实现，25 个 core/public tracer 命令统一支持 --no-preprocess；gate 3627 |
+| 2026-12-04 | P202.3 完成：suggestion_kind + 唯一 segment-gap 可选接受；gate 3630 |

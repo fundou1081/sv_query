@@ -27,6 +27,9 @@ def manifest(
     file: Path = typer.Option(None, "--file", "-f", help="SystemVerilog source file"),
     filelist: str = typer.Option(None, "--filelist", help="filelist (.f/.fl) for multi-file projects"),
     preprocess_macros: bool = PREPROCESS_OPTION,
+    accept_unique_segment_gap: bool = typer.Option(
+        False, "--accept-unique-segment-gap",
+        help="Accept exactly one uniquely-matching one-segment hierarchy gap"),
     json_output: bool = typer.Option(False, "--json", "-j", help="Output JSON"),
     pretty: bool = typer.Option(False, "--pretty", "-p", help="Pretty-print JSON"),
     log_level: str = typer.Option("WARNING", "--log-level"),
@@ -49,13 +52,15 @@ def manifest(
         entries = []
         errors = []
         for i, p in enumerate(requested):
-            lk = _lookup(graph, aliases, p)
+            lk = _lookup(graph, aliases, p, accept_unique_segment_gap)
             if not lk["found"]:
                 entries.append({"waveform_path": p, "index": i,
                                 "found": False, "lookup": lk, "profile": None})
                 continue
             try:
-                prof = _profile_signal(tracer, graph, p, evidence_resolver,
+                profile_path = (lk["canonical"]
+                                if lk.get("resolution") == "segment_gap_accepted" else p)
+                prof = _profile_signal(tracer, graph, profile_path, evidence_resolver,
                                        type_lookup, adapter, stage_index)
                 entries.append({"waveform_path": p, "index": i,
                                 "found": True, "lookup": lk, "profile": prof})

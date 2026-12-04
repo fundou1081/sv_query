@@ -464,7 +464,70 @@ class SignalResolutionError(ValueError):
         self.suggestions = suggestions or []
 
 
-def resolve_signal(graph, raw: str, max_candidates: int = 20) -> dict:
+
+_SUGGESTION_RANK = {"same_parent": 0, "segment_gap": 1, "leaf_only": 2}
+
+
+def _parent_segments(path: str) -> list[str]:
+    return path.rsplit(".", 1)[0].split(".") if "." in path else []
+
+
+def _one_segment_gap(req: list[str], cand: list[str]) -> bool:
+    if len(cand) == len(req) + 1:
+        return any(cand[:i] + cand[i + 1:] == req for i in range(len(cand)))
+    if len(req) == len(cand) + 1:
+        return any(req[:i] + req[i + 1:] == cand for i in range(len(req)))
+    return False
+
+
+def _hierarchy_kind(raw: str, candidate: str) -> str:
+    req_parent = _parent_segments(raw)
+    cand_parent = _parent_segments(candidate)
+    if req_parent == cand_parent:
+        return "same_parent"
+    req_text = ".".join(req_parent)
+    cand_text = ".".join(cand_parent)
+    if req_text and cand_text.endswith("." + req_text):
+        if len(cand_parent) == len(req_parent):
+            return "same_parent"
+        if len(cand_parent) == len(req_parent) + 1:
+            return "segment_gap"
+    if cand_text and req_text.endswith("." + cand_text):
+        if len(req_parent) == len(cand_parent) + 1:
+            return "segment_gap"
+    return "segment_gap" if _one_segment_gap(req_parent, cand_parent) else "leaf_only"
+
+
+def signal_suggestions(graph, raw: str, max_suggestions: int = 10) -> list[dict]:
+    """Rank leaf-name suggestions by hierarchy closeness (P202.3).
+
+    ``same_parent`` > ``segment_gap`` (exactly one hierarchy segment missing or
+    added) > ``leaf_only``.  The strings remain available in ``suggestions``;
+    ``suggestion_details`` carries the kind for callers.
+    """
+    norm = (raw or "").strip()
+    if norm.startswith("$root."):
+        norm = norm[len("$root."):]
+    leaf = norm.split(".")[-1].split("[")[0]
+    if not leaf:
+        return []
+    rows = []
+    for node_id in graph.nodes():
+        if leaf.lower() not in node_id.lower():
+            continue
+        kind = _hierarchy_kind(norm, node_id)
+        rows.append({
+            "id": node_id,
+            "suggestion_kind": kind,
+            "exact_leaf": node_id.split(".")[-1].split("[")[0].lower() == leaf.lower(),
+        })
+    rows.sort(key=lambda r: (_SUGGESTION_RANK[r["suggestion_kind"]],
+                             0 if r["exact_leaf"] else 1,
+                             len(r["id"]), r["id"]))
+    return rows[:max_suggestions]
+
+def resolve_signal(graph, raw: str, max_candidates: int = 20,
+                   accept_unique_segment_gap: bool = False) -> dict:
     """[iter_329 / PLAN P33.1] 把用户信号解析到图节点，返回可解释结果。
 
     status:
@@ -489,7 +552,8 @@ def resolve_signal(graph, raw: str, max_candidates: int = 20) -> dict:
     m = _re.match(r"^(.*)(\[[^\]]+\])$", raw or "")
     if m:
         base_raw, suffix = m.group(1), m.group(2)
-        base = resolve_signal(graph, base_raw, max_candidates=max_candidates)
+        base = resolve_signal(graph, base_raw, max_candidates=max_candidates,
+                              accept_unique_segment_gap=accept_unique_segment_gap)
         if not base["ok"]:
             if base["status"] == "ambiguous":
                 return base
@@ -513,10 +577,17 @@ def resolve_signal(graph, raw: str, max_candidates: int = 20) -> dict:
                 "candidates": matches[:max_candidates], "suggestions": [],
                 "bit_fallback": False, "match_count": len(matches)}
 
-    leaf = (raw or "").split(".")[-1].split("[")[0]
-    suggestions = sorted({n for n in nodes if leaf and leaf.lower() in n.lower()})[:10]
+    details = signal_suggestions(graph, raw)
+    gaps = [d for d in details if d["suggestion_kind"] == "segment_gap"]
+    if accept_unique_segment_gap and len(gaps) == 1:
+        chosen = gaps[0]["id"]
+        return {"ok": True, "status": "segment_gap_accepted", "resolved": chosen,
+                "accepted_from": raw, "accepted_kind": "segment_gap",
+                "candidates": [], "suggestions": [], "suggestion_details": [],
+                "bit_fallback": False}
     return {"ok": False, "status": "not_found", "resolved": None,
-            "candidates": [], "suggestions": suggestions, "bit_fallback": False}
+            "candidates": [], "suggestions": [d["id"] for d in details],
+            "suggestion_details": details, "bit_fallback": False}
 
 
 def edge_evidence_dict(edge) -> dict:
