@@ -109,14 +109,16 @@ endmodule
     assert "UnknownDirective" in str(data.get("elaboration_errors", []))
 
 
-def test_large_macro_prefix_is_recognized_by_line_shift():
+def test_large_macro_prefix_is_recognized_by_line_shift(tmp_path):
     from sv_query.trace.core.source_assignment import compiled_line_shift
 
+    disk = tmp_path / "x.sv"
+    disk.write_text("module x; endmodule\n")
     text = ("`timescale 1ns/1ps\n"
             "/* svq-shared-macros */\n"
             + "`define FOO(x) (x)\n" * 100
-            + '`line 1 "x.sv" 0\nmodule x; endmodule\n')
-    assert compiled_line_shift("missing.sv", text) == 0
+            + f'`line 1 "{disk}" 0\nmodule x; endmodule\n')
+    assert compiled_line_shift(str(disk), text) == 0
 
 
 def test_long_shared_prefix_keeps_evidence_chain_lines(tmp_path):
@@ -144,3 +146,20 @@ endmodule
     assert ev["enclosing_assign"]["line_start"] == 4, ev
     assert {x["line_start"] for x in ev["enclosing_chain"]} <= {4, 2, 1}
     assert 4 in {x["line_start"] for x in ev["enclosing_chain"]}
+
+
+def test_formatting_difference_is_not_silently_merged(tmp_path):
+    a = tmp_path / "a.sv"
+    a.write_text('`define M(x) (x+1)\nmodule a; endmodule\n')
+    b = tmp_path / "b.sv"
+    b.write_text('`define M(x) ( x + 1 )\nmodule b; endmodule\n')
+    body = tmp_path / "body.sv"
+    body.write_text("""module body(output logic [3:0] y);
+  assign y = `M(1);
+endmodule
+""")
+    fl = tmp_path / "f.f"
+    fl.write_text(f"{a}\n{b}\n{body}\n")
+    rc, data = _run("stats", "--filelist", str(fl))
+    assert rc != 0, data
+    assert "UnknownDirective" in str(data.get("elaboration_errors", []))

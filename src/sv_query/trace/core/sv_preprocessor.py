@@ -597,10 +597,6 @@ def _macro_blocks(text: str) -> dict[str, str]:
     return blocks
 
 
-def _normalize_macro(block: str) -> str:
-    return re.sub(r"\s+", "", block)
-
-
 def _global_macro_blocks(sources: dict[str, str]) -> dict[str, str]:
     """Collect non-conflicting definitions across sources in filelist order."""
     blocks: dict[str, str] = {}
@@ -610,7 +606,7 @@ def _global_macro_blocks(sources: dict[str, str]) -> dict[str, str]:
             if kind == "undef":
                 blocks.pop(name, None)
                 conflicts.discard(name)
-            elif name in blocks and _normalize_macro(blocks[name]) != _normalize_macro(block):
+            elif name in blocks and blocks[name] != block:
                 conflicts.add(name)
             else:
                 blocks.setdefault(name, block)

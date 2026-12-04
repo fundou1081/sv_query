@@ -18,13 +18,13 @@ the injected function-like macros natively.
 
 Tests:
 
-- `test_p202_5_shared_macros.py` (7 tests): positive sharing, line preservation,
+- `test_p202_5_shared_macros.py` (8 tests): positive sharing, line preservation, formatting-conflict,
   block-comment definitions ignored, `undef` removal, conflicting definitions
   are not guessed, and large-prefix `line` reset recognized with a real
   `trace evidence --chain` assertion.
-- Existing gate: **3637 passed / 0 failed / 125 deferred**.
+- Existing gate: **3638 passed / 0 failed / 125 deferred**.
 - Cache: P202.5 changes preprocessed source/graph metadata; graph semantics is
-  now **42**, so pre-P202.5 sem41 cache entries are rejected.
+  now **43**, so pre-P202.5 sem41 cache entries are rejected.
 - Known boundary: conflicting definitions are not resolved automatically; they
   produce an explicit unknown-macro failure instead of an order-dependent
   silent choice.
