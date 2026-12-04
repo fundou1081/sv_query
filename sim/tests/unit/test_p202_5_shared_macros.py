@@ -61,7 +61,7 @@ endmodule
 
 def test_commented_definition_is_not_injected(tmp_path):
     header = tmp_path / "h.svh"
-    header.write_text('/* `define BAD(x) (x+1) */\n')
+    header.write_text("/*\n`define BAD(x) (x+1)\n*/\n")
     defs = tmp_path / "defs.sv"
     defs.write_text('`include "h.svh"\nmodule defs; endmodule\n')
     body = tmp_path / "body.sv"
@@ -117,3 +117,30 @@ def test_large_macro_prefix_is_recognized_by_line_shift():
             + "`define FOO(x) (x)\n" * 100
             + '`line 1 "x.sv" 0\nmodule x; endmodule\n')
     assert compiled_line_shift("missing.sv", text) == 0
+
+
+def test_long_shared_prefix_keeps_evidence_chain_lines(tmp_path):
+    pad = " " * 1600
+    header = tmp_path / "big.svh"
+    header.write_text("`define BIG_ASSERT(__name) \\\n"
+                      "  __name: assert (1'b1) else $error(\"x\");"
+                      + pad + "\n")
+    defs = tmp_path / "defs.sv"
+    defs.write_text('`include "big.svh"\nmodule defs; endmodule\n')
+    use = tmp_path / "use.sv"
+    use.write_text("""module user_mod(input logic a, output logic y);
+  logic t;
+  assign t = a;
+  assign y = t;
+  `BIG_ASSERT(chk)
+endmodule
+""")
+    fl = tmp_path / "f.f"
+    fl.write_text(f"+incdir+{tmp_path}\n{defs}\n{use}\n")
+    rc, data = _run("trace", "evidence", "user_mod.y",
+                    "--filelist", str(fl), "--chain")
+    assert rc == 0, data
+    ev = data["result"]["signals"][0]["evidence"][0]
+    assert ev["enclosing_assign"]["line_start"] == 4, ev
+    assert {x["line_start"] for x in ev["enclosing_chain"]} <= {4, 2, 1}
+    assert 4 in {x["line_start"] for x in ev["enclosing_chain"]}

@@ -75,7 +75,7 @@ P199.28 source_assignment/profile/FSM reset-name helpers retired
 ## 📌 当前真实基线
 
 ```text
-canonical:  3636 passed / 0 failed / 125 deferred / 0 unexecuted
+canonical:  3637 passed / 0 failed / 125 deferred / 0 unexecuted
 opensource: 112 passed / 11 skipped / 0 failed
 ```
 

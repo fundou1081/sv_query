@@ -557,9 +557,9 @@ def _mask_code(text: str) -> str:
     def blank(match):
         return "".join("\n" if ch == "\n" else " " for ch in match.group(0))
 
-    masked = re.sub(r"/\*.*?\*/", blank, text, flags=re.S)
-    masked = re.sub(r'"(?:\\.|[^"\\])*"', blank, masked)
+    masked = re.sub(r'"(?:\\.|[^"\\])*"', blank, text)
     masked = re.sub(r"//[^\n]*", blank, masked)
+    masked = re.sub(r"/\*.*?\*/", blank, masked, flags=re.S)
     return masked
 
 
@@ -597,6 +597,10 @@ def _macro_blocks(text: str) -> dict[str, str]:
     return blocks
 
 
+def _normalize_macro(block: str) -> str:
+    return re.sub(r"\s+", "", block)
+
+
 def _global_macro_blocks(sources: dict[str, str]) -> dict[str, str]:
     """Collect non-conflicting definitions across sources in filelist order."""
     blocks: dict[str, str] = {}
@@ -606,7 +610,7 @@ def _global_macro_blocks(sources: dict[str, str]) -> dict[str, str]:
             if kind == "undef":
                 blocks.pop(name, None)
                 conflicts.discard(name)
-            elif name in blocks and blocks[name] != block:
+            elif name in blocks and _normalize_macro(blocks[name]) != _normalize_macro(block):
                 conflicts.add(name)
             else:
                 blocks.setdefault(name, block)

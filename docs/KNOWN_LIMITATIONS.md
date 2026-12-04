@@ -1,6 +1,6 @@
 # 已知限制
 
-> 更新: 2026-12-03 (0.3.12 beta：P201 empirical hardening / graph semantics 41)
+> 更新: 2026-12-03 (0.3.12 beta：P201 empirical hardening / graph semantics 42)
 > 测试状态: 见 [INDEX.md 当前基线](INDEX.md#-当前基线-单一真相源--计数只写在这里)
 >
 > **架构决策**: `docs/architecture/case27_signal_graph_completeness_decision.md` (D1-D5 锁定, 含 v11-only)
@@ -780,7 +780,7 @@ follow-ups, not claimed as fully semantic.
   authority.
 - `trace profile` may therefore report `resets=[]` on projects whose reset idiom
   is not recognized. Do not infer reset from the empty list.
-- Cache graph semantics is 41. Old sem<=40 cache entries are invalid; old snapshot
+- Cache graph semantics is 42. Old sem<=41 cache entries are invalid; old snapshot
   files may retain historical `is_reset` flags.
 - Source_assignment reset-name helpers, profile name-based active_low fallback,
 and FSM reset-condition detection were removed in P199.28. FSM `reset_state`
