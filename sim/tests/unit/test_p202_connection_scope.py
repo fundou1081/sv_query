@@ -174,7 +174,7 @@ module top(input logic a, output logic [1:0] y);
   sub arr[2] (.a(a), .y(y));
 endmodule
 """)
-    rc, loads = _run("loads", "top.a", "--file", str(sv))
+    rc, loads = _run("loads", "top.a", "--file", str(sv), "--depth", "1")
     assert rc == 0, loads
     assert loads["result"]["signals"][0]["count"] == 2
     rc, drivers = _run("drivers", "top.y", "--file", str(sv))
@@ -229,3 +229,25 @@ endmodule
     rc, nodes = _run("graph", "nodes", "--file", str(sv))
     ids = {n["id"] for n in nodes["result"]["nodes"]}
     assert "top.G.y" not in ids
+
+
+def test_instance_array_named_like_generate_block(tmp_path):
+    sv = tmp_path / "gen_label_array.sv"
+    sv.write_text("""module sub(input logic a, output logic y);
+  assign y = a;
+endmodule
+module top(input logic a, output logic [1:0] y);
+  generate if (1'b1) begin : G
+    logic net;
+    sub G[2] (.a(a), .y(y));
+  end endgenerate
+endmodule
+""")
+    rc, drivers = _run("drivers", "top.y", "--file", str(sv))
+    assert rc == 0, drivers
+    assert [d["id"] for d in drivers["result"]["signals"][0]["drivers"]] == [
+        "top.G.G[0].y", "top.G.G[1].y"]
+    rc, nodes = _run("graph", "nodes", "--file", str(sv))
+    ids = {n["id"] for n in nodes["result"]["nodes"]}
+    assert "top.G.G[0].G[0]" not in ids
+    assert "top.G.G[0].G[0].y" not in ids

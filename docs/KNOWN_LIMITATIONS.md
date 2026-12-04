@@ -1,6 +1,6 @@
 # 已知限制
 
-> 更新: 2026-12-03 (0.3.12 beta：P201 empirical hardening / graph semantics 43)
+> 更新: 2026-12-03 (0.3.12 beta：P201 empirical hardening / graph semantics 44)
 > 测试状态: 见 [INDEX.md 当前基线](INDEX.md#-当前基线-单一真相源--计数只写在这里)
 >
 > **架构决策**: `docs/architecture/case27_signal_graph_completeness_decision.md` (D1-D5 锁定, 含 v11-only)
@@ -780,7 +780,7 @@ follow-ups, not claimed as fully semantic.
   authority.
 - `trace profile` may therefore report `resets=[]` on projects whose reset idiom
   is not recognized. Do not infer reset from the empty list.
-- Cache graph semantics is 43. Old sem<=42 cache entries are invalid; old snapshot
+- Cache graph semantics is 44. Old sem<=43 cache entries are invalid; old snapshot
   files may retain historical `is_reset` flags.
 - Source_assignment reset-name helpers, profile name-based active_low fallback,
 and FSM reset-condition detection were removed in P199.28. FSM `reset_state`
@@ -816,11 +816,11 @@ produce edges. Cross-check `graph edges` / `connections`, then report
 covers the common instance-output connection case; this discipline remains for
 other unmodeled cases.
 
-### P202.1 residual: instance array named like its generate block
+### P202.1/P202.6 instance array named like its generate block
 
-`sub G[2]` inside `generate ... begin : G` still produces edge names such as
-`top.G.G[0].G[0].a`; `loads top.a` / `drivers top.y` may be 0. This predates
-the P202.1 fixes and is not fixed by sem41; track under P202-A4 residual.
+Fixed in P202.6: instance-array elements no longer append their name twice, and
+the generate block resolves the containing module for parent nets. Graph
+semantics 44.
 
 ### P202.4/P202.5 function-like macros across compilation units
 

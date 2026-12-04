@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P202.6 residual connection-scope hardening: instance array named like its generate block <待做>
+current item : P193.10 first 2–3 heterogeneous trial users + feedback loop <待做>
 
 ## 计划树
 
@@ -1079,7 +1079,7 @@ P202 external FSDB-integration issue triage <待做>
 -- P202.3 hierarchy-aware suggestions: suggestion_kind + opt-in unique segment-gap acceptance <已完成>
 -- P202.4 Ibex macro/include reproduction: filelist + prim_assert closure; no guessing <已完成>
 -- P202.5 function-like macro support across compilation units: design and regression <已完成>
--- P202.6 residual connection-scope hardening: instance array named like its generate block <待做>
+-- P202.6 residual connection-scope hardening: instance array named like its generate block <已完成>
 
 P4 已完成归档 <已完成>
 -- P4.1 单一命名空间收口：影子节点归零、extractor 4→2（iter_276） <已完成>
@@ -1115,3 +1115,4 @@ P4 已完成归档 <已完成>
 | 2026-12-04 | P202.3 完成：suggestion_kind + 唯一 segment-gap 可选接受；gate 3630 |
 | 2026-12-04 | P202.4 完成：用真实 Ibex + prim_assert 复现 ASSERT_KNOWN；根因 function-like macro + per-file tree，修复转入 P202.5 |
 | 2026-12-04 | P202.5 完成：function-like macro 跨 source 共享 + `line 保留行号；Ibex ASSERT 宏错误消失；gate 3638 |
+| 2026-12-04 | P202.6 完成：instance array 与 generate 同名路径修复；gate 3639；P202 全部完成 |

@@ -298,11 +298,19 @@ class ConnectionExtractor:
             return self._prefixed(parent_path, gen_block, info["inst_name"])
         return self._prefixed(self.root_module_name, gen_block, info["inst_name"])
 
+    @staticmethod
+    def _array_self_parent(parent_mod: str, inst_name: str) -> bool:
+        return "[" in inst_name and bool(parent_mod) and parent_mod.endswith("." + inst_name)
+
     def _path_for_instance(self, info, instances_info, depth: int = 0) -> str:
         if depth > 20:
             return f"{self.root_module_name}.{info['inst_name']}"
         parent_mod = info["parent_module"]
         gen_block = info.get("gen_block")
+        # Instance-array elements report their own path as parent_module
+        # (e.g. top.arr[0]); do not append the element name a second time.
+        if self._array_self_parent(parent_mod, info["inst_name"]):
+            return parent_mod
         if gen_block and parent_mod and re.search(r"\[\d+\]$", parent_mod):
             gen_block = None
         if parent_mod == "__root__":
@@ -605,6 +613,9 @@ class ConnectionExtractor:
     def _build_module_paths(self, paths, infos) -> dict[str, str]:
         mapping = {p: i["inst_module_name"] for p, i in zip(paths, infos, strict=True)}
         mapping.setdefault(self.root_module_name, self.root_module_name)
+        if paths:
+            root_prefix = paths[0].split(".", 1)[0]
+            mapping.setdefault(root_prefix, root_prefix)
         for p, i in zip(paths, infos, strict=True):
             parent = p.rsplit(".", 1)[0] if "." in p else ""
             leaf = p.rsplit(".", 1)[-1]
