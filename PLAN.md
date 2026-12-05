@@ -1085,6 +1085,18 @@ P203 0.3.13 release gate for P202/P194.5k fixes <已完成>
 -- P203.1 version bump, full gate, wheel smoke, independent release review <已完成>
 -- P203.2 publish after CI green + immutable tag check, PyPI smoke <已完成>
 
+P204 structural-debt review follow-up (2026-12-05 external review) <待做>
+-- P204.1 pyproject description/keywords align "agent query + verify" positioning <待做>
+-- P204.2 Session op list derived from CLI registry + parity tests <待做>
+-- P204.3 iteration-marker ratchet for new code; no mass historical rewrite <待做>
+-- P204.4 test bootstrap/private-graph-access ratchet (`sys.path.insert`, `_edge_data`) <待做>
+-- P204.5 mypy coverage ratchet (scoped -> measured, only grow) <待做>
+-- P204.6 property-based bit-mapping tests (concat/slice/truncate conservation) <待做>
+-- P204.7 graph_builder/query.signal pass-by-pass decomposition with characterization tests <待做>
+-- P204.8 docs asset slimming (images/poc only; keep validation evidence) <待做>
+-- P204.9 1.0 admission criteria + pyslang upgrade contract/ADR <待做>
+-- P204.10 English agent-facing contract docs (query-protocol/capabilities/envelope) <待做>
+
 P4 已完成归档 <已完成>
 -- P4.1 单一命名空间收口：影子节点归零、extractor 4→2（iter_276） <已完成>
 -- P4.2 删除 `port_to_internal` 自映射（iter_277） <已完成>
