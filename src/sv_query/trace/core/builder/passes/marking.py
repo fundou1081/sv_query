@@ -1,0 +1,430 @@
+from __future__ import annotations
+
+from ...graph.contracts import CONTROL_EDGE_KINDS, DATA_EDGE_KINDS
+from ..context import GraphBuildContext
+
+
+def mark_dynamic_provenance(ctx: GraphBuildContext) -> None:
+    """[iter_310/P16 + iter_311/P17 + iter_312/P18.1] 动态索引递归标注。
+
+    种子：
+      - 动态索引节点（`mem[i]`）
+      - 表达式/条件含运行期索引的边目标（条件见 edge.condition/chain）
+    传播：
+      - 数据边 DRIVER/CONNECTION；分支/选择 BRANCH_*/CASE_*；时钟/复位 CLOCK/RESET
+      - 条件引用了已标记 dynamic 的信号 → 目标也 dynamic
+      - 动态写（有 DRIVER 入射的 `mem[i]`）污染数组元素子树
+
+    [P18.1] 条件里的层次化引用（`u.q` / `u.sub.q` / `top.u.q`）按**实例路径**
+    解析到真实节点；参数/常量名不是节点，仍不误报。
+    """
+    import re as _re
+
+    brackets = _re.compile(r"\[([^\]]*)\]")
+    hier = _re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
+    ident = _re.compile(r"[A-Za-z_]\w*")
+    # [P158.1] edge 分类的唯一实现是 sv_query.trace.core.graph.contracts。
+    # 动态值传播 = 数据边 + 控制边 (时钟/复位 → 下游时序行为运行期决定)。
+    data_kinds = {k.name for k in DATA_EDGE_KINDS}
+    control_kinds = {k.name for k in CONTROL_EDGE_KINDS}
+    graph_nodes = set(ctx.graph.nodes())
+    # [P18.1] 层次化引用退化时（深层 `u.u2.q` 被抽成 `q`）的候选索引
+    leaf_index: dict[str, list[str]] = {}
+    for nid in graph_nodes:
+        leaf_index.setdefault(nid.rsplit(".", 1)[-1], []).append(nid)
+
+    def module_of(nid: str) -> str:
+        node = ctx.graph.get_node(nid)
+        return getattr(node, "module", "") if node is not None else ""
+
+    def resolve_ref(ref: str, module: str) -> str | None:
+        """标识符/层次路径 → 图中节点 id（相对当前 module 或绝对路径）。"""
+        if ref in graph_nodes:
+            return ref
+        if module:
+            candidate = f"{module}.{ref}"
+            if candidate in graph_nodes:
+                return candidate
+        return None
+
+    def descendant_refs(name: str, module: str) -> set[str]:
+        """[P18.1] 同 module 下叶名匹配的后代节点（层次引用退化兜底）。
+
+        例如深层 `u.u2.q` 在条件字符串里退化成 `q`，用叶名 `q` 找回
+        `top.u.q`/`top.u.u2.q`；参数名不在图里，仍解析不到。
+        """
+        out = set()
+        for cand in leaf_index.get(name, ()):
+            if module and not cand.startswith(module + "."):
+                continue
+            out.add(cand)
+        return out
+
+    def node_refs(text: str, module: str,
+                  allow_descendant: bool = True) -> set[str]:
+        """文本里能解析为节点的标识符/层次路径。
+
+        `u.q > 0` → {top.u.q}；`mem[i]` → {top.mem, top.i}；
+        参数名（树里没有节点）忽略。简单名解析失败且不在 `[...]` 内时，
+        回退到同 module 下同叶名的后代（仅条件文本）。
+        """
+        raw = text or ""
+        refs: set[str] = set()
+        hier_spans: list[tuple[int, int]] = []
+        bracket_spans = [m.span() for m in brackets.finditer(raw)]
+        for m in hier.finditer(raw):
+            hier_spans.append(m.span())
+            resolved = resolve_ref(m.group(0), module)
+            if resolved:
+                refs.add(resolved)
+        for m in ident.finditer(raw):
+            pos = m.start()
+            if any(a <= pos < b for a, b in hier_spans):
+                continue
+            resolved = resolve_ref(m.group(0), module)
+            if resolved:
+                refs.add(resolved)
+            elif allow_descendant and not any(a <= pos < b for a, b in bracket_spans):
+                refs.update(descendant_refs(m.group(0), module))
+        return refs
+
+    def runtime_index(text: str, module: str) -> bool:
+        """`[...]` 内是否含解析为节点的运行期标识符（含层次路径）。"""
+        for m in brackets.finditer(text or ""):
+            if node_refs(m.group(1), module, allow_descendant=False):
+                return True
+        return False
+
+    def is_dynamic_id(nid: str) -> bool:
+        return runtime_index(nid, module_of(nid))
+
+    def cond_text(edge) -> str:
+        parts = [getattr(edge, "condition", "") or "",
+                 getattr(edge, "effective_condition", "") or ""]
+        parts.extend(getattr(edge, "condition_chain", []) or [])
+        return " ; ".join(p for p in parts if p)
+
+    seeds = set()
+    cond_targets: dict[str, set[str]] = {}
+    for nid in ctx.graph.nodes():
+        if is_dynamic_id(nid):
+            seeds.add(nid)
+    for (_src, dst), edges in list(ctx.graph._edge_data.items()):
+        dst_node = ctx.graph.get_node(dst)
+        module = getattr(dst_node, "module", "") if dst_node is not None else ""
+        for e in edges:
+            expr = getattr(e, "expression", "") or ""
+            cond = cond_text(e)
+            if runtime_index(expr, module) or runtime_index(cond, module):
+                seeds.add(dst)
+            for ref in node_refs(cond, module):
+                cond_targets.setdefault(ref, set()).add(dst)
+
+    # 动态**写**（d -> mem[i]）污染数组基址 + 整个元素子树
+    children_by_parent: dict[str, list[str]] = {}
+    for nid in ctx.graph.nodes():
+        node = ctx.graph.get_node(nid)
+        parent = getattr(node, "parent", None) if node is not None else None
+        if parent:
+            children_by_parent.setdefault(parent, []).append(nid)
+
+    def descendants(root: str) -> set[str]:
+        out = set()
+        stack = [root]
+        while stack:
+            cur = stack.pop()
+            for child in children_by_parent.get(cur, []):
+                if child not in out:
+                    out.add(child)
+                    stack.append(child)
+        return out
+
+    for nid in list(seeds):
+        if not is_dynamic_id(nid):
+            continue
+        has_write = any(
+            any(e.kind.name == "DRIVER" for e in ctx.graph.get_edges(pred, nid))
+            for pred in ctx.graph.predecessors(nid)
+        )
+        if not has_write:
+            continue
+        base = nid.rsplit("[", 1)[0]
+        if base in graph_nodes:
+            seeds.add(base)
+            seeds.update(descendants(base))
+
+    # 不动点传播：数据边 + 分支/选择/时钟/复位 + 条件依赖
+    seen = set(seeds)
+    frontier = list(seeds)
+    while frontier:
+        cur = frontier.pop()
+        nxts = set()
+        for succ in ctx.graph.successors(cur):
+            if any(e.kind.name in (data_kinds | control_kinds)
+                   for e in ctx.graph.get_edges(cur, succ)):
+                nxts.add(succ)
+        nxts.update(cond_targets.get(cur, ()))
+        for nid in nxts:
+            if nid not in seen:
+                seen.add(nid)
+                frontier.append(nid)
+
+    for nid in seen:
+        node = ctx.graph.get_node(nid)
+        if node is None:
+            continue
+        if node.extra is None:
+            node.extra = {}
+        node.extra["dynamic"] = True
+    ctx.graph._dynamic_nodes = seen
+
+
+def mark_function_calls(ctx: GraphBuildContext) -> None:
+    """[iter_313 / PLAN P18.2] 函数调用结果节点诚实标记（不 inline）。
+
+    函数调用在图上的形态：`a --(expr="f(a)")--> f --(expr="f")--> y`，
+    其中 `f` 是伪信号节点（SIGNAL，宽度可能拍成 1）。
+    这里标记调用结果节点 `extra["function_call"]=True`，并沿数据流/位子树传播，
+    让下游/位查询都得到 precision=unknown，而不是把 `f` 当普通总线。
+    """
+    import re as _re
+
+    call_re = _re.compile(r"^\s*([A-Za-z_]\w*)\s*\(")
+    seeds = set()
+    function_names: set[str] = set()
+    function_nodes: set[str] = set()
+
+    def function_leaf(path: str) -> str:
+        leaf = path.rsplit(".", 1)[-1]
+        return leaf.rsplit("::", 1)[-1]
+
+    # 1) 语义符号：Function 的 hierarchicalPath 就是伪信号节点 id。
+    #    能覆盖无参调用（图上可能没有 "f()" 表达式边）。
+    def collect_functions(body, seen_scopes):
+        """遍历 SymbolBody：Function 符号 + 递归 InstanceSymbol 的 body。"""
+        if body is None or id(body) in seen_scopes:
+            return
+        seen_scopes.add(id(body))
+        for member in body or ():
+            kind_name = type(member).__name__
+            if kind_name == "SubroutineSymbol":
+                if "Function" in str(getattr(member, "subroutineKind", "")):
+                    path = str(getattr(member, "hierarchicalPath", "") or "").strip()
+                    if path:
+                        leaf = function_leaf(path)
+                        function_names.add(leaf)
+                        if path in ctx.graph.nodes():
+                            seeds.add(path)
+                            function_nodes.add(path)
+            elif kind_name == "InstanceSymbol":
+                collect_functions(getattr(member, "body", None), seen_scopes)
+
+    root = getattr(ctx.adapter, "root", None)
+    for top in getattr(root, "topInstances", ()) or ():
+        collect_functions(getattr(top, "body", None), set())
+
+    # package 内函数（`p::f` / import p::*）不在 module body 里；
+    # 条件文本只剩叶名 f，需要把 package 函数名也纳入已知集合。
+    compilation = getattr(root, "compilation", None)
+    get_packages = getattr(compilation, "getPackages", None)
+
+    def collect_from_visit(sym):
+        if type(sym).__name__ != "SubroutineSymbol":
+            return
+        if "Function" not in str(getattr(sym, "subroutineKind", "")):
+            return
+        path = str(getattr(sym, "hierarchicalPath", "") or "").strip()
+        if not path:
+            return
+        leaf = function_leaf(path)
+        function_names.add(leaf)
+        if path in ctx.graph.nodes():
+            seeds.add(path)
+            function_nodes.add(path)
+
+    if callable(get_packages):
+        for pkg in get_packages() or ():
+            visit = getattr(pkg, "visit", None)
+            if callable(visit):
+                visit(collect_from_visit)
+
+    # DPI import / `$unit` 作用域函数：不在 module body 或 package 里，
+    # 但条件里同样可能只剩叶名。遍历 compilation units 收集。
+    for cu in getattr(compilation, "getCompilationUnits", lambda: [])() or ():
+        visit = getattr(cu, "visit", None)
+        if callable(visit):
+            visit(collect_from_visit)
+
+    # interface/class 等更深作用域内的函数：root.visit 全量兜底
+    # （实测 verilog-axi 177k symbols 仅 +0.12s，相对建图可忽略）
+    visit_root = getattr(root, "visit", None)
+    if callable(visit_root):
+        visit_root(collect_from_visit)
+
+    # 2) 边表达式兜底：package/外部函数等符号路径可能不是图节点 id。
+    for (_src, dst), edges in list(ctx.graph._edge_data.items()):
+        node = ctx.graph.get_node(dst)
+        if node is None or node.kind.name != "SIGNAL":
+            continue
+        leaf = dst.rsplit(".", 1)[-1]
+        for e in edges:
+            if e.kind.name not in ("DRIVER", "CONNECTION"):
+                continue
+            m = call_re.match(getattr(e, "expression", "") or "")
+            if m and m.group(1) == leaf:
+                seeds.add(dst)
+                break
+    # 3) 函数只出现在条件里（图上可能没有结果节点）：条件文本含函数名 → 目标标记。
+    if function_names:
+        name_res = [
+            (_re.compile(rf"(?<![\w$]){_re.escape(n)}(?![\w])"), n)
+            for n in sorted(function_names, key=len, reverse=True)
+        ]
+        for (_src, dst), edges in list(ctx.graph._edge_data.items()):
+            dst_node = ctx.graph.get_node(dst)
+            if dst_node is None:
+                continue
+            module = getattr(dst_node, "module", "") or ""
+            for e in edges:
+                parts = [getattr(e, "condition", "") or "",
+                         getattr(e, "effective_condition", "") or ""]
+                parts.extend(getattr(e, "condition_chain", []) or [])
+                cond = " ; ".join(p for p in parts if p)
+                if not cond:
+                    continue
+                matched = next((n for rx, n in name_res if rx.search(cond)), None)
+                if matched is None:
+                    continue
+                local_id = f"{module}.{matched}" if module else matched
+                local = ctx.graph.get_node(local_id)
+                if (local is not None and local_id not in function_nodes
+                        and not (local.extra or {}).get("function_call")):
+                    continue  # 同 module 有同名真实信号 → 不误报
+                seeds.add(dst)
+                break
+
+    if not seeds:
+        ctx.graph._function_nodes = set()
+        return
+
+    children_by_parent: dict[str, list[str]] = {}
+    for nid in ctx.graph.nodes():
+        node = ctx.graph.get_node(nid)
+        parent = getattr(node, "parent", None) if node is not None else None
+        if parent:
+            children_by_parent.setdefault(parent, []).append(nid)
+
+    def descendants(root: str) -> set[str]:
+        out = set()
+        stack = [root]
+        while stack:
+            cur = stack.pop()
+            for child in children_by_parent.get(cur, []):
+                if child not in out:
+                    out.add(child)
+                    stack.append(child)
+        return out
+
+    # [P158.1] 见 contracts: 数据边 + 控制边 (函数结果当时钟/复位 →
+    # 下游时序行为运行期决定)。
+    data_kinds = {k.name for k in (DATA_EDGE_KINDS | CONTROL_EDGE_KINDS)}
+    seen = set(seeds)
+    frontier = list(seeds)
+    while frontier:
+        cur = frontier.pop()
+        nxts = set(descendants(cur))
+        for succ in ctx.graph.successors(cur):
+            if any(e.kind.name in data_kinds for e in ctx.graph.get_edges(cur, succ)):
+                nxts.add(succ)
+        for nid in nxts:
+            if nid not in seen:
+                seen.add(nid)
+                frontier.append(nid)
+
+    for nid in seen:
+        node = ctx.graph.get_node(nid)
+        if node is None:
+            continue
+        if node.extra is None:
+            node.extra = {}
+        node.extra["function_call"] = True
+    ctx.graph._function_nodes = seen
+
+
+def mark_runtime_system_calls(ctx: GraphBuildContext) -> None:
+    """[iter_322 / PLAN P26.2] 运行期系统调用标记（$random/$urandom 等）。
+
+    这些调用每次求值不同（或依赖仿真时间），结果不能当确定值：
+    节点标 `runtime_system_call`，下游/位子树传播，CLI 强制 precision=unknown。
+    `$clog2/$bits` 等 elaboration/常量内建不在集合内，不标。
+    """
+    import re as _re
+
+    runtime_names = {
+        "random", "urandom", "urandom_range",
+        "time", "stime", "realtime",
+        "value$plusargs", "test$plusargs",
+    }
+    call_re = _re.compile(r"\$([A-Za-z_]\w*)")
+    seeds = set()
+
+    for nid in ctx.graph.nodes():
+        if nid.startswith("$") and nid[1:] in runtime_names:
+            seeds.add(nid)
+    for (_src, dst), edges in list(ctx.graph._edge_data.items()):
+        for e in edges:
+            parts = [getattr(e, "expression", "") or "",
+                     getattr(e, "condition", "") or "",
+                     getattr(e, "effective_condition", "") or ""]
+            parts.extend(getattr(e, "condition_chain", []) or [])
+            text = " ; ".join(p for p in parts if p)
+            if any(m.group(1) in runtime_names for m in call_re.finditer(text)):
+                seeds.add(dst)
+
+    if not seeds:
+        ctx.graph._runtime_system_nodes = set()
+        return
+
+    children_by_parent: dict[str, list[str]] = {}
+    for nid in ctx.graph.nodes():
+        node = ctx.graph.get_node(nid)
+        parent = getattr(node, "parent", None) if node is not None else None
+        if parent:
+            children_by_parent.setdefault(parent, []).append(nid)
+
+    def descendants(root: str) -> set[str]:
+        out = set()
+        stack = [root]
+        while stack:
+            cur = stack.pop()
+            for child in children_by_parent.get(cur, []):
+                if child not in out:
+                    out.add(child)
+                    stack.append(child)
+        return out
+
+    # [P158.1] 见 contracts: 数据边 + 控制边
+    data_kinds = {k.name for k in (DATA_EDGE_KINDS | CONTROL_EDGE_KINDS)}
+    seen = set(seeds)
+    frontier = list(seeds)
+    while frontier:
+        cur = frontier.pop()
+        nxts = set(descendants(cur))
+        for succ in ctx.graph.successors(cur):
+            if any(e.kind.name in data_kinds for e in ctx.graph.get_edges(cur, succ)):
+                nxts.add(succ)
+        for nid in nxts:
+            if nid not in seen:
+                seen.add(nid)
+                frontier.append(nid)
+
+    for nid in seen:
+        node = ctx.graph.get_node(nid)
+        if node is None:
+            continue
+        if node.extra is None:
+            node.extra = {}
+        node.extra["runtime_system_call"] = True
+    ctx.graph._runtime_system_nodes = seen
+
+

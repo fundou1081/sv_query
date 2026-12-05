@@ -1,0 +1,15 @@
+"""Explicit state passed to graph-builder passes (P204.7.3 pilot)."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from ..graph.models import SignalGraph
+
+
+@dataclass
+class GraphBuildContext:
+    """Shared graph plus adapter; derived caches will get explicit fields."""
+
+    graph: SignalGraph
+    adapter: Any = None
