@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P204.7.4 continue domain extraction after pilot: port_ternary -> interface -> expression_ir -> struct -> bit -> instances <待做>
+current item : P204.7.4 continue domain extraction after pilot: port_ternary -> interface -> expression_ir -> struct -> bit -> instances <进行中>
 
 ## 计划树
 
@@ -1114,7 +1114,7 @@ P204 structural-debt review follow-up (2026-12-05 external review) <待做>
 -- P204.9 1.0 admission criteria + pyslang upgrade contract/ADR <已完成>
 -- P204.10 English agent-facing contract docs (query-protocol/capabilities/envelope) <已完成>
 -- P204.7.3 marking-domain pilot: context/ownership + characterization tests; stop if migration cost exceeds gate <已完成>
--- P204.7.4 continue domain extraction after pilot: port_ternary -> interface -> expression_ir -> struct -> bit -> instances <待做>
+-- P204.7.4 continue domain extraction after pilot: port_ternary -> interface -> expression_ir -> struct -> bit -> instances <进行中>
 -- P204.7.5 remove internal compatibility re-exports + line ratchet (whitelist shrink-only) <待做>
 -- P204.7.6 split query/signal.py serially after builder acceptance: bit_algebra -> expr_bit_mapping -> traversal facade <待做>
 -- P204.8 docs asset slimming (docs/images + POC only; docs/validation evidence stays) <待做>
