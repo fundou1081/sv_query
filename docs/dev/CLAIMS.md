@@ -169,6 +169,7 @@
 | C-150 | 1.0 admission criteria and pyslang v12 upgrade contract are documented as measurable ADRs; 1.0 requires contract stability, real-project/differential/external gates, no open P0/P1, and owned limitations (P204.9) | docs | `docs/architecture/v1_admission_2026-12-05.md`; `docs/architecture/pyslang_v12_upgrade_contract_2026-12-05.md` | `scoped` |
 | C-151 | English agent contracts cover query semantics, capabilities, JSON envelope, 1.0 migration, and the English skill; they point to runtime capabilities instead of stale counts (P204.10) | docs/test | `test_p204_10_english_docs.py`; gate 3666 | `scoped` |
 | C-152 | marking provenance passes are extracted behind GraphBuildContext; graph/stage fingerprints unchanged and pilot cost is bounded (P204.7.3) | code/test | `test_p204_7_3_marking_pass.py`; gate 3669 | `scoped` |
+| C-153 | port_ternary lowering is extracted behind GraphBuildContext; branch edges/lowering unchanged and idempotent (P204.7.4 partial) | code/test | `test_p204_7_4_port_ternary.py`; gate 3671 | `scoped` |
 
 ---
 
