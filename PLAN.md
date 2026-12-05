@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P204.9 1.0 admission criteria + pyslang upgrade contract/ADR <待做>
+current item : P204.10 English agent-facing contract docs (query-protocol/capabilities/envelope) <待做>
 
 ## 计划树
 
@@ -1111,7 +1111,7 @@ P204 structural-debt review follow-up (2026-12-05 external review) <待做>
 -- P204.7 graph_builder/query.signal staged decomposition; not a blanket 6-9 day rewrite <待做>
 -- P204.7.1 full-field graph/evidence/verify fingerprint + Stage-order baseline (fresh/no-cache; golden_mini mandatory, CVA6/darkriscv optional) <已完成>
 -- P204.7.2 absorb 4 tail passes into GraphPipeline with explicit barrier + order assertion (packed/dynamic/function/runtime) <已完成>
--- P204.9 1.0 admission criteria + pyslang upgrade contract/ADR <待做>
+-- P204.9 1.0 admission criteria + pyslang upgrade contract/ADR <已完成>
 -- P204.10 English agent-facing contract docs (query-protocol/capabilities/envelope) <待做>
 -- P204.7.3 marking-domain pilot: context/ownership + characterization tests; stop if migration cost exceeds gate <待做>
 -- P204.7.4 continue domain extraction after pilot: port_ternary -> interface -> expression_ir -> struct -> bit -> instances <待做>
@@ -1164,3 +1164,4 @@ P4 已完成归档 <已完成>
 | 2026-12-05 | P204.6 完成：Hypothesis 位映射属性测试（concat/slice/truncate）；gate 3659 |
 | 2026-12-05 | P204.7.1 完成：全字段 graph/query/Stage-order 指纹（17 stages）；gate 3662 |
 | 2026-12-05 | P204.7.2 完成：4 个尾部 pass 进 pipeline（21 Stage）；graph/query 指纹不变，仅 stage_order 更新 |
+| 2026-12-05 | P204.9 完成：1.0 admission ADR + pyslang v12 upgrade contract/ADR |

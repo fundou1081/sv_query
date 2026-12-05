@@ -131,3 +131,8 @@ if isinstance(body, pyslang.InstanceBodySymbol): ...  # 自动从 pyslang.ast �
 - `docs/architecture/case27_signal_graph_completeness_decision.md` — D1-D5 决策记录
 - `private iteration archive: iter_034_pyslang_v11_only_cleanup.md` — 实际执行记录
 - `docs/ARCHITECTURE_EVOLUTION.md` 第 8 节 — iter_034 在版本演进史中的位置
+
+## v12 upgrade
+
+v12 is not supported preemptively. See
+[the pyslang v12 upgrade contract](architecture/pyslang_v12_upgrade_contract_2026-12-05.md).

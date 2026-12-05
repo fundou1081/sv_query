@@ -303,6 +303,8 @@
 | [architecture/trace_capability_review_2026-10-27.md](architecture/trace_capability_review_2026-10-27.md) | **信号追踪能力评审** (2026-10-27): 现状矩阵 + P0~P3 缺口 backlog（含缓存模式 P0 bug） |
 | [architecture/condition_analysis_plan_2026-10-31.md](architecture/condition_analysis_plan_2026-10-31.md) | **条件化简/互斥设计评估** (2026-10-31, 未排期): L1 局部布尔 / L2 来源互斥 / L3 真值表-BDD |
 | [architecture/json_contract_2026-10-31.md](architecture/json_contract_2026-10-31.md) | **Agent JSON 契约** (schema v1): envelope + trace signal/node 字段/版本策略/示例 |
+| [architecture/v1_admission_2026-12-05.md](architecture/v1_admission_2026-12-05.md) | **1.0 admission criteria** (ADR) |
+| [architecture/pyslang_v12_upgrade_contract_2026-12-05.md](architecture/pyslang_v12_upgrade_contract_2026-12-05.md) | **pyslang v12 upgrade contract** (ADR) |
 | [architecture/product_direction_2026-10-31.md](architecture/product_direction_2026-10-31.md) | **产品方向**: agent RTL 查询+客观校验；debug/design 场景、P0 grounding、波形元数据、非目标 |
 | [architecture/structural_review_plan_2026-11-02.md](architecture/structural_review_plan_2026-11-02.md) | **可视化重定位/结构审查计划** (2026-11-02): 全设计图退役；动态子图 core；finding 局部 review；P59 清理 → P60~P62 |
 | [architecture/visualization_cleanup_inventory_2026-11-03.md](architecture/visualization_cleanup_inventory_2026-11-03.md) | **P59.1 旧可视化资产盘点**: 命令/源码/测试/文档 keep/delete 决策与清理顺序 |

@@ -3,20 +3,20 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验；动态值由外部波形工具提供。
 > **状态**: 0.3.13 已发布（PyPI/GitHub tag v0.3.13）；P202/P203 完成。
-> **最后更新**: 2026-12-05 (P204.1 done; P204.2 in progress)
+> **最后更新**: 2026-12-05 (P204.9 ADRs done; P204.10 next)
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P204.9 1.0 admission criteria / pyslang contract** `<待做>`
+- **当前 item**: **P204.10 English agent contract docs** `<待做>`
 - **0.3.11**: 已发布（PyPI/GitHub tag v0.3.11）；P200.1–P200.15 ✅。
 - **0.3.12**: 已发布（tag v0.3.12；P201.1–P201.5 ✅）。
 - **发布**: 0.3.12 已上 PyPI/GitHub（tag `v0.3.12`）；0.3.11/0.3.10 不 retag。
 - **未完成叶子**:
   - P193.10（外部 trial users）
   - P194.5d（blocked，外部 benchmark）
-  - P204.9–P204.10 + P204.7.3–.6 + P204.8（结构债 review follow-up）
+  - P204.10 + P204.7.3–.6 + P204.8（结构债 review follow-up）
 
 ### 0.3.11 audit-fix order
 
