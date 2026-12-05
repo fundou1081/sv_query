@@ -1,0 +1,1245 @@
+{
+  "version": 1,
+  "files": {
+    "sim/tests/__init__.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/cli/test_backfill_source_locations.py": {
+      "sys_path": 2,
+      "edge_data": 0
+    },
+    "sim/tests/cli/test_open_source_validation.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/cli/test_real_project_binary_ops.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/cli/test_trace_diagnostics.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/cli/test_trace_driver_stats.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/conftest.py": {
+      "sys_path": 2,
+      "edge_data": 0
+    },
+    "sim/tests/integration/openchip_qa_full_test.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_advanced_grammar.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_advanced_syntax.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_aliases.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_assign_chain.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_bit_select.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_bitselect_handler_diff.py": {
+      "sys_path": 1,
+      "edge_data": 2
+    },
+    "sim/tests/integration/test_branch_chain.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_case_stmt.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_clock_edge.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_clock_reset_timing.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_combo_chain.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_complex_conditions.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_complex_sequential.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_concat_and_hierarchy.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_dataflow_else_if_comprehensive.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_dataflow_golden.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_directives.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_evidence_assign_comb.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_evidence_class_constraint.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_evidence_credibility.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_fan_query.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_functions.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_generate.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_graph_diff.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_graph_diff_health.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_hierarchy.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_instance_connection.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_instance_hierarchy.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_interfaces.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_latch.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_module_instance.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_module_tracer.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_negative_cases.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_port_inout.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_port_reg_detection.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_pyslang_v11_aliases.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_pyslang_v11_cli_smoke.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_reset_edge.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_snapshot.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_tree_output.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_unified_tracer.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/integration/test_vector_width.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/manual/extract_target.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/manual/regress_golden_mini.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/poc/test_portconn_native_poc.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_accuracy_a1_a2.py": {
+      "sys_path": 1,
+      "edge_data": 5
+    },
+    "sim/tests/regression/test_advanced_features.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_advanced_features2.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_alias.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_always_comb.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_always_ff.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_always_latch.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_assign_continuous.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_audit_checks.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_basic_syntax_golden.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_bit_bridge_cache.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_bit_bridge_f4.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_bit_precision.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_bit_precision_p7.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_bit_precision_p8.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_bit_select.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_bit_select_hierarchical.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_bit_select_in_always.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_boundary.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_case_extraction.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_case_multi_branch.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_case_multi_branch_v2.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_class_constraint_detail.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_class_constraint_queries.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_class_member_access.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_class_method.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_class_method_call_logic_arg.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_class_oop.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_class_parameterized.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_clock_reset_edge.py": {
+      "sys_path": 1,
+      "edge_data": 1
+    },
+    "sim/tests/regression/test_clocking.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_complex_inheritance.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_composition_chain.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_concat_lhs.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_concat_multiple.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_conditional_bit_mapping.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_connection_warning.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_constraint.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_constraint_advanced.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_constraint_derivative.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_constraint_override.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_controlflow.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_covergroup.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_covergroup_advanced.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_covergroup_adversarial.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_covergroup_enhanced.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_covergroup_extraction.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_covergroup_limitation.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_covergroup_mixed_scenarios.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_covergroup_query_api.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_covergroup_rtl_analysis.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_covergroup_signal_refs.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_cross_module_tracking.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_dot_access_enhanced.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_dpi.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_e2e_debug_and_conditions.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_edge_case_driveload.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_edge_creates_node.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_edge_semantics.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_expr_bit_mapping.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_fork_join.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_generate.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_generate_case.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_generate_enhanced.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_generate_if.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_generate_real_world.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_genvar_for.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_graph_baseline.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_graph_metrics.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_initial_fix.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_integer_width.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_interface.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_interface_advanced.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_interface_basic.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_interface_dot_access.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_interface_instance.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_memory_bit_precision.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_mixed_corpus_truth.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_modport_direction.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_module_hierarchy_fix.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_module_synth_advanced.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_multi_clock_domain.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_net_decl.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_opentitan_aes.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_opentitan_aes_sub_bytes.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_opentitan_i2c.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_opentitan_uart.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_package.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_packed_struct.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_parameter.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_performance.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_port_inout.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_positional_port_fix.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_replication_fix.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_rhs_syntax.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_signedness.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_snapshot_robust.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_spi_corpus_runner.py": {
+      "sys_path": 2,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_subroutine_params.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_sva.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_sva_advanced.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_sva_adversarial.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_sva_coverage_analysis.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_sva_extraction.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_sva_negative.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_sva_signal_mapping.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_sva_timing.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_sva_timing_compare.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_sva_timing_enhanced.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_task_function.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_ternary.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_timing_control.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_typedef.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_unsupported_syntax.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_verilog_always.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_while_loop.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/regression/test_wire_top.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/sv_compile_check.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/test_alias_truth.py": {
+      "sys_path": 1,
+      "edge_data": 1
+    },
+    "sim/tests/test_assign_chain_truth.py": {
+      "sys_path": 1,
+      "edge_data": 1
+    },
+    "sim/tests/test_bit_select_truth.py": {
+      "sys_path": 1,
+      "edge_data": 1
+    },
+    "sim/tests/test_case_branch_truth.py": {
+      "sys_path": 1,
+      "edge_data": 4
+    },
+    "sim/tests/test_cla_generate_truth.py": {
+      "sys_path": 1,
+      "edge_data": 1
+    },
+    "sim/tests/test_class_oop_truth.py": {
+      "sys_path": 1,
+      "edge_data": 2
+    },
+    "sim/tests/test_clock_reset_truth.py": {
+      "sys_path": 1,
+      "edge_data": 5
+    },
+    "sim/tests/test_concat_truth.py": {
+      "sys_path": 1,
+      "edge_data": 2
+    },
+    "sim/tests/test_cordic_pipeline_truth.py": {
+      "sys_path": 1,
+      "edge_data": 5
+    },
+    "sim/tests/test_cross_module_truth.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/test_d1_generate_flatten_signal_set.py": {
+      "sys_path": 2,
+      "edge_data": 0
+    },
+    "sim/tests/test_function_task_truth.py": {
+      "sys_path": 1,
+      "edge_data": 2
+    },
+    "sim/tests/test_gate_primitive_truth.py": {
+      "sys_path": 1,
+      "edge_data": 1
+    },
+    "sim/tests/test_generate_for_chain_truth.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/test_generate_if_case_truth.py": {
+      "sys_path": 1,
+      "edge_data": 2
+    },
+    "sim/tests/test_genfor_instance_truth.py": {
+      "sys_path": 1,
+      "edge_data": 2
+    },
+    "sim/tests/test_parameter_filter_truth.py": {
+      "sys_path": 1,
+      "edge_data": 3
+    },
+    "sim/tests/test_query_truth.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/test_spec_unsupported_syntax.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/conftest.py": {
+      "sys_path": 2,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_advanced_sv_features.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_ast_expression_evaluator.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_ast_utils.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_bit_select_handler.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_cache_dir_config.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_cache_project_expiry.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_capabilities_bit_precision.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_check_docs_counts.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_check_plan.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_cli_instance_query.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_cli_layering.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_cli_semantic_queries.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_comment_handling.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_common_bit_selects.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_connection_extractor.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_connection_tracing.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_cross_module_trace_pulp.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_cross_module_traversal.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_d11_capabilities_session.py": {
+      "sys_path": 2,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_d12_error_envelope.py": {
+      "sys_path": 3,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_d1_from_dict_edge_kind.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_d9_dto_mapping_contract.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_discipline_check_crap.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_discipline_except_pass.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_discipline_semantic_regex.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_driver_extractor_net_decl.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_dynamic_provenance_serialization.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_expr_signal_helpers.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_expression_evaluation.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_extract_target.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_f2_expression_tree_shapes.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_f2_generate_expression_trees.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_f2_generate_for_indexed_lhs.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_fix_imports.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_fix_report.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_fix_timescale.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_fix_widths.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_function_expression.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_gate_primitive.py": {
+      "sys_path": 1,
+      "edge_data": 1
+    },
+    "sim/tests/unit/test_generate_handling.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_generate_local_scope.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_get_signal_identifier.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_graph_cache_scope.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_graph_models.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_graph_pipeline.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_instance_name_extraction.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_instance_scope.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_issue21_parameter_expression.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_issue33_literal_edge.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_load_tracer_adapter.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_localparam_driver_filter.py": {
+      "sys_path": 2,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_mig_generate_block.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_native_adapter_parity.py": {
+      "sys_path": 2,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_nested_generate_instance.py": {
+      "sys_path": 1,
+      "edge_data": 7
+    },
+    "sim/tests/unit/test_no_data_models_legacy.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_no_direct_trace_edge_in_driver_extractor.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_no_pyslang_adapter_legacy.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_non_ansi_port.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p158_11_dataflow_budget.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p158_12_6_report_status.py": {
+      "sys_path": 2,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p158_12_selfloop.py": {
+      "sys_path": 1,
+      "edge_data": 3
+    },
+    "sim/tests/unit/test_p158_9_2_snapshot_surface.py": {
+      "sys_path": 1,
+      "edge_data": 1
+    },
+    "sim/tests/unit/test_p158_data_edge_contract.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p182_1b_canary_gate.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p182_1c_matrix_core.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p182_1d_failure_inventory.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p182_1e_direct_contract.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p182_1f_failure_contract.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p182_2_schema.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p182_2b_result_schema.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p182_2c_value_types.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p182_2d_remaining_types.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p182_3_stats_completeness.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p182_4_agent_entry.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p182_5_snapshot_surface.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p184_pyslang_attr_scan.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p185_4_command_surface.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p186_1_shadow_measure.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p191_1_bit_hints.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p193_1_repo_hygiene.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p193_2_privacy.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p193_4_core_except.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p193_8_privacy.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p194_1_cleanup.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p194_2a_build_identity.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p194_5_10a_assignment_provenance.py": {
+      "sys_path": 0,
+      "edge_data": 1
+    },
+    "sim/tests/unit/test_p194_6_type_schema.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p194_7_onboarding.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p195_1_cache_closure.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p195_2_capability_enforcement.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p196_1_snapshot_capability.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p196_3_file_refresh.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p198_4_concat_layout.py": {
+      "sys_path": 0,
+      "edge_data": 6
+    },
+    "sim/tests/unit/test_p198_7_generate_ir.py": {
+      "sys_path": 0,
+      "edge_data": 1
+    },
+    "sim/tests/unit/test_p199_27_residual_reset.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p199_6_snapshot_metadata.py": {
+      "sys_path": 0,
+      "edge_data": 1
+    },
+    "sim/tests/unit/test_p200_12_smells.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p200_13_claims_docs.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_p3_bugs.py": {
+      "sys_path": 1,
+      "edge_data": 4
+    },
+    "sim/tests/unit/test_param_expression_resolution.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_parameter_extraction.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_path_directed_parity.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_path_resolver_semantics.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_procedural_blocks.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_pyslang_type_extraction.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_query_load.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_query_perf_harness.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_schema_aligns_with_code.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_semantic_adapter.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_semantic_adapter_api_surface.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_signal_tracer.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_stats_filelist.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_sv_preprocessor.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_transitive_wrapper_fanin.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_verify_bit_width.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_verify_reciprocity.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/unit/test_width_extraction.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    },
+    "sim/tests/usage/test_benchmark_pr5.py": {
+      "sys_path": 1,
+      "edge_data": 0
+    }
+  },
+  "totals": {
+    "sys_path": 316,
+    "edge_data": 65
+  }
+}

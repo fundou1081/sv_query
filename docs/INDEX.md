@@ -11,8 +11,8 @@
 | 项 | 值 | 说明 |
 |---|---|---|
 | 源码规模 | 161 文件 / 53,977 行 | `find src -name "*.py"`（2026-11-16 实测） |
-| 测试规模 | 542 测试文件 / 78,204 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
-| 全量 (canonical) | **3649 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-04 P204.3 全量复核（3649）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 测试规模 | 543 测试文件 / 78,243 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
+| 全量 (canonical) | **3652 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-04 P204.4 全量复核（3652）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -155,6 +155,7 @@
 | [validation/CODE_SMELL_AUDIT_2026-11-23.md](validation/CODE_SMELL_AUDIT_2026-11-23.md) | **P197**: verify/cache/semantic heuristics audit; P194.5d blocked |
 | [validation/P19810_PART_SELECT_2026-11-25.md](validation/P19810_PART_SELECT_2026-11-25.md) | **P198.10** part-select investigation; fix split into 10a/10b/10c |
 | [dev/P202_ISSUES.md](dev/P202_ISSUES.md) | external FSDB-integration issue register |
+| [validation/P204_4_TEST_HYGIENE_2026-12-05.md](validation/P204_4_TEST_HYGIENE_2026-12-05.md) | P204.4 test path/private-graph ratchet |
 | [validation/P204_3_ITER_MARKERS_2026-12-05.md](validation/P204_3_ITER_MARKERS_2026-12-05.md) | P204.3 iteration-marker ratchet |
 | [validation/P204_2_SESSION_OPS_2026-12-05.md](validation/P204_2_SESSION_OPS_2026-12-05.md) | P204.2 Session ops generated from registry |
 | [validation/P204_1_METADATA_2026-12-05.md](validation/P204_1_METADATA_2026-12-05.md) | P204.1 package metadata alignment |

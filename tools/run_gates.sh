@@ -20,6 +20,7 @@ python3 tools/check_no_telemetry.py
 python3 tools/check_except_pass.py
 python3 tools/check_semantic_regex.py
 python3 tools/check_iter_markers.py
+python3 tools/check_test_hygiene.py
 python3 tools/check_cli_layers.py
 python3 tools/gen_cli_surface.py --check
 python3 tools/gen_agent_skill.py --check
