@@ -160,6 +160,7 @@
 | C-141 | sv_query 0.3.13 published from tag v0.3.13 (commit 95ba6fd1) after CI green + release workflow 47340986185 success; PyPI wheel/sdist 0.3.13 (P203) | release | PyPI JSON 0.3.13; workflow 47340986185; clean-venv smoke | `verified` |
 | C-142 | public package metadata describes agent-facing SystemVerilog query + objective verification; keywords drop retired CDC/SVA/TCL terms; public URLs declared (P204.1) | config/test | `test_p204_1_metadata.py` | `scoped` |
 | C-143 | Session protocol op list is generated from CommandSpec.session_op/session_exposed; Session imports generated constants without CLI imports; stats remains explicitly unsupported (P204.2) | code/test | `test_p204_2_session_ops.py`; `gen_session_ops --check`; gate 3645 | `scoped` |
+| C-144 | new source iteration/process markers are blocked by a token-count ratchet; existing 498 markers are baselined and can only shrink (P204.3) | tool/test | `check_iter_markers.py`; `test_p204_3_iter_markers.py`; gate 3649 | `scoped` |
 
 ---
 

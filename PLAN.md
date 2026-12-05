@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P204.3 iteration-marker ratchet for new code; no mass historical rewrite <待做>
+current item : P204.4 test bootstrap/private-graph-access ratchet (`sys.path.insert`, `_edge_data`) <待做>
 
 ## 计划树
 
@@ -1088,7 +1088,7 @@ P203 0.3.13 release gate for P202/P194.5k fixes <已完成>
 P204 structural-debt review follow-up (2026-12-05 external review) <待做>
 -- P204.1 pyproject description/keywords align "agent query + verify" positioning <已完成>
 -- P204.2 Session op list derived from CLI registry + parity tests <已完成>
--- P204.3 iteration-marker ratchet for new code; no mass historical rewrite <待做>
+-- P204.3 iteration-marker ratchet for new code; no mass historical rewrite <已完成>
 -- P204.4 test bootstrap/private-graph-access ratchet (`sys.path.insert`, `_edge_data`) <待做>
 -- P204.5 mypy coverage ratchet (scoped -> measured, only grow) <待做>
 -- P204.6 property-based bit-mapping tests (concat/slice/truncate conservation) <待做>
@@ -1142,3 +1142,4 @@ P4 已完成归档 <已完成>
 | 2026-12-04 | P203 完成：0.3.13 发布（tag v0.3.13, workflow 47340986185, PyPI latest）；P202 全部完成 |
 | 2026-12-05 | P204.1 完成：PyPI 描述/关键词/URL 对齐 agent query + verify |
 | 2026-12-05 | P204.2 完成：Session ops 从 CLI registry 生成，Session 保持无 CLI import |
+| 2026-12-05 | P204.3 完成：iteration-marker ratchet + 基线 498；gate 3649 |
