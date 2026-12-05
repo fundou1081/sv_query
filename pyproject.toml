@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "sv_query"
 version = "0.3.13"
-description = "SystemVerilog 信号追踪查询引擎 - 让验证工程师直接问'这个信号谁驱动的'"
+description = "Agent-facing SystemVerilog semantic query + objective verification engine"
 readme = "README.md"
 license = {text = "MIT OR Apache-2.0"}
 authors = [
@@ -15,12 +15,12 @@ keywords = [
     "systemverilog",
     "rtl",
     "verification",
+    "agent",
+    "llm",
+    "rtl-query",
     "signal-tracing",
     "static-analysis",
     "dataflow",
-    "cdc",
-    "sva",
-    "tcl",
     "eda",
 ]
 classifiers = [

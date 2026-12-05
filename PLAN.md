@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P193.10 first 2–3 heterogeneous trial users + feedback loop <待做>
+current item : P204.2 Session op list derived from CLI registry + parity tests <待做>
 
 ## 计划树
 
@@ -1086,7 +1086,7 @@ P203 0.3.13 release gate for P202/P194.5k fixes <已完成>
 -- P203.2 publish after CI green + immutable tag check, PyPI smoke <已完成>
 
 P204 structural-debt review follow-up (2026-12-05 external review) <待做>
--- P204.1 pyproject description/keywords align "agent query + verify" positioning <待做>
+-- P204.1 pyproject description/keywords align "agent query + verify" positioning <已完成>
 -- P204.2 Session op list derived from CLI registry + parity tests <待做>
 -- P204.3 iteration-marker ratchet for new code; no mass historical rewrite <待做>
 -- P204.4 test bootstrap/private-graph-access ratchet (`sys.path.insert`, `_edge_data`) <待做>
@@ -1140,3 +1140,4 @@ P4 已完成归档 <已完成>
 | 2026-12-04 | P202.6 完成：instance array 与 generate 同名路径修复；gate 3639；P202 全部完成 |
 | 2026-12-04 | P194.5k 完成：picorv32 trap 1488 / ack 分支行 / filelist 模式回归；instr_trap/cpu_state 边界记录 |
 | 2026-12-04 | P203 完成：0.3.13 发布（tag v0.3.13, workflow 47340986185, PyPI latest）；P202 全部完成 |
+| 2026-12-05 | P204.1 完成：PyPI 描述/关键词/URL 对齐 agent query + verify |
