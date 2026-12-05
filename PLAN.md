@@ -1086,6 +1086,22 @@ P203 0.3.13 release gate for P202/P194.5k fixes <已完成>
 -- P203.2 publish after CI green + immutable tag check, PyPI smoke <已完成>
 
 P204 structural-debt review follow-up (2026-12-05 external review) <待做>
+
+# P204 execution order (IDs stable; completed items keep their historical IDs).
+# S01 P204.7.2 -> S02 P204.9 -> S03 P204.10 -> S04 P204.7.3
+# -> S05 P204.7.4 -> S06 P204.7.5 -> S07 P204.7.6 -> S08 P204.8
+
+| Seq | ID | Why now |
+|---|---|---|
+| S01 | P204.7.2 | low-risk tail-pass formalization; fingerprint baseline ready |
+| S02 | P204.9 | define 1.0 admission and pyslang upgrade conditions |
+| S03 | P204.10 | English agent contracts for external adoption |
+| S04 | P204.7.3 | marking pilot; stop if migration cost exceeds value |
+| S05 | P204.7.4 | continue domains only after pilot evidence |
+| S06 | P204.7.5 | remove internal re-exports + size ratchet |
+| S07 | P204.7.6 | split query/signal.py last |
+| S08 | P204.8 | docs/images + POC slimming; validation evidence stays |
+
 -- P204.1 pyproject description/keywords align "agent query + verify" positioning <已完成>
 -- P204.2 Session op list derived from CLI registry + parity tests <已完成>
 -- P204.3 iteration-marker ratchet for new code; no mass historical rewrite <已完成>
@@ -1095,13 +1111,13 @@ P204 structural-debt review follow-up (2026-12-05 external review) <待做>
 -- P204.7 graph_builder/query.signal staged decomposition; not a blanket 6-9 day rewrite <待做>
 -- P204.7.1 full-field graph/evidence/verify fingerprint + Stage-order baseline (fresh/no-cache; golden_mini mandatory, CVA6/darkriscv optional) <已完成>
 -- P204.7.2 absorb 4 tail passes into GraphPipeline with explicit barrier + order assertion (packed/dynamic/function/runtime) <待做>
+-- P204.9 1.0 admission criteria + pyslang upgrade contract/ADR <待做>
+-- P204.10 English agent-facing contract docs (query-protocol/capabilities/envelope) <待做>
 -- P204.7.3 marking-domain pilot: context/ownership + characterization tests; stop if migration cost exceeds gate <待做>
 -- P204.7.4 continue domain extraction after pilot: port_ternary -> interface -> expression_ir -> struct -> bit -> instances <待做>
 -- P204.7.5 remove internal compatibility re-exports + line ratchet (whitelist shrink-only) <待做>
 -- P204.7.6 split query/signal.py serially after builder acceptance: bit_algebra -> expr_bit_mapping -> traversal facade <待做>
 -- P204.8 docs asset slimming (docs/images + POC only; docs/validation evidence stays) <待做>
--- P204.9 1.0 admission criteria + pyslang upgrade contract/ADR <待做>
--- P204.10 English agent-facing contract docs (query-protocol/capabilities/envelope) <待做>
 
 P4 已完成归档 <已完成>
 -- P4.1 单一命名空间收口：影子节点归零、extractor 4→2（iter_276） <已完成>
