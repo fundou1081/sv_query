@@ -165,6 +165,7 @@
 | C-146 | mypy configured scope is ratcheted: baseline (3 files) can grow, never shrink; baseline growth must be recorded (P204.5) | tool/test | `check_mypy_coverage.py`; `test_p204_5_mypy_ratchet.py`; gate 3655 | `scoped` |
 | C-147 | concat/slice/truncate bit layout has property-based coverage: contiguous offsets, exact once coverage, mismatch => unknown, slice range preservation (P204.6) | code/test | `test_p204_6_bit_properties.py`; gate 3659 | `scoped` |
 | C-148 | full-field graph/query/Stage-order fingerprint baseline (17 stages) gates graph_builder refactors; no-cache builds, golden_mini mandatory (P204.7.1) | tool/test | `check_graph_fingerprint.py`; `graph_fingerprint_baseline.json`; gate 3662 | `scoped` |
+| C-149 | four former imperative tail passes are declared GraphPipeline Stages with an explicit all-prior barrier; 21-stage order preserves graph/query fingerprints (P204.7.2) | code/test | `test_p204_7_1_fingerprint.py`; `graph_fingerprint_baseline.json`; gate 3662 | `scoped` |
 
 ---
 

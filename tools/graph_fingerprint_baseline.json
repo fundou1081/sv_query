@@ -20,7 +20,11 @@
         "bus_bit_bridges",
         "bit_bridge_synth",
         "gen_block_map",
-        "expression_ir"
+        "expression_ir",
+        "packed_member_layout",
+        "dynamic_provenance",
+        "function_calls",
+        "runtime_system_calls"
       ]
     }
   },

@@ -69,7 +69,7 @@ class GraphBuilder:
         self.stage_order: list[str] = []
 
     def build(self) -> SignalGraph:
-        """建图：extract → 12 个声明式后处理 pass（顺序由依赖推导，见 graph_pipeline）。"""
+        """建图：extract + 21 个声明式 pass（顺序由 provides/requires 推导）。"""
         pipeline = GraphPipeline([
             Stage(
                 "configure_instances",
@@ -188,17 +188,42 @@ class GraphBuilder:
                 provides={"expression_ir"},
                 note="[P198.3] semantic expressions/assignments -> SignalGraph",
             ),
+            # The four former imperative tail passes now have an explicit
+            # barrier: they require every prior provides token and chain in the
+            # historical packed -> dynamic -> function -> runtime order.
+            Stage(
+                "packed_member_layout",
+                self._apply_packed_member_layout,
+                requires={"instances", "nodes", "edges", "special_flags", "bit_nodes", "slice_bits",
+                     "array_elements", "struct_members", "struct_assigns", "reg_nodes",
+                     "port_ternary", "wrapper_passthrough", "filtered", "bus_bit_bridges",
+                     "bit_bridge_synth", "gen_block_map", "expression_ir"},
+                provides={"packed_member_layout"},
+                note="[iter_299 / P11.2] packed member widths/ranges after all nodes exist",
+            ),
+            Stage(
+                "dynamic_provenance",
+                self._mark_dynamic_provenance,
+                requires={"packed_member_layout"},
+                provides={"dynamic_provenance"},
+                note="[iter_310 / P16] dynamic index provenance after bit/element nodes",
+            ),
+            Stage(
+                "function_calls",
+                self._mark_function_calls,
+                requires={"dynamic_provenance"},
+                provides={"function_calls"},
+                note="[iter_313 / P18.2] function-call honesty marks",
+            ),
+            Stage(
+                "runtime_system_calls",
+                self._mark_runtime_system_calls,
+                requires={"function_calls"},
+                provides={"runtime_system_calls"},
+                note="[iter_322 / P26.2] runtime system-call marks ($random)",
+            ),
         ])
         self.stage_order = pipeline.run()
-        # [iter_299 / PLAN P11.2] 所有 pass 完成后统一修 packed 成员宽度/位段
-        # （成员节点可能由 bit_nodes/struct_assigns 等后续 pass 建出）
-        self._apply_packed_member_layout()
-        # [iter_310 / PLAN P16] 动态索引传播必须在所有位/元素节点建好之后
-        self._mark_dynamic_provenance()
-        # [iter_313 / PLAN P18.2] 函数调用诚实标记（不 inline）
-        self._mark_function_calls()
-        # [iter_322 / PLAN P26.2] 运行期系统调用（$random 等）
-        self._mark_runtime_system_calls()
         return self.graph
 
     def _concat_targets(self, lhs_expr, rhs_expr, module_name):

@@ -9,14 +9,14 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P204.7.2 absorb tail passes** `<待做>`
+- **当前 item**: **P204.9 1.0 admission criteria / pyslang contract** `<待做>`
 - **0.3.11**: 已发布（PyPI/GitHub tag v0.3.11）；P200.1–P200.15 ✅。
 - **0.3.12**: 已发布（tag v0.3.12；P201.1–P201.5 ✅）。
 - **发布**: 0.3.12 已上 PyPI/GitHub（tag `v0.3.12`）；0.3.11/0.3.10 不 retag。
 - **未完成叶子**:
   - P193.10（外部 trial users）
   - P194.5d（blocked，外部 benchmark）
-  - P204.7.2–P204.10（结构债 review follow-up；P204.7 分阶段）
+  - P204.9–P204.10 + P204.7.3–.6 + P204.8（结构债 review follow-up）
 
 ### 0.3.11 audit-fix order
 
