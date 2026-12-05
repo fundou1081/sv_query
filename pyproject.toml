@@ -55,6 +55,7 @@ dev = [
     "jsonschema>=4.0",  # test_trace_schemas.py (P171.1)
     "PyYAML>=6.0",  # P165.4 filelist closure adapter
     "mypy>=1.8",  # P194.6 scoped static type gate
+    "hypothesis>=6.0",  # P204.6 property-based bit-mapping tests
 ]
 all = [
     "scipy>=1.10",

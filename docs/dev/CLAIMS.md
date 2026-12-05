@@ -163,6 +163,7 @@
 | C-144 | new source iteration/process markers are blocked by a token-count ratchet; existing 498 markers are baselined and can only shrink (P204.3) | tool/test | `check_iter_markers.py`; `test_p204_3_iter_markers.py`; gate 3649 | `scoped` |
 | C-145 | test-suite path-hack/private-graph debt is ratcheted at 316 sys.path and 65 _edge_data uses; new tests may not grow it; public APIs required for new tests (P204.4) | tool/test | `check_test_hygiene.py`; `test_p204_4_test_hygiene.py`; gate 3652 | `scoped` |
 | C-146 | mypy configured scope is ratcheted: baseline (3 files) can grow, never shrink; baseline growth must be recorded (P204.5) | tool/test | `check_mypy_coverage.py`; `test_p204_5_mypy_ratchet.py`; gate 3655 | `scoped` |
+| C-147 | concat/slice/truncate bit layout has property-based coverage: contiguous offsets, exact once coverage, mismatch => unknown, slice range preservation (P204.6) | code/test | `test_p204_6_bit_properties.py`; gate 3659 | `scoped` |
 
 ---
 
