@@ -65,6 +65,8 @@ class GraphBuilder:
         # [P198.3] instance paths populated by configure_instances; used to
         # attach expression IR with the same ids as driver edges.
         self._instance_paths: list[tuple[str, object]] = []
+        #: Resolved GraphPipeline order for the last build (read-only diagnostics).
+        self.stage_order: list[str] = []
 
     def build(self) -> SignalGraph:
         """建图：extract → 12 个声明式后处理 pass（顺序由依赖推导，见 graph_pipeline）。"""
@@ -187,7 +189,7 @@ class GraphBuilder:
                 note="[P198.3] semantic expressions/assignments -> SignalGraph",
             ),
         ])
-        pipeline.run()
+        self.stage_order = pipeline.run()
         # [iter_299 / PLAN P11.2] 所有 pass 完成后统一修 packed 成员宽度/位段
         # （成员节点可能由 bit_nodes/struct_assigns 等后续 pass 建出）
         self._apply_packed_member_layout()
