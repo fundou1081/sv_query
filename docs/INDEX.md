@@ -155,6 +155,7 @@
 | [validation/CODE_SMELL_AUDIT_2026-11-23.md](validation/CODE_SMELL_AUDIT_2026-11-23.md) | **P197**: verify/cache/semantic heuristics audit; P194.5d blocked |
 | [validation/P19810_PART_SELECT_2026-11-25.md](validation/P19810_PART_SELECT_2026-11-25.md) | **P198.10** part-select investigation; fix split into 10a/10b/10c |
 | [dev/P202_ISSUES.md](dev/P202_ISSUES.md) | external FSDB-integration issue register |
+| [dev/P204_GRAPH_BUILD_SPLIT.md](dev/P204_GRAPH_BUILD_SPLIT.md) | P204.7 graph_builder/signal decomposition plan |
 | [validation/P1945K_EVIDENCE_HARDENING_2026-12-04.md](validation/P1945K_EVIDENCE_HARDENING_2026-12-04.md) | P194.5k evidence projection closure |
 | [validation/P202_GEN_LABEL_ARRAY_2026-12-04.md](validation/P202_GEN_LABEL_ARRAY_2026-12-04.md) | P202.6 instance array / generate label scope |
 | [validation/P202_SHARED_MACROS_2026-12-04.md](validation/P202_SHARED_MACROS_2026-12-04.md) | P202.5 shared function-like macros |
