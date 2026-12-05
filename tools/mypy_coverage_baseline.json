@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "files": [
+    "src/sv_query/errors.py",
+    "src/sv_query/session.py",
+    "src/sv_query/trace/core/query/verification.py"
+  ]
+}
