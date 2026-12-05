@@ -33,6 +33,7 @@ import logging
 from collections.abc import Callable, Mapping
 
 from . import errors as _errors
+from ._session_ops import SESSION_QUERY_OPS, SESSION_UNSUPPORTED_OPS
 
 SESSION_CONTRACT_VERSION = "1.0"
 
@@ -53,14 +54,9 @@ logger = logging.getLogger(__name__)
 
 _BUILTIN_OPS = frozenset({"version"})
 
-#: Query ops exposed by GraphSession / `session --serve` (P194.2e).
-SESSION_QUERY_OPS = frozenset({
-    "graph_nodes", "graph_edges", "drivers", "loads", "paths", "dataflow",
-    "instances", "scope", "verify_claim", "verify_consistency",
-})
-
+#: Query ops exposed by GraphSession / `session --serve` (generated from the
+#: CLI registry; see tools/gen_session_ops.py).
 #: CLI capabilities that the local session deliberately does not expose yet.
-SESSION_UNSUPPORTED_OPS = frozenset({"stats"})
 
 #: Machine-readable protocol contract; surfaced through capabilities.json_contract.
 SESSION_CONTRACT = {

@@ -102,16 +102,19 @@ class CommandSpec:
     envelope: str = "standard"       # standard | direct
     write_scope: str = "none"        # none | cache | output
     listed: bool = True              # False = registered but hidden from capabilities/counts
+    session_op: str | None = None    # Session protocol op name (None = not a session op)
+    session_exposed: bool = False    # True = exposed; False + session_op = unsupported
     note: str = ""
 
 
 def _c(key, group, kind="fact", cost="medium", json=True, *, stateful=False,
        recommended=False, planned=None, envelope="standard", write_scope="none",
-       note="") -> CommandSpec:
+       session_op=None, session_exposed=False, note="") -> CommandSpec:
     return CommandSpec(key=key, layer="core", group=group, kind=kind, cost=cost,
                        json=json, stateful=stateful, recommended=recommended,
                        planned_name=planned, envelope=envelope,
-                       write_scope=write_scope, note=note)
+                       write_scope=write_scope, session_op=session_op,
+                       session_exposed=session_exposed, note=note)
 
 
 def _v(key, kind="presentation", cost="expensive", json=False, note="") -> CommandSpec:
@@ -138,9 +141,9 @@ def _o(key, note="") -> CommandSpec:
 
 COMMANDS: list[CommandSpec] = [
     # ---- core / semantic (agent 主力) ----
-    _c("drivers", "semantic", recommended=True, cost="medium",
+    _c("drivers", "semantic", recommended=True, cost="medium", session_op="drivers", session_exposed=True,
        note="[规范入口] 谁驱动这个信号 (上游; DRIVER 边反向遍历); 兼容别名 trace fanin"),
-    _c("loads", "semantic", recommended=True, cost="medium",
+    _c("loads", "semantic", recommended=True, cost="medium", session_op="loads", session_exposed=True,
        note="[规范入口] 这个信号被谁使用 (下游; DRIVER 边正向遍历); 兼容别名 trace fanout"),
     _c("trace evidence", "semantic", recommended=True, note="源码证据 (always/if 块原文)"),
     _c("trace profile", "semantic", recommended=True, cost="cheap",
@@ -171,19 +174,19 @@ COMMANDS: list[CommandSpec] = [
        note="信号的驱动条件分析; --conditions-only 只要扁平条件列表 (原 controlflow conditions)"),
     _c("controlflow list-conditioned", "semantic", cost="expensive",
        note="列出所有带条件驱动的信号 (枚举, 用于找入口)"),
-    _c("dataflow analyze", "semantic", recommended=True,
+    _c("dataflow analyze", "semantic", recommended=True, session_op="dataflow", session_exposed=True,
        note="源→目标路径 (有向, 跨模块; 实例级 id; 与 paths --directed 结论一致)"),
     # [iter_330 / PLAN P34.1] 客观检查: 双向一致性 + claim verification
-    _c("verify consistency", "verify", kind="fact", cost="medium", recommended=True,
+    _c("verify consistency", "verify", kind="fact", cost="medium", recommended=True, session_op="verify_consistency", session_exposed=True,
        note="双向一致性: fanin/fanout、bit parent/bit_range、connection port↔internal"),
-    _c("verify claim", "verify", kind="fact", cost="medium", recommended=True,
+    _c("verify claim", "verify", kind="fact", cost="medium", recommended=True, session_op="verify_claim", session_exposed=True,
        note="验证 claim: driver/path/connection/bit → verified|contradicted|unknown"),
     _c("verify structural", "verify", kind="fact", cost="medium",
        note="[P61] 结构审查: sibling 端口集合对称性 → findings + evidence + subgraph spec"),
     # [iter_236 1a] 实例/层级查询 (补 agent 理解架构的第一步; 复用 get_instances/MIG)
-    _c("scope", "scope", kind="fact", cost="cheap", recommended=True,
+    _c("scope", "scope", kind="fact", cost="cheap", recommended=True, session_op="scope", session_exposed=True,
        note="[规范入口] scope 聚合: 类型/父/子/端口/参数 (入口层, 不做因果追踪)"),
-    _c("instances", "semantic", cost="cheap", recommended=True,
+    _c("instances", "semantic", cost="cheap", recommended=True, session_op="instances", session_exposed=True,
        envelope="direct",
        note="列出实例; 给实例路径 → 详情 (类型/父/子/端口); 支持 --filelist"),
     _c("connections", "semantic", cost="medium", recommended=True,
@@ -199,7 +202,7 @@ COMMANDS: list[CommandSpec] = [
     _c("ports", "semantic", cost="cheap", recommended=True,
        envelope="direct",
        note="[规范入口] 模块端口总览 (方向/位宽/入边数/出边数)"),
-    _c("paths", "semantic", cost="medium", recommended=True,
+    _c("paths", "semantic", cost="medium", recommended=True, session_op="paths", session_exposed=True,
        envelope="direct",
        note="[规范入口] 图上路径 (实例级 id; --all 枚举; "
             "--directed 只沿数据流方向, 与 dataflow analyze 结论一致)"),
@@ -214,12 +217,12 @@ COMMANDS: list[CommandSpec] = [
                      "[P158.12/R-025 2026-11-11] 未标定启发式按铁律 9 降级 exp, 不伪装稳定"),
 
     # ---- core / locate (枚举与统计) ----
-    _c("stats", "locate", kind="primitive", cost="cheap", recommended=True),
+    _c("stats", "locate", kind="primitive", cost="cheap", recommended=True, session_op="stats", session_exposed=False),
     _c("search", "locate", kind="primitive", cost="cheap",
        envelope="direct", note="文本/正则搜索; [iter_231] 已补 --json"),
-    _c("graph nodes", "locate", kind="primitive", cost="cheap",
+    _c("graph nodes", "locate", kind="primitive", cost="cheap", session_op="graph_nodes", session_exposed=True,
        note="列图节点 (kind/module/--match 过滤; --detail 给表达式等富字段); 支持 --file / --filelist"),
-    _c("graph edges", "locate", kind="primitive", cost="cheap",
+    _c("graph edges", "locate", kind="primitive", cost="cheap", session_op="graph_edges", session_exposed=True,
        note="列出图边; 支持 --file / --filelist (iter_236 补)"),
     _c("filelist prune", "locate", kind="primitive", cost="cheap",
        write_scope="output",
