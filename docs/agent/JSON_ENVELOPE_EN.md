@@ -1,0 +1,66 @@
+# sv_query JSON envelope (English)
+
+Status: schema `v1`, additive optional fields only. Machine truth:
+`sv_query capabilities --json -> .json_contract`.
+
+## Standard success
+
+```json
+{
+  "ok": true,
+  "command": "trace_fanin",
+  "params": {},
+  "result": {},
+  "errors": []
+}
+```
+
+## Standard failure
+
+```json
+{
+  "ok": false,
+  "command": "stats",
+  "error": "...",
+  "error_code": "E_ELABORATION_FAILED",
+  "errors": [{"error_code": "E_ELABORATION_FAILED", "message": "..."}]
+}
+```
+
+`direct` envelopes expose command-specific fields at the top level but still
+carry `ok`.
+
+## Error placement
+
+- operational failure: `rc=1`, `ok=false`, top-level/structured `error_code`;
+- hybrid business failure: `rc=0`, `ok=false`, `errors[].error_code` (for
+  `drivers`/`loads`/`trace evidence`/`trace profile` unknown targets),
+  typically `E_SIGNAL_NOT_FOUND`;
+- check both `ok` and `error_code`; exit code alone is not the contract.
+
+## Unknown vs false
+
+```text
+found=false / status=unknown  -> no proof; not a negative fact
+contradicted                 -> evidence conflicts with the claim
+verified                     -> evidence satisfies the documented claim
+```
+
+Optional fields may be absent; required fields may not change type or disappear
+without a schema version decision. `null` is used for an explicitly unavailable
+value, not for "no evidence" at the envelope level.
+
+## Snapshot and session
+
+- snapshots store derived graph data, not source text; old snapshots may lack
+  MIG/evidence and fail explicitly;
+- session ops are machine-readable under `.json_contract.session`;
+- unsupported session ops return `E_UNSUPPORTED_OP`.
+
+## When in doubt
+
+Use the runtime JSON contract, not this page:
+
+```bash
+sv_query capabilities --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["json_contract"])'
+```

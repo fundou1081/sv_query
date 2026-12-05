@@ -11,8 +11,8 @@
 | 项 | 值 | 说明 |
 |---|---|---|
 | 源码规模 | 161 文件 / 53,977 行 | `find src -name "*.py"`（2026-11-16 实测） |
-| 测试规模 | 546 测试文件 / 78,382 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
-| 全量 (canonical) | **3662 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-04 P204.7.2 全量复核（3662）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 测试规模 | 547 测试文件 / 78,417 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
+| 全量 (canonical) | **3666 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-04 P204.10 全量复核（3666）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -151,10 +151,15 @@
 | [agent/GUIDED_TRACE.md](agent/GUIDED_TRACE.md) | **P139 guided trace**: frontier + next probes；不分类 FIFO |
 | [agent/CAPABILITIES_GENERATED.md](agent/CAPABILITIES_GENERATED.md) | **P182.4**: 从 `capabilities --json` 生成的 39 core 命令索引；gate `gen_agent_skill.py --check` |
 | [agent/AGENT_FEATURE_MAP.md](agent/AGENT_FEATURE_MAP.md) | **P143 历史快照**（P182.4 起由 [CAPABILITIES_GENERATED](agent/CAPABILITIES_GENERATED.md) 取代） |
+| [agent/QUERY_PROTOCOL_EN.md](agent/QUERY_PROTOCOL_EN.md) | English query protocol |
+| [agent/CAPABILITIES_EN.md](agent/CAPABILITIES_EN.md) | English capabilities guide |
+| [agent/JSON_ENVELOPE_EN.md](agent/JSON_ENVELOPE_EN.md) | English JSON envelope |
+| [MIGRATION_1_0_EN.md](MIGRATION_1_0_EN.md) | English 1.0 migration status |
 | [agent/AGENT_TASK_CORPUS.md](agent/AGENT_TASK_CORPUS.md) | **P145**: 15 个可执行 agent 任务 + false-confident/found 指标 |
 | [validation/CODE_SMELL_AUDIT_2026-11-23.md](validation/CODE_SMELL_AUDIT_2026-11-23.md) | **P197**: verify/cache/semantic heuristics audit; P194.5d blocked |
 | [validation/P19810_PART_SELECT_2026-11-25.md](validation/P19810_PART_SELECT_2026-11-25.md) | **P198.10** part-select investigation; fix split into 10a/10b/10c |
 | [dev/P202_ISSUES.md](dev/P202_ISSUES.md) | external FSDB-integration issue register |
+| [validation/P204_10_ENGLISH_DOCS_2026-12-05.md](validation/P204_10_ENGLISH_DOCS_2026-12-05.md) | P204.10 English agent contracts |
 | [validation/P204_7_2_TAIL_PASSES_2026-12-05.md](validation/P204_7_2_TAIL_PASSES_2026-12-05.md) | P204.7.2 tail passes in pipeline |
 | [validation/P204_7_1_FINGERPRINT_2026-12-05.md](validation/P204_7_1_FINGERPRINT_2026-12-05.md) | P204.7.1 graph/query/order fingerprint |
 | [validation/P204_6_BIT_PROPERTIES_2026-12-05.md](validation/P204_6_BIT_PROPERTIES_2026-12-05.md) | P204.6 property-based bit mapping |

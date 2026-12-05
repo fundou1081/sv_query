@@ -167,6 +167,7 @@
 | C-148 | full-field graph/query/Stage-order fingerprint baseline (17 stages) gates graph_builder refactors; no-cache builds, golden_mini mandatory (P204.7.1) | tool/test | `check_graph_fingerprint.py`; `graph_fingerprint_baseline.json`; gate 3662 | `scoped` |
 | C-149 | four former imperative tail passes are declared GraphPipeline Stages with an explicit all-prior barrier; 21-stage order preserves graph/query fingerprints (P204.7.2) | code/test | `test_p204_7_1_fingerprint.py`; `graph_fingerprint_baseline.json`; gate 3662 | `scoped` |
 | C-150 | 1.0 admission criteria and pyslang v12 upgrade contract are documented as measurable ADRs; 1.0 requires contract stability, real-project/differential/external gates, no open P0/P1, and owned limitations (P204.9) | docs | `docs/architecture/v1_admission_2026-12-05.md`; `docs/architecture/pyslang_v12_upgrade_contract_2026-12-05.md` | `scoped` |
+| C-151 | English agent contracts cover query semantics, capabilities, JSON envelope, 1.0 migration, and the English skill; they point to runtime capabilities instead of stale counts (P204.10) | docs/test | `test_p204_10_english_docs.py`; gate 3666 | `scoped` |
 
 ---
 

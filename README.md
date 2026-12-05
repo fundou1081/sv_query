@@ -17,6 +17,14 @@
 
 > 更新日期: 2026-12-04（0.3.13 beta；P202 connection/macro/suggestion hardening；基线计数统一引用 INDEX）
 
+## English contract docs
+
+- [Query protocol](docs/agent/QUERY_PROTOCOL_EN.md)
+- [Capabilities guide](docs/agent/CAPABILITIES_EN.md)
+- [JSON envelope](docs/agent/JSON_ENVELOPE_EN.md)
+- [Migrating to 1.0](docs/MIGRATION_1_0_EN.md)
+- [Agent skill (English)](.agents/skills/query-protocol/SKILL.en.md)
+
 ---
 
 > **开发位置**: 本仓库是唯一开发主线。私有仓库 `sv_query_private` 只做旧历史归档，不继续开发。
