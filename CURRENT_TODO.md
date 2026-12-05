@@ -3,7 +3,7 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验；动态值由外部波形工具提供。
 > **状态**: 0.3.13 已发布（PyPI/GitHub tag v0.3.13）；P202/P203 完成。
-> **最后更新**: 2026-12-05 (P204 review plan registered; awaiting remaining reviews)
+> **最后更新**: 2026-12-05 (P204.7 staged plan updated; no refactor started)
 
 ---
 
@@ -16,7 +16,7 @@
 - **未完成叶子**:
   - P193.10（外部 trial users）
   - P194.5d（blocked，外部 benchmark）
-  - P204.1–P204.10（结构债 review follow-up，待逐项排期）
+  - P204.1–P204.10（结构债 review follow-up；P204.7 分阶段，先做安全网）
 
 ### 0.3.11 audit-fix order
 
