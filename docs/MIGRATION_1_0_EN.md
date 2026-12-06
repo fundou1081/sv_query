@@ -1,6 +1,6 @@
 # Migrating to sv_query 1.0 (English)
 
-**Current status**: 0.3.13 beta. **1.0 is not released and has no date.**
+**Current status**: 0.3.14 beta. **1.0 is not released and has no date.**
 
 1.0 means a stable contract plus measured external utility, not complete
 SystemVerilog semantics. The admission gates are in the

@@ -31,6 +31,10 @@ def missing_from_scope(baseline: list[str], configured: list[str]) -> list[str]:
     return sorted(set(baseline) - set(configured))
 
 
+def unrecorded_growth(baseline: list[str], configured: list[str]) -> list[str]:
+    return sorted(set(configured) - set(baseline))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
@@ -59,9 +63,14 @@ def main() -> int:
         print("mypy scope shrank; restore: " + ", ".join(missing),
               file=sys.stderr)
         return 1
-    added = sorted(set(configured) - set(baseline))
-    print(f"mypy coverage: PASS ({len(configured)} files"
-          + (f"; {len(added)} unrecorded growth" if added else "") + ")")
+    added = unrecorded_growth(baseline, configured)
+    if added:
+        print("mypy scope grew without a baseline update: " + ", ".join(added),
+              file=sys.stderr)
+        print("Run: python3 tools/check_mypy_coverage.py --update-baseline",
+              file=sys.stderr)
+        return 1
+    print(f"mypy coverage: PASS ({len(configured)} files)")
     return 0
 
 

@@ -17,19 +17,20 @@
   - `docs/validation/reviews/2026-12-04_936dfd00.md` (P202.1/P202.2 re-audit, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-12-04_b432ec0c.md` (P202.5 re-audit, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-12-04_749ae222.md` (P202.6 review, PASS WITH CAVEATS)
-  - `docs/validation/reviews/` P203.1 0.3.13 release review `docs/validation/reviews/2026-12-04_3bb7e422.md` (0.3.13 release review, PASS WITH CAVEATS)
+  - `docs/validation/reviews/2026-12-04_3bb7e422.md` (0.3.13 release review, PASS WITH CAVEATS)
+  - `docs/validation/reviews/2026-12-06_19c9df35.md` (0.3.14 release review, PASS WITH CAVEATS; P2 fixed before tag)
   - reviewer: independent DeepSeek Harness worker (`deepseek-flash`), read-only.
 
 - [x] `PLAN.md` current item and release scope agree.
 - [x] `CHANGELOG.md` has the release entry.
-- [x] Independent worker review artifact exists for HEAD (0.3.13: 2026-12-04_3bb7e422.md), with no open P0/P1
+- [x] Independent worker review artifact exists for the release (0.3.14: 2026-12-06_19c9df35.md), with no open P0/P1; P2 caveats fixed before tag.
   (see [CODE_REVIEW_PROTOCOL](docs/dev/CODE_REVIEW_PROTOCOL.md)).
-- [x] Version in `pyproject.toml` is final (`0.3.13` for the current beta).
+- [x] Version in `pyproject.toml` is final (`0.3.14` for the current beta).
 - [x] `docs/KNOWN_LIMITATIONS.md` is linked from README.
 - [x] No `package.json` / `package-lock.json` at the repository root.
 - [x] Dependency ranges are compatible ranges, not exact runtime pins.
 - [x] CI matrix is green on Ubuntu and macOS for Python 3.11/3.12
-  (verified on `95ba6fd1` before v0.3.13 tag).
+  (tag workflow release-check gates the build/publish; final local gate green on the release HEAD).
 
 ## 2. Local verification
 
@@ -74,13 +75,13 @@ python3 -m venv /tmp/svq-release-venv
 ```bash
 git checkout main
 git pull
-git tag -a v0.3.13 -m "sv_query 0.3.13 beta"
-git push origin v0.3.13
+git tag -a v0.3.14 -m "sv_query 0.3.14 beta"
+git push backup v0.3.14
 ```
 
 Pushing a `v*` tag triggers `.github/workflows/release.yml`:
 
-1. build sdist + wheel;
+1. release-check (version + canonical gate), then build sdist + wheel;
 2. `twine check`;
 3. trusted-publish to PyPI.
 
@@ -89,7 +90,7 @@ After publish:
 ```bash
 pip index versions sv_query
 python3 -m venv /tmp/svq-pypi-smoke
-/tmp/svq-pypi-smoke/bin/pip install sv_query==0.3.13
+/tmp/svq-pypi-smoke/bin/pip install sv_query==0.3.14
 /tmp/svq-pypi-smoke/bin/sv_query capabilities --json
 ```
 
@@ -112,6 +113,7 @@ sv_query 0.3.10 published 2026-11-30 (P199 semantic reset / CDC removal / scanne
 sv_query 0.3.11 published 2026-12-03 (P200 audit fixes)
 sv_query 0.3.12 published 2026-12-03 (P201 empirical hardening)
 sv_query 0.3.13 published 2026-12-04 (P202/P194.5k hardening)
+sv_query 0.3.14 release prepared 2026-12-06 (P204 structural-debt closure; pending tag)
 ```
 
 ## 5. Rollback

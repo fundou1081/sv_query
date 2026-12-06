@@ -17,15 +17,21 @@ Status: schema `v1`, additive optional fields only. Machine truth:
 
 ## Standard failure
 
+Operational failures are not one universal shape. A `stats` failure uses an
+`error` object plus `error_code`:
+
 ```json
 {
   "ok": false,
-  "command": "stats",
-  "error": "...",
-  "error_code": "E_ELABORATION_FAILED",
-  "errors": [{"error_code": "E_ELABORATION_FAILED", "message": "..."}]
+  "command": "stats /tmp/missing.sv",
+  "error": {"type": "FileNotFoundError", "message": "Source file not found: /tmp/missing.sv"},
+  "error_code": "E_FILE_NOT_FOUND"
 }
 ```
+
+A direct command may use a plain `error` string and may omit `error_code`
+(for example `graph nodes`). Read `ok`, then `error_code`/`error`, then
+`errors[]` where present; do not assume every failure has an `errors` array.
 
 `direct` envelopes expose command-specific fields at the top level but still
 carry `ok`.

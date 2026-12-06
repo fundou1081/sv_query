@@ -183,7 +183,7 @@ UnifiedTracer.build_graph()  (src/sv_query/trace/unified_tracer.py:435)
 ├─ 1. 缓存加载 (use_cache + content-hash key)   [拿到则直接返回]
 ├─ 2. root = compiler.get_root()
 ├─ 3. SemanticAdapter(root, compiler, target_module)
-├─ 4. GraphBuilder(adapter, target_module).build()   ← 见 3.2 (内部 11 步)
+├─ 4. GraphBuilder(adapter, target_module).build()   ← 见 3.2 (内部 21 Stage)
 ├─ 5. graph._adapter = semantic_adapter             (供 coverage_generator)
 ├─ 6. ClassGraphBuilder(adapter).build(graph)        (class/constraint 子图)
 ├─ 7. _resolve_class_member_access(adapter, graph)   (MEMBER_SELECT 边)
@@ -196,23 +196,23 @@ UnifiedTracer.build_graph()  (src/sv_query/trace/unified_tracer.py:435)
 └─ 14. 缓存保存 (use_cache)
 ```
 
-### 3.2 GraphBuilder.build() 内部 11 步 (src/sv_query/trace/core/graph_builder.py:63)
+### 3.2 GraphBuilder.build() 内部 21 个声明式 Stage
 
-```
-if target_module: _configure_instance_paths()
-1. _extract_all_nodes()               (Driver/Load/Connection/Clock extractors)
-2. _extract_all_edges()
-3. _mark_special_signals()
-4. _create_hierarchical_bit_nodes()
-5. _collect_struct_members()
-6. _expand_struct_assignments()
-7. _upgrade_reg_nodes()               (must be after #4)
-8. _elaborate_wrapper_passthroughs()  (wrapper 模块 port passthrough)
-if target_module: _filter_by_target()
-9. _capture_generate_block_map()      [V16.11] generate block → LHS base 信号映射
+`GraphPipeline` resolves the order from `provides`/`requires`; the resolved
+order is recorded as `GraphBuilder.stage_order` and checked by the fingerprint
+gate:
+
+```text
+configure_instances -> extract_nodes -> extract_edges -> special_signals
+-> bit_nodes -> slice_bits -> array_elements -> struct_members
+-> struct_assigns -> upgrade_regs -> port_ternary -> wrapper_passthrough
+-> filter_target -> bus_bit_bridges -> bit_bridge_synth -> gen_block_map
+-> expression_ir -> packed_member_layout -> dynamic_provenance
+-> function_calls -> runtime_system_calls
 ```
 
-> ⚠️ **[V16.11] `_capture_generate_block_map` 是真实的最后一步**，前版 spec 漏了。它把 pyslang `GenerateBlockArray/GenerateBlock.name` → LHS base signal 映射存入 `graph._gen_block_map`（供 viz 用真实 label 归位，替代启发式）。
+The last four former imperative tail passes require every prior provides token;
+they run in the historical packed -> dynamic -> function -> runtime order.
 
 **输出**: 返回 `SignalGraph`。跨模块、条件节点、source-location 等由 UnifiedTracer 层在 build 后补充（见 3.1 step 6-13）。
 
@@ -249,4 +249,4 @@ if target_module: _filter_by_target()
 2. **InvalidExpression 处理策略** 是"跳过 + 改 fixture"（G3 决策），未来如需支持非法语法的诊断性信息，需专门设计（当前明确不做）。
 3. **`_gen_iter_map` / `_gen_block_map`** 是 G1-G3 新引入，语义特殊（per-element vs base name），已在 §2.1 记录但转换规则需任务 3 佐证。
 4. **assign_type 取值未统一建模** (2026-08-27 复核发现): 标准 3 种 (continuous/nonblocking/alias) + 真实存在的 4 种非标准取值 (internal/wrapper_passthrough/connection/port)，`full_statement`/渲染层只识别 subset。详见 `docs/SV_SYNTAX_MAPPING.md` §1。
-5. **管线分层已修正** (2026-08-27): 高层步骤 (ClassGraphBuilder/ModuleInstanceGraph/_emit_conditional_op_nodes/_backfill_source_locations/缓存) 归属 `UnifiedTracer.build_graph()`，GraphBuilder 只做 11 步内部抽取（含 `_capture_generate_block_map`）。
+5. **管线分层已修正** (2026-08-27): 高层步骤 (ClassGraphBuilder/ModuleInstanceGraph/_emit_conditional_op_nodes/_backfill_source_locations/缓存) 归属 `UnifiedTracer.build_graph()`，GraphBuilder 只做 21 个声明式 Stage（含 `_capture_generate_block_map`）。

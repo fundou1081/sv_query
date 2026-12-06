@@ -1,75 +1,19 @@
 # CURRENT_TODO — 当前正在做的事
 
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
-> **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验；动态值由外部波形工具提供。
-> **状态**: 0.3.13 已发布（PyPI/GitHub tag v0.3.13）；P202/P203 完成。
-> **最后更新**: 2026-12-05 (P204.9 ADRs done; P204.10 next)
+> **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
+> **状态**: 0.3.14 发布准备中；0.3.13 已发布（PyPI/GitHub tag v0.3.13）。
+> **最后更新**: 2026-12-06（0.3.14 release gate）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P193.10 external trial users** `<待做>`
-- **0.3.11**: 已发布（PyPI/GitHub tag v0.3.11）；P200.1–P200.15 ✅。
-- **0.3.12**: 已发布（tag v0.3.12；P201.1–P201.5 ✅）。
-- **发布**: 0.3.12 已上 PyPI/GitHub（tag `v0.3.12`）；0.3.11/0.3.10 不 retag。
-- **未完成叶子**:
+- **当前 item**: **P206.3 fix P2 release/docs caveats** `<进行中>`
+- **发布**: 0.3.14 准备中；tag 未创建。
+- **剩余产品叶子**:
   - P193.10（外部 trial users）
   - P194.5d（blocked，外部 benchmark）
-  - P193.10（外部 trial users）
-
-### 0.3.11 audit-fix order
-
-```text
-1. P200.1–P200.3 false verified / wrong bit/struct answers
-2. P200.4–P200.5 evidence / clock ordering
-3. P200.6–P200.7 syntax / filelist semantics
-4. P200.8–P200.10 session / snapshot / cache
-5. P200.11 control / dataflow
-6. P200.12–P200.13 smells / claims
-7. P200.14 release gate + independent review
-```
-
-审计基线：0 P0 / 20 P1；详细验收见 [docs/dev/P200_PLAN.md](docs/dev/P200_PLAN.md)。
-
-### 0.3.11 发布结果（P200.15 ✅）
-
-```text
-✅ CI: ubuntu 3.11/3.12 + macOS 3.11/3.12 + lint + benchmark 全绿
-✅ v0.3.10 tag/commit 未变
-✅ tag v0.3.11 -> 3065ab35，已 push
-✅ GitHub release workflow 46935763327: release-check/build/publish 全绿
-✅ PyPI latest 0.3.11; wheel/sdist 已发布
-✅ clean venv: pip install sv_query==0.3.11 -> 0.3.11
-✅ paths $root / stats smoke 通过
-```
-
-### 0.3.12 实践计划（P201，已完成）
-
-```text
-P201.1 ✅ real-project closure: picorv32 / SERV / CVA6 MMU subset /
-       darkriscv 通过；openofdm、neorv32 外部语料限制已记录
-P201.2 differential oracle: bit/struct/dataflow/latency 对照 Verilator/iverilog
-P201.3 residual P2: gated clock、nested generate-local、snapshot children、
-       cross-file `define guard
-P201.4 agent blind trials: false-verified / evidence reproducibility
-P201.5 0.3.12 release gate
-```
-
-P199 完成摘要：
-
-```text
-P199.20 full-src regex/string scanner; allowed/known reported, new fails
-P199.21 async reset from event+guard polarity
-P199.22 is_reset only from semantic RESET edges
-P199.23 evidence prefers semantic functional assignment
-P199.24 reset validation/cache semantics 4
-P199.25/26 CDC conclusion surfaces removed; clock_domain metadata kept
-P199.27 residual graph/audit/SVA/advisory reset-name heuristics removed
-P199.28 source_assignment/profile/FSM reset-name helpers retired
-```
-
----
 
 ## 📌 当前真实基线
 

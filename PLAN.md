@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P193.10 first 2–3 heterogeneous trial users + feedback loop <待做>
+current item : P206.3 fix P2 release/docs caveats (RELEASE/PLAN/TODO/INDEX/claims/help) <进行中>
 
 ## 计划树
 
@@ -708,6 +708,12 @@ P197 independent code-smell / robustness audit follow-up (2026-11-23) <已完成
 -- P197.22 array-element vs packed-bit range provenance <已完成>
 -- P197.24 array-element CLI precision + warm-cache metadata test <已完成>
 -- P197.25 capabilities marker baseline migration for array-element precision <已完成>
+
+P206 0.3.14 release gate (P204 closure) <进行中>
+-- P206.1 version/changelog/README + full gate at final HEAD <已完成>
+-- P206.2 independent release review artifact <已完成>
+-- P206.3 fix P2 release/docs caveats (RELEASE/PLAN/TODO/INDEX/claims/help) <进行中>
+-- P206.4 tag v0.3.14, GitHub release-check, PyPI publish + clean-venv smoke <待做>
 
 P193 external trial readiness (2026-11-21 review) <待做>
 -- P193.1 fix sim/tests/config absolute symlink + clone hygiene <已完成>

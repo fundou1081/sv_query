@@ -73,7 +73,7 @@ logger = logging.getLogger(__name__)
 
 app = typer.Typer(
     name="sv_query",
-    help="SystemVerilog signal tracer and graph diff tool",
+    help="Agent-facing SystemVerilog query + objective verification engine",
     add_completion=False,
 )
 
@@ -417,7 +417,7 @@ def main(
         help="Keep stderr diagnostics in JSON mode (default: JSON is quiet)",
         is_eager=True),
 ) -> None:
-    """SystemVerilog signal tracer and graph diff tool"""
+    """Agent-facing SystemVerilog query + objective verification engine"""
     if version:
         typer.echo(PACKAGE_VERSION)
         raise typer.Exit()

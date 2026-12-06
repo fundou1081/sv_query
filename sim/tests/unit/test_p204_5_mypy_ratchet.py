@@ -5,7 +5,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-from tools.check_mypy_coverage import configured_files, load_baseline, missing_from_scope
+from tools.check_mypy_coverage import (
+    configured_files,
+    load_baseline,
+    missing_from_scope,
+    unrecorded_growth,
+)
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -18,9 +23,11 @@ def test_baseline_is_subset_of_configured_scope():
     assert set(baseline) <= set(configured)
 
 
-def test_shrink_detection():
+def test_shrink_and_growth_detection():
     assert missing_from_scope(["a.py", "b.py"], ["a.py"]) == ["b.py"]
     assert missing_from_scope(["a.py"], ["a.py", "b.py"]) == []
+    assert unrecorded_growth(["a.py"], ["a.py", "b.py"]) == ["b.py"]
+    assert unrecorded_growth(["a.py", "b.py"], ["a.py"]) == []
 
 
 def test_real_baseline_and_mypy_scope():
