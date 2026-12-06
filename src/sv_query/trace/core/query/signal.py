@@ -279,8 +279,6 @@ class SignalTracer:
     # 6 类规则的具体实现
     # ------------------------------------------------------------------
 
-    @staticmethod
-
     def _bit_in_bus_range(self, signal_id: str) -> bool:
         if ":" in signal_id or "[" not in signal_id:
             return False
@@ -461,10 +459,6 @@ class SignalTracer:
         m = _re.match(r"^(.*)\[\d+(?::\d+)?\]$", node_id)
         return m.group(1) if m else node_id
 
-    @staticmethod
-
-    @staticmethod
-
     def _slice_is_ascending(self, node) -> bool:
         """Direction of the *parent declaration* (graph normalizes slice bounds)."""
         parent = self.graph.get_node(getattr(node, "parent", "") or "")
@@ -490,12 +484,6 @@ class SignalTracer:
         if self._slice_is_ascending(dst_node):
             return (width or ir.width or 1) - 1 - want_bit
         return want_bit
-
-    @staticmethod
-
-    @staticmethod
-
-    @staticmethod
 
     def _literal_bits_at(self, node_id: str, bit: int) -> list[str]:
         """[iter_296 / PLAN P8.1] 目标位依赖的**字面量位**（常量没有源边）。
@@ -564,8 +552,6 @@ class SignalTracer:
         if parsed is None:
             parsed = parse_const_token(getattr(node, "name", "") or "")
         return parsed
-
-    @staticmethod
 
     def _packed_parent_step(self, node_id: str, bit: int):
         """[iter_300 / PLAN P12] packed 成员位 → 父聚合位的一步换算。
