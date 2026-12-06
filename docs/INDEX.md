@@ -205,7 +205,7 @@
 | [validation/reviews/2026-11-30_1591d6ad.md](validation/reviews/2026-11-30_1591d6ad.md) | **0.3.10 release re-audit**: PASS WITH CAVEATS; artifacts verified, one doc residual |
 | [validation/reviews/2026-12-01_869f56f6_p2007.md](validation/reviews/2026-12-01_869f56f6_p2007.md) | P200.7 filelist/preprocessing review: PASS |
 | [validation/reviews/2026-12-01_9ef9a8da_p2003b.md](validation/reviews/2026-12-01_9ef9a8da_p2003b.md) | P200.3b struct residual hardening review: PASS |
-| [validation/reviews/2026-12-07_e4fb24fe.md](validation/reviews/2026-12-07_e4fb24fe.md) | **0.3.15 final-HEAD review**: PASS WITH CAVEATS (P2-1 fixed before tag) |
+| [validation/reviews/2026-12-07_e4fb24fe.md](validation/reviews/2026-12-07_e4fb24fe.md) | **0.3.15 final-HEAD review**: PASS WITH CAVEATS (P2-1 fixed in c55e38d5) |
 | [validation/reviews/2026-12-06_1645deec.md](validation/reviews/2026-12-06_1645deec.md) | **0.3.15 interim review**: FAIL (blocked; fixed on final HEAD) |
 | [validation/reviews/2026-12-06_19c9df35.md](validation/reviews/2026-12-06_19c9df35.md) | **0.3.14 release review**: PASS WITH CAVEATS (P2 fixed before tag) |
 | [validation/reviews/2026-12-04_3bb7e422.md](validation/reviews/2026-12-04_3bb7e422.md) | **0.3.13 release review**: PASS WITH CAVEATS |
