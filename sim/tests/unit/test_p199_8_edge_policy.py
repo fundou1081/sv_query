@@ -10,12 +10,13 @@ from sv_query.trace.core.graph.contracts import (
 )
 from sv_query.trace.core.graph.models import EdgeKind
 from sv_query.trace.core.query import signal as signal_mod
+from sv_query.trace.core.query import signal_traversal as traversal_mod
 from sv_query.trace.core.query.signal import SignalTracer
 
 
 def test_signal_module_imports_contract_sets():
-    assert signal_mod.DATA_EDGE_KINDS is DATA_EDGE_KINDS
-    assert signal_mod.CONTROL_EDGE_KINDS is CONTROL_EDGE_KINDS
+    assert traversal_mod.DATA_EDGE_KINDS is DATA_EDGE_KINDS
+    assert traversal_mod.CONTROL_EDGE_KINDS is CONTROL_EDGE_KINDS
     assert signal_mod.CONDITIONAL_EDGE_KINDS is CONDITIONAL_EDGE_KINDS
     assert CONDITIONAL_EDGE_KINDS == CONTROL_EDGE_KINDS - {
         EdgeKind.CLOCK, EdgeKind.RESET}
