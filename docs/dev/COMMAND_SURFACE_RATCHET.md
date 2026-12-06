@@ -7,11 +7,11 @@
 ## 1. 锁定的表面
 
 ```text
-45 canonical listed
-39 default visible
+48 canonical listed
+42 default visible
 2 aliases (trace fanin -> drivers, trace fanout -> loads)
-32 standard / 13 direct
-39 core + 6 exp
+32 standard / 16 direct
+42 core + 6 exp
 ```
 
 baseline 记录：
@@ -33,7 +33,7 @@ baseline 记录：
 
 ```bash
 python3 tools/check_command_surface.py --check
-# command-surface: PASS (45 canonical, 39 visible, 2 aliases, 32 standard, 13 direct)
+# command-surface: PASS (48 canonical, 42 visible, 2 aliases, 32 standard, 16 direct)
 
 python3 tools/check_command_surface.py --write-baseline
 # 仅在有意变更命令面时使用

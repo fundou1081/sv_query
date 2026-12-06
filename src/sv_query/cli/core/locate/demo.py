@@ -48,6 +48,8 @@ def demo(
     data = _payload()
     if json_output:
         typer.echo(json.dumps(data, indent=2, sort_keys=True))
+        if not data.get("ok"):
+            raise SystemExit(1)
         return
     if not data.get("ok"):
         typer.echo(f"demo failed: {data.get('error')}", err=True)

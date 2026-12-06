@@ -493,8 +493,12 @@ def _emit_usage_from_capture(captured) -> None:
 
     from sv_query.cli._recovery import recovery_for
     text = captured.getvalue().strip()
-    message = next((line.strip() for line in reversed(text.splitlines())
-                    if line.strip()), "invalid command usage")
+    message = "invalid command usage"
+    for line in reversed(text.splitlines()):
+        if any(marker in line for marker in
+               ("Invalid value", "No such option", "Missing argument")):
+            message = line.strip(" │╭╮╰╯─")
+            break
     print(json.dumps({
         "ok": False,
         "command": _command_label(),

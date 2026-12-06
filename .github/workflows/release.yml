@@ -35,6 +35,11 @@ jobs:
       - name: Install crapper (complexity gate)
         run: |
           git clone --depth 1 https://github.com/unclebob/crapper.git "$HOME/my_skills/vendor/crapper"
+          # Pin the parser pack: newer releases removed crapper's `download`
+          # import and silently make the CC gate unable to parse changed files.
+          python3 -m venv "$HOME/my_skills/vendor/crapper/.venv"
+          "$HOME/my_skills/vendor/crapper/.venv/bin/pip" install -e "$HOME/my_skills/vendor/crapper"
+          "$HOME/my_skills/vendor/crapper/.venv/bin/pip" install 'tree-sitter-language-pack==1.22.1'
       - name: Tag/version consistency
         run: python3 tools/check_release_version.py
       - name: Canonical gates

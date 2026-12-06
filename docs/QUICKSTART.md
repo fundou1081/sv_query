@@ -101,7 +101,7 @@ The canonical skill is also inside the wheel; `--check` reports `current`,
 Use a snapshot:
 
 ```bash
-sv_query snapshot save --filelist design.f --tag before --json
+sv_query snapshot save top.sv --filelist design.f --tag before --json
 sv_query drivers top.u.state --from-snapshot before --depth 1 --json
 ```
 

@@ -85,13 +85,22 @@ def _check(target: Path) -> dict:
     expected = _manifest()
     actual_manifest = json.loads(manifest.read_text(encoding="utf-8"))
     actual_sha = _sha(skill.read_bytes())
-    current = actual_sha == expected["skill_sha256"]
+    reasons = []
+    if actual_sha != expected["skill_sha256"]:
+        reasons.append("SKILL.md")
+    if actual_manifest.get("version") != expected["version"]:
+        reasons.append("manifest.version")
+    for name, digest in expected.get("references_sha256", {}).items():
+        path = target / REFERENCE_DIR / name
+        if not path.is_file() or _sha(path.read_bytes()) != digest:
+            reasons.append(f"references/{name}")
     return {"ok": True, "command": "skill check",
-            "result": {"target": str(target), "status": "current" if current else "stale",
+            "result": {"target": str(target), "status": "current" if not reasons else "stale",
                        "version": actual_manifest.get("version"),
                        "installed_version": expected["version"],
                        "skill_sha256": actual_sha,
-                       "expected_skill_sha256": expected["skill_sha256"]}}
+                       "expected_skill_sha256": expected["skill_sha256"],
+                       "stale_reasons": reasons}}
 
 
 def skill(
@@ -105,10 +114,9 @@ def skill(
     """Inspect, install, or verify the packaged agent skill (read-only unless --install)."""
     actions = [bool(print_skill), install is not None, check is not None]
     if sum(actions) != 1:
-        _emit({"ok": False, "command": "skill",
-               "error": "choose exactly one of --print, --install, --check",
-               "error_code": "E_USAGE"}, json_output)
-        raise SystemExit(2)
+        from sv_query.cli._recovery import emit_usage_error
+        emit_usage_error("choose exactly one of --print, --install, --check",
+                         json_output=json_output, command="skill")
     if print_skill:
         if json_output:
             _emit({"ok": True, "command": "skill print",

@@ -80,8 +80,8 @@ path.
   `rc=0`, `ok=false`, `E_SIGNAL_NOT_FOUND` (hybrid business-error exceptions);
 - other core failures are `rc=1`, `ok=false`.
 
-The command surface is ratcheted at 45 canonical / 39 visible / 2 aliases
-(32 standard / 13 direct envelopes).
+The command surface is ratcheted at 48 canonical / 42 visible / 2 aliases
+(32 standard / 16 direct envelopes).
 
 ## 7. Evidence quality
 

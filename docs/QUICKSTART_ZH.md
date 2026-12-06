@@ -92,7 +92,7 @@ canonical skill 也在 wheel 内；`--check` 返回 `current`、`stale` 或
 ## 7. 重复查询
 
 ```bash
-sv_query snapshot save --filelist design.f --tag before --json
+sv_query snapshot save top.sv --filelist design.f --tag before --json
 sv_query drivers top.u.state --from-snapshot before --depth 1 --json
 ```
 

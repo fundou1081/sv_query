@@ -308,6 +308,8 @@ def main() -> int:
             print(f"   (报告) {n['file']}  {n['namespace']}.{n['function']}  "
                   f"CC {n['baseline']} -> {n['complexity']}  {n['reason']}")
 
+    if result["errors"]:
+        return 3
     return 2 if result["violations"] else 0
 
 

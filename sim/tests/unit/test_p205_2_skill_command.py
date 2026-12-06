@@ -32,9 +32,11 @@ def test_install_then_check_current_and_stale(tmp_path):
     assert (target / "references" / "commands.md").is_file()
     rc, out = _run("--check", str(target), "--json")
     assert rc == 0 and json.loads(out)["result"]["status"] == "current"
-    (target / "SKILL.md").write_text("tampered\n", encoding="utf-8")
+    (target / "references" / "commands.md").write_text("tampered\n", encoding="utf-8")
     rc, out = _run("--check", str(target), "--json")
-    assert rc == 1 and json.loads(out)["result"]["status"] == "stale"
+    data = json.loads(out)
+    assert rc == 1 and data["result"]["status"] == "stale"
+    assert "references/commands.md" in data["result"]["stale_reasons"]
 
 
 def test_install_refuses_nonempty_target_without_force(tmp_path):
@@ -53,3 +55,11 @@ def test_manifest_matches_installed_hash(tmp_path):
     manifest = json.loads((target / "manifest.json").read_text())
     sha = hashlib.sha256((target / "SKILL.md").read_bytes()).hexdigest()
     assert manifest["skill_sha256"] == sha
+
+
+def test_skill_without_action_is_one_json_document():
+    rc, out = _run("--json")
+    assert rc == 1
+    data = json.loads(out)
+    assert data["error_code"] == "E_USAGE"
+    assert data["hint"] and data["next"] and data["doc"]

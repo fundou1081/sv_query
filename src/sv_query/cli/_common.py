@@ -291,6 +291,7 @@ def emit_json_error(
     """
     import json as _json
 
+    from sv_query.cli._recovery import recovery_for
     from sv_query.cli.errors import code_for_exception
 
     payload = {
@@ -299,6 +300,7 @@ def emit_json_error(
         "error": {"type": type(e).__name__, "message": str(e)},
         "error_code": error_code or code_for_exception(e).value,
     }
+    payload.update(recovery_for(payload["error_code"]))
     print(_json.dumps(payload, ensure_ascii=False, indent=2))
 
 

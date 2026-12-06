@@ -12,11 +12,11 @@
 ## 1. 总量
 
 ```text
-列出命令 (listed): 45
-  core:   39
+列出命令 (listed): 48
+  core:   42
   exp:     6
   (另有 1 条 hidden dev `session`，不进入盘点)
-信封计数按 listed 45 条：
+信封计数按 listed 48 条：
   standard: 32 = core standard 26 + exp standard 6
   direct:   13（全部 core）
 别名:      2 (trace fanin → drivers, trace fanout → loads)
