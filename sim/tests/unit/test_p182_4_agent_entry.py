@@ -12,8 +12,8 @@ import gen_agent_skill as gen  # noqa: E402
 
 def test_generated_reference_has_core_commands():
     text = gen.DOC.read_text(encoding="utf-8")
-    assert "core commands in this reference: **39**" in text
-    assert "all registered commands (core+exp): **45**" in text
+    assert "core commands in this reference: **40**" in text
+    assert "all registered commands (core+exp): **46**" in text
     assert "| `drivers` |" in text
     assert "| `capabilities` |" in text
 

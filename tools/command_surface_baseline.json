@@ -1,13 +1,13 @@
 {
   "schema": "sv_query.command_surface.v1",
   "counts": {
-    "canonical": 45,
-    "default_visible": 39,
+    "canonical": 46,
+    "default_visible": 40,
     "aliases": 2,
-    "core": 39,
+    "core": 40,
     "exp": 6,
     "standard": 32,
-    "direct": 13
+    "direct": 14
   },
   "canonical": [
     "architecture graph",
@@ -33,6 +33,7 @@
     "review render",
     "scope",
     "search",
+    "skill",
     "snapshot compare",
     "snapshot delete",
     "snapshot list",
@@ -79,6 +80,7 @@
     "ports",
     "scope",
     "search",
+    "skill",
     "snapshot compare",
     "snapshot delete",
     "snapshot list",
@@ -327,6 +329,12 @@
       "envelope": "standard",
       "listed": true
     },
+    "skill": {
+      "layer": "core",
+      "group": "locate",
+      "envelope": "direct",
+      "listed": true
+    },
     "capabilities": {
       "layer": "core",
       "group": "locate",
@@ -383,7 +391,7 @@
     }
   },
   "core_groups": {
-    "locate": 7,
+    "locate": 8,
     "scope": 1,
     "semantic": 24,
     "state": 4,

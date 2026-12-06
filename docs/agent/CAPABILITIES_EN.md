@@ -49,6 +49,17 @@ compatibility names; prefer the canonical `key`.
 See [JSON envelope](JSON_ENVELOPE_EN.md) and
 [query protocol](QUERY_PROTOCOL_EN.md).
 
+## Packaged skill
+
+```bash
+sv_query skill --print
+sv_query skill --install <dir>
+sv_query skill --check <dir> --json
+```
+
+The wheel carries the canonical skill + references + manifest. `--check` returns
+`current`/`stale` (or `E_SKILL_NOT_FOUND`); it never installs packages.
+
 ## Session ops
 
 The local stdio session intentionally exposes a subset. The machine-readable

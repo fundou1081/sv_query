@@ -232,6 +232,9 @@ COMMANDS: list[CommandSpec] = [
     CommandSpec(key="diagnose", layer="exp", group="diagnose", kind="experimental",
                 cost="cheap", json=True, recommended=False,
                 note="[exp] 只读诊断; --json 干净路径不稳定, 默认不提供, 仅 --include-exp 列出"),
+    _c("skill", "locate", kind="primitive", cost="cheap", envelope="direct",
+       write_scope="output",
+       note="Inspect/install/check the packaged agent skill; no project writes"),
     _c("capabilities", "locate", kind="primitive", cost="cheap", recommended=True,
        envelope="direct",
        note="本清单自身 (agent 应先读它再决定调什么)"),
@@ -755,6 +758,11 @@ JSON_CONTRACT = {
                               "backup", "requires_apply"],
             "optional_result_fields": ["output", "written", "dry_run",
                               "backup", "requires_apply"],
+        },
+        "skill": {
+            "result_fields": ["skill", "manifest", "target", "version", "files",
+                              "status", "installed_version", "skill_sha256",
+                              "expected_skill_sha256"],
         },
         "capabilities": {
             "result_fields": ["version", "layers", "core_groups", "counts",

@@ -47,6 +47,7 @@ from sv_query.cli.core.locate.filelist_cmd import filelist_app
 from sv_query.cli.core.locate.graph import graph_app
 from sv_query.cli.core.locate.search import search
 from sv_query.cli.core.locate.session_cmd import session_cmd
+from sv_query.cli.core.locate.skill import skill
 from sv_query.cli.core.semantic.audit import audit_cmd  # [iter_288] 设计审计 (P3.3)
 from sv_query.cli.core.semantic.classes import class_cmd  # [iter_237, iter_247 合并 classes]
 from sv_query.cli.core.semantic.controlflow import controlflow_app
@@ -122,6 +123,7 @@ app.add_typer(filelist_app, name="filelist")
 
 # [iter_230] 能力清单 (agent 的工具面真相源; 只读 + JSON)。普通顶层命令
 app.command("capabilities")(capabilities)
+app.command("skill")(skill)
 app.command("session", hidden=True)(session_cmd)
 
 # [iter_248 T2] 诊断: 单一入口 `diagnose <check>` (imports|report|timescale|widths)

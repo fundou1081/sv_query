@@ -3,7 +3,7 @@
 > Source: `sv_query capabilities --json` / `sv_query.cli._registry.to_json()`
 > Regenerate: `python3 tools/gen_agent_skill.py`  
 > Check: `python3 tools/gen_agent_skill.py --check`
-> Generated: 2026-11-19
+> Generated: 2026-12-06
 
 ## Entry rule
 
@@ -14,9 +14,9 @@
 
 ## Counts (stable core view)
 
-- core commands in this reference: **39**
-- all registered commands (core+exp): **45** ({'core': 39, 'exp': 6}); `capabilities --json` 默认只列 39 条 core，exp 需 `--include-exp`
-- core groups: {'semantic': 24, 'verify': 3, 'scope': 1, 'locate': 7, 'state': 4}
+- core commands in this reference: **40**
+- all registered commands (core+exp): **46** ({'core': 40, 'exp': 6}); `capabilities --json` 默认只列 40 条 core，exp 需 `--include-exp`
+- core groups: {'semantic': 24, 'verify': 3, 'scope': 1, 'locate': 8, 'state': 4}
 - `exp` commands are intentionally excluded from the stable table.
 
 ## Commands
@@ -29,6 +29,7 @@
 | `graph nodes` | standard | locate | — | — | 列图节点 (kind/module/--match 过滤; --detail 给表达式等富字段); 支持 --file / --filelist |
 | `graph subgraph` | standard | locate | — | — | [P60] seed 的 k-hop 局部子图; depth/direction/edge-kinds/budget; JSON boundary/truncated |
 | `search` | direct | locate | — | — | 文本/正则搜索; [iter_231] 已补 --json |
+| `skill` | direct | locate | — | — | Inspect/install/check the packaged agent skill; no project writes |
 | `stats` | standard | locate | ✅ | — |  |
 | `scope` | standard | scope | ✅ | — | [规范入口] scope 聚合: 类型/父/子/端口/参数 (入口层, 不做因果追踪) |
 | `class` | direct | semantic | — | — | 不给 name → 列出所有 class; 给了 → 成员(类型级)+实例(实例级); --member 查某成员实例 |

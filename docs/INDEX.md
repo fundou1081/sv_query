@@ -11,8 +11,8 @@
 | 项 | 值 | 说明 |
 |---|---|---|
 | 源码规模 | 174 文件 / 55,995 行 | `find src -name "*.py"`（2026-12-06 实测） |
-| 测试规模 | 557 测试文件 / 78,849 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
-| 全量 (canonical) | **3690 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-06 P205.1 skill manifest（3690）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 测试规模 | 558 测试文件 / 78,929 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
+| 全量 (canonical) | **3694 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-06 P205.2 skill command（3694）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -138,8 +138,8 @@
 | [dev/P193_ASSET_INVENTORY.md](dev/P193_ASSET_INVENTORY.md) | **P193.2**: 私有资产清单、迁移规则、git 历史策略待确认 |
 | [dev/REPO_HYGIENE.md](dev/REPO_HYGIENE.md) | **P193.1**: 禁止 tracked absolute-path symlink；clone/Windows 安全 |
 | [dev/BIT_SELECT_HINTS.md](dev/BIT_SELECT_HINTS.md) | **P191**: drivers/loads + dataflow 双向 bit-select hint 契约；false/empty 语义不变 |
-| [dev/COMMAND_SURFACE_RATCHET.md](dev/COMMAND_SURFACE_RATCHET.md) | **P185.4**: 45/39/2/32/13 命令面 baseline；增删/别名/可见性漂移 gate |
-| [dev/ENVELOPE_INVENTORY.md](dev/ENVELOPE_INVENTORY.md) | **P182.1a**: 45 命令 envelope 只读盘点；32 standard（26 core + 6 exp）/ 13 direct；snapshot list 根类型不一致；P182.1b 增加 7-case canary gate；P182.1c 增加 26-case core standard 成功矩阵（当前 26 PASS） |
+| [dev/COMMAND_SURFACE_RATCHET.md](dev/COMMAND_SURFACE_RATCHET.md) | **P185.4**: 46/40/2/32/14 命令面 baseline；增删/别名/可见性漂移 gate |
+| [dev/ENVELOPE_INVENTORY.md](dev/ENVELOPE_INVENTORY.md) | **P182.1a**: 46 命令 envelope 只读盘点；32 standard（26 core + 6 exp）/ 14 direct；snapshot list 根类型不一致；P182.1b 增加 7-case canary gate；P182.1c 增加 26-case core standard 成功矩阵（当前 26 PASS） |
 | [dev/ENVELOPE_FAILURE_INVENTORY.md](dev/ENVELOPE_FAILURE_INVENTORY.md) | **P182.1d**: 26 个 core standard 各一条最小失败输入；只读观测 rc/ok/error_code/errors/result；当前 22 operational rc1 + 4 business rc0/okfalse；不是 gate |
 | [dev/ENVELOPE_STATS_COMPLETENESS.md](dev/ENVELOPE_STATS_COMPLETENESS.md) | **P182.3**: stats 成功无 elaboration errors；malformed JSON 结构化失败；stats-completeness gate |
 | [dev/ENVELOPE_RESULT_TYPES.md](dev/ENVELOPE_RESULT_TYPES.md) | **P182.2c/2d**: 26 个 core standard 顶层值类型/enum + 2 变体；28/28 PASS |
@@ -149,7 +149,7 @@
 | [dev/ENVELOPE_FAILURE_CONTRACT.md](dev/ENVELOPE_FAILURE_CONTRACT.md) | **P182.1f**: 严格失败契约（非 allowlist 必须 rc1+okfalse）；恰好 4 条 hybrid 例外（drivers/loads/trace evidence/trace profile，rc0+okfalse+E_SIGNAL_NOT_FOUND）；`--matrix-failure` gate 当前 26/26 PASS |
 | [dev/PROJECT_ADAPTATION.md](dev/PROJECT_ADAPTATION.md) | **项目适配理念**: core 不自动推断特定项目；外部 adapter 模板 |
 | [agent/GUIDED_TRACE.md](agent/GUIDED_TRACE.md) | **P139 guided trace**: frontier + next probes；不分类 FIFO |
-| [agent/CAPABILITIES_GENERATED.md](agent/CAPABILITIES_GENERATED.md) | **P182.4**: 从 `capabilities --json` 生成的 39 core 命令索引；gate `gen_agent_skill.py --check` |
+| [agent/CAPABILITIES_GENERATED.md](agent/CAPABILITIES_GENERATED.md) | **P182.4**: 从 `capabilities --json` 生成的 40 core 命令索引；gate `gen_agent_skill.py --check` |
 | [agent/AGENT_FEATURE_MAP.md](agent/AGENT_FEATURE_MAP.md) | **P143 历史快照**（P182.4 起由 [CAPABILITIES_GENERATED](agent/CAPABILITIES_GENERATED.md) 取代） |
 | [agent/QUERY_PROTOCOL_ZH.md](agent/QUERY_PROTOCOL_ZH.md) | 中文 query protocol（历史 companion） |
 | [agent/QUERY_PROTOCOL_EN.md](agent/QUERY_PROTOCOL_EN.md) | English query protocol |
@@ -160,6 +160,7 @@
 | [validation/CODE_SMELL_AUDIT_2026-11-23.md](validation/CODE_SMELL_AUDIT_2026-11-23.md) | **P197**: verify/cache/semantic heuristics audit; P194.5d blocked |
 | [validation/P19810_PART_SELECT_2026-11-25.md](validation/P19810_PART_SELECT_2026-11-25.md) | **P198.10** part-select investigation; fix split into 10a/10b/10c |
 | [dev/P202_ISSUES.md](dev/P202_ISSUES.md) | external FSDB-integration issue register |
+| [validation/P205_2_SKILL_COMMAND_2026-12-06.md](validation/P205_2_SKILL_COMMAND_2026-12-06.md) | P205.2 packaged skill command |
 | [validation/P205_1_SKILL_MANIFEST_2026-12-06.md](validation/P205_1_SKILL_MANIFEST_2026-12-06.md) | P205.1 canonical skill + manifest |
 | [validation/P204_8_ASSETS_2026-12-06.md](validation/P204_8_ASSETS_2026-12-06.md) | P204.8 docs asset slimming |
 | [validation/P204_7_6_COMPLETE_2026-12-06.md](validation/P204_7_6_COMPLETE_2026-12-06.md) | P204.7.6 signal split complete |

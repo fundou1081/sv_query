@@ -12,6 +12,17 @@ It is **read-only with respect to RTL**: queries do not modify RTL/project files
 > The command surface is defined by `sv_query capabilities --json`.
 > Do not trust stale command lists in docs or memory.
 
+## Install / verify this skill
+
+```bash
+sv_query skill --print                    # print this canonical skill
+sv_query skill --install ~/.skills/sv-query   # copy SKILL.md + references
+sv_query skill --check ~/.skills/sv-query --json
+```
+
+`--check` reports `current`, `stale`, or `E_SKILL_NOT_FOUND`. Installation
+writes only the requested directory; it never installs packages or edits RTL.
+
 ## 0. Scope
 
 Use it for:

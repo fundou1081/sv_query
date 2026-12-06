@@ -22,9 +22,9 @@ def test_inventory_counts_and_layers():
     data = json.loads(proc.stdout)
     assert data["mode"] == "read-only-static"
     assert data["counts"] == {
-        "total": 45,
-        "by_layer": {"core": 39, "exp": 6},
-        "by_envelope": {"direct": 13, "standard": 32},
+        "total": 46,
+        "by_layer": {"core": 40, "exp": 6},
+        "by_envelope": {"direct": 14, "standard": 32},
         "aliases": 2,
     }
     assert data["envelope_mismatches"] == []
@@ -32,13 +32,13 @@ def test_inventory_counts_and_layers():
 
 def test_standard_and_direct_rows_are_explicit():
     rows = json.loads(_run("--inventory", "--json").stdout)["rows"]
-    assert len(rows) == 45
+    assert len(rows) == 46
     standard = {r["name"] for r in rows if r["envelope"] == "standard"}
     assert "stats" in standard
     direct = {r["name"] for r in rows if r["envelope"] == "direct"}
     assert direct == {
         "instances", "connections", "hierarchy", "params", "ports", "class",
-        "search", "capabilities", "paths", "snapshot save", "snapshot list",
+        "search", "capabilities", "skill", "paths", "snapshot save", "snapshot list",
         "snapshot compare", "snapshot delete",
     }
     assert all(r["shape"] in {"standard", "direct-contract", "direct-no-contract"} for r in rows)
@@ -55,6 +55,6 @@ def test_inventory_text_output_shape_and_no_command_execution(tmp_path):
         cwd=ROOT, capture_output=True, text=True, timeout=30, env=env,
     )
     assert proc.returncode == 0
-    assert "total=45" in proc.stdout
+    assert "total=46" in proc.stdout
     assert "by_envelope=" in proc.stdout
     assert not (tmp_path / "snap").exists()

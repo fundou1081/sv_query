@@ -18,9 +18,9 @@ def _run() -> subprocess.CompletedProcess:
     )
 
 
-def test_direct_contract_has_all_13_commands():
+def test_direct_contract_has_all_14_commands():
     rows = tool.direct_contract_rows()
-    assert len(rows) == 13
+    assert len(rows) == 14
     assert tool.direct_contract_problems() == []
     names = {row["name"] for row in rows}
     assert "paths" in names
@@ -37,7 +37,7 @@ def test_snapshot_list_is_explicitly_list_or_object():
 def test_direct_contract_passes_and_reports_count():
     proc = _run()
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert "direct-contract: PASS (13/13)" in proc.stdout
+    assert "direct-contract: PASS (14/14)" in proc.stdout
     assert "snapshot list" in proc.stdout
 
 

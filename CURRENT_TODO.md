@@ -18,7 +18,7 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3690 passed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  3694 passed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 112 passed / 11 skipped / 0 failed
 ```
 

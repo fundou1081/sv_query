@@ -345,9 +345,33 @@ def test_baseline_snapshot_really_differs_from_current_implementation(baseline_s
     assert not (baseline_src / "sv_query" / "cli" / "_session_adapter.py").exists()
 
 
-def _normalise_intentional_paths_metadata(stdout: str) -> dict:
+def _normalise_p205_skill(data: dict) -> dict:
+    """P205.2 intentionally adds the `skill` meta-command to the surface."""
+    data["commands"] = [c for c in data["commands"] if c["name"] != "skill"]
+    data.get("json_contract", {}).get("commands", {}).pop("skill", None)
+    counts = data.get("counts", {})
+    if isinstance(counts, dict):
+        counts["total"] = max(0, counts.get("total", 0) - 1)
+        by_layer = counts.get("by_layer", {})
+        if isinstance(by_layer, dict):
+            by_layer["core"] = max(0, by_layer.get("core", 0) - 1)
+        by_group = counts.get("core_by_group", {})
+        if isinstance(by_group, dict):
+            by_group["locate"] = max(0, by_group.get("locate", 0) - 1)
+    return data
+
+
+def _normalise_human_p205(text: str) -> str:
+    lines = [line for line in text.splitlines() if " skill" not in line]
+    return "\n".join(lines).replace("总命令数: 46", "总命令数: 45").replace(
+        "core=40", "core=39").replace("(40 个)", "(39 个)")
+
+
+def _normalise_intentional_paths_metadata(stdout: str, *, drop_skill: bool = False) -> dict:
     """P182.1c paths-direct + P195.5 additive session contract are intentional."""
     data = json.loads(stdout)
+    if drop_skill:
+        data = _normalise_p205_skill(data)
     data["json_contract"].pop("session", None)
     data["json_contract"].pop("claim_schema", None)
     for command in data["commands"]:
@@ -444,12 +468,13 @@ def test_capabilities_success_output_matches_baseline_except_paths_metadata(
         assert current["json_contract"]["stats_result"][
             "elaboration_errors"]["type"] == "array<object>"
         assert _normalise_intentional_paths_metadata(before.stdout) == \
-            _normalise_intentional_paths_metadata(after.stdout)
+            _normalise_intentional_paths_metadata(after.stdout, drop_skill=True)
     elif name == "help":
         # P195.8 deliberately adds global --version/--quiet help.
         assert "--version" in after.stdout and "--quiet" in after.stdout
     else:
-        assert before.stdout == after.stdout, f"{name}: stdout changed"
+        assert _normalise_human_p205(before.stdout) == _normalise_human_p205(after.stdout), (
+            f"{name}: stdout changed")
     assert before.stderr == after.stderr, f"{name}: stderr changed"
     assert after.stdout, f"{name}: 输出不应为空（A/B 不能是同为空）"
 

@@ -14,7 +14,7 @@ def test_beta_contract_covers_stable_no_promise_and_evidence():
         "No promise",
         "verified", "unknown", "contradicted",
         "Warm in-graph queries",
-        "45 canonical",
+        "46 canonical",
     ):
         assert needle in text
     readme = (ROOT / "README.md").read_text(encoding="utf-8")

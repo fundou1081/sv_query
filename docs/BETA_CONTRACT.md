@@ -99,8 +99,8 @@ explicitly (`E_SNAPSHOT_NO_MIG`).
 Command surface is ratcheted:
 
 ```text
-45 canonical / 39 default-visible / 2 aliases
-32 standard / 13 direct
+46 canonical / 40 default-visible / 2 aliases
+32 standard / 14 direct
 ```
 
 ## 8. Validated evidence (scoped)
