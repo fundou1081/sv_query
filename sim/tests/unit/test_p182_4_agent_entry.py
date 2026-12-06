@@ -39,9 +39,9 @@ def test_generated_rows_match_core_command_count():
     assert len(rows) == sum(1 for c in data["commands"] if c["layer"] == "core")
     assert (ROOT / ".agents/skills/query-protocol/SKILL.md").exists()
     skill = (ROOT / ".agents/skills/query-protocol/SKILL.md").read_text(encoding="utf-8")
+    assert "capabilities --json" in skill
     for rel in ("docs/agent/CAPABILITIES_GENERATED.md",
                 ".agents/skills/query-protocol/references/capabilities.md"):
-        assert rel in skill
         assert (ROOT / rel).exists()
 
 

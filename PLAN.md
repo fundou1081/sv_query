@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P193.10 first 2–3 heterogeneous trial users + feedback loop <待做>
+current item : P205.2 bundle skill assets in wheel + `sv_query skill` print/install/check <待做>
 
 ## 计划树
 
@@ -715,6 +715,14 @@ P206 0.3.14 release gate (P204 closure) <已完成>
 -- P206.3 fix P2 release/docs caveats (RELEASE/PLAN/TODO/INDEX/claims/help) <已完成>
 -- P206.4 tag v0.3.14, GitHub release-check, PyPI publish + clean-venv smoke <已完成>
 
+P205 onboarding + skill packaging (2026-12-06 external trial feedback) <进行中>
+-- P205.1 consolidate canonical agent skill + manifest/hash + generated mirrors <已完成>
+-- P205.2 bundle skill assets in wheel + `sv_query skill` print/install/check <待做>
+-- P205.3 `sv_query demo` bundled fixture + `sv_query doctor` <待做>
+-- P205.4 JSON usage errors + unified hint/next/doc recovery metadata <待做>
+-- P205.5 step-by-step onboarding + error-handling runbook (EN/ZH) <待做>
+-- P205.6 0.3.15 release + review <待做>
+
 P193 external trial readiness (2026-11-21 review) <待做>
 -- P193.1 fix sim/tests/config absolute symlink + clone hygiene <已完成>
 -- P193.2 strip private development assets + privacy scan <已完成>
@@ -1178,3 +1186,4 @@ P4 已完成归档 <已完成>
 | 2026-12-06 | P204.7.6 完成：signal.py 2204→468，拆出 traversal/expr/bit 三模块；P204.7 整体收口；gate 3687 |
 | 2026-12-06 | P204.8 完成：删除 60 个未引用 docs/images（6.7MB），docs/validation 保留；P204 全部收口 |
 | 2026-12-06 | P206 完成：v0.3.14 tag 5bd851b7；release workflow 全绿；PyPI 0.3.14 clean-venv smoke 通过 |
+| 2026-12-06 | P205.1 完成：canonical skill + manifest/hash + 15 mirrors；wheel 已验证打包；gate 3690 |

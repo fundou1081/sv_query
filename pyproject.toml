@@ -107,6 +107,7 @@ namespaces = true
 [tool.setuptools.package-data]
 "sv_query.trace" = ["py.typed"]
 "sv_query.config" = ["*.yaml"]
+"sv_query._assets.agent_skill" = ["SKILL.md", "manifest.json", "references/*.md"]
 
 # -----------------------------------------------------------------------------
 # 测试

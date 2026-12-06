@@ -180,6 +180,7 @@
 | C-161 | expression bit mapping lives in ExprBitMapper mixin; SignalTracer keeps public APIs and traversal/expr private names; pure bit/literal helpers are module functions (P204.7.6 partial) | code/test | existing bit-mapping tests; gate 3687 | `scoped` |
 | C-162 | query/signal.py split complete: 2204->468 lines with traversal/expr/bit modules; facade and traversal/expr private names preserved, pure bit helpers are functions; fingerprints unchanged (P204.7.6) | code/test | `test_signal_no_full_graph_scan.py`; gate 3687 | `verified` |
 | C-163 | docs/images was reduced by 60 unreferenced files (~6.7MB); docs/validation evidence and POC evidence remain; check_docs strict passes (P204.8) | docs | `docs/validation/P204_8_ASSETS_2026-12-06.md`; check_docs | `verified` |
+| C-164 | canonical agent skill lives in package assets with a hash/version manifest; 15 host mirrors are generated and gate-checked; wheel packages SKILL/manifest/references (P205.1) | tool/test | `test_p205_1_skill_manifest.py`; `sync_agent_skill.py --check`; gate 3690 | `verified` |
 
 ---
 

@@ -1,0 +1,16 @@
+{
+  "capabilities_schema_version": "1",
+  "min_cli_version": "0.3.14",
+  "name": "sv-query",
+  "references_sha256": {
+    "commands.md": "bdbcaa8da9e5629040a76105098955727c1534f7bfb193df5c50ecc64228087b",
+    "examples.md": "b1f2acba4768c861d06d11994c46eaacafb078af6ca93bf9dc5fb2b930375f6b",
+    "fields.md": "e88802df8b2a6920ef3271a2fcfe01078b75a951d61c1c9d8fde4f8555eb6297",
+    "pitfalls.md": "878d13a5aef08cff19111bae9ffe6f349dea0f39712bc590c1cfe8dd92f4efb4",
+    "semantics.md": "199009d6250c35e83240599f509d3532c899057a533fddcea3841ee14634044a",
+    "snapshot.md": "d8b7ceac5c4ee56c5957a425ac49929d904d00282541cc24bce42621a41f62f2"
+  },
+  "schema_version": 1,
+  "skill_sha256": "8e5d53c50576b38568a78edce7079fe9ce97a25c5e11db3f9e40b418f1ded25f",
+  "version": "0.3.14"
+}
