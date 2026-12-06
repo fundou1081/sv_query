@@ -23,7 +23,7 @@ def test_a27_claim_rows_match_evidence():
 
     sys.path.insert(0, str(ROOT / "tools"))
     import check_core_except as gate
-    assert "29" in _row("C-39") and len(gate.CORE_FILES) == 29
+    assert "30" in _row("C-39") and len(gate.CORE_FILES) == 30
 
 
 def test_a27_scanner_count_matches_claim():
