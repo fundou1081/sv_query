@@ -106,7 +106,7 @@ claims remain limited; see [KNOWN_LIMITATIONS](docs/KNOWN_LIMITATIONS.md).
 
 ## 5-minute quickstart
 
-New here? Follow [docs/QUICKSTART.md](docs/QUICKSTART.md). The short version:
+New here? Follow [docs/QUICKSTART.md](docs/QUICKSTART.md) (中文: [QUICKSTART_ZH](docs/QUICKSTART_ZH.md)). Errors: [ERROR_RUNBOOK_EN](docs/agent/ERROR_RUNBOOK_EN.md) / [中文](docs/agent/ERROR_RUNBOOK_ZH.md). The short version:
 
 ```bash
 pip install sv_query

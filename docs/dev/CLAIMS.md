@@ -184,6 +184,7 @@
 | C-165 | `sv_query skill --print/--install/--check` exposes the packaged canonical skill; install is confined to the requested dir and check detects stale hashes (P205.2) | code/test | `test_p205_2_skill_command.py`; command-surface 46/40/2/32/14; gate 3694 | `verified` |
 | C-166 | first-run `sv_query demo` runs a wheel-bundled fixture and asserts drivers==["demo.y"]; `sv_query doctor` checks Python/pyslang/skill hash/demo/cache (P205.3) | code/test | `test_p205_3_demo_doctor.py`; wheel contains demo.sv; gate 3697 | `verified` |
 | C-167 | JSON usage failures use E_USAGE with hint/next/doc/retryable; manual and Typer usage paths converge; recovery mapping covers known operational codes (P205.4) | code/test | `test_p205_4_error_recovery.py`; gate 3700 | `verified` |
+| C-168 | EN/ZH quickstarts and error runbooks cover doctor→demo→real query, usage/error recovery, unknown semantics and skill states; docs gate passes (P205.5) | docs/test | `test_p205_5_onboarding_docs.py`; gate 3703 | `verified` |
 
 ---
 

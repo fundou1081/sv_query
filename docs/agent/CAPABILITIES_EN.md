@@ -46,8 +46,9 @@ compatibility names; prefer the canonical `key`.
   `trace profile` can return `rc=0` with `ok=false` and
   `error_code=E_SIGNAL_NOT_FOUND`.
 
-See [JSON envelope](JSON_ENVELOPE_EN.md) and
-[query protocol](QUERY_PROTOCOL_EN.md).
+See [JSON envelope](JSON_ENVELOPE_EN.md),
+[query protocol](QUERY_PROTOCOL_EN.md) and the
+[error runbook](ERROR_RUNBOOK_EN.md).
 
 ## First-run commands
 

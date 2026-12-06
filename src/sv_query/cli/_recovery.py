@@ -14,6 +14,12 @@ RECOVERY: dict[str, dict[str, object]] = {
         "doc": "docs/agent/QUERY_PROTOCOL_EN.md#zero-drivers-are-not-proof",
         "retryable": True,
     },
+    "E_SIGNAL_AMBIGUOUS": {
+        "hint": "use a full hierarchical path or --module to disambiguate",
+        "next": "sv_query trace lookup --path <full.path> --json",
+        "doc": "docs/agent/QUERY_PROTOCOL_EN.md",
+        "retryable": True,
+    },
     "E_TARGET_NOT_FOUND": {
         "hint": "check module/instance spelling; use hierarchy or instances",
         "next": "sv_query hierarchy --filelist <filelist> --json",
@@ -31,6 +37,18 @@ RECOVERY: dict[str, dict[str, object]] = {
         "next": "sv_query filelist prune --filelist <filelist> --top <top> --json",
         "doc": "docs/FILELIST.md",
         "retryable": True,
+    },
+    "E_FILELIST_INCOMPLETE": {
+        "hint": "filelist has no usable sources; check includes/defines",
+        "next": "sv_query filelist prune --filelist <filelist> --top <top> --json",
+        "doc": "docs/FILELIST.md",
+        "retryable": True,
+    },
+    "E_FILELIST_INVALID": {
+        "hint": "use --filelist for filelists, not --file",
+        "next": "sv_query filelist prune --filelist <filelist> --top <top> --json",
+        "doc": "docs/FILELIST.md",
+        "retryable": False,
     },
     "E_ELABORATION_FAILED": {
         "hint": "inspect elaboration_errors from stats; fix RTL/toolchain first",
