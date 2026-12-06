@@ -22,7 +22,7 @@ canonical:  3687 passed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 112 passed / 11 skipped / 0 failed
 ```
 
-- 125 deferred = opensource suite（外部 corpus/tool 缺失时按 marker skip），不是 125 unexecuted；
+- 126 deferred = opensource suite（外部 corpus/tool 缺失时按 marker skip），不是 126 unexecuted；
 - 计数真相源：[docs/INDEX.md](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)。
 
 ## 🧭 产品边界
@@ -41,6 +41,6 @@ opensource: 112 passed / 11 skipped / 0 failed
 
 - 不要回到 `svq exp` 统一入口（已退役）；
 - 不要用旧 `visualize` / `cdc` / `timing` / `sva` / `risk` 作为当前示例；
-- 不要把 125 deferred 写成 unexecuted；
+- 不要把 126 deferred 写成 unexecuted；
 - 不要在未标定的 `trace impact` 风险分上做绝对风险声明；
 - 禁止新增“按信号名猜 reset/clock/CDC/类型”的语义逻辑，除非 PLAN/CLAIMS 显式许可且扫描器上报。

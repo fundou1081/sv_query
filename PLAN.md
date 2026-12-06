@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P206.3 fix P2 release/docs caveats (RELEASE/PLAN/TODO/INDEX/claims/help) <进行中>
+current item : P206.4 tag v0.3.14, GitHub release-check, PyPI publish + clean-venv smoke <待做>
 
 ## 计划树
 
@@ -712,7 +712,7 @@ P197 independent code-smell / robustness audit follow-up (2026-11-23) <已完成
 P206 0.3.14 release gate (P204 closure) <进行中>
 -- P206.1 version/changelog/README + full gate at final HEAD <已完成>
 -- P206.2 independent release review artifact <已完成>
--- P206.3 fix P2 release/docs caveats (RELEASE/PLAN/TODO/INDEX/claims/help) <进行中>
+-- P206.3 fix P2 release/docs caveats (RELEASE/PLAN/TODO/INDEX/claims/help) <已完成>
 -- P206.4 tag v0.3.14, GitHub release-check, PyPI publish + clean-venv smoke <待做>
 
 P193 external trial readiness (2026-11-21 review) <待做>
