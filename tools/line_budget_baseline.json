@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "files": {
+    "src/sv_query/trace/core/driver_extractor.py": 1390,
+    "src/sv_query/trace/core/graph_builder.py": 836,
+    "src/sv_query/trace/core/query/signal.py": 2204
+  }
+}

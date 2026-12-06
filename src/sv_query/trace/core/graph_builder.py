@@ -34,21 +34,12 @@ from .builder.passes.struct_layout import (
 from .builder.subroutine_expander import SubroutineExpander
 from .connection_extractor import ConnectionExtractor  # [P1 cycle 9b] re-export 保兼容
 from .driver_extractor import DriverExtractor  # [P1 cycle 8] re-export 保兼容
-from .extractor_models import ExtractorResult  # [P1 cycle 9] 共享 (避免循环 import)
 from .graph.models import EdgeKind, NodeKind, SignalGraph, TraceEdge
 from .semantic_adapter import SemanticAdapter
 
 logger = logging.getLogger(__name__)
 
-# [P1 cycle 9] ExtractorResult 移到了 extractor_models.py
-# 这里 re-export 保持向后兼容 (from sv_query.trace.core.graph_builder import ExtractorResult)
-__all__ = [
-    "ExtractorResult",
-    "GraphBuilder",
-    "DriverExtractor",
-    "ConnectionExtractor",
-]
-
+__all__ = ["GraphBuilder"]
 class GraphBuilder:
     def __init__(self, adapter: SemanticAdapter, target_module: str | None = None):
         """[Phase 3 2026-07-11] GraphBuilder + target_module filter.

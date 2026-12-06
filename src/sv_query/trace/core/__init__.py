@@ -4,6 +4,8 @@
 
 # 也导出 base 模块
 # [iter_174] legacy adapter 层 (base.py: ASTWalker/PyslangAdapter) 已移出 src/
+from .connection_extractor import ConnectionExtractor
+from .driver_extractor import DriverExtractor
 from .graph import (
     EdgeKind,
     GraphDiff,
@@ -15,11 +17,7 @@ from .graph import (
     diff_reachability,
     forward_reachability,
 )
-from .graph_builder import (
-    ConnectionExtractor,
-    DriverExtractor,
-    GraphBuilder,
-)
+from .graph_builder import GraphBuilder
 from .query import (
     LoadChain,
     LoadTracer,

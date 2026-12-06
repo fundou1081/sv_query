@@ -30,11 +30,14 @@ python3 tools/gen_session_ops.py --check
 # P172.2: never run the ratchet as a silent no-op on a clean worktree.
 # CI sets SVQ_GATE_BASE; local default checks the last commit (HEAD~1).
 if [[ -n "${SVQ_GATE_BASE:-}" ]]; then
-  python3 tools/check_crap.py --base "${SVQ_GATE_BASE}"
+  python3 tools/check_line_budget.py --check
+python3 tools/check_crap.py --base "${SVQ_GATE_BASE}"
 elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
-  python3 tools/check_crap.py --base HEAD~1
+  python3 tools/check_line_budget.py --check
+python3 tools/check_crap.py --base HEAD~1
 else
-  python3 tools/check_crap.py
+  python3 tools/check_line_budget.py --check
+python3 tools/check_crap.py
 fi
 python3 tools/check_plan.py
 # P181.6: lint the cumulative diff, not a clean-worktree no-op.

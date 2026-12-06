@@ -10,11 +10,8 @@
 #   变"自然结果" (按 v2 plan 结构改完, 拆分变成低风险)
 # - 0 逻辑改动, 0 净代码
 #
-# 兼容性:
-# - graph_builder.py 加 re-export, 现有 import `from sv_query.trace.core.graph_builder
-#   import DriverExtractor` 仍工作
-# - sv_query.trace.core.__init__.py 通过 graph_builder 间接 re-export
-# - cli/dev/expression.py 直接 import graph_builder, 仍工作
+# Imports: consumers import DriverExtractor from this module; graph_builder
+# retains it only for internal construction, not as a compatibility re-export.
 # ==============================================================================
 
 import logging
@@ -37,9 +34,7 @@ from .semantic_adapter import SemanticAdapter
 logger = logging.getLogger(__name__)
 
 
-# [P1 cycle 8/9] ExtractorResult 移到了 extractor_models.py (避免循环 import)
-# 这里 re-export 保持向后兼容 (from sv_query.trace.core.driver_extractor import ExtractorResult)
-__all__ = ["DriverExtractor", "ExtractorResult"]
+__all__ = ["DriverExtractor"]
 class DriverExtractor:
     """Driver 提取器 — 从 semantic AST 的 always/assign 中提取 driver 边。"""
 
