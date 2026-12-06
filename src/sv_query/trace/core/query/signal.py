@@ -7,6 +7,15 @@ from dataclasses import dataclass
 
 from ..graph.contracts import CONDITIONAL_EDGE_KINDS, CONTROL_EDGE_KINDS, DATA_EDGE_KINDS
 from ..graph.models import DriverInfo, EdgeKind, NodeKind, SignalGraph, TraceNode
+from .bit_algebra import (
+    const_bit_id,
+    declared_width_pair,
+    is_ternary_branch_edge,
+    lsb_offset_to_physical,
+    node_width,
+    parse_const_token,
+    physical_to_lsb_offset,
+)
 
 logger = logging.getLogger(__name__)
 @dataclass
@@ -271,11 +280,6 @@ class SignalTracer:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _declared_width_pair(node) -> tuple[int, int] | None:
-        width = getattr(node, "width", None) if node is not None else None
-        if not (isinstance(width, (tuple, list)) and len(width) >= 2):
-            return None
-        return int(width[0]), int(width[1])
 
     def _bit_in_bus_range(self, signal_id: str) -> bool:
         if ":" in signal_id or "[" not in signal_id:
@@ -288,7 +292,7 @@ class SignalTracer:
         extra = (getattr(node, "extra", {}) or {}) if node is not None else {}
         if extra.get("is_array"):
             return False  # array index, not a packed bit
-        pair = self._declared_width_pair(node)
+        pair = declared_width_pair(node)
         if pair is None or pair in ((0, 0), (1, 0)) or extra.get("placeholder"):
             return True  # unknown/placeholder width: do not prune conservatively
         return min(pair) <= bit <= max(pair)
@@ -458,26 +462,8 @@ class SignalTracer:
         return m.group(1) if m else node_id
 
     @staticmethod
-    def _lsb_offset_to_physical(node, offset: int) -> int:
-        """Map an LSB-based bit offset to a declared packed index."""
-        width = getattr(node, "width", None) if node is not None else None
-        if isinstance(width, (tuple, list)) and len(width) >= 2:
-            msb, lsb = int(width[0]), int(width[1])
-            if msb == lsb:
-                return lsb
-            return lsb + offset if msb > lsb else lsb - offset
-        return offset
 
     @staticmethod
-    def _physical_to_lsb_offset(node, bit: int) -> int:
-        """Map a declared packed index to its LSB-based offset."""
-        width = getattr(node, "width", None) if node is not None else None
-        if isinstance(width, (tuple, list)) and len(width) >= 2:
-            msb, lsb = int(width[0]), int(width[1])
-            if msb == lsb:
-                return 0
-            return bit - lsb if msb > lsb else lsb - bit
-        return bit
 
     def _slice_is_ascending(self, node) -> bool:
         """Direction of the *parent declaration* (graph normalizes slice bounds)."""
@@ -492,74 +478,24 @@ class SignalTracer:
     def _dst_ir_bit(self, dst_node, dst_id: str, want_bit: int, ir) -> int:
         """Map a destination query bit onto the IR root's LSB-based offset."""
         if "[" not in dst_id:
-            return self._physical_to_lsb_offset(dst_node, want_bit)
+            return physical_to_lsb_offset(dst_node, want_bit)
         if ir.width == 1:
             return 0
-        width = self._node_width(dst_node)
+        width = node_width(dst_node)
         if width == 1:
             parent = self.graph.get_node(getattr(dst_node, "parent", "") or "")
             pos = getattr(dst_node, "parent_bit_start", None)
-            return self._physical_to_lsb_offset(
+            return physical_to_lsb_offset(
                 parent, pos if pos is not None else want_bit)
         if self._slice_is_ascending(dst_node):
             return (width or ir.width or 1) - 1 - want_bit
         return want_bit
 
     @staticmethod
-    def _node_width(node) -> int | None:
-        w = getattr(node, "width", None)
-        if isinstance(w, (tuple, list)) and len(w) >= 2:
-            try:
-                return abs(int(w[0]) - int(w[1])) + 1
-            except (TypeError, ValueError):
-                return None
-        return None
 
     @staticmethod
-    def _parse_const_token(token: str) -> tuple[int, int, bool] | None:
-        """[iter_296/297] 解析常量字面量 → (value, width, signed)。
-
-        支持 `4'hF` / `8'd255` / `4'b1010` / `3'o7` / `4'shF`（有符号）/
-        `'0` / `'1` / 无宽度十进制（32 位）。signed 影响加宽时的扩展位。
-        """
-        import re as _re
-
-        tok = (token or "").strip().replace("_", "")
-        m = _re.match(r"^(-?)(\d+)'([sS]?)([bodhBODH])(-?[0-9a-fA-F]+)$", tok)
-        if m:
-            neg = m.group(1) == "-"
-            width = int(m.group(2))
-            signed = bool(m.group(3)) or neg
-            base = {"b": 2, "o": 8, "d": 10, "h": 16}[m.group(4).lower()]
-            digits = m.group(5)
-            if digits.startswith("-"):
-                neg = not neg
-                digits = digits[1:]
-            try:
-                value = int(digits, base)
-            except ValueError:
-                return None
-            if neg:
-                value = (-value) & ((1 << max(width, 1)) - 1)
-            return value, width, signed
-        m = _re.match(r"^'([01])$", tok)
-        if m:
-            return (0, 32, False) if m.group(1) == "0" else ((1 << 32) - 1, 32, False)
-        m = _re.match(r"^(\d+)$", tok)
-        if m:
-            return int(m.group(1)), 32, False
-        return None
 
     @staticmethod
-    def _const_bit_id(value: int, width: int, pos: int, signed: bool = False) -> str:
-        """常量第 `pos` 位的节点 id；越界时 signed → 符号位，否则 1'b0。"""
-        if pos < 0:
-            return "1'b0"
-        if pos >= width:
-            if signed and width > 0:
-                return f"1'b{(value >> (width - 1)) & 1}"
-            return "1'b0"
-        return f"1'b{(value >> pos) & 1}"
 
     def _literal_bits_at(self, node_id: str, bit: int) -> list[str]:
         """[iter_296 / PLAN P8.1] 目标位依赖的**字面量位**（常量没有源边）。
@@ -587,15 +523,15 @@ class SignalTracer:
                     if (item.get("literal")
                             and item["start"] <= bit < item["start"] + item["width"]):
                         # 拼接内字面量自决定宽度：不做符号扩展（SV 语义）
-                        out.append(self._const_bit_id(
+                        out.append(const_bit_id(
                             item["value"], item["width"], bit - item["start"]))
                 continue
             if _re.search(r"[&|^]", expr) and not _re.search(r"&&|\|\|", expr):
                 toks = _re.findall(r"-?\d+'[sS]?[bdhoBDHO][0-9a-fA-F_]+", expr)
                 if len(toks) == 1:
-                    parsed = self._parse_const_token(toks[0])
+                    parsed = parse_const_token(toks[0])
                     if parsed is not None:
-                        out.append(self._const_bit_id(parsed[0], parsed[1], bit, parsed[2]))
+                        out.append(const_bit_id(parsed[0], parsed[1], bit, parsed[2]))
         return out
 
     def _node_any(self, node_id: str):
@@ -621,32 +557,15 @@ class SignalTracer:
             return None
         expr = (expression or "").strip()
         if expr:
-            parsed = self._parse_const_token(expr)
+            parsed = parse_const_token(expr)
             if parsed is not None:
                 return parsed
-        parsed = self._parse_const_token(node.id)
+        parsed = parse_const_token(node.id)
         if parsed is None:
-            parsed = self._parse_const_token(getattr(node, "name", "") or "")
+            parsed = parse_const_token(getattr(node, "name", "") or "")
         return parsed
 
     @staticmethod
-    def _is_ternary_branch_edge(edge, src_info) -> bool:
-        """[iter_306 / PLAN P13.5] `c ? a : b` 的分支操作数边（不是条件边）。
-
-        条件存在 + 表达式含 `?:` + 源 op 为空 + 源名字出现在 `?` 之后的分支部分。
-        """
-        expr = (getattr(edge, "expression", "") or "")
-        if not getattr(edge, "condition", "") or "?" not in expr or ":" not in expr:
-            return False
-        if src_info is None or (getattr(src_info, "op", "") or "").strip():
-            return False
-        name = getattr(src_info, "signal", "") or ""
-        if not name:
-            return False
-        import re as _re
-
-        after_q = expr.split("?", 1)[1]
-        return _re.search(r"\b" + _re.escape(name) + r"\b", after_q) is not None
 
     def _packed_parent_step(self, node_id: str, bit: int):
         """[iter_300 / PLAN P12] packed 成员位 → 父聚合位的一步换算。
@@ -669,7 +588,7 @@ class SignalTracer:
             lo = min(node.parent_bit_start, node.parent_bit_end)
             return parent, lo + bit
         # 成员的位节点（F3 建出）：id 的位索引就是成员内绝对位
-        if (self._node_width(node) == 1
+        if (node_width(node) == 1
                 and parent_node is not None
                 and (parent_node.extra or {}).get("packed_member")
                 and self._bit_index_of(node_id) is not None):
@@ -701,7 +620,7 @@ class SignalTracer:
             return bit
         if (node.extra or {}).get("array_element"):
             return bit
-        if self._node_width(node) == 1 and node.parent_bit_start is not None:
+        if node_width(node) == 1 and node.parent_bit_start is not None:
             return 0
         import re as _re
 
@@ -771,7 +690,7 @@ class SignalTracer:
 
         items = []
         for part in parts:
-            lit = self._parse_const_token(part)
+            lit = parse_const_token(part)
             if lit is not None:
                 value, width, signed = lit
                 items.append({"name": None, "literal": True, "value": value,
@@ -787,7 +706,7 @@ class SignalTracer:
             if full is None or full not in self.graph.nodes():
                 return None
             if hi_s is None:
-                lo, width = 0, self._node_width(self.graph.get_node(full))
+                lo, width = 0, node_width(self.graph.get_node(full))
             elif lo_s is None:
                 lo, width = int(hi_s), 1
             else:
@@ -866,8 +785,8 @@ class SignalTracer:
         dst_node = self.graph.get_node(dst_id)
         if dst_node is None:
             return None
-        dst_w = self._node_width(dst_node) or 1
-        src_w = self._node_width(src_node) or dst_w
+        dst_w = node_width(dst_node) or 1
+        src_w = node_width(src_node) or dst_w
 
         ir = self._edge_expression_ir(edge)
         if ir is not None:
@@ -879,7 +798,7 @@ class SignalTracer:
             base = self._bit_base(edge.src)
             if "[" in edge.src:
                 return [f"{base}[{b.bit}]" for b in mapped]
-            return [f"{base}[{self._lsb_offset_to_physical(src_node, b.bit)}]"
+            return [f"{base}[{lsb_offset_to_physical(src_node, b.bit)}]"
                     for b in mapped]
 
         abs_pos = want_bit
@@ -896,7 +815,7 @@ class SignalTracer:
             pos = abs_pos
             if dst_w == 1 or ("[" in dst_id and dst_w > 1):
                 pos = self._rel_bit(dst_id, abs_pos)
-            return [self._const_bit_id(value, cwidth, pos, csigned)]
+            return [const_bit_id(value, cwidth, pos, csigned)]
 
         if src_info is None:
             return None
@@ -904,7 +823,7 @@ class SignalTracer:
         if not op:
             op = self._direct_copy_op(edge)
             if op is None:
-                if self._is_ternary_branch_edge(edge, src_info):
+                if is_ternary_branch_edge(edge, src_info):
                     op = "TernaryBranch"
                 else:
                     return None
@@ -932,7 +851,7 @@ class SignalTracer:
             for item in items:
                 if item.get("literal"):
                     if item["start"] <= pos < item["start"] + item["width"]:
-                        return [self._const_bit_id(item["value"], item["width"],
+                        return [const_bit_id(item["value"], item["width"],
                                                    pos - item["start"])]
                     continue
                 if item["name"] != src_name:
@@ -956,7 +875,7 @@ class SignalTracer:
                 toks = _re.findall(r"\d+'[sS]?[bdhoBDHO][0-9a-fA-F_]+",
                                    getattr(edge, "expression", "") or "")
                 for tok in toks:
-                    parsed = self._parse_const_token(tok)
+                    parsed = parse_const_token(tok)
                     # 只有**无符号**常量的零扩展才是恒 0；有符号常量符号扩展后仍依赖信号
                     if parsed is not None and not parsed[2] and parsed[1] <= pos:
                         return []
@@ -1023,19 +942,19 @@ class SignalTracer:
         dst_node = self.graph.get_node(dst_id)
         if dst_node is None:
             return None
-        dst_w = self._node_width(dst_node) or 0
+        dst_w = node_width(dst_node) or 0
         ir = self._edge_expression_ir(edge)
         if ir is not None:
             from ..bit_mapping import input_output_bits
             src_node = self.graph.get_node(edge.src)
             if src_node is not None and "[" not in edge.src:
-                ir_bit = self._physical_to_lsb_offset(src_node, src_bit)
+                ir_bit = physical_to_lsb_offset(src_node, src_bit)
             else:
                 ir_bit = src_bit
             mapped = input_output_bits(ir, edge.src, ir_bit)
             if mapped is None:
                 return None
-            return [f"{dst_id}[{self._lsb_offset_to_physical(dst_node, b)}]"
+            return [f"{dst_id}[{lsb_offset_to_physical(dst_node, b)}]"
                     for b in mapped if 0 <= b < dst_w]
 
         src_info = getattr(edge, "source", None)
@@ -1045,7 +964,7 @@ class SignalTracer:
         if not op:
             op = self._direct_copy_op(edge)
             if op is None:
-                if self._is_ternary_branch_edge(edge, src_info):
+                if is_ternary_branch_edge(edge, src_info):
                     op = "TernaryBranch"
                 else:
                     return None
@@ -1055,9 +974,9 @@ class SignalTracer:
         dst_node = self.graph.get_node(dst_id)
         if dst_node is None:
             return None
-        dst_w = self._node_width(dst_node) or 0
+        dst_w = node_width(dst_node) or 0
         src_node = self.graph.get_node(edge.src)
-        src_w = self._node_width(src_node) or dst_w
+        src_w = node_width(src_node) or dst_w
 
         abs_pos = src_bit
         rel_pos = self._rel_bit(edge.src, src_bit)
