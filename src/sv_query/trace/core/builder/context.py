@@ -18,3 +18,4 @@ class GraphBuildContext:
     struct_layouts: dict[str, dict[str, tuple[int, int]]] | None = None
     target_module: str | None = None
     root: Any = None
+    extractors: dict[str, Any] | None = None
