@@ -175,6 +175,7 @@
 | C-156 | packed struct layout and expansion passes are extracted behind GraphBuildContext with explicit member/layout state; offsets and widths unchanged (P204.7.4 partial) | code/test | `test_p204_7_4_struct_layout.py`; gate 3677 | `scoped` |
 | C-157 | bit node/slice/bridge passes are extracted behind GraphBuildContext with explicit target/root; bit topology unchanged (P204.7.4 partial) | code/test | `test_p204_7_4_bit_expansion.py`; gate 3679 | `scoped` |
 | C-158 | P204.7.4 domain extraction complete: seven pass modules behind GraphBuildContext; graph_builder 2712->845 lines with unchanged graph/query/21-stage fingerprints (P204.7.4) | code/test | domain regression files; `graph_fingerprint_baseline.json`; gate 3681 | `scoped` |
+| C-159 | graph_builder/driver_extractor no longer advertise compatibility re-exports; three monolith files are guarded by a shrink-only line budget (P204.7.5) | code/test | `test_p204_7_5_line_budget.py`; gate 3684 | `scoped` |
 
 ---
 
