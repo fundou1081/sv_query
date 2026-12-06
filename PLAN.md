@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P205.6 0.3.15 release + review <待做>
+current item : P205.6 0.3.15 release + review <进行中>
 
 ## 计划树
 
@@ -721,7 +721,7 @@ P205 onboarding + skill packaging (2026-12-06 external trial feedback) <进行�
 -- P205.3 `sv_query demo` bundled fixture + `sv_query doctor` <已完成>
 -- P205.4 JSON usage errors + unified hint/next/doc recovery metadata <已完成>
 -- P205.5 step-by-step onboarding + error-handling runbook (EN/ZH) <已完成>
--- P205.6 0.3.15 release + review <待做>
+-- P205.6 0.3.15 release + review <进行中>
 
 P193 external trial readiness (2026-11-21 review) <待做>
 -- P193.1 fix sim/tests/config absolute symlink + clone hygiene <已完成>

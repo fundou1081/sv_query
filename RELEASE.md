@@ -18,14 +18,15 @@
   - `docs/validation/reviews/2026-12-04_b432ec0c.md` (P202.5 re-audit, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-12-04_749ae222.md` (P202.6 review, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-12-04_3bb7e422.md` (0.3.13 release review, PASS WITH CAVEATS)
-  - `docs/validation/reviews/2026-12-06_19c9df35.md` (0.3.14 release review, PASS WITH CAVEATS; P2 fixed before tag)
+  - `docs/validation/reviews/2026-12-06_19c9df35.md` (0.3.14 release review, PASS WITH CAVEATS)
+  - 0.3.15 release review: pending final HEAD artifact
   - reviewer: independent DeepSeek Harness worker (`deepseek-flash`), read-only.
 
 - [x] `PLAN.md` current item and release scope agree.
 - [x] `CHANGELOG.md` has the release entry.
-- [x] Independent worker review artifact exists for the release (0.3.14: 2026-12-06_19c9df35.md), with no open P0/P1; P2 caveats fixed before tag.
+- [ ] Independent worker review artifact exists for 0.3.15 final HEAD, with no open P0/P1; P2 caveats fixed before tag.
   (see [CODE_REVIEW_PROTOCOL](docs/dev/CODE_REVIEW_PROTOCOL.md)).
-- [x] Version in `pyproject.toml` is final (`0.3.14` for the current beta).
+- [x] Version in `pyproject.toml` is final (`0.3.15` for the current beta).
 - [x] `docs/KNOWN_LIMITATIONS.md` is linked from README.
 - [x] No `package.json` / `package-lock.json` at the repository root.
 - [x] Dependency ranges are compatible ranges, not exact runtime pins.
@@ -76,8 +77,8 @@ python3 -m venv /tmp/svq-release-venv
 ```bash
 git checkout main
 git pull
-git tag -a v0.3.14 -m "sv_query 0.3.14 beta"
-git push backup v0.3.14
+git tag -a v0.3.15 -m "sv_query 0.3.15 beta"
+git push backup v0.3.15
 ```
 
 Pushing a `v*` tag triggers `.github/workflows/release.yml`:
@@ -91,7 +92,7 @@ After publish:
 ```bash
 pip index versions sv_query
 python3 -m venv /tmp/svq-pypi-smoke
-/tmp/svq-pypi-smoke/bin/pip install sv_query==0.3.14
+/tmp/svq-pypi-smoke/bin/pip install sv_query==0.3.15
 /tmp/svq-pypi-smoke/bin/sv_query capabilities --json
 ```
 
@@ -115,6 +116,7 @@ sv_query 0.3.11 published 2026-12-03 (P200 audit fixes)
 sv_query 0.3.12 published 2026-12-03 (P201 empirical hardening)
 sv_query 0.3.13 published 2026-12-04 (P202/P194.5k hardening)
 sv_query 0.3.14 published 2026-12-06 (P204 structural-debt closure; tag v0.3.14 -> 5bd851b7)
+sv_query 0.3.15 release prepared 2026-12-06 (P205 skill packaging/onboarding; pending tag)
 ```
 
 ## 5. Rollback

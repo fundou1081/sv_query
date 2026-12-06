@@ -3,6 +3,19 @@
 > 完整历史 changelog. README 短版只展示"为什么用 sv_query" + 5 分钟上手.
 > 详细 release notes 看这里.
 
+## 2026-12-06 (0.3.15 beta — packaged agent skill + first-run onboarding)
+
+- P205.1 canonical agent skill in `_assets` + hash/version manifest; 15 generated
+  host mirrors (`.agents`, `skills`) checked by the gate.
+- P205.2 `sv_query skill --print/--install/--check`; command surface becomes
+  48 canonical / 42 core / 32 standard / 16 direct.
+- P205.3 `sv_query demo` (wheel-bundled fixture, asserts drivers==["demo.y"])
+  and `sv_query doctor` (Python/pyslang/skill/demo/cache).
+- P205.4 JSON usage failures use `E_USAGE` with hint/next/doc/retryable;
+  recovery mapping for operational errors.
+- P205.5 EN/ZH quickstarts and error runbooks.
+- No graph/query semantics change; full gate 3703 passed / 0 failed / 126 deferred.
+
 ## 2026-12-06 (0.3.14 beta — P204 structural-debt closure, published)
 
 - P204.1 package metadata aligned with agent query/verify positioning.
