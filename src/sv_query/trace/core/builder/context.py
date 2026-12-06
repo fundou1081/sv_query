@@ -14,3 +14,5 @@ class GraphBuildContext:
     graph: SignalGraph
     adapter: Any = None
     instance_paths: list[tuple[str, object]] | None = None
+    struct_members: dict[str, set[str]] | None = None
+    struct_layouts: dict[str, dict[str, tuple[int, int]]] | None = None
