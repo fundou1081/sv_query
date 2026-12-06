@@ -49,6 +49,13 @@ compatibility names; prefer the canonical `key`.
 See [JSON envelope](JSON_ENVELOPE_EN.md) and
 [query protocol](QUERY_PROTOCOL_EN.md).
 
+## First-run commands
+
+```bash
+sv_query doctor --json   # Python/pyslang/assets/demo checks
+sv_query demo --json     # bundled fixture -> drivers == ["demo.y"]
+```
+
 ## Packaged skill
 
 ```bash

@@ -14,9 +14,9 @@
 
 ## Counts (stable core view)
 
-- core commands in this reference: **40**
-- all registered commands (core+exp): **46** ({'core': 40, 'exp': 6}); `capabilities --json` 默认只列 40 条 core，exp 需 `--include-exp`
-- core groups: {'semantic': 24, 'verify': 3, 'scope': 1, 'locate': 8, 'state': 4}
+- core commands in this reference: **42**
+- all registered commands (core+exp): **48** ({'core': 42, 'exp': 6}); `capabilities --json` 默认只列 42 条 core，exp 需 `--include-exp`
+- core groups: {'semantic': 24, 'verify': 3, 'scope': 1, 'locate': 10, 'state': 4}
 - `exp` commands are intentionally excluded from the stable table.
 
 ## Commands
@@ -24,6 +24,8 @@
 | command | envelope | group | recommended | aliases | note |
 |---|---|---|---|---|---|
 | `capabilities` | direct | locate | ✅ | — | 本清单自身 (agent 应先读它再决定调什么) |
+| `demo` | direct | locate | — | — | Run a bundled fixture through the parser and drivers query |
+| `doctor` | direct | locate | — | — | Check Python/pyslang, skill assets and demo fixture |
 | `filelist prune` | standard | locate | — | — | [P91/P158.5] top-aware 保守 filelist 裁剪; 默认 dry-run; --apply 才写; 只允许 .f/.fl; 覆盖需 --force + .bak |
 | `graph edges` | standard | locate | — | — | 列出图边; 支持 --file / --filelist (iter_236 补) |
 | `graph nodes` | standard | locate | — | — | 列图节点 (kind/module/--match 过滤; --detail 给表达式等富字段); 支持 --file / --filelist |

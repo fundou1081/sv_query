@@ -71,7 +71,7 @@ def test_session_is_registered_but_not_in_capabilities():
     data = json.loads(proc.stdout)
     names = {c["name"] for c in data["commands"]}
     assert "session" not in names
-    assert data["counts"]["total"] == 46
+    assert data["counts"]["total"] == 48
 
 
 def test_session_non_object_error_message_is_explicit():
@@ -91,7 +91,7 @@ def test_session_not_listed_even_with_include_exp():
     assert proc.returncode == 0
     data = json.loads(proc.stdout)
     assert "session" not in {c["name"] for c in data["commands"]}
-    assert data["counts"]["total"] == 46
+    assert data["counts"]["total"] == 48
 
 
 def test_session_capabilities_options_pass_through():

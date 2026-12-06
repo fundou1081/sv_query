@@ -108,6 +108,7 @@ namespaces = true
 "sv_query.trace" = ["py.typed"]
 "sv_query.config" = ["*.yaml"]
 "sv_query._assets.agent_skill" = ["SKILL.md", "manifest.json", "references/*.md"]
+"sv_query._assets.demo" = ["*.sv"]
 
 # -----------------------------------------------------------------------------
 # 测试

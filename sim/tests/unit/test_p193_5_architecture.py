@@ -12,5 +12,5 @@ def test_architecture_has_no_stale_banner_or_counts():
     assert "已不代表当前实现" not in text
     assert "2026-08-26 快照" not in text
     assert "本文只作历史设计记录" not in text
-    for needle in ("46 canonical", "40 default-visible", "32 standard", "14 direct"):
+    for needle in ("48 canonical", "42 default-visible", "32 standard", "16 direct"):
         assert needle in text

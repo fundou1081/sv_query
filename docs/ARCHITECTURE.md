@@ -27,11 +27,11 @@ entry 是 `sv_query.cli._entry:main`。
 ## 2. 命令面
 
 ```text
-46 canonical listed commands
-40 default-visible
+48 canonical listed commands
+42 default-visible
 2 aliases
 6 experimental (exp/)
-32 standard envelopes / 14 direct envelopes
+32 standard envelopes / 16 direct envelopes
 ```
 
 权威来源：

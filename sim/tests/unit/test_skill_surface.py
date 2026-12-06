@@ -17,7 +17,7 @@ def test_skill_counts_match_capability_surface():
     caps = json.loads(__import__("subprocess").run(
         ["python3", "run_cli.py", "capabilities", "--include-exp", "--json"],
         cwd=ROOT, capture_output=True, text=True, check=True).stdout)
-    assert caps["counts"]["by_layer"]["core"] == 40
+    assert caps["counts"]["by_layer"]["core"] == 42
     assert caps["counts"]["by_layer"]["exp"] == 6
     for text in (_text(SKILL), _text(COMMANDS)):
         assert "40 个 core" not in text

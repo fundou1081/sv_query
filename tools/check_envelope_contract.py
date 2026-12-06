@@ -1088,6 +1088,8 @@ DIRECT_ROOT_EXPECTATIONS: dict[str, str] = {
     "search": "object",
     "capabilities": "object",
     "skill": "object",
+    "demo": "object",
+    "doctor": "object",
     "snapshot save": "object",
     "snapshot list": "list_or_object",
     "snapshot compare": "object",
@@ -1114,8 +1116,8 @@ def direct_contract_problems() -> list[str]:
     rows = direct_contract_rows()
     names = [row["name"] for row in rows]
     problems = []
-    if len(rows) != 14:
-        problems.append(f"direct commands: {len(rows)}, expected 14")
+    if len(rows) != 16:
+        problems.append(f"direct commands: {len(rows)}, expected 16")
     if len(set(names)) != len(names):
         problems.append("duplicate direct command")
     expected = set(DIRECT_ROOT_EXPECTATIONS)
@@ -1140,7 +1142,7 @@ def render_direct_contract(rows: list[dict], problems: list[str]) -> bool:
     for problem in problems:
         print(f"  - {problem}")
     ok = not problems
-    print(f"direct-contract: {'PASS' if ok else 'FAIL'} ({len(rows)}/14)")
+    print(f"direct-contract: {'PASS' if ok else 'FAIL'} ({len(rows)}/16)")
     return ok
 
 

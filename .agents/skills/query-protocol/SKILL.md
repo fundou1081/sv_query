@@ -23,6 +23,13 @@ sv_query skill --check ~/.skills/sv-query --json
 `--check` reports `current`, `stale`, or `E_SKILL_NOT_FOUND`. Installation
 writes only the requested directory; it never installs packages or edits RTL.
 
+First-run smoke without an RTL project:
+
+```bash
+sv_query doctor --json
+sv_query demo --json       # drivers == ["demo.y"]
+```
+
 ## 0. Scope
 
 Use it for:

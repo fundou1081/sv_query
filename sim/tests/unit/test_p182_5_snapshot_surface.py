@@ -12,8 +12,8 @@ import eval_p1825_snapshot_surface as ev  # noqa: E402
 
 def test_snapshot_surface_counts_and_sets():
     data = ev.collect()
-    assert data["listed"] == 46
-    assert data["core"] == 40
+    assert data["listed"] == 48
+    assert data["core"] == 42
     assert data["core_from_snapshot"] == [
         "connections", "dataflow analyze", "drivers", "hierarchy", "instances",
         "loads", "paths", "ports", "trace evidence", "trace frontier",
@@ -23,7 +23,7 @@ def test_snapshot_surface_counts_and_sets():
         "drivers", "graph edges", "graph nodes", "graph subgraph",
         "loads", "trace evidence",
     ]
-    assert len(data["core_without_snapshot"]) == 27
+    assert len(data["core_without_snapshot"]) == 29
     assert "stats" in data["core_without_snapshot"]
     assert data["snapshot_commands"] == [
         "snapshot compare", "snapshot delete", "snapshot list", "snapshot save",

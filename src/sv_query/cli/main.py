@@ -43,6 +43,8 @@ from sv_query.cli._invocation import (  # noqa: E402
 # [iter_248 T2] 诊断: 4 个子命令合并为 1 个 `diagnose <check>` (fix 老路径已删除)
 from sv_query.cli.core.diagnose.dispatch import diagnose_cmd
 from sv_query.cli.core.locate.capabilities import capabilities
+from sv_query.cli.core.locate.demo import demo
+from sv_query.cli.core.locate.doctor import doctor
 from sv_query.cli.core.locate.filelist_cmd import filelist_app
 from sv_query.cli.core.locate.graph import graph_app
 from sv_query.cli.core.locate.search import search
@@ -124,6 +126,8 @@ app.add_typer(filelist_app, name="filelist")
 # [iter_230] 能力清单 (agent 的工具面真相源; 只读 + JSON)。普通顶层命令
 app.command("capabilities")(capabilities)
 app.command("skill")(skill)
+app.command("demo")(demo)
+app.command("doctor")(doctor)
 app.command("session", hidden=True)(session_cmd)
 
 # [iter_248 T2] 诊断: 单一入口 `diagnose <check>` (imports|report|timescale|widths)

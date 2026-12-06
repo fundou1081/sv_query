@@ -154,6 +154,36 @@
         "paths"
       ]
     },
+    "demo": {
+      "optional": [],
+      "properties": {
+        "drivers": {},
+        "expected": {},
+        "fixture": {},
+        "module": {},
+        "next": {},
+        "query": {}
+      },
+      "required": [
+        "fixture",
+        "module",
+        "query",
+        "drivers",
+        "expected",
+        "next"
+      ]
+    },
+    "doctor": {
+      "optional": [],
+      "properties": {
+        "checks": {},
+        "version": {}
+      },
+      "required": [
+        "version",
+        "checks"
+      ]
+    },
     "drivers": {
       "optional": [],
       "properties": {

@@ -347,24 +347,26 @@ def test_baseline_snapshot_really_differs_from_current_implementation(baseline_s
 
 def _normalise_p205_skill(data: dict) -> dict:
     """P205.2 intentionally adds the `skill` meta-command to the surface."""
-    data["commands"] = [c for c in data["commands"] if c["name"] != "skill"]
-    data.get("json_contract", {}).get("commands", {}).pop("skill", None)
+    added = ("skill", "demo", "doctor")
+    data["commands"] = [c for c in data["commands"] if c["name"] not in added]
+    for name in added:
+        data.get("json_contract", {}).get("commands", {}).pop(name, None)
     counts = data.get("counts", {})
     if isinstance(counts, dict):
-        counts["total"] = max(0, counts.get("total", 0) - 1)
+        counts["total"] = max(0, counts.get("total", 0) - len(added))
         by_layer = counts.get("by_layer", {})
         if isinstance(by_layer, dict):
-            by_layer["core"] = max(0, by_layer.get("core", 0) - 1)
+            by_layer["core"] = max(0, by_layer.get("core", 0) - len(added))
         by_group = counts.get("core_by_group", {})
         if isinstance(by_group, dict):
-            by_group["locate"] = max(0, by_group.get("locate", 0) - 1)
+            by_group["locate"] = max(0, by_group.get("locate", 0) - len(added))
     return data
 
 
 def _normalise_human_p205(text: str) -> str:
-    lines = [line for line in text.splitlines() if " skill" not in line]
-    return "\n".join(lines).replace("总命令数: 46", "总命令数: 45").replace(
-        "core=40", "core=39").replace("(40 个)", "(39 个)")
+    lines = [line for line in text.splitlines() if " skill" not in line and " demo" not in line and " doctor" not in line]
+    return "\n".join(lines).replace("总命令数: 48", "总命令数: 45").replace(
+        "core=42", "core=39").replace("(42 个)", "(39 个)")
 
 
 def _normalise_intentional_paths_metadata(stdout: str, *, drop_skill: bool = False) -> dict:

@@ -232,6 +232,10 @@ COMMANDS: list[CommandSpec] = [
     CommandSpec(key="diagnose", layer="exp", group="diagnose", kind="experimental",
                 cost="cheap", json=True, recommended=False,
                 note="[exp] 只读诊断; --json 干净路径不稳定, 默认不提供, 仅 --include-exp 列出"),
+    _c("demo", "locate", kind="primitive", cost="cheap", envelope="direct",
+       note="Run a bundled fixture through the parser and drivers query"),
+    _c("doctor", "locate", kind="primitive", cost="cheap", envelope="direct",
+       note="Check Python/pyslang, skill assets and demo fixture"),
     _c("skill", "locate", kind="primitive", cost="cheap", envelope="direct",
        write_scope="output",
        note="Inspect/install/check the packaged agent skill; no project writes"),
@@ -758,6 +762,13 @@ JSON_CONTRACT = {
                               "backup", "requires_apply"],
             "optional_result_fields": ["output", "written", "dry_run",
                               "backup", "requires_apply"],
+        },
+        "demo": {
+            "result_fields": ["fixture", "module", "query", "drivers", "expected",
+                              "next"],
+        },
+        "doctor": {
+            "result_fields": ["version", "checks"],
         },
         "skill": {
             "result_fields": ["skill", "manifest", "target", "version", "files",

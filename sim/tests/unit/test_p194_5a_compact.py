@@ -22,7 +22,7 @@ def test_capabilities_compact_is_much_smaller():
     assert full.returncode == compact.returncode == 0
     assert len(compact.stdout) * 3 < len(full.stdout)
     data = json.loads(compact.stdout)
-    assert len(data["commands"]) == 40
+    assert len(data["commands"]) == 42
     assert "json_contract" not in data
     assert "verify_claim" in data["session"]["ops"]
 

@@ -11,16 +11,20 @@ pip install sv_query
 pip install -e ".[dev]"
 ```
 
-Check the CLI and the machine-readable capability map:
+Check the CLI, runtime and packaged assets:
 
 ```bash
-sv_query --version
+sv_query doctor --json
+sv_query demo --json
 sv_query capabilities --json
 ```
 
+`demo` uses a fixture bundled in the wheel; it does not need a repo checkout.
+Expected: `drivers == ["demo.y"]`.
+
 ## 2. Three first queries
 
-From the repository root, the scheduler fixture is enough:
+After the demo, from the repository root, the scheduler fixture is enough:
 
 ```bash
 export FL=sim/tests/fixtures/scheduler_minimal/filelist.f

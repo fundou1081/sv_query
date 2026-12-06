@@ -1,13 +1,13 @@
 {
   "schema": "sv_query.command_surface.v1",
   "counts": {
-    "canonical": 46,
-    "default_visible": 40,
+    "canonical": 48,
+    "default_visible": 42,
     "aliases": 2,
-    "core": 40,
+    "core": 42,
     "exp": 6,
     "standard": 32,
-    "direct": 14
+    "direct": 16
   },
   "canonical": [
     "architecture graph",
@@ -18,7 +18,9 @@
     "controlflow analyze",
     "controlflow list-conditioned",
     "dataflow analyze",
+    "demo",
     "diagnose",
+    "doctor",
     "drivers",
     "filelist prune",
     "graph edges",
@@ -67,6 +69,8 @@
     "controlflow analyze",
     "controlflow list-conditioned",
     "dataflow analyze",
+    "demo",
+    "doctor",
     "drivers",
     "filelist prune",
     "graph edges",
@@ -329,6 +333,18 @@
       "envelope": "standard",
       "listed": true
     },
+    "demo": {
+      "layer": "core",
+      "group": "locate",
+      "envelope": "direct",
+      "listed": true
+    },
+    "doctor": {
+      "layer": "core",
+      "group": "locate",
+      "envelope": "direct",
+      "listed": true
+    },
     "skill": {
       "layer": "core",
       "group": "locate",
@@ -391,7 +407,7 @@
     }
   },
   "core_groups": {
-    "locate": 8,
+    "locate": 10,
     "scope": 1,
     "semantic": 24,
     "state": 4,
