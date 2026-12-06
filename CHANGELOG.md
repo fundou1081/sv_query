@@ -16,7 +16,11 @@
 - P204.8 removed 60 unreferenced docs images (~6.7 MB); validation evidence kept.
 - P204.9 1.0 admission + pyslang v12 upgrade ADRs.
 - P204.10 English query-protocol/capabilities/envelope/migration contracts.
-- No semantic behavior change: graph/query/stage fingerprints unchanged.
+- No semantic behavior change: graph_sha and the 21-stage order are unchanged;
+  the query fingerprint baseline was intentionally refreshed after fixing the
+  invalid `verify claim --no-cache` fingerprint probe (query_sha only).
+- Fingerprint probe now uses a throwaway cache directory; CI cross-platform
+  macOS Python 3.12 caught the former invalid-query drift.
 - Full gate: 3687 passed / 0 failed / 126 deferred; graph semantics 44.
 
 ## 2026-12-04 (0.3.13 beta — P202 empirical hardening, published)

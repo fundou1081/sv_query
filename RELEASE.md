@@ -30,7 +30,8 @@
 - [x] No `package.json` / `package-lock.json` at the repository root.
 - [x] Dependency ranges are compatible ranges, not exact runtime pins.
 - [x] CI matrix is green on Ubuntu and macOS for Python 3.11/3.12
-  (tag workflow release-check gates the build/publish; final local gate green on the release HEAD).
+  (`Tests` run 47628092280 / `Benchmark` 47628092261 at `291dee6f`; the tag workflow also runs release-check before build/publish).
+  The final release commit after `291dee6f` is docs-only; the code/CI evidence is from `291dee6f`.
 
 ## 2. Local verification
 
