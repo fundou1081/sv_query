@@ -11,8 +11,8 @@
 | 项 | 值 | 说明 |
 |---|---|---|
 | 源码规模 | 161 文件 / 53,977 行 | `find src -name "*.py"`（2026-11-16 实测） |
-| 测试规模 | 551 测试文件 / 78,593 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
-| 全量 (canonical) | **3675 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-04 P204.7.4 expression_ir 全量复核（3675）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 测试规模 | 552 测试文件 / 78,645 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
+| 全量 (canonical) | **3677 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-04 P204.7.4 struct 全量复核（3677）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -159,6 +159,7 @@
 | [validation/CODE_SMELL_AUDIT_2026-11-23.md](validation/CODE_SMELL_AUDIT_2026-11-23.md) | **P197**: verify/cache/semantic heuristics audit; P194.5d blocked |
 | [validation/P19810_PART_SELECT_2026-11-25.md](validation/P19810_PART_SELECT_2026-11-25.md) | **P198.10** part-select investigation; fix split into 10a/10b/10c |
 | [dev/P202_ISSUES.md](dev/P202_ISSUES.md) | external FSDB-integration issue register |
+| [validation/P204_7_4_STRUCT_LAYOUT_2026-12-06.md](validation/P204_7_4_STRUCT_LAYOUT_2026-12-06.md) | P204.7.4 struct layout extraction |
 | [validation/P204_7_4_EXPRESSION_IR_2026-12-06.md](validation/P204_7_4_EXPRESSION_IR_2026-12-06.md) | P204.7.4 expression-IR extraction |
 | [validation/P204_7_4_INTERFACE_2026-12-06.md](validation/P204_7_4_INTERFACE_2026-12-06.md) | P204.7.4 interface extraction |
 | [validation/P204_7_4_PORT_TERNARY_2026-12-06.md](validation/P204_7_4_PORT_TERNARY_2026-12-06.md) | P204.7.4 port_ternary extraction |
