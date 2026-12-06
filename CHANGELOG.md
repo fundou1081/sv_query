@@ -3,7 +3,7 @@
 > 完整历史 changelog. README 短版只展示"为什么用 sv_query" + 5 分钟上手.
 > 详细 release notes 看这里.
 
-## 2026-12-06 (0.3.15 beta — packaged agent skill + first-run onboarding)
+## 2026-12-06 (0.3.15 beta — packaged agent skill + first-run onboarding, published)
 
 - P205.1 canonical agent skill in `_assets` + hash/version manifest; 15 generated
   host mirrors (`.agents`, `skills`) checked by the gate.

@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P205.6 0.3.15 release + review <进行中>
+current item : P193.10 first 2–3 heterogeneous trial users + feedback loop <待做>
 
 ## 计划树
 
@@ -715,13 +715,13 @@ P206 0.3.14 release gate (P204 closure) <已完成>
 -- P206.3 fix P2 release/docs caveats (RELEASE/PLAN/TODO/INDEX/claims/help) <已完成>
 -- P206.4 tag v0.3.14, GitHub release-check, PyPI publish + clean-venv smoke <已完成>
 
-P205 onboarding + skill packaging (2026-12-06 external trial feedback) <进行中>
+P205 onboarding + skill packaging (2026-12-06 external trial feedback) <已完成>
 -- P205.1 consolidate canonical agent skill + manifest/hash + generated mirrors <已完成>
 -- P205.2 bundle skill assets in wheel + `sv_query skill` print/install/check <已完成>
 -- P205.3 `sv_query demo` bundled fixture + `sv_query doctor` <已完成>
 -- P205.4 JSON usage errors + unified hint/next/doc recovery metadata <已完成>
 -- P205.5 step-by-step onboarding + error-handling runbook (EN/ZH) <已完成>
--- P205.6 0.3.15 release + review <进行中>
+-- P205.6 0.3.15 release + review <已完成>
 
 P193 external trial readiness (2026-11-21 review) <待做>
 -- P193.1 fix sim/tests/config absolute symlink + clone hygiene <已完成>
@@ -1191,3 +1191,4 @@ P4 已完成归档 <已完成>
 | 2026-12-06 | P205.3 完成：bundled demo + doctor；命令面 48/42/2/32/16；gate 3697 |
 | 2026-12-06 | P205.4 完成：JSON usage E_USAGE + hint/next/doc/retryable 恢复映射；gate 3700 |
 | 2026-12-06 | P205.5 完成：EN/ZH quickstart + error runbook；gate 3703 |
+| 2026-12-07 | P205.6 完成：v0.3.15 tag ea03e328；release workflow 全绿；PyPI 0.3.15 clean-venv demo/doctor smoke 通过 |
