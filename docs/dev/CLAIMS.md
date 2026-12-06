@@ -173,6 +173,7 @@
 | C-154 | interface bridge/modport passes are extracted behind GraphBuildContext; graph/order fingerprints unchanged (P204.7.4 partial) | code/test | `test_p204_7_4_interface.py`; gate 3673 | `scoped` |
 | C-155 | expression-IR attachment is extracted behind GraphBuildContext with explicit instance_paths; assignment/expr IDs unchanged (P204.7.4 partial) | code/test | `test_p204_7_4_expression_ir.py`; gate 3675 | `scoped` |
 | C-156 | packed struct layout and expansion passes are extracted behind GraphBuildContext with explicit member/layout state; offsets and widths unchanged (P204.7.4 partial) | code/test | `test_p204_7_4_struct_layout.py`; gate 3677 | `scoped` |
+| C-157 | bit node/slice/bridge passes are extracted behind GraphBuildContext with explicit target/root; bit topology unchanged (P204.7.4 partial) | code/test | `test_p204_7_4_bit_expansion.py`; gate 3679 | `scoped` |
 
 ---
 
