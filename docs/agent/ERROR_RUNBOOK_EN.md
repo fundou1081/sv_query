@@ -37,6 +37,8 @@ sv_query capabilities --json
 | `E_UNSUPPORTED_OP` | session op not exposed | `capabilities --json` → `json_contract.session` |
 | `E_INVALID_REQUEST` | malformed session request | include a non-empty string `op`; see the session contract |
 | `E_INTERNAL` | unexpected implementation error | retry once; attach rc/stdout/command to a bug report |
+| `E_INVALID_INPUT` | input shape/flags invalid | read `hint`; `sv_query <command> --help` |
+| `E_SKILL_TARGET_EXISTS` | install target non-empty | choose an empty dir or pass `--force` |
 
 ## 3. Empty result vs failure
 

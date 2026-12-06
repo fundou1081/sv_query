@@ -37,6 +37,8 @@ sv_query capabilities --json
 | `E_UNSUPPORTED_OP` | session 未暴露该 op | `capabilities --json` → `json_contract.session` |
 | `E_INVALID_REQUEST` | session request 形状错 | 提供非空字符串 `op` |
 | `E_INTERNAL` | 未预期内部错误 | 重试一次；附 rc/stdout/命令报 bug |
+| `E_INVALID_INPUT` | 输入形状/参数非法 | 看 `hint`；`sv_query <command> --help` |
+| `E_SKILL_TARGET_EXISTS` | 安装目录非空 | 换空目录或显式 `--force` |
 
 ## 3. 空结果与失败
 

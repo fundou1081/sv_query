@@ -773,7 +773,7 @@ JSON_CONTRACT = {
         "skill": {
             "result_fields": ["skill", "manifest", "target", "version", "files",
                               "status", "installed_version", "skill_sha256",
-                              "expected_skill_sha256"],
+                              "expected_skill_sha256", "stale_reasons"],
         },
         "capabilities": {
             "result_fields": ["version", "layers", "core_groups", "counts",

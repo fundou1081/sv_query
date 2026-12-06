@@ -15,7 +15,7 @@ def main():
     """Console entry point for `sv_query` script (after `pip install -e .`).
 
     `sv_query --help` lists the current command surface; use
-    `sv_query capabilities --json` for the authoritative 39 core + 6 exp set.
+    `sv_query capabilities --json` for the authoritative 42 core + 6 exp set.
 
     [iter_191] 实际执行 `main.run()` — 统一把输入类错误格式化成一行提示 (rc=1),
     不再向用户抛原始 traceback。

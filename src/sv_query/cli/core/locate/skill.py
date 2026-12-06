@@ -31,6 +31,9 @@ def _sha(body: bytes) -> str:
 
 
 def _emit(data: dict, json_output: bool) -> None:
+    if not data.get("ok") and data.get("error_code"):
+        from sv_query.cli._recovery import recovery_for
+        data = {**data, **recovery_for(data["error_code"])}
     if json_output:
         typer.echo(json.dumps(data, indent=2, sort_keys=True))
         return

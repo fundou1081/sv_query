@@ -496,7 +496,7 @@ def _emit_usage_from_capture(captured) -> None:
     message = "invalid command usage"
     for line in reversed(text.splitlines()):
         if any(marker in line for marker in
-               ("Invalid value", "No such option", "Missing argument")):
+               ("Invalid value", "No such option", "No such command", "Missing argument")):
             message = line.strip(" │╭╮╰╯─")
             break
     print(json.dumps({

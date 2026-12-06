@@ -476,6 +476,7 @@
         "manifest": {},
         "skill": {},
         "skill_sha256": {},
+        "stale_reasons": {},
         "status": {},
         "target": {},
         "version": {}
@@ -489,7 +490,8 @@
         "status",
         "installed_version",
         "skill_sha256",
-        "expected_skill_sha256"
+        "expected_skill_sha256",
+        "stale_reasons"
       ]
     },
     "snapshot compare": {

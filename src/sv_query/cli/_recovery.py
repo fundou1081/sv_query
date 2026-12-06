@@ -2,6 +2,24 @@
 from __future__ import annotations
 
 RECOVERY: dict[str, dict[str, object]] = {
+    "E_INVALID_INPUT": {
+        "hint": "check the input shape/flags; see the command help",
+        "next": "sv_query <command> --help",
+        "doc": "docs/agent/QUERY_PROTOCOL_EN.md",
+        "retryable": True,
+    },
+    "E_SKILL_TARGET_EXISTS": {
+        "hint": "choose an empty target or pass --force explicitly",
+        "next": "sv_query skill --install <empty-dir>",
+        "doc": "docs/agent/ERROR_RUNBOOK_EN.md",
+        "retryable": True,
+    },
+    "E_INTERNAL": {
+        "hint": "retry once; attach the command/rc to a bug report",
+        "next": "sv_query doctor --json",
+        "doc": "docs/MISS_REPORT_GUIDE.md",
+        "retryable": True,
+    },
     "E_USAGE": {
         "hint": "check the command's required options; use capabilities --json for the surface",
         "next": "sv_query capabilities --json",

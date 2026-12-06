@@ -19,20 +19,20 @@
   - `docs/validation/reviews/2026-12-04_749ae222.md` (P202.6 review, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-12-04_3bb7e422.md` (0.3.13 release review, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-12-06_19c9df35.md` (0.3.14 release review, PASS WITH CAVEATS)
-  - 0.3.15 release review: pending final HEAD artifact
+  - `docs/validation/reviews/2026-12-06_1645deec.md` (0.3.15 interim review, FAIL; fixed on final HEAD)
+  - `docs/validation/reviews/2026-12-07_e4fb24fe.md` (0.3.15 final-HEAD review, PASS WITH CAVEATS; P2-1 fixed before tag)
   - reviewer: independent DeepSeek Harness worker (`deepseek-flash`), read-only.
 
 - [x] `PLAN.md` current item and release scope agree.
 - [x] `CHANGELOG.md` has the release entry.
-- [ ] Independent worker review artifact exists for 0.3.15 final HEAD, with no open P0/P1; P2 caveats fixed before tag.
+- [x] Independent worker review artifact exists for 0.3.15 final HEAD, with no open P0/P1; P2 caveats fixed before tag.
   (see [CODE_REVIEW_PROTOCOL](docs/dev/CODE_REVIEW_PROTOCOL.md)).
 - [x] Version in `pyproject.toml` is final (`0.3.15` for the current beta).
 - [x] `docs/KNOWN_LIMITATIONS.md` is linked from README.
 - [x] No `package.json` / `package-lock.json` at the repository root.
 - [x] Dependency ranges are compatible ranges, not exact runtime pins.
 - [x] CI matrix is green on Ubuntu and macOS for Python 3.11/3.12
-  (`Tests` run 47628092280 / `Benchmark` 47628092261 at `291dee6f`; the tag workflow also runs release-check before build/publish).
-  The final release commit after `291dee6f` is docs-only; the code/CI evidence is from `291dee6f`.
+  (`Tests` run at the final release HEAD; the tag workflow also runs release-check before build/publish).
 
 ## 2. Local verification
 

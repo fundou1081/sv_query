@@ -69,10 +69,14 @@ def find_crapper() -> Path | None:
 def changed_src_files(repo: Path, base: str | None = None) -> list[str]:
     """新增/修改的 src/**/*.py；给出 base 时用 commit range，否则工作区。"""
     if base:
-        out = subprocess.run(
+        proc = subprocess.run(
             ["git", "diff", "--name-only", base, "--", "src"],
             cwd=repo, capture_output=True, text=True,
-        ).stdout
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(
+                f"cannot diff base {base!r}: {proc.stderr.strip() or proc.returncode}")
+        out = proc.stdout
     else:
         out = subprocess.run(
             ["git", "status", "--porcelain"], cwd=repo, capture_output=True, text=True
@@ -284,7 +288,11 @@ def main() -> int:
         return 3
 
     repo = Path(args.repo).resolve()
-    result = run(repo, args.threshold, crapper, base=args.base)
+    try:
+        result = run(repo, args.threshold, crapper, base=args.base)
+    except RuntimeError as exc:
+        print(f"⛔ 复杂度门禁未执行: {exc}", file=sys.stderr)
+        return 3
 
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -302,6 +310,8 @@ def main() -> int:
             for v in result["violations"]:
                 print(f"   {v['file']}  {v['namespace']}.{v['function']}  CC={v['complexity']}")
                 print(f"      {v['reason']}")
+        elif result["errors"]:
+            print("\n⛔ 存在无法分析文件，门禁未通过 (rc=3)")
         else:
             print("\n✅ 复杂度门禁通过")
         for n in result["notes"]:

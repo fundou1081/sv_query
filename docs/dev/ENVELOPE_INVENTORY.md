@@ -18,7 +18,7 @@
   (另有 1 条 hidden dev `session`，不进入盘点)
 信封计数按 listed 48 条：
   standard: 32 = core standard 26 + exp standard 6
-  direct:   13（全部 core）
+  direct:   16（全部 core）
 别名:      2 (trace fanin → drivers, trace fanout → loads)
 ```
 
@@ -35,7 +35,7 @@
 `trace evidence` 的 `evidence`、`controlflow list-conditioned` 的 `subcommand`；
 P182.1c 的严格键集断言放行这些合法键（只要求必备键存在，不要求键集相等）。
 
-## 3. direct 信封（13 个）
+## 3. direct 信封（16 个）
 
 | 命令 | 静态契约 | 已知实际根 |
 |---|---|---|
@@ -115,4 +115,4 @@ matrix-core 覆盖全部 26 个 core standard 命令的成功路径，每条 cas
 下一步（P182.1e）：失败盘点在
 [ENVELOPE_FAILURE_INVENTORY](ENVELOPE_FAILURE_INVENTORY.md)（只读），严格失败契约与
 4 条 hybrid 例外在 [ENVELOPE_FAILURE_CONTRACT](ENVELOPE_FAILURE_CONTRACT.md)；
-exp 6 条按降级通道；13 个 direct 例外逐个裁决（含 `paths` 与 `snapshot list` 双根）。
+exp 6 条按降级通道；16 个 direct 例外逐个裁决（含 `paths` 与 `snapshot list` 双根）。
