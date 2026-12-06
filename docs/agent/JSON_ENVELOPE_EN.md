@@ -44,6 +44,28 @@ carry `ok`.
   typically `E_SIGNAL_NOT_FOUND`;
 - check both `ok` and `error_code`; exit code alone is not the contract.
 
+## Recovery metadata
+
+Usage failures with `--json` include additive recovery fields:
+
+```json
+{
+  "ok": false,
+  "command": "stats",
+  "error": "--file or --filelist is required",
+  "error_code": "E_USAGE",
+  "hint": "check the command's required options; use capabilities --json for the surface",
+  "next": "sv_query capabilities --json",
+  "doc": "docs/agent/CAPABILITIES_EN.md",
+  "retryable": false
+}
+```
+
+`sv_query.cli._recovery` maps `E_USAGE`, `E_SIGNAL_NOT_FOUND`,
+`E_FILE_NOT_FOUND`, `E_FILELIST_NOT_FOUND`, `E_ELABORATION_FAILED`,
+`E_SNAPSHOT_NO_MIG` and `E_UNSUPPORTED_OP` to recovery guidance. They are
+additive; existing `ok`/`error`/`error_code` semantics do not change.
+
 ## Unknown vs false
 
 ```text

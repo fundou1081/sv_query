@@ -11,6 +11,7 @@ import logging
 import os
 import sys
 from contextlib import contextmanager
+from contextlib import nullcontext as _nullcontext
 from pathlib import Path
 
 # 设置 sys.path - 允许直接运行或作为模块运行
@@ -23,6 +24,8 @@ ensure_on_path(SRC_DIR, PROJECT_ROOT)
 # [P197.8] Quiet is a ContextVar; flags are filtered into a local argv copy,
 # never by mutating sys.argv.
 import typer  # noqa: E402
+from click.exceptions import Exit as ClickExit
+from click.exceptions import UsageError
 
 # [C-Flaky-3b 2026-06-27 disabled] 经验证 CLI 入口 reclaim 让 subprocess 更慢
 # 甚至更不稳定 (4GB 分配 + 父进程已有 reclaim 时累积). 只依赖 conftest.py
@@ -156,8 +159,9 @@ def stats_callback(
     from sv_query.trace.core.compiler import CompilationError
 
     if not file and not filelist:
-        typer.echo("Error: --file or --filelist is required", err=True)
-        raise typer.Exit(code=1)
+        from sv_query.cli._recovery import emit_usage_error
+        emit_usage_error("--file or --filelist is required",
+                        json_output=json_output, pretty=pretty, command="stats")
 
     try:
         tracer = _build_tracer(
@@ -271,7 +275,7 @@ def stats_callback(
             )
             print(json_mod.dumps(payload, indent=2 if pretty else None,
                                  ensure_ascii=False))
-            raise typer.Exit(code=1) from None
+            raise SystemExit(1) from None
         # [ADD 2026-06-11 任务3] 统一 catch, 不暴露 Python traceback
         handle_compilation_error(e)
 
@@ -484,9 +488,69 @@ def _filter_quiet_args(argv: list[str]) -> list[str]:
     return out
 
 
+def _emit_usage_from_capture(captured) -> None:
+    import json
+
+    from sv_query.cli._recovery import recovery_for
+    text = captured.getvalue().strip()
+    message = next((line.strip() for line in reversed(text.splitlines())
+                    if line.strip()), "invalid command usage")
+    print(json.dumps({
+        "ok": False,
+        "command": _command_label(),
+        "error": {"type": "BadParameter", "message": message},
+        "error_code": "E_USAGE",
+        **recovery_for("E_USAGE"),
+    }, indent=2, ensure_ascii=False))
+    raise SystemExit(2)
+
+
+class _TeeText:
+    """Write stderr to both the real stream and a usage-capture buffer."""
+
+    def __init__(self, capture, target):
+        self.capture = capture
+        self.target = target
+
+    def write(self, text):
+        self.capture.write(text)
+        return self.target.write(text)
+
+    def flush(self):
+        return self.target.flush()
+
+    def __getattr__(self, name):
+        return getattr(self.target, name)
+
+
+def _invoke_app(args: list[str], captured) -> object:
+    import inspect
+    from contextlib import redirect_stderr
+
+    context = (redirect_stderr(_TeeText(captured, sys.stderr))
+               if captured is not None else _nullcontext())
+    with context:
+        if "standalone_mode" in inspect.signature(app).parameters:
+            return app(args=args, standalone_mode=False)
+        # Tests replace `app` with a minimal callable; keep that seam working.
+        return app(args=args)
+
+
 def _run_app(args: list[str], quiet: bool) -> None:
-    with quiet_context(quiet):
-        app(args=args)
+    import io
+
+    captured = io.StringIO() if json_requested() else None
+    try:
+        with quiet_context(quiet):
+            result = _invoke_app(args, captured)
+    except SystemExit as exc:
+        if exc.code == 2 and captured is not None:
+            _emit_usage_from_capture(captured)
+        raise
+    if result == 2 and captured is not None:
+        _emit_usage_from_capture(captured)
+    if isinstance(result, int) and result != 0:
+        raise SystemExit(result)
 
 
 @contextmanager
@@ -526,10 +590,45 @@ def _handle_unexpected_error(e: BaseException) -> None:
     raise
 
 
-def run() -> None:
-    """CLI 统一入口; no sys.argv mutation, quiet scoped to this invocation."""
+def _handle_usage_error(e: UsageError) -> None:
+    message = str(e).strip() or type(e).__name__
+    if json_requested():
+        import json
+
+        from sv_query.cli._recovery import recovery_for
+        payload = {
+            "ok": False,
+            "command": _command_label(),
+            "error": {"type": type(e).__name__, "message": message},
+            "error_code": "E_USAGE",
+            **recovery_for("E_USAGE"),
+        }
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        raise SystemExit(2) from None
+    print(f"sv_query: error: {message}", file=sys.stderr)
+    raise SystemExit(2) from None
+
+
+def _execute(args: list[str], quiet: bool) -> None:
     from sv_query.trace.core.compiler import CompilationError
 
+    try:
+        with _quiet_logging(quiet):
+            _run_app(args, quiet)
+    except UsageError as e:
+        _handle_usage_error(e)
+    except ClickExit as e:
+        raise SystemExit(e.exit_code) from None
+    except (CompilationError, OSError, UnicodeDecodeError) as e:
+        _handle_known_error(e)
+    except typer.Exit:
+        raise
+    except Exception as e:
+        _handle_unexpected_error(e)
+
+
+def run() -> None:
+    """CLI 统一入口; no sys.argv mutation, quiet scoped to this invocation."""
     raw = list(sys.argv[1:])
     args = _filter_quiet_args(raw)
     json_mode = "--json" in raw or "-j" in raw
@@ -539,14 +638,7 @@ def run() -> None:
     quiet = not verbose and (env_quiet or json_mode or "--quiet" in raw or "-q" in raw)
     token = set_invocation_args(raw)
     try:
-        with _quiet_logging(quiet):
-            _run_app(args, quiet)
-    except (CompilationError, OSError, UnicodeDecodeError) as e:
-        _handle_known_error(e)
-    except typer.Exit:
-        raise
-    except Exception as e:
-        _handle_unexpected_error(e)
+        _execute(args, quiet)
     finally:
         reset_invocation_args(token)
 

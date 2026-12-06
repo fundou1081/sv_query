@@ -24,8 +24,9 @@ _CALL_KW = {"if", "for", "while", "case", "return", "sizeof", "new", "function",
 def _require_source(file, filelist, json_output, pretty):
     if file or filelist:
         return
-    fail("--file or --filelist is required", json_output, pretty,
-         hint="例如 `sv_query class packet --relations -f top.sv`")
+    from sv_query.cli._recovery import emit_usage_error
+    emit_usage_error("--file or --filelist is required",
+                     json_output=json_output, pretty=pretty, command="class")
 
 
 def _call_receiver(adapter, node):

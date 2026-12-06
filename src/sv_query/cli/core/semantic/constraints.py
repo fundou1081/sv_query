@@ -87,15 +87,10 @@ def _print_constraints(resolved: str, items: list[dict]) -> None:
 def _require_source(file, filelist, json_output, pretty):
     if file or filelist:
         return
-    data = {"ok": False, "command": "trace_constraints",
-            "error": "--file or --filelist is required",
-            "errors": ["--file or --filelist is required"],
-            "hint": "例如 `sv_query trace constraints top.e.p.addr -f top.sv`"}
-    if json_output:
-        emit_json(data, pretty)
-    else:
-        print("Error: --file or --filelist is required", file=sys.stderr)
-    raise typer.Exit(code=1)
+    from sv_query.cli._recovery import emit_usage_error
+    emit_usage_error("--file or --filelist is required",
+                     json_output=json_output, pretty=pretty,
+                     command="trace constraints")
 
 
 def constraints_cmd(

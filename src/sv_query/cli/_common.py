@@ -413,7 +413,7 @@ def handle_compilation_error(e: CompilationError, ) -> None:
             "      Fix the root cause (fixture / src / filelist) instead of bypassing the check.",
             file=sys.stderr,
         )
-    raise typer.Exit(code=1) from None
+    raise SystemExit(1) from None
 
 
 # ----------------------------------------------------------------------------

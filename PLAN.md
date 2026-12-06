@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P205.4 JSON usage errors + unified hint/next/doc recovery metadata <待做>
+current item : P205.5 step-by-step onboarding + error-handling runbook (EN/ZH) <待做>
 
 ## 计划树
 
@@ -719,7 +719,7 @@ P205 onboarding + skill packaging (2026-12-06 external trial feedback) <进行�
 -- P205.1 consolidate canonical agent skill + manifest/hash + generated mirrors <已完成>
 -- P205.2 bundle skill assets in wheel + `sv_query skill` print/install/check <已完成>
 -- P205.3 `sv_query demo` bundled fixture + `sv_query doctor` <已完成>
--- P205.4 JSON usage errors + unified hint/next/doc recovery metadata <待做>
+-- P205.4 JSON usage errors + unified hint/next/doc recovery metadata <已完成>
 -- P205.5 step-by-step onboarding + error-handling runbook (EN/ZH) <待做>
 -- P205.6 0.3.15 release + review <待做>
 
@@ -1189,3 +1189,4 @@ P4 已完成归档 <已完成>
 | 2026-12-06 | P205.1 完成：canonical skill + manifest/hash + 15 mirrors；wheel 已验证打包；gate 3690 |
 | 2026-12-06 | P205.2 完成：`sv_query skill --print/--install/--check`；命令面 46/40/2/32/14；gate 3694 |
 | 2026-12-06 | P205.3 完成：bundled demo + doctor；命令面 48/42/2/32/16；gate 3697 |
+| 2026-12-06 | P205.4 完成：JSON usage E_USAGE + hint/next/doc/retryable 恢复映射；gate 3700 |

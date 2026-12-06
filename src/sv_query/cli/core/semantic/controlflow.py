@@ -119,8 +119,9 @@ def analyze(
     只是输出形状更窄。用 `--conditions-only` 取子视图。
     """
     if not file and not filelist:
-        typer.echo("Error: --file or --filelist is required", err=True)
-        raise typer.Exit(code=1)
+        from sv_query.cli._recovery import emit_usage_error
+        emit_usage_error("--file or --filelist is required",
+                        json_output=json_output, pretty=pretty, command="controlflow")
 
     try:
         tracer = _build_tracer(
@@ -245,8 +246,9 @@ def list_conditioned(
 ) -> None:
     """List all signals with conditional drivers"""
     if not file and not filelist:
-        typer.echo("Error: --file or --filelist is required", err=True)
-        raise typer.Exit(code=1)
+        from sv_query.cli._recovery import emit_usage_error
+        emit_usage_error("--file or --filelist is required",
+                        json_output=json_output, pretty=pretty, command="controlflow")
 
     try:
         tracer = _build_tracer(

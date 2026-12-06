@@ -80,4 +80,16 @@ per process.
 4. Read [KNOWN_LIMITATIONS](KNOWN_LIMITATIONS.md) before treating an empty
    answer as proof of absence.
 
+## 6. If a command fails
+
+With `--json`, usage errors are structured and include recovery fields:
+
+```bash
+sv_query stats --json
+# ok=false, error_code=E_USAGE, hint/next/doc/retryable
+```
+
+For target/source/snapshot errors, follow `hint`/`next` rather than retrying the
+same query. `sv_query doctor --json` checks the environment and packaged assets.
+
 Next: [USER_GUIDE](USER_GUIDE.md) · [AGENT query protocol](../.agents/skills/query-protocol/SKILL.md) · [BETA_CONTRACT](BETA_CONTRACT.md)

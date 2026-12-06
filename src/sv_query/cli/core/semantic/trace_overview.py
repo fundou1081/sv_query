@@ -43,8 +43,9 @@ def overview(
       sv_query trace overview top.a top.b -f top.sv --json | jq
     """
     if not file and not filelist:
-        typer.echo("Error: --file or --filelist is required", err=True)
-        raise typer.Exit(code=1)
+        from sv_query.cli._recovery import emit_usage_error
+        emit_usage_error("--file or --filelist is required",
+                        json_output=json_output, pretty=pretty, command="trace overview")
 
     # ── 公共 tracer (编译一次, 复用) ──
     from sv_query.cli._common import _build_tracer as _bt

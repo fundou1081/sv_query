@@ -108,7 +108,7 @@ def skill(
         _emit({"ok": False, "command": "skill",
                "error": "choose exactly one of --print, --install, --check",
                "error_code": "E_USAGE"}, json_output)
-        raise typer.Exit(2)
+        raise SystemExit(2)
     if print_skill:
         if json_output:
             _emit({"ok": True, "command": "skill print",
@@ -121,7 +121,7 @@ def skill(
         data = _install(install, force)
         _emit(data, json_output)
         if not data.get("ok"):
-            raise typer.Exit(1)
+            raise SystemExit(1)
         return
     data = _check(check)
     if json_output and pretty:
@@ -129,4 +129,4 @@ def skill(
     else:
         _emit(data, json_output)
     if not data.get("ok") or data.get("result", {}).get("status") != "current":
-        raise typer.Exit(1)
+        raise SystemExit(1)
