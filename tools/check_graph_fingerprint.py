@@ -5,8 +5,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -49,10 +52,19 @@ def _graph_payload(graph) -> dict:
 
 
 def _query(filelist: Path, *args: str) -> dict:
-    proc = subprocess.run(
-        [sys.executable, "run_cli.py", *args, "--filelist", str(filelist),
-         "--json", "--no-cache"],
-        cwd=ROOT, capture_output=True, text=True, timeout=180)
+    # `verify claim` does not accept --no-cache; isolate every query with a
+    # throwaway cache directory instead. This also keeps error text stable
+    # across platforms (no host cache path leaks into the payload).
+    cache_dir = tempfile.mkdtemp(prefix="svq-fingerprint-")
+    env = dict(os.environ)
+    env["SVQ_CACHE_DIR"] = cache_dir
+    try:
+        proc = subprocess.run(
+            [sys.executable, "run_cli.py", *args, "--filelist", str(filelist),
+             "--json"],
+            cwd=ROOT, capture_output=True, text=True, timeout=180, env=env)
+    finally:
+        shutil.rmtree(cache_dir, ignore_errors=True)
     try:
         data = json.loads(proc.stdout)
     except json.JSONDecodeError:
