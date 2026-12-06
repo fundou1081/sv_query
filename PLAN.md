@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P204.7.6 split query/signal.py serially after builder acceptance: bit_algebra -> expr_bit_mapping -> traversal facade <进行中>
+current item : P204.8 docs asset slimming (docs/images + POC only; docs/validation evidence stays) <待做>
 
 ## 计划树
 
@@ -1108,7 +1108,7 @@ P204 structural-debt review follow-up (2026-12-05 external review) <待做>
 -- P204.4 test bootstrap/private-graph-access ratchet (`sys.path.insert`, `_edge_data`) <已完成>
 -- P204.5 mypy coverage ratchet (scoped -> measured, only grow) <已完成>
 -- P204.6 property-based bit-mapping tests (concat/slice/truncate conservation) <已完成>
--- P204.7 graph_builder/query.signal staged decomposition; not a blanket 6-9 day rewrite <待做>
+-- P204.7 graph_builder/query.signal staged decomposition; not a blanket 6-9 day rewrite <已完成>
 -- P204.7.1 full-field graph/evidence/verify fingerprint + Stage-order baseline (fresh/no-cache; golden_mini mandatory, CVA6/darkriscv optional) <已完成>
 -- P204.7.2 absorb 4 tail passes into GraphPipeline with explicit barrier + order assertion (packed/dynamic/function/runtime) <已完成>
 -- P204.9 1.0 admission criteria + pyslang upgrade contract/ADR <已完成>
@@ -1116,7 +1116,7 @@ P204 structural-debt review follow-up (2026-12-05 external review) <待做>
 -- P204.7.3 marking-domain pilot: context/ownership + characterization tests; stop if migration cost exceeds gate <已完成>
 -- P204.7.4 continue domain extraction after pilot: port_ternary -> interface -> expression_ir -> struct -> bit -> instances <已完成>
 -- P204.7.5 remove internal compatibility re-exports + line ratchet (whitelist shrink-only) <已完成>
--- P204.7.6 split query/signal.py serially after builder acceptance: bit_algebra -> expr_bit_mapping -> traversal facade <进行中>
+-- P204.7.6 split query/signal.py serially after builder acceptance: bit_algebra -> expr_bit_mapping -> traversal facade <已完成>
 -- P204.8 docs asset slimming (docs/images + POC only; docs/validation evidence stays) <待做>
 
 P4 已完成归档 <已完成>
@@ -1169,3 +1169,4 @@ P4 已完成归档 <已完成>
 | 2026-12-06 | P204.7.3 完成：marking 域试点迁出（graph_builder -380 行），指纹/stage 不变；gate 3669 |
 | 2026-12-06 | P204.7.4 完成：7 个域迁出，graph_builder 2712→845 行，指纹/Stage 不变；gate 3681 |
 | 2026-12-06 | P204.7.5 完成：移除 graph_builder/driver_extractor 兼容 re-export，加 3 文件行数 shrink-only 预算；gate 3684 |
+| 2026-12-06 | P204.7.6 完成：signal.py 2204→468，拆出 traversal/expr/bit 三模块；P204.7 整体收口；gate 3687 |
