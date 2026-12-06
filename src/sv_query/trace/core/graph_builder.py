@@ -11,6 +11,7 @@ from typing import Any
 from .._safe import safe_attr, safe_str  # [iter_182]
 from .builder.context import GraphBuildContext
 from .builder.graph_pipeline import GraphPipeline, Stage
+from .builder.passes.expression_ir import attach_expression_ir
 from .builder.passes.interface import (
     bridge_interface_member_signals,
     set_interface_modport_dirs,
@@ -234,91 +235,9 @@ class GraphBuilder:
         self.stage_order = pipeline.run()
         return self.graph
 
-    def _concat_targets(self, lhs_expr, rhs_expr, module_name):
-        from .concat_layout import pair, signal_part
-
-        layout = pair(lhs_expr, rhs_expr)
-        if layout is None:
-            return None
-        targets = []
-        for item in layout:
-            part = signal_part(item.lhs.expr)
-            if part is not None:
-                base, rng = part
-                if rng is None:
-                    suffix = ""
-                elif rng[0] == rng[1]:
-                    suffix = f"[{rng[0]}]"
-                else:
-                    suffix = f"[{rng[0]}:{rng[1]}]"
-                targets.append(f"{module_name}.{base}{suffix}")
-        return targets
-
-    def _assignment_parts(self, assign, module):
-        from .expression_builder import build_expr
-        from .extractors._common import get_signal
-
-        raw = getattr(assign, "assignment", None)
-        if (raw is None or not hasattr(raw, "left") or not hasattr(raw, "right")
-                or raw.left is None or raw.right is None):
-            return None
-        genvar_ctx = self.adapter.get_genvar_context(assign) or {}
-        lhs_name = get_signal(raw.left, genvar_ctx, current_module=module)
-        if not lhs_name:
-            return None
-        return lhs_name, build_expr(raw.left), build_expr(raw.right)
-
-    def _assignment_ir(self, assign, module, module_name, store, assignments):
-        """Build/store one continuous assignment; return (aid, root_id, targets)."""
-        import hashlib
-
-        from .expression_ir import AssignmentExpr
-
-        parts = self._assignment_parts(assign, module)
-        if parts is None:
-            return None
-        lhs_name, lhs_expr, rhs_expr = parts
-        concat = lhs_expr.op == "Concat"
-        if concat:
-            targets = self._concat_targets(lhs_expr, rhs_expr, module_name)
-            if targets is None:
-                return None
-        else:
-            if "{" in lhs_name:
-                return None
-            targets = [f"{module_name}.{lhs_name}"]
-        assignment = AssignmentExpr(lhs=lhs_expr, rhs=rhs_expr, assign_type="continuous")
-        aid = "assign:" + hashlib.sha256(
-            f"{module_name}:{lhs_name}:{lhs_expr.expr_id}:{rhs_expr.expr_id}".encode()
-        ).hexdigest()[:16]
-        assignments[aid] = assignment
-        store.add(lhs_expr)
-        return aid, store.add(rhs_expr), targets
-
-    def _attach_expression_ir(self) -> None:
-        """Attach semantic expression IR for continuous assignments (P198.3)."""
-        from .expression_ir import ExpressionStore
-
-        store = ExpressionStore()
-        assignments = {}
-        modules = self._instance_paths or [
-            (str(self.adapter.get_module_name(m)), m)
-            for m in self.adapter.get_modules()]
-        for instance_path, module in modules:
-            module_name = str(instance_path)
-            for assign in self.adapter.get_assignments(module):
-                built = self._assignment_ir(
-                    assign, module, module_name, store, assignments)
-                if built is None:
-                    continue
-                aid, root_id, targets = built
-                for target in targets:
-                    for edge in self.graph._edge_data_for_dst(target):
-                        if edge.kind.name != "DRIVER":
-                            continue
-                        edge.expr_id = root_id
-                        edge.assignment_id = aid
-        self.graph.set_expression_ir(store, assignments)
+    def _attach_expression_ir(self):
+        attach_expression_ir(GraphBuildContext(
+            self.graph, self.adapter, instance_paths=self._instance_paths))
 
     def _expand_slice_bit_nodes(self) -> None:
         """[iter_291 / PLAN P5.4 F3] 把切片赋值展开成**逐位节点 + 位对位 DRIVER**。

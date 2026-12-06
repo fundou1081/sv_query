@@ -13,3 +13,4 @@ class GraphBuildContext:
 
     graph: SignalGraph
     adapter: Any = None
+    instance_paths: list[tuple[str, object]] | None = None
