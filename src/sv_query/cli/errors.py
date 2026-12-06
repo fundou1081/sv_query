@@ -109,6 +109,8 @@ def make_error(
         "error_code": code.value,
         "errors": [message],
     }
+    from sv_query.cli._recovery import recovery_for
+    result.update(recovery_for(code.value))
     result.update(details)
     return result
 

@@ -44,6 +44,10 @@ def fail(msg: str, json_output: bool, pretty: bool, **extra) -> None:
         typer.Exit: 始终 rc=1
     """
     payload = {"ok": False, "error": msg, **extra}
+    code = payload.get("error_code")
+    if code:
+        from sv_query.cli._recovery import recovery_for
+        payload.update(recovery_for(str(code)))
     if json_output:
         typer.echo(json.dumps(payload, indent=2 if pretty else None, ensure_ascii=False))
     else:

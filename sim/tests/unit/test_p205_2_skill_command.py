@@ -63,3 +63,18 @@ def test_skill_without_action_is_one_json_document():
     data = json.loads(out)
     assert data["error_code"] == "E_USAGE"
     assert data["hint"] and data["next"] and data["doc"]
+
+
+def test_generated_schema_accepts_mode_specific_skill_results():
+    import jsonschema
+    schema = json.loads((ROOT / "tools/generated_result_schema.json").read_text())
+    command = schema["commands"]["skill"]
+    for result in (
+        {"skill": "# skill", "manifest": {}},
+        {"target": "/tmp/x", "version": "0.3.15", "files": ["SKILL.md"]},
+        {"target": "/tmp/x", "status": "current", "version": "0.3.15",
+         "installed_version": "0.3.15", "skill_sha256": "a",
+         "expected_skill_sha256": "a", "stale_reasons": []},
+    ):
+        jsonschema.validate(result, {"type": "object", **command,
+                                     "additionalProperties": True})

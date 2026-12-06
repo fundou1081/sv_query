@@ -20,7 +20,7 @@
   - `docs/validation/reviews/2026-12-04_3bb7e422.md` (0.3.13 release review, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-12-06_19c9df35.md` (0.3.14 release review, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-12-06_1645deec.md` (0.3.15 interim review, FAIL; fixed on final HEAD)
-  - `docs/validation/reviews/2026-12-07_e4fb24fe.md` (0.3.15 final-HEAD review, PASS WITH CAVEATS; P2-1 fixed in c55e38d5, addendum required)
+  - `docs/validation/reviews/2026-12-07_e4fb24fe.md` (0.3.15 final-HEAD review, PASS WITH CAVEATS; final addendum covers c55e38d5/90136ae9; residual P2 recovery/schema fixed before tag)
   - reviewer: independent DeepSeek Harness worker (`deepseek-flash`), read-only.
 
 - [x] `PLAN.md` current item and release scope agree.

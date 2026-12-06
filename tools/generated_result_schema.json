@@ -468,7 +468,18 @@
       "required": []
     },
     "skill": {
-      "optional": [],
+      "optional": [
+        "expected_skill_sha256",
+        "files",
+        "installed_version",
+        "manifest",
+        "skill",
+        "skill_sha256",
+        "stale_reasons",
+        "status",
+        "target",
+        "version"
+      ],
       "properties": {
         "expected_skill_sha256": {},
         "files": {},
@@ -481,18 +492,7 @@
         "target": {},
         "version": {}
       },
-      "required": [
-        "skill",
-        "manifest",
-        "target",
-        "version",
-        "files",
-        "status",
-        "installed_version",
-        "skill_sha256",
-        "expected_skill_sha256",
-        "stale_reasons"
-      ]
+      "required": []
     },
     "snapshot compare": {
       "optional": [],

@@ -49,3 +49,11 @@ def test_operational_error_has_recovery_metadata():
     data = json.loads(proc.stdout)
     assert data["error_code"] == "E_FILE_NOT_FOUND"
     assert {"hint", "next", "doc", "retryable"} <= set(data)
+
+
+def test_make_error_path_has_recovery_metadata():
+    proc = _run("drivers", "--json")
+    assert proc.returncode == 1
+    data = json.loads(proc.stdout)
+    assert data["error_code"] == "E_INVALID_INPUT"
+    assert {"hint", "next", "doc", "retryable"} <= set(data)
