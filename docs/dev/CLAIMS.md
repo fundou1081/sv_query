@@ -177,6 +177,7 @@
 | C-158 | P204.7.4 domain extraction complete: seven pass modules behind GraphBuildContext; graph_builder 2712->845 lines with unchanged graph/query/21-stage fingerprints (P204.7.4) | code/test | domain regression files; `graph_fingerprint_baseline.json`; gate 3681 | `scoped` |
 | C-159 | graph_builder/driver_extractor no longer advertise compatibility re-exports; three monolith files are guarded by a shrink-only line budget (P204.7.5) | code/test | `test_p204_7_5_line_budget.py`; gate 3684 | `scoped` |
 | C-160 | pure bit/literal algebra is extracted from SignalTracer into query/bit_algebra.py; bit behavior preserved after fixing orphan decorators (P204.7.6 partial) | code/test | `test_p204_7_6_bit_algebra.py`; gate 3687 | `scoped` |
+| C-161 | expression bit mapping lives in ExprBitMapper mixin; SignalTracer keeps the private method API and bit behavior unchanged (P204.7.6 partial) | code/test | existing bit-mapping tests; gate 3687 | `scoped` |
 
 ---
 
