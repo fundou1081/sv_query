@@ -17,13 +17,13 @@ def _row(claim_id: str) -> str:
 
 def test_a27_claim_rows_match_evidence():
     assert "E_ELABORATION_FAILED" in _row("C-26")
-    assert "31" in _row("C-39")
+    assert "32" in _row("C-39")
     assert "test_p200_08_query_service.py" in _row("C-58")
-    assert "scanner 2623 findings/10 allowed/0 new" in _row("C-104")
+    assert "scanner 2621 findings/10 allowed/0 new" in _row("C-104")
 
     sys.path.insert(0, str(ROOT / "tools"))
     import check_core_except as gate
-    assert "31" in _row("C-39") and len(gate.CORE_FILES) == 31
+    assert "32" in _row("C-39") and len(gate.CORE_FILES) == 32
 
 
 def test_a27_scanner_count_matches_claim():
@@ -33,7 +33,7 @@ def test_a27_scanner_count_matches_claim():
     assert proc.returncode == 0, proc.stderr[-400:]
     data = json.loads(proc.stdout)
     assert data["ok"] is True
-    assert len(data["findings"]) == 2623
+    assert len(data["findings"]) == 2621
 
 
 def test_a27_paths_and_filelist_wording():
