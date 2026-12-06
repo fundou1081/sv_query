@@ -3,6 +3,22 @@
 > 完整历史 changelog. README 短版只展示"为什么用 sv_query" + 5 分钟上手.
 > 详细 release notes 看这里.
 
+## 2026-12-06 (0.3.14 beta — P204 structural-debt closure, published)
+
+- P204.1 package metadata aligned with agent query/verify positioning.
+- P204.2 Session op list generated from the CLI registry; Session stays CLI-free.
+- P204.3 iteration-marker ratchet; P204.4 test path/private-graph ratchet;
+  P204.5 mypy coverage ratchet.
+- P204.6 Hypothesis property tests for concat/slice/truncate bit layout.
+- P204.7 graph_builder/query.signal staged decomposition:
+  graph_builder 2712 -> 836 lines; query/signal 2204 -> 468 lines;
+  21-stage declarative pipeline; full-field graph/query/order fingerprint.
+- P204.8 removed 60 unreferenced docs images (~6.7 MB); validation evidence kept.
+- P204.9 1.0 admission + pyslang v12 upgrade ADRs.
+- P204.10 English query-protocol/capabilities/envelope/migration contracts.
+- No semantic behavior change: graph/query/stage fingerprints unchanged.
+- Full gate: 3687 passed / 0 failed / 126 deferred; graph semantics 44.
+
 ## 2026-12-04 (0.3.13 beta — P202 empirical hardening, published)
 
 - P202.1 connection scope: nested/instance-array/same-name generate nets.
