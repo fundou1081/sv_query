@@ -16,3 +16,5 @@ class GraphBuildContext:
     instance_paths: list[tuple[str, object]] | None = None
     struct_members: dict[str, set[str]] | None = None
     struct_layouts: dict[str, dict[str, tuple[int, int]]] | None = None
+    target_module: str | None = None
+    root: Any = None
