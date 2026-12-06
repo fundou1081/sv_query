@@ -17,7 +17,7 @@ def _row(claim_id: str) -> str:
 
 def test_a27_claim_rows_match_evidence():
     assert "E_ELABORATION_FAILED" in _row("C-26")
-    assert "29" in _row("C-39")
+    assert "30" in _row("C-39")
     assert "test_p200_08_query_service.py" in _row("C-58")
     assert "scanner 2623 findings/10 allowed/0 new" in _row("C-104")
 
