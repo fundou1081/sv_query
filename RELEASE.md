@@ -20,7 +20,7 @@
   - `docs/validation/reviews/2026-12-04_3bb7e422.md` (0.3.13 release review, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-12-06_19c9df35.md` (0.3.14 release review, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-12-06_1645deec.md` (0.3.15 interim review, FAIL; fixed on final HEAD)
-  - `docs/validation/reviews/2026-12-07_e4fb24fe.md` (0.3.15 final-HEAD review, PASS WITH CAVEATS; final addendum covers c55e38d5/90136ae9; residual P2 recovery/schema fixed before tag)
+  - `docs/validation/reviews/2026-12-07_e4fb24fe.md` (0.3.15 final-HEAD review, PASS WITH CAVEATS; final addendum covers d303a5f2; residual P2 recovery/schema fixed before tag)
   - reviewer: independent DeepSeek Harness worker (`deepseek-flash`), read-only.
 
 - [x] `PLAN.md` current item and release scope agree.
@@ -32,7 +32,7 @@
 - [x] No `package.json` / `package-lock.json` at the repository root.
 - [x] Dependency ranges are compatible ranges, not exact runtime pins.
 - [x] CI matrix is green on Ubuntu and macOS for Python 3.11/3.12
-  (`Tests` run 47676555389 / `Benchmark` 47676555241 at `c55e38d5`; CI CC analyzed 5 changed src files and lint passed. The tag workflow also runs release-check before build/publish).
+  (`Tests` run 47681729526 / `Benchmark` 47681729525 at `d303a5f2`; CI CC analyzed 3 changed src files and lint passed. The tag workflow also runs release-check before build/publish).
 
 ## 2. Local verification
 
