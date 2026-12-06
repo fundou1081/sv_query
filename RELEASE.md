@@ -114,7 +114,7 @@ sv_query 0.3.10 published 2026-11-30 (P199 semantic reset / CDC removal / scanne
 sv_query 0.3.11 published 2026-12-03 (P200 audit fixes)
 sv_query 0.3.12 published 2026-12-03 (P201 empirical hardening)
 sv_query 0.3.13 published 2026-12-04 (P202/P194.5k hardening)
-sv_query 0.3.14 release prepared 2026-12-06 (P204 structural-debt closure; pending tag)
+sv_query 0.3.14 published 2026-12-06 (P204 structural-debt closure; tag v0.3.14 -> 5bd851b7)
 ```
 
 ## 5. Rollback

@@ -2,15 +2,15 @@
 
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
-> **状态**: 0.3.14 发布准备中；0.3.13 已发布（PyPI/GitHub tag v0.3.13）。
-> **最后更新**: 2026-12-06（0.3.14 release gate）
+> **状态**: 0.3.14 已发布（PyPI/GitHub tag v0.3.14 -> 5bd851b7）；0.3.13 为上一版。
+> **最后更新**: 2026-12-06（0.3.14 published）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P206.3 fix P2 release/docs caveats** `<进行中>`
-- **发布**: 0.3.14 准备中；tag 未创建。
+- **当前 item**: **P193.10 first 2–3 heterogeneous trial users + feedback loop** `<待做>`
+- **发布**: 0.3.14 已发布；tag `v0.3.14` -> `5bd851b7`。
 - **剩余产品叶子**:
   - P193.10（外部 trial users）
   - P194.5d（blocked，外部 benchmark）

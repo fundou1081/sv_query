@@ -3,7 +3,7 @@
 > 完整历史 changelog. README 短版只展示"为什么用 sv_query" + 5 分钟上手.
 > 详细 release notes 看这里.
 
-## 2026-12-06 (0.3.14 beta — P204 structural-debt closure)
+## 2026-12-06 (0.3.14 beta — P204 structural-debt closure, published)
 
 - P204.1 package metadata aligned with agent query/verify positioning.
 - P204.2 Session op list generated from the CLI registry; Session stays CLI-free.

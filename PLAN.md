@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P206.4 tag v0.3.14, GitHub release-check, PyPI publish + clean-venv smoke <进行中>
+current item : P193.10 first 2–3 heterogeneous trial users + feedback loop <待做>
 
 ## 计划树
 
@@ -709,11 +709,11 @@ P197 independent code-smell / robustness audit follow-up (2026-11-23) <已完成
 -- P197.24 array-element CLI precision + warm-cache metadata test <已完成>
 -- P197.25 capabilities marker baseline migration for array-element precision <已完成>
 
-P206 0.3.14 release gate (P204 closure) <进行中>
+P206 0.3.14 release gate (P204 closure) <已完成>
 -- P206.1 version/changelog/README + full gate at final HEAD <已完成>
 -- P206.2 independent release review artifact <已完成>
 -- P206.3 fix P2 release/docs caveats (RELEASE/PLAN/TODO/INDEX/claims/help) <已完成>
--- P206.4 tag v0.3.14, GitHub release-check, PyPI publish + clean-venv smoke <进行中>
+-- P206.4 tag v0.3.14, GitHub release-check, PyPI publish + clean-venv smoke <已完成>
 
 P193 external trial readiness (2026-11-21 review) <待做>
 -- P193.1 fix sim/tests/config absolute symlink + clone hygiene <已完成>
@@ -1177,3 +1177,4 @@ P4 已完成归档 <已完成>
 | 2026-12-06 | P204.7.5 完成：移除 graph_builder/driver_extractor 兼容 re-export，加 3 文件行数 shrink-only 预算；gate 3684 |
 | 2026-12-06 | P204.7.6 完成：signal.py 2204→468，拆出 traversal/expr/bit 三模块；P204.7 整体收口；gate 3687 |
 | 2026-12-06 | P204.8 完成：删除 60 个未引用 docs/images（6.7MB），docs/validation 保留；P204 全部收口 |
+| 2026-12-06 | P206 完成：v0.3.14 tag 5bd851b7；release workflow 全绿；PyPI 0.3.14 clean-venv smoke 通过 |
