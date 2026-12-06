@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P205.3 sv_query demo + sv_query doctor <待做>
+current item : P205.3 `sv_query demo` bundled fixture + `sv_query doctor` <待做>
 
 ## 计划树
 
