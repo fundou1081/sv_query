@@ -179,6 +179,7 @@
 | C-160 | pure bit/literal algebra is extracted from SignalTracer into query/bit_algebra.py; bit behavior preserved after fixing orphan decorators (P204.7.6 partial) | code/test | `test_p204_7_6_bit_algebra.py`; gate 3687 | `scoped` |
 | C-161 | expression bit mapping lives in ExprBitMapper mixin; SignalTracer keeps the private method API and bit behavior unchanged (P204.7.6 partial) | code/test | existing bit-mapping tests; gate 3687 | `scoped` |
 | C-162 | query/signal.py split complete: 2204->468 lines with traversal/expr/bit modules; facade and private method names preserved; fingerprints unchanged (P204.7.6) | code/test | `test_signal_no_full_graph_scan.py`; gate 3687 | `verified` |
+| C-163 | docs/images was reduced by 60 unreferenced files (~6.7MB); docs/validation evidence and POC evidence remain; check_docs strict passes (P204.8) | docs | `docs/validation/P204_8_ASSETS_2026-12-06.md`; check_docs | `verified` |
 
 ---
 

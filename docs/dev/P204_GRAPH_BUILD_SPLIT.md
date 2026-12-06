@@ -1,6 +1,6 @@
 # P204.7 — graph_builder / query.signal staged decomposition
 
-Status: plan only. No semantic change is authorized by this document.
+Status: completed 2026-12-06 (P204.7.1–P204.7.6). No semantic change was authorized by this document.
 
 ## Verified facts
 
@@ -11,15 +11,15 @@ post-pipeline passes        4 (~422 lines), imperative after pipeline.run()
 query/signal.py             2204 lines / 80 defs
 docs                        no docs/archive/ directory
 docs/validation             656 files total; ~6.1MB evidence/reviews (keep)
-docs/images                 ~6.7MB (slimmable)
+docs/images                 removed by P204.8 (60 unreferenced files, ~6.7MB)
 sys.path.insert in tests    319
 _edge_data references       81
 ```
 
 Correction to the earlier review: there is no `docs/archive/` with 600 files.
 The large directory is `docs/validation`, the public-claim evidence chain; it
-must not be migrated away. Only `docs/images` and old POC assets are candidates
-for slimming.
+is retained. P204.8 removed the unreferenced `docs/images` set; the small POC
+scripts/tests remain because they back the pyslang native-API evidence.
 
 ## Route
 

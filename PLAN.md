@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P204.8 docs asset slimming (docs/images + POC only; docs/validation evidence stays) <待做>
+current item : P193.10 external trial users: install/task/feedback kit and real-user evidence <待做>
 
 ## 计划树
 
@@ -1085,7 +1085,7 @@ P203 0.3.13 release gate for P202/P194.5k fixes <已完成>
 -- P203.1 version bump, full gate, wheel smoke, independent release review <已完成>
 -- P203.2 publish after CI green + immutable tag check, PyPI smoke <已完成>
 
-P204 structural-debt review follow-up (2026-12-05 external review) <待做>
+P204 structural-debt review follow-up (2026-12-05 external review) <已完成>
 
 # P204 execution order (IDs stable; completed items keep their historical IDs).
 # S01 P204.7.2 -> S02 P204.9 -> S03 P204.10 -> S04 P204.7.3
@@ -1117,7 +1117,7 @@ P204 structural-debt review follow-up (2026-12-05 external review) <待做>
 -- P204.7.4 continue domain extraction after pilot: port_ternary -> interface -> expression_ir -> struct -> bit -> instances <已完成>
 -- P204.7.5 remove internal compatibility re-exports + line ratchet (whitelist shrink-only) <已完成>
 -- P204.7.6 split query/signal.py serially after builder acceptance: bit_algebra -> expr_bit_mapping -> traversal facade <已完成>
--- P204.8 docs asset slimming (docs/images + POC only; docs/validation evidence stays) <待做>
+-- P204.8 docs asset slimming (docs/images + POC only; docs/validation evidence stays) <已完成>
 
 P4 已完成归档 <已完成>
 -- P4.1 单一命名空间收口：影子节点归零、extractor 4→2（iter_276） <已完成>
@@ -1170,3 +1170,4 @@ P4 已完成归档 <已完成>
 | 2026-12-06 | P204.7.4 完成：7 个域迁出，graph_builder 2712→845 行，指纹/Stage 不变；gate 3681 |
 | 2026-12-06 | P204.7.5 完成：移除 graph_builder/driver_extractor 兼容 re-export，加 3 文件行数 shrink-only 预算；gate 3684 |
 | 2026-12-06 | P204.7.6 完成：signal.py 2204→468，拆出 traversal/expr/bit 三模块；P204.7 整体收口；gate 3687 |
+| 2026-12-06 | P204.8 完成：删除 60 个未引用 docs/images（6.7MB），docs/validation 保留；P204 全部收口 |
