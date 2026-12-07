@@ -434,13 +434,35 @@ def _normalise_intentional_paths_metadata(stdout: str, *, drop_skill: bool = Fal
     trace_node = data.get("json_contract", {}).get("trace_node")
     if isinstance(trace_node, dict):
         trace_node.pop("condition_status", None)
+        trace_node.pop("dynamic_control", None)
         if isinstance(trace_node.get("condition_unconditional"), dict):
             kind = trace_node["condition_unconditional"].get("type")
             assert kind in ("boolean", "boolean|null"), kind
             trace_node["condition_unconditional"] = {
                 **trace_node["condition_unconditional"],
                 "type": "boolean", "desc": "<normalized>"}
+    trace_signal = data.get("json_contract", {}).get("trace_signal")
+    if isinstance(trace_signal, dict):
+        trace_signal.pop("dynamic_control", None)
+    markers = data.get("json_contract", {}).get("markers")
+    if isinstance(markers, dict):
+        markers.pop("signal.dynamic_control", None)
     data.get("json_contract", {}).pop("stats_result", None)
+
+    def strip_additive(obj):
+        if isinstance(obj, dict):
+            obj.pop("dynamic_control", None)
+            obj.pop("signal.dynamic_control", None)
+            obj.pop("signal.dynamic_index", None)
+            if isinstance(obj.get("dynamic_index"), dict):
+                obj["dynamic_index"].pop("desc", None)
+            for value in obj.values():
+                strip_additive(value)
+        elif isinstance(obj, list):
+            for value in obj:
+                strip_additive(value)
+
+    strip_additive(data)
     return data
 
 

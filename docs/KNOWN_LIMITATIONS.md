@@ -1,6 +1,6 @@
 # 已知限制
 
-> 更新: 2026-12-07 (0.3.15 beta：P205 skill packaging/onboarding / graph semantics 47)
+> 更新: 2026-12-07 (0.3.15 beta：P205 skill packaging/onboarding / graph semantics 48)
 > 测试状态: 见 [INDEX.md 当前基线](INDEX.md#-当前基线-单一真相源--计数只写在这里)
 >
 > **架构决策**: `docs/architecture/case27_signal_graph_completeness_decision.md` (D1-D5 锁定, 含 v11-only)

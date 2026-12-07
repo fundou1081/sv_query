@@ -54,6 +54,7 @@ from sv_query.cli.core.semantic.trace_common import (
     attach_edge_evidence,  # [iter_333 P37.1]
     detect_cycles,  # [iter_321 P26.1]
     driver_stats,
+    node_has_dynamic_control,
     node_is_dynamic,
     node_is_function_call,
     node_is_runtime_system_call,  # [iter_322 P26.2]
@@ -418,6 +419,7 @@ class _TraceFacts:
     cycles_detected: bool
     truncated_by_depth: bool
     dynamic_index: bool
+    dynamic_control: bool
     function_call: bool
     runtime_system_call: bool
     driver_stats: tuple | None = None
@@ -455,6 +457,8 @@ def _attach_trace_metadata(graph, direction, sig, query_sig, items, depth):
                           or any(x.get("function_call") for x in items)),
         "runtime_system_call": (node_is_runtime_system_call(root_node)
                                 or any(x.get("runtime_system_call") for x in items)),
+        "dynamic_control": (node_has_dynamic_control(root_node)
+                            or any(x.get("dynamic_control") for x in items)),
     }
     return {
         "root": root,
@@ -511,6 +515,7 @@ def _trace_signal_facts(tracer, direction, sig, query_sig, depth,
         cycles_detected=meta["cycles_detected"],
         truncated_by_depth=meta["truncated_by_depth"],
         dynamic_index=meta["dynamic_index"],
+        dynamic_control=meta["dynamic_control"],
         function_call=meta["function_call"],
         runtime_system_call=meta["runtime_system_call"],
         driver_stats=stats,
@@ -540,6 +545,7 @@ def _success_row(direction, sig, index, res, facts, truncated,
         })
     base.update({
         "dynamic_index": facts.dynamic_index,
+        "dynamic_control": facts.dynamic_control,
         "function_call": facts.function_call,
         "runtime_system_call": facts.runtime_system_call,
         "conditions": facts.conditions,

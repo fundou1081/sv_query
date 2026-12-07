@@ -1,8 +1,8 @@
 {
   "fixtures": {
     "golden_mini": {
-      "graph_sha": "f88c93a8560f12da5599f94f7fdcba59f94bf2a2573d4e16fc3009f5d6731f53",
-      "query_sha": "b5d5a420535de1faae9afd9f77300132beed371bf1c0483993b0fcff45b28feb",
+      "graph_sha": "5fc234031bb7282a9c5ea18069961a73ee396816f16343707adfbbded1e5ea5b",
+      "query_sha": "4eb64793809e13e5a7dd553e75b5d23adba6e5387292d7abdc81fe604f35c0a9",
       "stage_order": [
         "configure_instances",
         "extract_nodes",

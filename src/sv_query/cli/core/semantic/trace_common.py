@@ -209,12 +209,17 @@ def node_is_function_call(node) -> bool:
 
 
 def node_is_dynamic(node) -> bool:
-    """[iter_310 / PLAN P16] 节点是否动态索引派生（图级传播标记或动态 id）。"""
+    """[iter_310 / PLAN P16] 节点值是否动态索引派生（数据路径）。"""
     if node is None:
         return False
     if (getattr(node, "extra", None) or {}).get("dynamic"):
         return True
     return is_dynamic_index(getattr(node, "id", "") or "")
+
+
+def node_has_dynamic_control(node) -> bool:
+    """P208.2c — control-only dynamic provenance (not a value unknown)."""
+    return bool((getattr(node, "extra", None) or {}).get("dynamic_control"))
 
 
 def is_dynamic_index(node_id: str) -> bool:
@@ -916,6 +921,8 @@ def _node_to_dict(node) -> dict:
         "bit_range": getattr(node, "bit_range", None),
         # [iter_308 / PLAN P14.1] 动态索引（运行期决定）
         "dynamic_index": node_is_dynamic(node),
+        # P208.2c: dynamic update/select condition, value precision may stay known
+        "dynamic_control": node_has_dynamic_control(node),
         # [iter_313 / PLAN P18.2] 函数调用结果（未 inline，仅诚实标记）
         "function_call": node_is_function_call(node),
         "runtime_system_call": node_is_runtime_system_call(node),

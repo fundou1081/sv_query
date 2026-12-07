@@ -463,7 +463,11 @@ JSON_CONTRACT = {
         },
         "dynamic_index": {
             "type": "boolean",
-            "desc": "runtime index (mem[i]) affects this query -> precision=unknown",
+            "desc": "runtime index (mem[i]) affects this query's value -> precision=unknown",
+        },
+        "dynamic_control": {
+            "type": "boolean",
+            "desc": "dynamic value gates update/select control; value precision may remain known",
         },
         "function_call": {
             "type": "boolean",
@@ -508,7 +512,8 @@ JSON_CONTRACT = {
         "is_signed": {"type": "boolean|null", "desc": "declared signedness, null if unknown"},
         "parent": {"type": "string|null", "desc": "parent bus/member node id"},
         "bit_range": {"type": "array|null", "desc": "[hi, lo] for slice/bit nodes"},
-        "dynamic_index": {"type": "boolean", "desc": "runtime index affects node"},
+        "dynamic_index": {"type": "boolean", "desc": "runtime index affects node value"},
+        "dynamic_control": {"type": "boolean", "desc": "dynamic control gates this node"},
         "function_call": {"type": "boolean", "desc": "function call result/condition node"},
         "runtime_system_call": {"type": "boolean", "desc": "runtime system call node"},
         "condition": {
@@ -1558,7 +1563,8 @@ BIT_PRECISION = {
         "node.precision": "bit | bus | constant",
         "signal.precision": "bit | bus | unknown",
         "signal.coarse_fallback": "true when a packed bit query mixes bit with bus/constant results; unpacked array elements are element-level (false)",
-        "signal.dynamic_index": "true when runtime index (mem[i]) affects the query; propagated through data, conditions, clock/reset, dynamic writes -> precision=unknown",
+        "signal.dynamic_index": "true when runtime index (mem[i]) affects the query's value (data path) -> precision=unknown",
+        "signal.dynamic_control": "true when a dynamic value gates an update/select condition; value precision may stay known",
         "signal.function_call": "true when the query passes through a function call (result or condition/clock; not inlined) -> precision=unknown",
         "signal.conditions": "edge/path conditions on the queried signal; deeper nodes get multi-path OR with per-path condition_paths",
         "signal.condition_truncated": "true when condition path enumeration hit caps (max 8 paths/depth 20/5000 expansions)",

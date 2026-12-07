@@ -399,6 +399,7 @@ class SignalGraph(nx.DiGraph):
         self._gen_iter_map: dict[str, int] = {}
         # [iter_310 / PLAN P16] 动态索引传播标记（运行期决定 → unknown）
         self._dynamic_nodes: set[str] = set()
+        self._dynamic_control_nodes: set[str] = set()
         # [iter_313 / PLAN P18.2] 函数调用结果节点（诚实标记，不 inline）
         self._function_nodes: set[str] = set()
         # [iter_322 / PLAN P26.2] 运行期系统调用结果节点（$random 等）
@@ -751,6 +752,7 @@ class SignalGraph(nx.DiGraph):
             "edges": edges_data,
             # [REFACTOR 2026-08-07 A计划] 持久化表达式树/常量/函数信息
             "dynamic_nodes": sorted(self._dynamic_nodes),
+            "dynamic_control_nodes": sorted(self._dynamic_control_nodes),
             "function_nodes": sorted(self._function_nodes),
             "runtime_system_nodes": sorted(self._runtime_system_nodes),
             "expr_trees": dict(self._expr_trees),
@@ -812,6 +814,11 @@ class SignalGraph(nx.DiGraph):
             if node is not None:
                 node.extra["dynamic"] = True
                 graph._dynamic_nodes.add(nid)
+        for nid in data.get("dynamic_control_nodes", []) or []:
+            node = graph.get_node(nid)
+            if node is not None:
+                node.extra["dynamic_control"] = True
+                graph._dynamic_control_nodes.add(nid)
 
         # [iter_313 / PLAN P18.2] 恢复函数调用标记
         for nid in data.get("function_nodes", []) or []:

@@ -260,7 +260,7 @@ def _normalize_json(data: dict) -> dict:
 
     def clean(obj):
         if isinstance(obj, dict):
-            return {k: clean(v) for k, v in obj.items() if k != "file"}
+            return {k: clean(v) for k, v in obj.items() if k not in ("file", "dynamic_control")}
         if isinstance(obj, list):
             return [clean(x) for x in obj]
         if isinstance(obj, str):

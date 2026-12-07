@@ -176,7 +176,7 @@ answers.
 ```text
 P208.2a AST coverage spike — DONE (no production change)
 P208.2b semantic loop-var filter + tests + review — IMPLEMENTED, review pending
-P208.2c data/control split + schema + tests + review
+P208.2c data/control split + schema + tests — IMPLEMENTED, review pending
 P208.2d field-level struct (deferred)
 P208.3    path/dataflow id-resolution hints (separate)
 ```

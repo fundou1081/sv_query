@@ -3,7 +3,7 @@
 > Source: `sv_query capabilities --json` / `sv_query.cli._registry.to_json()`
 > Regenerate: `python3 tools/gen_agent_skill.py`  
 > Check: `python3 tools/gen_agent_skill.py --check`
-> Generated: 2026-12-06
+> Generated: 2026-12-08
 
 ## Entry rule
 

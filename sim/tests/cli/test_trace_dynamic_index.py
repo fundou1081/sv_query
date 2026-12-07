@@ -247,8 +247,10 @@ class TestDynamicConditionPropagation:
 
     def test_dynamic_clock(self, tmp_path):
         s = _run("fanin", "top.q", DYN_CLOCK, tmp_path)
-        assert s["precision"] == "unknown"
-        assert s["dynamic_index"] is True
+        # P208.2c: dynamic clock is control provenance; q's value is static d.
+        assert s["precision"] == "bus"
+        assert s["dynamic_index"] is False
+        assert s["dynamic_control"] is True
 
     def test_dynamic_reset(self, tmp_path):
         src = """
@@ -260,8 +262,10 @@ module top(input clk, input [7:0] d, input [1:0] i, output reg [7:0] q);
   always_ff @(posedge clk or negedge t) if (!t) q <= 0; else q <= d;
 endmodule"""
         s = _run("fanin", "top.q", src, tmp_path)
-        assert s["precision"] == "unknown"
-        assert s["dynamic_index"] is True
+        # Reset condition is control provenance; q's data path is static.
+        assert s["precision"] == "bus"
+        assert s["dynamic_index"] is False
+        assert s["dynamic_control"] is True
 
     def test_parameter_condition_not_dynamic(self, tmp_path):
         s = _run("fanin", "top.y", PARAM_COND, tmp_path)

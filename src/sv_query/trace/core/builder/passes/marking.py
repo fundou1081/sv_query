@@ -211,23 +211,38 @@ def mark_dynamic_provenance(ctx: GraphBuildContext) -> None:
         parts.extend(getattr(edge, "condition_chain", []) or [])
         return " ; ".join(p for p in parts if p)
 
-    seeds = set()
-    cond_targets: dict[str, set[str]] = {}
+    data_seeds = set()
+    control_seeds: set[str] = set()
+    cond_data_targets: dict[str, set[str]] = {}
+    cond_control_targets: dict[str, set[str]] = {}
     for nid in ctx.graph.nodes():
         if is_dynamic_id(nid):
-            seeds.add(nid)
+            data_seeds.add(nid)
+    control_conditions: dict[str, set[str]] = {}
+    for (_src, dst), edges in list(ctx.graph._edge_data.items()):
+        for e in edges:
+            if e.kind.name == "RESET":
+                control_conditions.setdefault(dst, set()).add(
+                    (getattr(e, "condition", "") or "").strip())
     for (_src, dst), edges in list(ctx.graph._edge_data.items()):
         dst_node = ctx.graph.get_node(dst)
         module = getattr(dst_node, "module", "") if dst_node is not None else ""
         for e in edges:
             expr = getattr(e, "expression", "") or ""
             cond = cond_text(e)
-            if runtime_index(expr, module) or runtime_index(cond, module):
-                seeds.add(dst)
+            if runtime_index(expr, module):
+                data_seeds.add(dst)
+            is_data = (e.kind.name in data_kinds
+                       and (getattr(e, "condition", "") or "").strip()
+                       not in control_conditions.get(dst, set()))
+            if runtime_index(cond, module):
+                (data_seeds if is_data else control_seeds).add(dst)
             for ref in node_refs(cond, module):
-                cond_targets.setdefault(ref, set()).add(dst)
+                targets = (cond_data_targets if is_data
+                           else cond_control_targets)
+                targets.setdefault(ref, set()).add(dst)
 
-    # 动态**写**（d -> mem[i]）污染数组基址 + 整个元素子树
+    # 动态写（d -> mem[i]）污染数组基址 + 整个元素子树（数据路径）
     children_by_parent: dict[str, list[str]] = {}
     for nid in ctx.graph.nodes():
         node = ctx.graph.get_node(nid)
@@ -246,7 +261,7 @@ def mark_dynamic_provenance(ctx: GraphBuildContext) -> None:
                     stack.append(child)
         return out
 
-    for nid in list(seeds):
+    for nid in list(data_seeds):
         if not is_dynamic_id(nid):
             continue
         has_write = any(
@@ -257,33 +272,66 @@ def mark_dynamic_provenance(ctx: GraphBuildContext) -> None:
             continue
         base = nid.rsplit("[", 1)[0]
         if base in graph_nodes:
-            seeds.add(base)
-            seeds.update(descendants(base))
+            data_seeds.add(base)
+            data_seeds.update(descendants(base))
 
-    # 不动点传播：数据边 + 分支/选择/时钟/复位 + 条件依赖
-    seen = set(seeds)
-    frontier = list(seeds)
+    # 数据动态：只沿 DRIVER/CONNECTION 传播，不把条件/控制门控当成值未知
+    data_seen = set(data_seeds)
+    frontier = list(data_seeds)
     while frontier:
         cur = frontier.pop()
-        nxts = set()
+        for succ in ctx.graph.successors(cur):
+            if any(e.kind.name in data_kinds
+                   for e in ctx.graph.get_edges(cur, succ)):
+                if succ not in data_seen:
+                    data_seen.add(succ)
+                    frontier.append(succ)
+
+    # 控制动态：条件引用数据/控制动态值，或控制边条件含运行期索引
+    for ref, targets in cond_data_targets.items():
+        if ref in data_seen:
+            data_seen.update(targets)
+    control_seen: set[str] = set(control_seeds)
+    for src in data_seen:
+        for succ in ctx.graph.successors(src):
+            if any(e.kind.name in control_kinds
+                   for e in ctx.graph.get_edges(src, succ)):
+                control_seen.add(succ)
+    for ref, targets in cond_control_targets.items():
+        if ref in data_seen or ref in control_seen:
+            control_seen.update(targets)
+    frontier = list(control_seen)
+    while frontier:
+        cur = frontier.pop()
         for succ in ctx.graph.successors(cur):
             if any(e.kind.name in (data_kinds | control_kinds)
                    for e in ctx.graph.get_edges(cur, succ)):
-                nxts.add(succ)
-        nxts.update(cond_targets.get(cur, ()))
-        for nid in nxts:
-            if nid not in seen:
-                seen.add(nid)
-                frontier.append(nid)
+                if succ not in control_seen:
+                    control_seen.add(succ)
+                    frontier.append(succ)
+        for ref, targets in cond_control_targets.items():
+            if ref == cur:
+                for target in targets:
+                    if target not in control_seen:
+                        control_seen.add(target)
+                        frontier.append(target)
 
-    for nid in seen:
+    for nid in data_seen:
         node = ctx.graph.get_node(nid)
         if node is None:
             continue
         if node.extra is None:
             node.extra = {}
         node.extra["dynamic"] = True
-    ctx.graph._dynamic_nodes = seen
+    for nid in control_seen:
+        node = ctx.graph.get_node(nid)
+        if node is None:
+            continue
+        if node.extra is None:
+            node.extra = {}
+        node.extra["dynamic_control"] = True
+    ctx.graph._dynamic_nodes = data_seen
+    ctx.graph._dynamic_control_nodes = control_seen
 
 
 def mark_function_calls(ctx: GraphBuildContext) -> None:

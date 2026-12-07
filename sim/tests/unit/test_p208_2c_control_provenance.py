@@ -1,0 +1,72 @@
+"""P208.2c — dynamic data vs dynamic control provenance."""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from sv_query.trace.core.graph.models import NodeKind, SignalGraph, TraceNode
+
+ROOT = Path(__file__).resolve().parents[3]
+
+CONTROL_SRC = """module top(input clk, input [7:0] d, input [1:0] i,
+  input [7:0] inc, output reg [31:0] count);
+  logic [7:0] mem [0:3];
+  logic t;
+  assign mem[1] = d;
+  assign t = mem[i][0];
+  always_ff @(posedge t) count <= count + inc;
+endmodule
+"""
+DATA_SRC = """module top(input [7:0] a, b, d, input [1:0] i, output reg [7:0] y);
+  logic [7:0] mem [0:3];
+  assign mem[1] = d;
+  always_comb if (mem[i] > 0) y = a; else y = b;
+endmodule
+"""
+
+
+def _run(path: Path, sig: str) -> dict:
+    proc = subprocess.run(
+        [sys.executable, "run_cli.py", "trace", "fanin", sig,
+         "--file", str(path), "--no-cache", "--json"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert proc.returncode == 0, proc.stderr[-400:]
+    return json.loads(proc.stdout)["result"]["signals"][0]
+
+
+def test_dynamic_clock_is_control_only(tmp_path):
+    sv = tmp_path / "control.sv"
+    sv.write_text(CONTROL_SRC)
+    row = _run(sv, "top.count")
+    assert row["precision"] == "bus"
+    assert row["dynamic_index"] is False
+    assert row["dynamic_control"] is True
+
+
+def test_dynamic_condition_selecting_data_stays_unknown(tmp_path):
+    sv = tmp_path / "data.sv"
+    sv.write_text(DATA_SRC)
+    row = _run(sv, "top.y")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True
+
+
+def test_trace_signal_and_node_carry_dynamic_control(tmp_path):
+    sv = tmp_path / "control.sv"
+    sv.write_text(CONTROL_SRC)
+    row = _run(sv, "top.count")
+    assert row["dynamic_control"] is True
+    assert all("dynamic_control" in d for d in row["drivers"])
+
+
+def test_graph_roundtrip_keeps_control_nodes():
+    graph = SignalGraph()
+    graph.add_trace_node(TraceNode(
+        id="top.q", name="q", module="top", kind=NodeKind.REG, width=(0, 0)))
+    graph._dynamic_control_nodes.add("top.q")
+    graph.get_node("top.q").extra["dynamic_control"] = True
+    restored = SignalGraph.from_dict(graph.to_dict())
+    assert "top.q" in restored._dynamic_control_nodes
+    assert restored.get_node("top.q").extra["dynamic_control"] is True
