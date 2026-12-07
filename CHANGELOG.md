@@ -3,7 +3,7 @@
 > 完整历史 changelog. README 短版只展示"为什么用 sv_query" + 5 分钟上手.
 > 详细 release notes 看这里.
 
-## 2026-12-07 (0.3.16 beta — release discipline dry-run)
+## 2026-12-07 (0.3.16 beta — release discipline dry-run, published)
 
 - P207.1 `tools/release_preflight.py`: clean tree, tag absence, version/docs,
   review target SHA, non-FAIL verdict, optional wheel/twine.
