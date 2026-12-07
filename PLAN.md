@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P208.2a.0 AST coverage spike: nested/multi-var/loop-carried/genvar/generate paths; measure dynamic delta <待做>
+current item : P208.2a.0 AST coverage spike — nested/multi-var/loop-carried/genvar/generate paths; measure dynamic delta <待做>
 
 ## 计划树
 
