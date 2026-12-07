@@ -4,6 +4,28 @@ from ...graph.contracts import CONTROL_EDGE_KINDS, DATA_EDGE_KINDS
 from ..context import GraphBuildContext
 
 
+def _collect_procedural_loop_vars(root) -> set[str]:
+    """Exact hierarchical paths of procedural `for (int i...)` loop variables.
+
+    These are VariableSymbols with Automatic lifetime, not runtime signals. A
+    generate genvar resolves as a ParameterSymbol and is not collected.
+    """
+    if root is None:
+        return set()
+    paths: set[str] = set()
+
+    def visit(node) -> bool:
+        if type(node).__name__ == "ForLoopStatement":
+            for var in getattr(node, "loopVars", ()) or ():
+                path = getattr(var, "hierarchicalPath", None)
+                if path:
+                    paths.add(path)
+        return True
+
+    root.visit(visit)
+    return paths
+
+
 def mark_dynamic_provenance(ctx: GraphBuildContext) -> None:
     """[iter_310/P16 + iter_311/P17 + iter_312/P18.1] 动态索引递归标注。
 
@@ -88,10 +110,20 @@ def mark_dynamic_provenance(ctx: GraphBuildContext) -> None:
                 refs.update(descendant_refs(m.group(0), module))
         return refs
 
+    loop_var_paths = _collect_procedural_loop_vars(
+        getattr(ctx, "root", None)
+        or getattr(getattr(ctx, "adapter", None), "_root", None))
+
     def runtime_index(text: str, module: str) -> bool:
-        """`[...]` 内是否含解析为节点的运行期标识符（含层次路径）。"""
+        """`[...]` 内是否含解析为节点的运行期标识符（含层次路径）。
+
+        Procedural loop variables are excluded: `done_valid[i]` in
+        `for (int i...)` is a loop-local index, not a runtime value. Exact
+        hierarchicalPath matching avoids source-location/name heuristics.
+        """
         for m in brackets.finditer(text or ""):
-            if node_refs(m.group(1), module, allow_descendant=False):
+            refs = node_refs(m.group(1), module, allow_descendant=False)
+            if refs - loop_var_paths:
                 return True
         return False
 

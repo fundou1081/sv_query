@@ -1,0 +1,73 @@
+"""P208.2b — procedural loop variables are not runtime dynamic indexes."""
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+from sv_query.trace.core.builder.context import GraphBuildContext
+from sv_query.trace.core.builder.passes.marking import (
+    _collect_procedural_loop_vars,
+    mark_dynamic_provenance,
+)
+from sv_query.trace.core.compiler import compile_sources
+from sv_query.trace.core.graph.models import EdgeKind, NodeKind, SignalGraph, TraceEdge, TraceNode
+
+SRC = """module top(
+  input logic [7:0] a,
+  input logic [1:0] idx,
+  output logic y
+);
+  int outer;
+  function automatic int f(input int x);
+    int s;
+    for (int k = 0; k < 4; k++) s = s + x;
+    return s;
+  endfunction
+  always_comb begin
+    for (int i = 0; i < 4; i++) y = a[i];
+    for (outer = 0; outer < 4; outer++) y = a[outer];
+    y = y ^ f(idx);
+  end
+endmodule
+"""
+
+
+def _root():
+    _comp, root = compile_sources({"loop.sv": SRC})
+    return root
+
+
+def _graph(*ids: str) -> SignalGraph:
+    graph = SignalGraph()
+    for nid in ids:
+        graph.add_trace_node(TraceNode(
+            id=nid, name=nid.rsplit(".", 1)[-1], module="top",
+            kind=NodeKind.SIGNAL, width=(7, 0)))
+    return graph
+
+
+def test_collects_procedural_loop_vars_only():
+    paths = _collect_procedural_loop_vars(_root())
+    assert "top.i" in paths
+    assert "top.f.k" in paths
+    assert "top.outer" not in paths  # for (outer=...) has loopVars=[]
+
+
+def test_loop_index_is_not_a_dynamic_seed():
+    graph = _graph("top.a", "top.i", "top.a[i]", "top.y")
+    graph.add_trace_edge(TraceEdge(
+        src="top.a[i]", dst="top.y", kind=EdgeKind.DRIVER, expression="a[i]"))
+    mark_dynamic_provenance(GraphBuildContext(
+        graph, adapter=SimpleNamespace(_root=_root())))
+    assert "top.y" not in graph._dynamic_nodes
+    assert "top.a[i]" not in graph._dynamic_nodes
+
+
+def test_external_loop_carried_value_stays_dynamic():
+    graph = _graph("top.a", "top.outer", "top.a[outer]", "top.y")
+    graph.add_trace_edge(TraceEdge(
+        src="top.a[outer]", dst="top.y", kind=EdgeKind.DRIVER,
+        expression="a[outer]"))
+    mark_dynamic_provenance(GraphBuildContext(
+        graph, adapter=SimpleNamespace(_root=_root())))
+    assert "top.a[outer]" in graph._dynamic_nodes
+    assert "top.y" in graph._dynamic_nodes
