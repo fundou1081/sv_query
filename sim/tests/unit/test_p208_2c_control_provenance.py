@@ -240,3 +240,68 @@ def test_sequential_case_default_is_data(tmp_path):
     row = _run(sv, "top.q")
     assert row["precision"] == "unknown"
     assert row["dynamic_index"] is True
+
+
+DEF_CONST = """module top(input clk, input [7:0] a,d, input [1:0] i,
+  output reg [7:0] q);
+  logic [7:0] mem [0:3];
+  assign mem[1] = d;
+  always_ff @(posedge clk) begin q <= 0; if (mem[i][0]) q <= a; end
+endmodule
+"""
+DEF_D_OVERRIDE = """module top(input clk, input [7:0] d, input [1:0] i,
+  output reg [7:0] q);
+  logic [7:0] mem [0:3];
+  assign mem[1] = d;
+  always_ff @(posedge clk) begin q <= d; if (mem[i][0]) q <= 0; end
+endmodule
+"""
+CNT_OVERRIDE = """module top(input clk, input [7:0] d, input [1:0] i,
+  output reg [7:0] q);
+  logic [7:0] mem [0:3];
+  assign mem[1] = d;
+  always_ff @(posedge clk) begin q <= q + 1; if (mem[i][0]) q <= 0; end
+endmodule
+"""
+CASE_CONST = """module top(input clk, input [7:0] d, input [1:0] i,
+  output reg [7:0] q);
+  logic [7:0] mem [0:3];
+  assign mem[1] = d;
+  always_ff @(posedge clk) case (mem[i][0])
+    1'b0: q <= 0;
+    1'b1: q <= 1;
+  endcase
+endmodule
+"""
+
+
+def test_constant_default_then_conditional_override(tmp_path):
+    sv = tmp_path / "def_const.sv"
+    sv.write_text(DEF_CONST)
+    row = _run(sv, "top.q")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True
+
+
+def test_default_d_then_constant_override(tmp_path):
+    sv = tmp_path / "def_d.sv"
+    sv.write_text(DEF_D_OVERRIDE)
+    row = _run(sv, "top.q")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True
+
+
+def test_counter_default_then_constant_override(tmp_path):
+    sv = tmp_path / "cnt.sv"
+    sv.write_text(CNT_OVERRIDE)
+    row = _run(sv, "top.q")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True
+
+
+def test_full_constant_case_is_data(tmp_path):
+    sv = tmp_path / "case_const.sv"
+    sv.write_text(CASE_CONST)
+    row = _run(sv, "top.q")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True

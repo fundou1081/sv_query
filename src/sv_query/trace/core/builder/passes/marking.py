@@ -168,14 +168,26 @@ def _has_complementary_overrides(rows) -> bool:
     return False
 
 
+def _has_unconditional_override(rows, conditional) -> bool:
+    return 0 < len(conditional) < len(rows)
+
+
 def _sequential_select(rows, conditional) -> bool:
     nonconst = {expr.strip() for _cond, expr in rows
                 if not _expr_is_constant(expr)}
+    constants = {expr.strip() for _cond, expr in rows
+                 if _expr_is_constant(expr)}
     if len(nonconst) >= 2:
         return True
     if any("== default" in cond for cond, _ in conditional):
         return True
-    return _has_complementary_overrides(conditional)
+    if _has_unconditional_override(rows, conditional):
+        return True
+    if len(constants) >= 2:
+        return True
+    if constants and nonconst:
+        return _has_complementary_overrides(conditional)
+    return False
 
 
 def _target_is_value_select(dst: str, rows, graph) -> bool:
