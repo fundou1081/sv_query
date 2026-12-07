@@ -123,3 +123,65 @@ def test_runtime_loop_bound_is_not_skipped():
     mark_dynamic_provenance(GraphBuildContext(
         graph, adapter=SimpleNamespace(_root=root)))
     assert "top.y" in graph._dynamic_nodes
+
+
+PORT_SHADOW_SRC = """module top(input wire [1:0] i, input logic [3:0] a,
+  output logic [3:0] q, output logic y);
+  always_comb begin
+    for (int i = 0; i < 4; i++) q[i] = a[i];
+    y = q[i];
+  end
+endmodule
+"""
+
+INIT_SRC = """module top(input logic [1:0] s, input logic [3:0] a,
+  output logic [3:0] q, output logic y);
+  always_comb begin
+    y = 0;
+    for (int i = s; i < 4; i++) begin
+      q[i] = a[i];
+      y = q[i];
+    end
+  end
+endmodule
+"""
+
+
+def test_port_net_shadow_is_not_skipped():
+    root = _root_for(PORT_SHADOW_SRC)
+    assert "top.i" not in _collect_procedural_loop_vars(root)
+    graph = _graph("top.q", "top.i", "top.q[i]", "top.y")
+    graph.add_trace_edge(TraceEdge(
+        src="top.q[i]", dst="top.y", kind=EdgeKind.DRIVER, expression="q[i]"))
+    mark_dynamic_provenance(GraphBuildContext(
+        graph, adapter=SimpleNamespace(_root=root)))
+    assert "top.y" in graph._dynamic_nodes
+
+
+def test_runtime_initializer_is_not_skipped():
+    root = _root_for(INIT_SRC)
+    assert "top.i" not in _collect_procedural_loop_vars(root)
+    graph = _graph("top.q", "top.i", "top.s", "top.q[i]", "top.y")
+    graph.add_trace_edge(TraceEdge(
+        src="top.q[i]", dst="top.y", kind=EdgeKind.DRIVER, expression="q[i]"))
+    mark_dynamic_provenance(GraphBuildContext(
+        graph, adapter=SimpleNamespace(_root=root)))
+    assert "top.y" in graph._dynamic_nodes
+
+
+REASSIGN_SRC = """module top(input logic [1:0] n, input logic [3:0] a,
+  output logic [3:0] q, output logic y);
+  always_comb begin
+    for (int i = 0; i < 4; i++) begin
+      i = n;
+      q[i] = a[i];
+      y = q[i];
+    end
+  end
+endmodule
+"""
+
+
+def test_body_reassignment_is_not_skipped():
+    root = _root_for(REASSIGN_SRC)
+    assert "top.i" not in _collect_procedural_loop_vars(root)

@@ -11,8 +11,8 @@
 | 项 | 值 | 说明 |
 |---|---|---|
 | 源码规模 | 181 文件 / 56,520 行 | `find src -name "*.py"`（2026-12-06 实测） |
-| 测试规模 | 564 测试文件 / 79,388 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
-| 全量 (canonical) | **3723 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-07 P208.2b loop filter（3723）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 测试规模 | 564 测试文件 / 79,450 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
+| 全量 (canonical) | **3726 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-07 P208.2b loop filter（3726）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -163,6 +163,7 @@
 | [validation/GPGPUM_SCENARIOS_2026-12-07.md](validation/GPGPUM_SCENARIOS_2026-12-07.md) | Real GPGPU M debug scenarios via sv_query |
 | [validation/reviews/2026-12-07_bcfd9d50.md](validation/reviews/2026-12-07_bcfd9d50.md) | **P208.1 re-audit**: PASS WITH CAVEATS; 3 P1 fixed |
 | [validation/reviews/2026-12-07_6a990e7c.md](validation/reviews/2026-12-07_6a990e7c.md) | **P208.1 review**: FAIL (3 P1 array/2-D/query precision; reworked) |
+| [validation/reviews/2026-12-07_63697614.md](validation/reviews/2026-12-07_63697614.md) | **P208.2b re-audit**: FAIL (PortSymbol/NetSymbol + initializer residuals; reworked) |
 | [validation/reviews/2026-12-07_6ef14500.md](validation/reviews/2026-12-07_6ef14500.md) | **P208.2b review**: FAIL (shadow/runtime-bound P1; reworked) |
 | [validation/P208_2B_LOOP_FILTER_2026-12-07.md](validation/P208_2B_LOOP_FILTER_2026-12-07.md) | P208.2b semantic loop-var filter (reworked; re-audit pending) |
 | [validation/P208_2A_AST_COVERAGE_2026-12-07.md](validation/P208_2A_AST_COVERAGE_2026-12-07.md) | P208.2a loop-var AST coverage spike |

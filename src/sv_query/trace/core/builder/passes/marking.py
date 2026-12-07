@@ -9,10 +9,12 @@ _LOOP_CONST_KINDS = {
 }
 
 
-def _loc_key(sym) -> tuple[int, int]:
+def _loc_key(sym) -> tuple[str, int]:
     loc = getattr(sym, "location", None)
     # pyslang SourceLocation exposes offset; line/column are not properties.
-    return (0, int(getattr(loc, "offset", 0) or 0))
+    buffer = getattr(loc, "buffer", None)
+    origin = str(getattr(buffer, "fileName", "") or buffer)
+    return (origin, int(getattr(loc, "offset", 0) or 0))
 
 
 def _expr_has_runtime_ref(expr, loop_paths: set[str]) -> bool:
@@ -32,18 +34,36 @@ def _expr_has_runtime_ref(expr, loop_paths: set[str]) -> bool:
     return runtime[0]
 
 
+def _reassigns_loop_var(body, loop_paths: set[str]) -> bool:
+    if body is None or not hasattr(body, "visit"):
+        return False
+    found = [False]
+
+    def visit(node) -> bool:
+        if type(node).__name__ == "AssignmentExpression":
+            left = getattr(node, "left", None)
+            sym = getattr(left, "symbol", None)
+            if getattr(sym, "hierarchicalPath", None) in loop_paths:
+                found[0] = True
+        return True
+
+    body.visit(visit)
+    return found[0]
+
+
 def _collect_loop_info(root):
-    all_locs: dict[str, set[tuple[int, int]]] = {}
-    loop_locs: dict[str, set[tuple[int, int]]] = {}
+    all_locs: dict[str, set[tuple[str, int]]] = {}
+    loop_locs: dict[str, set[tuple[str, int]]] = {}
     loops: list[tuple[set[str], bool]] = []
 
     def visit(node) -> bool:
         name = type(node).__name__
-        if name == "VariableSymbol":
-            path = getattr(node, "hierarchicalPath", None)
-            if path:
-                all_locs.setdefault(path, set()).add(_loc_key(node))
-        elif name == "ForLoopStatement":
+        path = getattr(node, "hierarchicalPath", None)
+        if path:
+            # Any symbol (PortSymbol/NetSymbol/VariableSymbol/...) proves the
+            # path is not exclusively a procedural loop variable.
+            all_locs.setdefault(path, set()).add(_loc_key(node))
+        if name == "ForLoopStatement":
             paths = {getattr(v, "hierarchicalPath", None)
                      for v in getattr(node, "loopVars", ()) or ()}
             paths.discard(None)
@@ -53,10 +73,15 @@ def _collect_loop_info(root):
                                   if getattr(v, "hierarchicalPath", None) == path)))
             if paths:
                 parts = list(getattr(node, "initializers", ()) or ())
+                parts.extend(getattr(v, "initializer", None)
+                             for v in node.loopVars)
                 parts.append(getattr(node, "stopExpr", None))
                 parts.extend(list(getattr(node, "steps", ()) or ()))
-                loops.append((paths, not any(
-                    _expr_has_runtime_ref(part, paths) for part in parts)))
+                constant = (not any(_expr_has_runtime_ref(part, paths)
+                                    for part in parts)
+                            and not _reassigns_loop_var(
+                                getattr(node, "body", None), paths))
+                loops.append((paths, constant))
         return True
 
     root.visit(visit)
