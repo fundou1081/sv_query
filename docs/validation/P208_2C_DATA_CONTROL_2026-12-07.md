@@ -77,4 +77,12 @@ Tests now include all review repros plus fanout/ternary/override cases.
 - compound `if (en && A)` / explicit `else` uses canonical condition + negated
   conjunction matching.
 
-Status: **P208.2c reworked seven times; pending re-audit**.
+Status: **P208.2c PASS at 61311895; no P0/P1**.
+
+Residual P2s (recorded, non-blocking):
+
+- logically equivalent De Morgan else-if spellings (`!(A||B)`) may still be
+  false-bus; only the canonical/negated-conjunction forms are covered;
+- `_normalize_term` does not simplify double negation or De Morgan;
+- old snapshots/compact rows remain outside the new control marker;
+- static ternary selectors can still be reported unknown.

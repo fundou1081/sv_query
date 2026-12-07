@@ -173,7 +173,7 @@
 | [validation/reviews/2026-12-07_035e4839.md](validation/reviews/2026-12-07_035e4839.md) | **P208.2c re-audit**: FAIL (sequential select P1; reworked) |
 | [validation/reviews/2026-12-07_e3e4daab.md](validation/reviews/2026-12-07_e3e4daab.md) | **P208.2c re-audit**: FAIL (ev_bypass/chain P1; reworked) |
 | [validation/reviews/2026-12-07_accf8a4e.md](validation/reviews/2026-12-07_accf8a4e.md) | **P208.2c review**: FAIL (false bus/unknown P1; reworked) |
-| [validation/P208_2C_DATA_CONTROL_2026-12-07.md](validation/P208_2C_DATA_CONTROL_2026-12-07.md) | P208.2c data/control provenance split (reworked; re-audit pending) |
+| [validation/P208_2C_DATA_CONTROL_2026-12-07.md](validation/P208_2C_DATA_CONTROL_2026-12-07.md) | P208.2c data/control provenance split (PASS) |
 | [validation/P208_2B_LOOP_FILTER_2026-12-07.md](validation/P208_2B_LOOP_FILTER_2026-12-07.md) | P208.2b semantic loop-var filter (PASS WITH CAVEATS) |
 | [validation/P208_2A_AST_COVERAGE_2026-12-07.md](validation/P208_2A_AST_COVERAGE_2026-12-07.md) | P208.2a loop-var AST coverage spike |
 | [validation/P208_2_DYNAMIC_DIAG_2026-12-07.md](validation/P208_2_DYNAMIC_DIAG_2026-12-07.md) | P208.2 dynamic_index over-propagation diagnosis |
@@ -548,3 +548,4 @@
    并在该目录 `README.md` 说明原因 (信息不丢, 历史可追)。
 3. **计数只写在"当前基线"一节** — 其他文档引用本表, 不写死 passed 数。
 4. **提交前跑** `python3 tools/check_docs.py` — 死链 / 归档越界 / 未登记 三项必须 ✅。
+| [validation/reviews/2026-12-08_61311895.md](validation/reviews/2026-12-08_61311895.md) | **P208.2c final**: PASS; no P0/P1 |
