@@ -38,14 +38,14 @@ See [RELEASE_DISCIPLINE](docs/dev/RELEASE_DISCIPLINE.md).
 
 - [x] `PLAN.md` current item and release scope agree.
 - [x] `CHANGELOG.md` has the release entry.
-- [ ] Independent worker review artifact exists for 0.3.16 frozen HEAD, with no open P0/P1; P2 caveats fixed before tag.
+- [x] Independent worker review artifact exists for 0.3.16 frozen HEAD, with no open P0/P1; P2 caveats fixed before tag.
   (see [CODE_REVIEW_PROTOCOL](docs/dev/CODE_REVIEW_PROTOCOL.md)).
 - [x] Version in `pyproject.toml` is final (`0.3.16` for the current beta).
 - [x] `docs/KNOWN_LIMITATIONS.md` is linked from README.
 - [x] No `package.json` / `package-lock.json` at the repository root.
 - [x] Dependency ranges are compatible ranges, not exact runtime pins.
 - [x] CI matrix is green on Ubuntu and macOS for Python 3.11/3.12
-  (`Tests` run 47750790346 / `Benchmark` 47750790482 at `26b1ef6f`; CI CC analyzed 1 changed src file and lint passed. The tag workflow also runs release-check before build/publish).
+  (`Tests` run 47756876254 / `Benchmark` 47756876293 at `db94df0a`; no src changes in this candidate, CC reported 0 changed src and lint passed; source-change CC evidence is 26b1ef6f. The tag workflow also runs release-check before build/publish).
 
 ## 2. Local verification
 

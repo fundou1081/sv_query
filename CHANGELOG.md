@@ -10,7 +10,7 @@
 - P207.2 RELEASE_DISCIPLINE: freeze one SHA, one full gate at freeze and one
   after batched P2 fixes, batch P2 closure, CI must show changed files > 0.
 - P207.3 uses this release as the first freeze-to-publish dry-run.
-- No runtime/query/semantic change; gate 3710 passed / 126 deferred.
+- No runtime/query/semantic change; gate 3711 passed / 126 deferred.
 
 ## 2026-12-06 (0.3.15 beta — packaged agent skill + first-run onboarding, published)
 

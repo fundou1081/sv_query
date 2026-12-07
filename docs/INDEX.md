@@ -12,7 +12,7 @@
 |---|---|---|
 | 源码规模 | 181 文件 / 56,520 行 | `find src -name "*.py"`（2026-12-06 实测） |
 | 测试规模 | 561 测试文件 / 79,092 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
-| 全量 (canonical) | **3710 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-07 P207 release discipline（3710）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 全量 (canonical) | **3711 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-07 P207 release dry-run（3711）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -206,6 +206,7 @@
 | [validation/reviews/2026-11-30_1591d6ad.md](validation/reviews/2026-11-30_1591d6ad.md) | **0.3.10 release re-audit**: PASS WITH CAVEATS; artifacts verified, one doc residual |
 | [validation/reviews/2026-12-01_869f56f6_p2007.md](validation/reviews/2026-12-01_869f56f6_p2007.md) | P200.7 filelist/preprocessing review: PASS |
 | [validation/reviews/2026-12-01_9ef9a8da_p2003b.md](validation/reviews/2026-12-01_9ef9a8da_p2003b.md) | P200.3b struct residual hardening review: PASS |
+| [validation/reviews/2026-12-07_db94df0a.md](validation/reviews/2026-12-07_db94df0a.md) | **0.3.16 final review**: PASS/tag-ready |
 | [validation/reviews/2026-12-07_26b1ef6f.md](validation/reviews/2026-12-07_26b1ef6f.md) | **0.3.16 frozen audit**: FAIL (preflight bookkeeping bug; fixed) |
 | [validation/reviews/2026-12-07_e4fb24fe.md](validation/reviews/2026-12-07_e4fb24fe.md) | **0.3.15 final-HEAD review**: PASS WITH CAVEATS; final addendum; residual P2 fixed before tag |
 | [validation/reviews/2026-12-06_1645deec.md](validation/reviews/2026-12-06_1645deec.md) | **0.3.15 interim review**: FAIL (blocked; fixed on final HEAD) |
