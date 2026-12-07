@@ -515,6 +515,7 @@
 | [MISS_REPORT_GUIDE.md](MISS_REPORT_GUIDE.md) | **P193.7**: desensitized miss report / minimal fixture / privacy checklist |
 | [USER_GUIDE_EN.md](USER_GUIDE_EN.md) | English user guide: install → first query → evidence boundaries |
 | [KNOWN_LIMITATIONS_EN.md](KNOWN_LIMITATIONS_EN.md) | English limitations summary; full Chinese doc is canonical |
+| [dev/DYNAMIC_PROVENANCE_FIX_PLAN.md](dev/DYNAMIC_PROVENANCE_FIX_PLAN.md) | P208.2a/P208.2b dynamic provenance fix design + AST evidence |
 | [dev/RELEASE_DISCIPLINE.md](dev/RELEASE_DISCIPLINE.md) | **P207**: freeze SHA, one full gate, batch P2, CI evidence, preflight |
 | [QUICKSTART.md](QUICKSTART.md) | **P205.5**: English 5-minute onboarding (doctor → demo → real filelist) |
 | [QUICKSTART_ZH.md](QUICKSTART_ZH.md) | **P205.5**: 中文 5 分钟上手 |
