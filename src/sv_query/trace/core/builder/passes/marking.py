@@ -147,23 +147,60 @@ def _is_negation(a: str, b: str) -> bool:
             or (b.startswith("!") and b[1:].strip() == a))
 
 
+def _split_terms(condition: str) -> list[str]:
+    terms: list[str] = []
+    depth = 0
+    start = 0
+    text = condition or ""
+    i = 0
+    while i < len(text):
+        if text[i] == "(":
+            depth += 1
+        elif text[i] == ")":
+            depth = max(0, depth - 1)
+        elif depth == 0 and text.startswith("&&", i):
+            terms.append(text[start:i])
+            start = i + 2
+            i += 1
+        i += 1
+    terms.append(text[start:])
+    return [x.strip() for x in terms if x.strip()]
+
+
 def _normalize_term(term: str) -> str:
     text = term.strip()
-    while text.startswith("!(") and text.endswith(")"):
+    while (text.startswith("!(") and text.endswith(")")
+           and "&&" not in text[2:-1]):
         text = "!" + text[2:-1].strip()
     return text
 
 
+def _term_matches(a: str, b: str) -> bool:
+    return a == b or _is_negation(a, b)
+
+
+def _simplify_terms(condition: str) -> list[str]:
+    terms = list(dict.fromkeys(_normalize_term(x) for x in _split_terms(condition)))
+    kept = []
+    for term in terms:
+        inner = (_split_terms(term[2:-1])
+                 if term.startswith("!(") and term.endswith(")") else [])
+        rest = [x for x in terms if x != term]
+        implied = bool(inner) and all(
+            any(_term_matches(r, x) for r in rest) for x in inner)
+        negated = any(_is_negation(r, x) for r in rest for x in inner)
+        if not (implied and negated):
+            kept.append(term)
+    return sorted(kept)
+
+
 def _complementary_conditions(a: str, b: str) -> bool:
-    pa = list(dict.fromkeys(_normalize_term(x) for x in a.split("&&")))
-    pb = list(dict.fromkeys(_normalize_term(x) for x in b.split("&&")))
-    i = 0
-    while i < len(pa) and i < len(pb) and pa[i] == pb[i]:
-        i += 1
-    ra, rb = "&&".join(pa[i:]).strip(), "&&".join(pb[i:]).strip()
-    if not ra or not rb:
-        return False
-    return _is_negation(ra, rb)
+    pa = set(_simplify_terms(a))
+    pb = set(_simplify_terms(b))
+    common = pa & pb
+    ra, rb = pa - common, pb - common
+    return (len(ra) == 1 and len(rb) == 1
+            and _is_negation(next(iter(ra)), next(iter(rb))))
 
 
 def _has_complementary_overrides(rows) -> bool:

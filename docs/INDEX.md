@@ -11,8 +11,8 @@
 | 项 | 值 | 说明 |
 |---|---|---|
 | 源码规模 | 181 文件 / 56,520 行 | `find src -name "*.py"`（2026-12-06 实测） |
-| 测试规模 | 565 测试文件 / 79,820 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
-| 全量 (canonical) | **3746 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-07 P208.2c data/control（3746）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 测试规模 | 565 测试文件 / 79,856 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
+| 全量 (canonical) | **3748 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-07 P208.2c data/control（3748）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -167,6 +167,7 @@
 | [validation/reviews/2026-12-07_63697614.md](validation/reviews/2026-12-07_63697614.md) | **P208.2b re-audit**: FAIL (PortSymbol/NetSymbol + initializer residuals; reworked) |
 | [validation/reviews/2026-12-07_6ef14500.md](validation/reviews/2026-12-07_6ef14500.md) | **P208.2b review**: FAIL (shadow/runtime-bound P1; reworked) |
 | [validation/reviews/2026-12-08_1cac171a.md](validation/reviews/2026-12-08_1cac171a.md) | **P208.2c re-audit**: FAIL (default/case select P1; reworked) |
+| [validation/reviews/2026-12-08_8b426da7.md](validation/reviews/2026-12-08_8b426da7.md) | **P208.2c re-audit**: FAIL (guarded elseif; reworked) |
 | [validation/reviews/2026-12-08_d4a97512.md](validation/reviews/2026-12-08_d4a97512.md) | **P208.2c re-audit**: FAIL (elseif/mixed case; reworked) |
 | [validation/reviews/2026-12-07_035e4839.md](validation/reviews/2026-12-07_035e4839.md) | **P208.2c re-audit**: FAIL (sequential select P1; reworked) |
 | [validation/reviews/2026-12-07_e3e4daab.md](validation/reviews/2026-12-07_e3e4daab.md) | **P208.2c re-audit**: FAIL (ev_bypass/chain P1; reworked) |

@@ -342,3 +342,39 @@ def test_mixed_constant_case_is_data(tmp_path):
     row = _run(sv, "top.q")
     assert row["precision"] == "unknown"
     assert row["dynamic_index"] is True
+
+
+GUARD_ELSEIF = """module top(input clk, input en, input [7:0] a,d, input [1:0] i,
+  output reg [7:0] q);
+  logic [7:0] mem [0:3];
+  assign mem[1] = d;
+  always_ff @(posedge clk)
+    if (en && mem[i][0]) q <= 0;
+    else if (en && !mem[i][0]) q <= a;
+endmodule
+"""
+GUARD_ORDER = """module top(input clk, input en, input [7:0] a,d, input [1:0] i,
+  output reg [7:0] q);
+  logic [7:0] mem [0:3];
+  assign mem[1] = d;
+  always_ff @(posedge clk)
+    if (mem[i][0] && en) q <= 0;
+    else if (!mem[i][0] && en) q <= a;
+endmodule
+"""
+
+
+def test_guarded_elseif_is_data(tmp_path):
+    sv = tmp_path / "guard_elseif.sv"
+    sv.write_text(GUARD_ELSEIF)
+    row = _run(sv, "top.q")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True
+
+
+def test_reordered_guarded_elseif_is_data(tmp_path):
+    sv = tmp_path / "guard_order.sv"
+    sv.write_text(GUARD_ORDER)
+    row = _run(sv, "top.q")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True
