@@ -46,9 +46,9 @@ capabilities: signal.dynamic_control marker + trace schema fields
 ## Tests
 
 ```text
-test_p208_2c_control_provenance.py: 10 passed
+test_p208_2c_control_provenance.py: 14 passed
 test_trace_dynamic_index.py: 21 passed (updated control-only clock/reset cases)
-full gate: 3736 passed / 0 failed / 126 deferred / 35 subtests
+full gate: 3740 passed / 0 failed / 126 deferred / 35 subtests
 ```
 
 
@@ -65,4 +65,4 @@ Review P1s addressed:
 - condition-derived data is fixed-pointed through fanout.
 
 Tests now include all review repros plus fanout/ternary/override cases.
-Status: **P208.2c reworked twice (accf8a4e, e3e4daab FAIL); pending re-audit**.
+Status: **P208.2c reworked three times (accf8a4e, e3e4daab, 035e4839 FAIL); pending re-audit**.

@@ -116,21 +116,79 @@ def _edge_condition_text(edge) -> str:
     return " ; ".join(p for p in parts if p)
 
 
+def _branch_condition_text(edge) -> str:
+    parts = [getattr(edge, "condition", "") or "",
+             getattr(edge, "effective_condition", "") or ""]
+    parts.extend(getattr(edge, "condition_chain", []) or [])
+    seen = []
+    for part in parts:
+        text = part.strip()
+        if text and text not in seen:
+            seen.append(text)
+    return " && ".join(seen)
+
+
 def _is_sequential_target(graph, dst: str) -> bool:
     return any(e.kind.name in {"CLOCK", "RESET"}
                for pred in graph.predecessors(dst)
                for e in graph.get_edges(pred, dst))
 
 
-def _target_is_value_select(dst: str, rows, graph) -> bool:
-    conditional = [(cond, expr) for cond, expr in rows if cond]
-    if not conditional:
+def _reset_conditions(graph, dst: str) -> set[str]:
+    return {_branch_condition_text(e).strip()
+            for pred in graph.predecessors(dst)
+            for e in graph.get_edges(pred, dst)
+            if e.kind.name == "RESET"}
+
+
+def _is_negation(a: str, b: str) -> bool:
+    return (a == f"!({b})" or b == f"!({a})"
+            or (a.startswith("!") and a[1:].strip() == b)
+            or (b.startswith("!") and b[1:].strip() == a))
+
+
+def _complementary_conditions(a: str, b: str) -> bool:
+    pa = [x.strip() for x in a.split("&&")]
+    pb = [x.strip() for x in b.split("&&")]
+    i = 0
+    while i < len(pa) and i < len(pb) and pa[i] == pb[i]:
+        i += 1
+    ra, rb = "&&".join(pa[i:]).strip(), "&&".join(pb[i:]).strip()
+    if not ra or not rb:
         return False
-    if not _is_sequential_target(graph, dst):
-        return True
-    nonconst = {expr.strip() for _cond, expr in conditional
+    return _is_negation(ra, rb)
+
+
+def _has_complementary_overrides(rows) -> bool:
+    for i, (cond_a, expr_a) in enumerate(rows):
+        for cond_b, expr_b in rows[i + 1:]:
+            if cond_a and cond_b and _complementary_conditions(cond_a, cond_b):
+                if _expr_is_constant(expr_a) or _expr_is_constant(expr_b):
+                    return True
+    return False
+
+
+def _sequential_select(rows, conditional) -> bool:
+    nonconst = {expr.strip() for _cond, expr in rows
                 if not _expr_is_constant(expr)}
-    return len(nonconst) >= 2
+    if len(nonconst) >= 2:
+        return True
+    if any("== default" in cond for cond, _ in conditional):
+        return True
+    return _has_complementary_overrides(conditional)
+
+
+def _target_is_value_select(dst: str, rows, graph) -> bool:
+    resets = _reset_conditions(graph, dst)
+    rows = [(cond, expr) for cond, expr in rows
+            if not (cond and expr.strip() and _expr_is_constant(expr)
+                    and cond in resets)]
+    if any("?" in expr for _cond, expr in rows):
+        return True
+    conditional = [(cond, expr) for cond, expr in rows if cond]
+    if not _is_sequential_target(graph, dst):
+        return bool(conditional)
+    return _sequential_select(rows, conditional)
 
 
 def _value_select_targets(graph, data_kinds: set[str]) -> set[str]:
@@ -139,7 +197,7 @@ def _value_select_targets(graph, data_kinds: set[str]) -> set[str]:
         for e in edges:
             if e.kind.name in data_kinds:
                 branches.setdefault(dst, []).append(
-                    (_edge_condition_text(e).strip(),
+                    (_branch_condition_text(e).strip(),
                      getattr(e, "expression", "") or ""))
     return {dst for dst, rows in branches.items()
             if _target_is_value_select(dst, rows, graph)}
@@ -255,6 +313,7 @@ def mark_dynamic_provenance(ctx: GraphBuildContext) -> None:
     control_seeds: set[str] = set()
     cond_data_targets: dict[str, set[str]] = {}
     cond_control_targets: dict[str, set[str]] = {}
+    expr_data_targets: dict[str, set[str]] = {}
     for nid in ctx.graph.nodes():
         if is_dynamic_id(nid):
             data_seeds.add(nid)
@@ -267,6 +326,9 @@ def mark_dynamic_provenance(ctx: GraphBuildContext) -> None:
             cond = cond_text(e).strip()
             if e.kind.name in data_kinds and runtime_index(expr, module):
                 data_seeds.add(dst)
+            if e.kind.name in data_kinds and dst in value_select:
+                for ref in node_refs(expr, module):
+                    expr_data_targets.setdefault(ref, set()).add(dst)
             is_data = e.kind.name in data_kinds and dst in value_select
             if runtime_index(cond, module):
                 (data_seeds if is_data else control_seeds).add(dst)
@@ -335,6 +397,11 @@ def mark_dynamic_provenance(ctx: GraphBuildContext) -> None:
     while True:
         before = len(data_seen)
         for ref, targets in cond_data_targets.items():
+            if ref in data_seen:
+                new = targets - data_seen
+                data_seen.update(targets)
+                propagate_data(new)
+        for ref, targets in expr_data_targets.items():
             if ref in data_seen:
                 new = targets - data_seen
                 data_seen.update(targets)

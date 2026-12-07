@@ -173,3 +173,70 @@ def test_condition_taint_fanout(tmp_path):
     row = json.loads(proc.stdout)["result"]["signals"][0]
     assert row["precision"] == "unknown"
     assert row["dynamic_index"] is True
+
+
+SEQ_DEFAULT = """module top(input clk, input [7:0] d,a, input [1:0] i,
+  output reg [7:0] q);
+  logic [7:0] mem [0:3];
+  assign mem[1] = d;
+  always_ff @(posedge clk) begin q <= d; if (mem[i][0]) q <= a; end
+endmodule
+"""
+SEQ_CONST = """module top(input clk, input [7:0] d,a, input [1:0] i,
+  output reg [7:0] q);
+  logic [7:0] mem [0:3];
+  assign mem[1] = d;
+  always_ff @(posedge clk) if (mem[i][0]) q <= a; else q <= 8'd0;
+endmodule
+"""
+SEQ_TERNARY = """module top(input clk, input [7:0] a,b,d, input [1:0] i,
+  output reg t);
+  logic [7:0] mem [0:3];
+  logic sel;
+  assign mem[1] = d;
+  assign sel = mem[i][0];
+  always_ff @(posedge clk) t <= sel ? a[0] : b[0];
+endmodule
+"""
+SEQ_CASE = """module top(input clk, input [7:0] d,a, input [1:0] i,
+  output reg [7:0] q);
+  logic [7:0] mem [0:3];
+  assign mem[1] = d;
+  always_ff @(posedge clk) case (mem[i][0])
+    1'b1: q <= a;
+    default: q <= 8'd0;
+  endcase
+endmodule
+"""
+
+
+def test_sequential_default_override_is_data(tmp_path):
+    sv = tmp_path / "seq_default.sv"
+    sv.write_text(SEQ_DEFAULT)
+    row = _run(sv, "top.q")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True
+
+
+def test_sequential_constant_else_is_data(tmp_path):
+    sv = tmp_path / "seq_const.sv"
+    sv.write_text(SEQ_CONST)
+    row = _run(sv, "top.q")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True
+
+
+def test_sequential_ternary_is_data(tmp_path):
+    sv = tmp_path / "seq_ternary.sv"
+    sv.write_text(SEQ_TERNARY)
+    row = _run(sv, "top.t")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True
+
+
+def test_sequential_case_default_is_data(tmp_path):
+    sv = tmp_path / "seq_case.sv"
+    sv.write_text(SEQ_CASE)
+    row = _run(sv, "top.q")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True
