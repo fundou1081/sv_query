@@ -163,9 +163,10 @@
 | [validation/GPGPUM_SCENARIOS_2026-12-07.md](validation/GPGPUM_SCENARIOS_2026-12-07.md) | Real GPGPU M debug scenarios via sv_query |
 | [validation/reviews/2026-12-07_bcfd9d50.md](validation/reviews/2026-12-07_bcfd9d50.md) | **P208.1 re-audit**: PASS WITH CAVEATS; 3 P1 fixed |
 | [validation/reviews/2026-12-07_6a990e7c.md](validation/reviews/2026-12-07_6a990e7c.md) | **P208.1 review**: FAIL (3 P1 array/2-D/query precision; reworked) |
+| [validation/reviews/2026-12-07_7575d3d2.md](validation/reviews/2026-12-07_7575d3d2.md) | **P208.2b final**: PASS WITH CAVEATS; no P0/P1 |
 | [validation/reviews/2026-12-07_63697614.md](validation/reviews/2026-12-07_63697614.md) | **P208.2b re-audit**: FAIL (PortSymbol/NetSymbol + initializer residuals; reworked) |
 | [validation/reviews/2026-12-07_6ef14500.md](validation/reviews/2026-12-07_6ef14500.md) | **P208.2b review**: FAIL (shadow/runtime-bound P1; reworked) |
-| [validation/P208_2B_LOOP_FILTER_2026-12-07.md](validation/P208_2B_LOOP_FILTER_2026-12-07.md) | P208.2b semantic loop-var filter (reworked; re-audit pending) |
+| [validation/P208_2B_LOOP_FILTER_2026-12-07.md](validation/P208_2B_LOOP_FILTER_2026-12-07.md) | P208.2b semantic loop-var filter (PASS WITH CAVEATS) |
 | [validation/P208_2A_AST_COVERAGE_2026-12-07.md](validation/P208_2A_AST_COVERAGE_2026-12-07.md) | P208.2a loop-var AST coverage spike |
 | [validation/P208_2_DYNAMIC_DIAG_2026-12-07.md](validation/P208_2_DYNAMIC_DIAG_2026-12-07.md) | P208.2 dynamic_index over-propagation diagnosis |
 | [validation/P208_1_SCALAR_BIT_WIDTH_2026-12-07.md](validation/P208_1_SCALAR_BIT_WIDTH_2026-12-07.md) | P208.1 scalar bit-select width fix (re-audit PASS WITH CAVEATS) |
