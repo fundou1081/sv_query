@@ -46,9 +46,19 @@ capabilities: signal.dynamic_control marker + trace schema fields
 ## Tests
 
 ```text
-test_p208_2c_control_provenance.py: 4 passed
+test_p208_2c_control_provenance.py: 7 passed
 test_trace_dynamic_index.py: 21 passed (updated control-only clock/reset cases)
-full gate: 3730 passed / 0 failed / 126 deferred / 35 subtests
+full gate: 3733 passed / 0 failed / 126 deferred / 35 subtests
 ```
 
-Status: **P208.2c implementation; pending independent review**.
+Status: **P208.2c reworked after review FAIL at accf8a4e; pending re-audit**.
+
+Review P1s addressed:
+
+- async-reset nested select: complementary data branches on a RESET edge are
+  still value selection, not control;
+- condition-derived data is fixed-pointed through downstream data;
+- single conditional update (`if (cond) q<=d`) is control-only;
+- `case (...) ... default:` is value selection.
+
+Tests now include all three review repros.

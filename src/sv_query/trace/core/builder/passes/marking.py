@@ -101,6 +101,56 @@ def _collect_procedural_loop_vars(root) -> set[str]:
             if loop_locs.get(path, set()) >= all_locs.get(path, set())}
 
 
+_CONST_RE = __import__("re").compile(
+    r"^\s*(?:\d+\s*)?'[bdhoBDHO][0-9a-fA-F_xXzZ]+\s*$|^\s*\d+\s*$")
+
+
+def _expr_is_constant(expr: str) -> bool:
+    return bool(_CONST_RE.match(expr or ""))
+
+
+def _condition_remainder(a: str, b: str) -> tuple[str, str]:
+    pa = [x.strip() for x in (a or "").split("&&")]
+    pb = [x.strip() for x in (b or "").split("&&")]
+    i = 0
+    while i < len(pa) and i < len(pb) and pa[i] == pb[i]:
+        i += 1
+    return "&&".join(pa[i:]).strip(), "&&".join(pb[i:]).strip()
+
+
+def _complementary_conditions(a: str, b: str) -> bool:
+    ra, rb = _condition_remainder(a, b)
+    if not ra or not rb:
+        return False
+    return (ra == f"!({rb})" or rb == f"!({ra})"
+            or (ra.startswith("!") and ra[1:].strip() == rb)
+            or (rb.startswith("!") and rb[1:].strip() == ra))
+
+
+def _has_complementary_branches(rows) -> bool:
+    live = [(src, cond) for src, cond, expr in rows
+            if cond and not _expr_is_constant(expr)]
+    if len(live) >= 2 and any("== default" in cond for _, cond in live):
+        return True
+    for i, (src_a, cond_a) in enumerate(live):
+        for src_b, cond_b in live[i + 1:]:
+            if src_a != src_b and _complementary_conditions(cond_a, cond_b):
+                return True
+    return False
+
+
+def _value_select_targets(graph, data_kinds: set[str]) -> set[str]:
+    branches: dict[str, list[tuple[str, str, str]]] = {}
+    for (src, dst), edges in list(graph._edge_data.items()):
+        for e in edges:
+            if e.kind.name in data_kinds:
+                branches.setdefault(dst, []).append(
+                    (src, (getattr(e, "condition", "") or "").strip(),
+                     getattr(e, "expression", "") or ""))
+    return {dst for dst, rows in branches.items()
+            if _has_complementary_branches(rows)}
+
+
 def mark_dynamic_provenance(ctx: GraphBuildContext) -> None:
     """[iter_310/P16 + iter_311/P17 + iter_312/P18.1] 动态索引递归标注。
 
@@ -218,23 +268,16 @@ def mark_dynamic_provenance(ctx: GraphBuildContext) -> None:
     for nid in ctx.graph.nodes():
         if is_dynamic_id(nid):
             data_seeds.add(nid)
-    control_conditions: dict[str, set[str]] = {}
-    for (_src, dst), edges in list(ctx.graph._edge_data.items()):
-        for e in edges:
-            if e.kind.name == "RESET":
-                control_conditions.setdefault(dst, set()).add(
-                    (getattr(e, "condition", "") or "").strip())
+    value_select = _value_select_targets(ctx.graph, data_kinds)
     for (_src, dst), edges in list(ctx.graph._edge_data.items()):
         dst_node = ctx.graph.get_node(dst)
         module = getattr(dst_node, "module", "") if dst_node is not None else ""
         for e in edges:
             expr = getattr(e, "expression", "") or ""
-            cond = cond_text(e)
-            if runtime_index(expr, module):
+            cond = (getattr(e, "condition", "") or "").strip()
+            if e.kind.name in data_kinds and runtime_index(expr, module):
                 data_seeds.add(dst)
-            is_data = (e.kind.name in data_kinds
-                       and (getattr(e, "condition", "") or "").strip()
-                       not in control_conditions.get(dst, set()))
+            is_data = e.kind.name in data_kinds and dst in value_select
             if runtime_index(cond, module):
                 (data_seeds if is_data else control_seeds).add(dst)
             for ref in node_refs(cond, module):
@@ -288,9 +331,26 @@ def mark_dynamic_provenance(ctx: GraphBuildContext) -> None:
                     frontier.append(succ)
 
     # 控制动态：条件引用数据/控制动态值，或控制边条件含运行期索引
-    for ref, targets in cond_data_targets.items():
-        if ref in data_seen:
-            data_seen.update(targets)
+    def propagate_data(seed_set: set[str]) -> None:
+        frontier = list(seed_set)
+        while frontier:
+            cur = frontier.pop()
+            for succ in ctx.graph.successors(cur):
+                if any(e.kind.name in data_kinds
+                       for e in ctx.graph.get_edges(cur, succ)):
+                    if succ not in data_seen:
+                        data_seen.add(succ)
+                        frontier.append(succ)
+
+    while True:
+        before = len(data_seen)
+        for ref, targets in cond_data_targets.items():
+            if ref in data_seen:
+                new = targets - data_seen
+                data_seen.update(targets)
+                propagate_data(new)
+        if len(data_seen) == before:
+            break
     control_seen: set[str] = set(control_seeds)
     for src in data_seen:
         for succ in ctx.graph.successors(src):

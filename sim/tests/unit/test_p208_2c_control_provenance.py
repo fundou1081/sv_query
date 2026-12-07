@@ -70,3 +70,58 @@ def test_graph_roundtrip_keeps_control_nodes():
     restored = SignalGraph.from_dict(graph.to_dict())
     assert "top.q" in restored._dynamic_control_nodes
     assert restored.get_node("top.q").extra["dynamic_control"] is True
+
+
+ASYNC_NESTED_SRC = """module top(input clk, input rst_n, input [7:0] a,b,d,
+  input [1:0] i, output reg [7:0] q);
+  logic [7:0] mem [0:3];
+  assign mem[1] = d;
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) q <= 0;
+    else if (mem[i][0]) q <= a;
+    else q <= b;
+  end
+endmodule
+"""
+GATE_SRC = """module top(input clk, input [7:0] d, input [1:0] i,
+  output reg [7:0] q);
+  logic [7:0] mem [0:3];
+  assign mem[1] = d;
+  always_ff @(posedge clk) if (mem[i][0]) q <= d;
+endmodule
+"""
+FIXPOINT_SRC = """module top(input [7:0] a,b,d, input [1:0] i,
+  output reg [7:0] q, output [7:0] r);
+  logic [7:0] mem [0:3];
+  logic dyn;
+  assign mem[1] = d;
+  assign dyn = mem[i][0];
+  always_comb if (dyn) q = a; else q = b;
+  assign r = q + 1;
+endmodule
+"""
+
+
+def test_async_reset_nested_dynamic_select_stays_unknown(tmp_path):
+    sv = tmp_path / "async_nested.sv"
+    sv.write_text(ASYNC_NESTED_SRC)
+    row = _run(sv, "top.q")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True
+
+
+def test_single_conditional_update_is_control_only(tmp_path):
+    sv = tmp_path / "gate.sv"
+    sv.write_text(GATE_SRC)
+    row = _run(sv, "top.q")
+    assert row["precision"] == "bus"
+    assert row["dynamic_index"] is False
+    assert row["dynamic_control"] is True
+
+
+def test_condition_taint_reaches_downstream_data(tmp_path):
+    sv = tmp_path / "fixpoint.sv"
+    sv.write_text(FIXPOINT_SRC)
+    row = _run(sv, "top.r")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True
