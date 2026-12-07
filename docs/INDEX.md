@@ -163,6 +163,7 @@
 | [validation/GPGPUM_SCENARIOS_2026-12-07.md](validation/GPGPUM_SCENARIOS_2026-12-07.md) | Real GPGPU M debug scenarios via sv_query |
 | [validation/reviews/2026-12-07_bcfd9d50.md](validation/reviews/2026-12-07_bcfd9d50.md) | **P208.1 re-audit**: PASS WITH CAVEATS; 3 P1 fixed |
 | [validation/reviews/2026-12-07_6a990e7c.md](validation/reviews/2026-12-07_6a990e7c.md) | **P208.1 review**: FAIL (3 P1 array/2-D/query precision; reworked) |
+| [validation/P208_2_DYNAMIC_DIAG_2026-12-07.md](validation/P208_2_DYNAMIC_DIAG_2026-12-07.md) | P208.2 dynamic_index over-propagation diagnosis |
 | [validation/P208_1_SCALAR_BIT_WIDTH_2026-12-07.md](validation/P208_1_SCALAR_BIT_WIDTH_2026-12-07.md) | P208.1 scalar bit-select width fix (re-audit PASS WITH CAVEATS) |
 | [validation/P207_3_DRY_RUN_2026-12-07.md](validation/P207_3_DRY_RUN_2026-12-07.md) | P207.3 0.3.16 release dry-run (2h26m; P1 found/fixed) |
 | [validation/P207_RELEASE_DISCIPLINE_2026-12-07.md](validation/P207_RELEASE_DISCIPLINE_2026-12-07.md) | P207 release preflight + discipline |
