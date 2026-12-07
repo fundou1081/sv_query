@@ -45,6 +45,20 @@ def review_target(path: Path) -> str | None:
     return None
 
 
+def review_target_ok(target: str | None, head: str) -> tuple[bool, str]:
+    """Exact head, or an artifact-only commit after the reviewed code SHA."""
+    if not target or not head:
+        return False, "missing target/head"
+    if head.startswith(target):
+        return True, "target == HEAD"
+    diff = _run(["git", "diff", "--name-only", target, head])
+    files = [line for line in diff.stdout.splitlines() if line.strip()]
+    if diff.returncode == 0 and files and all(
+            f.startswith("docs/validation/reviews/") for f in files):
+        return True, "review target is code SHA; HEAD adds only review artifacts"
+    return False, f"review={target} head={head[:12]}"
+
+
 def review_verdict(path: Path) -> str | None:
     if not path.is_file():
         return None
@@ -101,8 +115,8 @@ def preflight(tag: str, review: Path, *, build: bool = False) -> list[dict]:
 
     target = review_target(review)
     add("review_exists", review.is_file(), str(review))
-    add("review_target", bool(target) and bool(head) and head.startswith(target),
-        f"review={target or 'missing'} head={head[:12]}")
+    target_ok, target_detail = review_target_ok(target, head)
+    add("review_target", target_ok, target_detail)
     verdict = review_verdict(review)
     add("review_verdict", verdict == "PASS", f"verdict={verdict or 'missing'}")
 

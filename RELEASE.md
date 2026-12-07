@@ -38,9 +38,9 @@ See [RELEASE_DISCIPLINE](docs/dev/RELEASE_DISCIPLINE.md).
 
 - [x] `PLAN.md` current item and release scope agree.
 - [x] `CHANGELOG.md` has the release entry.
-- [x] Independent worker review artifact exists for 0.3.15 final HEAD, with no open P0/P1; P2 caveats fixed before tag.
+- [ ] Independent worker review artifact exists for 0.3.16 frozen HEAD, with no open P0/P1; P2 caveats fixed before tag.
   (see [CODE_REVIEW_PROTOCOL](docs/dev/CODE_REVIEW_PROTOCOL.md)).
-- [x] Version in `pyproject.toml` is final (`0.3.15` for the current beta).
+- [x] Version in `pyproject.toml` is final (`0.3.16` for the current beta).
 - [x] `docs/KNOWN_LIMITATIONS.md` is linked from README.
 - [x] No `package.json` / `package-lock.json` at the repository root.
 - [x] Dependency ranges are compatible ranges, not exact runtime pins.
@@ -91,8 +91,8 @@ python3 -m venv /tmp/svq-release-venv
 ```bash
 git checkout main
 git pull
-git tag -a v0.3.15 -m "sv_query 0.3.15 beta"
-git push backup v0.3.15
+git tag -a v0.3.16 -m "sv_query 0.3.16 beta"
+git push backup v0.3.16
 ```
 
 Pushing a `v*` tag triggers `.github/workflows/release.yml`:
@@ -106,7 +106,7 @@ After publish:
 ```bash
 pip index versions sv_query
 python3 -m venv /tmp/svq-pypi-smoke
-/tmp/svq-pypi-smoke/bin/pip install sv_query==0.3.15
+/tmp/svq-pypi-smoke/bin/pip install sv_query==0.3.16
 /tmp/svq-pypi-smoke/bin/sv_query capabilities --json
 ```
 
@@ -131,6 +131,7 @@ sv_query 0.3.12 published 2026-12-03 (P201 empirical hardening)
 sv_query 0.3.13 published 2026-12-04 (P202/P194.5k hardening)
 sv_query 0.3.14 published 2026-12-06 (P204 structural-debt closure; tag v0.3.14 -> 5bd851b7)
 sv_query 0.3.15 published 2026-12-07 (P205 skill packaging/onboarding; tag v0.3.15 -> ea03e328)
+sv_query 0.3.16 release prepared 2026-12-07 (P207 release discipline; pending tag)
 ```
 
 ## 5. Rollback

@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P193.10 first 2–3 heterogeneous trial users + feedback loop <待做>
+current item : P207.3 0.3.16 dry-run: measure freeze-to-publish time and close the loop <进行中>
 
 ## 计划树
 
@@ -726,7 +726,7 @@ P205 onboarding + skill packaging (2026-12-06 external trial feedback) <已完�
 P207 release engineering discipline (2026-12-07 retrospective) <进行中>
 -- P207.1 mechanical release preflight (freeze SHA, review target, version/docs, tag absence, optional wheel) <已完成>
 -- P207.2 RELEASE/CODE_REVIEW_PROTOCOL/AGENTS freeze + batch-P2 + CI-evidence rules <已完成>
--- P207.3 0.3.16 dry-run: measure freeze-to-publish time and close the loop <待做>
+-- P207.3 0.3.16 dry-run: measure freeze-to-publish time and close the loop <进行中>
 
 P193 external trial readiness (2026-11-21 review) <待做>
 -- P193.1 fix sim/tests/config absolute symlink + clone hygiene <已完成>

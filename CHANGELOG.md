@@ -3,6 +3,15 @@
 > 完整历史 changelog. README 短版只展示"为什么用 sv_query" + 5 分钟上手.
 > 详细 release notes 看这里.
 
+## 2026-12-07 (0.3.16 beta — release discipline dry-run)
+
+- P207.1 `tools/release_preflight.py`: clean tree, tag absence, version/docs,
+  review target SHA, non-FAIL verdict, optional wheel/twine.
+- P207.2 RELEASE_DISCIPLINE: freeze one SHA, one full gate at freeze and one
+  after batched P2 fixes, batch P2 closure, CI must show changed files > 0.
+- P207.3 uses this release as the first freeze-to-publish dry-run.
+- No runtime/query/semantic change; gate 3710 passed / 126 deferred.
+
 ## 2026-12-06 (0.3.15 beta — packaged agent skill + first-run onboarding, published)
 
 - P205.1 canonical agent skill in `_assets` + hash/version manifest; 15 generated
