@@ -71,7 +71,7 @@ class TestDynamicIndex:
     def test_static_memory_not_marked_dynamic(self, tmp_path):
         s = _run("fanin", "top.z", STATIC, tmp_path)
         assert s["dynamic_index"] is False
-        assert s["precision"] == "bus"  # 标量总线查询（非位查询）
+        assert s["precision"] == "bit"  # P208.1: scalar is a bit query
         b = _run("fanin", "top.y[3]", STATIC, tmp_path)
         assert b["dynamic_index"] is False
         assert b["precision"] == "bit"

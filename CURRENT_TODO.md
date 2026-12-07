@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P208.1 [P1 candidate] instance-port bit-select width off-by-one** `<待做>`
+- **当前 item**: **P208.1 [P1 candidate] instance-port bit-select width off-by-one** `<进行中>`
 - **发布**: 0.3.16 已发布；tag `v0.3.16` -> `d46ee140`。
 - **剩余产品叶子**:
   - P208.1–P208.4（GPGPU corpus findings）
@@ -20,7 +20,7 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3711 passed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  3714 passed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 112 passed / 11 skipped / 0 failed
 ```
 

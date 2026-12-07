@@ -273,6 +273,12 @@ def node_precision(node) -> str:
     return "bus"
 
 
+def _is_scalar_node(node) -> bool:
+    width = getattr(node, "width", None) if node is not None else None
+    return (isinstance(width, (tuple, list)) and len(width) >= 2
+            and int(width[0]) == int(width[1]))
+
+
 def query_precision(signal: str, items: list[dict], graph=None) -> tuple[str, bool]:
     """[iter_303 / PLAN P13.2] 本次查询的粒度结论 + 是否粗粒度回退。
 
@@ -288,7 +294,10 @@ def query_precision(signal: str, items: list[dict], graph=None) -> tuple[str, bo
         return "bus", False
     bit_query = bool(_BIT_SUFFIX_RE.search((signal or "").strip()))
     if not bit_query:
-        return "bus", False
+        # A whole scalar (known width [0,0]) is a bit query, not a bus query.
+        # Historically this returned "bus" for `drivers top.y`, which made the
+        # P208.1 one-bit port fix invisible to users.
+        return ("bit" if _is_scalar_node(node) else "bus"), False
     if not items:
         return "unknown", False
     precs = {it.get("precision", "bus") for it in items}

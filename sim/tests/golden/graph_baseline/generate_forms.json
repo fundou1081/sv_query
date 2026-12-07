@@ -1020,7 +1020,7 @@
       ]
     },
     {
-      "bit_range": null,
+      "bit_range": "[0]",
       "id": "top.din[0]",
       "is_clock": false,
       "is_enable": false,
@@ -1032,12 +1032,12 @@
       "module": "top",
       "parent": "top.din",
       "width": [
-        1,
+        0,
         0
       ]
     },
     {
-      "bit_range": null,
+      "bit_range": "[1]",
       "id": "top.din[1]",
       "is_clock": false,
       "is_enable": false,
@@ -1049,12 +1049,12 @@
       "module": "top",
       "parent": "top.din",
       "width": [
-        1,
+        0,
         0
       ]
     },
     {
-      "bit_range": null,
+      "bit_range": "[2]",
       "id": "top.din[2]",
       "is_clock": false,
       "is_enable": false,
@@ -1066,12 +1066,12 @@
       "module": "top",
       "parent": "top.din",
       "width": [
-        1,
+        0,
         0
       ]
     },
     {
-      "bit_range": null,
+      "bit_range": "[3]",
       "id": "top.din[3]",
       "is_clock": false,
       "is_enable": false,
@@ -1083,7 +1083,7 @@
       "module": "top",
       "parent": "top.din",
       "width": [
-        1,
+        0,
         0
       ]
     },

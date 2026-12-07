@@ -13,7 +13,7 @@ sv_query stats: ok=true, 34 modules, 10232 nodes, 23238 edges, elaboration_error
 All commands run from `/tmp/gpgpum/gpgpu-p4` with:
 
 ```bash
-python3 /Users/fundou/my_dv_proj/sv_query/run_cli.py <cmd> \
+python3 /path/to/sv_query/run_cli.py <cmd> \
   --filelist /tmp/gpgpum-check/gpgpu.f --json
 ```
 
