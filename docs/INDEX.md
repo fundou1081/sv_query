@@ -12,7 +12,7 @@
 |---|---|---|
 | 源码规模 | 181 文件 / 56,520 行 | `find src -name "*.py"`（2026-12-06 实测） |
 | 测试规模 | 561 测试文件 / 79,092 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
-| 全量 (canonical) | **3714 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-07 P208.1 scalar width（3714）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 全量 (canonical) | **3718 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-07 P208.1 scalar width（3718）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -161,7 +161,8 @@
 | [validation/P19810_PART_SELECT_2026-11-25.md](validation/P19810_PART_SELECT_2026-11-25.md) | **P198.10** part-select investigation; fix split into 10a/10b/10c |
 | [dev/P202_ISSUES.md](dev/P202_ISSUES.md) | external FSDB-integration issue register |
 | [validation/GPGPUM_SCENARIOS_2026-12-07.md](validation/GPGPUM_SCENARIOS_2026-12-07.md) | Real GPGPU M debug scenarios via sv_query |
-| [validation/P208_1_SCALAR_BIT_WIDTH_2026-12-07.md](validation/P208_1_SCALAR_BIT_WIDTH_2026-12-07.md) | P208.1 scalar bit-select width fix (pending review) |
+| [validation/reviews/2026-12-07_6a990e7c.md](validation/reviews/2026-12-07_6a990e7c.md) | **P208.1 review**: FAIL (3 P1 array/2-D/query precision; reworked) |
+| [validation/P208_1_SCALAR_BIT_WIDTH_2026-12-07.md](validation/P208_1_SCALAR_BIT_WIDTH_2026-12-07.md) | P208.1 scalar bit-select width fix (reworked; re-audit pending) |
 | [validation/P207_3_DRY_RUN_2026-12-07.md](validation/P207_3_DRY_RUN_2026-12-07.md) | P207.3 0.3.16 release dry-run (2h26m; P1 found/fixed) |
 | [validation/P207_RELEASE_DISCIPLINE_2026-12-07.md](validation/P207_RELEASE_DISCIPLINE_2026-12-07.md) | P207 release preflight + discipline |
 | [validation/P205_5_ONBOARDING_2026-12-06.md](validation/P205_5_ONBOARDING_2026-12-06.md) | P205.5 onboarding + error runbooks |

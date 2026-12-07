@@ -485,6 +485,7 @@ class BitSelectHit(NamedTuple):
     select_kind: str
     line: int
     col: int
+    element_width: int | None = None
 
 
 def iter_bit_selects(module: Any, instance_path: str = '') -> Iterator[BitSelectHit]:
@@ -704,6 +705,8 @@ class _PyslangSelectWalker:
                     select_kind='ElementSelect',
                     line=line,
                     col=col,
+                    element_width=(int(bw) if (bw := getattr(
+                        getattr(node, 'type', None), 'bitWidth', None)) else None),
                 ))
             return True
 

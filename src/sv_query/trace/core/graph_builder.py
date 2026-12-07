@@ -621,9 +621,9 @@ class GraphBuilder:
             node = self.graph.get_node(node_id)
             if node is None:
                 continue
-            if node.width in (None, (1, 0)) and parent.width not in (None, (1, 0)):
-                node.width = parent.width
-                node.is_signed = parent.is_signed
+            if parent.width not in (None, (1, 0)):
+                node.width, node.is_signed = parent.width, parent.is_signed
+                node.bit_range = node.parent_bit_start = node.parent_bit_end = None
             node.parent = parent_id
             node.extra.setdefault("array_element", True)
 

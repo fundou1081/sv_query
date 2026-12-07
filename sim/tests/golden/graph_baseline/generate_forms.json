@@ -1020,7 +1020,7 @@
       ]
     },
     {
-      "bit_range": "[0]",
+      "bit_range": null,
       "id": "top.din[0]",
       "is_clock": false,
       "is_enable": false,
@@ -1037,7 +1037,7 @@
       ]
     },
     {
-      "bit_range": "[1]",
+      "bit_range": null,
       "id": "top.din[1]",
       "is_clock": false,
       "is_enable": false,
@@ -1054,7 +1054,7 @@
       ]
     },
     {
-      "bit_range": "[2]",
+      "bit_range": null,
       "id": "top.din[2]",
       "is_clock": false,
       "is_enable": false,
@@ -1071,7 +1071,7 @@
       ]
     },
     {
-      "bit_range": "[3]",
+      "bit_range": null,
       "id": "top.din[3]",
       "is_clock": false,
       "is_enable": false,

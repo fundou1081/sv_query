@@ -1,4 +1,4 @@
-# P208.1 — scalar bit-select width fix (P1 candidate)
+# P208.1 — scalar bit-select width fix (P1 candidate, reworked)
 
 ## Repro
 
@@ -12,47 +12,45 @@ module top(input logic [7:0] a, output logic [7:0] y, output logic z);
 endmodule
 ```
 
-Before:
-
-```text
-top.u.a[0].width = [1,0]   # 2-bit under canonical convention
-drivers top.u.z: precision=bus, driver width=2
-```
+Before: `top.u.a[0].width=[1,0]` (two bits), `drivers top.u.z` precision bus,
+driver width 2.
 
 ## Root cause
 
 Driver extraction seeds unknown scalar/select nodes with the legacy `(1,0)`
 fallback; `(1,0)` is a real 2-bit range under `WIDTH_CONVENTION`, not a scalar
-sentinel. The bit-node pass only normalized `RangeSelect`, so a packed
-`ElementSelect` child (e.g. `top.u.a[0]`) kept the fallback.
+sentinel. The previous broad normalizer was rejected in review because it also
+rewrote unpacked array-port elements and multi-dimensional packed selects.
 
 ## Fix
 
-`normalize_scalar_bit_widths(ctx)` runs after bit-bridge synthesis:
-
-- only nodes with width `(1,0)`, a trailing single-bit select, and a known
-  non-array parent are considered;
-- set `width=(0,0)`, `bit_range="[k]"`, `parent_bit_start/end=k`;
-- unpacked array elements (`parent.extra.is_array`) keep element width.
-
-`query_precision` also treats a known scalar node (`width[0]==width[1]`) as a
-bit query; previously a scalar whole-signal query was reported as `bus`.
+1. `BitSelectHit.element_width` carries the pyslang **result type** bit width
+   for `ElementSelect`.
+2. `create_hierarchical_bit_nodes` sets `width=(0,0)` only when that semantic
+   result width is exactly 1. Arrays of vectors keep element width; 2-D packed
+   `p[1]` keeps its real width.
+3. `_fix_array_element_widths` always uses the parent array element width and
+   clears packed `bit_range` on unpacked array elements.
+4. `node_precision` reports an unpacked array element as `bus`, never a packed
+   bit, even if its index looks like a bit suffix.
+5. `query_precision` treats a known whole scalar as bit, but not an unpacked
+   array (`is_array`) or array element.
+6. `GRAPH_SEMANTICS_VERSION` 44 -> 45 invalidates pre-fix warm caches; a
+   two-run warm-cache regression test checks the normalized width.
 
 ## Validation
 
 ```text
-test_p208_1_scalar_bit_width.py: 3 passed
-top.u.a[0] = [0,0]; drivers top.u.z precision=bit, width=1
-array element top.mem[1] remains [7,0]
-2-bit vector whole query remains bus, a[0] is scalar
-full gate: 3714 passed / 0 failed / 126 deferred
+7 tests: scalar port, array element, 2-D packed, whole array, warm cache,
+         packed vector, driver precision
+top.u.a[0]=[0,0]; drivers top.u.z bit/width1
+top.a[1]/top.u.a[1]=[7,0]; driver widths 8
+top.p[1]=[1,0]; driver width 2
+top.mem (unpacked array) precision bus
+full gate: see TESTING/INDEX (canonical count after this change)
 ```
 
-Graph baselines changed intentionally only in widths/bit_range:
+Graph baseline changes are only width/bit_range normalization on the affected
+bit-select nodes; no edges/nodes added or removed.
 
-```text
-generate_forms: 8 nodes  top.din[0..3] width [1,0] -> [0,0], bit_range -> [k]
-scheduler_minimal: 2 nodes Scheduler_minimal.s0_reg[0] same
-```
-
-Status: **P1 candidate, pending independent review**.
+Status: **P1 candidate, re-audit required after review FAIL at 6a990e7c**.

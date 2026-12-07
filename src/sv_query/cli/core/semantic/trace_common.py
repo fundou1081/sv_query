@@ -254,6 +254,10 @@ def node_precision(node) -> str:
     - 其余：总线/切片/成员聚合
     """
     nid = getattr(node, "id", "") or ""
+    if (getattr(node, "extra", None) or {}).get("array_element"):
+        # An unpacked array element is a whole element, even when its index
+        # looks like a packed bit suffix.
+        return "bus"
     if node_is_function_call(node) or node_is_runtime_system_call(node) or is_dynamic_index(nid):
         return "unknown"
     if re.match(r"^1'b[01]$", nid):
@@ -274,7 +278,12 @@ def node_precision(node) -> str:
 
 
 def _is_scalar_node(node) -> bool:
-    width = getattr(node, "width", None) if node is not None else None
+    if node is None:
+        return False
+    extra = getattr(node, "extra", None) or {}
+    if extra.get("is_array") or extra.get("array_element"):
+        return False
+    width = getattr(node, "width", None)
     return (isinstance(width, (tuple, list)) and len(width) >= 2
             and int(width[0]) == int(width[1]))
 

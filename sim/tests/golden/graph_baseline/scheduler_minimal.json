@@ -3997,7 +3997,7 @@
       ]
     },
     {
-      "bit_range": "[0]",
+      "bit_range": null,
       "id": "Scheduler_minimal.s0_reg[0]",
       "is_clock": false,
       "is_enable": false,

@@ -506,6 +506,15 @@ def create_hierarchical_bit_nodes(ctx: GraphBuildContext):
                 # 设 child.parent
                 child_node.parent = parent_id
 
+                # ElementSelect result type is authoritative: a packed
+                # bit select / scalar unpacked element is exactly one bit. Legacy
+                # extractor fallback (1,0) means two bits; only overwrite when the
+                # semantic result width is 1. Arrays-of-vectors stay at element
+                # width; multi-dimensional packed selects keep their real width.
+                if (j == len(chain) - 1 and hit.select_kind == 'ElementSelect'
+                        and hit.element_width == 1):
+                    child_node.width = (0, 0)
+
                 # [G3 Option 3] RangeSelect 4 属性 (只在最末位 child, 即 hit.full_id 对应节点)
                 if j == len(chain) - 1 and hit.select_kind == 'RangeSelect' and hit.msb is not None and hit.lsb is not None:
                     msb, lsb = hit.msb, hit.lsb
@@ -525,41 +534,6 @@ def create_hierarchical_bit_nodes(ctx: GraphBuildContext):
                 )
                 ctx.graph.add_trace_edge(agg_edge)
 
-    normalize_scalar_bit_widths(ctx)
-
-
-def normalize_scalar_bit_widths(ctx: GraphBuildContext) -> None:
-    """P208.1 — a packed bit-select child of a known vector is one bit.
-
-    Driver extraction historically seeds unknown scalar nodes with (1,0), which
-    is a 2-bit range under the canonical convention. For an element select of a
-    known packed parent, the width is definitive: [0,0]. Unpacked array elements
-    (parent.extra.is_array) keep the element width and must not be rewritten.
-    """
-    import re as _re
-
-    select_re = _re.compile(r"^(?P<base>.+)\[(?P<bit>\d+)\]$")
-    for nid in list(ctx.graph.nodes()):
-        node = ctx.graph.get_node(nid)
-        if node is None or node.width != (1, 0):
-            continue
-        match = select_re.match(nid)
-        if not match:
-            continue
-        base, bit = match.group("base"), int(match.group("bit"))
-        parent = ctx.graph.get_node(base)
-        if parent is None or parent.width is None:
-            continue
-        if (parent.extra or {}).get("is_array"):
-            continue
-        msb, lsb = int(parent.width[0]), int(parent.width[1])
-        if not (min(msb, lsb) <= bit <= max(msb, lsb)):
-            continue
-        node.width = (0, 0)
-        node.bit_range = f"[{bit}]"
-        node.parent = base
-        node.parent_bit_start = bit
-        node.parent_bit_end = bit
 
 
 def synthesize_missing_bit_bridges(ctx: GraphBuildContext) -> None:
