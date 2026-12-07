@@ -45,6 +45,16 @@ def review_target(path: Path) -> str | None:
     return None
 
 
+BOOKKEEPING_AFTER_REVIEW = ("docs/INDEX.md", "RELEASE.md")
+
+
+def artifact_only_after_review(files: list[str]) -> bool:
+    return all(
+        f.startswith("docs/validation/reviews/") or f in BOOKKEEPING_AFTER_REVIEW
+        for f in files
+    )
+
+
 def review_target_ok(target: str | None, head: str) -> tuple[bool, str]:
     """Exact head, or an artifact-only commit after the reviewed code SHA."""
     if not target or not head:
@@ -53,9 +63,8 @@ def review_target_ok(target: str | None, head: str) -> tuple[bool, str]:
         return True, "target == HEAD"
     diff = _run(["git", "diff", "--name-only", target, head])
     files = [line for line in diff.stdout.splitlines() if line.strip()]
-    if diff.returncode == 0 and files and all(
-            f.startswith("docs/validation/reviews/") for f in files):
-        return True, "review target is code SHA; HEAD adds only review artifacts"
+    if diff.returncode == 0 and files and artifact_only_after_review(files):
+        return True, "review target is code SHA; HEAD adds only review/bookkeeping docs"
     return False, f"review={target} head={head[:12]}"
 
 

@@ -15,7 +15,7 @@
 
 > 回归基线见 [docs/INDEX.md 当前基线](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里) | Python 3.11+ | pyslang 语义 AST | NetworkX graph | 真实项目 + 性能基准 + agent 对照（内部）
 
-> 更新日期: 2026-12-06（0.3.16 beta；P207 release preflight + freeze/batch-P2 discipline；基线计数统一引用 INDEX）
+> 更新日期: 2026-12-07（0.3.16 beta；P207 release preflight + freeze/batch-P2 discipline；基线计数统一引用 INDEX）
 
 ## English contract docs
 

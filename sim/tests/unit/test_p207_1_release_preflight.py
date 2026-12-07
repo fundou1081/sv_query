@@ -5,7 +5,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-from tools.release_preflight import preflight, review_target, review_verdict
+from tools.release_preflight import (
+    artifact_only_after_review,
+    preflight,
+    review_target,
+    review_verdict,
+)
 
 ROOT = Path(__file__).resolve().parents[3]
 REVIEW = ROOT / "docs/validation/reviews/2026-12-07_e4fb24fe.md"
@@ -30,3 +35,9 @@ def test_preflight_cli_is_importable():
         cwd=ROOT, capture_output=True, text=True, timeout=60)
     assert proc.returncode == 0
     assert "--tag" in proc.stdout and "--review" in proc.stdout
+
+
+def test_artifact_commit_may_register_review_and_bookkeeping():
+    assert artifact_only_after_review([
+        "docs/validation/reviews/2026-12-07_x.md", "docs/INDEX.md", "RELEASE.md"])
+    assert not artifact_only_after_review(["src/sv_query/session.py"])

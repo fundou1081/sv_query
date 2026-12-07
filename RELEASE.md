@@ -45,7 +45,7 @@ See [RELEASE_DISCIPLINE](docs/dev/RELEASE_DISCIPLINE.md).
 - [x] No `package.json` / `package-lock.json` at the repository root.
 - [x] Dependency ranges are compatible ranges, not exact runtime pins.
 - [x] CI matrix is green on Ubuntu and macOS for Python 3.11/3.12
-  (`Tests` run 47681729526 / `Benchmark` 47681729525 at `d303a5f2`; CI CC analyzed 3 changed src files and lint passed. The tag workflow also runs release-check before build/publish).
+  (`Tests` run 47750790346 / `Benchmark` 47750790482 at `26b1ef6f`; CI CC analyzed 1 changed src file and lint passed. The tag workflow also runs release-check before build/publish).
 
 ## 2. Local verification
 
