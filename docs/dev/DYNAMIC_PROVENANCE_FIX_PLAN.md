@@ -98,7 +98,22 @@ ev_bypass: still dynamic via real t_addr_q[leader] data path
 6. Measure dynamic-node delta and add a GPGPU assertion that a real
    `mem[rt_idx]` still marks dynamic.
 
-Only after this spike: implement P208.2b with tests and independent review.
+### P208.2a result (2026-12-07)
+
+Fixtures and GPGPU confirmed the exact-path approach:
+
+```text
+for (int i=0,j=0)   loopVars [i,j] with top.i/top.j paths
+for (outer=...)      loopVars [] -> not skipped
+function loop        top.f.k (usually not a graph node)
+genvar               ParameterSymbol, not a loop var
+GPGPU                424 loops / 337 vars / 18 graph-matched
+temporary filter     dynamic 5013 -> 4864; u_dispatch.i/done_now static
+                     cta_done_count/ev_bypass remain dynamic (real paths)
+```
+
+Decision: proceed to P208.2b. Do not broaden the filter to source-location
+heuristics.
 
 ## 3. P208.2c — split data and control provenance
 
@@ -159,7 +174,7 @@ answers.
 ## 5. Sequence
 
 ```text
-P208.2a AST coverage spike (no production change)
+P208.2a AST coverage spike — DONE (no production change)
 P208.2b semantic loop-var filter + tests + review
 P208.2c data/control split + schema + tests + review
 P208.2d field-level struct (deferred)

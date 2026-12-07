@@ -190,6 +190,7 @@
 | C-171 | element-select width uses pyslang result type: scalar packed/unpacked elements become [0,0]; arrays-of-vectors keep element width; 2-D packed selects keep real width; graph cache semantics bumped to 45 (P208.1, re-audit PASS WITH CAVEATS) | code/test | `test_p208_1_scalar_bit_width.py`; graph baselines; gate 3718 | `verified` |
 | C-172 | GPGPU dynamic diagnosis: ev_bypass dynamic via real leader-indexed request; cta_done_count mixes a loop-variable false seed with real dcr_addr control conservatism; no broad change made (P208.2) | analysis | `docs/validation/P208_2_DYNAMIC_DIAG_2026-12-07.md`; dynamic nodes 5013; guard probe 4880 | `scoped` |
 | C-173 | dynamic provenance fix plan records pyslang ForLoopStatement.loopVars/VariableSymbol semantics and separates procedural loop vars from genvar ParameterSymbol; implementation pending AST coverage spike (P208.2a) | analysis | `docs/dev/DYNAMIC_PROVENANCE_FIX_PLAN.md`; AST probe 424 loops/337 vars/18 graph-matched | `scoped` |
+| C-174 | semantic loop-var filter is precise: ForLoopStatement.loopVars paths cover 18 GPGPU graph nodes; external loop vars have empty loopVars; genvar is ParameterSymbol; temporary filter 5013->4864 dynamic nodes without clearing real dcr_addr/leader paths (P208.2a) | analysis | `docs/validation/P208_2A_AST_COVERAGE_2026-12-07.md`; GPGPU spike | `verified` |
 
 ---
 

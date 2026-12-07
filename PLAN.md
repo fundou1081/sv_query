@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P208.2a AST coverage spike: nested/multi-var/loop-carried/genvar/generate paths; measure dynamic delta <待做>
+current item : P208.2b semantic loop-var filter (ForLoopStatement.loopVars.hierarchicalPath) + GPGPU/regression tests + independent review <待做>
 
 ## 计划树
 
@@ -726,7 +726,7 @@ P205 onboarding + skill packaging (2026-12-06 external trial feedback) <已完�
 P208 GPGPU real-corpus findings (2026-12-07) <进行中>
 -- P208.1 [P1 candidate] instance-port bit-select width off-by-one <已完成>
 -- P208.2 dynamic_index over-propagation diagnostic <已完成>
--- P208.2a AST coverage spike: nested/multi-var/loop-carried/genvar/generate paths; measure dynamic delta <待做>
+-- P208.2a AST coverage spike: nested/multi-var/loop-carried/genvar/generate paths; measure dynamic delta <已完成>
 -- P208.2b semantic loop-var filter (ForLoopStatement.loopVars.hierarchicalPath) + GPGPU/regression tests + independent review <待做>
 -- P208.2c data/control provenance split + optional dynamic_control field; schema/semantic review <待做>
 -- P208.2d field-level struct precision for ev_bypass (deferred) <待做>
