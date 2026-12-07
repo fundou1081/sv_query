@@ -305,3 +305,40 @@ def test_full_constant_case_is_data(tmp_path):
     row = _run(sv, "top.q")
     assert row["precision"] == "unknown"
     assert row["dynamic_index"] is True
+
+
+ELSEIF_CONST = """module top(input clk, input [7:0] a,d, input [1:0] i,
+  output reg [7:0] q);
+  logic [7:0] mem [0:3];
+  assign mem[1] = d;
+  always_ff @(posedge clk)
+    if (mem[i][0]) q <= 0;
+    else if (!mem[i][0]) q <= a;
+endmodule
+"""
+MIXED_CASE = """module top(input clk, input [7:0] a,d, input [1:0] i,
+  output reg [7:0] q);
+  logic [7:0] mem [0:3];
+  assign mem[1] = d;
+  always_ff @(posedge clk) case (mem[i][0])
+    1'b0: q <= 0;
+    1'b1: q <= a;
+  endcase
+endmodule
+"""
+
+
+def test_elseif_constant_branch_is_data(tmp_path):
+    sv = tmp_path / "elseif.sv"
+    sv.write_text(ELSEIF_CONST)
+    row = _run(sv, "top.q")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True
+
+
+def test_mixed_constant_case_is_data(tmp_path):
+    sv = tmp_path / "mixed_case.sv"
+    sv.write_text(MIXED_CASE)
+    row = _run(sv, "top.q")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True

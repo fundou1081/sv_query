@@ -46,9 +46,9 @@ capabilities: signal.dynamic_control marker + trace schema fields
 ## Tests
 
 ```text
-test_p208_2c_control_provenance.py: 18 passed
+test_p208_2c_control_provenance.py: 20 passed
 test_trace_dynamic_index.py: 21 passed (updated control-only clock/reset cases)
-full gate: 3744 passed / 0 failed / 126 deferred / 35 subtests
+full gate: 3746 passed / 0 failed / 126 deferred / 35 subtests
 ```
 
 
@@ -68,4 +68,8 @@ Tests now include all review repros plus fanout/ternary/override cases.
 - unconditional constant/default overrides and counter overrides are value
   selection; full constant case is value selection.
 
-Status: **P208.2c reworked four times (accf8a4e, e3e4daab, 035e4839, 1cac171a FAIL); pending re-audit**.
+- redundant `else if (!A)` guard and mixed constant/nonconstant case items
+  are value selection.
+
+Status: **P208.2c reworked five times (accf8a4e, e3e4daab, 035e4839,
+1cac171a, d4a97512 FAIL); pending re-audit**.

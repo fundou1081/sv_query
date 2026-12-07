@@ -147,9 +147,16 @@ def _is_negation(a: str, b: str) -> bool:
             or (b.startswith("!") and b[1:].strip() == a))
 
 
+def _normalize_term(term: str) -> str:
+    text = term.strip()
+    while text.startswith("!(") and text.endswith(")"):
+        text = "!" + text[2:-1].strip()
+    return text
+
+
 def _complementary_conditions(a: str, b: str) -> bool:
-    pa = [x.strip() for x in a.split("&&")]
-    pb = [x.strip() for x in b.split("&&")]
+    pa = list(dict.fromkeys(_normalize_term(x) for x in a.split("&&")))
+    pb = list(dict.fromkeys(_normalize_term(x) for x in b.split("&&")))
     i = 0
     while i < len(pa) and i < len(pb) and pa[i] == pb[i]:
         i += 1
@@ -169,7 +176,18 @@ def _has_complementary_overrides(rows) -> bool:
 
 
 def _has_unconditional_override(rows, conditional) -> bool:
-    return 0 < len(conditional) < len(rows)
+    default_exprs = {expr.strip() for cond, expr in rows if not cond}
+    cond_exprs = {expr.strip() for cond, expr in conditional}
+    return bool(default_exprs and cond_exprs and default_exprs != cond_exprs)
+
+
+def _is_mixed_case(rows) -> bool:
+    if len(rows) != 2 or any(not cond for cond, _ in rows):
+        return False
+    exprs = [(_expr_is_constant(expr), expr) for _cond, expr in rows]
+    if not (any(c for c, _ in exprs) and any(not c for c, _ in exprs)):
+        return False
+    return all("==" in cond for cond, _ in rows)
 
 
 def _sequential_select(rows, conditional) -> bool:
@@ -183,7 +201,7 @@ def _sequential_select(rows, conditional) -> bool:
         return True
     if _has_unconditional_override(rows, conditional):
         return True
-    if len(constants) >= 2:
+    if len(constants) >= 2 or _is_mixed_case(rows):
         return True
     if constants and nonconst:
         return _has_complementary_overrides(conditional)
