@@ -40,7 +40,7 @@ def test_key_changes_when_any_graph_input_changes():
         _identity(target_module="other"),
         _identity(bit_bridge="full"),
         _identity(cache_schema="4.0"),
-        _identity(graph_semantics="55"),
+        _identity(graph_semantics="56"),
         _identity(pyslang_version="12"),
         _identity(sv_query_version="0.3.14"),
     ]
@@ -52,7 +52,7 @@ def test_manifest_declares_graph_capability_only():
     manifest = _identity().manifest()
     assert manifest["capabilities"] == ["graph"]
     assert _identity().manifest({"graph", "mig"})["capabilities"] == ["graph", "mig"]
-    assert manifest["graph_semantics"] == "54"
+    assert manifest["graph_semantics"] == "55"
     assert manifest["cache_schema"] == "3.5"
     from sv_query.trace.core.cache.ast_cache import CACHE_VERSION
     assert CACHE_VERSION == "3.5"
@@ -85,7 +85,7 @@ def test_graph_semantics_bump_invalidates_old_assignment_cache():
     for previous in ("2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43"):
         old = _identity(graph_semantics=previous)
         assert old.key() != _identity().key()
-    assert _identity().manifest()["graph_semantics"] == "54"
+    assert _identity().manifest()["graph_semantics"] == "55"
 
 
 def test_old_semantics_entry_cannot_hydrate_new_cache(tmp_path):
@@ -104,5 +104,5 @@ def test_manifest_graph_semantics_is_enforced_at_hydration():
     base = {"graph_data": {"nodes": []}, "module_graph_data": None,
             "manifest": {"capabilities": ["graph"], "graph_semantics": "3"}}
     assert UnifiedTracer._cache_entry_usable(base, frozenset({"graph"})) is False
-    base["manifest"]["graph_semantics"] = "54"
+    base["manifest"]["graph_semantics"] = "55"
     assert UnifiedTracer._cache_entry_usable(base, frozenset({"graph"})) is True

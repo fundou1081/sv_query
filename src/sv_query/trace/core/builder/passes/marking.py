@@ -117,15 +117,13 @@ def _edge_condition_text(edge) -> str:
 
 
 def _branch_condition_text(edge) -> str:
-    parts = [getattr(edge, "condition", "") or "",
-             getattr(edge, "effective_condition", "") or ""]
-    parts.extend(getattr(edge, "condition_chain", []) or [])
-    seen = []
-    for part in parts:
-        text = part.strip()
-        if text and text not in seen:
-            seen.append(text)
-    return " && ".join(seen)
+    condition = (getattr(edge, "condition", "") or "").strip()
+    if condition:
+        return condition
+    effective = (getattr(edge, "effective_condition", "") or "").strip()
+    if effective:
+        return effective
+    return " && ".join(getattr(edge, "condition_chain", []) or [])
 
 
 def _is_sequential_target(graph, dst: str) -> bool:
@@ -194,9 +192,22 @@ def _simplify_terms(condition: str) -> list[str]:
     return sorted(kept)
 
 
+def _negated_conjunction_matches(pa: set[str], pb: set[str]) -> bool:
+    for one, other in ((pa, pb), (pb, pa)):
+        if len(one) != 1:
+            continue
+        term = next(iter(one))
+        if term.startswith("!(") and term.endswith(")"):
+            if set(_split_terms(term[2:-1])) == other:
+                return True
+    return False
+
+
 def _complementary_conditions(a: str, b: str) -> bool:
     pa = set(_simplify_terms(a))
     pb = set(_simplify_terms(b))
+    if _negated_conjunction_matches(pa, pb):
+        return True
     common = pa & pb
     ra, rb = pa - common, pb - common
     return (len(ra) == 1 and len(rb) == 1

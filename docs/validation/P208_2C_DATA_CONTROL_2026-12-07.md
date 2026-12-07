@@ -46,9 +46,9 @@ capabilities: signal.dynamic_control marker + trace schema fields
 ## Tests
 
 ```text
-test_p208_2c_control_provenance.py: 22 passed
+test_p208_2c_control_provenance.py: 23 passed
 test_trace_dynamic_index.py: 21 passed (updated control-only clock/reset cases)
-full gate: 3748 passed / 0 failed / 126 deferred / 35 subtests
+full gate: 3749 passed / 0 failed / 126 deferred / 35 subtests
 ```
 
 
@@ -74,4 +74,7 @@ Tests now include all review repros plus fanout/ternary/override cases.
 - guarded else-if terms are simplified with top-level `&&` splitting and
   negation-set comparison.
 
-Status: **P208.2c reworked six times; pending re-audit**.
+- compound `if (en && A)` / explicit `else` uses canonical condition + negated
+  conjunction matching.
+
+Status: **P208.2c reworked seven times; pending re-audit**.

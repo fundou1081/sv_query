@@ -378,3 +378,22 @@ def test_reordered_guarded_elseif_is_data(tmp_path):
     row = _run(sv, "top.q")
     assert row["precision"] == "unknown"
     assert row["dynamic_index"] is True
+
+
+COMPOUND_ELSE = """module top(input clk, input en, input [7:0] a,d, input [1:0] i,
+  output reg [7:0] q);
+  logic [7:0] mem [0:3];
+  assign mem[1] = d;
+  always_ff @(posedge clk)
+    if (en && mem[i][0]) q <= 8'd0;
+    else q <= a;
+endmodule
+"""
+
+
+def test_compound_condition_explicit_else_is_data(tmp_path):
+    sv = tmp_path / "compound_else.sv"
+    sv.write_text(COMPOUND_ELSE)
+    row = _run(sv, "top.q")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True
