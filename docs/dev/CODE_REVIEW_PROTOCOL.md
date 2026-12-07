@@ -111,10 +111,16 @@ green unrelated test is not evidence.
 
 A release candidate is blocked unless:
 
+- the release SHA is frozen before review; the artifact names that exact SHA;
+- HEAD does not move during review (P2 fixes wait; a moved HEAD needs a new
+  review/addendum explicitly covering the new SHA);
 - a worker-only review artifact exists for the release HEAD;
-- all P0/P1 findings are closed by re-audit;
+- all P0/P1 findings are closed by re-audit; P2s are closed in one batch;
 - `CLAIMS.md` statuses match the artifact;
-- `CURRENT_TODO.md` and `PLAN.md` agree with the release scope.
+- `CURRENT_TODO.md` and `PLAN.md` agree with the release scope;
+- `python3 tools/release_preflight.py --tag <tag> --review <artifact> --build`
+  passes;
+- CI evidence shows the CC/lint steps actually analyzed changed files.
 
 Add the artifact path and worker identity to `RELEASE.md` before tagging.
 

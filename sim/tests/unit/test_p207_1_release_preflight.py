@@ -1,0 +1,32 @@
+"""P207.1 — mechanical release preflight."""
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+from tools.release_preflight import preflight, review_target, review_verdict
+
+ROOT = Path(__file__).resolve().parents[3]
+REVIEW = ROOT / "docs/validation/reviews/2026-12-07_e4fb24fe.md"
+
+
+def test_review_parser_extracts_target_and_verdict():
+    target = review_target(REVIEW)
+    assert target and len(target) >= 7
+    assert review_verdict(REVIEW) == "PASS"
+
+
+def test_preflight_blocks_existing_tag_and_moved_review():
+    checks = {item["name"]: item for item in preflight("v0.3.15", REVIEW)}
+    assert checks["tag_absent"]["ok"] is False
+    assert checks["review_target"]["ok"] is False
+    assert checks["review_verdict"]["ok"] is True
+
+
+def test_preflight_cli_is_importable():
+    proc = subprocess.run(
+        [sys.executable, "tools/release_preflight.py", "--help"],
+        cwd=ROOT, capture_output=True, text=True, timeout=60)
+    assert proc.returncode == 0
+    assert "--tag" in proc.stdout and "--review" in proc.stdout

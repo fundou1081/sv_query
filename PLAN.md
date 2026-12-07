@@ -723,6 +723,11 @@ P205 onboarding + skill packaging (2026-12-06 external trial feedback) <已完�
 -- P205.5 step-by-step onboarding + error-handling runbook (EN/ZH) <已完成>
 -- P205.6 0.3.15 release + review <已完成>
 
+P207 release engineering discipline (2026-12-07 retrospective) <进行中>
+-- P207.1 mechanical release preflight (freeze SHA, review target, version/docs, tag absence, optional wheel) <已完成>
+-- P207.2 RELEASE/CODE_REVIEW_PROTOCOL/AGENTS freeze + batch-P2 + CI-evidence rules <已完成>
+-- P207.3 0.3.16 dry-run: measure freeze-to-publish time and close the loop <待做>
+
 P193 external trial readiness (2026-11-21 review) <待做>
 -- P193.1 fix sim/tests/config absolute symlink + clone hygiene <已完成>
 -- P193.2 strip private development assets + privacy scan <已完成>
@@ -1192,3 +1197,4 @@ P4 已完成归档 <已完成>
 | 2026-12-06 | P205.4 完成：JSON usage E_USAGE + hint/next/doc/retryable 恢复映射；gate 3700 |
 | 2026-12-06 | P205.5 完成：EN/ZH quickstart + error runbook；gate 3703 |
 | 2026-12-07 | P205.6 完成：v0.3.15 tag ea03e328；release workflow 全绿；PyPI 0.3.15 clean-venv demo/doctor smoke 通过 |
+| 2026-12-07 | P207.1/P207.2 完成：release_preflight + freeze/单次 gate/批量 P2/CI 证据纪律；gate 3710 |

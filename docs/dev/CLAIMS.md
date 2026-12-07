@@ -185,6 +185,7 @@
 | C-166 | first-run `sv_query demo` runs a wheel-bundled fixture and asserts drivers==["demo.y"]; `sv_query doctor` checks Python/pyslang/skill hash/demo/cache (P205.3) | code/test | `test_p205_3_demo_doctor.py`; wheel contains demo.sv; gate 3697 | `verified` |
 | C-167 | JSON usage failures use E_USAGE with hint/next/doc/retryable; manual and Typer usage paths converge; recovery mapping covers known operational codes (P205.4) | code/test | `test_p205_4_error_recovery.py`; gate 3700 | `verified` |
 | C-168 | EN/ZH quickstarts and error runbooks cover doctor→demo→real query, usage/error recovery, unknown semantics and skill states; docs gate passes (P205.5) | docs/test | `test_p205_5_onboarding_docs.py`; gate 3703 | `verified` |
+| C-169 | release preflight mechanically blocks moved review targets, existing tags, version/doc drift and optional wheel failure; freeze/one-gate/batch-P2/CI-evidence rules documented (P207.1/P207.2) | tool/test | `test_p207_1_release_preflight.py`; `release_preflight.py`; gate 3710 | `verified` |
 
 ---
 

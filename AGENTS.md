@@ -69,6 +69,12 @@ RTL/filelist/snapshot
     都必须被扫描并上报；allowlist 只能标注风险，不得静默跳过。是否接受由用户最终判断，
     新增例外必须在 PLAN/CLAIMS 明确登记。
 
+### 发布纪律 (P207)
+
+发布必须冻结 SHA、review 目标等于 HEAD、P2 批量修、全量 gate 只在冻结/收口跑；
+tag 前必须通过 `tools/release_preflight.py --tag <tag> --review <artifact> --build`。
+详见 [RELEASE_DISCIPLINE](docs/dev/RELEASE_DISCIPLINE.md)。
+
 ## 4. 工作流程
 
 1. 更新 `PLAN.md`；

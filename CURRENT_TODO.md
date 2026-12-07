@@ -14,11 +14,12 @@
 - **剩余产品叶子**:
   - P193.10（外部 trial users）
   - P194.5d（blocked，外部 benchmark）
+  - P207.3（0.3.16 dry-run）
 
 ## 📌 当前真实基线
 
 ```text
-canonical:  3707 passed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  3710 passed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 112 passed / 11 skipped / 0 failed
 ```
 

@@ -2,6 +2,19 @@
 
 > Beta release process. Do not tag/publish until every blocking item is checked.
 
+## 0. Release discipline (P207)
+
+- Freeze one SHA; never move HEAD while review is running.
+- Review target SHA must equal `git rev-parse HEAD`.
+- One full gate at freeze and one after batched P2 fixes; targeted tests otherwise.
+- CI evidence must show changed files > 0 for CC and lint.
+- Run the preflight before tagging:
+  ```bash
+  python3 tools/release_preflight.py --tag vX.Y.Z     --review docs/validation/reviews/<final-review>.md --build
+  ```
+
+See [RELEASE_DISCIPLINE](docs/dev/RELEASE_DISCIPLINE.md).
+
 ## 1. Preconditions
 
 - Review artifacts for this release:
@@ -38,6 +51,7 @@
 
 ```bash
 python3 tools/check_release_version.py --tag vX.Y.Z
+python3 tools/release_preflight.py --tag vX.Y.Z --review docs/validation/reviews/<final>.md --build
 python3 -m pytest sim/tests/ -m "not opensource" -q -p no:randomly
 bash tools/run_gates.sh
 python3 -m build
