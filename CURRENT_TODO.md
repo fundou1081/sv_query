@@ -2,16 +2,17 @@
 
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
-> **状态**: 0.3.15 已发布（PyPI/GitHub tag v0.3.15 -> ea03e328）；0.3.14 为上一版。
-> **最后更新**: 2026-12-07（0.3.15 published）
+> **状态**: 0.3.16 已发布（PyPI/GitHub tag v0.3.16 -> d46ee140）；0.3.15 为上一版。
+> **最后更新**: 2026-12-07（GPGPU corpus findings triaged）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P193.10 first 2–3 heterogeneous trial users + feedback loop** `<待做>`
-- **发布**: 0.3.15 已发布；tag `v0.3.15` -> `ea03e328`。
+- **当前 item**: **P208.1 [P1 candidate] instance-port bit-select width off-by-one** `<待做>`
+- **发布**: 0.3.16 已发布；tag `v0.3.16` -> `d46ee140`。
 - **剩余产品叶子**:
+  - P208.1–P208.4（GPGPU corpus findings）
   - P193.10（外部 trial users）
   - P194.5d（blocked，外部 benchmark）
 

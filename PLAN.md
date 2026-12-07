@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P193.10 first 2–3 heterogeneous trial users + feedback loop <待做>
+current item : P208.1 [P1 candidate] instance-port bit-select width off-by-one: `top.u.a[0]` reports [1,0] instead of [0,0]; 1-bit output degrades to bus; minimal fixture + fix + independent review <待做>
 
 ## 计划树
 
@@ -722,6 +722,12 @@ P205 onboarding + skill packaging (2026-12-06 external trial feedback) <已完�
 -- P205.4 JSON usage errors + unified hint/next/doc recovery metadata <已完成>
 -- P205.5 step-by-step onboarding + error-handling runbook (EN/ZH) <已完成>
 -- P205.6 0.3.15 release + review <已完成>
+
+P208 GPGPU real-corpus findings (2026-12-07) <待做>
+-- P208.1 [P1 candidate] instance-port bit-select width off-by-one: `top.u.a[0]` reports [1,0] instead of [0,0]; 1-bit output degrades to bus; minimal fixture + fix + independent review <待做>
+-- P208.2 dynamic_index over-propagation diagnostic: `gpu_top.cta_done_count` and L1D `ev_bypass` marked dynamic/unknown; determine false positive vs limitation; no broad change without evidence <待做>
+-- P208.3 path/dataflow signal-id resolution hints: `graph nodes --match` recovery + worker/runbook lesson; no silent retry loops <待做>
+-- P208.4 pinned external GPGPU corpus recipe/runner (no RTL bundled; commit-pinned clone + filelist) <待做>
 
 P207 release engineering discipline (2026-12-07 retrospective) <已完成>
 -- P207.1 mechanical release preflight (freeze SHA, review target, version/docs, tag absence, optional wheel) <已完成>
