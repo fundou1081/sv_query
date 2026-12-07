@@ -19,8 +19,9 @@ target. While review is running:
 - no push that moves the branch;
 - P2 fixes wait until the complete review list is available.
 
-After review, the artifact commit may also update `docs/INDEX.md` and
-`RELEASE.md` bookkeeping; no source/test changes are allowed in that commit.
+After review, the artifact commit may also update `docs/INDEX.md`, `RELEASE.md`,
+`CHANGELOG.md`, `TESTING.md`, `CURRENT_TODO.md` and `README.md` bookkeeping; no
+source/test changes are allowed in that commit.
 
 If HEAD moves for any reason, the review is invalid and must be repeated for the
 new SHA (an addendum is enough only when it explicitly covers the new SHA).

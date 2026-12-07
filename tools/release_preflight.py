@@ -45,7 +45,10 @@ def review_target(path: Path) -> str | None:
     return None
 
 
-BOOKKEEPING_AFTER_REVIEW = ("docs/INDEX.md", "RELEASE.md")
+BOOKKEEPING_AFTER_REVIEW = (
+    "docs/INDEX.md", "RELEASE.md", "CHANGELOG.md", "TESTING.md",
+    "CURRENT_TODO.md", "README.md",
+)
 
 
 def artifact_only_after_review(files: list[str]) -> bool:

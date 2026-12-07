@@ -39,5 +39,6 @@ def test_preflight_cli_is_importable():
 
 def test_artifact_commit_may_register_review_and_bookkeeping():
     assert artifact_only_after_review([
-        "docs/validation/reviews/2026-12-07_x.md", "docs/INDEX.md", "RELEASE.md"])
+        "docs/validation/reviews/2026-12-07_x.md", "docs/INDEX.md", "RELEASE.md",
+        "CHANGELOG.md", "TESTING.md", "CURRENT_TODO.md", "README.md"])
     assert not artifact_only_after_review(["src/sv_query/session.py"])
