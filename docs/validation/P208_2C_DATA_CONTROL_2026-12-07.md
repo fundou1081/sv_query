@@ -46,12 +46,12 @@ capabilities: signal.dynamic_control marker + trace schema fields
 ## Tests
 
 ```text
-test_p208_2c_control_provenance.py: 7 passed
+test_p208_2c_control_provenance.py: 10 passed
 test_trace_dynamic_index.py: 21 passed (updated control-only clock/reset cases)
-full gate: 3733 passed / 0 failed / 126 deferred / 35 subtests
+full gate: 3736 passed / 0 failed / 126 deferred / 35 subtests
 ```
 
-Status: **P208.2c reworked after review FAIL at accf8a4e; pending re-audit**.
+
 
 Review P1s addressed:
 
@@ -59,6 +59,10 @@ Review P1s addressed:
   still value selection, not control;
 - condition-derived data is fixed-pointed through downstream data;
 - single conditional update (`if (cond) q<=d`) is control-only;
-- `case (...) ... default:` is value selection.
+- `case (...) ... default:` is value selection;
+- constant/default-override, full case, same-source branch, and ternary
+  `condition_chain` are value selection;
+- condition-derived data is fixed-pointed through fanout.
 
-Tests now include all three review repros.
+Tests now include all review repros plus fanout/ternary/override cases.
+Status: **P208.2c reworked twice (accf8a4e, e3e4daab FAIL); pending re-audit**.

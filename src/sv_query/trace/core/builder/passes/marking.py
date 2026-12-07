@@ -109,46 +109,40 @@ def _expr_is_constant(expr: str) -> bool:
     return bool(_CONST_RE.match(expr or ""))
 
 
-def _condition_remainder(a: str, b: str) -> tuple[str, str]:
-    pa = [x.strip() for x in (a or "").split("&&")]
-    pb = [x.strip() for x in (b or "").split("&&")]
-    i = 0
-    while i < len(pa) and i < len(pb) and pa[i] == pb[i]:
-        i += 1
-    return "&&".join(pa[i:]).strip(), "&&".join(pb[i:]).strip()
+def _edge_condition_text(edge) -> str:
+    parts = [getattr(edge, "condition", "") or "",
+             getattr(edge, "effective_condition", "") or ""]
+    parts.extend(getattr(edge, "condition_chain", []) or [])
+    return " ; ".join(p for p in parts if p)
 
 
-def _complementary_conditions(a: str, b: str) -> bool:
-    ra, rb = _condition_remainder(a, b)
-    if not ra or not rb:
+def _is_sequential_target(graph, dst: str) -> bool:
+    return any(e.kind.name in {"CLOCK", "RESET"}
+               for pred in graph.predecessors(dst)
+               for e in graph.get_edges(pred, dst))
+
+
+def _target_is_value_select(dst: str, rows, graph) -> bool:
+    conditional = [(cond, expr) for cond, expr in rows if cond]
+    if not conditional:
         return False
-    return (ra == f"!({rb})" or rb == f"!({ra})"
-            or (ra.startswith("!") and ra[1:].strip() == rb)
-            or (rb.startswith("!") and rb[1:].strip() == ra))
-
-
-def _has_complementary_branches(rows) -> bool:
-    live = [(src, cond) for src, cond, expr in rows
-            if cond and not _expr_is_constant(expr)]
-    if len(live) >= 2 and any("== default" in cond for _, cond in live):
+    if not _is_sequential_target(graph, dst):
         return True
-    for i, (src_a, cond_a) in enumerate(live):
-        for src_b, cond_b in live[i + 1:]:
-            if src_a != src_b and _complementary_conditions(cond_a, cond_b):
-                return True
-    return False
+    nonconst = {expr.strip() for _cond, expr in conditional
+                if not _expr_is_constant(expr)}
+    return len(nonconst) >= 2
 
 
 def _value_select_targets(graph, data_kinds: set[str]) -> set[str]:
-    branches: dict[str, list[tuple[str, str, str]]] = {}
-    for (src, dst), edges in list(graph._edge_data.items()):
+    branches: dict[str, list[tuple[str, str]]] = {}
+    for (_src, dst), edges in list(graph._edge_data.items()):
         for e in edges:
             if e.kind.name in data_kinds:
                 branches.setdefault(dst, []).append(
-                    (src, (getattr(e, "condition", "") or "").strip(),
+                    (_edge_condition_text(e).strip(),
                      getattr(e, "expression", "") or ""))
     return {dst for dst, rows in branches.items()
-            if _has_complementary_branches(rows)}
+            if _target_is_value_select(dst, rows, graph)}
 
 
 def mark_dynamic_provenance(ctx: GraphBuildContext) -> None:
@@ -255,11 +249,7 @@ def mark_dynamic_provenance(ctx: GraphBuildContext) -> None:
     def is_dynamic_id(nid: str) -> bool:
         return runtime_index(nid, module_of(nid))
 
-    def cond_text(edge) -> str:
-        parts = [getattr(edge, "condition", "") or "",
-                 getattr(edge, "effective_condition", "") or ""]
-        parts.extend(getattr(edge, "condition_chain", []) or [])
-        return " ; ".join(p for p in parts if p)
+    cond_text = _edge_condition_text
 
     data_seeds = set()
     control_seeds: set[str] = set()
@@ -274,7 +264,7 @@ def mark_dynamic_provenance(ctx: GraphBuildContext) -> None:
         module = getattr(dst_node, "module", "") if dst_node is not None else ""
         for e in edges:
             expr = getattr(e, "expression", "") or ""
-            cond = (getattr(e, "condition", "") or "").strip()
+            cond = cond_text(e).strip()
             if e.kind.name in data_kinds and runtime_index(expr, module):
                 data_seeds.add(dst)
             is_data = e.kind.name in data_kinds and dst in value_select

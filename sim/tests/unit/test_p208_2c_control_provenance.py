@@ -125,3 +125,51 @@ def test_condition_taint_reaches_downstream_data(tmp_path):
     row = _run(sv, "top.r")
     assert row["precision"] == "unknown"
     assert row["dynamic_index"] is True
+
+
+TERNARY_SRC = """module top(input [7:0] a,b,d, input [1:0] i, output t);
+  logic [7:0] mem [0:3];
+  logic sel;
+  assign mem[1] = d;
+  assign sel = mem[i][0];
+  assign t = sel ? a : b;
+endmodule
+"""
+OVERRIDE_SRC = """module top(input [7:0] a,d, input [1:0] i, output reg any);
+  logic [7:0] mem [0:3];
+  assign mem[1] = d;
+  always_comb begin
+    any = 0;
+    if (mem[i][0]) any = 1;
+  end
+endmodule
+"""
+
+
+def test_condition_chain_ternary_is_data(tmp_path):
+    sv = tmp_path / "ternary.sv"
+    sv.write_text(TERNARY_SRC)
+    row = _run(sv, "top.t")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True
+
+
+def test_constant_default_override_is_data(tmp_path):
+    sv = tmp_path / "override.sv"
+    sv.write_text(OVERRIDE_SRC)
+    row = _run(sv, "top.any")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True
+
+
+def test_condition_taint_fanout(tmp_path):
+    sv = tmp_path / "fixpoint.sv"
+    sv.write_text(FIXPOINT_SRC)
+    proc = subprocess.run(
+        [sys.executable, "run_cli.py", "trace", "fanout", "top.r",
+         "--file", str(sv), "--no-cache", "--json"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert proc.returncode == 0, proc.stderr[-400:]
+    row = json.loads(proc.stdout)["result"]["signals"][0]
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True
