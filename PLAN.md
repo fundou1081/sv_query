@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P208.2a.0 AST coverage spike — nested/multi-var/loop-carried/genvar/generate paths; measure dynamic delta <待做>
+current item : P208.2a AST coverage spike: nested/multi-var/loop-carried/genvar/generate paths; measure dynamic delta <待做>
 
 ## 计划树
 
@@ -726,11 +726,10 @@ P205 onboarding + skill packaging (2026-12-06 external trial feedback) <已完�
 P208 GPGPU real-corpus findings (2026-12-07) <进行中>
 -- P208.1 [P1 candidate] instance-port bit-select width off-by-one <已完成>
 -- P208.2 dynamic_index over-propagation diagnostic <已完成>
--- P208.2a semantic procedural loop-var filter (ForLoopStatement.loopVars.hierarchicalPath) <待做>
----- P208.2a.0 AST coverage spike: nested/multi-var/loop-carried/genvar/generate paths; measure dynamic delta <待做>
----- P208.2a.1 implement filter + GPGPU/regression tests + independent review <待做>
--- P208.2b data/control provenance split + optional dynamic_control field; schema/semantic review <待做>
--- P208.2c field-level struct precision for ev_bypass (deferred) <待做>
+-- P208.2a AST coverage spike: nested/multi-var/loop-carried/genvar/generate paths; measure dynamic delta <待做>
+-- P208.2b semantic loop-var filter (ForLoopStatement.loopVars.hierarchicalPath) + GPGPU/regression tests + independent review <待做>
+-- P208.2c data/control provenance split + optional dynamic_control field; schema/semantic review <待做>
+-- P208.2d field-level struct precision for ev_bypass (deferred) <待做>
 -- P208.3 path/dataflow signal-id resolution hints: `graph nodes --match` recovery + worker/runbook lesson; no silent retry loops <待做>
 -- P208.4 pinned external GPGPU corpus recipe/runner (no RTL bundled; commit-pinned clone + filelist) <待做>
 

@@ -62,7 +62,7 @@ procedural int i -> VariableSymbol, lifetime Automatic
 genvar / elaboration constant -> ParameterSymbol
 ```
 
-## 2. P208.2a — semantic loop-variable filter
+## 2. P208.2b — semantic loop-variable filter
 
 ### Design
 
@@ -83,7 +83,7 @@ cta_done_count: still dynamic via real dcr_q[dcr_addr] control path
 ev_bypass: still dynamic via real t_addr_q[leader] data path
 ```
 
-### Remaining research (P208.2a.0)
+### Remaining research (P208.2a)
 
 1. Nested loops and multiple loopVars: confirm every `loopVars` entry has a
    usable `hierarchicalPath`.
@@ -98,9 +98,9 @@ ev_bypass: still dynamic via real t_addr_q[leader] data path
 6. Measure dynamic-node delta and add a GPGPU assertion that a real
    `mem[rt_idx]` still marks dynamic.
 
-Only after this spike: implement P208.2a.1 with tests and independent review.
+Only after this spike: implement P208.2b with tests and independent review.
 
-## 3. P208.2b — split data and control provenance
+## 3. P208.2c — split data and control provenance
 
 Current `mark_dynamic_provenance` merges:
 
@@ -148,7 +148,7 @@ Open design questions (need answer before implementation):
    nodes?
 4. Can `dynamic_control` be optional without breaking the stable schema?
 
-## 4. P208.2c — field-level struct precision (deferred)
+## 4. P208.2d — field-level struct precision (deferred)
 
 `ev_bypass = acc && !cacheable(s_req)` currently inherits dynamic from the whole
 `s_req` struct. A field-level provenance (`s_req.addr` vs `s_req.attr`) could
@@ -159,9 +159,9 @@ answers.
 ## 5. Sequence
 
 ```text
-P208.2a.0 AST coverage spike (no production change)
-P208.2a.1 semantic loop-var filter + tests + review
-P208.2b   data/control split + schema + tests + review
-P208.2c   field-level struct (deferred)
+P208.2a AST coverage spike (no production change)
+P208.2b semantic loop-var filter + tests + review
+P208.2c data/control split + schema + tests + review
+P208.2d field-level struct (deferred)
 P208.3    path/dataflow id-resolution hints (separate)
 ```

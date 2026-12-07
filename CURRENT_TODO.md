@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P208.2a.0 AST coverage spike: nested/multi-var/loop-carried/genvar/generate paths** `<待做>`
+- **当前 item**: **P208.2a AST coverage spike: nested/multi-var/loop-carried/genvar/generate paths** `<待做>`
 - **发布**: 0.3.16 已发布；tag `v0.3.16` -> `d46ee140`。
 - **剩余产品叶子**:
   - P208.2a–P208.4（GPGPU corpus findings）
