@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P208.1 [P1 candidate] instance-port bit-select width off-by-one** `<进行中>`
+- **当前 item**: **P208.2 dynamic_index over-propagation diagnostic** `<待做>`
 - **发布**: 0.3.16 已发布；tag `v0.3.16` -> `d46ee140`。
 - **剩余产品叶子**:
   - P208.1–P208.4（GPGPU corpus findings）

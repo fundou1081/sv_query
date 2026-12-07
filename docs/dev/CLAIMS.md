@@ -187,7 +187,7 @@
 | C-168 | EN/ZH quickstarts and error runbooks cover doctor→demo→real query, usage/error recovery, unknown semantics and skill states; docs gate passes (P205.5) | docs/test | `test_p205_5_onboarding_docs.py`; gate 3703 | `verified` |
 | C-169 | release preflight mechanically blocks moved review targets, existing tags, version/doc drift and optional wheel failure; freeze/one-gate/batch-P2/CI-evidence rules documented (P207.1/P207.2) | tool/test | `test_p207_1_release_preflight.py`; `release_preflight.py`; gate 3710 | `verified` |
 | C-170 | 0.3.16 freeze-to-publish dry-run measured 8767s and exposed a preflight bookkeeping P1; preflight/bookkeeping allowlist now passes end-to-end; release published (P207.3) | release | `docs/validation/P207_3_DRY_RUN_2026-12-07.md`; `release_preflight.py --build`; PyPI 0.3.16 | `verified` |
-| C-171 | element-select width uses pyslang result type: scalar packed/unpacked elements become [0,0]; arrays-of-vectors keep element width; 2-D packed selects keep real width; graph cache semantics bumped to 45 (P208.1, pending re-audit) | code/test | `test_p208_1_scalar_bit_width.py`; graph baselines; gate 3718 | `scoped` |
+| C-171 | element-select width uses pyslang result type: scalar packed/unpacked elements become [0,0]; arrays-of-vectors keep element width; 2-D packed selects keep real width; graph cache semantics bumped to 45 (P208.1, re-audit PASS WITH CAVEATS) | code/test | `test_p208_1_scalar_bit_width.py`; graph baselines; gate 3718 | `verified` |
 
 ---
 

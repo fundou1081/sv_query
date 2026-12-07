@@ -53,4 +53,14 @@ full gate: see TESTING/INDEX (canonical count after this change)
 Graph baseline changes are only width/bit_range normalization on the affected
 bit-select nodes; no edges/nodes added or removed.
 
-Status: **P1 candidate, re-audit required after review FAIL at 6a990e7c**.
+Status: **P1 fixed; re-audit PASS WITH CAVEATS at bcfd9d50**. The three
+prior P1s are closed. Remaining P2s (non-blocking):
+
+1. Wider 2-D packed subarrays (`logic [1:0][7:0] p; p[1]`) still use the old
+   `(1,0)` fallback; pre-existing, not introduced here; the new test covers the
+   2-bit case. Tracked separately.
+2. Element-select scalar nodes have `bit_range/parent_*` null; traversal has an
+   explicit fallback, so bit answers are unchanged.
+3. The warm-cache regression checks the second run's width but not a cache-hit
+   status field; a manual v44->v45 hydration probe passed.
+4. The review artifact is registered in `docs/INDEX.md`.
