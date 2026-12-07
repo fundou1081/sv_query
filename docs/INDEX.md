@@ -160,6 +160,7 @@
 | [validation/CODE_SMELL_AUDIT_2026-11-23.md](validation/CODE_SMELL_AUDIT_2026-11-23.md) | **P197**: verify/cache/semantic heuristics audit; P194.5d blocked |
 | [validation/P19810_PART_SELECT_2026-11-25.md](validation/P19810_PART_SELECT_2026-11-25.md) | **P198.10** part-select investigation; fix split into 10a/10b/10c |
 | [dev/P202_ISSUES.md](dev/P202_ISSUES.md) | external FSDB-integration issue register |
+| [validation/GPGPUM_SCENARIOS_2026-12-07.md](validation/GPGPUM_SCENARIOS_2026-12-07.md) | Real GPGPU M debug scenarios via sv_query |
 | [validation/P207_3_DRY_RUN_2026-12-07.md](validation/P207_3_DRY_RUN_2026-12-07.md) | P207.3 0.3.16 release dry-run (2h26m; P1 found/fixed) |
 | [validation/P207_RELEASE_DISCIPLINE_2026-12-07.md](validation/P207_RELEASE_DISCIPLINE_2026-12-07.md) | P207 release preflight + discipline |
 | [validation/P205_5_ONBOARDING_2026-12-06.md](validation/P205_5_ONBOARDING_2026-12-06.md) | P205.5 onboarding + error runbooks |
