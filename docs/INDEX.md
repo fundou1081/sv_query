@@ -206,6 +206,7 @@
 | [validation/reviews/2026-11-30_1591d6ad.md](validation/reviews/2026-11-30_1591d6ad.md) | **0.3.10 release re-audit**: PASS WITH CAVEATS; artifacts verified, one doc residual |
 | [validation/reviews/2026-12-01_869f56f6_p2007.md](validation/reviews/2026-12-01_869f56f6_p2007.md) | P200.7 filelist/preprocessing review: PASS |
 | [validation/reviews/2026-12-01_9ef9a8da_p2003b.md](validation/reviews/2026-12-01_9ef9a8da_p2003b.md) | P200.3b struct residual hardening review: PASS |
+| [validation/reviews/2026-12-07_b7c86f5b.md](validation/reviews/2026-12-07_b7c86f5b.md) | **0.3.16 final frozen review**: PASS/tag-ready |
 | [validation/reviews/2026-12-07_db94df0a.md](validation/reviews/2026-12-07_db94df0a.md) | **0.3.16 final review**: PASS/tag-ready |
 | [validation/reviews/2026-12-07_26b1ef6f.md](validation/reviews/2026-12-07_26b1ef6f.md) | **0.3.16 frozen audit**: FAIL (preflight bookkeeping bug; fixed) |
 | [validation/reviews/2026-12-07_e4fb24fe.md](validation/reviews/2026-12-07_e4fb24fe.md) | **0.3.15 final-HEAD review**: PASS WITH CAVEATS; final addendum; residual P2 fixed before tag |
