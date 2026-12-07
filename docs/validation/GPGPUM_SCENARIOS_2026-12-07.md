@@ -132,7 +132,10 @@ queries, but did not converge: it repeatedly mixed up `paths`/`dataflow` argumen
 forms and treated `signal id not found` as a reason to try more variants. It was
 stopped at the deadline without a final report.
 
-Onboarding implication: the command docs/examples should make clear that
-`paths` and `dataflow` take two positional signals, while some trace commands
-use `--from/--to` (none here), and should show the exact `graph nodes --match`
-step before a path query. This is a candidate for the P205.5 runbook refinement.
+Onboarding implication: the worker's shell quoting repeatedly produced a
+single combined signal id, and it treated `signal id not found` as a reason to
+try more variants instead of resolving the ids first with
+`graph nodes --match`. The command docs/examples should show the exact
+`graph nodes --match` step before `paths`/`dataflow`, and error hints should
+point to that resolution step. This is a candidate for the P205.5 runbook
+refinement.
