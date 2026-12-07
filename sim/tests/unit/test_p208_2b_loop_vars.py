@@ -71,3 +71,55 @@ def test_external_loop_carried_value_stays_dynamic():
         graph, adapter=SimpleNamespace(_root=_root())))
     assert "top.a[outer]" in graph._dynamic_nodes
     assert "top.y" in graph._dynamic_nodes
+
+
+SHADOW_SRC = """module top(input logic [3:0] a, input logic [1:0] idx,
+  output logic [3:0] q, output logic y);
+  int i;
+  always_comb begin
+    for (int i = 0; i < 4; i++) q[i] = a[i];
+    i = 4'(idx);
+    y = q[i];
+  end
+endmodule
+"""
+
+RTBOUND_SRC = """module top(input logic [3:0] a, input logic [1:0] n,
+  output logic [3:0] q, output logic y);
+  always_comb begin
+    y = 0;
+    for (int i = 0; i < n; i++) begin
+      q[i] = a[i];
+      y = q[i];
+    end
+  end
+endmodule
+"""
+
+
+def _root_for(src: str):
+    _comp, root = compile_sources({"loop.sv": src})
+    return root
+
+
+def test_shadowed_loop_path_is_not_skipped():
+    root = _root_for(SHADOW_SRC)
+    assert "top.i" not in _collect_procedural_loop_vars(root)
+    graph = _graph("top.q", "top.i", "top.q[i]", "top.y")
+    graph.add_trace_edge(TraceEdge(
+        src="top.q[i]", dst="top.y", kind=EdgeKind.DRIVER, expression="q[i]"))
+    mark_dynamic_provenance(GraphBuildContext(
+        graph, adapter=SimpleNamespace(_root=root)))
+    assert "top.y" in graph._dynamic_nodes
+    assert "top.q[i]" in graph._dynamic_nodes
+
+
+def test_runtime_loop_bound_is_not_skipped():
+    root = _root_for(RTBOUND_SRC)
+    assert "top.i" not in _collect_procedural_loop_vars(root)
+    graph = _graph("top.q", "top.i", "top.n", "top.q[i]", "top.y")
+    graph.add_trace_edge(TraceEdge(
+        src="top.q[i]", dst="top.y", kind=EdgeKind.DRIVER, expression="q[i]"))
+    mark_dynamic_provenance(GraphBuildContext(
+        graph, adapter=SimpleNamespace(_root=root)))
+    assert "top.y" in graph._dynamic_nodes

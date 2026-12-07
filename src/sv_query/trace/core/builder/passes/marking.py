@@ -3,27 +3,77 @@ from __future__ import annotations
 from ...graph.contracts import CONTROL_EDGE_KINDS, DATA_EDGE_KINDS
 from ..context import GraphBuildContext
 
+_LOOP_CONST_KINDS = {
+    "SymbolKind.Parameter", "SymbolKind.Localparam",
+    "SymbolKind.Genvar", "SymbolKind.EnumValue",
+}
 
-def _collect_procedural_loop_vars(root) -> set[str]:
-    """Exact hierarchical paths of procedural `for (int i...)` loop variables.
 
-    These are VariableSymbols with Automatic lifetime, not runtime signals. A
-    generate genvar resolves as a ParameterSymbol and is not collected.
-    """
-    if root is None:
-        return set()
-    paths: set[str] = set()
+def _loc_key(sym) -> tuple[int, int]:
+    loc = getattr(sym, "location", None)
+    # pyslang SourceLocation exposes offset; line/column are not properties.
+    return (0, int(getattr(loc, "offset", 0) or 0))
+
+
+def _expr_has_runtime_ref(expr, loop_paths: set[str]) -> bool:
+    if expr is None or not hasattr(expr, "visit"):
+        return True
+    runtime = [False]
 
     def visit(node) -> bool:
-        if type(node).__name__ == "ForLoopStatement":
-            for var in getattr(node, "loopVars", ()) or ():
-                path = getattr(var, "hierarchicalPath", None)
-                if path:
-                    paths.add(path)
+        if type(node).__name__ == "NamedValueExpression":
+            sym = getattr(node, "symbol", None)
+            if (getattr(sym, "hierarchicalPath", None) not in loop_paths
+                    and str(getattr(sym, "kind", "")) not in _LOOP_CONST_KINDS):
+                runtime[0] = True
+        return True
+
+    expr.visit(visit)
+    return runtime[0]
+
+
+def _collect_loop_info(root):
+    all_locs: dict[str, set[tuple[int, int]]] = {}
+    loop_locs: dict[str, set[tuple[int, int]]] = {}
+    loops: list[tuple[set[str], bool]] = []
+
+    def visit(node) -> bool:
+        name = type(node).__name__
+        if name == "VariableSymbol":
+            path = getattr(node, "hierarchicalPath", None)
+            if path:
+                all_locs.setdefault(path, set()).add(_loc_key(node))
+        elif name == "ForLoopStatement":
+            paths = {getattr(v, "hierarchicalPath", None)
+                     for v in getattr(node, "loopVars", ()) or ()}
+            paths.discard(None)
+            for path in paths:
+                loop_locs.setdefault(path, set()).add(
+                    _loc_key(next(v for v in node.loopVars
+                                  if getattr(v, "hierarchicalPath", None) == path)))
+            if paths:
+                parts = list(getattr(node, "initializers", ()) or ())
+                parts.append(getattr(node, "stopExpr", None))
+                parts.extend(list(getattr(node, "steps", ()) or ()))
+                loops.append((paths, not any(
+                    _expr_has_runtime_ref(part, paths) for part in parts)))
         return True
 
     root.visit(visit)
-    return paths
+    return all_locs, loop_locs, loops
+
+
+def _collect_procedural_loop_vars(root) -> set[str]:
+    """Exact paths of *safe* procedural loop variables.
+
+    Only constant-bound loops qualify, and a path is omitted when the same
+    hierarchicalPath also names a non-loop variable (shadowing).
+    """
+    if root is None or not hasattr(root, "visit"):
+        return set()
+    all_locs, loop_locs, loops = _collect_loop_info(root)
+    return {path for paths, constant in loops if constant for path in paths
+            if loop_locs.get(path, set()) >= all_locs.get(path, set())}
 
 
 def mark_dynamic_provenance(ctx: GraphBuildContext) -> None:
