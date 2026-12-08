@@ -50,3 +50,17 @@ def test_recovery_map_points_to_match_resolution():
     row = recovery_for("E_SIGNAL_NOT_FOUND")
     assert "graph nodes --match" in row["hint"]
     assert "--match" in row["next"]
+
+
+def test_compact_trace_not_found_keeps_recovery_fields():
+    path = Path("/tmp") / "p208_3_signal.sv"
+    path.write_text(SV)
+    proc = subprocess.run(
+        [sys.executable, "run_cli.py", "trace", "fanin", "top.missing",
+         "--file", str(path), "--compact", "--json"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120)
+    data = json.loads(proc.stdout)
+    row = data["result"]["signals"][0]
+    assert row["error_code"] == "E_SIGNAL_NOT_FOUND"
+    assert "graph nodes --match" in row["hint"]
+    assert row["next"]

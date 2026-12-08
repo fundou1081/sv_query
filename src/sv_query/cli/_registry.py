@@ -398,7 +398,8 @@ JSON_CONTRACT = {
         "union": "array<string|error_entry>",
         "error_entry_required": ["error"],
         "trace_entry_fields": ["signal", "index", "error", "error_code",
-                               "resolution", "candidates"],
+                               "resolution", "candidates", "hint", "next",
+                               "doc", "retryable"],
         "direct_error_fields": ["error", "path", "hint"],
         "rule": "consumers must accept strings and objects; error is always present "
                 "on an error_entry; error_code is optional outside trace commands",

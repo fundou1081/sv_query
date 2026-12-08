@@ -28,11 +28,17 @@ Runbooks `docs/agent/ERROR_RUNBOOK_EN.md` / `_ZH.md` gained a
 ## Verification
 
 ```text
-test_p208_3_signal_resolution.py: 4 passed
+test_p208_3_signal_resolution.py: 5 passed
 paths/custom hint and --match <leaf> preserved
 trace row retains recovery fields
 dataflow missing endpoint returns E_SIGNAL_NOT_FOUND
-full gate: 3753 passed / 0 failed / 126 deferred / 35 subtests
+full gate: 3754 passed / 0 failed / 126 deferred / 35 subtests
 ```
 
-Status: **P208.3 implementation; pending review**.
+Status: **P208.3 PASS WITH CAVEATS at 506112cf; P2 fixes applied**.
+
+P2 follow-up: compact trace rows retain recovery fields; dataflow's
+`"not found in graph"` classifier no longer labels a missing snapshot tag as
+E_SIGNAL_NOT_FOUND; trace entry contract lists hint/next/doc/retryable; CURRENT
+item aligned. Remaining: zero-hit `graph nodes --match` has no fallback command;
+the review artifact is registered in INDEX.

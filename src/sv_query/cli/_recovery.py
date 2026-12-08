@@ -27,9 +27,9 @@ RECOVERY: dict[str, dict[str, object]] = {
         "retryable": False,
     },
     "E_SIGNAL_NOT_FOUND": {
-        "hint": "resolve the id before paths/dataflow: list candidates with graph nodes --match <leaf>, then retry with a returned id; for a bit/slice, query the parent first",
+        "hint": "resolve the id first: list candidates with graph nodes --match <leaf>, then retry with a returned id; for a bit/slice, query the parent first",
         "next": "sv_query graph nodes --filelist <filelist> --match <signal-or-leaf> --json",
-        "doc": "docs/agent/QUERY_PROTOCOL_EN.md#zero-drivers-are-not-proof",
+        "doc": "docs/agent/ERROR_RUNBOOK_EN.md",
         "retryable": True,
     },
     "E_SIGNAL_AMBIGUOUS": {

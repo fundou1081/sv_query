@@ -462,6 +462,11 @@ def _normalise_intentional_paths_metadata(stdout: str, *, drop_skill: bool = Fal
             for value in obj:
                 strip_additive(value)
 
+    policy = data.get("json_contract", {}).get("errors_policy")
+    if isinstance(policy, dict) and isinstance(policy.get("trace_entry_fields"), list):
+        policy["trace_entry_fields"] = [
+            x for x in policy["trace_entry_fields"]
+            if x not in ("hint", "next", "doc", "retryable")]
     strip_additive(data)
     return data
 

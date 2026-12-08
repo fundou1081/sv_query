@@ -649,7 +649,8 @@ _COMPACT_ROW = (
     "signal", "index", "count", "pre_filter_count", "truncated", "precision",
     "coarse_fallback", "top_modules", "top_ambiguous", "bit_fallback",
     "driver_count", "multi_driver", "driver_conflict", "conditional_drivers",
-    "resolved_signal", "resolution", "error",
+    "resolved_signal", "resolution", "error", "error_code",
+    "hint", "next", "doc", "retryable",
     # uncertainty/truncation markers are never optional in compact mode
     "dynamic_index", "function_call", "runtime_system_call",
     "truncated_by_depth", "condition_truncated", "cycles_detected",
