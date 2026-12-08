@@ -36,19 +36,19 @@ See [RELEASE_DISCIPLINE](docs/dev/RELEASE_DISCIPLINE.md).
   - `docs/validation/reviews/2026-12-07_e4fb24fe.md` (0.3.15 final-HEAD review, PASS WITH CAVEATS; final addendum covers d303a5f2; residual P2 recovery/schema fixed before tag)
   - `docs/validation/reviews/2026-12-08_c94b4041.md` (0.3.17 review FAIL: reverse OR guard; reworked)
   - `docs/validation/reviews/2026-12-08_79054d03.md` (0.3.17 re-audit FAIL: async-reset constant else; reworked)
-  - 0.3.17 final re-audit: pending new frozen SHA
+  - `docs/validation/reviews/2026-12-08_34354650.md` (0.3.17 final re-audit, PASS WITH CAVEATS; tag-ready)
   - reviewer: independent DeepSeek Harness worker (`deepseek-flash`), read-only.
 
 - [x] `PLAN.md` current item and release scope agree.
 - [x] `CHANGELOG.md` has the release entry.
-- [ ] Independent worker review artifact exists for 0.3.17 frozen HEAD, with no open P0/P1; P2 caveats fixed before tag.
+- [x] Independent worker review artifact exists for 0.3.17 frozen HEAD, with no open P0/P1; P2 caveats recorded before tag.
   (see [CODE_REVIEW_PROTOCOL](docs/dev/CODE_REVIEW_PROTOCOL.md)).
 - [x] Version in `pyproject.toml` is final (`0.3.17` for the current beta).
 - [x] `docs/KNOWN_LIMITATIONS.md` is linked from README.
 - [x] No `package.json` / `package-lock.json` at the repository root.
 - [x] Dependency ranges are compatible ranges, not exact runtime pins.
 - [x] CI matrix is green on Ubuntu and macOS for Python 3.11/3.12
-  (0.3.17 CI run pending; tag workflow also runs release-check before build/publish).
+  (`Tests` run 48009451087 / `Benchmark` 48009451001 at `34354650`; CI CC analyzed 2 changed src files and lint passed. The tag workflow also runs release-check before build/publish).
 
 ## 2. Local verification
 

@@ -173,6 +173,7 @@
 | [validation/reviews/2026-12-07_035e4839.md](validation/reviews/2026-12-07_035e4839.md) | **P208.2c re-audit**: FAIL (sequential select P1; reworked) |
 | [validation/reviews/2026-12-07_e3e4daab.md](validation/reviews/2026-12-07_e3e4daab.md) | **P208.2c re-audit**: FAIL (ev_bypass/chain P1; reworked) |
 | [validation/reviews/2026-12-07_accf8a4e.md](validation/reviews/2026-12-07_accf8a4e.md) | **P208.2c review**: FAIL (false bus/unknown P1; reworked) |
+| [validation/reviews/2026-12-08_34354650.md](validation/reviews/2026-12-08_34354650.md) | **0.3.17 final re-audit**: PASS WITH CAVEATS; tag-ready |
 | [validation/reviews/2026-12-08_79054d03.md](validation/reviews/2026-12-08_79054d03.md) | **0.3.17 re-audit**: FAIL (async-reset constant else; reworked) |
 | [validation/reviews/2026-12-08_c94b4041.md](validation/reviews/2026-12-08_c94b4041.md) | **0.3.17 release review**: FAIL (reverse OR guard; reworked) |
 | [validation/reviews/2026-12-08_506112cf.md](validation/reviews/2026-12-08_506112cf.md) | **P208.3 review**: PASS WITH CAVEATS; no P0/P1 |
