@@ -36,7 +36,8 @@ See [RELEASE_DISCIPLINE](docs/dev/RELEASE_DISCIPLINE.md).
   - `docs/validation/reviews/2026-12-07_e4fb24fe.md` (0.3.15 final-HEAD review, PASS WITH CAVEATS; final addendum covers d303a5f2; residual P2 recovery/schema fixed before tag)
   - `docs/validation/reviews/2026-12-08_c94b4041.md` (0.3.17 review FAIL: reverse OR guard; reworked)
   - `docs/validation/reviews/2026-12-08_79054d03.md` (0.3.17 re-audit FAIL: async-reset constant else; reworked)
-  - `docs/validation/reviews/2026-12-08_34354650.md` (0.3.17 final re-audit, PASS WITH CAVEATS; tag-ready)
+  - `docs/validation/reviews/2026-12-08_34354650.md` (0.3.17 re-audit, PASS WITH CAVEATS)
+  - `docs/validation/reviews/2026-12-08_2f7f2409.md` (0.3.17 final delta review, PASS WITH CAVEATS; tag-ready)
   - reviewer: independent DeepSeek Harness worker (`deepseek-flash`), read-only.
 
 - [x] `PLAN.md` current item and release scope agree.
@@ -48,7 +49,7 @@ See [RELEASE_DISCIPLINE](docs/dev/RELEASE_DISCIPLINE.md).
 - [x] No `package.json` / `package-lock.json` at the repository root.
 - [x] Dependency ranges are compatible ranges, not exact runtime pins.
 - [x] CI matrix is green on Ubuntu and macOS for Python 3.11/3.12
-  (`Tests` run 48009451087 / `Benchmark` 48009451001 at `34354650`; CI CC analyzed 2 changed src files and lint passed. The tag workflow also runs release-check before build/publish).
+  (`Tests` run 48015389247 / `Benchmark` 48015389495 at `2f7f2409`; tooling/docs delta has no src changes, earlier source CC evidence is 34354650. The tag workflow also runs release-check before build/publish).
 
 ## 2. Local verification
 
