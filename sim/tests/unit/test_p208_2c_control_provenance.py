@@ -446,3 +446,39 @@ def test_compact_preserves_dynamic_control(tmp_path):
     row = json.loads(proc.stdout)["result"]["signals"][0]
     assert row["dynamic_index"] is False
     assert row["dynamic_control"] is True
+
+
+OR_GUARD_REVERSE = """module top(input clk, input en, input [7:0] a,d, input [1:0] i,
+  output reg [7:0] q);
+  logic [7:0] mem [0:3];
+  assign mem[1] = d;
+  always_ff @(posedge clk)
+    if (!en && !mem[i][0]) q <= 0;
+    else if (en || mem[i][0]) q <= a;
+endmodule
+"""
+OR_SIMPLE = """module top(input clk, input en, input [7:0] a,d, input [1:0] i,
+  output reg [7:0] q);
+  logic [7:0] mem [0:3];
+  assign mem[1] = d;
+  always_ff @(posedge clk)
+    if (en || mem[i][0]) q <= 8'd0;
+    else if (!(en || mem[i][0])) q <= a;
+endmodule
+"""
+
+
+def test_reverse_or_guard_is_data(tmp_path):
+    sv = tmp_path / "or_reverse.sv"
+    sv.write_text(OR_GUARD_REVERSE)
+    row = _run(sv, "top.q")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True
+
+
+def test_simple_negated_or_elseif_is_data(tmp_path):
+    sv = tmp_path / "or_simple.sv"
+    sv.write_text(OR_SIMPLE)
+    row = _run(sv, "top.q")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True

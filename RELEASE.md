@@ -34,7 +34,8 @@ See [RELEASE_DISCIPLINE](docs/dev/RELEASE_DISCIPLINE.md).
   - `docs/validation/reviews/2026-12-06_19c9df35.md` (0.3.14 release review, PASS WITH CAVEATS)
   - `docs/validation/reviews/2026-12-06_1645deec.md` (0.3.15 interim review, FAIL; fixed on final HEAD)
   - `docs/validation/reviews/2026-12-07_e4fb24fe.md` (0.3.15 final-HEAD review, PASS WITH CAVEATS; final addendum covers d303a5f2; residual P2 recovery/schema fixed before tag)
-  - 0.3.17 release review: pending frozen-HEAD artifact
+  - `docs/validation/reviews/2026-12-08_c94b4041.md` (0.3.17 review FAIL: reverse OR guard; reworked)
+  - 0.3.17 re-audit: pending new frozen SHA
   - reviewer: independent DeepSeek Harness worker (`deepseek-flash`), read-only.
 
 - [x] `PLAN.md` current item and release scope agree.

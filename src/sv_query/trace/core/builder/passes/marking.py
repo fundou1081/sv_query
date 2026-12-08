@@ -116,14 +116,62 @@ def _edge_condition_text(edge) -> str:
     return " ; ".join(p for p in parts if p)
 
 
+def _balanced(text: str) -> bool:
+    depth = 0
+    for char in text:
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth < 0:
+                return False
+    return depth == 0
+
+
+def _leading_negation(text: str) -> str | None:
+    text = (text or "").strip()
+    if not text.startswith("!("):
+        return None
+    depth = 0
+    for i, char in enumerate(text):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return text[:i + 1]
+    return None
+
+
+def _branch_conditions(edge) -> list[str]:
+    raw = [getattr(edge, "condition", "") or "",
+           getattr(edge, "effective_condition", "") or ""]
+    raw.extend(str(x) for x in (getattr(edge, "condition_chain", []) or []))
+    prefix = _leading_negation(getattr(edge, "condition", "") or "")
+    if prefix:
+        raw.append(prefix)
+    out = []
+    for text in raw:
+        text = text.strip()
+        if text and _balanced(text) and text not in out:
+            out.append(text)
+    return out
+
+
 def _branch_condition_text(edge) -> str:
+    chain = getattr(edge, "condition_chain", []) or []
+    if chain:
+        # The first chain item is the negated outer guard. Together with the
+        # branch source it is the stable complement used for mux detection;
+        # later items may be precedence-ambiguous concatenations.
+        return str(chain[0]).strip()
     condition = (getattr(edge, "condition", "") or "").strip()
     if condition:
         return condition
     effective = (getattr(edge, "effective_condition", "") or "").strip()
     if effective:
         return effective
-    return " && ".join(getattr(edge, "condition_chain", []) or [])
+    return ""
 
 
 def _is_sequential_target(graph, dst: str) -> bool:
@@ -268,37 +316,40 @@ def _complementary_conditions(a: str, b: str) -> bool:
 
 
 def _has_complementary_overrides(rows) -> bool:
-    for i, (cond_a, expr_a) in enumerate(rows):
-        for cond_b, expr_b in rows[i + 1:]:
-            if cond_a and cond_b and _complementary_conditions(cond_a, cond_b):
+    for i, (conds_a, expr_a) in enumerate(rows):
+        for conds_b, expr_b in rows[i + 1:]:
+            if not conds_a or not conds_b:
+                continue
+            if any(_complementary_conditions(a, b)
+                   for a in conds_a for b in conds_b):
                 if _expr_is_constant(expr_a) or _expr_is_constant(expr_b):
                     return True
     return False
 
 
 def _has_unconditional_override(rows, conditional) -> bool:
-    default_exprs = {expr.strip() for cond, expr in rows if not cond}
-    cond_exprs = {expr.strip() for cond, expr in conditional}
+    default_exprs = {expr.strip() for conds, expr in rows if not conds}
+    cond_exprs = {expr.strip() for conds, expr in conditional}
     return bool(default_exprs and cond_exprs and default_exprs != cond_exprs)
 
 
 def _is_mixed_case(rows) -> bool:
-    if len(rows) != 2 or any(not cond for cond, _ in rows):
+    if len(rows) != 2 or any(not conds for conds, _ in rows):
         return False
-    exprs = [(_expr_is_constant(expr), expr) for _cond, expr in rows]
+    exprs = [(_expr_is_constant(expr), expr) for _conds, expr in rows]
     if not (any(c for c, _ in exprs) and any(not c for c, _ in exprs)):
         return False
-    return all("==" in cond for cond, _ in rows)
+    return all(any("==" in c for c in conds) for conds, _ in rows)
 
 
 def _sequential_select(rows, conditional) -> bool:
-    nonconst = {expr.strip() for _cond, expr in rows
+    nonconst = {expr.strip() for _conds, expr in rows
                 if not _expr_is_constant(expr)}
-    constants = {expr.strip() for _cond, expr in rows
+    constants = {expr.strip() for _conds, expr in rows
                  if _expr_is_constant(expr)}
     if len(nonconst) >= 2:
         return True
-    if any("== default" in cond for cond, _ in conditional):
+    if any("== default" in c for conds, _ in conditional for c in conds):
         return True
     if _has_unconditional_override(rows, conditional):
         return True
@@ -311,24 +362,24 @@ def _sequential_select(rows, conditional) -> bool:
 
 def _target_is_value_select(dst: str, rows, graph) -> bool:
     resets = _reset_conditions(graph, dst)
-    rows = [(cond, expr) for cond, expr in rows
-            if not (cond and expr.strip() and _expr_is_constant(expr)
-                    and cond in resets)]
-    if any("?" in expr for _cond, expr in rows):
+    rows = [(conds, expr) for conds, expr in rows
+            if not (conds and expr.strip() and _expr_is_constant(expr)
+                    and any(c in resets for c in conds))]
+    if any("?" in expr for _conds, expr in rows):
         return True
-    conditional = [(cond, expr) for cond, expr in rows if cond]
+    conditional = [(conds, expr) for conds, expr in rows if conds]
     if not _is_sequential_target(graph, dst):
         return bool(conditional)
     return _sequential_select(rows, conditional)
 
 
 def _value_select_targets(graph, data_kinds: set[str]) -> set[str]:
-    branches: dict[str, list[tuple[str, str]]] = {}
+    branches: dict[str, list[tuple[list[str], str]]] = {}
     for (_src, dst), edges in list(graph._edge_data.items()):
         for e in edges:
             if e.kind.name in data_kinds:
                 branches.setdefault(dst, []).append(
-                    (_branch_condition_text(e).strip(),
+                    (_branch_conditions(e),
                      getattr(e, "expression", "") or ""))
     return {dst for dst, rows in branches.items()
             if _target_is_value_select(dst, rows, graph)}

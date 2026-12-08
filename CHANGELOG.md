@@ -3,7 +3,7 @@
 > 完整历史 changelog. README 短版只展示"为什么用 sv_query" + 5 分钟上手.
 > 详细 release notes 看这里.
 
-## 2026-12-08 (0.3.17 beta — P208 corrections, published)
+## 2026-12-08 (0.3.17 beta — P208 corrections, release candidate)
 
 - P208.1 packed element-select width: scalar `[0,0]`, not legacy `(1,0)`;
   arrays keep element width; scalar whole-signal queries report bit.

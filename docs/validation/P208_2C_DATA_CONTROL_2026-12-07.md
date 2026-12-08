@@ -46,9 +46,9 @@ capabilities: signal.dynamic_control marker + trace schema fields
 ## Tests
 
 ```text
-test_p208_2c_control_provenance.py: 26 passed
+test_p208_2c_control_provenance.py: 28 passed
 test_trace_dynamic_index.py: 21 passed (updated control-only clock/reset cases)
-full gate: 3760 passed / 0 failed / 126 deferred / 35 subtests
+full gate: 3762 passed / 0 failed / 126 deferred / 35 subtests
 ```
 
 
@@ -77,7 +77,8 @@ Tests now include all review repros plus fanout/ternary/override cases.
 - compound `if (en && A)` / explicit `else` uses canonical condition + negated
   conjunction matching.
 
-Status: **P208.2c PASS at 61311895; De Morgan/compact P2 hardening applied; no P0/P1**.
+Status: **P208.2c PASS at 61311895; De Morgan/compact hardening
+reworked after release review c94b4041 (reverse OR guard); pending re-audit**.
 
 Residual P2s (recorded, non-blocking):
 
