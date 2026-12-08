@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P209.1 freeze/gate/CI/review/preflight/tag/PyPI smoke <进行中>
+current item : P193.10 first 2–3 heterogeneous trial users + feedback loop <待做>
 
 ## 计划树
 
@@ -723,8 +723,8 @@ P205 onboarding + skill packaging (2026-12-06 external trial feedback) <已完�
 -- P205.5 step-by-step onboarding + error-handling runbook (EN/ZH) <已完成>
 -- P205.6 0.3.15 release + review <已完成>
 
-P209 release 0.3.17 (P208 corrections) <进行中>
--- P209.1 freeze/gate/CI/review/preflight/tag/PyPI smoke <进行中>
+P209 release 0.3.17 (P208 corrections) <已完成>
+-- P209.1 freeze/gate/CI/review/preflight/tag/PyPI smoke <已完成>
 
 P208 GPGPU real-corpus findings (2026-12-07) <已完成>
 -- P208.1 [P1 candidate] instance-port bit-select width off-by-one <已完成>

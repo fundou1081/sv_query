@@ -136,7 +136,7 @@ sv_query 0.3.13 published 2026-12-04 (P202/P194.5k hardening)
 sv_query 0.3.14 published 2026-12-06 (P204 structural-debt closure; tag v0.3.14 -> 5bd851b7)
 sv_query 0.3.15 published 2026-12-07 (P205 skill packaging/onboarding; tag v0.3.15 -> ea03e328)
 sv_query 0.3.16 published 2026-12-07 (P207 release discipline; tag v0.3.16 -> d46ee140)
-sv_query 0.3.17 prepared 2026-12-08 (P208 corrections; P207 freeze/batch-P2 discipline)
+sv_query 0.3.17 published 2026-12-08 (P208 corrections; tag v0.3.17 -> 21691418)
 ```
 
 ## 5. Rollback
