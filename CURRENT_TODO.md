@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P193.10 first 2–3 heterogeneous trial users + feedback loop** `<待做>`
+- **当前 item**: **P209.1 0.3.17 release: freeze/gate/CI/review/preflight/tag/PyPI smoke** `<进行中>`
 - **发布**: 0.3.16 已发布；tag `v0.3.16` -> `d46ee140`。
 - **剩余产品叶子**:
 

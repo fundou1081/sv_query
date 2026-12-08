@@ -3,6 +3,23 @@
 > 完整历史 changelog. README 短版只展示"为什么用 sv_query" + 5 分钟上手.
 > 详细 release notes 看这里.
 
+## 2026-12-08 (0.3.17 beta — P208 corrections, published)
+
+- P208.1 packed element-select width: scalar `[0,0]`, not legacy `(1,0)`;
+  arrays keep element width; scalar whole-signal queries report bit.
+- P208.2b procedural loop variables (`ForLoopStatement.loopVars`) no longer
+  seed dynamic provenance; shadowed/runtime-bound loops stay conservative.
+- P208.2c split `dynamic_index` (value unknown) from `dynamic_control`; GPGPU
+  completion counters can be bus/control while runtime-indexed events stay
+  unknown; `dynamic_control` is exposed in JSON and compact rows.
+- P208.3 `E_SIGNAL_NOT_FOUND` points to `graph nodes --match`; paths/trace/
+  dataflow carry concrete recovery metadata.
+- P208.4 pinned GPGPU M corpus runner (`tools/gpgpum_corpus.py`) with no RTL
+  bundled and no network in CI.
+- Cache graph semantics 56; gate 3760 passed / 126 deferred.
+- Known limits: conservative same-value gates and non-canonical boolean
+  spellings; old snapshots keep historical dynamic flags.
+
 ## 2026-12-07 (0.3.16 beta — release discipline dry-run, published)
 
 - P207.1 `tools/release_preflight.py`: clean tree, tag absence, version/docs,

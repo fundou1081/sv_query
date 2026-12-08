@@ -1,6 +1,6 @@
 {
   "capabilities_schema_version": "1",
-  "min_cli_version": "0.3.16",
+  "min_cli_version": "0.3.17",
   "name": "sv-query",
   "references_sha256": {
     "commands.md": "bdbcaa8da9e5629040a76105098955727c1534f7bfb193df5c50ecc64228087b",
@@ -12,5 +12,5 @@
   },
   "schema_version": 1,
   "skill_sha256": "7f39171cc0847516f93734e62a9660b0a20827854db4f9b7c73ff3c86907c3f7",
-  "version": "0.3.16"
+  "version": "0.3.17"
 }
