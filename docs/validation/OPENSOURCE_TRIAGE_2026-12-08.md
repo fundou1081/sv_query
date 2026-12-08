@@ -96,6 +96,31 @@ The runner copies only `*.v` and drops `.vh`; serv's `ice40_pll.v` needs
    structure; currently serv cannot elaborate from the mirrored pilot.
 6. No source RTL or user project files were modified.
 
+## Historical check (2026-12-08)
+
+The five subfunction golden failures were re-run against released wheels:
+
+```text
+strict_uart  0.3.14 / 0.3.15 / 0.3.16 / 0.3.17
+             32 nodes / 53 edges / 5 SIGNAL / 21 BIT_SELECT
+prim_arbiter 0.3.14 / 0.3.15 / 0.3.16 / 0.3.17
+             213 nodes / 427 edges
+```
+
+The golden files were last updated in `aad81cc4` (P166) and expect
+`strict_uart 35/49/8/17` and `prim_arbiter 514/740`. Therefore:
+
+```text
+- this is not a 0.3.17 regression;
+- the exact-count goldens are stale for the whole 0.3.14+ line;
+- prim_arbiter also lacks a pinned openrtl revision, so its golden is
+  environment-sensitive.
+```
+
+`strict_uart` still contains malformed dynamic memory-select nodes
+(`mem[wr_ptr_q[$clog2 - 1:0]]`), but the graph has been stable across four
+releases; that needs a separate graph-shape decision, not a blind golden refresh.
+
 ## Next
 
 ```text

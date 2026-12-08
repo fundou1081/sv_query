@@ -196,7 +196,7 @@
 | C-177 | E_SIGNAL_NOT_FOUND recovery points to graph nodes --match <leaf>; paths interpolates the leaf, trace/dataflow expose recovery metadata, compact rows retain it; explicit command metadata overrides recovery defaults (P208.3, PASS WITH CAVEATS) | code/test | `test_p208_3_signal_resolution.py`; gate 3754; review `2026-12-08_506112cf.md` | `verified` |
 | C-178 | pinned GPGPU M corpus runner fetches ca3817b4 only on demand, writes a 36-source generic-technology filelist, and smoke-checks stats/cta control/L1D data provenance without bundling RTL or adding network CI (P208.4) | tool/test | `test_p208_4_gpgpum_corpus.py`; `tools/gpgpum_corpus.py smoke`; gate 3757 | `verified` |
 | C-179 | 0.3.17 published with P208 corrections; tag 21691418, PyPI 0.3.17, release/Tests/Benchmark green, preflight PASS, clean-venv demo/doctor/skill PASS | release | `docs/validation/P209_1_RELEASE_0_3_17_2026-12-08.md` | `verified` |
-| C-180 | opensource deferred suite after local setup: 111 passed / 6 skipped / 9 failed; SPI snapshot and OpenTitan tlul/latency fixtures remain external; strict_uart/prim_arbiter golden and pico/serv ground truth need triage | analysis | `docs/validation/OPENSOURCE_TRIAGE_2026-12-08.md`; gate canonical 3764 | `scoped` |
+| C-180 | opensource deferred suite after local setup: 111 passed / 6 skipped / 9 failed; SPI snapshot and OpenTitan tlul/latency fixtures remain external; strict_uart/prim_arbiter golden counts are stale since P166 and stable on 0.3.14-0.3.17; pico/serv ground truth need triage | analysis | `docs/validation/OPENSOURCE_TRIAGE_2026-12-08.md`; gate canonical 3764 | `scoped` |
 
 ---
 

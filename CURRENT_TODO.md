@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P210.1 complete external OpenSource fixtures** `<待做>`
+- **当前 item**: **P210.2 triage stale/version-sensitive opensource goldens** `<进行中>`
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
