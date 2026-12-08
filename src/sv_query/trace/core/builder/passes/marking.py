@@ -364,7 +364,7 @@ def _target_is_value_select(dst: str, rows, graph) -> bool:
     resets = _reset_conditions(graph, dst)
     rows = [(conds, expr) for conds, expr in rows
             if not (conds and expr.strip() and _expr_is_constant(expr)
-                    and any(c in resets for c in conds))]
+                    and all(c in resets for c in conds))]
     if any("?" in expr for _conds, expr in rows):
         return True
     conditional = [(conds, expr) for conds, expr in rows if conds]

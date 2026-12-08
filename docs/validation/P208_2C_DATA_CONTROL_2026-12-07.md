@@ -37,7 +37,7 @@ data comes from a runtime-indexed address remains unknown.
 ## Cache / schema
 
 ```text
-GRAPH_SEMANTICS_VERSION: 47 -> 48
+GRAPH_SEMANTICS_VERSION: 58 (multiple review reworks; see cache contract)
 SignalGraph serializes dynamic_nodes + dynamic_control_nodes
 trace JSON: dynamic_control on signal and node rows
 capabilities: signal.dynamic_control marker + trace schema fields
@@ -46,9 +46,9 @@ capabilities: signal.dynamic_control marker + trace schema fields
 ## Tests
 
 ```text
-test_p208_2c_control_provenance.py: 28 passed
+test_p208_2c_control_provenance.py: 29 passed
 test_trace_dynamic_index.py: 21 passed (updated control-only clock/reset cases)
-full gate: 3762 passed / 0 failed / 126 deferred / 35 subtests
+full gate: 3763 passed / 0 failed / 126 deferred / 35 subtests
 ```
 
 
@@ -78,7 +78,7 @@ Tests now include all review repros plus fanout/ternary/override cases.
   conjunction matching.
 
 Status: **P208.2c PASS at 61311895; De Morgan/compact hardening
-reworked after release review c94b4041 (reverse OR guard); pending re-audit**.
+reworked after release reviews c94b4041/79054d03 (reverse OR + async-reset constant else); pending re-audit**.
 
 Residual P2s (recorded, non-blocking):
 

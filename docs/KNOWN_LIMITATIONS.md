@@ -1,11 +1,22 @@
 # 已知限制
 
-> 更新: 2026-12-07 (0.3.15 beta：P205 skill packaging/onboarding / graph semantics 57)
+> 更新: 2026-12-08 (0.3.17 beta：P208 corrections / graph semantics 58)
 > 测试状态: 见 [INDEX.md 当前基线](INDEX.md#-当前基线-单一真相源--计数只写在这里)
 >
 > **架构决策**: `docs/architecture/case27_signal_graph_completeness_decision.md` (D1-D5 锁定, 含 v11-only)
 
-### 5. pyslang 版本兼容代码（历史，已删除）
+#### P208 dynamic provenance — conservative residuals
+
+- same-value hold/update gates can remain `unknown` rather than `bus`;
+- non-canonical boolean spellings may still be false-bus;
+- old snapshots keep historical `dynamic_index` flags and do not gain
+  `dynamic_control` until rebuilt.
+
+These affect conservative interpretation, not a verified positive answer.
+Use `dynamic_index` for value uncertainty and `dynamic_control` for update
+gating; neither is a proof of bit-level connectivity.
+
+## 5. pyslang 版本兼容代码（历史，已删除）
 
 D5 锁定: 只支持 v11 API, 不再考虑 v9/v10 兼容。
 

@@ -482,3 +482,24 @@ def test_simple_negated_or_elseif_is_data(tmp_path):
     row = _run(sv, "top.q")
     assert row["precision"] == "unknown"
     assert row["dynamic_index"] is True
+
+
+RESET_CONST = """module top(input clk, input rst_n, input [7:0] a,d, input [1:0] i,
+  output reg [7:0] q);
+  logic [7:0] mem [0:3];
+  assign mem[1] = d;
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) q <= 0;
+    else if (mem[i][0]) q <= a;
+    else q <= 0;
+  end
+endmodule
+"""
+
+
+def test_async_reset_with_constant_else_is_data(tmp_path):
+    sv = tmp_path / "reset_const.sv"
+    sv.write_text(RESET_CONST)
+    row = _run(sv, "top.q")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True

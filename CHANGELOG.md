@@ -16,7 +16,7 @@
   dataflow carry concrete recovery metadata.
 - P208.4 pinned GPGPU M corpus runner (`tools/gpgpum_corpus.py`) with no RTL
   bundled and no network in CI.
-- Cache graph semantics 56; gate 3760 passed / 126 deferred.
+- Cache graph semantics 58; gate 3763 passed / 126 deferred.
 - Known limits: conservative same-value gates and non-canonical boolean
   spellings; old snapshots keep historical dynamic flags.
 
