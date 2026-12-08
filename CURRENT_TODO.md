@@ -21,7 +21,7 @@
 
 ```text
 canonical:  3765 passed / 0 failed / 126 deferred / 0 unexecuted
-opensource: 116 passed / 6 skipped / 4 failed (2026-12-08 after P210.2; not green)
+opensource: 120 passed / 6 skipped / 0 failed (2026-12-08 after P210.2; 6 external-fixture skips)
 ```
 
 - 126 deferred = opensource suite（外部 corpus/tool 缺失时按 marker skip），不是 126 unexecuted；

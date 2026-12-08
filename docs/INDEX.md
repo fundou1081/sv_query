@@ -178,7 +178,7 @@
 | [validation/reviews/2026-12-08_79054d03.md](validation/reviews/2026-12-08_79054d03.md) | **0.3.17 re-audit**: FAIL (async-reset constant else; reworked) |
 | [validation/reviews/2026-12-08_c94b4041.md](validation/reviews/2026-12-08_c94b4041.md) | **0.3.17 release review**: FAIL (reverse OR guard; reworked) |
 | [validation/reviews/2026-12-08_506112cf.md](validation/reviews/2026-12-08_506112cf.md) | **P208.3 review**: PASS WITH CAVEATS; no P0/P1 |
-| [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 111/6/9 findings |
+| [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 120/6/0 findings |
 | [validation/P209_1_RELEASE_0_3_17_2026-12-08.md](validation/P209_1_RELEASE_0_3_17_2026-12-08.md) | **0.3.17 release evidence**: tag/PyPI/CI/preflight |
 | [validation/GPGPUM_CORPUS_2026-12-08.md](validation/GPGPUM_CORPUS_2026-12-08.md) | P208.4 pinned GPGPU M corpus runner + smoke |
 | [validation/P208_3_SIGNAL_RESOLUTION_2026-12-08.md](validation/P208_3_SIGNAL_RESOLUTION_2026-12-08.md) | P208.3 signal-id resolution recovery (PASS WITH CAVEATS) |

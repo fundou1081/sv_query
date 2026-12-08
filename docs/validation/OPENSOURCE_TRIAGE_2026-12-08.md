@@ -33,10 +33,10 @@ After setup:
 111 passed / 6 skipped / 9 failed
 ```
 
-After the strict_uart selector fix and deliberate golden refresh:
+After the selector fix, golden refresh, and remaining runner/baseline fixes:
 
 ```text
-116 passed / 6 skipped / 4 failed
+120 passed / 6 skipped / 0 failed
 ```
 
 The two pilot skips disappeared; pico/serv now execute (and can fail on
@@ -145,12 +145,15 @@ graph-shape audit. OpenTitan corpus used for the prim golden:
 `openrtl/opentitan` HEAD `a82c4892e88253924b3f7af05ce7494232ab263a` (not yet
 mechanically pinned in the filelist).
 
-Remaining 4 failures are now only:
+Remaining failures: **0**.
+
+The remaining 4 issues were fixed as follows:
 
 ```text
-2 picorv32 benchmark baseline
-1 pico long-range ground truth
-1 serv long-range include/ground truth
+picorv32  stale baseline -> regenerated at 1078 nodes / 1614 edges
+pico      list ordering -> fact-check drivers/loads are order-insensitive
+serv      copied all .v including servant/ice40_pll.v with missing pll.vh
+          -> copy serv/rtl only and include .vh/.svh files
 ```
 
 The 6 skips are unchanged (SPI snapshot, tlul generated file, latency

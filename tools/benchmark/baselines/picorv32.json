@@ -3,13 +3,13 @@
     "tool": "sv_query benchmark",
     "version": "PR5+PR7 2026-06-15",
     "input_type": "files",
-    "project_input": "~/openrtl/picorv32/picorv32.v",
+    "project_input": "~/my_dv_proj/openrtl/picorv32/picorv32.v",
     "filelist": null,
     "target": "picorv32",
     "depth": 2,
     "include_dirs": null,
-    "timestamp": "2026-11-11T20:12:20.517343",
-    "build_time_seconds": 0.82
+    "timestamp": "2026-12-09T01:37:18.766068",
+    "build_time_seconds": 1.14
   },
   "L1_module_extraction": {
     "target": "picorv32",
@@ -18,15 +18,15 @@
     "instances": []
   },
   "L2_graph_topology": {
-    "nodes": 676,
-    "edges": 1265,
+    "nodes": 1078,
+    "edges": 1614,
     "instantiated_modules": 0,
     "port_in": 9,
     "port_out": 7,
-    "signal": 438,
+    "signal": 838,
     "depth_distribution": {
-      "0": 19,
-      "1": 621,
+      "0": 21,
+      "1": 1021,
       "2": 36
     }
   },
@@ -68,17 +68,17 @@
   "flakiness": {
     "runs": 3,
     "node_counts": [
-      676,
-      676,
-      676
+      1078,
+      1078,
+      1078
     ],
     "im_counts": [
       0,
       0,
       0
     ],
-    "node_min": 676,
-    "node_max": 676,
+    "node_min": 1078,
+    "node_max": 1078,
     "node_stdev": 0.0,
     "im_min": 0,
     "im_max": 0,

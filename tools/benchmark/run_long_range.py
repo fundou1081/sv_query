@@ -73,12 +73,14 @@ def _copy_design(design: str, ws: Path) -> Path:
     dst.mkdir(parents=True, exist_ok=True)
     if design in ("axi", "serv"):
         src = PILOT / design
-        if not src.is_dir():
-            openrtl = Path(os.environ.get("SVQ_OPENRTL_ROOT",
-                                          Path.home() / "my_dv_proj" / "openrtl"))
-            src = openrtl / ("verilog-axi/rtl" if design == "axi" else "serv")
-        files = sorted(src.rglob("*.v"))
-        if not files:
+        openrtl = Path(os.environ.get("SVQ_OPENRTL_ROOT",
+                                      Path.home() / "my_dv_proj" / "openrtl"))
+        if design == "serv":
+            src = openrtl / "serv" / "rtl"
+        elif not src.is_dir():
+            src = openrtl / "verilog-axi/rtl"
+        files = sorted((*src.rglob("*.v"), *src.rglob("*.vh"), *src.rglob("*.svh")))
+        if not any(f.suffix == ".v" for f in files):
             raise FileNotFoundError(f"no .v sources for {design}: {src}")
         for f in files:
             shutil.copy2(f, dst / f.name)
@@ -151,7 +153,11 @@ def _fact_check(task: dict, input_path: Path, ws: Path) -> tuple[bool, dict]:
     elif "loads" in got:
         got["count"] = len(got["loads"])
     truth = task["ground_truth"]
-    ok = all(got.get(k) == v for k, v in truth.items())
+    def _same(key, actual, expected):
+        if key in ("drivers", "loads") and isinstance(actual, list):
+            return sorted(actual) == sorted(expected)
+        return actual == expected
+    ok = all(_same(k, got.get(k), v) for k, v in truth.items())
     return ok, {"actual": got, "expected": truth}
 
 
