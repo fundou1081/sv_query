@@ -38,7 +38,8 @@ def review_target(path: Path) -> str | None:
     if not path.is_file():
         return None
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines()[:30]:
-        if "target" in line.lower():
+        lower = line.lower()
+        if "target" in lower or "head:" in lower or lower.startswith("head"):
             match = TARGET_RE.search(line)
             if match:
                 return match.group(0).lower()

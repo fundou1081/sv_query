@@ -42,3 +42,9 @@ def test_artifact_commit_may_register_review_and_bookkeeping():
         "docs/validation/reviews/2026-12-07_x.md", "docs/INDEX.md", "RELEASE.md",
         "CHANGELOG.md", "TESTING.md", "CURRENT_TODO.md", "README.md"])
     assert not artifact_only_after_review(["src/sv_query/session.py"])
+
+
+def test_review_parser_accepts_head_line(tmp_path):
+    review = tmp_path / "review.md"
+    review.write_text("HEAD: `3435465055e4b94835b36c678bd2504df65d72d1`\nVerdict: PASS\n")
+    assert review_target(review) == "3435465055e4b94835b36c678bd2504df65d72d1"
