@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P193.10 first 2–3 heterogeneous trial users + feedback loop <待做>
+current item : P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) <待做>
 
 ## 计划树
 
@@ -740,6 +740,11 @@ P207 release engineering discipline (2026-12-07 retrospective) <已完成>
 -- P207.1 mechanical release preflight (freeze SHA, review target, version/docs, tag absence, optional wheel) <已完成>
 -- P207.2 RELEASE/CODE_REVIEW_PROTOCOL/AGENTS freeze + batch-P2 + CI-evidence rules <已完成>
 -- P207.3 0.3.16 dry-run: measure freeze-to-publish time and close the loop <已完成>
+
+P210 opensource deferred-suite triage (2026-12-08) <进行中>
+-- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) <待做>
+-- P210.2 triage strict_uart/prim_arbiter goldens and pico/serv ground truth <待做>
+-- P210.3 rerun 126 and update opensource counts/claims <待做>
 
 P193 external trial readiness (2026-11-21 review) <待做>
 -- P193.1 fix sim/tests/config absolute symlink + clone hygiene <已完成>

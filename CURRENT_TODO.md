@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P193.10 first 2–3 heterogeneous trial users + feedback loop** `<待做>`
+- **当前 item**: **P210.1 complete external OpenSource fixtures** `<待做>`
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
@@ -21,7 +21,7 @@
 
 ```text
 canonical:  3764 passed / 0 failed / 126 deferred / 0 unexecuted
-opensource: 112 passed / 11 skipped / 0 failed
+opensource: 111 passed / 6 skipped / 9 failed (2026-12-08 triage; not green)
 ```
 
 - 126 deferred = opensource suite（外部 corpus/tool 缺失时按 marker skip），不是 126 unexecuted；

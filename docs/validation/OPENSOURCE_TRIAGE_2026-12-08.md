@@ -1,0 +1,101 @@
+# OpenSource deferred-suite configuration and first triage
+
+Date: 2026-12-08. Canonical version: 0.3.17 (tag 21691418).
+
+## Setup applied
+
+External corpus root: `/Users/fundou/my_dv_proj/openrtl` (52 projects).
+
+```text
+1. Created OpenTitan generated include dir:
+   openrtl/opentitan/hw/ip/prim/prim_gen/rtl
+   (empty; satisfies +incdir in openTitan_prim_full.f)
+
+2. Created long-range pilot mirror from openrtl:
+   /tmp/lr_pilot/axi/*.v   <- openrtl/verilog-axi/rtl/*.v
+   /tmp/lr_pilot/pico/picorv32.v
+   /tmp/lr_pilot/serv/*.v  <- openrtl/serv/**/*.v (75 files)
+```
+
+The SPI snapshot and OpenTitan tlul generated file were not fabricated.
+
+## Result
+
+Before setup:
+
+```text
+109 passed / 8 skipped / 9 failed
+```
+
+After setup:
+
+```text
+111 passed / 6 skipped / 9 failed
+```
+
+The two pilot skips disappeared. Six skips remain.
+
+## Remaining skips (6)
+
+```text
+2  SPI snapshot absent:
+   /tmp/opentitan_svq_spi/snapshots/opentitan_spi.json
+2  OpenTitan tlul fixture incomplete (tlul_xbar.sv missing)
+2  OpenTitan dataflow/latency external fixture incomplete
+```
+
+These are environment/upstream-generated artifacts, not product verdicts.
+
+## Failures (9)
+
+### In-repo golden drift
+
+```text
+strict_uart stats                 BIT_SELECT 17->21, SIGNAL 8->5
+strict_uart controlflow_analyze   condition_status complete -> unknown
+strict_uart dataflow_analyze      golden mismatch
+prim_arbiter stats                total_nodes 514 -> 213
+prim_arbiter controlflow_analyze  condition_status complete -> unknown
+```
+
+The strict_uart fixture is in-repo, so its golden drift needs product triage.
+prim_arbiter depends on the local openrtl revision; its large node drop is
+consistent with an upstream/filelist version change, not necessarily a 0.3.17
+regression.
+
+### External ground truth / runner
+
+```text
+picorv32 L2 node count vs baseline
+picorv32 baseline matches current behavior
+pico long-range fact check (loads/count changed)
+serv long-range fact check (copied tree lacks pll.vh include)
+```
+
+The runner copies only `*.v` and drops `.vh`; serv's `ice40_pll.v` needs
+`pll.vh`. The pico/serv task ground truth is older than the local corpora.
+
+## Findings
+
+1. Canonical `3764 passed / 126 deferred` is unaffected; opensource is a
+   separate external-project suite.
+2. The documented `opensource: 112 passed / 11 skipped / 0 failed` is stale.
+   Measured now: **111 passed / 6 skipped / 9 failed** in this environment.
+3. Two failures are clearly environment/upstream generated:
+   SPI snapshot and OpenTitan tlul/latency fixtures.
+4. Five golden failures need a product-vs-golden decision; strict_uart is the
+   most actionable because the fixture is in-repo.
+5. Long-range runner should copy include files (`.vh`) or preserve directory
+   structure; currently serv cannot elaborate from the mirrored pilot.
+6. No source RTL or user project files were modified.
+
+## Next
+
+```text
+P210.1 complete external fixtures (SPI snapshot + tlul generated file)
+P210.2 triage strict_uart/prim_arbiter golden drift and pico/serv ground truth
+P210.3 rerun 126 and update opensource counts/claims
+```
+
+Do not claim opensource is green until these are resolved and the suite is
+rerun.
