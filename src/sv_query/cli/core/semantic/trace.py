@@ -652,7 +652,7 @@ _COMPACT_ROW = (
     "resolved_signal", "resolution", "error", "error_code",
     "hint", "next", "doc", "retryable",
     # uncertainty/truncation markers are never optional in compact mode
-    "dynamic_index", "function_call", "runtime_system_call",
+    "dynamic_index", "dynamic_control", "function_call", "runtime_system_call",
     "truncated_by_depth", "condition_truncated", "cycles_detected",
 )
 _COMPACT_ITEM = (

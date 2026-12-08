@@ -168,9 +168,58 @@ def _split_terms(condition: str) -> list[str]:
 def _normalize_term(term: str) -> str:
     text = term.strip()
     while (text.startswith("!(") and text.endswith(")")
-           and "&&" not in text[2:-1]):
+           and "&&" not in text[2:-1] and "||" not in text[2:-1]):
         text = "!" + text[2:-1].strip()
     return text
+
+
+def _split_or(condition: str) -> list[str]:
+    terms: list[str] = []
+    depth = 0
+    start = 0
+    text = condition or ""
+    i = 0
+    while i < len(text):
+        if text[i] == "(":
+            depth += 1
+        elif text[i] == ")":
+            depth = max(0, depth - 1)
+        elif depth == 0 and text.startswith("||", i):
+            terms.append(text[start:i])
+            start = i + 2
+            i += 1
+        i += 1
+    terms.append(text[start:])
+    return [x.strip() for x in terms if x.strip()]
+
+
+def _disjuncts(term: str) -> list[str]:
+    if term.startswith("!(") and term.endswith(")"):
+        inner = term[2:-1]
+        if _split_terms(inner) != [inner]:
+            return ["!" + x.strip() for x in _split_terms(inner)]
+    return _split_or(term)
+
+
+def _negated_disjunction_matches(pa: set[str], pb: set[str]) -> bool:
+    for one, other in ((pa, pb), (pb, pa)):
+        if len(one) != 1:
+            continue
+        left = _disjuncts(next(iter(one)))
+        right = (_disjuncts(next(iter(other))) if len(other) == 1
+                 else list(other))
+        if len(left) < 2 or len(left) != len(right):
+            continue
+        if all(any(_is_negation(a, b) for b in right) for a in left):
+            return True
+    return False
+
+
+def _canonicalize_term(term: str) -> str:
+    parts = _split_or(term)
+    if len(parts) > 1 and all(x.startswith("!") for x in parts):
+        return "!(" + " && ".join(x[1:].strip() for x in parts) + ")"
+    return term
 
 
 def _term_matches(a: str, b: str) -> bool:
@@ -178,11 +227,13 @@ def _term_matches(a: str, b: str) -> bool:
 
 
 def _simplify_terms(condition: str) -> list[str]:
-    terms = list(dict.fromkeys(_normalize_term(x) for x in _split_terms(condition)))
+    terms = list(dict.fromkeys(
+        _canonicalize_term(_normalize_term(x)) for x in _split_terms(condition)))
     kept = []
     for term in terms:
-        inner = (_split_terms(term[2:-1])
-                 if term.startswith("!(") and term.endswith(")") else [])
+        raw_inner = term[2:-1] if term.startswith("!(") and term.endswith(")") else ""
+        inner = (_split_or(raw_inner) if len(_split_or(raw_inner)) > 1
+                 else _split_terms(raw_inner))
         rest = [x for x in terms if x != term]
         implied = bool(inner) and all(
             any(_term_matches(r, x) for r in rest) for x in inner)
@@ -207,6 +258,8 @@ def _complementary_conditions(a: str, b: str) -> bool:
     pa = set(_simplify_terms(a))
     pb = set(_simplify_terms(b))
     if _negated_conjunction_matches(pa, pb):
+        return True
+    if _negated_disjunction_matches(pa, pb):
         return True
     common = pa & pb
     ra, rb = pa - common, pb - common

@@ -397,3 +397,52 @@ def test_compound_condition_explicit_else_is_data(tmp_path):
     row = _run(sv, "top.q")
     assert row["precision"] == "unknown"
     assert row["dynamic_index"] is True
+
+
+DM_AND = """module top(input clk, input en, input [7:0] a,d, input [1:0] i,
+  output reg [7:0] q);
+  logic [7:0] mem [0:3];
+  assign mem[1] = d;
+  always_ff @(posedge clk)
+    if (en && mem[i][0]) q <= 0;
+    else if (!en || !mem[i][0]) q <= a;
+endmodule
+"""
+DM_OR = """module top(input clk, input en, input [7:0] a,d, input [1:0] i,
+  output reg [7:0] q);
+  logic [7:0] mem [0:3];
+  assign mem[1] = d;
+  always_ff @(posedge clk)
+    if (en || mem[i][0]) q <= 0;
+    else if (!en && !mem[i][0]) q <= a;
+endmodule
+"""
+
+
+def test_demorgan_and_elseif_is_data(tmp_path):
+    sv = tmp_path / "dm_and.sv"
+    sv.write_text(DM_AND)
+    row = _run(sv, "top.q")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True
+
+
+def test_demorgan_or_elseif_is_data(tmp_path):
+    sv = tmp_path / "dm_or.sv"
+    sv.write_text(DM_OR)
+    row = _run(sv, "top.q")
+    assert row["precision"] == "unknown"
+    assert row["dynamic_index"] is True
+
+
+def test_compact_preserves_dynamic_control(tmp_path):
+    sv = tmp_path / "control.sv"
+    sv.write_text(CONTROL_SRC)
+    proc = subprocess.run(
+        [sys.executable, "run_cli.py", "trace", "fanin", "top.count",
+         "--file", str(sv), "--compact", "--no-cache", "--json"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert proc.returncode == 0, proc.stderr[-300:]
+    row = json.loads(proc.stdout)["result"]["signals"][0]
+    assert row["dynamic_index"] is False
+    assert row["dynamic_control"] is True

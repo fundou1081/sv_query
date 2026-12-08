@@ -46,9 +46,9 @@ capabilities: signal.dynamic_control marker + trace schema fields
 ## Tests
 
 ```text
-test_p208_2c_control_provenance.py: 23 passed
+test_p208_2c_control_provenance.py: 26 passed
 test_trace_dynamic_index.py: 21 passed (updated control-only clock/reset cases)
-full gate: 3749 passed / 0 failed / 126 deferred / 35 subtests
+full gate: 3760 passed / 0 failed / 126 deferred / 35 subtests
 ```
 
 
@@ -77,12 +77,11 @@ Tests now include all review repros plus fanout/ternary/override cases.
 - compound `if (en && A)` / explicit `else` uses canonical condition + negated
   conjunction matching.
 
-Status: **P208.2c PASS at 61311895; no P0/P1**.
+Status: **P208.2c PASS at 61311895; De Morgan/compact P2 hardening applied; no P0/P1**.
 
 Residual P2s (recorded, non-blocking):
 
-- logically equivalent De Morgan else-if spellings (`!(A||B)`) may still be
-  false-bus; only the canonical/negated-conjunction forms are covered;
-- `_normalize_term` does not simplify double negation or De Morgan;
+- De Morgan `&&`/`||` else-if spellings are now covered by disjunction
+  canonicalization; double negation remains a textual edge case;
 - old snapshots/compact rows remain outside the new control marker;
 - static ternary selectors can still be reported unknown.
