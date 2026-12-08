@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P210.2 triage stale/version-sensitive opensource goldens** `<进行中>`
+- **当前 item**: **P210.1 complete external OpenSource fixtures** `<待做>`
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
@@ -20,8 +20,8 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3764 passed / 0 failed / 126 deferred / 0 unexecuted
-opensource: 111 passed / 6 skipped / 9 failed (2026-12-08 triage; not green)
+canonical:  3765 passed / 0 failed / 126 deferred / 0 unexecuted
+opensource: 116 passed / 6 skipped / 4 failed (2026-12-08 after P210.2; not green)
 ```
 
 - 126 deferred = opensource suite（外部 corpus/tool 缺失时按 marker skip），不是 126 unexecuted；

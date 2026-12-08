@@ -71,16 +71,16 @@
             "is_reg_boundary": true,
             "to_kind": "REG",
             "to_signal": "synchronizer.sync1",
-            "to_stage": 0
+            "to_stage": null
           },
           {
             "from_kind": "REG",
             "from_signal": "synchronizer.sync1",
-            "from_stage": 0,
+            "from_stage": null,
             "is_reg_boundary": true,
             "to_kind": "REG",
             "to_signal": "synchronizer.sync0_o",
-            "to_stage": 1
+            "to_stage": null
           }
         ]
       }

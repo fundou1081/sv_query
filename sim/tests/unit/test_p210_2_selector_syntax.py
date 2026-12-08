@@ -1,0 +1,20 @@
+"""P210.2 — dynamic memory-select ids keep system-call arguments."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from sv_query.trace.unified_tracer import UnifiedTracer
+
+ROOT = Path(__file__).resolve().parents[3]
+FILELIST = ROOT / "sim/tests/fixtures/strict_uart/filelist.f"
+
+
+def test_dynamic_select_keeps_clog2_arguments():
+    tracer = UnifiedTracer(filelist=str(FILELIST), log_level="ERROR")
+    graph = tracer.build_graph(use_cache=False)
+    ids = set(graph.nodes())
+    assert not any("$clog2 -" in nid for nid in ids)
+    expected = "uart_top.rx_fifo.mem[wr_ptr_q[$clog2(SIZE)-1:0]]"
+    assert expected in ids
+    node = graph.get_node(expected)
+    assert node is not None and node.kind.name == "REG"

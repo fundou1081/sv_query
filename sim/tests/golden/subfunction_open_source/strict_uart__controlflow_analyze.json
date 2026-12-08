@@ -4,54 +4,9 @@
   "ok": true,
   "params": {},
   "result": {
+    "condition_scope": "if_case_conditioned_drivers_only",
     "condition_status": "complete",
     "conditioned_drivers": [
-      {
-        "conditions": [
-          {
-            "edge": {
-              "condition": "!rst_ni",
-              "dst": "synchronizer.sync0_o",
-              "kind": "CLOCK",
-              "src": "synchronizer.clk_i"
-            },
-            "expr": "!rst_ni"
-          },
-          {
-            "edge": {
-              "condition": "!(!rst_ni)",
-              "dst": "synchronizer.sync0_o",
-              "kind": "CLOCK",
-              "src": "synchronizer.clk_i"
-            },
-            "expr": "!(!rst_ni)"
-          }
-        ],
-        "to_node": "synchronizer.sync0_o"
-      },
-      {
-        "conditions": [
-          {
-            "edge": {
-              "condition": "!rst_ni",
-              "dst": "synchronizer.sync0_o",
-              "kind": "RESET",
-              "src": "synchronizer.rst_ni"
-            },
-            "expr": "!rst_ni"
-          },
-          {
-            "edge": {
-              "condition": "!(!rst_ni)",
-              "dst": "synchronizer.sync0_o",
-              "kind": "RESET",
-              "src": "synchronizer.rst_ni"
-            },
-            "expr": "!(!rst_ni)"
-          }
-        ],
-        "to_node": "synchronizer.sync0_o"
-      },
       {
         "conditions": [
           {

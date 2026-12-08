@@ -4,7 +4,7 @@ Date: 2026-12-08. Canonical version: 0.3.17 (tag 21691418).
 
 ## Setup applied
 
-External corpus root: `/Users/fundou/my_dv_proj/openrtl` (52 projects).
+External corpus root: `~/my_dv_proj/openrtl` (52 projects).
 
 ```text
 1. Created OpenTitan generated include dir:
@@ -31,6 +31,12 @@ After setup:
 
 ```text
 111 passed / 6 skipped / 9 failed
+```
+
+After the strict_uart selector fix and deliberate golden refresh:
+
+```text
+116 passed / 6 skipped / 4 failed
 ```
 
 The two pilot skips disappeared; pico/serv now execute (and can fail on
@@ -98,7 +104,8 @@ The runner copies only `*.v` and drops `.vh`; serv's `ice40_pll.v` needs
 
 ## Historical check (2026-12-08)
 
-The five subfunction golden failures were re-run against released wheels:
+The five subfunction golden failures were re-run against released wheels
+(before the selector fix):
 
 ```text
 strict_uart  0.3.14 / 0.3.15 / 0.3.16 / 0.3.17
@@ -120,6 +127,34 @@ The golden files were last updated in `aad81cc4` (P166) and expect
 `strict_uart` still contains malformed dynamic memory-select nodes
 (`mem[wr_ptr_q[$clog2 - 1:0]]`), but the graph has been stable across four
 releases; that needs a separate graph-shape decision, not a blind golden refresh.
+
+## Selector fix and golden refresh (P210.2)
+
+`get_signal()` dropped call arguments in dynamic selectors:
+`mem[wr_ptr_q[$clog2(SIZE)-1:0]]` became `mem[wr_ptr_q[$clog2 - 1:0]]`.
+The fix keeps semantic syntax text for Element/Range selectors.
+
+```text
+strict_uart graph: 31 nodes / 52 edges
+malformed id `$clog2 -` is gone
+regression: test_p210_2_selector_syntax.py (1 passed)
+```
+
+Refreshed 5 subfunction goldens for strict_uart + prim_arbiter after the
+graph-shape audit. OpenTitan corpus used for the prim golden:
+`openrtl/opentitan` HEAD `a82c4892e88253924b3f7af05ce7494232ab263a` (not yet
+mechanically pinned in the filelist).
+
+Remaining 4 failures are now only:
+
+```text
+2 picorv32 benchmark baseline
+1 pico long-range ground truth
+1 serv long-range include/ground truth
+```
+
+The 6 skips are unchanged (SPI snapshot, tlul generated file, latency
+single-file dependencies).
 
 ## Next
 

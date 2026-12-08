@@ -4,7 +4,8 @@
   "ok": true,
   "params": {},
   "result": {
-    "condition_status": "complete",
+    "condition_scope": "if_case_conditioned_drivers_only",
+    "condition_status": "unknown",
     "conditioned_drivers": [],
     "signal": "prim_arbiter_tree.req_i",
     "warnings": []

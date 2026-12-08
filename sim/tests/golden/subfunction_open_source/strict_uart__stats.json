@@ -5,7 +5,7 @@
   "params": {},
   "result": {
     "edges": {
-      "BIT_SELECT": 17,
+      "BIT_SELECT": 20,
       "CLOCK": 7,
       "CONNECTION": 4,
       "DRIVER": 14,
@@ -23,9 +23,9 @@
       "PORT_IN": 12,
       "PORT_OUT": 5,
       "REG": 7,
-      "SIGNAL": 8
+      "SIGNAL": 4
     },
-    "total_edges": 49,
-    "total_nodes": 35
+    "total_edges": 52,
+    "total_nodes": 31
   }
 }

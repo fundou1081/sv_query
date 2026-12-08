@@ -5,11 +5,11 @@
   "params": {},
   "result": {
     "edges": {
-      "BIT_SELECT": 351,
-      "BRANCH_CONDITION": 14,
-      "BRANCH_RESULT": 22,
+      "BIT_SELECT": 265,
+      "BRANCH_FALSE": 8,
+      "BRANCH_RESULT": 10,
       "CLOCK": 1,
-      "DRIVER": 351,
+      "DRIVER": 142,
       "RESET": 1
     },
     "elaboration_errors": [],
@@ -18,13 +18,13 @@
     ],
     "nodes": {
       "CONST": 11,
-      "OP_TERNARY": 22,
-      "PORT_IN": 135,
+      "OP_TERNARY": 10,
+      "PORT_IN": 24,
       "PORT_OUT": 4,
       "REG": 1,
-      "SIGNAL": 341
+      "SIGNAL": 163
     },
-    "total_edges": 740,
-    "total_nodes": 514
+    "total_edges": 427,
+    "total_nodes": 213
   }
 }

@@ -203,6 +203,14 @@ def safe_symbol_name(sym: Any) -> str | None:
         return None
 
 
+def _expr_syntax_text(expr: Any) -> str | None:
+    syntax = getattr(expr, "syntax", None)
+    text = safe_str(syntax).strip() if syntax is not None else ""
+    if not text or text.startswith("Expression(") or text.startswith("<"):
+        return None
+    return " ".join(text.split())
+
+
 def get_signal(
     signal: Any,
     ctx: dict | None = None,
@@ -345,7 +353,8 @@ def get_signal(
                 except (TypeError, ValueError):
                     sel_str = get_signal(selector, ctx, current_module) or str(sel_val)
             else:
-                sel_str = get_signal(selector, ctx, current_module) or "x"
+                sel_str = (_expr_syntax_text(selector)
+                           or get_signal(selector, ctx, current_module) or "x")
         if base_name:
             return f"{base_name}[{sel_str}]"
         return None
@@ -377,8 +386,12 @@ def get_signal(
                 msb, lsb = lv, lv - rv + 1
             li, ri = msb, lsb
         else:
-            li = lv if lv is not None else (get_signal(left, ctx, current_module) or "x")
-            ri = rv if rv is not None else (get_signal(right, ctx, current_module) or "x")
+            li = (lv if lv is not None
+                  else (_expr_syntax_text(left)
+                        or get_signal(left, ctx, current_module) or "x"))
+            ri = (rv if rv is not None
+                  else (_expr_syntax_text(right)
+                        or get_signal(right, ctx, current_module) or "x"))
         if base_name:
             return f"{base_name}[{li}:{ri}]"
         return None
