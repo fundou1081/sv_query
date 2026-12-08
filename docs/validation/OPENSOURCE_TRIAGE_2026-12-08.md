@@ -156,6 +156,21 @@ Remaining 4 failures are now only:
 The 6 skips are unchanged (SPI snapshot, tlul generated file, latency
 single-file dependencies).
 
+## Dynamic array element width (P210.2 follow-up)
+
+After the selector-id fix, dynamic array elements still had `(1,0)` / `None`
+width. `_fix_array_element_widths()` now backfills both the write and read
+views from the unpacked array's element width:
+
+```text
+uart_top.rx_fifo.mem[wr_ptr_q[$clog2(SIZE)-1:0]]  REG    width [7,0]
+uart_top.rx_fifo.mem[rd_ptr_q[$clog2(SIZE)-1:0]]  SIGNAL width [7,0]
+```
+
+`graph nodes --detail` exposes the width. `drivers` keeps
+`precision=unknown` and `dynamic_index=true` by the P208.2c contract (the
+runtime index is still unknown), while the concrete driver is 8-bit bus.
+
 ## Next
 
 ```text

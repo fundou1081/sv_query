@@ -18,3 +18,8 @@ def test_dynamic_select_keeps_clog2_arguments():
     assert expected in ids
     node = graph.get_node(expected)
     assert node is not None and node.kind.name == "REG"
+    assert node.width == (7, 0)
+    assert (node.extra or {}).get("array_element") is True
+    assert (node.extra or {}).get("dynamic_element") is True
+    read = graph.get_node("uart_top.rx_fifo.mem[rd_ptr_q[$clog2(SIZE)-1:0]]")
+    assert read is not None and read.width == (7, 0)
