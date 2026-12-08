@@ -63,6 +63,23 @@ sv_query verify claim ... --json
 CLOCK/RESET and control conditions are not data drivers. DUT inputs may be driven
 by a testbench outside the compiled design.
 
+
+## 3.1 Resolve an id before paths/dataflow
+
+`paths` and `dataflow analyze` need canonical graph ids. On
+`E_SIGNAL_NOT_FOUND`, do **not** keep changing command spelling. Resolve once:
+
+```bash
+sv_query graph nodes --filelist design.f --match "<leaf>" --json
+# pick an id from result.nodes
+sv_query paths <resolved-src> <resolved-dst> --filelist design.f --json
+sv_query dataflow analyze <resolved-src> <resolved-dst> --filelist design.f --json
+```
+
+`hint`/`next` in the JSON error carry the same `--match` step. If no node
+matches, try the leaf, the parent slice, or `hierarchy`/`instances`; a missing
+node is not proof that the design lacks the signal.
+
 ## 4. Bit-level answers
 
 For a bus answer, follow `bit_nodes` / `bit_node_paths` / `has_bit_select_drivers`.

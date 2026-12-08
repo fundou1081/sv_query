@@ -123,8 +123,12 @@ dataflow_app = typer.Typer(help="Analyze dataflow paths between signals")
 
 
 def _fail_analyze(message: str, json_output: bool, pretty: bool, code: int = 1) -> None:
+    from sv_query.cli._recovery import recovery_for
+    error_code = ("E_SIGNAL_NOT_FOUND" if "not found" in (message or "").lower()
+                  else "E_INVALID_INPUT")
     data = {"ok": False, "command": "dataflow_analyze", "error": message,
-            "errors": [message]}
+            "errors": [message], "error_code": error_code,
+            **recovery_for(error_code)}
     if json_output:
         emit_json(data, pretty)
     else:

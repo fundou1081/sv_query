@@ -115,9 +115,12 @@ def paths_cmd(
     known = set(graph.nodes()) if graph is not None else set()
     unknown = [x for x in (src_id, dst_id) if x not in known]
     if unknown:
+        leaf = unknown[0].rsplit(".", 1)[-1]
         fail("signal id not found in graph", json_output, pretty, unknown=unknown,
              error_code=E_SIGNAL_NOT_FOUND,
-             hint="用 `sv_query graph nodes --json` 列出可用 id")
+             hint="resolve the id first with graph nodes --match, then retry",
+             next=(f"sv_query graph nodes --filelist <filelist> "
+                   f"--match {leaf} --json"))
 
     def _edge_ev(path):
         out = []

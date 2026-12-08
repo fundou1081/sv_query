@@ -62,6 +62,22 @@ sv_query verify claim ... --json
 
 CLOCK/RESET 不是数据边；DUT 输入可能由未编译的 testbench 驱动。
 
+
+## 3.1 paths/dataflow 前先解析 id
+
+`paths` 和 `dataflow analyze` 需要规范图 id。遇到 `E_SIGNAL_NOT_FOUND` 时，
+不要反复更换命令拼写；先解析一次：
+
+```bash
+sv_query graph nodes --filelist design.f --match "<leaf>" --json
+# 从 result.nodes 选一个 id
+sv_query paths <resolved-src> <resolved-dst> --filelist design.f --json
+sv_query dataflow analyze <resolved-src> <resolved-dst> --filelist design.f --json
+```
+
+JSON 错误的 `hint`/`next` 也指向同一个 `--match` 步骤。没有匹配时，尝试
+leaf、父 bit/slice，或 `hierarchy`/`instances`；查不到节点不等于设计里没有该信号。
+
 ## 4. 位级结果
 
 总线答案先看 `bit_nodes` / `bit_node_paths` / `has_bit_select_drivers`；

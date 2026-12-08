@@ -585,6 +585,9 @@ def _error_row(direction, sig, index, err_data, res, tops, top_ambiguous):
         "cycles_detected": False, "error": err_data["error"],
         "resolved_signal": resolved, "resolution": resolution,
         "candidates": candidates, "suggestions": suggestions,
+        "error_code": err_data.get("error_code", "E_INTERNAL"),
+        "hint": err_data.get("hint"), "next": err_data.get("next"),
+        "doc": err_data.get("doc"), "retryable": err_data.get("retryable"),
     })
     return row
 

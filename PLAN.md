@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P208.3 path/dataflow signal-id resolution hints: `graph nodes --match` recovery + worker/runbook lesson; no silent retry loops <待做>
+current item : P208.3 path/dataflow signal-id resolution hints: `graph nodes --match` recovery + worker/runbook lesson; no silent retry loops <进行中>
 
 ## 计划树
 
@@ -730,7 +730,7 @@ P208 GPGPU real-corpus findings (2026-12-07) <进行中>
 -- P208.2b semantic loop-var filter (ForLoopStatement.loopVars.hierarchicalPath) + GPGPU/regression tests + independent review <已完成>
 -- P208.2c data/control provenance split + optional dynamic_control field; schema/semantic review <已完成>
 -- P208.2d field-level struct precision for ev_bypass (deferred) <待做>
--- P208.3 path/dataflow signal-id resolution hints: `graph nodes --match` recovery + worker/runbook lesson; no silent retry loops <待做>
+-- P208.3 path/dataflow signal-id resolution hints: `graph nodes --match` recovery + worker/runbook lesson; no silent retry loops <进行中>
 -- P208.4 pinned external GPGPU corpus recipe/runner (no RTL bundled; commit-pinned clone + filelist) <待做>
 
 P207 release engineering discipline (2026-12-07 retrospective) <已完成>
