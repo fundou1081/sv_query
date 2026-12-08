@@ -33,7 +33,8 @@ After setup:
 111 passed / 6 skipped / 9 failed
 ```
 
-The two pilot skips disappeared. Six skips remain.
+The two pilot skips disappeared; pico/serv now execute (and can fail on
+ground-truth/include issues instead of skipping). Six skips remain.
 
 ## Remaining skips (6)
 
@@ -41,7 +42,8 @@ The two pilot skips disappeared. Six skips remain.
 2  SPI snapshot absent:
    /tmp/opentitan_svq_spi/snapshots/opentitan_spi.json
 2  OpenTitan tlul fixture incomplete (tlul_xbar.sv missing)
-2  OpenTitan dataflow/latency external fixture incomplete
+2  OpenTitan latency tests invoke a single .sv without prim_util_pkg /
+   generated dependency closure (CVA6/prim_fifo)
 ```
 
 These are environment/upstream-generated artifacts, not product verdicts.
@@ -58,10 +60,11 @@ prim_arbiter stats                total_nodes 514 -> 213
 prim_arbiter controlflow_analyze  condition_status complete -> unknown
 ```
 
-The strict_uart fixture is in-repo, so its golden drift needs product triage.
-prim_arbiter depends on the local openrtl revision; its large node drop is
-consistent with an upstream/filelist version change, not necessarily a 0.3.17
-regression.
+Reproduced with both sv_query 0.3.16 and 0.3.17 (`strict_uart`: 32 nodes/53
+edges/5 SIGNAL/21 BIT_SELECT; `prim_arbiter`: 213/427/163/265 in both). These
+goldens are stale relative to the current implementation, not a 0.3.17
+regression; they still need an intentional golden refresh or a decision that
+the current graph shape is wrong.
 
 ### External ground truth / runner
 
@@ -71,6 +74,10 @@ picorv32 baseline matches current behavior
 pico long-range fact check (loads/count changed)
 serv long-range fact check (copied tree lacks pll.vh include)
 ```
+
+The serv failure is a runner limitation: `_copy_design` copies only `*.v` and
+drops `*.vh` (`ice40_pll.v` includes `pll.vh`).
+The pico failures are stale benchmark/task ground truth, not missing sources.
 
 The runner copies only `*.v` and drops `.vh`; serv's `ice40_pll.v` needs
 `pll.vh`. The pico/serv task ground truth is older than the local corpora.
