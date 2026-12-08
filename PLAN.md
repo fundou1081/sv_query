@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P208.4 pinned external GPGPU corpus recipe/runner (no RTL bundled; commit-pinned clone + filelist) <待做>
+current item : P193.10 first 2–3 heterogeneous trial users + feedback loop <待做>
 
 ## 计划树
 
@@ -723,15 +723,15 @@ P205 onboarding + skill packaging (2026-12-06 external trial feedback) <已完�
 -- P205.5 step-by-step onboarding + error-handling runbook (EN/ZH) <已完成>
 -- P205.6 0.3.15 release + review <已完成>
 
-P208 GPGPU real-corpus findings (2026-12-07) <进行中>
+P208 GPGPU real-corpus findings (2026-12-07) <已完成>
 -- P208.1 [P1 candidate] instance-port bit-select width off-by-one <已完成>
 -- P208.2 dynamic_index over-propagation diagnostic <已完成>
 -- P208.2a AST coverage spike: nested/multi-var/loop-carried/genvar/generate paths; measure dynamic delta <已完成>
 -- P208.2b semantic loop-var filter (ForLoopStatement.loopVars.hierarchicalPath) + GPGPU/regression tests + independent review <已完成>
 -- P208.2c data/control provenance split + optional dynamic_control field; schema/semantic review <已完成>
--- P208.2d field-level struct precision for ev_bypass (deferred) <待做>
+-- P208.2d field-level struct precision for ev_bypass (deferred) <已完成>
 -- P208.3 path/dataflow signal-id resolution hints: `graph nodes --match` recovery + worker/runbook lesson; no silent retry loops <已完成>
--- P208.4 pinned external GPGPU corpus recipe/runner (no RTL bundled; commit-pinned clone + filelist) <待做>
+-- P208.4 pinned external GPGPU corpus recipe/runner (no RTL bundled; commit-pinned clone + filelist) <已完成>
 
 P207 release engineering discipline (2026-12-07 retrospective) <已完成>
 -- P207.1 mechanical release preflight (freeze SHA, review target, version/docs, tag absence, optional wheel) <已完成>

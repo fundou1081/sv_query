@@ -11,8 +11,8 @@
 | 项 | 值 | 说明 |
 |---|---|---|
 | 源码规模 | 181 文件 / 56,520 行 | `find src -name "*.py"`（2026-12-06 实测） |
-| 测试规模 | 566 测试文件 / 79,941 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
-| 全量 (canonical) | **3754 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-07 P208.3 signal resolution（3754）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 测试规模 | 567 测试文件 / 79,994 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
+| 全量 (canonical) | **3757 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-07 P208.4 corpus runner（3757）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -174,6 +174,7 @@
 | [validation/reviews/2026-12-07_e3e4daab.md](validation/reviews/2026-12-07_e3e4daab.md) | **P208.2c re-audit**: FAIL (ev_bypass/chain P1; reworked) |
 | [validation/reviews/2026-12-07_accf8a4e.md](validation/reviews/2026-12-07_accf8a4e.md) | **P208.2c review**: FAIL (false bus/unknown P1; reworked) |
 | [validation/reviews/2026-12-08_506112cf.md](validation/reviews/2026-12-08_506112cf.md) | **P208.3 review**: PASS WITH CAVEATS; no P0/P1 |
+| [validation/GPGPUM_CORPUS_2026-12-08.md](validation/GPGPUM_CORPUS_2026-12-08.md) | P208.4 pinned GPGPU M corpus runner + smoke |
 | [validation/P208_3_SIGNAL_RESOLUTION_2026-12-08.md](validation/P208_3_SIGNAL_RESOLUTION_2026-12-08.md) | P208.3 signal-id resolution recovery (PASS WITH CAVEATS) |
 | [validation/P208_2C_DATA_CONTROL_2026-12-07.md](validation/P208_2C_DATA_CONTROL_2026-12-07.md) | P208.2c data/control provenance split (PASS) |
 | [validation/P208_2B_LOOP_FILTER_2026-12-07.md](validation/P208_2B_LOOP_FILTER_2026-12-07.md) | P208.2b semantic loop-var filter (PASS WITH CAVEATS) |

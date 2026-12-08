@@ -124,6 +124,11 @@ static directed dataflow does not cross the launch register/control boundary.
 This is a real graph boundary to cross-check with `connections`/waveform, not an
 RTL bug claim.
 
+## Reproducible corpus
+
+See `GPGPUM_CORPUS_2026-12-08.md` and `tools/gpgpum_corpus.py` for the pinned
+fetch/filelist/smoke recipe (P208.4).
+
 ## Agent-worker experience
 
 A standalone OpenCode worker was given the same corpus and 20 minutes to produce

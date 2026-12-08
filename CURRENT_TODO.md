@@ -9,10 +9,10 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P208.4 pinned external GPGPU corpus recipe/runner** `<待做>`
+- **当前 item**: **P193.10 first 2–3 heterogeneous trial users + feedback loop** `<待做>`
 - **发布**: 0.3.16 已发布；tag `v0.3.16` -> `d46ee140`。
 - **剩余产品叶子**:
-  - P208.2a–P208.4（GPGPU corpus findings）
+
   - P193.10（外部 trial users）
   - P194.5d（blocked，外部 benchmark）
 
@@ -20,7 +20,7 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3754 passed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  3757 passed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 112 passed / 11 skipped / 0 failed
 ```
 
