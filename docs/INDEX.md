@@ -181,6 +181,7 @@
 | [validation/reviews/2026-12-08_79054d03.md](validation/reviews/2026-12-08_79054d03.md) | **0.3.17 re-audit**: FAIL (async-reset constant else; reworked) |
 | [validation/reviews/2026-12-08_c94b4041.md](validation/reviews/2026-12-08_c94b4041.md) | **0.3.17 release review**: FAIL (reverse OR guard; reworked) |
 | [validation/reviews/2026-12-08_506112cf.md](validation/reviews/2026-12-08_506112cf.md) | **P208.3 review**: PASS WITH CAVEATS; no P0/P1 |
+| [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |
 | [validation/P209_1_RELEASE_0_3_17_2026-12-08.md](validation/P209_1_RELEASE_0_3_17_2026-12-08.md) | **0.3.17 release evidence**: tag/PyPI/CI/preflight |

@@ -204,6 +204,7 @@
 | C-185 | P211.1 scoping inventory + 13-row contract matrix: 9 pass, 4 strict xfail (array/user-call/always_comb/always_ff); root resolver pending | analysis/test | `docs/validation/P211_1_SCOPE_MATRIX_2026-12-09.md`; `test_p211_scope_contract.py` | `scoped` |
 | C-186 | P211.2 canonical naming core: ScopeContext.from_legacy_ctx + qualify + dedup + legacy-helper equivalence; no extractor wired yet | code/test | `scope_resolver.py`; `test_p211_scope_resolver.py`; gate 3784 | `scoped` |
 | C-187 | P211.3 semantic-AST ResolvedExpr traversal: scoped refs/condition/branches; no extractor wired; contract tests 11 pass | code/test | `scope_resolver.resolve_expr`; `test_p211_scope_resolver.py` | `scoped` |
+| C-188 | P211.4 assign migration attempt: full gate 96 failed; reverted; resolver needs display-vs-scoped condition split and parity matrix before wiring | analysis | `P211_4_MIGRATION_ATTEMPT_2026-12-09.md`; HEAD 7d00d4f1 | `scoped` |
 
 ---
 

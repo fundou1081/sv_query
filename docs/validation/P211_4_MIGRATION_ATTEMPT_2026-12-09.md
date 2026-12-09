@@ -1,0 +1,86 @@
+# P211.4 assign-extractor migration attempt
+
+Date: 2026-12-09. HEAD after revert: `7d00d4f1` (P211.3).
+
+## What was attempted
+
+Wired `assign_extractor._handle_normal_assign` to
+`ScopeContext` + `resolve_expr()` (semantic AST), replacing the old
+`_resolve_rhs_signals`/ternary branch/condition traversal for continuous
+assigns. The resolver already produced scoped refs, condition text, and
+flattened branch leaves.
+
+## Result
+
+Full gate:
+
+```text
+96 failed / 3692 passed / 126 deferred / 3 xfailed
+```
+
+Representative failures:
+
+```text
+trace conditions         expected relative condition text, got full node ids
+signal_source            structured source metadata missing
+system-function/replication/interface tests
+graph baselines          generate_forms / mux branch edges
+controlflow / dynamic-index tests
+```
+
+The migration was reverted. No broken code was committed.
+
+## Root cause of the attempt failure
+
+The resolver is not yet behavior-equivalent to the old visitor across all
+expression forms. Two separate contracts were conflated:
+
+```text
+public edge condition text
+  currently relative/display form: "c", "c0 && c1"
+
+canonical resolution
+  needs full node ids: "m.c", "m.c0 && m.c1"
+```
+
+The resolver returned one text for both, so every consumer that displays or
+asserts condition text changed at once. It also lacked old behavior for:
+
+```text
+constant/parameter RHS
+replication / concatenation nuances
+signal source metadata (source_op / operands)
+function/system-call edge shape
+interface/member references
+```
+
+Wiring the extractor before fixing these would be another patch: it would
+force updates to 96 tests without proving the semantic class.
+
+## Next (P211.4a, required before re-wiring)
+
+Add a parity layer to the resolver:
+
+```text
+ResolvedExpr.refs          canonical full ids
+ResolvedExpr.condition     public/display text (scope-relative)
+ResolvedExpr.condition_refs canonical condition refs
+ResolvedExpr.leaves        full-id arm refs + display conditions
+ResolvedExpr.source        source metadata descriptor
+```
+
+Then add a parity matrix against the old visitor for:
+
+```text
+named / bit / range / concatenation / replication / cast /
+system call / user call / parameter / constant / ternary / nested ternary
+```
+
+Only after the parity matrix passes may P211.4b wire assign extraction.
+P211.4c repeats for always extraction.
+
+## Evidence
+
+The full-gate failure list is in `/tmp/p2114a_gate.log` (session-local).
+The design rule forbids keeping a green-looking slice while the class is
+broken; the attempt was reverted and recorded instead.

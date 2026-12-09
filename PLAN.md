@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P211.4 migrate assign/always extractors; remove per-call scope args <进行中>
+current item : P211.4a resolver parity: display condition vs full refs + source metadata <待做>
 
 ## 计划树
 
@@ -745,7 +745,10 @@ P211 root-cause scoped-signal resolver (2026-12-09) <进行中>
 -- P211.1 inventory every scope/name path + 13-row contract matrix fixtures <已完成>
 -- P211.2 ScopeContext + canonical naming core + equivalence tests <已完成>
 -- P211.3 ResolvedExpr AST traversal + contract comparison <已完成>
--- P211.4 migrate assign/always extractors; remove per-call scope args <进行中>
+-- P211.4 assign/always migration after resolver parity <进行中>
+-- P211.4a resolver parity: display condition vs full refs + source metadata <待做>
+-- P211.4b wire assign extractor after parity matrix <待做>
+-- P211.4c wire always extractor after parity matrix <待做>
 -- P211.5 migrate expression-tree/OP_TERNARY branch metadata <待做>
 -- P211.6 delete duplicate mappers + anti-patch guard + one-time golden refresh <待做>
 -- P211.7 independent review + full gate + CLAIMS/INDEX closure <待做>

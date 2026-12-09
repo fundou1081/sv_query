@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P211.4 migrate assign/always extractors; remove per-call scope args** `<进行中>`
+- **当前 item**: **P211.4a resolver parity: display condition vs full refs + source metadata** `<待做>`
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
