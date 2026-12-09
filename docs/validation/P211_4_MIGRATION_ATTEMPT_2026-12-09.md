@@ -148,3 +148,20 @@ generate-for expression expectation (source text vs per-entry refs)
 
 The resolver should expose these as explicit metadata; extractors must not
 reconstruct them locally.
+
+## P211.4b parity metadata (2026-12-10)
+
+The resolver now also exposes:
+
+```text
+RefMeta(id, dynamic, width)   dynamic select flag
+constants                     literal/parameter/constant arm text
+runtime_call                  $random/$urandom/$urandom_range/$time
+source_text                   original syntax text (keeps genvar "i")
+```
+
+New tests cover runtime calls, dynamic ref metadata, parameter constants and
+generate-for source-text vs per-entry refs. This closes the metadata gaps that
+caused the 39-failure wiring attempt. Extractor wiring is still not committed;
+the next step is the actual P211.4b re-wire plus full gate.
+

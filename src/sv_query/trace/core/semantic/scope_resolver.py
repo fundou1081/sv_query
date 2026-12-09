@@ -9,7 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Iterable, Mapping
 
-from ..._safe import safe_attr
+from ..._safe import safe_attr, safe_str
+from ..ast_utils import unwrap
 
 
 @dataclass(frozen=True)
@@ -54,6 +55,13 @@ class BranchRef:
 
 
 @dataclass(frozen=True)
+class RefMeta:
+    id: str
+    dynamic: bool = False
+    width: tuple[int, int] | None = None
+
+
+@dataclass(frozen=True)
 class SourceInfo:
     op: str = ""
     operands: tuple[str, ...] = ()
@@ -67,6 +75,10 @@ class ResolvedExpr:
     branches: tuple[BranchRef, ...] = ()
     leaves: tuple[BranchRef, ...] = ()
     source: SourceInfo | None = None
+    ref_meta: tuple[RefMeta, ...] = ()
+    constants: tuple[str, ...] = ()
+    runtime_call: str = ""
+    source_text: str = ""
 
 
 class ScopedSignalResolver:
@@ -137,7 +149,8 @@ class _AstResolver:
     def _raw_atom(self, expr: object) -> str:
         kind = self._kind(expr)
         if "NamedValue" in kind or "IdentifierName" in kind:
-            return self._atom(expr, False, self.ctx)
+            name = self._atom(expr, False, self.ctx)
+            return str(self.ctx.genvars[name]) if name in self.ctx.genvars else name
         if "Literal" in kind:
             val = getattr(expr, "constant", None) or getattr(expr, "value", None)
             return str(getattr(val, "integer", val)) if val is not None else ""
@@ -168,6 +181,13 @@ class _AstResolver:
         left = self.raw(getattr(expr, "left", None)) or "?"
         right = self.raw(getattr(expr, "right", None)) or "?"
         return [f"{base}[{left}:{right}]"]
+
+    def _is_const(self, expr: object) -> bool:
+        if "NamedValue" not in self._kind(expr):
+            return False
+        sym = getattr(expr, "symbol", None)
+        return str(safe_attr(sym, "kind", "")).split(".")[-1] in (
+            "Parameter", "LocalParameter", "EnumValue", "Genvar")
 
     def _refs_select(self, expr: object, kind: str) -> list[str]:
         return self._select(expr, kind)
@@ -227,7 +247,7 @@ class _AstResolver:
             return []
         kind = self._kind(expr)
         out: list[str] = []
-        path = self.path(expr)
+        path = "" if self._is_const(expr) else self.path(expr)
         if path:
             out.append(path)
         out.extend(x for x in self._refs_extra(expr, kind) if x)
@@ -387,6 +407,56 @@ class _AstResolver:
         return (BranchRef(cond, left, crefs), BranchRef(neg, right, crefs))
 
 
+_RUNTIME_CALLS = {"$random", "$urandom", "$urandom_range", "$time"}
+
+
+def _call_name(expr: object) -> str:
+    name = safe_attr(getattr(expr, "subroutine", None), "name", None)
+    if name is None:
+        name = getattr(expr, "subroutineName", None)
+    return str(name or "")
+
+
+def _child_collections(expr: object):
+    for child in getattr(expr, "arguments", None) or []:
+        yield child
+    for child in getattr(expr, "operands", None) or []:
+        yield child
+    for c in getattr(expr, "conditions", None) or []:
+        yield getattr(c, "expr", None)
+    for rng in getattr(expr, "rangeList", None) or []:
+        yield getattr(rng, "left", None)
+        yield getattr(rng, "right", None)
+
+
+def _child_exprs(expr: object):
+    for attr in ("left", "right", "operand", "value", "concat"):
+        child = getattr(expr, attr, None)
+        if child is not None:
+            yield child
+    yield from _child_collections(expr)
+
+
+def _collect_constants(r: _AstResolver, expr: object, out: list[str]) -> None:
+    if expr is None:
+        return
+    kind = r._kind(expr)
+    if r._is_const(expr) or "Literal" in kind:
+        text = r.display(expr)
+        if text and text not in out:
+            out.append(text)
+    for child in _child_exprs(expr):
+        _collect_constants(r, child, out)
+
+
+def _syntax_text(expr: object) -> str:
+    text = safe_str(getattr(expr, "syntax", None)) if expr is not None else ""
+    text = " ".join(text.split()) if text else ""
+    if not text or text.startswith("Expression("):
+        return ""
+    return text
+
+
 def _leaves(r: _AstResolver, expr: object) -> tuple[BranchRef, ...]:
     out: list[BranchRef] = []
 
@@ -424,7 +494,16 @@ def _source_info(r: _AstResolver, expr: object) -> SourceInfo | None:
 def resolve_expr(expr: object, ctx: ScopeContext) -> ResolvedExpr:
     """Resolve one semantic expression; the only AST traversal entry point."""
     r = _AstResolver(ctx)
-    return ResolvedExpr(refs=tuple(r.refs(expr)), condition=r.condition(expr),
-                        condition_refs=r.condition_refs(expr),
-                        branches=r.branches(expr), leaves=_leaves(r, expr),
-                        source=_source_info(r, expr))
+    core = unwrap(expr)
+    refs = tuple(r.refs(expr))
+    consts: list[str] = []
+    _collect_constants(r, expr, consts)
+    runtime = _call_name(core) if "Call" in r._kind(core) or "Invocation" in r._kind(core) else ""
+    meta = tuple(RefMeta(ref, dynamic="[" in ref) for ref in refs)
+    return ResolvedExpr(refs=refs, condition=r.condition(core),
+                        condition_refs=r.condition_refs(core),
+                        branches=r.branches(core), leaves=_leaves(r, core),
+                        source=_source_info(r, core),
+                        ref_meta=meta, constants=tuple(consts),
+                        runtime_call=runtime if runtime in _RUNTIME_CALLS else "",
+                        source_text=_syntax_text(expr))

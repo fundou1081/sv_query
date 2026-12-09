@@ -138,3 +138,33 @@ def test_refs_parity_with_legacy_visitor_except_known_gaps():
         got = resolve_expr(rhs, ctx)
         assert got.refs, module
         assert all(ref.startswith(module + ".") for ref in got.refs), module
+
+
+def test_runtime_call_metadata():
+    from sv_query.trace.core.semantic.scope_resolver import resolve_expr
+
+    rhs, ctx = _rhs_by_lhs()["m_runtime"]
+    got = resolve_expr(rhs, ctx)
+    assert got.runtime_call == "$random"
+    assert got.refs == ()
+
+
+def test_dynamic_and_parameter_metadata():
+    from sv_query.trace.core.semantic.scope_resolver import resolve_expr
+
+    rows = _rhs_by_lhs()
+    array = resolve_expr(*rows["m_array"])
+    assert array.ref_meta[0].id == "m_array.mem[i]"
+    assert array.ref_meta[0].dynamic is True
+    param = resolve_expr(*rows["m_param"])
+    assert param.refs == ()
+    assert "P" in param.constants
+
+
+def test_generate_for_source_text_keeps_genvar():
+    from sv_query.trace.core.semantic.scope_resolver import resolve_expr
+
+    rhs, ctx = _rhs_by_lhs()["m_gen_for"]
+    got = resolve_expr(rhs, ctx)
+    assert got.refs == ("m_gen_for.a[1]",)
+    assert "[i]" in got.source_text

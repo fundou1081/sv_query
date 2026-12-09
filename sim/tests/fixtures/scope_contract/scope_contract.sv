@@ -81,6 +81,16 @@ module m_child(input logic a, input logic b, output logic y);
   assign y = a;
 endmodule
 
+
+module m_runtime(input logic a, output logic [7:0] y);
+  assign y = $random;
+endmodule
+
+module m_param(output logic y);
+  parameter P = 1'b1;
+  assign y = P;
+endmodule
+
 module m_hier(input logic a, output logic y);
   logic u_y;
   m_child u_plain(.a(a), .b(a), .y(u_y));
