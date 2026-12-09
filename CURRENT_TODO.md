@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P211.2 canonical scoped-signal resolver core + equivalence tests** `<进行中>`
+- **当前 item**: **P211.3 ResolvedExpr AST traversal + contract comparison** `<待做>`
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
@@ -20,7 +20,7 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3776 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  3784 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 

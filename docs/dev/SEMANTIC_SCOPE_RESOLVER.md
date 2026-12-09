@@ -131,13 +131,17 @@ parent code fails the test (fix is a real regression test)
 P211.1  Add ScopeContext/ResolvedExpr/SignalResolver + contract tests,
         no extractor rewiring; prove equivalence on fixtures.
 
-P211.2  Migrate continuous assign and always extraction; delete per-call
+P211.2  ScopeContext + canonical naming core + equivalence tests (done).
+
+P211.3  ResolvedExpr AST traversal + contract comparison (no extractor changes).
+
+P211.4  Migrate continuous assign and always extraction; delete per-call
         scope arguments from those extractors.
 
-P211.3  Migrate expression tree branch metadata; make BRANCH_* use the same
+P211.5  Migrate expression tree branch metadata; make BRANCH_* use the same
         resolver; remove module-prefix-only SignalRef handling.
 
-P211.4  Delete duplicate scope helpers/mappers; add a guard that fails on a
+P211.6  Delete duplicate scope helpers/mappers; add a guard that fails on a
         second scope mapper; update gates/goldens once, with rationale.
 ```
 

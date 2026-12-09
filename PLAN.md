@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P211.2 ScopeContext/ResolvedExpr/ScopedSignalResolver core + equivalence tests <进行中>
+current item : P211.3 ResolvedExpr AST traversal + contract comparison <待做>
 
 ## 计划树
 
@@ -743,11 +743,12 @@ P207 release engineering discipline (2026-12-07 retrospective) <已完成>
 
 P211 root-cause scoped-signal resolver (2026-12-09) <进行中>
 -- P211.1 inventory every scope/name path + 13-row contract matrix fixtures <已完成>
--- P211.2 ScopeContext/ResolvedExpr/ScopedSignalResolver core + equivalence tests <进行中>
--- P211.3 migrate assign/always extractors; remove per-call scope args <待做>
--- P211.4 migrate expression-tree/OP_TERNARY branch metadata <待做>
--- P211.5 delete duplicate mappers + anti-patch guard + one-time golden refresh <待做>
--- P211.6 independent review + full gate + CLAIMS/INDEX closure <待做>
+-- P211.2 ScopeContext + canonical naming core + equivalence tests <已完成>
+-- P211.3 ResolvedExpr AST traversal + contract comparison <待做>
+-- P211.4 migrate assign/always extractors; remove per-call scope args <待做>
+-- P211.5 migrate expression-tree/OP_TERNARY branch metadata <待做>
+-- P211.6 delete duplicate mappers + anti-patch guard + one-time golden refresh <待做>
+-- P211.7 independent review + full gate + CLAIMS/INDEX closure <待做>
 
 P210 opensource deferred-suite triage (2026-12-08) <进行中>
 -- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) <阻塞>
