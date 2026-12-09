@@ -203,6 +203,17 @@ def safe_symbol_name(sym: Any) -> str | None:
         return None
 
 
+def scope_signal_name(name: str, ctx: dict | None) -> str:
+    """Apply generate-block scope to an unscoped RHS identifier."""
+    base = name.split("[", 1)[0] if name else ""
+    if not ctx or not base or "." in base:
+        return name
+    local_map = ctx.get("__scope_local_map__") or {}
+    scope = local_map.get(base) or (
+        ctx.get("__scope_path__") if base in (ctx.get("__scope_locals__") or ()) else None)
+    return f"{scope}.{name}" if scope else name
+
+
 def _expr_syntax_text(expr: Any) -> str | None:
     syntax = getattr(expr, "syntax", None)
     text = safe_str(syntax).strip() if syntax is not None else ""

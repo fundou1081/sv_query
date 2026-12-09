@@ -14,9 +14,8 @@
 # ==============================================================================
 
 import json
-import subprocess
 import os
-import sys
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -31,6 +30,8 @@ pytestmark = [pytest.mark.opensource,
 SYNC_FIFO = "/tmp/cdc_test/sync_fifo.sv"
 TWO_FLOP_SYNC = "/tmp/cdc_test/two_flop_sync.sv"
 PRIM_ARBITER = str(OPENRTL_ROOT / "opentitan/hw/ip/prim/rtl/prim_arbiter_tree.sv")
+PRIM_FIFO_FILELIST = str(Path(__file__).resolve().parents[2]
+    / "tests/pyslang_type_fixtures/industrial_filelists/openTitan_prim_fifo_sync.f")
 CVA6_FILELIST = str(OPENRTL_ROOT / "cva6/Flist.ariane")
 DARKRISCV = str(OPENRTL_ROOT / "darkriscv/rtl/darkriscv.v")
 STRICT_UART_FILELIST = str(Path(__file__).resolve().parents[3]
@@ -273,7 +274,7 @@ def test_real_darkriscv_ifpc_to_iaddr_combinational():
     assert r["primary_latency_cycles"] == 0
     assert r["primary_is_async"] is False
     assert "no register boundary" in r["paths"][0]["latency_note"]
-    print(f"✅ darkriscv IFPC→IADDR: 0 cycle (combinational)")
+    print("✅ darkriscv IFPC→IADDR: 0 cycle (combinational)")
 
 def test_real_darkriscv_idata1_to_idata2_id_stage():
     """[Real] darkriscv: IDATA1 → IDATA2 1 cycle (ID stage REG)."""
@@ -284,7 +285,7 @@ def test_real_darkriscv_idata1_to_idata2_id_stage():
     assert r["primary_latency_cycles"] == 1
     assert r["primary_is_async"] is False
     assert "1 sync stages" in r["paths"][0]["latency_note"]
-    print(f"✅ darkriscv IDATA1→IDATA2: 1 cycle (ID stage)")
+    print("✅ darkriscv IDATA1→IDATA2: 1 cycle (ID stage)")
 
 def test_real_darkriscv_idata2_to_xidata_id_ex():
     """[Real] darkriscv: IDATA2 → XIDATA 1 cycle (ID/EX REG)."""
@@ -293,7 +294,7 @@ def test_real_darkriscv_idata2_to_xidata_id_ex():
     r = d["result"]
     assert r["is_reachable"]
     assert r["primary_latency_cycles"] == 1
-    print(f"✅ darkriscv IDATA2→XIDATA: 1 cycle (ID/EX)")
+    print("✅ darkriscv IDATA2→XIDATA: 1 cycle (ID/EX)")
 
 def test_real_opentitan_prim_arbiter_combinational():
     """[Real] OpenTitan prim_arbiter_tree: req → gnt 0 cycle (combinational 4 hops)."""
@@ -304,7 +305,7 @@ def test_real_opentitan_prim_arbiter_combinational():
     r = d["result"]
     assert r["is_reachable"]
     assert r["primary_latency_cycles"] == 0
-    print(f"✅ OpenTitan prim_arbiter: 0 cycle (combinational)")
+    print("✅ OpenTitan prim_arbiter: 0 cycle (combinational)")
 
 def test_real_opentitan_prim_fifo_sync_passthrough():
     """[Real] OpenTitan prim_fifo_sync: wdata_i → rdata_o 0 cycle (look-ahead pass-through).
@@ -314,12 +315,9 @@ def test_real_opentitan_prim_fifo_sync_passthrough():
     """
     d = _run_dataflow(
         "prim_fifo_sync.wdata_i", "prim_fifo_sync.rdata_o",
-        file_path=str(OPENRTL_ROOT / "opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv"))
-    _skip_if_external_fixture_incomplete(
-        d, ("unknown class or package 'prim_util_pkg'", "prim_fifo_sync_cnt",
-            "Elaboration errors"))
+        filelist=PRIM_FIFO_FILELIST)
     assert d.get("ok")
     r = d["result"]
     assert r["is_reachable"]
     assert r["primary_latency_cycles"] == 0  # pass-through 模式 0 cycle (look-ahead)
-    print(f"✅ OpenTitan prim_fifo_sync: 0 cycle (FWFT pass-through, 设计特性)")
+    print("✅ OpenTitan prim_fifo_sync: 0 cycle (FWFT pass-through, 设计特性)")

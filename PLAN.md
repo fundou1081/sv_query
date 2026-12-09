@@ -745,6 +745,7 @@ P210 opensource deferred-suite triage (2026-12-08) <进行中>
 -- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) <待做>
 -- P210.2 triage strict_uart/prim_arbiter goldens and pico/serv ground truth <已完成>
 -- P210.3 rerun 126 and update opensource counts/claims <已完成>
+-- P210.4 generate-block RHS scoping for prim_fifo reachability <已完成>
 
 P193 external trial readiness (2026-11-21 review) <待做>
 -- P193.1 fix sim/tests/config absolute symlink + clone hygiene <已完成>

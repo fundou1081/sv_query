@@ -36,7 +36,7 @@ After setup:
 After the selector fix, golden refresh, and remaining runner/baseline fixes:
 
 ```text
-120 passed / 6 skipped / 0 failed
+121 passed / 5 skipped / 0 failed
 ```
 
 The two pilot skips disappeared; pico/serv now execute (and can fail on
@@ -205,7 +205,7 @@ Therefore the 6 skips remain. Closing P210.1 requires either:
 
 No RTL or product source was modified for this attempt.
 
-## P210.1 option B attempt — 2026-12-09
+## P210.1 option B results — 2026-12-09
 
 Tried replacing single-file latency invocations with explicit filelists.
 
@@ -219,17 +219,13 @@ prim_fifo_sync_cnt.sv
 prim_fifo_sync.sv
 ```
 
-Compilation succeeds, but:
+Initially compilation succeeded but `is_reachable=false`: ternary branch
+signals inside the generate block were extracted without scope, so
+`gen_normal_fifo.rdata_int` was disconnected from `rdata_o`.
 
-```text
-dataflow prim_fifo_sync.wdata_i -> rdata_o
-is_reachable = false
-```
-
-So the old skip was not only a missing-package problem; the analyzer does not
-currently prove the FWFT pass-through path. This is a product/analyzer finding,
-not an environment fix. The experimental filelist was reverted; the test keeps
-its explicit environment skip.
+Fixed `assign_extractor` to pass `genvar_ctx` into ternary condition/branch
+signal extraction. `prim_fifo_sync.wdata_i -> rdata_o` is now reachable and
+returns 0 cycles; the test uses the explicit filelist.
 
 ### CVA6
 

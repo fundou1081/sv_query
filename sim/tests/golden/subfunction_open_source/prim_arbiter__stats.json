@@ -22,9 +22,9 @@
       "PORT_IN": 24,
       "PORT_OUT": 4,
       "REG": 1,
-      "SIGNAL": 163
+      "SIGNAL": 159
     },
     "total_edges": 427,
-    "total_nodes": 213
+    "total_nodes": 209
   }
 }

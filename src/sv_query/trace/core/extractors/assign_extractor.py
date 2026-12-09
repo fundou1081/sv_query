@@ -364,7 +364,7 @@ def _handle_normal_assign(assign, module, result, module_name, genvar_ctx: dict 
     if has_conditional:
         _build_ternary_edge_signals(
             check_expr, rhs_signals, ternary_condition, expr_str,
-            dst_node_id, module_name, module, result, h=h,
+            dst_node_id, module_name, module, result, genvar_ctx, h=h,
         )
     else:
         _build_simple_edge_signals(
@@ -510,7 +510,7 @@ def _resolve_rhs_signals(rhs_expr, rhs, module, genvar_ctx, *, h: 'AssignHelpers
 
 def _build_ternary_edge_signals(
     check_expr, rhs_signals, ternary_condition, expr_str,
-    dst_node_id, module_name, module, result, *, h: 'AssignHelpers',
+    dst_node_id, module_name, module, result, genvar_ctx=None, *, h: 'AssignHelpers',
 ):
     """[Step 4b 2026-08-28] 为 ternary RHS 生成 DRIVER 边.
 
@@ -531,7 +531,8 @@ def _build_ternary_edge_signals(
     #
     # [V6.9 FIX] semantic_adapter returns list[str] (ALL signals).
     # Must separate condition signals (g, h) from leaf signals (x0, x1).
-    all_signals = h.signal_visitor._extract_signals_from_expr(check_expr) or []
+    all_signals = h.signal_visitor._extract_signals_from_expr(
+        check_expr, genvar_ctx) or []
 
     # [V6.9] 递归收集所有层的条件信号名
     # g ? (h ? x0 : x1) : x2 → 条件信号 = {g, h}
@@ -546,7 +547,8 @@ def _build_ternary_edge_signals(
             for c in rc:
                 ce = getattr(c, "expr", None) or getattr(c, "expression", None)
                 if ce:
-                    for s in (h.signal_visitor._extract_signals_from_expr(ce) or []):
+                    for s in (h.signal_visitor._extract_signals_from_expr(
+                            ce, genvar_ctx) or []):
                         acc_set.add(s)
         _collect_cond_signals(getattr(cond_op, "left", None), acc_set)
         _collect_cond_signals(getattr(cond_op, "right", None), acc_set)
@@ -575,7 +577,8 @@ def _build_ternary_edge_signals(
             if "ConditionalOp" in ak or "ConditionalExpression" in ak:
                 _collect_branch_signals(arm)
             else:
-                for s in (h.signal_visitor._extract_signals_from_expr(arm) or []):
+                for s in (h.signal_visitor._extract_signals_from_expr(
+                        arm, genvar_ctx) or []):
                     branch_sigs.add(s)
     _collect_branch_signals(check_expr)
 
@@ -648,7 +651,8 @@ def _build_ternary_edge_signals(
             if "ConditionalOp" in ak or "ConditionalExpression" in ak:
                 return _build_ternary_cond_map(arm_expr, cond_path)
             # Preserve sub-expression AST for source_op extraction later
-            names = h.signal_visitor._extract_signals_from_expr(arm_expr) or []
+            names = h.signal_visitor._extract_signals_from_expr(
+                arm_expr, genvar_ctx) or []
             resolved = {}
             for n in names:
                 if not n:

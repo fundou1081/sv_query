@@ -26,6 +26,7 @@ from .ast_utils import unwrap  # [V6.3+3 2026-07-27] (kind_matches 已随 Step 6
 from .builder.subroutine_expander import SubroutineExpander  # [Step 7] CallSiteInfo 已随 function_extractor 拆走
 from .edge_factory import TraceEdgeFactory
 from .extractor_models import ExtractorResult  # [P1 cycle 9] 共享
+from .extractors._common import get_signal, scope_signal_name
 from .graph.models import EdgeKind, NodeKind, SignalSource, TraceNode
 from .semantic_adapter import SemanticAdapter
 
@@ -245,8 +246,8 @@ class DriverExtractor:
         """
         if signal is None:
             return []
-        # [G1 iter_038] 传 ctx 到 _extract_signals_from_expr
-        names = self._signal_visitor._extract_signals_from_expr(signal, genvar_ctx) or []
+        names = [scope_signal_name(n, genvar_ctx) for n in (
+            self._signal_visitor._extract_signals_from_expr(signal, genvar_ctx) or [])]
         return self._filter_compile_time_signal_names(signal, names, module=module)
 
     def _filter_compile_time_signal_names(self, ast_node, names: list[str], module=None) -> list[str]:
@@ -416,7 +417,6 @@ class DriverExtractor:
         原实现 200 行已迁到 src/sv_query/trace/core/extractors/_common.py (共享纯函数).
         保留 self._get_signal 调用方零改动 — driver_extractor.py 内 ~40 个调用点.
         """
-        from .extractors._common import get_signal
         return get_signal(signal, genvar_ctx, current_module=getattr(self, "_current_module", None))
 
     # ==============================================================================
