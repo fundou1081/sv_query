@@ -205,6 +205,42 @@ Therefore the 6 skips remain. Closing P210.1 requires either:
 
 No RTL or product source was modified for this attempt.
 
+## P210.1 option B attempt — 2026-12-09
+
+Tried replacing single-file latency invocations with explicit filelists.
+
+### prim_fifo_sync
+
+A closure filelist was built with:
+
+```text
+prim_util_pkg.sv
+prim_fifo_sync_cnt.sv
+prim_fifo_sync.sv
+```
+
+Compilation succeeds, but:
+
+```text
+dataflow prim_fifo_sync.wdata_i -> rdata_o
+is_reachable = false
+```
+
+So the old skip was not only a missing-package problem; the analyzer does not
+currently prove the FWFT pass-through path. This is a product/analyzer finding,
+not an environment fix. The experimental filelist was reverted; the test keeps
+its explicit environment skip.
+
+### CVA6
+
+Initialized CVA6 submodules (`register_interface`, `riscv-dbg`, `rv_plic`,
+`hpdcache`, `cvfpu` and nested `fpu_div_sqrt_mvp`), and added the missing
+`hpdcache` include path to the external `Flist.ariane`. CVA6 still fails
+elaboration (`axi_adapter.sv` unknown bits and further dependency errors), so
+the test remains skipped.
+
+No repo RTL or product source was changed for option B.
+
 ## Next
 
 ```text
