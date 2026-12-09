@@ -50,13 +50,23 @@ class ScopeContext:
 class BranchRef:
     condition: str
     refs: tuple[str, ...]
+    condition_refs: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class SourceInfo:
+    op: str = ""
+    operands: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class ResolvedExpr:
     refs: tuple[str, ...] = ()
     condition: str = ""
+    condition_refs: tuple[str, ...] = ()
     branches: tuple[BranchRef, ...] = ()
+    leaves: tuple[BranchRef, ...] = ()
+    source: SourceInfo | None = None
 
 
 class ScopedSignalResolver:
@@ -272,29 +282,149 @@ class _AstResolver:
         path = self.path(expr)
         return path or self._text_nonpath(expr, self._kind(expr))
 
+    def _display_compound(self, expr: object, kind: str) -> str:
+        if "ScopedName" in kind:
+            left = self.display_path(getattr(expr, "left", None))
+            right = self.display_path(getattr(expr, "right", None))
+            return f"{left}.{right}" if left and right else (left or right)
+        if "MemberAccess" in kind:
+            base = self.display_path(getattr(expr, "value", None))
+            member = str(safe_attr(getattr(expr, "member", None), "name", "") or "")
+            return f"{base}.{member}" if base and member else base
+        return ""
+
+    def display_path(self, expr: object) -> str:
+        kind = self._kind(expr)
+        if "NamedValue" in kind or "IdentifierName" in kind:
+            return self._atom(expr, False, self.ctx)
+        return self._display_compound(expr, kind)
+
+    def _display_binary(self, expr: object, _kind: str) -> str:
+        op = str(safe_attr(getattr(expr, "op", None), "name", "") or "").split(".")[-1]
+        return (f"{self.display(getattr(expr, 'left', None))} "
+                f"{_OP_TEXT.get(op, op or '?')} "
+                f"{self.display(getattr(expr, 'right', None))}")
+
+    def _display_conditional(self, expr: object, _kind: str) -> str:
+        return (f"{self.condition(expr)} ? {self.display(getattr(expr, 'left', None))}"
+                f" : {self.display(getattr(expr, 'right', None))}")
+
+    def _display_call(self, expr: object, _kind: str) -> str:
+        name = str(safe_attr(getattr(expr, "subroutine", None), "name", "") or "")
+        args = ", ".join(self.display(a) for a in (getattr(expr, "arguments", None) or []))
+        return f"{name}({args})"
+
+    def _display_select(self, expr: object, kind: str) -> str:
+        base = self.display_path(getattr(expr, "value", None))
+        if "ElementSelect" in kind:
+            return f"{base}[{self.raw(getattr(expr, 'selector', None))}]"
+        left = self.raw(getattr(expr, "left", None))
+        right = self.raw(getattr(expr, "right", None))
+        return f"{base}[{left}:{right}]"
+
+    def _display_nonatom(self, expr: object, kind: str) -> str:
+        if "Literal" in kind:
+            return self._raw_atom(expr)
+        if "ScopedName" in kind or "MemberAccess" in kind:
+            return self._display_compound(expr, kind)
+        handlers = (
+            ("Binary", self._display_binary),
+            ("Unary", self._display_unary),
+            ("Conditional", self._display_conditional),
+            ("Call", self._display_call),
+            ("Invocation", self._display_call),
+            ("ElementSelect", self._display_select),
+            ("RangeSelect", self._display_select),
+        )
+        for needle, handler in handlers:
+            if needle in kind:
+                return handler(expr, kind) if handler.__code__.co_argcount == 3 else handler(expr)
+        return ""
+
+    def _display_unary(self, expr: object, _kind: str) -> str:
+        return f"!{self.display(getattr(expr, 'operand', None))}"
+
+    def display(self, expr: object) -> str:
+        """Scope-relative public text; never module-qualified."""
+        if expr is None:
+            return ""
+        kind = self._kind(expr)
+        if "NamedValue" in kind or "IdentifierName" in kind:
+            return self._atom(expr, False, self.ctx)
+        return self._display_nonatom(expr, kind)
+
     def condition(self, expr: object) -> str:
         if expr is None:
             return ""
         conds = getattr(expr, "conditions", None)
         if "Conditional" in self._kind(expr) and conds:
             return " && ".join(
-                self.text(getattr(c, "expr", None)) for c in conds
+                self.display(getattr(c, "expr", None)) for c in conds
                 if getattr(c, "expr", None) is not None)
-        return self.text(expr)
+        return self.display(expr)
+
+    def condition_refs(self, expr: object) -> tuple[str, ...]:
+        if expr is None:
+            return ()
+        conds = getattr(expr, "conditions", None)
+        if "Conditional" in self._kind(expr) and conds:
+            out: list[str] = []
+            for c in conds:
+                for ref in self.refs(getattr(c, "expr", None)):
+                    if ref not in out:
+                        out.append(ref)
+            return tuple(out)
+        return tuple(self.refs(expr))
 
     def branches(self, expr: object) -> tuple[BranchRef, ...]:
         if expr is None or "Conditional" not in self._kind(expr):
             return ()
         cond = self.condition(expr)
+        crefs = self.condition_refs(expr)
         left = tuple(self.refs(getattr(expr, "left", None)))
         right = tuple(self.refs(getattr(expr, "right", None)))
         neg = f"!({cond})" if cond else ""
-        return (BranchRef(cond, left), BranchRef(neg, right))
+        return (BranchRef(cond, left, crefs), BranchRef(neg, right, crefs))
+
+
+def _leaves(r: _AstResolver, expr: object) -> tuple[BranchRef, ...]:
+    out: list[BranchRef] = []
+
+    def walk(node: object, path: tuple[str, ...]) -> None:
+        if node is None:
+            return
+        if "Conditional" not in r._kind(node):
+            refs = tuple(r.refs(node))
+            if refs:
+                out.append(BranchRef(" && ".join(path), refs))
+            return
+        cond = r.condition(node)
+        true_path = path + ((cond,) if cond else ())
+        false_cond = f"!({cond})" if cond else ""
+        false_path = path + ((false_cond,) if false_cond else ())
+        walk(getattr(node, "left", None), true_path)
+        walk(getattr(node, "right", None), false_path)
+
+    walk(expr, ())
+    return tuple(out)
+
+
+def _source_info(r: _AstResolver, expr: object) -> SourceInfo | None:
+    kind = r._kind(expr)
+    if "Binary" in kind:
+        op = str(safe_attr(getattr(expr, "op", None), "name", "") or "").split(".")[-1]
+        return SourceInfo(op=_OP_TEXT.get(op, op), operands=tuple(r.refs(expr)))
+    if "Unary" in kind or "Call" in kind or "Invocation" in kind:
+        name = ("!" if "Unary" in kind else
+                str(safe_attr(getattr(expr, "subroutine", None), "name", "") or ""))
+        return SourceInfo(op=name, operands=tuple(r.refs(expr)))
+    return None
 
 
 def resolve_expr(expr: object, ctx: ScopeContext) -> ResolvedExpr:
     """Resolve one semantic expression; the only AST traversal entry point."""
     r = _AstResolver(ctx)
-    refs = tuple(r.refs(expr))
-    return ResolvedExpr(refs=refs, condition=r.condition(expr),
-                        branches=r.branches(expr))
+    return ResolvedExpr(refs=tuple(r.refs(expr)), condition=r.condition(expr),
+                        condition_refs=r.condition_refs(expr),
+                        branches=r.branches(expr), leaves=_leaves(r, expr),
+                        source=_source_info(r, expr))

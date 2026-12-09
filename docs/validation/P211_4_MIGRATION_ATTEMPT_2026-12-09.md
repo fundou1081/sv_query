@@ -57,6 +57,32 @@ interface/member references
 Wiring the extractor before fixing these would be another patch: it would
 force updates to 96 tests without proving the semantic class.
 
+## P211.4a parity layer (2026-12-09)
+
+`ResolvedExpr` now separates:
+
+```text
+refs             canonical full ids
+condition        public scope-relative text
+condition_refs   full ids used by the condition
+leaves           arm refs (full) + display conditions
+source           SourceInfo(op, operands)
+```
+
+`test_p211_scope_resolver.py` expanded to 13 tests, including:
+
+```text
+m_ternary  condition "c", condition_refs ("m_ternary.c",), leaves c/!(c)
+m_binary   source.op "&", operands full ids
+refs parity for plain/packed/syscall/ternary/nested/gen_if/gen_case/hier
+```
+
+This is the contract needed before re-wiring assign extraction. It does not
+yet prove full-source parity for replication/interface/function edge shapes;
+P211.4b must add those rows.
+
+Full gate after the parity layer: see `docs/INDEX` current baseline.
+
 ## Next (P211.4a, required before re-wiring)
 
 Add a parity layer to the resolver:

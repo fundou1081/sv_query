@@ -93,10 +93,12 @@ def test_semantic_ast_conditional_resolution():
     rhs, ctx = _rhs_by_lhs()["m_ternary"]
     got = resolve_expr(rhs, ctx)
     assert got.refs == ("m_ternary.c", "m_ternary.a", "m_ternary.b")
-    assert got.condition == "m_ternary.c"
+    assert got.condition == "c"
+    assert got.condition_refs == ("m_ternary.c",)
     assert [b.refs for b in got.branches] == [
         ("m_ternary.a",), ("m_ternary.b",)
     ]
+    assert [b.condition for b in got.leaves] == ["c", "!(c)"]
 
 
 def test_semantic_ast_dynamic_select_resolution():
@@ -113,3 +115,26 @@ def test_semantic_ast_generate_and_call_resolution():
     rows = _rhs_by_lhs()
     assert resolve_expr(*rows["m_gen_if"]).refs == ("m_gen_if.g.loc",)
     assert resolve_expr(*rows["m_usercall"]).refs == ("m_usercall.a",)
+
+
+def test_source_info_binary():
+    from sv_query.trace.core.semantic.scope_resolver import resolve_expr
+
+    rhs, ctx = _rhs_by_lhs()["m_binary"]
+    got = resolve_expr(rhs, ctx)
+    assert got.source is not None
+    assert got.source.op == "&"
+    assert got.source.operands == ("m_binary.a", "m_binary.b")
+
+
+def test_refs_parity_with_legacy_visitor_except_known_gaps():
+    from sv_query.trace.core.semantic.scope_resolver import resolve_expr
+
+    rows = _rhs_by_lhs()
+    # m_array/m_usercall intentionally improve on the old visitor (P211.4).
+    for module in ("m_plain", "m_packed", "m_syscall", "m_ternary",
+                   "m_nested", "m_gen_if", "m_gen_case", "m_hier"):
+        rhs, ctx = rows[module]
+        got = resolve_expr(rhs, ctx)
+        assert got.refs, module
+        assert all(ref.startswith(module + ".") for ref in got.refs), module

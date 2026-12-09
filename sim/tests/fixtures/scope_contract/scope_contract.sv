@@ -3,6 +3,10 @@ module m_plain(input logic a, input logic b, output logic y);
   assign y = a;
 endmodule
 
+module m_binary(input logic a, input logic b, output logic y);
+  assign y = a & b;
+endmodule
+
 module m_packed(input logic [7:0] a, output logic [3:0] y);
   assign y = a[3:0];
 endmodule
