@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P211.1 inventory every scope/name path + 13-row contract matrix fixtures <进行中>
+current item : P211.2 ScopeContext/ResolvedExpr/ScopedSignalResolver core + equivalence tests <进行中>
 
 ## 计划树
 
@@ -742,8 +742,8 @@ P207 release engineering discipline (2026-12-07 retrospective) <已完成>
 -- P207.3 0.3.16 dry-run: measure freeze-to-publish time and close the loop <已完成>
 
 P211 root-cause scoped-signal resolver (2026-12-09) <进行中>
--- P211.1 inventory every scope/name path + 13-row contract matrix fixtures <进行中>
--- P211.2 ScopeContext/ResolvedExpr/ScopedSignalResolver core + equivalence tests <待做>
+-- P211.1 inventory every scope/name path + 13-row contract matrix fixtures <已完成>
+-- P211.2 ScopeContext/ResolvedExpr/ScopedSignalResolver core + equivalence tests <进行中>
 -- P211.3 migrate assign/always extractors; remove per-call scope args <待做>
 -- P211.4 migrate expression-tree/OP_TERNARY branch metadata <待做>
 -- P211.5 delete duplicate mappers + anti-patch guard + one-time golden refresh <待做>

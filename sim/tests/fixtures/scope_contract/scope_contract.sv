@@ -1,0 +1,84 @@
+// P211.1 contract-matrix fixture: one module per scoping form.
+module m_plain(input logic a, input logic b, output logic y);
+  assign y = a;
+endmodule
+
+module m_packed(input logic [7:0] a, output logic [3:0] y);
+  assign y = a[3:0];
+endmodule
+
+module m_array(input logic [7:0] a, input logic [1:0] i, output logic [7:0] y);
+  logic [7:0] mem [0:3];
+  assign mem[1] = a;
+  assign y = mem[i];
+endmodule
+
+module m_syscall(input logic a, output logic y);
+  assign y = $signed(a);
+endmodule
+
+module m_usercall(input logic a, output logic y);
+  function automatic logic f(input logic x);
+    return x;
+  endfunction
+  assign y = f(a);
+endmodule
+
+module m_ternary(input logic c, input logic a, input logic b, output logic y);
+  assign y = c ? a : b;
+endmodule
+
+module m_nested(input logic c0, input logic c1, input logic a, input logic b, input logic d, output logic y);
+  assign y = c0 ? (c1 ? a : b) : d;
+endmodule
+
+module m_gen_if(input logic a, output logic y);
+  if (1) begin : g
+    logic loc;
+    assign loc = a;
+    assign y = loc;
+  end
+endmodule
+
+module m_gen_for(input logic [1:0] a, output logic [1:0] y);
+  for (genvar i = 0; i < 2; i++) begin : g
+    assign y[i] = a[i];
+  end
+endmodule
+
+module m_gen_case(input logic a, output logic y);
+  case (1)
+    1: begin : g
+      logic loc;
+      assign loc = a;
+      assign y = loc;
+    end
+    default: assign y = 1'b0;
+  endcase
+endmodule
+
+module m_always_comb(input logic en, input logic d, output logic q);
+  if (1) begin : g
+    logic loc;
+    assign loc = d;
+    always_comb q = en ? loc : 1'b0;
+  end
+endmodule
+
+module m_always_ff(input clk, input logic en, input logic d, output logic q);
+  if (1) begin : g
+    logic loc;
+    assign loc = d;
+    always_ff @(posedge clk) q <= en ? loc : 1'b0;
+  end
+endmodule
+
+module m_child(input logic a, input logic b, output logic y);
+  assign y = a;
+endmodule
+
+module m_hier(input logic a, output logic y);
+  logic u_y;
+  m_child u_plain(.a(a), .b(a), .y(u_y));
+  assign y = u_y;
+endmodule

@@ -1,0 +1,92 @@
+"""P211.1 — scoping contract matrix.
+
+Each test is one row of the required resolver contract. Tests marked xfail are
+known gaps tracked by P211.2/P211.3; they are strict so they turn red when the
+gap closes and the matrix must be promoted.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from sv_query.trace.unified_tracer import UnifiedTracer
+
+FIXTURE = Path(__file__).resolve().parents[1] / "fixtures/scope_contract/scope_contract.sv"
+
+
+@pytest.fixture(scope="module")
+def graph():
+    return UnifiedTracer(files=[str(FIXTURE)], log_level="ERROR").build_graph(use_cache=False)
+
+
+def _driver(graph, src, dst):
+    edge = graph.get_edge(src, dst)
+    assert edge is not None, (src, dst)
+    assert edge.kind.name == "DRIVER"
+    return edge
+
+
+def test_plain_identifier(graph):
+    _driver(graph, "m_plain.a", "m_plain.y")
+
+
+def test_packed_range_select(graph):
+    _driver(graph, "m_packed.a[3:0]", "m_packed.y")
+
+
+@pytest.mark.xfail(strict=True, reason="P211.2 dynamic array element ref is collapsed to parent")
+def test_unpacked_dynamic_element(graph):
+    _driver(graph, "m_array.mem[i]", "m_array.y")
+
+
+def test_system_call_argument(graph):
+    _driver(graph, "m_syscall.a", "m_syscall.y")
+
+
+@pytest.mark.xfail(strict=True, reason="P211.2 user-call argument has no direct signal path")
+def test_user_call_argument(graph):
+    _driver(graph, "m_usercall.a", "m_usercall.y")
+
+
+def test_ternary_condition_and_arms(graph):
+    assert _driver(graph, "m_ternary.a", "m_ternary.y").condition == "c"
+    assert _driver(graph, "m_ternary.b", "m_ternary.y").condition == "!(c)"
+
+
+def test_nested_ternary_conditions(graph):
+    assert _driver(graph, "m_nested.a", "m_nested.y").condition == "c0 && c1"
+    assert _driver(graph, "m_nested.b", "m_nested.y").condition == "c0 && !(c1)"
+    assert _driver(graph, "m_nested.d", "m_nested.y").condition == "!(c0)"
+
+
+def test_generate_if_scope(graph):
+    _driver(graph, "m_gen_if.g.loc", "m_gen_if.y")
+    assert "m_gen_if.loc" not in graph.nodes()
+
+
+def test_generate_for_scope(graph):
+    _driver(graph, "m_gen_for.a[0]", "m_gen_for.y[0]")
+    _driver(graph, "m_gen_for.a[1]", "m_gen_for.y[1]")
+
+
+def test_generate_case_scope(graph):
+    _driver(graph, "m_gen_case.g.loc", "m_gen_case.y")
+    assert "m_gen_case.loc" not in graph.nodes()
+
+
+@pytest.mark.xfail(strict=True, reason="P211.3 always_comb generate scope gap")
+def test_always_comb_generate_scope(graph):
+    _driver(graph, "m_always_comb.g.loc", "m_always_comb.q")
+    assert "m_always_comb.loc" not in graph.nodes()
+
+
+@pytest.mark.xfail(strict=True, reason="P211.3 always_ff generate scope gap")
+def test_always_ff_generate_scope(graph):
+    _driver(graph, "m_always_ff.g.loc", "m_always_ff.q")
+    assert "m_always_ff.loc" not in graph.nodes()
+
+
+def test_hierarchical_reference(graph):
+    _driver(graph, "m_hier.u_y", "m_hier.y")
+    assert "m_hier.u_plain.y" in graph.nodes()
