@@ -496,7 +496,8 @@ def _resolve_rhs_signals(rhs_expr, rhs, module, genvar_ctx, *, h: 'AssignHelpers
     # [V6.9] If has_conditional but rhs_signals still empty after above fallback,
     # try one more time with the unwrapped ternary expression
     if has_conditional and not rhs_signals:
-        rhs_signals = h.signal_visitor._extract_signals_from_expr(check_expr) or []
+        rhs_signals = h.signal_visitor._extract_signals_from_expr(
+                check_expr, genvar_ctx) or []
         rhs_signals = h.filter_compile_time_signal_names(check_expr, rhs_signals, module=module)
     if rhs_expr:
         try:
@@ -626,7 +627,7 @@ def _build_ternary_edge_signals(
             for c in raw_c:
                 ce = getattr(c, "expr", None)
                 if ce:
-                    ct = h.get_signal(ce) or str(ce).strip()
+                    ct = h.get_signal(ce, genvar_ctx) or str(ce).strip()
                     if ct:
                         cond_texts.append(ct)
         cond_str = " && ".join(cond_texts) if cond_texts else ""

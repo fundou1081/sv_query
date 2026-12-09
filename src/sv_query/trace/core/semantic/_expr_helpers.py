@@ -306,7 +306,7 @@ def _expr_call(adapter: "SemanticAdapter", expr, ctx: dict) -> list[str]:
     args = getattr(expr, "arguments", None) or getattr(expr, "args", None) or []
     if args and hasattr(args, "__iter__") and not isinstance(args, str):
         for arg in args:
-            signals.extend(adapter._extract_signals_from_expr(arg))
+            signals.extend(adapter._extract_signals_from_expr(arg, ctx))
     return signals
 
 

@@ -40,9 +40,9 @@ After the selector fix, golden refresh, and remaining runner/baseline fixes:
 ```
 
 The two pilot skips disappeared; pico/serv now execute (and can fail on
-ground-truth/include issues instead of skipping). Six skips remain.
+ground-truth/include issues instead of skipping). Five skips remain.
 
-## Remaining skips (6)
+## Remaining skips (5)
 
 ```text
 2  SPI snapshot absent:
@@ -156,7 +156,7 @@ serv      copied all .v including servant/ice40_pll.v with missing pll.vh
           -> copy serv/rtl only and include .vh/.svh files
 ```
 
-The 6 skips are unchanged (SPI snapshot, tlul generated file, latency
+The 5 skips are unchanged (SPI snapshot, tlul generated file, CVA6 latency
 single-file dependencies).
 
 ## Dynamic array element width (P210.2 follow-up)
@@ -195,7 +195,7 @@ tlul xbar:    generated xbar_peri exists, but generic tlul_xbar closure missing
 latency:      tests pass one .sv, so prim_util_pkg cannot be resolved by config
 ```
 
-Therefore the 6 skips remain. Closing P210.1 requires either:
+Therefore the 5 skips remain. Closing P210.1 requires either:
 
 1. an OpenTitan build environment (FuseSoC + all package cores) to generate
    the pin/tlul artifacts, or
