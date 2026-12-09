@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) <待做>
+current item : P211.1 define ScopeContext/ResolvedExpr/resolver + contract matrix <待做>
 
 ## 计划树
 
@@ -740,6 +740,12 @@ P207 release engineering discipline (2026-12-07 retrospective) <已完成>
 -- P207.1 mechanical release preflight (freeze SHA, review target, version/docs, tag absence, optional wheel) <已完成>
 -- P207.2 RELEASE/CODE_REVIEW_PROTOCOL/AGENTS freeze + batch-P2 + CI-evidence rules <已完成>
 -- P207.3 0.3.16 dry-run: measure freeze-to-publish time and close the loop <已完成>
+
+P211 root-cause scoped-signal resolver (2026-12-09) <进行中>
+-- P211.1 define ScopeContext/ResolvedExpr/resolver + contract matrix <待做>
+-- P211.2 migrate assign/always extractors; delete per-call scope args <待做>
+-- P211.3 migrate expression-tree branch metadata <待做>
+-- P211.4 delete duplicate mappers; add anti-patch guard <待做>
 
 P210 opensource deferred-suite triage (2026-12-08) <进行中>
 -- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) <待做>

@@ -200,6 +200,7 @@
 | C-181 | dynamic Element/Range select IDs preserve system-call arguments; `$clog2 -` malformed memory target removed; strict_uart graph 31/52; dynamic array element width [7,0] backfilled; regression test (P210.2) | code/test | `test_p210_2_selector_syntax.py`; goldens refreshed; gate 3765 | `scoped` |
 | C-182 | P210.2 runner fixes: picorv32 baseline refreshed (1078/1614); pico/serv fact check order-insensitive; serv copies rtl + .vh/.svh; opensource 120/6/0 | code/test | `test_run_long_range_runner.py`; `test_benchmark_picorv32.py` | `verified` |
 | C-183 | continuous-assign generate-block ternary scoping: branch/condition signals keep block paths; prim_fifo_sync wdata_i->rdata_o reachable at 0 cycles; call-wrapped/condition scoping fixed; graph semantics 62 | code/test | `test_dataflow_latency_open_source.py`; `test_p210_2_selector_syntax.py`; gate 3767 | `verified` |
+| C-184 | root-cause-only semantic fixes: one canonical scoped-signal resolver; call-site prefix/suffix and per-extractor ctx patches prohibited; no golden/skip masking | discipline | `AGENTS.md` rule 16; `CODE_REVIEW_PROTOCOL` §3.1; `SEMANTIC_SCOPE_RESOLVER.md` | `scoped` |
 
 ---
 

@@ -221,3 +221,12 @@ max 142，CC>10 占 25.8% —— 存量债不该阻塞每次提交。棘轮只�
 - 任何字符串/regex 语义判断（包括已登记例外）都必须被扫描并上报；allowlist
   只能标注风险，不得静默跳过。用户对例外做最终判断。
 - 机械检查：`python3 tools/check_semantic_regex.py`（P199.20: 全 src 扫描，allowlist/known 仍上报）；详细规则见 DISCIPLINE §3.5。
+
+## Root-cause rule (P211)
+
+Semantic fixes must remove the shared failure mechanism, not patch one caller.
+Do not add call-site prefix/suffix mapping, per-extractor scope context, or a
+second scope helper. Scoping has one canonical resolver
+([SEMANTIC_SCOPE_RESOLVER](SEMANTIC_SCOPE_RESOLVER.md)); golden/skip masking is
+not a fix. See `AGENTS.md` rule 16 and `CODE_REVIEW_PROTOCOL` §3.1.
+

@@ -68,6 +68,11 @@ RTL/filelist/snapshot
 15. **字符串启发式禁止默认放行**: 任何字符串/regex 语义判断（含历史遗留和“已许可”例外）
     都必须被扫描并上报；allowlist 只能标注风险，不得静默跳过。是否接受由用户最终判断，
     新增例外必须在 PLAN/CLAIMS 明确登记。
+16. **根因修复，禁止补丁式修复**: 同类语义错误若在多个消费路径存在，必须收敛到唯一共享
+    resolver；禁止在调用点追加 prefix/suffix、只给单个 extractor 传 ctx、复制一份 scope 逻辑，
+    也禁止用刷新 golden / 加 skip 掩盖。例外必须由用户书面批准并登记 PLAN/CLAIMS。
+    P0/P1 修复记录必须写“输入 → 错误输出 → 共同机制 → 为什么这类错误消失”，并由独立 worker
+    审查。详见 [SEMANTIC_SCOPE_RESOLVER](docs/dev/SEMANTIC_SCOPE_RESOLVER.md)。
 
 ### 发布纪律 (P207)
 

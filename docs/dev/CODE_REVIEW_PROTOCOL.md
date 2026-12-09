@@ -52,6 +52,23 @@ At minimum check:
    docs match the implementation; no unverified claim marked `verified`.
 7. **Prior-fix regression** — the previous review's P1 scenarios still hold.
 
+### 3.1 Root-cause / anti-patch gate
+
+For a P0/P1 or semantic fix, reject the change if it:
+
+- adds a new prefix/suffix/name-mapping at a call site while another extractor
+  still has its own mapping;
+- passes a scope/genvar context to only the reported call and leaves sibling
+  paths (call args, condition text, always blocks, expression tree) untouched;
+- refreshes a golden, baseline, or skip instead of explaining the shared
+  mechanism;
+- claims a class of inputs fixed based on one fixture.
+
+Require the fix record to name the shared mechanism, the complete consumer
+list searched, and the contract-matrix rows added. The finding is not closed
+until the same class has one implementation and the parent commit fails the
+new regression test. See [SEMANTIC_SCOPE_RESOLVER](SEMANTIC_SCOPE_RESOLVER.md).
+
 ## 4. Finding severity and blocking
 
 | Severity | Meaning | Merge/release |

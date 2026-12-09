@@ -44,6 +44,7 @@
 | 文档 | 作用 |
 |---|---|
 | [dev/SEMANTIC_CONTRACTS.md](dev/SEMANTIC_CONTRACTS.md) | **语义契约**: 数据边 / 路径 / verified / snapshot / 完成判定 |
+| [dev/SEMANTIC_SCOPE_RESOLVER.md](dev/SEMANTIC_SCOPE_RESOLVER.md) | **P211**: canonical scoped-signal resolver / anti-patch rule |
 | [dev/SNAPSHOT_SURFACE.md](dev/SNAPSHOT_SURFACE.md) | **快照能力面矩阵 (P158.9.2)**: 字段级保真 / 命令级支持面 / 显式不保证清单 |
 | [dev/CLAIMS.md](dev/CLAIMS.md) | **claim 台账**: 公开能力的证据与状态 |
 | [dev/CI_PINS.md](dev/CI_PINS.md) | CI action/tool pin policy |
