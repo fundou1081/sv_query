@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P211.1 define canonical scoped-signal resolver + contract matrix** `<待做>`
+- **当前 item**: **P211.1 inventory scope/name paths + 13-row contract matrix** `<进行中>`
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 

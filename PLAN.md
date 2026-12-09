@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P211.1 define ScopeContext/ResolvedExpr/resolver + contract matrix <待做>
+current item : P211.1 inventory every scope/name path + 13-row contract matrix fixtures <进行中>
 
 ## 计划树
 
@@ -742,13 +742,15 @@ P207 release engineering discipline (2026-12-07 retrospective) <已完成>
 -- P207.3 0.3.16 dry-run: measure freeze-to-publish time and close the loop <已完成>
 
 P211 root-cause scoped-signal resolver (2026-12-09) <进行中>
--- P211.1 define ScopeContext/ResolvedExpr/resolver + contract matrix <待做>
--- P211.2 migrate assign/always extractors; delete per-call scope args <待做>
--- P211.3 migrate expression-tree branch metadata <待做>
--- P211.4 delete duplicate mappers; add anti-patch guard <待做>
+-- P211.1 inventory every scope/name path + 13-row contract matrix fixtures <进行中>
+-- P211.2 ScopeContext/ResolvedExpr/ScopedSignalResolver core + equivalence tests <待做>
+-- P211.3 migrate assign/always extractors; remove per-call scope args <待做>
+-- P211.4 migrate expression-tree/OP_TERNARY branch metadata <待做>
+-- P211.5 delete duplicate mappers + anti-patch guard + one-time golden refresh <待做>
+-- P211.6 independent review + full gate + CLAIMS/INDEX closure <待做>
 
 P210 opensource deferred-suite triage (2026-12-08) <进行中>
--- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) <待做>
+-- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) <阻塞>
 -- P210.2 triage strict_uart/prim_arbiter goldens and pico/serv ground truth <已完成>
 -- P210.3 rerun 126 and update opensource counts/claims <已完成>
 -- P210.4 generate-block RHS scoping for prim_fifo reachability <已完成>
