@@ -377,8 +377,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                     #
                     # [V6.9 FIX] semantic_adapter returns list[str] (ALL signals).
                     # Must separate condition signals from leaf signals.
-                    all_signals2 = h.signal_visitor._extract_signals_from_expr(
-                        check_expr, genvar_ctx) or []
+                    all_signals2 = h.signal_visitor._extract_signals_from_expr(check_expr) or []
                     cond_sig_names2 = set()
                     def _collect2(cop, acc):
                         if cop is None:
@@ -391,8 +390,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                             for c in rc2:
                                 ce = getattr(c, "expr", None) or getattr(c, "expression", None)
                                 if ce:
-                                    for s in (h.signal_visitor._extract_signals_from_expr(
-                                            ce, genvar_ctx) or []):
+                                    for s in (h.signal_visitor._extract_signals_from_expr(ce) or []):
                                         acc.add(s)
                         _collect2(getattr(cop, "left", None), acc)
                         _collect2(getattr(cop, "right", None), acc)
@@ -415,7 +413,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                             for c in rc:
                                 ce = getattr(c, "expr", None)
                                 if ce:
-                                    ct = h.get_signal(ce, genvar_ctx) or str(ce).strip()
+                                    ct = h.get_signal(ce) or str(ce).strip()
                                     if ct:
                                         cond_texts.append(ct)
                         cs = " && ".join(cond_texts) if cond_texts else ""
@@ -426,7 +424,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                             if "ConditionalOp" in lk or "ConditionalExpression" in lk:
                                 result.update(_build_cond_map(left, path + [cs]))
                             elif "NamedValue" in lk:
-                                name = h.get_signal(left, genvar_ctx) or ""
+                                name = h.get_signal(left) or ""
                                 fc = " && ".join([p for p in path + [cs] if p])
                                 if name:
                                     result[name] = fc
@@ -435,7 +433,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                             if "ConditionalOp" in rk or "ConditionalExpression" in rk:
                                 result.update(_build_cond_map(right, path + [f"!({cs})"]))
                             elif "NamedValue" in rk:
-                                name = h.get_signal(right, genvar_ctx) or ""
+                                name = h.get_signal(right) or ""
                                 neg = f"!({cs})" if cs else ""
                                 fc = " && ".join([p for p in path + [neg] if p])
                                 if name:

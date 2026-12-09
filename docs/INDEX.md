@@ -12,7 +12,7 @@
 |---|---|---|
 | 源码规模 | 181 文件 / 56,520 行 | `find src -name "*.py"`（2026-12-06 实测） |
 | 测试规模 | 568 测试文件 / 80,165 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
-| 全量 (canonical) | **3767 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-07 P208.2c/final release（3764）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 全量 (canonical) | **3767 passed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-09 P210.4 generate scoping（3767）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -173,6 +173,7 @@
 | [validation/reviews/2026-12-07_035e4839.md](validation/reviews/2026-12-07_035e4839.md) | **P208.2c re-audit**: FAIL (sequential select P1; reworked) |
 | [validation/reviews/2026-12-07_e3e4daab.md](validation/reviews/2026-12-07_e3e4daab.md) | **P208.2c re-audit**: FAIL (ev_bypass/chain P1; reworked) |
 | [validation/reviews/2026-12-07_accf8a4e.md](validation/reviews/2026-12-07_accf8a4e.md) | **P208.2c review**: FAIL (false bus/unknown P1; reworked) |
+| [validation/reviews/2026-12-09_f0e48972.md](validation/reviews/2026-12-09_f0e48972.md) | **P210.4 re-audit**: PASS WITH CAVEATS (F1/F2 closed; P2 tracked) |
 | [validation/reviews/2026-12-09_80ec8e47.md](validation/reviews/2026-12-09_80ec8e47.md) | **P210.4 review**: FAIL (call/condition scoping P1; reworked) |
 | [validation/reviews/2026-12-08_2f7f2409.md](validation/reviews/2026-12-08_2f7f2409.md) | **0.3.17 final delta review**: PASS WITH CAVEATS; tag-ready |
 | [validation/reviews/2026-12-08_34354650.md](validation/reviews/2026-12-08_34354650.md) | **0.3.17 final re-audit**: PASS WITH CAVEATS; tag-ready |

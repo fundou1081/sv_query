@@ -48,13 +48,12 @@ ground-truth/include issues instead of skipping). Five skips remain.
 2  SPI snapshot absent:
    /tmp/opentitan_svq_spi/snapshots/opentitan_spi.json
 2  OpenTitan tlul fixture incomplete (tlul_xbar.sv missing)
-2  OpenTitan latency tests invoke a single .sv without prim_util_pkg /
-   generated dependency closure (CVA6/prim_fifo)
+1  CVA6 latency filelist still fails elaboration after submodule init
 ```
 
 These are environment/upstream-generated artifacts, not product verdicts.
 
-## Failures (9)
+## Historical failures (9; all fixed)
 
 ### In-repo golden drift
 
