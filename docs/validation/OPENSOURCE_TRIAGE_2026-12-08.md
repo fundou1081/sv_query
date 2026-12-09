@@ -174,6 +174,37 @@ uart_top.rx_fifo.mem[rd_ptr_q[$clog2(SIZE)-1:0]]  SIGNAL width [7,0]
 `precision=unknown` and `dynamic_index=true` by the P208.2c contract (the
 runtime index is still unknown), while the concrete driver is 8-bit bus.
 
+## P210.1 attempt — 2026-12-09
+
+Attempted to materialize the three generated/external fixtures.
+
+```text
+tlgen dependencies (hjson/mako/pyyaml) installed in a temp venv
+tlgen generated xbar_peri.sv + tl_peri_pkg.sv into /tmp/tlgen_out
+```
+
+But there is no source `tlul_xbar.sv`; `tlul_xbar` is a generic crossbar
+generated from a top config, not a checked-in file. Broad tlul+prim filelists
+cascade into `top_pkg` -> `prim_*_pkg` -> `edn_pkg` and cannot be closed
+without the OpenTitan build dependency graph. FuseSoC also fails dependency
+resolution for `lowrisc:ip:tlul` because package/submodule cores are missing.
+
+```text
+SPI snapshot: no filelist/recipe in the corpus; not fabricated
+tlul xbar:    generated xbar_peri exists, but generic tlul_xbar closure missing
+latency:      tests pass one .sv, so prim_util_pkg cannot be resolved by config
+```
+
+Therefore the 6 skips remain. Closing P210.1 requires either:
+
+1. an OpenTitan build environment (FuseSoC + all package cores) to generate
+   the pin/tlul artifacts, or
+2. explicit fixture filelists passed by the tests, instead of single `.sv`
+   invocations, or
+3. a documented decision to keep these as external skips.
+
+No RTL or product source was modified for this attempt.
+
 ## Next
 
 ```text

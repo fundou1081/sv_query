@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P210.1 complete external OpenSource fixtures** `<待做>`
+- **当前 item**: **P210.1 external generated fixtures blocked on OpenTitan build closure** `<待做>`
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 

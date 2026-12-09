@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) <待做>
+current item : P210.1 external generated fixtures blocked on OpenTitan build closure <待做>
 
 ## 计划树
 
