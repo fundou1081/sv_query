@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Iterable, Mapping
 
+from ..._safe import safe_attr
+
 
 @dataclass(frozen=True)
 class ScopeContext:
@@ -20,7 +22,7 @@ class ScopeContext:
     genvars: Mapping[str, str | int] = field(default_factory=dict)
 
     @classmethod
-    def from_legacy_ctx(cls, module_path: str, ctx: Mapping | None) -> "ScopeContext":
+    def from_legacy_ctx(cls, module_path: str, ctx: Mapping | None) -> ScopeContext:
         ctx = ctx or {}
         scope = str(ctx.get("__scope_path__") or "")
         local_map = {str(k): str(v) for k, v in (ctx.get("__scope_local_map__") or {}).items()}
@@ -70,3 +72,229 @@ class ScopedSignalResolver:
             if qualified and qualified not in out:
                 out.append(qualified)
         return tuple(out)
+
+
+_OP_TEXT = {
+    "LogicalAnd": "&&", "LogicalOr": "||",
+    "Equality": "==", "Inequality": "!=",
+    "LessThan": "<", "LessThanEqual": "<=",
+    "GreaterThan": ">", "GreaterThanEqual": ">=",
+    "Add": "+", "Subtract": "-", "Multiply": "*",
+    "Divide": "/", "Mod": "%",
+    "BinaryAnd": "&", "BinaryOr": "|", "BinaryXor": "^",
+    "LogicalShiftLeft": "<<", "LogicalShiftRight": ">>",
+}
+
+
+class _AstResolver:
+    """Semantic-AST traversal behind ScopedSignalResolver."""
+
+    def __init__(self, ctx: ScopeContext):
+        self.ctx = ctx
+
+    @staticmethod
+    def _kind(expr: object) -> str:
+        return str(getattr(expr, "kind", ""))
+
+    @staticmethod
+    def _atom(expr: object, qualify: bool, ctx: ScopeContext) -> str:
+        sym = getattr(expr, "symbol", None)
+        if sym is not None:
+            name = str(safe_attr(sym, "name", "") or "")
+        else:
+            name = str(getattr(getattr(expr, "identifier", None), "value", "") or "")
+        if not name:
+            return ""
+        return ctx.qualify(name) if qualify else name
+
+    def _path_compound(self, expr: object, kind: str) -> str:
+        if "ScopedName" in kind:
+            left = self.path(getattr(expr, "left", None))
+            right = self.path(getattr(expr, "right", None))
+            return f"{left}.{right}" if left and right else (left or right)
+        if "MemberAccess" in kind:
+            base = self.path(getattr(expr, "value", None))
+            member = str(safe_attr(getattr(expr, "member", None), "name", "") or "")
+            return f"{base}.{member}" if base and member else base
+        return ""
+
+    def path(self, expr: object) -> str:
+        kind = self._kind(expr)
+        if "NamedValue" in kind or "IdentifierName" in kind:
+            return self._atom(expr, True, self.ctx)
+        return self._path_compound(expr, kind)
+
+    def _raw_atom(self, expr: object) -> str:
+        kind = self._kind(expr)
+        if "NamedValue" in kind or "IdentifierName" in kind:
+            return self._atom(expr, False, self.ctx)
+        if "Literal" in kind:
+            val = getattr(expr, "constant", None) or getattr(expr, "value", None)
+            return str(getattr(val, "integer", val)) if val is not None else ""
+        return ""
+
+    def raw(self, expr: object) -> str:
+        """Unqualified text for a selector/index inside a reference."""
+        kind = self._kind(expr)
+        atom = self._raw_atom(expr)
+        if atom:
+            return atom
+        if "Binary" in kind:
+            op = str(safe_attr(getattr(expr, "op", None), "name", "") or "").split(".")[-1]
+            return (f"{self.raw(getattr(expr, 'left', None))} "
+                    f"{_OP_TEXT.get(op, op or '?')} "
+                    f"{self.raw(getattr(expr, 'right', None))}")
+        if "Unary" in kind:
+            return f"!{self.raw(getattr(expr, 'operand', None))}"
+        return self.text(expr)
+
+    def _select(self, expr: object, kind: str) -> list[str]:
+        base = self.path(getattr(expr, "value", None))
+        if not base:
+            return []
+        if "ElementSelect" in kind:
+            sel = self.raw(getattr(expr, "selector", None)) or "?"
+            return [f"{base}[{sel}]"]
+        left = self.raw(getattr(expr, "left", None)) or "?"
+        right = self.raw(getattr(expr, "right", None)) or "?"
+        return [f"{base}[{left}:{right}]"]
+
+    def _refs_select(self, expr: object, kind: str) -> list[str]:
+        return self._select(expr, kind)
+
+    def _refs_conditional(self, expr: object, _kind: str) -> list[str]:
+        out: list[str] = []
+        for c in getattr(expr, "conditions", None) or []:
+            out.extend(self.refs(getattr(c, "expr", None)))
+        out.extend(self.refs(getattr(expr, "left", None)))
+        out.extend(self.refs(getattr(expr, "right", None)))
+        return out
+
+    def _refs_call(self, expr: object, _kind: str) -> list[str]:
+        return [r for arg in getattr(expr, "arguments", None) or []
+                for r in self.refs(arg)]
+
+    def _refs_pair(self, expr: object, _kind: str) -> list[str]:
+        return (self.refs(getattr(expr, "left", None))
+                + self.refs(getattr(expr, "right", None)))
+
+    def _refs_unary(self, expr: object, _kind: str) -> list[str]:
+        return self.refs(getattr(expr, "operand", None))
+
+    def _refs_concat(self, expr: object, _kind: str) -> list[str]:
+        return [r for op in getattr(expr, "operands", None) or []
+                for r in self.refs(op)]
+
+    def _refs_inside(self, expr: object, _kind: str) -> list[str]:
+        out = self.refs(getattr(expr, "left", None))
+        for r in getattr(expr, "rangeList", None) or []:
+            out += self.refs(getattr(r, "left", None))
+            out += self.refs(getattr(r, "right", None))
+        return out
+
+    def _refs_extra(self, expr: object, kind: str) -> list[str]:
+        handlers = (
+            ("ElementSelect", self._refs_select),
+            ("RangeSelect", self._refs_select),
+            ("Conditional", self._refs_conditional),
+            ("Call", self._refs_call),
+            ("Invocation", self._refs_call),
+            ("Assignment", self._refs_pair),
+            ("Binary", self._refs_pair),
+            ("Conversion", self._refs_unary),
+            ("Unary", self._refs_unary),
+            ("Concatenation", self._refs_concat),
+            ("Inside", self._refs_inside),
+            ("Dist", self._refs_inside),
+        )
+        for needle, handler in handlers:
+            if needle in kind:
+                return handler(expr, kind)
+        return []
+
+    def refs(self, expr: object) -> list[str]:
+        if expr is None:
+            return []
+        kind = self._kind(expr)
+        out: list[str] = []
+        path = self.path(expr)
+        if path:
+            out.append(path)
+        out.extend(x for x in self._refs_extra(expr, kind) if x)
+        seen: list[str] = []
+        for ref in out:
+            if ref and ref not in seen:
+                seen.append(ref)
+        return seen
+
+    def _text_binary(self, expr: object) -> str:
+        op = str(safe_attr(getattr(expr, "op", None), "name", "") or "").split(".")[-1]
+        left = self.text(getattr(expr, "left", None))
+        right = self.text(getattr(expr, "right", None))
+        return f"{left} {_OP_TEXT.get(op, op or '?')} {right}"
+
+    def _text_call(self, expr: object) -> str:
+        name = str(safe_attr(getattr(expr, "subroutine", None), "name", "") or "")
+        args = ", ".join(self.text(a) for a in (getattr(expr, "arguments", None) or []))
+        return f"{name}({args})"
+
+    def _text_unary(self, expr: object, _kind: str) -> str:
+        return f"!{self.text(getattr(expr, 'operand', None))}"
+
+    def _text_conditional(self, expr: object, _kind: str) -> str:
+        return (f"{self.condition(expr)} ? {self.text(getattr(expr, 'left', None))}"
+                f" : {self.text(getattr(expr, 'right', None))}")
+
+    def _text_select(self, expr: object, kind: str) -> str:
+        return "".join(self._select(expr, kind))
+
+    def _text_nonpath(self, expr: object, kind: str) -> str:
+        if "Literal" in kind:
+            val = getattr(expr, "constant", None) or getattr(expr, "value", None)
+            return str(getattr(val, "integer", val)) if val is not None else ""
+        handlers = (
+            ("Binary", self._text_binary),
+            ("Unary", self._text_unary),
+            ("Conditional", self._text_conditional),
+            ("Call", self._text_call),
+            ("Invocation", self._text_call),
+            ("ElementSelect", self._text_select),
+            ("RangeSelect", self._text_select),
+        )
+        for needle, handler in handlers:
+            if needle in kind:
+                return handler(expr, kind) if handler.__code__.co_argcount == 3 else handler(expr)
+        return ""
+
+    def text(self, expr: object) -> str:
+        if expr is None:
+            return ""
+        path = self.path(expr)
+        return path or self._text_nonpath(expr, self._kind(expr))
+
+    def condition(self, expr: object) -> str:
+        if expr is None:
+            return ""
+        conds = getattr(expr, "conditions", None)
+        if "Conditional" in self._kind(expr) and conds:
+            return " && ".join(
+                self.text(getattr(c, "expr", None)) for c in conds
+                if getattr(c, "expr", None) is not None)
+        return self.text(expr)
+
+    def branches(self, expr: object) -> tuple[BranchRef, ...]:
+        if expr is None or "Conditional" not in self._kind(expr):
+            return ()
+        cond = self.condition(expr)
+        left = tuple(self.refs(getattr(expr, "left", None)))
+        right = tuple(self.refs(getattr(expr, "right", None)))
+        neg = f"!({cond})" if cond else ""
+        return (BranchRef(cond, left), BranchRef(neg, right))
+
+
+def resolve_expr(expr: object, ctx: ScopeContext) -> ResolvedExpr:
+    """Resolve one semantic expression; the only AST traversal entry point."""
+    r = _AstResolver(ctx)
+    refs = tuple(r.refs(expr))
+    return ResolvedExpr(refs=refs, condition=r.condition(expr),
+                        branches=r.branches(expr))

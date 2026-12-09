@@ -1,6 +1,8 @@
 """P211.2a — canonical naming core equivalence tests."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from sv_query.trace.core.semantic.scope_resolver import (
     ScopeContext,
     ScopedSignalResolver,
@@ -65,3 +67,49 @@ def test_naming_core_matches_legacy_scope_helper():
     resolver = ScopedSignalResolver()
     for name in ("loc", "loc[3:0]", "a", "u.y"):
         assert resolver.qualify(name, ctx) == f"m.{scope_signal_name(name, legacy)}"
+
+
+def _rhs_by_lhs():
+    from sv_query.trace.core.extractors.assign_extractor import _extract_assign_lr
+    from sv_query.trace.unified_tracer import UnifiedTracer
+
+    fixture = Path(__file__).resolve().parents[1] / "fixtures/scope_contract/scope_contract.sv"
+    tracer = UnifiedTracer(files=[str(fixture)], log_level="ERROR")
+    tracer.build_graph(use_cache=False)
+    adapter = tracer._adapter
+    out = {}
+    for module in adapter.get_modules():
+        name = str(getattr(module, "name", ""))
+        for assign in adapter.get_assignments(module):
+            _lhs, rhs = _extract_assign_lr(assign)
+            ctx = ScopeContext.from_legacy_ctx(name, adapter.get_genvar_context(assign) or {})
+            out[name] = (rhs, ctx)
+    return out
+
+
+def test_semantic_ast_conditional_resolution():
+    from sv_query.trace.core.semantic.scope_resolver import resolve_expr
+
+    rhs, ctx = _rhs_by_lhs()["m_ternary"]
+    got = resolve_expr(rhs, ctx)
+    assert got.refs == ("m_ternary.c", "m_ternary.a", "m_ternary.b")
+    assert got.condition == "m_ternary.c"
+    assert [b.refs for b in got.branches] == [
+        ("m_ternary.a",), ("m_ternary.b",)
+    ]
+
+
+def test_semantic_ast_dynamic_select_resolution():
+    from sv_query.trace.core.semantic.scope_resolver import resolve_expr
+
+    rhs, ctx = _rhs_by_lhs()["m_array"]
+    got = resolve_expr(rhs, ctx)
+    assert got.refs == ("m_array.mem[i]",)
+
+
+def test_semantic_ast_generate_and_call_resolution():
+    from sv_query.trace.core.semantic.scope_resolver import resolve_expr
+
+    rows = _rhs_by_lhs()
+    assert resolve_expr(*rows["m_gen_if"]).refs == ("m_gen_if.g.loc",)
+    assert resolve_expr(*rows["m_usercall"]).refs == ("m_usercall.a",)
