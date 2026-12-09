@@ -110,3 +110,41 @@ P211.4c repeats for always extraction.
 The full-gate failure list is in `/tmp/p2114a_gate.log` (session-local).
 The design rule forbids keeping a green-looking slice while the class is
 broken; the attempt was reverted and recorded instead.
+
+## P211.4b second attempt (2026-12-10)
+
+After the parity layer, assign extraction was wired again with display
+conditions, full refs, leaves and `store_expr_tree` restored.
+
+Full gate result:
+
+```text
+39 failed / 3751 passed / 126 deferred / 3 xfailed
+```
+
+Improvement from 96 to 39, but still not shippable. Remaining classes:
+
+```text
+dynamic-index precision/provenance
+runtime system-call edges ($random/$urandom/$time)
+interface/modport member references
+parameter/constant branch edges
+generate-for RHS expectations (old base vs per-entry)
+condition-chain/taint P208 cases
+scanner baseline
+```
+
+The wiring was reverted again. HEAD stays `5f392775` (P211.4a).
+
+This confirms the required next parity rows before re-wiring:
+
+```text
+runtime call node shape
+dynamic select node metadata (width/extra)
+interface/member path
+parameter/constant arm
+generate-for expression expectation (source text vs per-entry refs)
+```
+
+The resolver should expose these as explicit metadata; extractors must not
+reconstruct them locally.
