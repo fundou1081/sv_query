@@ -888,7 +888,7 @@ class SignalTraversal(ExprBitMapper):
                    for dst in self.graph.successors(node_id))
 
     def _dynamic_children(self, signal_id: str):
-        for child in self.graph.successors(signal_id):
+        for child in self.graph.nodes():
             node = self.graph.get_node(child)
             if node is None or node.parent != signal_id:
                 continue
