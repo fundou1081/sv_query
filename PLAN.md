@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P211.4b wire assign extractor after parity matrix <进行中>
+current item : P211.4b wire assign extractor after dynamic-provenance contract <进行中>
 
 ## 计划树
 
