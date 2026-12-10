@@ -241,3 +241,20 @@ Required before the next wiring:
 ```
 
 The assign wiring was reverted again; no extractor change is committed.
+
+## P211.4c element-edge query contract (2026-12-10)
+
+`trace_fanout(base)` now follows a dynamic element child when the base has no
+direct data loads:
+
+```text
+top.mem --BIT_SELECT--> top.mem[i] --DRIVER--> top.y
+fanout top.mem depth=1 => [top.y]
+```
+
+Contract test: `test_dynamic_element_fanout_is_transparent` (3 dynamic-contract
+tests pass). Full gate after this change: 3795 passed / 4 xfailed.
+
+This preserves the public array fanout depth contract without reintroducing the
+old base->load graph edge, so the root element representation can stay.
+

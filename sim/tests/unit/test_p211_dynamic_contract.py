@@ -37,3 +37,14 @@ def test_has_dynamic_index_sees_dynamic_neighbor():
     graph = _graph()
     mark_dynamic_provenance(GraphBuildContext(graph=graph))
     assert has_dynamic_index(graph, "top.mem", incoming=False) is True
+
+
+def test_dynamic_element_fanout_is_transparent():
+    from sv_query.trace.core.query.signal import SignalTracer
+
+    graph = _graph()
+    edge = TraceEdge(src="top.mem", dst="top.mem[i]", kind=EdgeKind.BIT_SELECT)
+    graph.add_trace_edge(edge)
+    mark_dynamic_provenance(GraphBuildContext(graph=graph))
+    loads = SignalTracer(graph).trace_fanout("top.mem", depth=1)
+    assert [n.id for n in loads] == ["top.y"]

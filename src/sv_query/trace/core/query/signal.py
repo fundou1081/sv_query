@@ -138,7 +138,7 @@ class SignalTracer(SignalTraversal):
             # [iter_292 / PLAN P5.6 F5] 位节点存在但**没有任何 load 边**时，回退父总线：
             # 与 fanin 的 F2 对称（位节点可能只是切片展开产物，真实负载挂在总线上）。
             signal_id = self._load_bus_fallback(signal_id)
-        # [ADD 2026-06-11 Req-12] 计算要包含的边类型
+        signal_id = self._dynamic_element_fallback(signal_id)
         allowed_kinds = set(DATA_EDGE_KINDS)
         if include_clock:
             allowed_kinds.add(EdgeKind.CLOCK)

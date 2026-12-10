@@ -881,6 +881,29 @@ class SignalTraversal(ExprBitMapper):
         base = m.group(1)
         return base if base in self.graph.nodes() else None
 
+    def _has_data_out(self, node_id: str) -> bool:
+        return any(dst != node_id
+                   and any(e.kind in DATA_EDGE_KINDS
+                           for e in self.graph.get_edges(node_id, dst))
+                   for dst in self.graph.successors(node_id))
+
+    def _dynamic_children(self, signal_id: str):
+        for child in self.graph.successors(signal_id):
+            node = self.graph.get_node(child)
+            if node is None or node.parent != signal_id:
+                continue
+            if (node.extra or {}).get("dynamic") or "[" in child:
+                yield child
+
+    def _dynamic_element_fallback(self, signal_id: str) -> str:
+        """Query a base array through its dynamic element load."""
+        if signal_id not in self.graph.nodes() or self._has_data_out(signal_id):
+            return signal_id
+        for child in self._dynamic_children(signal_id):
+            if self._has_data_out(child):
+                return child
+        return signal_id
+
     def _load_bus_fallback(self, signal_id: str) -> str:
         """[iter_292 / PLAN P5.6] 位节点无 load 边 → 用父总线的负载（与 fanin F2 对称）。
 
