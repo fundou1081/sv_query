@@ -346,3 +346,25 @@ bus.data -> m_if.bus.data
 ```
 
 Contract test passes. Full gate: 3797 passed / 4 xfailed.
+
+## P211.4d interface re-wire (2026-12-11)
+
+After interface/member resolution landed, assign extraction was wired again.
+Full gate:
+
+```text
+54 failed / 3744 passed / 126 deferred / 3 xfailed
+```
+
+The failure set is still dominated by continuous-assign edge projection:
+
+```text
+bit-precision slice/multi-driver mapping
+constant source edges
+evidence/profile source metadata
+cross-module/interface edge shape
+```
+
+Reverted. Resolver now covers nested select, constant selector, interface
+member and replication/concat refs; the remaining gap is the assign edge
+projection layer, not name resolution.
