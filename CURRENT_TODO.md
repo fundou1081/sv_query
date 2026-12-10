@@ -20,7 +20,7 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3795 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  3796 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 

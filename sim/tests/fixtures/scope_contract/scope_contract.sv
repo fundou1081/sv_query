@@ -91,6 +91,23 @@ module m_param(output logic y);
   assign y = P;
 endmodule
 
+
+module m_bit(input logic [7:0] a, output logic [3:0] y);
+  assign y = a[7:4];
+endmodule
+
+module m_concat(input logic a, input logic b, output logic [1:0] y);
+  assign y = {a, b};
+endmodule
+
+module m_repl(input logic a, output logic [2:0] y);
+  assign y = {3{a}};
+endmodule
+
+module m_const(output logic [3:0] y);
+  assign y = 4'b1010;
+endmodule
+
 module m_hier(input logic a, output logic y);
   logic u_y;
   m_child u_plain(.a(a), .b(a), .y(u_y));

@@ -284,3 +284,22 @@ Conclusion: `_handle_normal_assign` cannot be replaced in isolation. P211.4d
 must migrate the complete continuous-assign edge contract (bit mapping,
 constants, concat/replication, source/evidence metadata) or explicitly keep a
 compatibility layer while the resolver gains those fields.
+
+## P211.4d contract matrix rows (2026-12-10)
+
+Added resolver contract rows before re-wiring:
+
+```text
+m_bit     a[7:4]        refs full id, dynamic=false
+m_concat  {a,b}         refs both operands
+m_repl    {3{a}}        refs a
+m_const   4'b1010       refs empty, constants contains literal
+```
+
+`test_p211_scope_resolver.py`: 17 tests pass.
+
+Full gate: 3796 passed / 4 xfailed.
+
+These rows cover the bit/constant/concat/replication classes that caused the
+63-failure wiring attempt; source/evidence and interface/member rows are still
+required before the next full extractor wiring.

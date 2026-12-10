@@ -208,6 +208,7 @@
 | C-189 | P211.4a resolver parity contract: refs full ids, condition display text, condition_refs, leaves, SourceInfo; 13 resolver tests; no extractor wiring | code/test | `scope_resolver.py`; `test_p211_scope_resolver.py` | `scoped` |
 | C-190 | P211.4b1 dynamic-provenance contract: dynamic element edge taints element/base/dst; neighbor dynamic detection; contract test 2 pass | code/test | `mark_dynamic_provenance`; `has_dynamic_index`; `test_p211_dynamic_contract.py` | `scoped` |
 | C-191 | dynamic element fanout transparency: base array fans out through dynamic element child at depth 1; query contract test 3 pass | code/test | `_dynamic_element_fallback`; `test_p211_dynamic_contract.py` | `scoped` |
+| C-192 | P211.4d resolver contract rows for bit select/concat/replication/constant; full ids + constants metadata; no extractor wiring | code/test | `test_p211_scope_resolver.py`; 17 tests | `scoped` |
 
 ---
 

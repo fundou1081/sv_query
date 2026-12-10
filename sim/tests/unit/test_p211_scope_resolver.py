@@ -168,3 +168,19 @@ def test_generate_for_source_text_keeps_genvar():
     got = resolve_expr(rhs, ctx)
     assert got.refs == ("m_gen_for.a[1]",)
     assert "[i]" in got.source_text
+
+
+def test_bit_concat_replication_and_constant_contract():
+    from sv_query.trace.core.semantic.scope_resolver import resolve_expr
+
+    rows = _rhs_by_lhs()
+    bit = resolve_expr(*rows["m_bit"])
+    assert bit.refs == ("m_bit.a[7:4]",)
+    assert bit.ref_meta[0].dynamic is False
+    concat = resolve_expr(*rows["m_concat"])
+    assert set(concat.refs) == {"m_concat.a", "m_concat.b"}
+    repl = resolve_expr(*rows["m_repl"])
+    assert repl.refs == ("m_repl.a",)
+    const = resolve_expr(*rows["m_const"])
+    assert const.refs == ()
+    assert any("1010" in c for c in const.constants)

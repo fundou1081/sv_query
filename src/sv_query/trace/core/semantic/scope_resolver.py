@@ -263,6 +263,9 @@ class _AstResolver:
     def _refs_select(self, expr: object, kind: str) -> list[str]:
         return self._select_full(expr)
 
+    def _refs_replication(self, expr: object, _kind: str) -> list[str]:
+        return self.refs(getattr(expr, "concat", None))
+
     def _refs_conditional(self, expr: object, _kind: str) -> list[str]:
         out: list[str] = []
         for c in getattr(expr, "conditions", None) or []:
@@ -305,6 +308,7 @@ class _AstResolver:
             ("Conversion", self._refs_unary),
             ("Unary", self._refs_unary),
             ("Concatenation", self._refs_concat),
+            ("Replication", self._refs_replication),
             ("Inside", self._refs_inside),
             ("Dist", self._refs_inside),
         )
