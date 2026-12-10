@@ -209,3 +209,35 @@ Contract test: `test_p211_dynamic_contract.py` (2 passed).
 This is the graph-semantics prerequisite for re-wiring assign extraction; the
 previous wiring attempts failed here (precision bus/bit instead of unknown).
 
+## P211.4c wiring after dynamic contract (2026-12-10)
+
+With the dynamic-taint contract in place, assign extraction was wired again.
+Focused results still failed before full gate:
+
+```text
+13 failed / 60 passed / 3 xfailed
+```
+
+Key remaining issue:
+
+```text
+old:  top.mem --(expr "mem[i]")--> top.y     fanout top.mem => [top.y]
+new:  top.mem --BIT_SELECT--> top.mem[i] --DRIVER--> top.y
+      fanout top.mem at depth 1 => []
+```
+
+The public `fanout top.mem` contract currently relies on the direct
+array-to-load edge; the resolved element edge inserts a node and changes
+depth/load semantics. P208 condition precision also remained `bit` for a
+dynamic-condition fanin.
+
+Required before the next wiring:
+
+```text
+- define whether a dynamic element is transparent for fanout/path queries,
+  or emit an explicit compatibility view;
+- propagate dynamic-condition taint through the element edge;
+- update the affected P208 expectations once.
+```
+
+The assign wiring was reverted again; no extractor change is committed.
