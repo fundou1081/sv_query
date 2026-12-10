@@ -303,3 +303,35 @@ Full gate: 3796 passed / 4 xfailed.
 These rows cover the bit/constant/concat/replication classes that caused the
 63-failure wiring attempt; source/evidence and interface/member rows are still
 required before the next full extractor wiring.
+
+## Interface/member resolver probe (2026-12-11)
+
+A minimal interface fixture:
+
+```systemverilog
+interface bus_if; logic [7:0] data; modport sink(input data); endinterface
+module m_if(bus_if.sink bus, output logic [7:0] y);
+  assign y = bus.data;
+endmodule
+```
+
+resolves to:
+
+```text
+refs = ()
+source_text = "bus.data"
+```
+
+The semantic AST node is `ExpressionKind.HierarchicalValue` with a
+`ModportPortSymbol` (`data`, hierarchicalPath `bus_if.sink.data`), but the
+resolver has no module/interface-port context to map it to the instance path
+`m_if.bus.data`.
+
+Required before interface/member contract can pass:
+
+```text
+ScopeContext carries the module/interface port map
+HierarchicalValue(ModportPort) -> <module>.<interface_port>.<member>
+```
+
+No fixture/code was committed; the probe was reverted.
