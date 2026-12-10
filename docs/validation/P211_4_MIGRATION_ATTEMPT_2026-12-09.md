@@ -368,3 +368,29 @@ cross-module/interface edge shape
 Reverted. Resolver now covers nested select, constant selector, interface
 member and replication/concat refs; the remaining gap is the assign edge
 projection layer, not name resolution.
+
+## P211.4d edge projector attempt (2026-12-11)
+
+The inline projector was refined with:
+
+```text
+array-element vs packed-bit node shape
+constant-arm edges per BranchRef
+full-ref source + bit_slice
+runtime-call edge
+```
+
+Focused bit-precision/evidence tests passed (76/76), and full gate improved from
+54 to 22 failures. Remaining classes:
+
+```text
+signedness extension bit mapping
+generate-for parameter-index expression (x[i-1])
+parameter-filter constant node/edge
+descending slice destination dependencies
+nested generate RHS index
+scanner/fingerprint baselines
+```
+
+Reverted; no assign extractor change committed. The remaining work is the bit
+mapping/parameter constant layer, not scope names.
