@@ -258,3 +258,29 @@ tests pass). Full gate after this change: 3795 passed / 4 xfailed.
 This preserves the public array fanout depth contract without reintroducing the
 old base->load graph edge, so the root element representation can stay.
 
+## P211.4d final re-wire attempt (2026-12-10)
+
+After nested-select and constant-selector resolver fixes, assign extraction was
+wired again. Full gate:
+
+```text
+63 failed / 3733 passed / 126 deferred / 3 xfailed
+```
+
+Remaining failures are no longer dynamic-scope failures; they are the other
+half of assign extraction semantics:
+
+```text
+bit-precision edge mapping and multi-driver merge
+constant/replication/concat source edges
+interface/member and cross-module evidence
+continuous-assign source location / profile metadata
+```
+
+The wiring was reverted. HEAD is `b9ce277d`; no assign extractor change is
+committed.
+
+Conclusion: `_handle_normal_assign` cannot be replaced in isolation. P211.4d
+must migrate the complete continuous-assign edge contract (bit mapping,
+constants, concat/replication, source/evidence metadata) or explicitly keep a
+compatibility layer while the resolver gains those fields.
