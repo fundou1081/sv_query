@@ -746,7 +746,7 @@ P211 root-cause scoped-signal resolver (2026-12-09) <进行中>
 -- P211.2 ScopeContext + canonical naming core + equivalence tests <已完成>
 -- P211.3 ResolvedExpr AST traversal + contract comparison <已完成>
 -- P211.4a resolver parity: display condition vs full refs + source metadata <已完成>
--- P211.4b wire assign extractor after parity matrix <进行中>
+-- P211.4b wire assign extractor after dynamic-provenance contract <进行中>
 -- P211.4c wire always extractor after parity matrix <待做>
 -- P211.5 migrate expression-tree/OP_TERNARY branch metadata <待做>
 -- P211.6 delete duplicate mappers + anti-patch guard + one-time golden refresh <待做>

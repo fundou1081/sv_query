@@ -165,3 +165,28 @@ generate-for source-text vs per-entry refs. This closes the metadata gaps that
 caused the 39-failure wiring attempt. Extractor wiring is still not committed;
 the next step is the actual P211.4b re-wire plus full gate.
 
+## P211.4b wiring after metadata (2026-12-10)
+
+The metadata layer is committed (`cc3c1285`), but the actual assign wiring
+attempt still exposes a graph-semantics coupling:
+
+```text
+old graph:  mem --(expr "mem[i]")--> y
+new refs:   mem[i] --(expr "mem[i]")--> y
+```
+
+Marking/query propagation currently infers dynamic provenance from the
+**parent array edge**. With the element as edge source, `top.mem` fanout and
+`top.y` fanin can lose `dynamic_index=true`, producing `bus`/`bit` instead of
+`unknown`.
+
+Required before re-wiring:
+
+```text
+1. propagate RefMeta.dynamic to the parent array node or
+2. make marking/query treat a dynamic element edge as tainting its base, and
+3. update dynamic-provenance tests/goldens once, not per extractor.
+```
+
+The wiring was reverted; no extractor change is committed. This is a graph
+semantics task, not another assign-extractor patch.

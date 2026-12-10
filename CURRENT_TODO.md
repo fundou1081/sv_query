@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P211.4b wire assign extractor after parity matrix** `<进行中>`
+- **当前 item**: **P211.4b dynamic-provenance contract before assign wiring** `<进行中>`
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
