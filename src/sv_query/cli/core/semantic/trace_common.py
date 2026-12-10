@@ -227,27 +227,32 @@ def is_dynamic_index(node_id: str) -> bool:
     return bool(_DYNAMIC_INDEX_RE.search(node_id or ""))
 
 
+def _neighbor_dynamic(graph, node_id: str, incoming: bool) -> bool:
+    neighbors = (graph.predecessors(node_id) if incoming
+                 else graph.successors(node_id))
+    for other in neighbors:
+        if node_is_dynamic(graph.get_node(other)):
+            return True
+        edge = (graph.get_edge(other, node_id) if incoming
+                else graph.get_edge(node_id, other))
+        if edge is not None and _DYNAMIC_INDEX_RE.search(
+                getattr(edge, "expression", "") or ""):
+            return True
+    return False
+
+
 def has_dynamic_index(graph, node_id: str | None, incoming: bool = True) -> bool:
     """[iter_308 / PLAN P14.1] 查询涉及的边/节点里是否有动态索引。
 
     动态 memory 读的图表示是 `mem --(expr="mem[i]")--> y`（目标节点仍是数组），
-    所以只看返回节点 id 不够，要扫查询根的直接入射/出射边的 expression。
+    所以只看返回节点 id 不够，要扫查询根的直接入射/出射边的 expression，
+    也要检查相邻节点自身的 dynamic 标记（P211 元素边表示）。
     """
     if graph is None or node_id is None:
         return False
-    node = graph.get_node(node_id)
-    if node_is_dynamic(node):
+    if node_is_dynamic(graph.get_node(node_id)):
         return True
-    neighbors = (graph.predecessors(node_id) if incoming
-                 else graph.successors(node_id))
-    for other in neighbors:
-        edge = (graph.get_edge(other, node_id) if incoming
-                else graph.get_edge(node_id, other))
-        if edge is None:
-            continue
-        if _DYNAMIC_INDEX_RE.search(getattr(edge, "expression", "") or ""):
-            return True
-    return False
+    return _neighbor_dynamic(graph, node_id, incoming)
 
 
 def node_precision(node) -> str:

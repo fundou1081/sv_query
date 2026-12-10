@@ -190,3 +190,22 @@ Required before re-wiring:
 
 The wiring was reverted; no extractor change is committed. This is a graph
 semantics task, not another assign-extractor patch.
+
+## Dynamic-provenance contract (2026-12-10)
+
+Marking now treats a dynamic element edge as tainting both the element and
+its base array:
+
+```text
+mem[i] --DRIVER--> y
+  => mem[i] dynamic
+  => mem dynamic
+  => y dynamic
+```
+
+`has_dynamic_index()` also checks neighbor nodes, not only edge expressions.
+Contract test: `test_p211_dynamic_contract.py` (2 passed).
+
+This is the graph-semantics prerequisite for re-wiring assign extraction; the
+previous wiring attempts failed here (precision bus/bit instead of unknown).
+
