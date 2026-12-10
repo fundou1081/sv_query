@@ -171,16 +171,87 @@ class _AstResolver:
             return f"!{self.raw(getattr(expr, 'operand', None))}"
         return self.text(expr)
 
-    def _select(self, expr: object, kind: str) -> list[str]:
-        base = self.path(getattr(expr, "value", None))
+    def _ref_path(self, expr: object) -> str:
+        path = self.path(expr)
+        if path:
+            return path
+        if "ElementSelect" in self._kind(expr) or "RangeSelect" in self._kind(expr):
+            refs = self._select_full(expr)
+            return refs[0] if refs else ""
+        return ""
+
+    @staticmethod
+    def _int_value(val: object) -> int | None:
+        try:
+            raw = getattr(val, "integer", None)
+            return int(raw if raw is not None else str(val))
+        except (TypeError, ValueError):
+            return None
+
+    def _named_const(self, expr: object) -> int | None:
+        name = str(safe_attr(getattr(expr, "symbol", None), "name", "") or "")
+        if name in self.ctx.genvars:
+            return self._int_value(self.ctx.genvars[name])
+        return self._int_value(getattr(getattr(expr, "symbol", None), "value", None))
+
+    def _binary_const(self, expr: object) -> int | None:
+        left = self._const_value(getattr(expr, "left", None))
+        right = self._const_value(getattr(expr, "right", None))
+        op = str(safe_attr(getattr(expr, "op", None), "name", "") or "").lower()
+        if left is None or right is None:
+            return None
+        return left + right if "add" in op else left - right if "subtract" in op else None
+
+    def _const_value(self, expr: object) -> int | None:
+        kind = self._kind(expr)
+        if "Literal" in kind:
+            return self._int_value(
+                getattr(expr, "constant", None) or getattr(expr, "value", None))
+        if "NamedValue" in kind:
+            return self._named_const(expr)
+        if "Binary" in kind:
+            return self._binary_const(expr)
+        return None
+
+    def _select_text(self, expr: object) -> str:
+        val = self._const_value(expr)
+        return str(val) if val is not None else (self.raw(expr) or "?")
+
+    def _select_full(self, expr: object) -> list[str]:
+        base = self._ref_path(getattr(expr, "value", None))
         if not base:
             return []
-        if "ElementSelect" in kind:
-            sel = self.raw(getattr(expr, "selector", None)) or "?"
-            return [f"{base}[{sel}]"]
-        left = self.raw(getattr(expr, "left", None)) or "?"
-        right = self.raw(getattr(expr, "right", None)) or "?"
+        if "ElementSelect" in self._kind(expr):
+            return [f"{base}[{self._select_text(getattr(expr, 'selector', None))}]"]
+        left = self._select_text(getattr(expr, "left", None))
+        right = self._select_text(getattr(expr, "right", None))
         return [f"{base}[{left}:{right}]"]
+
+    def is_dynamic(self, expr: object) -> bool:
+        kind = self._kind(expr)
+        if "ElementSelect" in kind:
+            return not self._static_selector(getattr(expr, "selector", None))
+        if "RangeSelect" in kind:
+            return not (self._static_selector(getattr(expr, "left", None))
+                        and self._static_selector(getattr(expr, "right", None)))
+        return False
+
+    def _static_selector(self, sel: object) -> bool:
+        kind = self._kind(sel)
+        if "Literal" in kind or "Integer" in kind:
+            return True
+        if "NamedValue" in kind:
+            name = str(safe_attr(getattr(sel, "symbol", None), "name", "") or "")
+            if name in self.ctx.genvars:
+                return True
+            sym_kind = str(safe_attr(getattr(sel, "symbol", None), "kind", "")).split(".")[-1]
+            return sym_kind in ("Parameter", "LocalParameter", "EnumValue")
+        if "Binary" in kind:
+            return (self._static_selector(getattr(sel, "left", None))
+                    and self._static_selector(getattr(sel, "right", None)))
+        if "Unary" in kind or "Conversion" in kind:
+            return self._static_selector(getattr(sel, "operand", None))
+        return False
 
     def _is_const(self, expr: object) -> bool:
         if "NamedValue" not in self._kind(expr):
@@ -190,7 +261,7 @@ class _AstResolver:
             "Parameter", "LocalParameter", "EnumValue", "Genvar")
 
     def _refs_select(self, expr: object, kind: str) -> list[str]:
-        return self._select(expr, kind)
+        return self._select_full(expr)
 
     def _refs_conditional(self, expr: object, _kind: str) -> list[str]:
         out: list[str] = []
@@ -276,7 +347,13 @@ class _AstResolver:
                 f" : {self.text(getattr(expr, 'right', None))}")
 
     def _text_select(self, expr: object, kind: str) -> str:
-        return "".join(self._select(expr, kind))
+        if "ElementSelect" in kind:
+            base = self.display_path(getattr(expr, "value", None))
+            return f"{base}[{self._select_text(getattr(expr, 'selector', None))}]"
+        base = self.display_path(getattr(expr, "value", None))
+        left = self._select_text(getattr(expr, "left", None))
+        right = self._select_text(getattr(expr, "right", None))
+        return f"{base}[{left}:{right}]"
 
     def _text_nonpath(self, expr: object, kind: str) -> str:
         if "Literal" in kind:
@@ -499,7 +576,8 @@ def resolve_expr(expr: object, ctx: ScopeContext) -> ResolvedExpr:
     consts: list[str] = []
     _collect_constants(r, expr, consts)
     runtime = _call_name(core) if "Call" in r._kind(core) or "Invocation" in r._kind(core) else ""
-    meta = tuple(RefMeta(ref, dynamic="[" in ref) for ref in refs)
+    dynamic = r.is_dynamic(expr)
+    meta = tuple(RefMeta(ref, dynamic=dynamic) for ref in refs)
     return ResolvedExpr(refs=refs, condition=r.condition(core),
                         condition_refs=r.condition_refs(core),
                         branches=r.branches(core), leaves=_leaves(r, core),
