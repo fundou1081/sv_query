@@ -108,6 +108,16 @@ module m_const(output logic [3:0] y);
   assign y = 4'b1010;
 endmodule
 
+
+interface bus_if;
+  logic [7:0] data;
+  modport sink(input data);
+endinterface
+
+module m_if(bus_if.sink bus, output logic [7:0] y);
+  assign y = bus.data;
+endmodule
+
 module m_hier(input logic a, output logic y);
   logic u_y;
   m_child u_plain(.a(a), .b(a), .y(u_y));

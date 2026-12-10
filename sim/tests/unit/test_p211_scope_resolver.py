@@ -82,7 +82,7 @@ def _rhs_by_lhs():
         name = str(getattr(module, "name", ""))
         for assign in adapter.get_assignments(module):
             _lhs, rhs = _extract_assign_lr(assign)
-            ctx = ScopeContext.from_legacy_ctx(name, adapter.get_genvar_context(assign) or {})
+            ctx = ScopeContext.from_legacy_ctx(name, adapter.get_genvar_context(assign) or {}, module)
             out[name] = (rhs, ctx)
     return out
 
@@ -184,3 +184,11 @@ def test_bit_concat_replication_and_constant_contract():
     const = resolve_expr(*rows["m_const"])
     assert const.refs == ()
     assert any("1010" in c for c in const.constants)
+
+
+def test_interface_member_uses_module_port_map():
+    from sv_query.trace.core.semantic.scope_resolver import resolve_expr
+
+    rhs, ctx = _rhs_by_lhs()["m_if"]
+    got = resolve_expr(rhs, ctx)
+    assert got.refs == ("m_if.bus.data",)

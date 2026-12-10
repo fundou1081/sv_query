@@ -335,3 +335,14 @@ HierarchicalValue(ModportPort) -> <module>.<interface_port>.<member>
 ```
 
 No fixture/code was committed; the probe was reverted.
+
+## Interface/member contract resolved (2026-12-11)
+
+`ScopeContext` now carries the module object and resolves
+`HierarchicalValue(ModportPort)` through the module interface-port map:
+
+```text
+bus.data -> m_if.bus.data
+```
+
+Contract test passes. Full gate: 3797 passed / 4 xfailed.

@@ -21,9 +21,11 @@ class ScopeContext:
     scope_path: str = ""
     locals: Mapping[str, str] = field(default_factory=dict)
     genvars: Mapping[str, str | int] = field(default_factory=dict)
+    module: object | None = None
 
     @classmethod
-    def from_legacy_ctx(cls, module_path: str, ctx: Mapping | None) -> ScopeContext:
+    def from_legacy_ctx(cls, module_path: str, ctx: Mapping | None,
+                        module: object | None = None) -> ScopeContext:
         ctx = ctx or {}
         scope = str(ctx.get("__scope_path__") or "")
         local_map = {str(k): str(v) for k, v in (ctx.get("__scope_local_map__") or {}).items()}
@@ -31,7 +33,7 @@ class ScopeContext:
             local_map.setdefault(str(name), scope)
         genvars = {str(k): v for k, v in ctx.items() if not str(k).startswith("__")}
         return cls(module_path=module_path, scope_path=scope,
-                   locals=local_map, genvars=genvars)
+                   locals=local_map, genvars=genvars, module=module)
 
     def qualify(self, name: str) -> str:
         """Return one canonical id; name is qualified exactly once."""
@@ -138,7 +140,32 @@ class _AstResolver:
             base = self.path(getattr(expr, "value", None))
             member = str(safe_attr(getattr(expr, "member", None), "name", "") or "")
             return f"{base}.{member}" if base and member else base
+        if "HierarchicalValue" in kind:
+            return self._interface_path(expr)
         return ""
+
+    @staticmethod
+    def _interface_port_name(module: object, decl_name: str) -> str:
+        for port in getattr(module, "body", None) or []:
+            if "InterfacePort" not in str(getattr(port, "kind", "")):
+                continue
+            idef = getattr(port, "interfaceDef", None)
+            if idef is None or str(safe_attr(idef, "name", "") or "") != decl_name:
+                continue
+            pname = str(safe_attr(port, "name", "") or "")
+            if pname:
+                return pname
+        return ""
+
+    def _interface_path(self, expr: object) -> str:
+        sym = getattr(expr, "symbol", None)
+        member = str(safe_attr(sym, "name", "") or "")
+        decl_name = str(safe_attr(
+            getattr(sym, "declaringDefinition", None), "name", "") or "")
+        if not member or not decl_name or self.ctx.module is None:
+            return ""
+        port = self._interface_port_name(self.ctx.module, decl_name)
+        return f"{self.ctx.module_path}.{port}.{member}" if port else ""
 
     def path(self, expr: object) -> str:
         kind = self._kind(expr)
