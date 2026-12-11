@@ -40,6 +40,8 @@ from typing import Any, Callable
 
 from ..ast_utils import kind_matches, unwrap
 from ..graph.models import EdgeKind, NodeKind, TraceNode
+from ..semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver
+from ..semantic.scope_resolver import ScopeContext, resolve_expr
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +85,40 @@ def _assignment_location(assign, h):
                           column=loc[2])
 
 
+def _attach_driver_contract(assign, module, module_name, genvar_ctx,
+                           result, start: int, *, h) -> None:
+    """P212.4 bridge: attach typed driver metadata to existing edges."""
+    import os
+    if os.environ.get("SVQ_TYPED_DRIVER") != "1":
+        return
+    _lhs, rhs_expr = _extract_assign_lr(assign)
+    if rhs_expr is None:
+        return
+    resolved = resolve_expr(
+        rhs_expr, ScopeContext.from_legacy_ctx(module_name, genvar_ctx, module))
+    meta = {m.id: m for m in resolved.ref_meta}
+    for edge in result.edges[start:]:
+        if edge.kind != EdgeKind.DRIVER:
+            continue
+        ref = meta.get(edge.src)
+        if ref is not None:
+            driver = ResolvedDriver(
+                dst=edge.dst,
+                refs=(DriverRef.from_meta(ref),),
+                condition=edge.condition,
+                source_text=resolved.source_text,
+                direct_copy=not resolved.branches,
+            )
+        elif edge.src and (edge.src[0].isdigit() or edge.src.startswith("'")):
+            driver = ResolvedDriver(
+                dst=edge.dst, constants=(edge.src,),
+                condition=edge.condition, source_text=resolved.source_text,
+                direct_copy=True)
+        else:
+            continue
+        attach_resolved_driver(edge, driver)
+
+
 def _apply_assignment_location(result, start: int, location) -> None:
     if location is None:
         return
@@ -117,6 +153,8 @@ def create_assign_edges(module, result, module_name, *, h: 'AssignHelpers'):
             handled = _handle_binary_invocation_assign(assign, raw_lhs, raw_rhs, module, result, module_name, genvar_ctx, h=h)
         if not handled:
             _handle_normal_assign(assign, module, result, module_name, genvar_ctx, h=h)
+        _attach_driver_contract(assign, module, module_name, genvar_ctx,
+                                result, start, h=h)
         _apply_assignment_location(result, start, _assignment_location(assign, h))
 
 

@@ -685,7 +685,7 @@ def resolve_expr(expr: object, ctx: ScopeContext) -> ResolvedExpr:
     consts: list[str] = []
     _collect_constants(r, expr, consts)
     runtime = _call_name(core) if "Call" in r._kind(core) or "Invocation" in r._kind(core) else ""
-    layout = r.layout(expr) if len(refs) == 1 else None
+    layout = r.layout(core) if len(refs) == 1 else None
     meta = tuple(
         RefMeta(ref, dynamic=r.is_dynamic(expr),
                 width=layout.width if layout else None,

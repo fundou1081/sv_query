@@ -49,3 +49,21 @@ def test_select_info_is_optional_json_safe():
     assert ref.array_element is True
     assert ref.dynamic is True
     assert ref.select[0] == "dynamic"
+
+
+def test_real_assign_edge_carries_driver_when_enabled(monkeypatch):
+    from sv_query.trace.unified_tracer import UnifiedTracer
+
+    monkeypatch.setenv("SVQ_TYPED_DRIVER", "1")
+    tracer = UnifiedTracer(sources={"t.sv": """
+module top(input logic [3:0] a, output logic [7:0] y);
+  assign y = a;
+endmodule
+"""}, log_level="ERROR")
+    graph = tracer.build_graph(use_cache=False)
+    edge = graph.get_edge("top.a", "top.y")
+    driver = get_resolved_driver(edge)
+    assert driver is not None
+    assert driver.refs[0].id == "top.a"
+    assert driver.refs[0].width == (3, 0)
+    assert driver.direct_copy is True
