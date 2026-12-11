@@ -192,3 +192,21 @@ def test_interface_member_uses_module_port_map():
     rhs, ctx = _rhs_by_lhs()["m_if"]
     got = resolve_expr(rhs, ctx)
     assert got.refs == ("m_if.bus.data",)
+
+
+def test_ref_meta_carries_semantic_layout():
+    from sv_query.trace.core.semantic.scope_resolver import resolve_expr
+
+    rows = _rhs_by_lhs()
+    bit = resolve_expr(*rows["m_bit"])
+    meta = bit.ref_meta[0]
+    assert meta.base_id == "m_bit.a"
+    assert meta.width == (3, 0)
+    assert meta.select.kind == "range"
+    assert (meta.select.msb, meta.select.lsb) == (7, 4)
+    array = resolve_expr(*rows["m_array"])
+    meta = array.ref_meta[0]
+    assert meta.base_id == "m_array.mem"
+    assert meta.array_element is True
+    assert meta.width == (7, 0)
+    assert meta.dynamic is True

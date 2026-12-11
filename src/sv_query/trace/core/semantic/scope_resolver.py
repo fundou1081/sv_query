@@ -57,10 +57,21 @@ class BranchRef:
 
 
 @dataclass(frozen=True)
+class SelectInfo:
+    kind: str
+    msb: int | None = None
+    lsb: int | None = None
+
+
+@dataclass(frozen=True)
 class RefMeta:
     id: str
     dynamic: bool = False
     width: tuple[int, int] | None = None
+    signed: bool | None = None
+    base_id: str = ""
+    array_element: bool = False
+    select: SelectInfo | None = None
 
 
 @dataclass(frozen=True)
@@ -166,6 +177,48 @@ class _AstResolver:
             return ""
         port = self._interface_port_name(self.ctx.module, decl_name)
         return f"{self.ctx.module_path}.{port}.{member}" if port else ""
+
+    def layout(self, expr: object) -> RefMeta:
+        kind = self._kind(expr)
+        if "NamedValue" in kind or "IdentifierName" in kind:
+            sym = getattr(expr, "symbol", None)
+            width, signed, is_array = _symbol_layout(sym)
+            ref = self._atom(expr, True, self.ctx)
+            return RefMeta(id=ref, width=width, signed=signed,
+                           base_id=ref, array_element=is_array,
+                           dynamic=False)
+        if "ElementSelect" in kind:
+            base = self._ref_path(getattr(expr, "value", None))
+            base_expr = getattr(expr, "value", None)
+            base_sym = getattr(base_expr, "symbol", None)
+            width, signed, is_array = _symbol_layout(base_sym)
+            sel = self._select_info(getattr(expr, "selector", None))
+            return RefMeta(id=f"{base}[{self._select_text(getattr(expr, 'selector', None))}]",
+                           width=width if is_array else (0, 0),
+                           signed=signed, base_id=base,
+                           array_element=is_array, select=sel,
+                           dynamic=self.is_dynamic(expr))
+        if "RangeSelect" in kind:
+            base = self._ref_path(getattr(expr, "value", None))
+            base_sym = getattr(getattr(expr, "value", None), "symbol", None)
+            width, signed, is_array = _symbol_layout(base_sym)
+            left = self._const_value(getattr(expr, "left", None))
+            right = self._const_value(getattr(expr, "right", None))
+            sel = SelectInfo("range", left, right)
+            w = (abs(left - right) + 1 if left is not None and right is not None
+                 else None)
+            return RefMeta(id=f"{base}[{self._select_text(getattr(expr, 'left', None))}:"
+                              f"{self._select_text(getattr(expr, 'right', None))}]",
+                           width=(w - 1, 0) if w else width,
+                           signed=signed, base_id=base, array_element=is_array,
+                           select=sel, dynamic=self.is_dynamic(expr))
+        return RefMeta(id="")
+
+    def _select_info(self, sel: object) -> SelectInfo:
+        val = self._const_value(sel)
+        if val is not None:
+            return SelectInfo("bit", val, val)
+        return SelectInfo("dynamic")
 
     def path(self, expr: object) -> str:
         kind = self._kind(expr)
@@ -515,6 +568,31 @@ class _AstResolver:
         return (BranchRef(cond, left, crefs), BranchRef(neg, right, crefs))
 
 
+def _type_layout(ty: object) -> tuple[tuple[int, int] | None, bool | None]:
+    if ty is None:
+        return None, None
+    signed = getattr(ty, "isSigned", None)
+    if getattr(ty, "isUnpackedArray", False):
+        ty = getattr(ty, "elementType", None)
+        if ty is None:
+            return None, signed
+    if not getattr(ty, "hasFixedRange", False):
+        return None, signed
+    text = str(ty.getBitVectorRange())
+    try:
+        left, right = text.strip("[]").split(":")
+        return (int(left), int(right)), signed
+    except (ValueError, TypeError):
+        return None, signed
+
+
+def _symbol_layout(sym: object) -> tuple[tuple[int, int] | None, bool | None, bool]:
+    ty = getattr(getattr(sym, "declaredType", None), "type", None)
+    is_array = bool(getattr(ty, "isUnpackedArray", False))
+    width, signed = _type_layout(ty)
+    return width, signed, is_array
+
+
 _RUNTIME_CALLS = {"$random", "$urandom", "$urandom_range", "$time"}
 
 
@@ -607,8 +685,15 @@ def resolve_expr(expr: object, ctx: ScopeContext) -> ResolvedExpr:
     consts: list[str] = []
     _collect_constants(r, expr, consts)
     runtime = _call_name(core) if "Call" in r._kind(core) or "Invocation" in r._kind(core) else ""
-    dynamic = r.is_dynamic(expr)
-    meta = tuple(RefMeta(ref, dynamic=dynamic) for ref in refs)
+    layout = r.layout(expr) if len(refs) == 1 else None
+    meta = tuple(
+        RefMeta(ref, dynamic=r.is_dynamic(expr),
+                width=layout.width if layout else None,
+                signed=layout.signed if layout else None,
+                base_id=layout.base_id if layout else ref,
+                array_element=layout.array_element if layout else False,
+                select=layout.select if layout else None)
+        for ref in refs)
     return ResolvedExpr(refs=refs, condition=r.condition(core),
                         condition_refs=r.condition_refs(core),
                         branches=r.branches(core), leaves=_leaves(r, core),
