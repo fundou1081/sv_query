@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P212.2 ResolvedDriver + TraceEdge metadata + serialization <进行中>
+current item : P212.3 BitLayoutPass: copy/slice/constant/concat/replication <进行中>
 
 ## 计划树
 
@@ -743,8 +743,8 @@ P207 release engineering discipline (2026-12-07 retrospective) <已完成>
 
 P212 typed edge/layout contract (2026-12-11) <进行中>
 -- P212.1 RefMeta semantic layout: width/signed/select/array/dynamic <已完成>
--- P212.2 ResolvedDriver + TraceEdge metadata + serialization <进行中>
--- P212.3 BitLayoutPass: copy/slice/constant/concat/replication <待做>
+-- P212.2 ResolvedDriver + TraceEdge metadata + serialization <已完成>
+-- P212.3 BitLayoutPass: copy/slice/constant/concat/replication <进行中>
 -- P212.4 wire assign/always; delete legacy bit/source inference <待做>
 -- P212.5 full gate + one-time golden refresh + independent review <待做>
 

@@ -212,6 +212,7 @@
 | C-193 | interface member resolution: ScopeContext.module port map maps HierarchicalValue(ModportPort) to module.port.member; contract test 18 resolver tests | code/test | `scope_resolver._interface_path`; `test_p211_scope_resolver.py` | `scoped` |
 | C-194 | supervised/semantic bit layout must be typed (RefMeta + ResolvedDriver + BitLayoutPass), not inferred from edge expression strings/node shape; P211.4d blocked pending P212 | design | `docs/dev/TYPED_EDGE_LAYOUT.md`; PLAN P212 | `scoped` |
 | C-195 | P212.1 typed RefMeta: select/base/width/signed/array_element/dynamic from semantic declaredType; 19 resolver tests | code/test | `scope_resolver._type_layout`; `test_p211_scope_resolver.py` | `scoped` |
+| C-196 | P212.2 ResolvedDriver on TraceEdge.extra: refs/base/select/width/signed/constants/source_text/direct_copy JSON roundtrip; 3 tests | code/test | `driver_contract.py`; `test_p212_2_driver_contract.py` | `scoped` |
 
 ---
 

@@ -1,0 +1,111 @@
+"""P212.2 — typed driver descriptor carried on TraceEdge.extra.
+
+No extractor is wired to this contract yet. The serializer already preserves
+JSON-safe `edge.extra`, so snapshot round-trip needs no schema fork.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+from .scope_resolver import RefMeta, ResolvedExpr
+
+
+@dataclass(frozen=True)
+class DriverRef:
+    id: str
+    base_id: str = ""
+    width: tuple[int, int] | None = None
+    signed: bool | None = None
+    array_element: bool = False
+    dynamic: bool = False
+    select: tuple[str, int | None, int | None] | None = None
+
+    @classmethod
+    def from_meta(cls, meta: RefMeta) -> DriverRef:
+        select = None
+        if meta.select is not None:
+            select = (meta.select.kind, meta.select.msb, meta.select.lsb)
+        return cls(id=meta.id, base_id=meta.base_id, width=meta.width,
+                   signed=meta.signed, array_element=meta.array_element,
+                   dynamic=meta.dynamic, select=select)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "base_id": self.base_id,
+            "width": list(self.width) if self.width else None,
+            "signed": self.signed,
+            "array_element": self.array_element,
+            "dynamic": self.dynamic,
+            "select": list(self.select) if self.select else None,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> DriverRef:
+        width = data.get("width")
+        select = data.get("select")
+        return cls(
+            id=str(data.get("id", "")),
+            base_id=str(data.get("base_id", "")),
+            width=(int(width[0]), int(width[1])) if width else None,
+            signed=data.get("signed"),
+            array_element=bool(data.get("array_element", False)),
+            dynamic=bool(data.get("dynamic", False)),
+            select=(str(select[0]), select[1], select[2]) if select else None,
+        )
+
+
+@dataclass(frozen=True)
+class ResolvedDriver:
+    dst: str
+    refs: tuple[DriverRef, ...] = ()
+    constants: tuple[str, ...] = ()
+    condition: str = ""
+    source_text: str = ""
+    direct_copy: bool = False
+    segments: tuple[dict[str, Any], ...] = field(default_factory=tuple)
+
+    @classmethod
+    def from_expr(cls, dst: str, resolved: ResolvedExpr,
+                  *, direct_copy: bool = False) -> ResolvedDriver:
+        return cls(
+            dst=dst,
+            refs=tuple(DriverRef.from_meta(m) for m in resolved.ref_meta),
+            constants=tuple(resolved.constants),
+            condition=resolved.condition,
+            source_text=resolved.source_text,
+            direct_copy=direct_copy,
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "dst": self.dst,
+            "refs": [r.to_dict() for r in self.refs],
+            "constants": list(self.constants),
+            "condition": self.condition,
+            "source_text": self.source_text,
+            "direct_copy": self.direct_copy,
+            "segments": [dict(s) for s in self.segments],
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ResolvedDriver:
+        return cls(
+            dst=str(data.get("dst", "")),
+            refs=tuple(DriverRef.from_dict(r) for r in data.get("refs") or []),
+            constants=tuple(str(c) for c in data.get("constants") or []),
+            condition=str(data.get("condition", "")),
+            source_text=str(data.get("source_text", "")),
+            direct_copy=bool(data.get("direct_copy", False)),
+            segments=tuple(dict(s) for s in data.get("segments") or []),
+        )
+
+
+def attach_resolved_driver(edge: Any, driver: ResolvedDriver) -> None:
+    edge.extra["resolved_driver"] = driver.to_dict()
+
+
+def get_resolved_driver(edge: Any) -> ResolvedDriver | None:
+    data = (getattr(edge, "extra", None) or {}).get("resolved_driver")
+    return ResolvedDriver.from_dict(data) if isinstance(data, dict) else None
