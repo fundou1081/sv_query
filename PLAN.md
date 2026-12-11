@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P212.4c shadow graph diff + BitLayoutPolicy table <进行中>
+current item : P213.1 EdgeEnd/BitRef/Precision types + TraceEdge schema fields <进行中>
 
 ## 计划树
 
@@ -741,16 +741,24 @@ P207 release engineering discipline (2026-12-07 retrospective) <已完成>
 -- P207.2 RELEASE/CODE_REVIEW_PROTOCOL/AGENTS freeze + batch-P2 + CI-evidence rules <已完成>
 -- P207.3 0.3.16 dry-run: measure freeze-to-publish time and close the loop <已完成>
 
-P212 typed edge/layout contract (2026-12-11) <进行中>
+P213 typed graph endpoint architecture (2026-12-11) <进行中>
+-- P213.1 EdgeEnd/BitRef/Precision types + TraceEdge schema fields <进行中>
+-- P213.2 assign extractor dual-writes typed endpoints <待做>
+-- P213.3 EndpointCompiler for bit/range/constant/extension <待做>
+-- P213.4 query consumes endpoints + explicit coarse fallback <待做>
+-- P213.5 delete legacy string inference + snapshot migration <待做>
+-- P213.6 independent review + full gate <待做>
+
+P212 typed edge/layout contract (2026-12-11) <阻塞>
 -- P212.1 RefMeta semantic layout: width/signed/select/array/dynamic <已完成>
 -- P212.2 ResolvedDriver + TraceEdge metadata + serialization <已完成>
 -- P212.3 BitLayoutPass: copy/slice/constant/concat/replication <已完成>
 -- P212.4a attach ResolvedDriver to real assign edges behind flag <已完成>
 -- P212.4b typed layout parity probes (slice/load/struct/coarse) <已完成>
--- P212.4c shadow graph diff + BitLayoutPolicy table <进行中>
--- P212.4d enable policy rows one at a time; default switch <待做>
--- P212.4e delete legacy inference; golden refresh <待做>
--- P212.5 full gate + one-time golden refresh + independent review <待做>
+-- P212.4c shadow graph diff + BitLayoutPolicy table <阻塞>
+-- P212.4d enable policy rows one at a time; default switch <阻塞>
+-- P212.4e delete legacy inference; golden refresh <阻塞>
+-- P212.5 full gate + one-time golden refresh + independent review <阻塞>
 
 P211 root-cause scoped-signal resolver (2026-12-09) <进行中>
 -- P211.1 inventory every scope/name path + 13-row contract matrix fixtures <已完成>

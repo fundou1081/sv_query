@@ -132,3 +132,8 @@ full gate: 3809 passed / 4 xfailed
 
 This document is the decision record: do not continue global default switching
 without shadow diff + policy table.
+> **Correction (2026-12-11):** shadow graph diff + BitLayoutPolicy table is a
+> migration instrument, not the root fix. The root defect is the stringly-typed
+> graph endpoint model. See [GRAPH_ENDPOINT_ARCHITECTURE](GRAPH_ENDPOINT_ARCHITECTURE.md)
+> and PLAN P213. Do not implement P212.4c as the final architecture.
+

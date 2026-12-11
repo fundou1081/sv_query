@@ -1,0 +1,205 @@
+# P213 — typed graph endpoints (root architecture fix)
+
+Date: 2026-12-11. Status: architecture decision, implementation prepared.
+Supersedes the P212.4c “shadow diff + policy table” plan as the root fix.
+
+## 1. The architectural defect
+
+`SignalGraph` is stringly typed:
+
+```text
+signal identity = "top.a"
+bit identity    = "top.a[3]"
+slice identity  = "top.a[7:4]"
+precision       = inferred later from strings / node shape
+```
+
+`TraceEdge.src` and `dst` are plain strings. Bit nodes are synthesized by
+`bit_expansion.py` using:
+
+```text
+node-id regex  ^(.+?)\[(\d+):(\d+)\]$
+edge.expression string equality for direct copy
+late node metadata for signedness
+```
+
+The resolver already knows `width`, `signed`, `select`, `array_element`, but the
+graph model cannot store this. It is flattened into a string, then recovered by
+heuristics. Every extractor/pass/query is therefore coupled to a naming
+convention, and replacing one projection layer changes the behavior of all
+others.
+
+The “policy matrix” observed in tests is not a spec. It is the accidental
+behavior of this stringly pipeline. Encoding it as configuration would
+institutionalize the defect.
+
+## 2. Target model
+
+### 2.1 Endpoint types
+
+```python
+@dataclass(frozen=True)
+class SignalRef:
+    id: str
+
+@dataclass(frozen=True)
+class BitRef:
+    signal_id: str
+    index: int
+
+@dataclass(frozen=True)
+class RangeRef:
+    signal_id: str
+    msb: int
+    lsb: int
+
+EdgeEnd = SignalRef | BitRef | RangeRef
+```
+
+Rules:
+
+```text
+bit identity is (signal_id, index), not "[index]" parsing
+range identity is (signal_id, msb, lsb), not "[msb:lsb]" parsing
+string ids remain display/CLI aliases only
+```
+
+### 2.2 Precision
+
+```python
+class Precision(StrEnum):
+    BIT = "bit"       # exact bit endpoint
+    BUS = "bus"       # whole declared signal
+    COARSE = "coarse" # intentionally not bit-mapped
+```
+
+`COARSE` must be explicit in the edge. It must never be inferred from a missing
+bit node or from a test expectation.
+
+### 2.3 TraceEdge additive fields
+
+P213.1 adds fields without changing existing behavior:
+
+```python
+TraceEdge:
+    src: str                 # legacy/display
+    dst: str                 # legacy/display
+    src_end: EdgeEnd | None = None
+    dst_end: EdgeEnd | None = None
+    precision: Precision | None = None
+```
+
+Serialization:
+
+```json
+{
+  "src": "top.a[3]",
+  "src_end": {"kind": "bit", "signal_id": "top.a", "index": 3},
+  "dst_end": {"kind": "signal", "id": "top.y[5]"},
+  "precision": "bit"
+}
+```
+
+Old snapshots without these keys deserialize to `None`; no schema break.
+
+### 2.4 Invariants
+
+```text
+1. Endpoint is source of truth; string id is derived/display.
+2. BitRef/RangeRef implies precision=BIT.
+3. Whole-signal copy implies BUS or explicit COARSE.
+4. No graph pass may parse node ids to recover endpoints.
+5. No query may infer precision from expression strings.
+6. Widening/sign extension is a compiler rule, not an extractor rule.
+```
+
+## 3. Layout compiler
+
+Replace string post-processing with:
+
+```text
+ResolvedDriver (typed)
+  -> EndpointCompiler
+       direct SignalRef       -> whole-bus edge
+       BitRef/RangeRef        -> bit edges
+       CONCAT/REPLICATION     -> segments
+       constants              -> literal bit endpoints
+       unsigned/signed widen  -> explicit extension endpoints
+  -> Graph endpoints
+```
+
+Compiler inputs carry precision decisions from resolver metadata, not from
+`edge.expression` strings.
+
+## 4. Query semantics
+
+```text
+trace_fanin("top.y[5]")
+  -> resolve BitRef(top.y, 5)
+  -> follow BIT edges
+  -> only fall back to BUS/COARSE when no BIT edge exists
+```
+
+Fallback must be explicit in the result metadata:
+
+```json
+{"precision": "bus_fallback", "reason": "no_bit_driver"}
+```
+
+## 5. Migration phases
+
+```text
+P213.1  EdgeEnd/BitRef/Precision types; additive TraceEdge fields;
+        serialization + round-trip tests; no behavior change
+P213.2  assign extractor dual-writes src_end/dst_end/precision;
+        old string path remains public
+P213.3  EndpointCompiler for bit/range/constant/extension; shadow compare
+        against old bit_expansion
+P213.4  query consumes endpoints + explicit coarse fallback
+P213.5  delete bit_expansion string inference; snapshot v2 migration;
+        one-time golden refresh
+P213.6  independent read-only review + full gate
+```
+
+P213.1 must be schema-compatible and green. P213.2–P213.4 use shadow
+comparison only as verification, not as a policy table.
+
+## 6. Acceptance
+
+```text
+no regex parsing of node ids in graph passes
+no expression-string equality in bit layout
+every edge has endpoint + precision (new graphs)
+bit query follows typed endpoints first
+coarse fallback is explicitly recorded
+old snapshots still load
+full canonical gate green at P213.5
+independent review at P213.6
+```
+
+## 7. Cost and risk
+
+- Touches graph model, serialization, extractors, query, snapshots.
+- P213.1 is safe; P213.2–P213.4 can keep old public behavior while dual-writing.
+- P213.5 is the only intentional behavior/golden migration; it must land with a
+  review artifact and a schema version note.
+
+## 8. Relationship to P212
+
+Keep:
+
+```text
+RefMeta typed layout
+ResolvedDriver
+BitLayoutPass as algorithm prototype
+parity probes
+```
+
+Stop:
+
+```text
+global default switching
+shadow-diff policy table as the root fix
+```
+
+P212.4c–e and P212.5 are superseded by P213.1–P213.6.

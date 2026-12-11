@@ -218,6 +218,7 @@
 | C-199 | P212.4b BitLayoutPass parity probes: pure-bus coarse, LHS slice fanout, expression load, struct member; 4 tests pass with pass invoked manually | code/test | `test_p212_4_bit_parity.py`; typed pass improvements | `scoped` |
 | C-200 | P212.4 migration decision: no global typed-layout switch; use shadow old/new graph diff + explicit BitLayoutPolicy table, enable policy rows one at a time | design | `docs/dev/BIT_LAYOUT_MIGRATION.md`; PLAN P212.4c | `scoped` |
 | C-201 | complete issue history P208.1–P212.4 recorded with every related commit/review/artifact; no behavior change | docs | `docs/dev/ISSUE_HISTORY_DYNAMIC_SCOPE_BIT_LAYOUT.md` | `verified` |
+| C-202 | root architecture: graph endpoints must be typed (SignalRef/BitRef/RangeRef + explicit Precision); string ids are display only; P212.4c policy table superseded by P213 | design | `docs/dev/GRAPH_ENDPOINT_ARCHITECTURE.md`; PLAN P213 | `scoped` |
 
 ---
 
