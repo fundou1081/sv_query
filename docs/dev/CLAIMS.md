@@ -210,6 +210,7 @@
 | C-191 | dynamic element fanout transparency: base array fans out through dynamic element child at depth 1; query contract test 3 pass | code/test | `_dynamic_element_fallback`; `test_p211_dynamic_contract.py` | `scoped` |
 | C-192 | P211.4d resolver contract rows for bit select/concat/replication/constant; full ids + constants metadata; no extractor wiring | code/test | `test_p211_scope_resolver.py`; 17 tests | `scoped` |
 | C-193 | interface member resolution: ScopeContext.module port map maps HierarchicalValue(ModportPort) to module.port.member; contract test 18 resolver tests | code/test | `scope_resolver._interface_path`; `test_p211_scope_resolver.py` | `scoped` |
+| C-194 | supervised/semantic bit layout must be typed (RefMeta + ResolvedDriver + BitLayoutPass), not inferred from edge expression strings/node shape; P211.4d blocked pending P212 | design | `docs/dev/TYPED_EDGE_LAYOUT.md`; PLAN P212 | `scoped` |
 
 ---
 

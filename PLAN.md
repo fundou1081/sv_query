@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P211.4d wire assign extractor after dynamic contract <进行中>
+current item : P212.1 RefMeta semantic layout: width/signed/select/array/dynamic <进行中>
 
 ## 计划树
 
@@ -741,6 +741,13 @@ P207 release engineering discipline (2026-12-07 retrospective) <已完成>
 -- P207.2 RELEASE/CODE_REVIEW_PROTOCOL/AGENTS freeze + batch-P2 + CI-evidence rules <已完成>
 -- P207.3 0.3.16 dry-run: measure freeze-to-publish time and close the loop <已完成>
 
+P212 typed edge/layout contract (2026-12-11) <进行中>
+-- P212.1 RefMeta semantic layout: width/signed/select/array/dynamic <进行中>
+-- P212.2 ResolvedDriver + TraceEdge metadata + serialization <待做>
+-- P212.3 BitLayoutPass: copy/slice/constant/concat/replication <待做>
+-- P212.4 wire assign/always; delete legacy bit/source inference <待做>
+-- P212.5 full gate + one-time golden refresh + independent review <待做>
+
 P211 root-cause scoped-signal resolver (2026-12-09) <进行中>
 -- P211.1 inventory every scope/name path + 13-row contract matrix fixtures <已完成>
 -- P211.2 ScopeContext + canonical naming core + equivalence tests <已完成>
@@ -748,7 +755,7 @@ P211 root-cause scoped-signal resolver (2026-12-09) <进行中>
 -- P211.4a resolver parity: display condition vs full refs + source metadata <已完成>
 -- P211.4b dynamic-provenance contract for element edges <已完成>
 -- P211.4c dynamic element query contract (fanout transparency) <已完成>
--- P211.4d wire assign extractor after dynamic contract <进行中>
+-- P211.4d wire assign extractor after dynamic contract <阻塞>
 -- P211.4e wire always extractor after parity matrix <待做>
 -- P211.5 migrate expression-tree/OP_TERNARY branch metadata <待做>
 -- P211.6 delete duplicate mappers + anti-patch guard + one-time golden refresh <待做>
