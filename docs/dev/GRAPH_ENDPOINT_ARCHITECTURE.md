@@ -1,7 +1,11 @@
 # P213 — typed graph endpoints (root architecture fix)
 
-Date: 2026-12-11. Status: architecture decision, implementation prepared.
-Supersedes the P212.4c “shadow diff + policy table” plan as the root fix.
+Date: 2026-12-11. Status: architecture decision; P213.1 change inventory
+recorded, code not started. Supersedes the P212.4c “shadow diff + policy table”
+plan as the root fix.
+
+P213.1 implementation inventory (file-level blast radius, decisions, test
+matrix, baseline updates): [P213_1_ENDPOINT_SCHEMA.md](P213_1_ENDPOINT_SCHEMA.md).
 
 ## 1. The architectural defect
 
@@ -64,6 +68,18 @@ range identity is (signal_id, msb, lsb), not "[msb:lsb]" parsing
 string ids remain display/CLI aliases only
 ```
 
+`RangeRef.msb/lsb` are the declared left/right bounds, not numeric min/max:
+`[0:7]` stores `msb=0, lsb=7` and `width = abs(msb-lsb)+1`. Direction is needed
+for bit-offset conversion and belongs to the endpoint compiler (P213.3), not
+to the endpoint type.
+
+P213.1 models **packed bits only**. Unpacked array element/slice and dynamic
+selects are explicitly out of the typed endpoint model for now: they keep
+their canonical node id as a `SignalRef` with `precision=COARSE`, preserving
+trace identity and dynamic provenance. If P213.3 needs typed element identity,
+it must add an explicit endpoint type (additive, reviewed); it must not infer
+element-ness from `"[" in id`.
+
 ### 2.2 Precision
 
 ```python
@@ -101,6 +117,13 @@ Serialization:
 ```
 
 Old snapshots without these keys deserialize to `None`; no schema break.
+
+P213.1 always emits the three keys, including `null`, because the snapshot
+surface contract derives its edge field set from `dataclasses.fields(TraceEdge)`.
+This changes `graph_sha` in `tools/graph_fingerprint_baseline.json` but must
+not change `query_sha` or `stage_order`; the inventory doc records the exact
+verification. `None` means “not yet typed”, not `COARSE`; `COARSE` must be
+written explicitly by a producer.
 
 ### 2.4 Invariants
 

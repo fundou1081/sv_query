@@ -3,13 +3,16 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-07（GPGPU corpus findings triaged）
+> **最后更新**: 2026-12-11（P213.1 endpoint schema inventory recorded）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P211.4d wire assign extractor after query contract** `<进行中>`
+- **当前 item**: **P213.1 EdgeEnd/BitRef/Precision types + TraceEdge schema fields** `<进行中>`
+- **当前动作**: 变更清单已记录（[P213_1_ENDPOINT_SCHEMA.md](docs/dev/P213_1_ENDPOINT_SCHEMA.md)）；**代码未开始**。
+  下一步按该文档 §8 顺序实现：`endpoints.py` → `TraceEdge` 字段/序列化 → 测试 →
+  fingerprint baseline → 全量 gate。
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
@@ -24,6 +27,8 @@ canonical:  3809 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 
+- P213.1 尚未改代码，canonical 计数未变；新增测试落地后以 gate 实测为准并同步
+  [docs/INDEX.md](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)。
 - 126 deferred = opensource suite（外部 corpus/tool 缺失时按 marker skip），不是 126 unexecuted；
 - 计数真相源：[docs/INDEX.md](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)。
 
@@ -44,5 +49,7 @@ opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + S
 - 不要回到 `svq exp` 统一入口（已退役）；
 - 不要用旧 `visualize` / `cdc` / `timing` / `sva` / `risk` 作为当前示例；
 - 不要把 126 deferred 写成 unexecuted；
+- 不要把 P212.4c 的 shadow graph + BitLayoutPolicy table 当最终架构（已由 P213
+  typed endpoints 取代）；
 - 不要在未标定的 `trace impact` 风险分上做绝对风险声明；
 - 禁止新增“按信号名猜 reset/clock/CDC/类型”的语义逻辑，除非 PLAN/CLAIMS 显式许可且扫描器上报。

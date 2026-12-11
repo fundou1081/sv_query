@@ -100,7 +100,14 @@ Keep old projection forever and route only names through resolver.
 
 Rejected: two semantics owners, violates AGENTS rule 16.
 
-## 5. Proposed architecture (P213)
+## 5. Historical plan (superseded 2026-12-11)
+
+> The shadow-graph + policy-table sequence below is **history only**. It was
+> superseded by the typed-endpoint architecture because it institutionalized
+> the stringly-typed graph defect rather than fixing it. Do not implement this
+> sequence. Current plan:
+> [GRAPH_ENDPOINT_ARCHITECTURE.md](GRAPH_ENDPOINT_ARCHITECTURE.md) /
+> [P213_1_ENDPOINT_SCHEMA.md](P213_1_ENDPOINT_SCHEMA.md).
 
 ```text
 Resolver
@@ -127,13 +134,10 @@ P213.6 independent review + full gate
 old graph: public, unchanged
 typed contracts: RefMeta / ResolvedDriver / BitLayoutPass
 default typed layout: off
-full gate: 3809 passed / 4 xfailed
+full gate: owned by docs/INDEX.md (green at P212.4b)
 ```
 
-This document is the decision record: do not continue global default switching
-without shadow diff + policy table.
-> **Correction (2026-12-11):** shadow graph diff + BitLayoutPolicy table is a
-> migration instrument, not the root fix. The root defect is the stringly-typed
-> graph endpoint model. See [GRAPH_ENDPOINT_ARCHITECTURE](GRAPH_ENDPOINT_ARCHITECTURE.md)
-> and PLAN P213. Do not implement P212.4c as the final architecture.
+This document is the decision record of the rejected policy-table route.
+Do not continue global default switching or implement P212.4c; use the typed
+endpoint plan instead.
 
