@@ -47,6 +47,7 @@
 | [dev/SEMANTIC_SCOPE_RESOLVER.md](dev/SEMANTIC_SCOPE_RESOLVER.md) | **P211**: canonical scoped-signal resolver / anti-patch rule |
 | [dev/TYPED_EDGE_LAYOUT.md](dev/TYPED_EDGE_LAYOUT.md) | **P212**: typed edge/layout contract for bit/signedness projection |
 | [dev/BIT_LAYOUT_MIGRATION.md](dev/BIT_LAYOUT_MIGRATION.md) | **P212.4**: migration attempts, policy matrix, shadow-graph decision |
+| [dev/ISSUE_HISTORY_DYNAMIC_SCOPE_BIT_LAYOUT.md](dev/ISSUE_HISTORY_DYNAMIC_SCOPE_BIT_LAYOUT.md) | **Complete issue history** P208.1→P212.4: commits, reviews, attempts |
 | [dev/SNAPSHOT_SURFACE.md](dev/SNAPSHOT_SURFACE.md) | **快照能力面矩阵 (P158.9.2)**: 字段级保真 / 命令级支持面 / 显式不保证清单 |
 | [dev/CLAIMS.md](dev/CLAIMS.md) | **claim 台账**: 公开能力的证据与状态 |
 | [dev/CI_PINS.md](dev/CI_PINS.md) | CI action/tool pin policy |
