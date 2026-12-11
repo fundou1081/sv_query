@@ -8,11 +8,13 @@ from __future__ import annotations
 import re
 
 from ...graph.models import EdgeKind, NodeKind, TraceEdge, TraceNode
-from ...semantic.driver_contract import get_resolved_driver
+from ...semantic.driver_contract import ResolvedDriver, get_resolved_driver
 from ..context import GraphBuildContext
+from .bit_expansion import expand_slice_bit_nodes
 
 MAX_NEW = 20000
 _CONST_RE = re.compile(r"^(-?)(\d+)'([sS]?)([bodhBODH])([0-9a-fA-F]+)$")
+_SLICE_RE = re.compile(r"^(?P<base>.+?)\[(?P<hi>\d+):(?P<lo>\d+)\]$")
 
 
 def _width(node) -> int | None:
@@ -111,10 +113,15 @@ class _Layout:
 
     def _ensure_dst_bit(self, dst_node, k: int) -> str | None:
         base = dst_node.id
-        width = _width(dst_node)
-        if not width:
-            return None
         msb, lsb = dst_node.width
+        m = _SLICE_RE.match(base)
+        if m:
+            base = m.group("base")
+            msb, lsb = int(m.group("hi")), int(m.group("lo"))
+        if not _width(dst_node):
+            return None
+        if msb == lsb:
+            return dst_node.id
         return self._ensure_bit(base, lsb + k if msb >= lsb else lsb - k)
 
     def constant_bits(self, token: str, dst_node, dst_width: int, edge: TraceEdge) -> None:
@@ -128,19 +135,40 @@ class _Layout:
             self._add(f"1'b{(value >> k) & 1}", self._ensure_dst_bit(dst_node, k), edge)
 
 
+def _coarse_port_copy(ctx: GraphBuildContext, driver: ResolvedDriver) -> bool:
+    if (len(driver.refs) != 1 or driver.refs[0].select is not None
+            or driver.refs[0].signed or driver.constants):
+        return False
+    ref = driver.refs[0]
+    src = ctx.graph.get_node(ref.base_id or ref.id)
+    dst = ctx.graph.get_node(driver.dst)
+    return bool(src is not None and dst is not None
+                and src.is_port and dst.is_port
+                and _width(src) == _width(dst))
+
+
+def _layout_edge(ctx: GraphBuildContext, layout: _Layout, edge: TraceEdge) -> None:
+    driver = get_resolved_driver(edge)
+    if driver is None or not driver.direct_copy or _coarse_port_copy(ctx, driver):
+        return
+    dst_node = ctx.graph.get_node(driver.dst)
+    dst_width = _width(dst_node) if dst_node is not None else None
+    if dst_node is None or not dst_width:
+        return
+    for ref in driver.refs:
+        layout._ref_bits(ref, dst_node, dst_width, edge)
+    for const in driver.constants:
+        layout.constant_bits(const, dst_node, dst_width, edge)
+
+
 def layout_resolved_edges(ctx: GraphBuildContext) -> None:
     """Create bit-level DRIVERs for edges carrying ResolvedDriver metadata."""
     layout = _Layout(ctx)
     for (_src, _dst), edges in list(ctx.graph._edge_data.items()):
         for edge in edges:
-            driver = get_resolved_driver(edge)
-            if driver is None or not driver.direct_copy:
-                continue
-            dst_node = ctx.graph.get_node(driver.dst)
-            dst_width = _width(dst_node) if dst_node is not None else None
-            if dst_node is None or not dst_width:
-                continue
-            for ref in driver.refs:
-                layout._ref_bits(ref, dst_node, dst_width, edge)
-            for const in driver.constants:
-                layout.constant_bits(const, dst_node, dst_width, edge)
+            _layout_edge(ctx, layout, edge)
+
+
+def expand_slice_and_typed(ctx: GraphBuildContext) -> None:
+    expand_slice_bit_nodes(ctx)
+    layout_resolved_edges(ctx)
