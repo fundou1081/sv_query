@@ -83,7 +83,7 @@ cc3c1285  RefMeta metadata rows
 d5d76f92  dynamic fanout transparency
 5c574d6f  dynamic child discovery by parent
 b9ce277d  nested select + constant selector
-7d29a492? (actual 4d29a492) interface member resolution
+4d29a492  interface member resolution
 ```
 
 Contract matrix:
@@ -118,26 +118,45 @@ focused parity-only               0 failed (pass invoked manually)
 Current public default remains old bit expansion; typed layout is **not**
 default. The current full gate is 3809 passed / 4 xfailed.
 
-## 6. Review artifacts
+## 6. Review artifacts (complete)
+
+P208/P210 review files:
 
 ```text
-docs/validation/reviews/2026-12-07_bcfd9d50.md   P208.1 PASS WITH CAVEATS
-docs/validation/reviews/2026-12-07_7575d3d2.md   P208.2b PASS WITH CAVEATS
-docs/validation/reviews/2026-12-07_accf8a4e.md   P208.2c FAIL
-docs/validation/reviews/2026-12-07_e3e4daab.md   P208.2c FAIL
-docs/validation/reviews/2026-12-08_1cac171a.md   P208.2c FAIL
-docs/validation/reviews/2026-12-08_d4a97512.md   P208.2c FAIL
-docs/validation/reviews/2026-12-08_8b426da7.md   P208.2c FAIL
-docs/validation/reviews/2026-12-08_a8eee6fa.md   P208.2c FAIL
-docs/validation/reviews/2026-12-08_61311895.md   P208.2c PASS
-docs/validation/reviews/2026-12-08_506112cf.md   P208.3 PASS WITH CAVEATS
-docs/validation/reviews/2026-12-08_c94b4041.md   0.3.17 FAIL
-docs/validation/reviews/2026-12-08_79054d03.md   0.3.17 FAIL
-docs/validation/reviews/2026-12-08_34354650.md   0.3.17 PASS WITH CAVEATS
-docs/validation/reviews/2026-12-08_2f7f2409.md   0.3.17 PASS WITH CAVEATS
-docs/validation/reviews/2026-12-09_80ec8e47.md   P210.4 FAIL
-docs/validation/reviews/2026-12-09_f0e48972.md   P210.4 PASS WITH CAVEATS
+2026-12-07_6a990e7c.md     P208.1            FAIL
+2026-12-07_bcfd9d50.md     P208.1 rework     PASS WITH CAVEATS
+2026-12-07_6ef14500.md     P208.2b           FAIL
+2026-12-07_63697614.md     P208.2b rework    FAIL
+2026-12-07_7575d3d2.md     P208.2b rework 2  PASS WITH CAVEATS
+2026-12-07_accf8a4e.md     P208.2c           FAIL
+2026-12-07_e3e4daab.md     P208.2c rework    FAIL
+2026-12-07_035e4839.md     P208.2c rework    FAIL
+2026-12-08_1cac171a.md     P208.2c rework    FAIL
+2026-12-08_d4a97512.md     P208.2c rework    FAIL
+2026-12-08_8b426da7.md     P208.2c rework    FAIL
+2026-12-08_a8eee6fa.md     P208.2c rework    FAIL
+2026-12-08_61311895.md     P208.2c closure   PASS
+2026-12-08_506112cf.md     P208.3            PASS WITH CAVEATS
+2026-12-08_c94b4041.md     0.3.17 freeze     FAIL
+2026-12-08_79054d03.md     0.3.17 rework     FAIL
+2026-12-08_34354650.md     0.3.17 final      PASS WITH CAVEATS
+2026-12-08_2f7f2409.md     0.3.17 delta      PASS WITH CAVEATS
+2026-12-09_80ec8e47.md     P210.4            FAIL
+2026-12-09_f0e48972.md     P210.4 rework     PASS WITH CAVEATS
 ```
+
+Release context reviews (not P208 issue-specific):
+
+```text
+2026-12-07_26b1ef6f.md     0.3.16 frozen-HEAD audit
+2026-12-07_b7c86f5b.md     0.3.16 frozen-HEAD audit
+2026-12-07_db94df0a.md     0.3.16 frozen-HEAD audit
+2026-12-07_e4fb24fe.md     0.3.15 final-HEAD audit
+```
+
+P211 resolver and P212 typed layout have **no independent review artifact
+yet**. P212.5 is the scheduled review; until then the P212 contracts are
+code/test verified, not independently reviewed.
 
 ## 7. Validation/design documents
 
@@ -251,4 +270,5 @@ c8f49338 docs(P212): choose typed edge/layout contract over projector copies
 e4aff49d feat(P212.4a): attach typed drivers to real assign edges behind flag
 40e22d91 test(P212.4b): add bit-layout parity probes and pass fixes
 4d62e90c docs(P212.4): record migration attempts and choose shadow graph + policy table
+9748f140 docs: record complete P208.1-P212.4 issue history
 ```
