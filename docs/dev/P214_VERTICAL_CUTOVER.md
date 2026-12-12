@@ -170,5 +170,7 @@ bit_nodes -> target_cutover (typed apply) -> slice_bits (skips target edges)
 - `target_diff.signed_extension` records the missing legacy bits; those entries
   are expected and must all point at the sign bit. Legacy bits remain a subset.
 - Typed cutover adds `sign_bit -> dst_high_bit`; it does not add `1'b0`.
-- `test_p214_3_extension.py` covers signed source (4 tests total).
+- `test_p214_3_extension.py` covers signed source and multi-fill signed
+  extension (5 tests total).
 - `graph_sha` of `golden_mini` unchanged (no signed extension in that fixture).
+- `CACHE_VERSION` is 3.8; a warm 3.7 cache is rejected.

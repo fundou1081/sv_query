@@ -158,9 +158,10 @@ def is_target_edge(graph, edge: TraceEdge) -> bool:
 
 
 def _source_kind(mapping: BitMapping, sources: set[str],
-                 sign: str | None) -> str:
+                 sign: str | None, signed_ok: bool) -> str:
     if not sources:
-        if mapping.fill and sign is not None and mapping.src == sign:
+        if signed_ok and mapping.fill and sign is not None \
+                and mapping.src == sign:
             return "signed"
         return "missing"
     if mapping.src not in sources:
@@ -185,7 +186,9 @@ def _edge_diff(graph, edge: TraceEdge) -> TargetDiff:
             missing_plan.append(BitMapping("", dst, edge.precision))
             continue
         sources = _legacy_sources(graph, dst)
-        kind = _source_kind(mapping, sources, _signed_fill_source(graph, edge))
+        kind = _source_kind(
+            mapping, sources, _signed_fill_source(graph, edge),
+            _signed_extension_parity(graph, edge, plan))
         if kind == "signed":
             signed_extension.append(mapping)
         elif kind == "missing":

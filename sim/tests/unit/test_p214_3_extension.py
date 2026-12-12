@@ -99,3 +99,20 @@ module top(input [2:0] a, output [3:0] y);
 endmodule"""
     graph = _build(monkeypatch, src, legacy=True)
     assert not is_target_edge(graph, _edge(graph, "top.iy"))
+
+
+def test_signed_extension_multiple_fills(monkeypatch):
+    src = """
+module top(input signed [1:0] a, output [5:0] y);
+  logic signed [1:0] ia;
+  logic [7:0] iy;
+  assign ia = a;
+  assign iy[7:2] = ia;
+  assign y = iy[7:2];
+endmodule"""
+    legacy = _build(monkeypatch, src, legacy=True)
+    diff = target_diff(legacy)
+    assert diff.target_edges == 1
+    assert diff.ok
+    assert len(diff.signed_extension) == 4
+    assert {m.src for m in diff.signed_extension} == {"top.ia[1]"}
