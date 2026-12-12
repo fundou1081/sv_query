@@ -10,8 +10,8 @@
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
 - **当前 item**: **P213.2 assign extractor dual-writes typed endpoints** `<进行中>`
-- **当前动作**: P213.2 已实现（commit `5479d5bf`）：`endpoint_binding.py` + assign extractor
-  dual-write `src_end/dst_end/precision`，默认由 `SVQ_TYPED_DRIVER=1` 关闭；全量 gate 3859/4/126 绿。
+- **当前动作**: P213.2 已实现（commit `2ab264e2`）：`endpoint_binding.py` + assign extractor
+  dual-write `src_end/dst_end/precision`，默认由 `SVQ_TYPED_DRIVER=1` 关闭；全量 gate 3860/4/126 绿。
   独立只读审查进行中；通过前不标记完成。
 - **下一步**: 审查通过后进入 P213.3 EndpointCompiler。
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
@@ -24,11 +24,11 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3859 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  3860 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 
-- P213.1/P213.2 共新增 50 个端点测试；canonical 3859 = 旧 3809 + 50，gate 实测（2026-12-12）。
+- P213.1/P213.2 共新增 51 个端点测试；canonical 3860 = 旧 3809 + 51，gate 实测（2026-12-12）。
   计数真相源：[docs/INDEX.md](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)。
 - 126 deferred = opensource suite（外部 corpus/tool 缺失时按 marker skip），不是 126 unexecuted；
 - 计数真相源：[docs/INDEX.md](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)。
