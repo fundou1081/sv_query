@@ -121,7 +121,7 @@ def _driver_for_edge(edge, ref, resolved):
             direct_copy=not resolved.branches,
         )
         return driver, src_ref
-    if edge.src and (edge.src[0].isdigit() or edge.src.startswith("'")):
+    if edge.src in resolved.constants:
         driver = ResolvedDriver(
             dst=edge.dst, constants=(edge.src,),
             condition=edge.condition, source_text=resolved.source_text,
