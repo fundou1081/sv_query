@@ -34,9 +34,14 @@ def binding_for_ref(ref: DriverRef) -> EndpointBinding | None:
         return None
     if ref.array_element or ref.dynamic:
         return EndpointBinding(SignalRef(ref.id), True)
-    select = ref.select
-    if select is None:
+    if ref.select is None:
         return EndpointBinding(SignalRef(ref.id), False)
+    return _binding_for_select(ref, ref.select)
+
+
+def _binding_for_select(
+        ref: DriverRef, select: tuple[str, int | None, int | None],
+) -> EndpointBinding | None:
     kind, msb, lsb = select
     if kind == "dynamic":
         return EndpointBinding(SignalRef(ref.id), True)

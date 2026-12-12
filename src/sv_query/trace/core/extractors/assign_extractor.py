@@ -109,6 +109,27 @@ def _attach_typed_endpoints(edge, src_ref, dst_ref, *, direct_copy: bool) -> Non
                                     direct_copy=direct_copy)
 
 
+def _driver_for_edge(edge, ref, resolved):
+    """Build (ResolvedDriver, src_ref) for one edge; None = not attributable."""
+    if ref is not None:
+        src_ref = DriverRef.from_meta(ref)
+        driver = ResolvedDriver(
+            dst=edge.dst,
+            refs=(src_ref,),
+            condition=edge.condition,
+            source_text=resolved.source_text,
+            direct_copy=not resolved.branches,
+        )
+        return driver, src_ref
+    if edge.src and (edge.src[0].isdigit() or edge.src.startswith("'")):
+        driver = ResolvedDriver(
+            dst=edge.dst, constants=(edge.src,),
+            condition=edge.condition, source_text=resolved.source_text,
+            direct_copy=True)
+        return driver, None
+    return None
+
+
 def _attach_driver_contract(assign, module, module_name, genvar_ctx,
                            result, start: int, *, h) -> None:
     """Attach typed driver metadata and endpoints to existing assign edges.
@@ -133,24 +154,10 @@ def _attach_driver_contract(assign, module, module_name, genvar_ctx,
     for edge in result.edges[start:]:
         if edge.kind != EdgeKind.DRIVER:
             continue
-        ref = meta.get(edge.src)
-        src_ref = None
-        if ref is not None:
-            src_ref = DriverRef.from_meta(ref)
-            driver = ResolvedDriver(
-                dst=edge.dst,
-                refs=(src_ref,),
-                condition=edge.condition,
-                source_text=resolved.source_text,
-                direct_copy=not resolved.branches,
-            )
-        elif edge.src and (edge.src[0].isdigit() or edge.src.startswith("'")):
-            driver = ResolvedDriver(
-                dst=edge.dst, constants=(edge.src,),
-                condition=edge.condition, source_text=resolved.source_text,
-                direct_copy=True)
-        else:
+        built = _driver_for_edge(edge, meta.get(edge.src), resolved)
+        if built is None:
             continue
+        driver, src_ref = built
         attach_resolved_driver(edge, driver)
         _attach_typed_endpoints(edge, src_ref, dst_ref, direct_copy=direct_copy)
 
