@@ -3,17 +3,16 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-12（P213.1 typed endpoint schema implemented; gate green）
+> **最后更新**: 2026-12-12（P213.2 dual-write implemented + review READY; gate 3860）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P213.2 assign extractor dual-writes typed endpoints** `<进行中>`
-- **当前动作**: P213.2 已实现（commit `2ab264e2`）：`endpoint_binding.py` + assign extractor
-  dual-write `src_end/dst_end/precision`，默认由 `SVQ_TYPED_DRIVER=1` 关闭；全量 gate 3860/4/126 绿。
-  独立只读审查进行中；通过前不标记完成。
-- **下一步**: 审查通过后进入 P213.3 EndpointCompiler。
+- **当前 item**: **P213.3 EndpointCompiler for bit/range/constant/extension** `<待做>`
+- **刚完成**: P213.2（commit `193f6358`）：assign extractor 在 `SVQ_TYPED_DRIVER=1` 下
+  dual-write `src_end/dst_end/precision`；独立审查最终 READY（无 P0/P1）。
+- **下一步**: P213.3 EndpointCompiler（bit/range/constant/extension），先做 shadow 对比。
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
