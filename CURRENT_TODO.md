@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P213.5.1 typed producer robustness + flag-on suite evidence** `<进行中>`
+- **当前 item**: **P213.5.2 default producer + fingerprint/snapshot migration** `<待做>`
 - **刚完成**: P213.2（commit `193f6358`）：assign 边 dual-write typed endpoints，审查 READY。
 - **刚完成**: P213.3.1 shadow compiler（审查 READY；N-02 文档已修）。
 - **刚完成**: P213.3.2 `LiteralRef` + literal compiler（审查 READY；producer 延到 v2）。
@@ -18,8 +18,8 @@
 - **刚完成**: P213.4.2 CLI endpoint fallback metadata（审查 READY）。
 - **当前动作**: P213.5.1 修复 `TypeAliasType`/struct/union 的 type layout（`getBitVectorRange` 缺失时
   回退 `bitWidth`）；`SVQ_TYPED_DRIVER=1` 全量 3919 pass / 1 预期 fingerprint / 4 xfail。
-  commit `dae1ef45`；默认 gate 3916/4/126 绿，独立审查进行中。
-- **下一步**: 审查通过后评估 P213.5.2 默认 producer + fingerprint 迁移。
+  commit `ceaa556c`；默认 gate 3920/4/126 绿，审查 READY。
+- **下一步**: P213.5.2 默认 producer + fingerprint/snapshot 迁移（会改 graph payload）。
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 

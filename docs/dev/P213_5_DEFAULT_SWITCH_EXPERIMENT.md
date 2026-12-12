@@ -22,8 +22,10 @@ Failure clusters: type extraction (43), struct layout (12+11+2), semantics
 (3), fingerprint (1), plus a few isolated tests. The common root cause was not
 endpoint semantics: graph build aborted when `resolve_expr` met a
 `TypeAliasType` / packed struct / union. `_type_layout` assumed
-`getBitVectorRange()` existed whenever `hasFixedRange` was true, but those
-types expose `bitWidth` only. Any exception aborted the whole build, so the
+`getBitVectorRange()` existed whenever `hasFixedRange` was true. `TypeAliasType`
+exposes the real range through `canonicalType`/`targetType.type`, while packed
+struct/union expose `bitWidth` only, so the first fix flattened aliases; the
+final code follows the alias target first. Any exception aborted the whole build, so the
 test helpers returned `None` / empty graphs.
 
 ## 2. Fix — type layout fallback

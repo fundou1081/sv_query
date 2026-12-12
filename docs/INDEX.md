@@ -194,6 +194,7 @@
 | [validation/reviews/2026-12-12_338bf745.md](validation/reviews/2026-12-12_338bf745.md) | **P213.3.3 review**: READY WITH CAVEATS; no P0/P1; replication fill/coverage/docs P2 fixed after; gate 3902/4/126 |
 | [validation/reviews/2026-12-12_de67cbc9.md](validation/reviews/2026-12-12_de67cbc9.md) | **P213.4.1 review + 2 re-audits**: READY WITH CAVEATS; scope-prefix P1 closed; gate 3911/4/126 |
 | [validation/reviews/2026-12-12_5c25edd8.md](validation/reviews/2026-12-12_5c25edd8.md) | **P213.4.2 review + re-audit**: READY WITH CAVEATS; real CLI accessor P1 closed; compact/contract P2 tracked; gate 3915/4/126 |
+| [validation/reviews/2026-12-12_ceaa556c.md](validation/reviews/2026-12-12_ceaa556c.md) | **P213.5.1 review + re-audit**: READY WITH CAVEATS; alias-range P1 closed; flag-on 3919/1 fingerprint; gate 3920/4/126 |
 | [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |
