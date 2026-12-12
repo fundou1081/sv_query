@@ -188,4 +188,5 @@ bit_nodes -> target_cutover (typed apply) -> slice_bits (skips target edges)
   replication -> `a[0..3]` twice.
 - Literal/replication remain non-target, so graph expansion/cutover is
   unchanged; graph_sha unchanged.
+- `CACHE_VERSION` is 3.9 (literal/replication endpoints invalidate 3.8 caches).
 - Tests: `sim/tests/unit/test_p214_4_literals.py` (3); gate 3940.

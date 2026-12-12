@@ -19,7 +19,7 @@ BASE = {
     "top_modules": ("top",),
     "target_module": "top",
     "bit_bridge": "one",
-    "cache_schema": "3.8",
+    "cache_schema": "3.9",
     "pyslang_version": "11",
     "sv_query_version": "0.3.13",
 }
@@ -53,9 +53,9 @@ def test_manifest_declares_graph_capability_only():
     assert manifest["capabilities"] == ["graph"]
     assert _identity().manifest({"graph", "mig"})["capabilities"] == ["graph", "mig"]
     assert manifest["graph_semantics"] == "62"
-    assert manifest["cache_schema"] == "3.8"
+    assert manifest["cache_schema"] == "3.9"
     from sv_query.trace.core.cache.ast_cache import CACHE_VERSION
-    assert CACHE_VERSION == "3.8"
+    assert CACHE_VERSION == "3.9"
     assert manifest["build_identity"]["preprocess_macros"] is True
 
 
