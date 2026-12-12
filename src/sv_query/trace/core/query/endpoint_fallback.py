@@ -67,8 +67,10 @@ def ambiguous_bit(graph, bit_id: str) -> EndpointFallback:
 
 def _in_scope(node: TraceNode, allow_cross: bool,
               scope_prefix: str | None) -> bool:
-    return (allow_cross or not scope_prefix
-            or node.id[:len(scope_prefix)] == scope_prefix)
+    if allow_cross or not scope_prefix:
+        return True
+    return (node.id == scope_prefix
+            or node.id[:len(scope_prefix) + 1] == scope_prefix + ".")
 
 
 def _filter_scope(nodes, allow_cross: bool, scope_prefix: str | None):
@@ -87,6 +89,7 @@ def fallback_loads(tracer, signal_id: str, orig_bit: int | None,
         return None
     nodes = _filter_scope(typed.nodes, allow_cross, scope_prefix)
     if not nodes:
+        tracer.last_endpoint_fallback = ambiguous_bit(tracer.graph, signal_id)
         return None
     tracer.last_endpoint_fallback = EndpointFallback(
         typed.precision, typed.reason, tuple(nodes))

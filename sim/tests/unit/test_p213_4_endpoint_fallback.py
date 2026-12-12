@@ -1,7 +1,7 @@
 """P213.4.1 — typed-endpoint bit fallback for fanin/fanout."""
 from __future__ import annotations
 
-from sv_query.trace.core.graph.endpoints import Precision, RangeRef, SignalRef
+from sv_query.trace.core.graph.endpoints import BitRef, Precision, RangeRef, SignalRef
 from sv_query.trace.core.graph.models import (
     EdgeKind,
     NodeKind,
@@ -118,6 +118,39 @@ def test_typed_fanin_respects_module_scope():
         refs=(DriverRef(id="other.a", base_id="other.a", width=(3, 0),
                         signed=False),)))
     graph.add_trace_edge(edge)
+    tracer = SignalTracer(graph)
+    assert tracer.trace_fanin("top.y[0]", module="top", depth=1,
+                              allow_cross_module=False) == []
+    assert tracer.last_endpoint_fallback is not None
+    assert tracer.last_endpoint_fallback.reason == "no_bit_driver"
+
+
+def test_typed_fanout_respects_scope_prefix_boundary():
+    graph = _graph(typed=False)
+    graph.get_node("top.a[0]").parent = None
+    graph.add_trace_node(TraceNode(
+        id="topfoo.y", name="y", module="topfoo", kind=NodeKind.SIGNAL,
+        width=(0, 0)))
+    graph.add_trace_edge(TraceEdge(
+        src="top.a[0]", dst="topfoo.y", kind=EdgeKind.DRIVER,
+        precision=Precision.BIT, src_end=BitRef("top.a", 0),
+        dst_end=SignalRef("topfoo.y")))
+    tracer = SignalTracer(graph)
+    assert tracer.trace_fanout("top.a[0]", module="top", depth=1,
+                               allow_cross_module=False) == []
+    assert tracer.last_endpoint_fallback is not None
+    assert tracer.last_endpoint_fallback.reason == "no_bit_driver"
+
+
+def test_typed_fanin_respects_scope_prefix_boundary():
+    graph = _graph(typed=False)
+    graph.add_trace_node(TraceNode(
+        id="topfoo.a", name="a", module="topfoo", kind=NodeKind.SIGNAL,
+        width=(0, 0)))
+    graph.add_trace_edge(TraceEdge(
+        src="topfoo.a", dst="top.y[0]", kind=EdgeKind.DRIVER,
+        precision=Precision.BIT, src_end=SignalRef("topfoo.a"),
+        dst_end=BitRef("top.y", 0)))
     tracer = SignalTracer(graph)
     assert tracer.trace_fanin("top.y[0]", module="top", depth=1,
                               allow_cross_module=False) == []
