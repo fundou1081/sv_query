@@ -39,6 +39,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from ..ast_utils import kind_matches, unwrap
+from ..endpoint_binding import binding_for_ref, edge_precision
 from ..graph.models import EdgeKind, NodeKind, TraceNode
 from ..semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver
 from ..semantic.scope_resolver import ScopeContext, resolve_expr
@@ -85,26 +86,60 @@ def _assignment_location(assign, h):
                           column=loc[2])
 
 
+def _single_lhs_ref(lhs, ctx) -> DriverRef | None:
+    """Return the one resolved LHS ref, or None for concat/unsupported LHS."""
+    if lhs is None:
+        return None
+    resolved = resolve_expr(lhs, ctx)
+    if len(resolved.ref_meta) != 1:
+        return None
+    return DriverRef.from_meta(resolved.ref_meta[0])
+
+
+def _attach_typed_endpoints(edge, src_ref, dst_ref, *, direct_copy: bool) -> None:
+    if src_ref is None or dst_ref is None or edge.dst != dst_ref.id:
+        return
+    src_binding = binding_for_ref(src_ref)
+    dst_binding = binding_for_ref(dst_ref)
+    if src_binding is None or dst_binding is None:
+        return
+    edge.src_end = src_binding.end
+    edge.dst_end = dst_binding.end
+    edge.precision = edge_precision(src_binding, dst_binding,
+                                    direct_copy=direct_copy)
+
+
 def _attach_driver_contract(assign, module, module_name, genvar_ctx,
                            result, start: int, *, h) -> None:
-    """P212.4 bridge: attach typed driver metadata to existing edges."""
+    """Attach typed driver metadata and endpoints to existing assign edges.
+
+    Behind SVQ_TYPED_DRIVER=1; the default legacy string projection is
+    unchanged. Endpoints are only written when both src and dst resolve to a
+    single structural ref and the edge dst matches that ref; constants and
+    concat LHS stay untyped (None) until the P213.3 compiler.
+    """
     import os
     if os.environ.get("SVQ_TYPED_DRIVER") != "1":
         return
-    _lhs, rhs_expr = _extract_assign_lr(assign)
+    lhs, rhs_expr = _extract_assign_lr(assign)
     if rhs_expr is None:
         return
-    resolved = resolve_expr(
-        rhs_expr, ScopeContext.from_legacy_ctx(module_name, genvar_ctx, module))
+    ctx = ScopeContext.from_legacy_ctx(module_name, genvar_ctx, module)
+    resolved = resolve_expr(rhs_expr, ctx)
+    dst_ref = _single_lhs_ref(lhs, ctx)
+    direct_copy = (resolved.source is None and not resolved.branches
+                   and len(resolved.ref_meta) == 1)
     meta = {m.id: m for m in resolved.ref_meta}
     for edge in result.edges[start:]:
         if edge.kind != EdgeKind.DRIVER:
             continue
         ref = meta.get(edge.src)
+        src_ref = None
         if ref is not None:
+            src_ref = DriverRef.from_meta(ref)
             driver = ResolvedDriver(
                 dst=edge.dst,
-                refs=(DriverRef.from_meta(ref),),
+                refs=(src_ref,),
                 condition=edge.condition,
                 source_text=resolved.source_text,
                 direct_copy=not resolved.branches,
@@ -117,6 +152,7 @@ def _attach_driver_contract(assign, module, module_name, genvar_ctx,
         else:
             continue
         attach_resolved_driver(edge, driver)
+        _attach_typed_endpoints(edge, src_ref, dst_ref, direct_copy=direct_copy)
 
 
 def _apply_assignment_location(result, start: int, location) -> None:

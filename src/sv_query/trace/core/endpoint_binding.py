@@ -1,0 +1,64 @@
+"""Map resolved refs to typed graph endpoints.
+
+This is the P213.2 bridge used by the assign extractor while the legacy string
+projection remains the public behavior. The mapping is structural: it consumes
+resolved select/index metadata and never parses node-id strings.
+
+``EndpointBinding.coarse`` is True for unpacked element / dynamic-select
+endpoints, which stay ``SignalRef`` + ``Precision.COARSE`` (see
+docs/dev/P213_1_ENDPOINT_SCHEMA.md §3.2).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from .graph.endpoints import BitRef, EdgeEnd, Precision, RangeRef, SignalRef
+from .semantic.driver_contract import DriverRef
+
+
+@dataclass(frozen=True)
+class EndpointBinding:
+    end: EdgeEnd
+    coarse: bool
+
+
+def binding_for_ref(ref: DriverRef) -> EndpointBinding | None:
+    """Return the typed endpoint for one resolved ref.
+
+    Returns ``None`` when the ref cannot be represented without guessing
+    (missing id/base, or an unknown select kind). It never falls back to a
+    string-derived endpoint.
+    """
+    if not ref.id:
+        return None
+    if ref.array_element or ref.dynamic:
+        return EndpointBinding(SignalRef(ref.id), True)
+    select = ref.select
+    if select is None:
+        return EndpointBinding(SignalRef(ref.id), False)
+    kind, msb, lsb = select
+    if kind == "dynamic":
+        return EndpointBinding(SignalRef(ref.id), True)
+    if not ref.base_id:
+        return None
+    if kind == "bit" and msb is not None:
+        return EndpointBinding(BitRef(ref.base_id, msb), False)
+    if kind == "range" and msb is not None and lsb is not None:
+        return EndpointBinding(RangeRef(ref.base_id, msb, lsb), False)
+    return None
+
+
+def edge_precision(src: EndpointBinding, dst: EndpointBinding, *,
+                   direct_copy: bool) -> Precision:
+    """Classify the edge-level projection.
+
+    ``COARSE`` whenever the edge is not a direct single-ref copy or either end
+    is an unpacked/dynamic endpoint. ``BIT`` when either end has bit-level
+    identity; otherwise ``BUS`` (whole declared signals).
+    """
+    if not direct_copy or src.coarse or dst.coarse:
+        return Precision.COARSE
+    if isinstance(src.end, (BitRef, RangeRef)) or isinstance(dst.end, (BitRef, RangeRef)):
+        return Precision.BIT
+    return Precision.BUS

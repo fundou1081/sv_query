@@ -1,8 +1,8 @@
 # P213 — typed graph endpoints (root architecture fix)
 
-Date: 2026-12-11. Status: architecture decision; P213.1 endpoint schema
-implemented and gate-verified (2026-12-12). Supersedes the P212.4c “shadow
-diff + policy table” plan as the root fix.
+Date: 2026-12-11. Status: architecture decision; P213.1 endpoint schema and
+P213.2 assign dual-write implemented (2026-12-12); P213.2 full gate pending.
+Supersedes the P212.4c “shadow diff + policy table” plan as the root fix.
 
 P213.1 implementation inventory (file-level blast radius, decisions, test
 matrix, baseline updates): [P213_1_ENDPOINT_SCHEMA.md](P213_1_ENDPOINT_SCHEMA.md).
@@ -182,6 +182,17 @@ P213.4  query consumes endpoints + explicit coarse fallback
 P213.5  delete bit_expansion string inference; snapshot v2 migration;
         one-time golden refresh
 P213.6  independent read-only review + full gate
+```
+
+P213.2 is flag-gated (`SVQ_TYPED_DRIVER=1`); default graphs keep endpoints
+`None`, so public behavior and fingerprint stay unchanged. The endpoint bridge
+(`src/sv_query/trace/core/endpoint_binding.py`) is structural:
+
+```text
+single resolved ref + matching edge dst  -> src_end/dst_end/precision
+constant RHS / concat LHS / dynamic RHS  -> None (explicit unknown)
+direct single-ref copy                   -> BUS or BIT
+non-direct expression / unpacked/dynamic -> COARSE
 ```
 
 P213.1 must be schema-compatible and green. P213.2–P213.4 use shadow

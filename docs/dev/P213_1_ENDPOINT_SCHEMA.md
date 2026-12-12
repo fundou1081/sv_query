@@ -393,9 +393,11 @@ restore tools/graph_fingerprint_baseline.json
 无数据迁移、无用户 RTL 改动
 ```
 
-## 11. 与 P213.2 的接口（预定义，不实现）
+## 11. P213.2 assign dual-write（已实现）
 
-P213.2 的 `ResolvedDriver` → endpoint 映射必须是唯一编译器规则：
+P213.2 的 `ResolvedDriver` → endpoint 映射是唯一实现
+（`src/sv_query/trace/core/endpoint_binding.py`），默认关闭、由
+`SVQ_TYPED_DRIVER=1` 触发：
 
 ```text
 select=None, !array_element, !dynamic      -> SignalRef(base_id) + BUS
@@ -405,8 +407,20 @@ array_element or dynamic                    -> SignalRef(ref.id) + COARSE
 ref 无法解析 / base 为空                     -> None（显式 unknown，不伪造 COARSE）
 ```
 
-P213.2 允许 partial dual-write，但每条写出的端点必须同时写
-`precision`；`None` 只表示“这条边尚未 typed”。
+P213.2 只在 **src/dst 都能解析为单个 ref，且 edge.dst 与 LHS ref id 一致**
+时写端点；constant RHS、concat LHS、dynamic RHS 保持 `None`（显式 unknown）。
+写出的边同时写 `src_end`、`dst_end`、`precision`。
+
+`precision` 规则：
+
+```text
+non-direct expression / unpacked element / dynamic select -> COARSE
+direct single-ref copy, either end BitRef/RangeRef          -> BIT
+direct single-ref copy, both ends SignalRef                 -> BUS
+```
+
+10 个 flag-on 测试：`test_p213_2_assign_endpoints.py`。默认 flag-off 的图仍
+是 `None`，因此 public 行为与 fingerprint 不变。
 
 ## 12. 审核
 
