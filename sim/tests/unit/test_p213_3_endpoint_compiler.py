@@ -12,7 +12,7 @@ from sv_query.trace.core.builder.passes.endpoint_compiler import (
     missing_in_graph,
     shadow_diff,
 )
-from sv_query.trace.core.graph.endpoints import LiteralRef, Precision, RangeRef, SignalRef
+from sv_query.trace.core.graph.endpoints import LiteralRef, Precision, RangeRef, RepeatRef, SignalRef
 from sv_query.trace.core.graph.models import (
     EdgeKind,
     NodeKind,
@@ -198,6 +198,19 @@ def test_literal_parser_table(text, expected):
     assert _parse_literal(text) == expected
 
 
+def _repeat_graph(count: int = 2, width: int = 8) -> SignalGraph:
+    graph = SignalGraph()
+    graph.add_trace_node(TraceNode(
+        id="top.y", name="y", module="top", kind=NodeKind.SIGNAL,
+        width=(width - 1, 0)))
+    graph.add_trace_edge(TraceEdge(
+        src="{2{a[3:0]}}", dst="top.y", kind=EdgeKind.DRIVER,
+        precision=Precision.COARSE,
+        src_end=RepeatRef("top.a", 3, 0, count),
+        dst_end=SignalRef("top.y")))
+    return graph
+
+
 def _literal_graph(text: str, width: int = 8) -> SignalGraph:
     graph = SignalGraph()
     graph.add_trace_node(TraceNode(
@@ -242,6 +255,15 @@ def test_literal_truncates_to_destination_width():
     assert {(m.src, m.dst) for m in mappings} == {
         (f"1'b{(0xA5 >> k) & 1}", f"top.y[{k}]") for k in range(4)
     }
+
+
+def test_replication_maps_repeated_bits():
+    mappings = compile_graph(_repeat_graph(2))
+    assert {(m.src, m.dst) for m in mappings} == {
+        (f"top.a[{k % 4}]", f"top.y[{k}]") for k in range(8)
+    }
+    assert all(m.replication and m.precision is Precision.COARSE
+               for m in mappings)
 
 
 def test_unsupported_literal_forms_have_no_plan():

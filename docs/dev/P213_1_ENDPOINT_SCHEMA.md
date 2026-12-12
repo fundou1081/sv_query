@@ -98,7 +98,19 @@ class LiteralRef:
     text: str          # normalized literal token, e.g. 8'd0
 
 
-EdgeEnd: TypeAlias = SignalRef | BitRef | RangeRef | LiteralRef
+@dataclass(frozen=True)
+class RepeatRef:
+    signal_id: str
+    msb: int
+    lsb: int
+    count: int
+
+    @property
+    def width(self) -> int:
+        return (abs(self.msb - self.lsb) + 1) * self.count
+
+
+EdgeEnd: TypeAlias = SignalRef | BitRef | RangeRef | LiteralRef | RepeatRef
 
 
 class Precision(StrEnum):
@@ -154,6 +166,7 @@ P213.1 的 `BitRef` / `RangeRef` **只表示 packed bit**：
 | `mem[i]` dynamic element | `SignalRef("top.mem[i]")` | `COARSE` |
 | `mem[3:0]` unpacked slice | `SignalRef("top.mem[3:0]")` | `COARSE` |
 | `8'hA5` literal | `LiteralRef("8'hA5")` | `COARSE`（schema/compiler；P213.2 暂不写出，待 P213.5 v2） |
+| `{2{a[3:0]}}` replication | `RepeatRef("top.a", 3, 0, 2)` | `COARSE`（schema/compiler；P213.3.3，producer 待 v2） |
 
 这不是把 unpacked 混成 packed，而是显式声明：**P213.1 不建模 unpacked
 element/slice 的 typed endpoint**。trace 仍靠 canonical node id 保持身份，
@@ -222,6 +235,9 @@ COARSE    = 明确决定不做位映射（必须由 producer 写入）
 {"kind": "range", "signal_id": str,
  "msb": int, "lsb": int}            -> RangeRef
 {"kind": "literal", "text": str}    -> LiteralRef
+{"kind": "repeat", "signal_id": str,
+ "msb": int, "lsb": int,
+ "count": int}                       -> RepeatRef
 未知 kind / 缺必需键 / 类型不对      -> ValueError（带 src->dst 上下文）
 precision 未知值                    -> ValueError
 ```

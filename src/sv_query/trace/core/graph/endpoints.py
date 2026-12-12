@@ -18,6 +18,7 @@ _KIND_SIGNAL = "signal"
 _KIND_BIT = "bit"
 _KIND_RANGE = "range"
 _KIND_LITERAL = "literal"
+_KIND_REPEAT = "repeat"
 
 
 def _require_nonempty_str(value: object, field: str) -> str:
@@ -88,7 +89,29 @@ class LiteralRef:
         _require_nonempty_str(self.text, "LiteralRef.text")
 
 
-EdgeEnd: TypeAlias = SignalRef | BitRef | RangeRef | LiteralRef
+@dataclass(frozen=True)
+class RepeatRef:
+    """A replicated declared range: ``{count{signal[msb:lsb]}}``."""
+
+    signal_id: str
+    msb: int
+    lsb: int
+    count: int
+
+    def __post_init__(self) -> None:
+        _require_nonempty_str(self.signal_id, "RepeatRef.signal_id")
+        _require_int(self.msb, "RepeatRef.msb")
+        _require_int(self.lsb, "RepeatRef.lsb")
+        _require_int(self.count, "RepeatRef.count")
+        if self.count <= 0:
+            raise ValueError("RepeatRef.count must be > 0")
+
+    @property
+    def width(self) -> int:
+        return (abs(self.msb - self.lsb) + 1) * self.count
+
+
+EdgeEnd: TypeAlias = SignalRef | BitRef | RangeRef | LiteralRef | RepeatRef
 
 
 class Precision(StrEnum):
@@ -121,6 +144,14 @@ def edge_end_to_dict(end: EdgeEnd | None) -> dict[str, Any] | None:
         }
     if isinstance(end, LiteralRef):
         return {"kind": _KIND_LITERAL, "text": end.text}
+    if isinstance(end, RepeatRef):
+        return {
+            "kind": _KIND_REPEAT,
+            "signal_id": end.signal_id,
+            "msb": end.msb,
+            "lsb": end.lsb,
+            "count": end.count,
+        }
     raise TypeError(f"unsupported endpoint type: {type(end).__name__}")
 
 
@@ -161,6 +192,13 @@ def edge_end_from_dict(data: object) -> EdgeEnd | None:
         )
     if kind == _KIND_LITERAL:
         return LiteralRef(_json_str(data, "text"))
+    if kind == _KIND_REPEAT:
+        return RepeatRef(
+            _json_str(data, "signal_id"),
+            _json_int(data, "msb"),
+            _json_int(data, "lsb"),
+            _json_int(data, "count"),
+        )
     raise ValueError(f"unknown endpoint kind {kind!r}")
 
 

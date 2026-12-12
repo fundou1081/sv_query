@@ -10,6 +10,7 @@ from sv_query.trace.core.graph.endpoints import (
     LiteralRef,
     Precision,
     RangeRef,
+    RepeatRef,
     SignalRef,
     edge_end_from_dict,
     edge_end_to_dict,
@@ -56,6 +57,7 @@ def _graph_with_endpoints() -> SignalGraph:
     (BitRef("top.a", 3), "index"),
     (RangeRef("top.a", 7, 4), "msb"),
     (LiteralRef("8'd0"), "text"),
+    (RepeatRef("top.a", 3, 0, 2), "count"),
 ])
 def test_endpoint_types_are_frozen(end, field):
     with pytest.raises(FrozenInstanceError):
@@ -92,6 +94,12 @@ def test_literal_ref_roundtrip():
     assert edge_end_from_dict(edge_end_to_dict(end)) == end
 
 
+def test_repeat_ref_roundtrip():
+    end = RepeatRef("top.a", 3, 0, 2)
+    assert edge_end_from_dict(edge_end_to_dict(end)) == end
+    assert end.width == 8
+
+
 def test_endpoint_dict_kinds():
     assert edge_end_to_dict(SignalRef("top.a")) == {
         "kind": "signal", "id": "top.a",
@@ -104,6 +112,10 @@ def test_endpoint_dict_kinds():
     }
     assert edge_end_to_dict(LiteralRef("8'd0")) == {
         "kind": "literal", "text": "8'd0",
+    }
+    assert edge_end_to_dict(RepeatRef("top.a", 3, 0, 2)) == {
+        "kind": "repeat", "signal_id": "top.a",
+        "msb": 3, "lsb": 0, "count": 2,
     }
 
 
@@ -122,6 +134,7 @@ def test_unknown_endpoint_kind_is_explicit_error():
     {"kind": "bit", "signal_id": "top.a"},
     {"kind": "range", "signal_id": "top.a", "msb": 7},
     {"kind": "literal"},
+    {"kind": "repeat", "signal_id": "top.a", "msb": 3, "lsb": 0},
 ])
 def test_missing_endpoint_key_is_explicit_error(payload):
     with pytest.raises(ValueError, match="missing required endpoint key"):
@@ -144,10 +157,16 @@ def test_wrong_endpoint_type_is_explicit_error(payload):
     {"kind": "bit", "signal_id": "", "index": 3},
     {"kind": "range", "signal_id": "", "msb": 7, "lsb": 4},
     {"kind": "literal", "text": ""},
+    {"kind": "repeat", "signal_id": "", "msb": 3, "lsb": 0, "count": 2},
 ])
 def test_empty_signal_id_is_explicit_error(payload):
     with pytest.raises(ValueError, match="non-empty string"):
         edge_end_from_dict(payload)
+
+
+def test_repeat_count_must_be_positive():
+    with pytest.raises(ValueError, match="count must be > 0"):
+        RepeatRef("top.a", 3, 0, 0)
 
 
 @pytest.mark.parametrize("payload", [[], "top.a", 3])

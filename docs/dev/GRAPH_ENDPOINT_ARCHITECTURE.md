@@ -62,7 +62,14 @@ class RangeRef:
 class LiteralRef:
     text: str          # normalized literal token, e.g. 8'd0
 
-EdgeEnd = SignalRef | BitRef | RangeRef | LiteralRef
+@dataclass(frozen=True)
+class RepeatRef:
+    signal_id: str
+    msb: int
+    lsb: int
+    count: int
+
+EdgeEnd = SignalRef | BitRef | RangeRef | LiteralRef | RepeatRef
 ```
 
 Rules:
@@ -216,7 +223,8 @@ constant and replication sources are P213.3.2 (they need their own endpoint
 representation). P213.3.2 adds `LiteralRef` and compiles literal bits in the shadow stage
 (b/o/d/h, signed/negative, zero/sign extension); P213.2 does not emit
 literal endpoints yet because that needs the P213.5 snapshot-v2 producer.
-Replication remains P213.3.3.
+P213.3.3 adds `RepeatRef` and compiles replicated ranges in the shadow stage;
+the producer is likewise deferred to the P213.5 snapshot-v2 migration.
 
 P213.1 must be schema-compatible and green. P213.2–P213.4 use shadow
 comparison only as verification, not as a policy table.

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ...graph.endpoints import BitRef, LiteralRef, Precision, RangeRef, SignalRef
+from ...graph.endpoints import BitRef, LiteralRef, Precision, RangeRef, RepeatRef, SignalRef
 from ...graph.models import EdgeKind, TraceEdge
 from ...semantic.driver_contract import get_resolved_driver
 from ..context import GraphBuildContext
@@ -26,6 +26,7 @@ class BitMapping:
     fill: bool = False
     legacy_comparable: bool = True
     literal: bool = False
+    replication: bool = False
 
 
 @dataclass(frozen=True)
@@ -73,6 +74,10 @@ def endpoint_bits(graph, end) -> list[str] | None:
                 for k in range(end.width)]
     if isinstance(end, SignalRef):
         return _signal_bits(graph, end.id)
+    if isinstance(end, RepeatRef):
+        base = [_bit_id(end.signal_id, end.msb, end.lsb, k)
+                for k in range(abs(end.msb - end.lsb) + 1)]
+        return base * end.count
     return None
 
 
@@ -192,11 +197,24 @@ def _compile_pair(graph, edge: TraceEdge) -> list[BitMapping] | None:
     return mappings
 
 
+def _compile_repeat(graph, edge: TraceEdge) -> list[BitMapping] | None:
+    if edge.dst_end is None:
+        return None
+    src_bits = endpoint_bits(graph, edge.src_end)
+    dst_bits = endpoint_bits(graph, edge.dst_end)
+    if not src_bits or not dst_bits:
+        return None
+    return [BitMapping(src, dst, Precision.COARSE, replication=True)
+            for src, dst in zip(src_bits, dst_bits, strict=False)]
+
+
 def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
     if edge.kind != EdgeKind.DRIVER:
         return None
     if isinstance(edge.src_end, LiteralRef):
         return _compile_literal(graph, edge)
+    if isinstance(edge.src_end, RepeatRef):
+        return _compile_repeat(graph, edge)
     if edge.precision not in (Precision.BIT, Precision.BUS):
         return None
     if edge.src_end is None or edge.dst_end is None:
