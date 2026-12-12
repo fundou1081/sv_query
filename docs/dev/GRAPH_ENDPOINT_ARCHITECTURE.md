@@ -198,9 +198,10 @@ no typed BIT mapping -> last_endpoint_fallback = bus_fallback / no_bit_driver
 surfaces it in `trace fanin/fanout --json` as `endpoint_fallback`
 (`{precision, reason}`) when a depth=1 bit fallback is used; non-empty legacy
 rows do not gain the key. `--compact` omits the field; JSON_CONTRACT registration
-is deferred to the release that stabilizes it. Default graphs have no typed
-endpoints, so behavior is unchanged; recursive/depth>1 typed fallback remains
-P213.4.2/P213.5. COARSE literal/repeat mappings are never used as BIT fallback.
+is deferred to the release that stabilizes it. Since P213.5.2 the producer is
+default-on, so depth=1 bit fallback is active on default graphs; recursive/
+depth>1 typed fallback remains legacy. COARSE literal/repeat mappings are never
+used as BIT fallback.
 
 ## 5. Migration phases
 
