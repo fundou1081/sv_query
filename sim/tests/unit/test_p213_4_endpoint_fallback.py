@@ -54,7 +54,10 @@ def test_typed_fanin_fallback_returns_bit_source():
 
 
 def test_typed_fanout_fallback_returns_bit_load():
-    tracer = SignalTracer(_graph())
+    graph = _graph()
+    # Synthetic bit node without a parent: no legacy parent-bus fallback.
+    graph.get_node("top.a[0]").parent = None
+    tracer = SignalTracer(graph)
     loads = tracer.trace_fanout("top.a[0]", depth=1)
     assert [n.id for n in loads] == ["top.y[0]"]
     assert tracer.last_endpoint_fallback is not None
@@ -66,6 +69,59 @@ def test_no_endpoint_fallback_is_explicit_bus_fallback():
     assert tracer.trace_fanin("top.y[0]", depth=1) == []
     assert tracer.last_endpoint_fallback is not None
     assert tracer.last_endpoint_fallback.precision == "bus_fallback"
+    assert tracer.last_endpoint_fallback.reason == "no_bit_driver"
+
+
+def test_legacy_direct_load_takes_precedence_over_typed():
+    graph = _graph()
+    graph.add_trace_node(TraceNode(
+        id="top.z[0]", name="z[0]", module="top", kind=NodeKind.SIGNAL,
+        width=(0, 0)))
+    graph.add_trace_edge(TraceEdge(
+        src="top.a[0]", dst="top.z[0]", kind=EdgeKind.DRIVER))
+    tracer = SignalTracer(graph)
+    loads = tracer.trace_fanout("top.a[0]", depth=1)
+    assert [n.id for n in loads] == ["top.z[0]"]
+    assert tracer.last_endpoint_fallback is None
+
+
+def test_legacy_clock_filter_still_applies():
+    graph = _graph(typed=False)
+    graph.get_node("top.a[0]").parent = None
+    graph.add_trace_node(TraceNode(
+        id="top.w[0]", name="w[0]", module="top", kind=NodeKind.SIGNAL,
+        width=(0, 0)))
+    graph.add_trace_edge(TraceEdge(
+        src="top.a[0]", dst="top.w[0]", kind=EdgeKind.CLOCK))
+    tracer = SignalTracer(graph)
+    assert tracer.trace_fanout("top.a[0]", depth=1) == []
+    assert tracer.last_endpoint_fallback is not None
+    loads = tracer.trace_fanout("top.a[0]", depth=1, include_clock=True)
+    assert [n.id for n in loads] == ["top.w[0]"]
+
+
+def test_typed_fanin_respects_module_scope():
+    graph = _graph(typed=False)
+    graph.add_trace_node(TraceNode(
+        id="other.a", name="a", module="other", kind=NodeKind.SIGNAL,
+        width=(3, 0)))
+    graph.add_trace_node(TraceNode(
+        id="other.a[0]", name="a[0]", module="other", kind=NodeKind.SIGNAL,
+        width=(0, 0), parent="other.a"))
+    edge = TraceEdge(
+        src="other.a", dst="top.y", kind=EdgeKind.DRIVER,
+        precision=Precision.BIT,
+        src_end=RangeRef("other.a", 3, 0),
+        dst_end=SignalRef("top.y"))
+    attach_resolved_driver(edge, ResolvedDriver(
+        dst="top.y", direct_copy=True,
+        refs=(DriverRef(id="other.a", base_id="other.a", width=(3, 0),
+                        signed=False),)))
+    graph.add_trace_edge(edge)
+    tracer = SignalTracer(graph)
+    assert tracer.trace_fanin("top.y[0]", module="top", depth=1,
+                              allow_cross_module=False) == []
+    assert tracer.last_endpoint_fallback is not None
     assert tracer.last_endpoint_fallback.reason == "no_bit_driver"
 
 

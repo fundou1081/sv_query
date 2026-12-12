@@ -136,9 +136,7 @@ class SignalTracer(SignalTraversal):
             return []
         # [iter_300 / PLAN P12] packed 成员位：先换到聚合位，避免 _load_bus_fallback
         # 把成员位当成"父总线的同位"（p.a[1] 会错误落到 p[1] 而不是 p[5]）
-        typed_loads = fallback_loads(self, signal_id, _orig_bit, depth)
-        if typed_loads is not None:
-            return typed_loads
+        query_bit_id = signal_id
         _member_top = (self._packed_top_bit(signal_id, _orig_bit)
                        if _orig_bit is not None else None)
         if _member_top is None:
@@ -204,7 +202,13 @@ class SignalTracer(SignalTraversal):
                 signal_id, max_depth=depth, allowed_kinds=allowed_kinds,
                 allow_cross_module=allow_cross, scope_prefix=scope_prefix,
                 bit_index=_orig_bit)
-        return _merge(main)
+        result = _merge(main)
+        if not result:
+            typed = fallback_loads(self, query_bit_id, _orig_bit, depth,
+                                   allow_cross, scope_prefix)
+            if typed is not None:
+                return typed
+        return result
 
     def trace_fanin(self, signal: str, module: str = None, depth: int | None = None,
                     allow_cross_module: bool | None = None,
@@ -238,7 +242,8 @@ class SignalTracer(SignalTraversal):
                                                allow_cross_module=allow_cross,
                                                scope_prefix=scope_prefix)
         if not result:
-            typed = fallback_drivers(self, signal_id, depth)
+            typed = fallback_drivers(self, signal_id, depth,
+                                     allow_cross, scope_prefix)
             if typed is not None:
                 result = typed
         self._append_control_drivers(signal_id, result, include_clock, include_reset)

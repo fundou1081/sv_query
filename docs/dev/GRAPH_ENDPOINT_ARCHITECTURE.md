@@ -187,15 +187,17 @@ P213.4.1 implements the Python query fallback for **direct (depth=1)** bit
 queries only:
 
 ```text
-fanout(bit): typed BIT mappings are tried before the legacy parent-bus fallback
-fanin(bit):  typed BIT mappings are tried when the legacy lookup is empty
+fanout(bit): legacy direct/bit lookup + filters run first; typed BIT mappings
+             are used only when that result is empty (true fallback)
+fanin(bit):  typed BIT mappings are tried only when legacy lookup is empty
+typed nodes are filtered by range/module scope and only BIT/BUS mappings are used
 no typed BIT mapping -> last_endpoint_fallback = bus_fallback / no_bit_driver
 ```
 
 `SignalTracer.last_endpoint_fallback` is the explicit metadata object. It is
 not yet surfaced through the CLI (P213.4.2). Default graphs have no typed
-endpoints, so behavior is unchanged; recursive/depth>1 typed fallback and
-coarse precedence remain P213.4.2/P213.5.
+endpoints, so behavior is unchanged; recursive/depth>1 typed fallback remains
+P213.4.2/P213.5. COARSE literal/repeat mappings are never used as BIT fallback.
 
 ## 5. Migration phases
 
