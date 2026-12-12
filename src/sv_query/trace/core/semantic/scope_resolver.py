@@ -569,16 +569,19 @@ class _AstResolver:
         return (BranchRef(cond, left, crefs), BranchRef(neg, right, crefs))
 
 
-def _type_layout(ty: object) -> tuple[tuple[int, int] | None, bool | None]:
-    if ty is None:
-        return None, None
-    signed = getattr(ty, "isSigned", None)
-    if getattr(ty, "isUnpackedArray", False):
-        ty = getattr(ty, "elementType", None)
-        if ty is None:
-            return None, signed
-    if not getattr(ty, "hasFixedRange", False):
-        return None, signed
+def _alias_target(ty: object) -> object | None:
+    canonical = getattr(ty, "canonicalType", None)
+    if canonical is not None and canonical is not ty:
+        return canonical
+    target = getattr(ty, "targetType", None)
+    inner = getattr(target, "type", None) if target is not None else None
+    if inner is not None and inner is not ty:
+        return inner
+    return None
+
+
+def _range_layout(ty: object,
+                  signed: bool | None) -> tuple[tuple[int, int] | None, bool | None]:
     getter = getattr(ty, "getBitVectorRange", None)
     if callable(getter):
         text = str(getter())
@@ -587,13 +590,34 @@ def _type_layout(ty: object) -> tuple[tuple[int, int] | None, bool | None]:
             return (int(left), int(right)), signed
         except (ValueError, TypeError):
             return None, signed
-    # TypeAliasType / packed struct / union expose bitWidth but no range getter.
-    bit_width = getattr(ty, "bitWidth", None)
+    # Packed struct / union expose bitWidth but no declared range.
     try:
-        width = int(bit_width)
+        width = int(getattr(ty, "bitWidth", None))
     except (TypeError, ValueError):
         return None, signed
+    if width < 1:
+        return None, signed
     return ((0, 0) if width == 1 else (width - 1, 0)), signed
+
+
+def _type_layout(ty: object) -> tuple[tuple[int, int] | None, bool | None]:
+    if ty is None:
+        return None, None
+    signed = getattr(ty, "isSigned", None)
+    if getattr(ty, "isUnpackedArray", False):
+        element = getattr(ty, "elementType", None)
+        return _type_layout(element) if element is not None else (None, signed)
+    alias = _alias_target(ty)
+    if alias is not None:
+        return _type_layout(alias)
+    if not getattr(ty, "hasFixedRange", False):
+        return None, signed
+    return _range_layout(ty, signed)
+
+
+def type_layout(ty: object):
+    """Public type-layout entry; keeps the scanner baseline on _type_layout."""
+    return _type_layout(ty)
 
 
 def _symbol_layout(sym: object) -> tuple[tuple[int, int] | None, bool | None, bool]:

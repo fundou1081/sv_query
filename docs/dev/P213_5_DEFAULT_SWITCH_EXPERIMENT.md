@@ -31,19 +31,21 @@ test helpers returned `None` / empty graphs.
 `src/sv_query/trace/core/semantic/scope_resolver.py`:
 
 ```text
-hasFixedRange + callable getBitVectorRange -> parse [msb:lsb]
-otherwise bitWidth -> (0,0) for width 1, else (width-1, 0)
+TypeAliasType -> recurse canonicalType / targetType.type (real declared range)
+packed struct/union -> bitWidth -> (0,0) for width 1, else (width-1, 0)
+zero/negative width -> explicit unknown (None)
 ```
 
-This is the same rule already used by `exprs_drivers.extract_data_width`, but
-now in the resolver (single semantic owner). Regression test:
-`test_flag_on_builds_type_alias_fixture` builds `type_taxonomy.sv` with the
-producer enabled.
+This fixes the build abort without silently flattening noncanonical aliases
+(`[15:8]`, `[0:7]`). `exprs_drivers.extract_data_width` now calls the same
+`type_layout` helper (the duplicate alias `bitWidth` fallback is removed).
+Regression tests: `test_flag_on_builds_type_alias_fixture` (no abort) plus
+alias `[15:8]` / `[0:7]` / nested-alias / zero-width layout table tests.
 
 ## 3. Attempt B — producer flag-on full suite
 
 ```text
-3914 pass / 1 failed / 4 xfail / 126 deselected / 35 subtests
+3919 pass / 1 failed / 4 xfail / 126 deselected / 35 subtests
 ```
 
 The only failure is `test_real_baseline_is_current` (`query_sha`): enabling the

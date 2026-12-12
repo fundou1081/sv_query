@@ -28,6 +28,7 @@ from ._expr_helpers import (  # noqa: E402
     _expr_scoped_name,
     _expr_unary,
 )
+from .scope_resolver import type_layout  # noqa: E402
 
 
 class ExprsDriversMixin:
@@ -875,6 +876,11 @@ class ExprsDriversMixin:
         # Semantic AST: 尝试从 declaredType 获取位宽
         declared_type = getattr(data_decl, "declaredType", None)
         if declared_type:
+            dtt = getattr(declared_type, "type", None)
+            if dtt is not None:
+                layout, _signed = type_layout(dtt)
+                if layout is not None:
+                    return layout
             # [iter_101] NetSymbol 主路径: declaredType.type.getBitVectorRange()
             # → '[15:0]' 字符串 (实测 pyslang 11, 含非零 lsb 也正确)
             try:
@@ -907,20 +913,6 @@ class ExprsDriversMixin:
                         return (0, 0) if int(ebw) == 1 else (int(ebw) - 1, 0)
                     except (TypeError, ValueError) as _e:
                         logger.debug("unpacked array 元素宽度提取失败: %s", _e)
-            # [iter_299 / PLAN P11.1] packed struct/union 的 typedef 类型：
-            # TypeAliasType 没有 getBitVectorRange/width，但有 bitWidth
-            dtt = getattr(declared_type, "type", None)
-            if dtt is not None and type(dtt).__name__ in (
-                    "TypeAliasType", "PackedStructType", "PackedUnionType"):
-                bw = getattr(dtt, "bitWidth", None)
-                if bw:
-                    try:
-                        if int(bw) == 1:
-                            return (0, 0)   # [P195.3] scalar canonical width
-                        if int(bw) > 0:
-                            return (int(bw) - 1, 0)
-                    except (TypeError, ValueError) as _e:
-                        logger.debug("bitWidth 提取失败: %s", _e)
 
         # [iter_307 / PLAN P13.6] 语义符号本身是 unpacked array（无 declaredType 时）
         st = getattr(data_decl, "type", None)
