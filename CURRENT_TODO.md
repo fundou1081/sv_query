@@ -3,23 +3,28 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-12（P213.5.3 typed-layout switch attempt rejected; reverted）
+> **最后更新**: 2026-12-12（P214 vertical cutover replanned; P213.5.3 abandoned）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P213.5.3 switch graph expansion + delete legacy + golden refresh** `<待做>`
-- **刚完成**: P213.2（commit `193f6358`）：assign 边 dual-write typed endpoints，审查 READY。
-- **刚完成**: P213.3.1 shadow compiler（审查 READY；N-02 文档已修）。
-- **刚完成**: P213.3.2 `LiteralRef` + literal compiler（审查 READY；producer 延到 v2）。
-- **刚完成**: P213.3 compiler 全部阶段（审查 READY）。
-- **刚完成**: P213.4.1 typed bit fallback（审查 READY）。
-- **刚完成**: P213.4.2 CLI endpoint fallback metadata（审查 READY）。
-- **当前动作**: P213.5.1 修复 `TypeAliasType`/struct/union 的 type layout（`getBitVectorRange` 缺失时
-  回退 `bitWidth`）；`SVQ_TYPED_DRIVER=1` 全量 3919 pass / 1 预期 fingerprint / 4 xfail。
-  commit `ceaa556c`；默认 gate 3920/4/126 绿，审查 READY。
-- **下一步**: P213.5.2 默认 producer + fingerprint/snapshot 迁移（会改 graph payload）。
+- **当前 item**: **P214.0 target-path contract + legacy/typed diff harness** `<待做>`
+- **阶段结论**:
+  - P213.1–P213.5.2 已完成：typed endpoint schema、assign producer（默认开启）、
+    endpoint compiler（shadow）、query/CLI fallback、cache 3.6、graph_sha-only fingerprint。
+  - P213.5.3 全图 additive switch **已放弃**：19 failed / 3901 pass，双 producer 冲突；
+    记录见 [P213_5_DEFAULT_SWITCH_EXPERIMENT.md](docs/dev/P213_5_DEFAULT_SWITCH_EXPERIMENT.md) §6。
+- **新方案**: [P214_VERTICAL_CUTOVER.md](docs/dev/P214_VERTICAL_CUTOVER.md)
+  - P214.0 target-path contract + legacy/typed diff harness（当前）
+  - P214.1 compiler apply（plan -> bit nodes/edges）
+  - P214.2 continuous-assign direct-copy cutover
+  - P214.3 range/bit/signedness/extension parity
+  - P214.4 literal/constant/replication producer
+  - P214.5 struct/always/port/array parity
+  - P214.6 delete bit_expansion + snapshot v2 + golden refresh
+  - P214.7 independent review + full gate
+- **scope issue 独立**: 4 个 xfail 由 P211.4e/P211.5–P211.7 负责，不由 P214 冒充修复。
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
@@ -58,5 +63,8 @@ opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + S
 - 不要把 126 deferred 写成 unexecuted；
 - 不要把 P212.4c 的 shadow graph + BitLayoutPolicy table 当最终架构（已由 P213
   typed endpoints 取代）；
+- 不要再做“全图加一个 typed pass / 一次性 replace”的 P213.5.3 式切换；
+  按 P214 垂直切片，先让目标路径只有 typed producer；
+- 不要把 P214 与 P211 的 scope xfail 混成一个“issue 已修”的结论；
 - 不要在未标定的 `trace impact` 风险分上做绝对风险声明；
 - 禁止新增“按信号名猜 reset/clock/CDC/类型”的语义逻辑，除非 PLAN/CLAIMS 显式许可且扫描器上报。

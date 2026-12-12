@@ -110,8 +110,8 @@ mutation faults / suggestions / advanced grammar / boundary / graph diff
 Conclusion: the typed layout pass is not a drop-in replacement yet. Adding it
 after legacy duplicates/conflicts with existing expansion; a real switch must
 replace the legacy slice stage, and must first reach bit-exact parity for
-signed/zero extension, constants, struct members and always-block edges. The
-stage was reverted; P213.5.3 remains pending.
+signed/zero extension, constants, struct members and always-block edges. The stage was reverted; P213.5.3 is abandoned in favour of
+[P214_VERTICAL_CUTOVER.md](P214_VERTICAL_CUTOVER.md).
 
 Prerequisites before the next attempt:
 

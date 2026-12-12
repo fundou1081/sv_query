@@ -1,0 +1,101 @@
+# P214 — vertical-slice legacy cutover
+
+Date: 2026-12-12
+Status: planned; replaces the P213.5.3 big-bang switch
+Parent decision: [GRAPH_ENDPOINT_ARCHITECTURE.md](GRAPH_ENDPOINT_ARCHITECTURE.md) §6
+
+## 1. Why P213.5.3 was stopped
+
+P213.1–P213.5.2 delivered a typed endpoint model, a shadow compiler, query
+fallback and a default-on producer. Wiring `typed_bit_layout` **after** the
+legacy expansion then produced:
+
+```text
+19 failed / 3901 pass / 4 xfail
+```
+
+with duplicate signed/zero extension bits, extra bit nodes, non-idempotent
+struct layout, graph-baseline diffs and bookkeeping failures. The lesson is not
+“the compiler is almost right”; it is that **two producers must not write the
+same bit graph**. P213.5.3 is abandoned; P214 cuts over one vertical slice at a
+time.
+
+## 2. P214.0 target-path contract (first phase)
+
+First slice:
+
+```text
+continuous assign
+  + direct single signal/range/bit reference
+  + packed (no dynamic index, unpacked element, struct member)
+  + equal width or explicit declared range
+```
+
+Out of scope until later P214 phases:
+
+```text
+literals/constants, replication, always blocks, ports/instance bridges,
+struct members, unpacked arrays, dynamic selects, width extension
+```
+
+Harness (tests/tools only, no runtime switch):
+
+```text
+legacy graph  = current build (bit_expansion)
+typed graph   = endpoints + EndpointCompiler plan, built independently
+target diff   = bit-edge set for the target path must be equal
+non-target    = graph diff must be zero (nodes+edges outside target path)
+```
+
+The legacy graph is an **oracle**, not a runtime data source. No golden is
+refreshed in P214.0.
+
+## 3. Phases
+
+```text
+P214.0  target-path contract + legacy/typed diff harness (no behavior)
+P214.1  EndpointCompiler apply: BitMapping -> bit nodes/edges (single producer)
+P214.2  continuous-assign direct-copy cutover: typed only; legacy slice
+        expansion disabled for the target path
+P214.3  range/bit LHS, ascending ranges, signed/zero extension parity
+P214.4  literal/constant/replication producer + compiler parity
+P214.5  struct/always/port/array paths parity
+P214.6  delete bit_expansion string inference + snapshot v2 + one-time
+        golden refresh
+P214.7  independent review + full gate
+```
+
+Each phase must keep:
+
+```text
+target-path diff == 0
+non-target graph diff == 0
+full canonical gate green
+no skip/xfail added to mask legacy behavior
+```
+
+## 4. Scope issue is separate
+
+The four existing xfails are scope/name-resolution gaps:
+
+```text
+dynamic array element / user-call argument / always_comb generate scope /
+always_ff generate scope
+```
+
+P214 does not claim to fix them. P211.4e/P211.5–P211.7 remain the scope track.
+The issue closure criterion must therefore name both:
+
+```text
+bit-layout issue  -> P214
+scope issue       -> P211
+```
+
+## 5. Non-goals
+
+```text
+no full-graph big-bang switch
+no typed layout added after legacy expansion
+no policy table or shadow-diff policy rows
+no golden refresh before a path is the sole producer
+```

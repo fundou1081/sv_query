@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P213.5.3 switch graph expansion + delete legacy + golden refresh <待做>
+current item : P214.0 target-path contract + legacy/typed diff harness (no behavior) <待做>
 
 ## 计划树
 
@@ -741,22 +741,32 @@ P207 release engineering discipline (2026-12-07 retrospective) <已完成>
 -- P207.2 RELEASE/CODE_REVIEW_PROTOCOL/AGENTS freeze + batch-P2 + CI-evidence rules <已完成>
 -- P207.3 0.3.16 dry-run: measure freeze-to-publish time and close the loop <已完成>
 
-P213 typed graph endpoint architecture (2026-12-11) <进行中>
+P213 typed graph endpoint architecture (2026-12-11) <已完成>
 -- P213.1 EdgeEnd/BitRef/Precision types + TraceEdge schema fields (inventory: docs/dev/P213_1_ENDPOINT_SCHEMA.md) <已完成>
 -- P213.2 assign extractor dual-writes typed endpoints <已完成>
--- P213.3 EndpointCompiler for bit/range/constant/extension <进行中>
+-- P213.3 EndpointCompiler for bit/range/constant/extension <已完成>
 -- P213.3.1 EndpointCompiler for direct BUS/BIT/Range + shadow compare <已完成>
 -- P213.3.2 literal/constant typed endpoints + compiler <已完成>
 -- P213.3.3 replication typed endpoints + compiler <已完成>
--- P213.4 query consumes endpoints + explicit coarse fallback <进行中>
+-- P213.4 query consumes endpoints + explicit coarse fallback <已完成>
 -- P213.4.1 endpoint-bit fanin/fanout fallback + explicit metadata <已完成>
 -- P213.4.2 CLI surfacing of fallback metadata <已完成>
--- P213.5 delete legacy string inference + snapshot migration <进行中>
+-- P213.5 delete legacy string inference + snapshot migration (superseded by P214 vertical cutover) <放弃>
 -- P213.5.1 typed producer robustness + flag-on suite evidence <已完成>
 -- P213.5.2 default producer + fingerprint/snapshot migration <已完成>
--- P213.5.3 switch graph expansion + delete legacy + golden refresh <待做>
--- P213.5.4 independent review + full gate <待做>
--- P213.6 independent review + full gate <待做>
+-- P213.5.3 switch graph expansion + delete legacy + golden refresh (additive attempt rejected; P214 replaces) <放弃>
+-- P213.5.4 independent review + full gate (moved to P214.7) <放弃>
+-- P213.6 independent review + full gate (moved to P214.7) <放弃>
+
+P214 vertical-slice legacy cutover (2026-12-12) <进行中>
+-- P214.0 target-path contract + legacy/typed diff harness (no behavior) <待做>
+-- P214.1 EndpointCompiler apply: plan -> bit nodes/edges (single producer) <待做>
+-- P214.2 continuous-assign direct-copy cutover: typed only, legacy off for target <待做>
+-- P214.3 slice/range/bit destination + signed/zero extension parity <待做>
+-- P214.4 literal/constant/replication producer + compiler parity <待做>
+-- P214.5 struct/always/port/array paths parity <待做>
+-- P214.6 delete bit_expansion string inference + snapshot v2 + golden refresh <待做>
+-- P214.7 independent review + full gate <待做>
 
 P212 typed edge/layout contract (2026-12-11) <阻塞>
 -- P212.1 RefMeta semantic layout: width/signed/select/array/dynamic <已完成>
@@ -776,7 +786,7 @@ P211 root-cause scoped-signal resolver (2026-12-09) <进行中>
 -- P211.4a resolver parity: display condition vs full refs + source metadata <已完成>
 -- P211.4b dynamic-provenance contract for element edges <已完成>
 -- P211.4c dynamic element query contract (fanout transparency) <已完成>
--- P211.4d wire assign extractor after dynamic contract <阻塞>
+-- P211.4d wire assign extractor after dynamic contract (superseded by P213.2 producer) <放弃>
 -- P211.4e wire always extractor after parity matrix <待做>
 -- P211.5 migrate expression-tree/OP_TERNARY branch metadata <待做>
 -- P211.6 delete duplicate mappers + anti-patch guard + one-time golden refresh <待做>
