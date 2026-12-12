@@ -3,7 +3,7 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-12（P214.2 target cutover implemented; gate 3929）
+> **最后更新**: 2026-12-12（P214.2 target cutover implemented + review READY; gate 3931）
 
 ---
 
@@ -12,7 +12,7 @@
 - **当前 item**: **P214.2 continuous-assign direct-copy cutover** `<进行中>`
 - **刚完成**: P214.0 diff harness；P214.1 endpoint apply。
 - **当前动作**: P214.2 target cutover：pipeline 加 `target_cutover`，legacy slice 跳过 target 边；
-  `golden_mini` graph_sha/query_sha 不变，stage_order 22；gate 3930/4/126 绿，独立审查进行中。
+  `golden_mini` graph_sha/query_sha 不变，stage_order 22；gate 3931/4/126 绿，审查 READY。
 - **阶段结论**:
   - P213.1–P213.5.2 已完成：typed endpoint schema、assign producer（默认开启）、
     endpoint compiler（shadow）、query/CLI fallback、cache 3.6、graph_sha-only fingerprint。
@@ -38,7 +38,7 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3930 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  3931 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 

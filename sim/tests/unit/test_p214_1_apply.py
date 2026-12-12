@@ -81,3 +81,11 @@ def test_apply_skips_extension_and_literal():
         src="8'd1", dst="top.y", kind=EdgeKind.DRIVER,
         assign_type="continuous"))
     assert apply_target_edges(literal) == 0
+
+
+def test_legacy_oracle_env_disables_apply(monkeypatch):
+    graph = _typed_graph()
+    monkeypatch.setenv("SVQ_P214_LEGACY_ORACLE", "1")
+    assert apply_target_edges(graph) == 0
+    monkeypatch.delenv("SVQ_P214_LEGACY_ORACLE", raising=False)
+    assert apply_target_edges(graph) == 4

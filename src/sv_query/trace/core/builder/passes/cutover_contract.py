@@ -17,6 +17,7 @@ from .endpoint_compiler import (
     BitMapping,
     apply_endpoint_edge,
     compile_edge,
+    endpoint_bit_specs,
     endpoint_bits,
     is_ascending_endpoint,
 )
@@ -71,8 +72,14 @@ def _target_endpoints(graph, edge: TraceEdge) -> bool:
         return False
     if _is_port_endpoint(graph, edge.dst_end):
         return False
-    return not (is_ascending_endpoint(graph, edge.src_end)
-                or is_ascending_endpoint(graph, edge.dst_end))
+    if is_ascending_endpoint(graph, edge.src_end):
+        return False
+    if is_ascending_endpoint(graph, edge.dst_end):
+        return False
+    src_specs = endpoint_bit_specs(graph, edge.src_end)
+    dst_specs = endpoint_bit_specs(graph, edge.dst_end)
+    return bool(src_specs and dst_specs
+                and len(src_specs) == len(dst_specs))
 
 
 def _plan_is_target(plan: list[BitMapping]) -> bool:

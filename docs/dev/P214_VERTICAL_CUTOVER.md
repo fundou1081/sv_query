@@ -28,7 +28,7 @@ First slice:
 continuous assign
   + direct single **bit/range** reference (whole-bus copy deferred)
   + packed (no dynamic index, unpacked element, struct member, port)
-  + equal width or explicit declared range
+  + equal width (truncation/extension deferred)
 ```
 
 Out of scope until later P214 phases:
@@ -123,7 +123,7 @@ the target edge. `target_diff.ok` is the first acceptance gate.
 endpoint_compiler.apply_endpoint_edge(graph, edge)
 endpoint_compiler.apply_endpoint_graph(graph, predicate)
 cutover_contract.apply_target_edges(graph)
-tests: sim/tests/unit/test_p214_1_apply.py (4)
+tests: sim/tests/unit/test_p214_1_apply.py (5)
 ```
 
 Apply creates typed bit nodes (parent/bit_range from BitSpec, no id parsing),
@@ -140,11 +140,12 @@ bit_nodes -> target_cutover (typed apply) -> slice_bits (skips target edges)
 ```
 
 - `target_cutover` applies `apply_target_edges`; legacy `expand_slice_bit_nodes`
-  skips any edge where `is_target_edge` is true.
+  skips a driver group only when every driver is a target edge.
 - Tests can build the legacy oracle with `SVQ_P214_LEGACY_ORACLE=1`; the env is
   test-only and disables both the typed apply and the legacy skip.
 - Target is explicit BIT/range equal-width only; whole-bus/port copies stay
   legacy for P214.3/P214.5.
 - `golden_mini` fingerprint: `graph_sha` unchanged, `query_sha` unchanged,
   `stage_order` gained `target_cutover` (22 stages).
-- Full gate: 3929 pass / 4 xfail / 126 deselected.
+- `CACHE_VERSION` is 3.7 (the stage/graph change invalidates 3.6 caches).
+- Full gate: 3931 pass / 4 xfail / 126 deselected.
