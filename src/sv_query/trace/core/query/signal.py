@@ -7,6 +7,12 @@ from dataclasses import dataclass
 
 from ..graph.contracts import CONDITIONAL_EDGE_KINDS, DATA_EDGE_KINDS
 from ..graph.models import DriverInfo, EdgeKind, NodeKind, SignalGraph, TraceNode
+from .endpoint_fallback import (
+    EndpointFallback,
+    ambiguous_bit,
+    typed_bit_drivers,
+    typed_bit_loads,
+)
 from .signal_traversal import SignalTraversal
 
 logger = logging.getLogger(__name__)
@@ -42,6 +48,8 @@ class SignalTracer(SignalTraversal):
         self.graph = graph
         # [PR3 2026-06-15] ModuleInstanceGraph 是跨模块 port 映射.
         self.mig = mig
+        # P213.4.1: explicit metadata for the last typed-endpoint fallback.
+        self.last_endpoint_fallback: EndpointFallback | None = None
 
     def _confidence(self, signal_id: str, drivers: list) -> str:
         if not drivers:
@@ -54,6 +62,28 @@ class SignalTracer(SignalTraversal):
             if coarse:
                 return "low"
         return "high"
+
+    def _typed_bit_load_fallback(self, signal_id: str, orig_bit: int | None,
+                                 depth: int | None) -> list[TraceNode] | None:
+        if orig_bit is None or depth != 1:
+            return None
+        typed = typed_bit_loads(self.graph, signal_id)
+        if typed is None:
+            return None
+        self.last_endpoint_fallback = typed
+        return list(typed.nodes)
+
+    def _typed_bit_driver_fallback(self, signal_id: str,
+                                   depth: int | None) -> list[TraceNode] | None:
+        if depth != 1:
+            return None
+        typed = typed_bit_drivers(self.graph, signal_id)
+        if typed is not None:
+            self.last_endpoint_fallback = typed
+            return list(typed.nodes)
+        if self._bit_index_of(signal_id) is not None:
+            self.last_endpoint_fallback = ambiguous_bit(self.graph, signal_id)
+        return None
 
     def trace(self, signal: str, module: str = None) -> SignalChain:
         """Trace signal drivers and loads"""
@@ -124,6 +154,7 @@ class SignalTracer(SignalTraversal):
                 "include_control is unsupported: graph builder emits no CONTROL edges; "
                 "use include_conditional (Python API) or `graph subgraph --edge-kinds branch` for branch conditions"
             )
+        self.last_endpoint_fallback = None
         signal_id = self.make_id(signal, module)
         # [iter_294 / PLAN P6.2] 记录原始位索引：lift/回退到总线后仍按位映射表达式负载
         _orig_bit = self._bit_index_of(signal_id)
@@ -132,6 +163,9 @@ class SignalTracer(SignalTraversal):
             return []
         # [iter_300 / PLAN P12] packed 成员位：先换到聚合位，避免 _load_bus_fallback
         # 把成员位当成"父总线的同位"（p.a[1] 会错误落到 p[1] 而不是 p[5]）
+        typed_loads = self._typed_bit_load_fallback(signal_id, _orig_bit, depth)
+        if typed_loads is not None:
+            return typed_loads
         _member_top = (self._packed_top_bit(signal_id, _orig_bit)
                        if _orig_bit is not None else None)
         if _member_top is None:
@@ -188,14 +222,24 @@ class SignalTracer(SignalTraversal):
             return main
 
         if depth == 1:
-            return _merge(self._find_loads(
+            main = self._find_loads(
                 signal_id, allowed_kinds=allowed_kinds,
                 allow_cross_module=allow_cross, scope_prefix=scope_prefix,
-                bit_index=_orig_bit))
-        return _merge(self._collect_all_loads(
-            signal_id, max_depth=depth, allowed_kinds=allowed_kinds,
-            allow_cross_module=allow_cross, scope_prefix=scope_prefix,
-            bit_index=_orig_bit))
+                bit_index=_orig_bit)
+        else:
+            main = self._collect_all_loads(
+                signal_id, max_depth=depth, allowed_kinds=allowed_kinds,
+                allow_cross_module=allow_cross, scope_prefix=scope_prefix,
+                bit_index=_orig_bit)
+        result = _merge(main)
+        if not result:
+            fallback = typed_bit_loads(self.graph, signal_id)
+            if fallback is not None:
+                self.last_endpoint_fallback = fallback
+                result = list(fallback.nodes)
+            elif self._bit_index_of(signal_id) is not None:
+                self.last_endpoint_fallback = ambiguous_bit(self.graph, signal_id)
+        return result
 
     def trace_fanin(self, signal: str, module: str = None, depth: int | None = None,
                     allow_cross_module: bool | None = None,
@@ -216,6 +260,7 @@ class SignalTracer(SignalTraversal):
                 "include_control is unsupported: graph builder emits no CONTROL edges; "
                 "use include_conditional (Python API) or `graph subgraph --edge-kinds branch` for branch conditions"
             )
+        self.last_endpoint_fallback = None
         signal_id = self.make_id(signal, module)
         # [iter_240] 作用域同上 (显式覆盖优先: 内部调用已传完整 id, 不能再按 module 推导)
         allow_cross = (module is None) if allow_cross_module is None else allow_cross_module
@@ -227,6 +272,10 @@ class SignalTracer(SignalTraversal):
             result = self._collect_all_drivers(signal_id, max_depth=depth,
                                                allow_cross_module=allow_cross,
                                                scope_prefix=scope_prefix)
+        if not result:
+            typed = self._typed_bit_driver_fallback(signal_id, depth)
+            if typed is not None:
+                result = typed
         self._append_control_drivers(signal_id, result, include_clock, include_reset)
         return result
 

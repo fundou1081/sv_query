@@ -183,6 +183,20 @@ Fallback must be explicit in the result metadata:
 {"precision": "bus_fallback", "reason": "no_bit_driver"}
 ```
 
+P213.4.1 implements the Python query fallback for **direct (depth=1)** bit
+queries only:
+
+```text
+fanout(bit): typed BIT mappings are tried before the legacy parent-bus fallback
+fanin(bit):  typed BIT mappings are tried when the legacy lookup is empty
+no typed BIT mapping -> last_endpoint_fallback = bus_fallback / no_bit_driver
+```
+
+`SignalTracer.last_endpoint_fallback` is the explicit metadata object. It is
+not yet surfaced through the CLI (P213.4.2). Default graphs have no typed
+endpoints, so behavior is unchanged; recursive/depth>1 typed fallback and
+coarse precedence remain P213.4.2/P213.5.
+
 ## 5. Migration phases
 
 ```text
