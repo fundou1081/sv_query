@@ -227,6 +227,16 @@ def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
     return _compile_pair(graph, edge)
 
 
+def compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
+    """Public per-edge compiler entry used by the P214 cutover contract."""
+    return _compile_edge(graph, edge)
+
+
+def is_ascending_endpoint(graph, end) -> bool:
+    """Public ascending-range predicate for the cutover contract."""
+    return _is_ascending(graph, end)
+
+
 def compile_graph(graph) -> list[BitMapping]:
     """Return the bit mapping for every directly-typed edge (order-stable)."""
     mappings: list[BitMapping] = []

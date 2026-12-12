@@ -1,0 +1,101 @@
+"""P214.0 — target-path contract and read-only legacy/typed diff."""
+from __future__ import annotations
+
+from sv_query.trace.core.builder.passes.cutover_contract import (
+    is_target_edge,
+    target_diff,
+)
+from sv_query.trace.core.graph.endpoints import Precision, SignalRef
+from sv_query.trace.core.graph.models import (
+    EdgeKind,
+    NodeKind,
+    SignalGraph,
+    TraceEdge,
+    TraceNode,
+)
+from sv_query.trace.core.semantic.driver_contract import (
+    DriverRef,
+    ResolvedDriver,
+    attach_resolved_driver,
+)
+from sv_query.trace.unified_tracer import UnifiedTracer
+
+
+def _build(src: str) -> SignalGraph:
+    tracer = UnifiedTracer(sources={"t.sv": src}, log_level="ERROR")
+    return tracer.build_graph(use_cache=False)
+
+
+def _edge(graph: SignalGraph, dst: str):
+    for src, other in graph.edges():
+        if other != dst:
+            continue
+        for edge in graph.get_edges(src, other):
+            if edge.kind == EdgeKind.DRIVER:
+                return edge
+    raise AssertionError(f"missing driver edge to {dst}")
+
+
+def test_target_diff_zero_for_direct_copies():
+    graph = _build("""
+module top(input [3:0] a, output [3:0] y, output [7:0] r, output [3:0] q);
+  assign y = a;
+  assign r[7:4] = a;
+  assign q[2] = a[1];
+endmodule""")
+    diff = target_diff(graph)
+    assert diff.target_edges == 3
+    assert diff.ok, diff
+
+
+def test_diff_harness_does_not_mutate_graph():
+    graph = _build("""
+module top(input [3:0] a, output [3:0] y);
+  assign y = a;
+endmodule""")
+    before = (graph.number_of_nodes(), graph.number_of_edges())
+    target_diff(graph)
+    assert (graph.number_of_nodes(), graph.number_of_edges()) == before
+
+
+def test_extension_and_literal_are_not_target_path():
+    graph = _build("""
+module top(input [3:0] a, output [3:0] y, output [7:0] e, output [7:0] l);
+  assign y = a;
+  assign e = a;
+  assign l = 8'hA5;
+endmodule""")
+    assert not is_target_edge(graph, _edge(graph, "top.e"))
+    assert not is_target_edge(graph, _edge(graph, "top.l"))
+
+
+def test_ascending_range_is_not_target_path():
+    graph = _build("""
+module top(input [0:3] a, output [0:3] y);
+  assign y = a;
+endmodule""")
+    edge = _edge(graph, "top.y")
+    assert not is_target_edge(graph, edge)
+    assert target_diff(graph).target_edges == 0
+
+
+def test_missing_legacy_bits_are_reported():
+    graph = SignalGraph()
+    graph.add_trace_node(TraceNode(
+        id="top.a", name="a", module="top", kind=NodeKind.SIGNAL, width=(3, 0)))
+    graph.add_trace_node(TraceNode(
+        id="top.y", name="y", module="top", kind=NodeKind.SIGNAL, width=(3, 0)))
+    edge = TraceEdge(
+        src="top.a", dst="top.y", kind=EdgeKind.DRIVER,
+        assign_type="continuous", precision=Precision.BUS,
+        src_end=SignalRef("top.a"), dst_end=SignalRef("top.y"))
+    attach_resolved_driver(edge, ResolvedDriver(
+        dst="top.y", direct_copy=True,
+        refs=(DriverRef(id="top.a", base_id="top.a", width=(3, 0),
+                        signed=False),)))
+    graph.add_trace_edge(edge)
+
+    diff = target_diff(graph)
+    assert diff.target_edges == 1
+    assert len(diff.missing_legacy) == 4
+    assert diff.missing_plan == ()

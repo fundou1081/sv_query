@@ -1,0 +1,134 @@
+"""P214.0 target-path contract and read-only diff harness.
+
+Defines the first vertical slice and compares the endpoint compiler plan with
+the legacy bit graph. It never mutates the graph and is not imported by the
+builder pipeline.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from ...graph.endpoints import BitRef, Precision, RangeRef, SignalRef
+from ...graph.models import EdgeKind, TraceEdge
+from ...semantic.driver_contract import get_resolved_driver
+from .endpoint_compiler import (
+    BitMapping,
+    compile_edge,
+    endpoint_bits,
+    is_ascending_endpoint,
+)
+
+_ENDPOINT_TYPES = (SignalRef, BitRef, RangeRef)
+
+
+@dataclass(frozen=True)
+class TargetDiff:
+    """Strict diff for the P214.0 target path."""
+
+    target_edges: int = 0
+    missing_plan: tuple[BitMapping, ...] = ()
+    missing_legacy: tuple[BitMapping, ...] = ()
+    mismatched: tuple[tuple[BitMapping, tuple[str, ...]], ...] = ()
+    extra_legacy: tuple[tuple[str, tuple[str, ...]], ...] = ()
+
+    @property
+    def ok(self) -> bool:
+        return not (self.missing_plan or self.missing_legacy
+                    or self.mismatched or self.extra_legacy)
+
+
+def _legacy_sources(graph, dst: str) -> set[str]:
+    if dst not in graph:
+        return set()
+    sources = set()
+    for src in graph.predecessors(dst):
+        for edge in graph.get_edges(src, dst):
+            if edge.kind == EdgeKind.DRIVER:
+                sources.add(src)
+    return sources
+
+
+def _target_endpoints(graph, edge: TraceEdge) -> bool:
+    if not isinstance(edge.src_end, _ENDPOINT_TYPES):
+        return False
+    if not isinstance(edge.dst_end, _ENDPOINT_TYPES):
+        return False
+    return not (is_ascending_endpoint(graph, edge.src_end)
+                or is_ascending_endpoint(graph, edge.dst_end))
+
+
+def _plan_is_target(plan: list[BitMapping]) -> bool:
+    return all(not m.fill and not m.literal and not m.replication
+               and m.precision in (Precision.BIT, Precision.BUS)
+               for m in plan)
+
+
+def is_target_edge(graph, edge: TraceEdge) -> bool:
+    """The first vertical slice: continuous, direct, packed, equal-width."""
+    if edge.kind != EdgeKind.DRIVER or edge.assign_type != "continuous":
+        return False
+    if edge.precision not in (Precision.BIT, Precision.BUS):
+        return False
+    if not _target_endpoints(graph, edge):
+        return False
+    driver = get_resolved_driver(edge)
+    if driver is None or not driver.direct_copy:
+        return False
+    plan = compile_edge(graph, edge)
+    return bool(plan) and _plan_is_target(plan)
+
+
+def _edge_diff(graph, edge: TraceEdge) -> TargetDiff:
+    plan = compile_edge(graph, edge) or []
+    expected = endpoint_bits(graph, edge.dst_end) or []
+    by_dst = {mapping.dst: mapping for mapping in plan if not mapping.fill}
+    missing_plan = []
+    missing_legacy = []
+    mismatched = []
+    extra_legacy = []
+    for dst in expected:
+        mapping = by_dst.get(dst)
+        if mapping is None:
+            missing_plan.append(BitMapping("", dst, edge.precision))
+            continue
+        sources = _legacy_sources(graph, dst)
+        if not sources:
+            missing_legacy.append(mapping)
+        elif mapping.src not in sources:
+            mismatched.append((mapping, tuple(sorted(sources))))
+        elif sources != {mapping.src}:
+            extra_legacy.append((dst, tuple(sorted(sources))))
+    return TargetDiff(
+        target_edges=1,
+        missing_plan=tuple(missing_plan),
+        missing_legacy=tuple(missing_legacy),
+        mismatched=tuple(mismatched),
+        extra_legacy=tuple(extra_legacy),
+    )
+
+
+def target_diff(graph) -> TargetDiff:
+    """Read-only diff; no graph mutation, no pipeline wiring."""
+    target_edges = 0
+    missing_plan = []
+    missing_legacy = []
+    mismatched = []
+    extra_legacy = []
+    for src, dst in graph.edges():
+        for edge in graph.get_edges(src, dst):
+            if not is_target_edge(graph, edge):
+                continue
+            target_edges += 1
+            diff = _edge_diff(graph, edge)
+            missing_plan.extend(diff.missing_plan)
+            missing_legacy.extend(diff.missing_legacy)
+            mismatched.extend(diff.mismatched)
+            extra_legacy.extend(diff.extra_legacy)
+    return TargetDiff(
+        target_edges=target_edges,
+        missing_plan=tuple(missing_plan),
+        missing_legacy=tuple(missing_legacy),
+        mismatched=tuple(mismatched),
+        extra_legacy=tuple(extra_legacy),
+    )

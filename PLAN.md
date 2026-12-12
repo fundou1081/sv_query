@@ -21,7 +21,7 @@
 
 ## 当前项
 
-current item : P214.0 target-path contract + legacy/typed diff harness (目的: 先定义可验收切片与只读对照，不切运行行为) <待做>
+current item : P214.1 EndpointCompiler apply: plan -> bit nodes/edges (目的: 让 BitMapping 成为能写图的唯一 producer) <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
@@ -779,7 +779,7 @@ P213 typed graph endpoint architecture (2026-12-11) <已完成>
 -- P213.6 independent review + full gate (moved to P214.7) <放弃>
 
 P214 vertical-slice legacy cutover (2026-12-12) (目的: 用垂直切片替代全图切换，避免双 producer) <进行中>
--- P214.0 target-path contract + legacy/typed diff harness (目的: 先定义可验收切片与只读对照，不切运行行为) <待做>
+-- P214.0 target-path contract + legacy/typed diff harness (目的: 先定义可验收切片与只读对照，不切运行行为) <已完成>
 -- P214.1 EndpointCompiler apply: plan -> bit nodes/edges (目的: 让 BitMapping 成为能写图的唯一 producer) <待做>
 -- P214.2 continuous-assign direct-copy cutover: typed only, legacy off for target (目的: target 路径只保留 typed producer) <待做>
 -- P214.3 slice/range/bit destination + signed/zero extension parity (目的: 补齐 range/bit 与符号扩展的 bit-exact parity) <待做>

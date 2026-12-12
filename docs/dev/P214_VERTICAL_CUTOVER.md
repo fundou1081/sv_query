@@ -99,3 +99,18 @@ no typed layout added after legacy expansion
 no policy table or shadow-diff policy rows
 no golden refresh before a path is the sole producer
 ```
+
+
+## 6. P214.0 evidence
+
+```text
+module: builder/passes/cutover_contract.py
+  is_target_edge: continuous / direct / packed / descending / equal-width
+  target_diff: missing_plan / missing_legacy / mismatched / extra_legacy
+tests:  sim/tests/unit/test_p214_0_target_diff.py (5)
+default graph: no pipeline wiring, no graph mutation
+```
+
+The target selector rejects extension fills, literals, replication and
+ascending ranges; the diff compares plan mappings only with legacy bits under
+the target edge. `target_diff.ok` is the first acceptance gate.

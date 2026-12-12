@@ -3,21 +3,22 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-12（P214 vertical cutover replanned; P213.5.3 abandoned）
+> **最后更新**: 2026-12-12（P214.0 target-path diff harness done; gate 3925）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P214.0 target-path contract + legacy/typed diff harness** `<待做>`
+- **当前 item**: **P214.1 EndpointCompiler apply: plan -> bit nodes/edges** `<待做>`
+- **刚完成**: P214.0 target-path contract + read-only diff harness（5 tests，无 pipeline 改动）。
 - **阶段结论**:
   - P213.1–P213.5.2 已完成：typed endpoint schema、assign producer（默认开启）、
     endpoint compiler（shadow）、query/CLI fallback、cache 3.6、graph_sha-only fingerprint。
   - P213.5.3 全图 additive switch **已放弃**：19 failed / 3901 pass，双 producer 冲突；
     记录见 [P213_5_DEFAULT_SWITCH_EXPERIMENT.md](docs/dev/P213_5_DEFAULT_SWITCH_EXPERIMENT.md) §6。
 - **新方案**: [P214_VERTICAL_CUTOVER.md](docs/dev/P214_VERTICAL_CUTOVER.md)
-  - P214.0 target-path contract + legacy/typed diff harness（当前）
-  - P214.1 compiler apply（plan -> bit nodes/edges）
+  - P214.0 target-path contract + diff harness ✅
+  - P214.1 compiler apply（当前）
   - P214.2 continuous-assign direct-copy cutover
   - P214.3 range/bit/signedness/extension parity
   - P214.4 literal/constant/replication producer
@@ -35,7 +36,7 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3920 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  3925 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 
