@@ -121,7 +121,7 @@ def _driver_for_edge(edge, ref, resolved):
             refs=(src_ref,),
             condition=edge.condition,
             source_text=resolved.source_text,
-            direct_copy=not resolved.branches,
+            direct_copy=resolved.direct,
         )
         return driver, src_ref
     if edge.src in resolved.constants:

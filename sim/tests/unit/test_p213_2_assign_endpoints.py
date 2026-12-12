@@ -7,7 +7,7 @@ from sv_query.trace.core.endpoint_binding import is_dynamic_ref
 from sv_query.trace.core.extractors.assign_extractor import _attach_typed_endpoints
 from sv_query.trace.core.graph.endpoints import BitRef, Precision, RangeRef, SignalRef
 from sv_query.trace.core.graph.models import EdgeKind, SignalGraph, TraceEdge
-from sv_query.trace.core.semantic.driver_contract import DriverRef
+from sv_query.trace.core.semantic.driver_contract import DriverRef, get_resolved_driver
 from sv_query.trace.unified_tracer import UnifiedTracer
 
 SRC = """
@@ -15,7 +15,7 @@ module top(
   input logic [7:0] a, b,
   input logic [3:0] idx,
   input logic [7:0] q,
-  output logic [7:0] y, z, w, k, d, ce, f0, f1, f2, g0, c0,
+  output logic [7:0] y, z, w, k, d, ce, f0, f1, f2, g0, c0, p1,
   output logic [3:0] t,
   output logic [1:0] p
 );
@@ -35,6 +35,7 @@ module top(
   assign f2 = {2{a[3:0]}};
   assign g0 = a inside {8'h01, 8'h02};
   assign c0 = 8'(a);
+  assign p1 = a[3:0];
   assign {p, y[1:0]} = a[3:0];
   assign d = q[idx];
 endmodule
@@ -94,6 +95,9 @@ def test_expression_edges_are_coarse(monkeypatch):
     assert ternary.dst_end == SignalRef("top.w")
     for edge in (binary, ternary):
         assert edge.precision is Precision.COARSE
+    assert get_resolved_driver(binary).direct_copy is False
+    assert get_resolved_driver(ternary).direct_copy is False
+    assert get_resolved_driver(_driver_edge(_build(monkeypatch), "top.a", "top.y")).direct_copy is True
 
 
 def test_unpacked_element_keeps_signal_ref_but_is_coarse(monkeypatch):
@@ -149,9 +153,16 @@ def test_flag_off_keeps_endpoints_none(monkeypatch):
     "top.f0", "top.f1", "top.g0", "top.c0",
 ])
 def test_non_direct_rhs_is_coarse_and_keeps_both_endpoints(monkeypatch, dst):
+    expected_src = {
+        "top.f0": SignalRef("top.a[3:0]"),
+        "top.f1": SignalRef("top.a[3:0]"),
+        "top.g0": SignalRef("top.a"),
+        "top.c0": SignalRef("top.a"),
+    }[dst]
     edges = _driver_edges_to(_build(monkeypatch), dst)
     assert edges, f"missing driver edge to {dst}"
     for edge in edges:
+        assert edge.src_end == expected_src
         assert edge.dst_end == SignalRef(dst)
         assert edge.precision is Precision.COARSE
 
@@ -177,10 +188,17 @@ def test_dynamic_ref_never_gets_endpoints():
                     select=("dynamic", None, None))
     assert is_dynamic_ref(ref) is True
     edge = TraceEdge(src="top.q[idx]", dst="top.y", kind=EdgeKind.DRIVER)
-    _attach_typed_endpoints(edge, ref, DriverRef(id="top.y"), direct_copy=True)
+    _attach_typed_endpoints(edge, ref, DriverRef(id="top.y", base_id="top.y"), direct_copy=True)
     assert edge.src_end is None
     assert edge.dst_end is None
     assert edge.precision is None
+
+
+def test_implicit_width_conversion_is_still_bit(monkeypatch):
+    edge = _driver_edge(_build(monkeypatch), "top.a[3:0]", "top.p1")
+    assert edge.src_end == RangeRef("top.a", 3, 0)
+    assert edge.dst_end == SignalRef("top.p1")
+    assert edge.precision is Precision.BIT
 
 
 def test_endpoints_survive_snapshot_roundtrip(monkeypatch):

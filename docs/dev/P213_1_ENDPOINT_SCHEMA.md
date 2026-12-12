@@ -424,8 +424,12 @@ canonical node id 的 `SignalRef` + `COARSE`；BIT 只在 direct copy 且两端
 都不是 coarse 时成立。因此 COARSE 边仍可携带 `BitRef`/`RangeRef` 的
 resolvable 端点（例如 `arr[2] = a[3:0]`）。
 
-18 个 flag-on 测试：`test_p213_2_assign_endpoints.py`。默认 flag-off 的图仍
+19 个 flag-on 测试：`test_p213_2_assign_endpoints.py`。默认 flag-off 的图仍
 是 `None`，因此 public 行为与 fingerprint 不变。
+
+flag-on 的 `ResolvedDriver` 只对 **single-literal edge id** 附加；
+constant expression（如 `1 + 2`、`8'hFF & 8'h0F`）不合成 driver，端点
+保持 `None`，由 P213.3 的 constant/extension 编译阶段处理。
 
 ## 12. 审核
 
