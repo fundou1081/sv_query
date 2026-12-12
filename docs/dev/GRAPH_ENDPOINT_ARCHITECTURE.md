@@ -1,7 +1,7 @@
 # P213 — typed graph endpoints (root architecture fix)
 
 Date: 2026-12-11. Status: architecture decision; P213.1 endpoint schema and
-P213.2 assign dual-write implemented (2026-12-12); P213.2 full gate pending.
+P213.2 assign dual-write implemented and gate-verified (2026-12-12).
 Supersedes the P212.4c “shadow diff + policy table” plan as the root fix.
 
 P213.1 implementation inventory (file-level blast radius, decisions, test

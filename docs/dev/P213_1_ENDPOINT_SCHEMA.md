@@ -1,7 +1,7 @@
 # P213.1 — typed endpoint schema: change inventory
 
 Date: 2026-12-11 (inventory), 2026-12-12 (implementation)
-Status: **implemented; final gate verified at 863a83ed (3841 passed / 4 xfailed); R-01/R-02/R-03 closed**
+Status: **implemented; final gate verified at 863a83ed (3841 pass / 4 xfail); R-01/R-02/R-03 closed**
 Parent: [GRAPH_ENDPOINT_ARCHITECTURE.md](GRAPH_ENDPOINT_ARCHITECTURE.md)
 PLAN: `P213.1`
 
@@ -369,7 +369,7 @@ python3 tools/check_docs.py --strict
 targeted tests: pass (49 passed in the four snapshot/endpoint files)
 fingerprint: PASS (graph_sha 新基线；query_sha / stage_order 未变)
 full gate: exit 0
-canonical: 3841 passed / 4 xfailed / 126 deselected / 35 subtests
+canonical at P213.1 gate: 3841 pass / 4 xfail / 126 deselected / 35 subtests
 ```
 
 计数只在 gate 跑完后写入 `docs/INDEX.md` / `TESTING.md` /
