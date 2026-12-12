@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from typing import Iterable, Mapping
 
 from ..._safe import safe_attr, safe_str
-from ..ast_utils import unwrap
+from ..ast_utils import kind_matches, unwrap
 
 
 @dataclass(frozen=True)
@@ -92,6 +92,7 @@ class ResolvedExpr:
     constants: tuple[str, ...] = ()
     runtime_call: str = ""
     source_text: str = ""
+    direct: bool = False
 
 
 class ScopedSignalResolver:
@@ -677,6 +678,23 @@ def _source_info(r: _AstResolver, expr: object) -> SourceInfo | None:
     return None
 
 
+def _strip_implicit_conversions(expr: object) -> object:
+    """Strip only adapter-inserted implicit casts; keep user casts visible."""
+    node = expr
+    while node is not None and kind_matches(node, "Conversion", "ImplicitCast"):
+        if not bool(getattr(node, "isImplicit", False)):
+            break
+        node = getattr(node, "operand", None)
+    return node
+
+
+def _is_direct_ref(expr: object) -> bool:
+    """True only for a bare ref / bit-select / range-select (implicit casts ok)."""
+    core = _strip_implicit_conversions(expr)
+    return kind_matches(core, "NamedValue", "IdentifierName",
+                        "RangeSelect", "ElementSelect")
+
+
 def resolve_expr(expr: object, ctx: ScopeContext) -> ResolvedExpr:
     """Resolve one semantic expression; the only AST traversal entry point."""
     r = _AstResolver(ctx)
@@ -700,4 +718,5 @@ def resolve_expr(expr: object, ctx: ScopeContext) -> ResolvedExpr:
                         source=_source_info(r, core),
                         ref_meta=meta, constants=tuple(consts),
                         runtime_call=runtime if runtime in _RUNTIME_CALLS else "",
-                        source_text=_syntax_text(expr))
+                        source_text=_syntax_text(expr),
+                        direct=_is_direct_ref(expr))

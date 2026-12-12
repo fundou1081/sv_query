@@ -408,10 +408,10 @@ ref 无法解析 / base 为空                     -> None（显式 unknown，�
 ```
 
 P213.2 只在 **src/dst 都能解析为单个 ref，且 edge.dst 与 LHS ref id 一致**
-时写端点；constant RHS、concat LHS、dynamic RHS 保持 `None`（显式 unknown）。
-写出的边同时写 `src_end`、`dst_end`、`precision`。
+时写端点；constant RHS、replication RHS、concat LHS、dynamic RHS 保持
+`None`（显式 unknown）。写出的边同时写 `src_end`、`dst_end`、`precision`。
 
-`precision` 规则：
+`precision` 规则（COARSE 优先）：
 
 ```text
 non-direct expression / unpacked element / dynamic select -> COARSE
@@ -419,7 +419,12 @@ direct single-ref copy, either end BitRef/RangeRef          -> BIT
 direct single-ref copy, both ends SignalRef                 -> BUS
 ```
 
-10 个 flag-on 测试：`test_p213_2_assign_endpoints.py`。默认 flag-off 的图仍
+非 direct 表达式即使 ref layout 被折叠（如 concat 只有一个 ref），也写
+canonical node id 的 `SignalRef` + `COARSE`；BIT 只在 direct copy 且两端
+都不是 coarse 时成立。因此 COARSE 边仍可携带 `BitRef`/`RangeRef` 的
+resolvable 端点（例如 `arr[2] = a[3:0]`）。
+
+18 个 flag-on 测试：`test_p213_2_assign_endpoints.py`。默认 flag-off 的图仍
 是 `None`，因此 public 行为与 fingerprint 不变。
 
 ## 12. 审核

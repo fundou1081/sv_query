@@ -39,7 +39,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from ..ast_utils import kind_matches, unwrap
-from ..endpoint_binding import binding_for_ref, edge_precision
+from ..endpoint_binding import binding_for_ref, edge_precision, is_dynamic_ref
 from ..graph.models import EdgeKind, NodeKind, TraceNode
 from ..semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver
 from ..semantic.scope_resolver import ScopeContext, resolve_expr
@@ -99,8 +99,11 @@ def _single_lhs_ref(lhs, ctx) -> DriverRef | None:
 def _attach_typed_endpoints(edge, src_ref, dst_ref, *, direct_copy: bool) -> None:
     if src_ref is None or dst_ref is None or edge.dst != dst_ref.id:
         return
-    src_binding = binding_for_ref(src_ref)
-    dst_binding = binding_for_ref(dst_ref)
+    if is_dynamic_ref(src_ref) or is_dynamic_ref(dst_ref):
+        return
+    relaxed = not direct_copy
+    src_binding = binding_for_ref(src_ref, allow_collapsed=relaxed)
+    dst_binding = binding_for_ref(dst_ref, allow_collapsed=relaxed)
     if src_binding is None or dst_binding is None:
         return
     edge.src_end = src_binding.end
@@ -148,8 +151,7 @@ def _attach_driver_contract(assign, module, module_name, genvar_ctx,
     ctx = ScopeContext.from_legacy_ctx(module_name, genvar_ctx, module)
     resolved = resolve_expr(rhs_expr, ctx)
     dst_ref = _single_lhs_ref(lhs, ctx)
-    direct_copy = (resolved.source is None and not resolved.branches
-                   and len(resolved.ref_meta) == 1)
+    direct_copy = resolved.direct
     meta = {m.id: m for m in resolved.ref_meta}
     for edge in result.edges[start:]:
         if edge.kind != EdgeKind.DRIVER:

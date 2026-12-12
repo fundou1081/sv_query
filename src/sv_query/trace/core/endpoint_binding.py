@@ -23,7 +23,12 @@ class EndpointBinding:
     coarse: bool
 
 
-def binding_for_ref(ref: DriverRef) -> EndpointBinding | None:
+def is_dynamic_ref(ref: DriverRef) -> bool:
+    """True for runtime-index refs; P213.2 deliberately leaves them untyped."""
+    return ref.dynamic or bool(ref.select and ref.select[0] == "dynamic")
+
+
+def binding_for_ref(ref: DriverRef, *, allow_collapsed: bool = False) -> EndpointBinding | None:
     """Return the typed endpoint for one resolved ref.
 
     Returns ``None`` when the ref cannot be represented without guessing
@@ -35,6 +40,12 @@ def binding_for_ref(ref: DriverRef) -> EndpointBinding | None:
     if ref.array_element or ref.dynamic:
         return EndpointBinding(SignalRef(ref.id), True)
     if ref.select is None:
+        # A direct bare ref must have a resolved base matching its id.
+        # Non-direct expressions may have a collapsed layout (e.g. concat);
+        # allow_collapsed keeps their canonical node id as an explicit
+        # coarse endpoint instead of guessing a base.
+        if not allow_collapsed and (not ref.base_id or ref.base_id != ref.id):
+            return None
         return EndpointBinding(SignalRef(ref.id), False)
     return _binding_for_select(ref, ref.select)
 

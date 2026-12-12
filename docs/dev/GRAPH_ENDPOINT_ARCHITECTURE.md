@@ -129,7 +129,9 @@ written explicitly by a producer.
 
 ```text
 1. Endpoint is source of truth; string id is derived/display.
-2. BitRef/RangeRef implies precision=BIT.
+2. BitRef/RangeRef endpoints carry exact bit identity; edge precision is BIT
+   only for a direct copy with no coarse end. A COARSE edge may still
+   carry a bit/range endpoint on its resolvable side.
 3. Whole-signal copy implies BUS or explicit COARSE.
 4. No graph pass may parse node ids to recover endpoints.
 5. No query may infer precision from expression strings.
