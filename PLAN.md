@@ -21,7 +21,7 @@
 
 ## 当前项
 
-current item : P214.5 struct/always/port/array paths parity (目的: 缩小 legacy 覆盖的剩余路径) <待做>
+current item : P214.5.1 whole-bus copy + port bridge semantics decision (目的: 决定 coarse 端口契约保持还是升级为 bit) <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
@@ -788,7 +788,11 @@ P214 vertical-slice legacy cutover (2026-12-12) (目的: 用垂直切片替代�
 -- P214.4 literal/constant/replication producer + compiler parity (目的: 让 literal/constant/replication 不再留 None 空洞) <已完成>
 -- P214.4.1 literal + whole-signal replication producer + compiler parity (目的: 消除常量与整信号复制的 None 空洞) <已完成>
 -- P214.4.2 ranged replication producer (目的: 让 {N{a[msb:lsb]}} 也有 typed endpoint) <已完成>
--- P214.5 struct/always/port/array paths parity (目的: 缩小 legacy 覆盖的剩余路径) <待做>
+-- P214.5 struct/always/port/array paths parity (目的: 缩小 legacy 覆盖的剩余路径) <进行中>
+-- P214.5.1 whole-bus copy + port bridge semantics decision (目的: 决定 coarse 端口契约保持还是升级为 bit) <待做>
+-- P214.5.2 struct member endpoints + packed struct parity (目的: 让 struct 成员复制进入 typed 路径) <待做>
+-- P214.5.3 always-block endpoints + bit layout parity (目的: 让 always_comb/ff 位边也走 typed producer) <待做>
+-- P214.5.4 unpacked array/dynamic select boundaries (目的: 把 array/dynamic 留在明确的 legacy frontier) <待做>
 -- P214.6 delete bit_expansion string inference + snapshot v2 + golden refresh (目的: 目标路径独占后才删 legacy 并一次性迁移) <待做>
 -- P214.7 independent review + full gate (目的: 独立审查确认无 P0/P1 后才算收敛) <待做>
 

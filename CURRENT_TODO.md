@@ -9,10 +9,10 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P214.5 struct/always/port/array paths parity** `<待做>`
+- **当前 item**: **P214.5.1 whole-bus copy + port bridge semantics decision** `<待做>`
 - **刚完成**: P214.0 diff harness；P214.1 endpoint apply。
-- **刚完成**: P214.4.1 literal + whole replication；P214.4.2 ranged replication（均仍 non-target）。
-- **下一步**: P214.5 struct/always/port/array parity；之后 P214.6 删除 legacy + snapshot v2。
+- **刚完成**: P214.4 literal/whole/ranged replication producers（仍 non-target）。
+- **下一步**: P214.5.1 whole-bus/port 语义决策；再 struct/always/array，最后 P214.6 删 legacy + snapshot v2。
 - **阶段结论**:
   - P213.1–P213.5.2 已完成：typed endpoint schema、assign producer（默认开启）、
     endpoint compiler（shadow）、query/CLI fallback、cache 3.6、graph_sha-only fingerprint。
