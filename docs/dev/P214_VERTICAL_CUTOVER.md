@@ -159,8 +159,8 @@ bit_nodes -> target_cutover (typed apply) -> slice_bits (skips target edges)
 - `target_diff` now compares fill mappings too; zero fills match the legacy
   `1'b0` driver.
 - Signed extension is handled in P214.3.2 as an intentional behavior change.
-- Tests: `sim/tests/unit/test_p214_3_extension.py` (4 at P214.3.1; 5 after
-  signed multi-fill); full gate 3937 pass / 4 xfail; `graph_sha` unchanged.
+- Tests: `sim/tests/unit/test_p214_3_extension.py` (5 after signed multi-fill);
+  full gate 3937 pass / 4 xfail; `graph_sha` unchanged.
 
 
 ## 10. P214.3.2 evidence — signed extension (intentional diff)
@@ -189,4 +189,7 @@ bit_nodes -> target_cutover (typed apply) -> slice_bits (skips target edges)
 - Literal/replication remain non-target, so graph expansion/cutover is
   unchanged; graph_sha unchanged.
 - `CACHE_VERSION` is 3.9 (literal/replication endpoints invalidate 3.8 caches).
+- Snapshot forward compatibility: writer stays `SNAPSHOT_VERSION=1.0`; a P213.1+
+  endpoint-aware reader rejects the new `literal`/`repeat` kinds. Snapshot v2 is
+  P214.6; pre-endpoint readers ignore the fields.
 - Tests: `sim/tests/unit/test_p214_4_literals.py` (3); gate 3940.

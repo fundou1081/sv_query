@@ -200,6 +200,7 @@
 | [validation/reviews/2026-12-12_7e72c385.md](validation/reviews/2026-12-12_7e72c385.md) | **P213.5.2 review**: READY WITH CAVEATS; default producer + cache 3.6 + graph_sha-only fingerprint; gate 3920/4/126 |
 | [validation/reviews/2026-12-12_fce769cf.md](validation/reviews/2026-12-12_fce769cf.md) | **P214.1/2 review**: READY WITH CAVEATS; apply + target cutover; cache 3.7/equal-width/skip fixes after; gate 3931/4/126 |
 | [validation/reviews/2026-12-12_53cabe69.md](validation/reviews/2026-12-12_53cabe69.md) | **P214.3 review + re-audit**: READY WITH CAVEATS; truncation/zero/signed extension; cache 3.8; gate 3937/4/126 |
+| [validation/reviews/2026-12-13_cfb2ea7b.md](validation/reviews/2026-12-13_cfb2ea7b.md) | **P214.4.1 review**: READY WITH CAVEATS; literal/whole replication producers; snapshot v2 tracked P214.6; gate 3940/4/126 |
 | [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |
