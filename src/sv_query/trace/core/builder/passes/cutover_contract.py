@@ -7,6 +7,7 @@ builder pipeline.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 
 from ...graph.endpoints import BitRef, Precision, RangeRef, SignalRef
@@ -154,6 +155,8 @@ def target_diff(graph) -> TargetDiff:
 
 def apply_target_edges(graph) -> int:
     """Apply typed plans for target edges only; returns edges added."""
+    if os.environ.get("SVQ_P214_LEGACY_ORACLE") == "1":
+        return 0
     edges = [edge for src, dst in graph.edges()
              for edge in graph.get_edges(src, dst)
              if is_target_edge(graph, edge)]

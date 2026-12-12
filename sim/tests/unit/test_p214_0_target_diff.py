@@ -21,7 +21,11 @@ from sv_query.trace.core.semantic.driver_contract import (
 from sv_query.trace.unified_tracer import UnifiedTracer
 
 
-def _build(src: str) -> SignalGraph:
+def _build(monkeypatch, src: str, *, legacy: bool = False) -> SignalGraph:
+    if legacy:
+        monkeypatch.setenv("SVQ_P214_LEGACY_ORACLE", "1")
+    else:
+        monkeypatch.delenv("SVQ_P214_LEGACY_ORACLE", raising=False)
     tracer = UnifiedTracer(sources={"t.sv": src}, log_level="ERROR")
     return tracer.build_graph(use_cache=False)
 
@@ -36,8 +40,8 @@ def _edge(graph: SignalGraph, dst: str):
     raise AssertionError(f"missing driver edge to {dst}")
 
 
-def test_target_diff_zero_for_direct_copies():
-    graph = _build("""
+def test_target_diff_zero_for_direct_copies(monkeypatch):
+    graph = _build(monkeypatch, """
 module top(input [3:0] a, output [3:0] y, output [7:0] r, output [3:0] q);
   logic [3:0] ia, iy, iq;
   logic [7:0] ir;
@@ -48,14 +52,14 @@ module top(input [3:0] a, output [3:0] y, output [7:0] r, output [3:0] q);
   assign y = iy;
   assign r = ir;
   assign q = iq;
-endmodule""")
+endmodule""", legacy=True)
     diff = target_diff(graph)
     assert diff.target_edges == 2
     assert diff.ok, diff
 
 
-def test_diff_harness_does_not_mutate_graph():
-    graph = _build("""
+def test_diff_harness_does_not_mutate_graph(monkeypatch):
+    graph = _build(monkeypatch, """
 module top(input [3:0] a, output [3:0] y);
   assign y = a;
 endmodule""")
@@ -64,22 +68,22 @@ endmodule""")
     assert (graph.number_of_nodes(), graph.number_of_edges()) == before
 
 
-def test_extension_and_literal_are_not_target_path():
-    graph = _build("""
+def test_extension_and_literal_are_not_target_path(monkeypatch):
+    graph = _build(monkeypatch, """
 module top(input [3:0] a, output [3:0] y, output [7:0] e, output [7:0] l);
   assign y = a;
   assign e = a;
   assign l = 8'hA5;
-endmodule""")
+endmodule""", legacy=True)
     assert not is_target_edge(graph, _edge(graph, "top.e"))
     assert not is_target_edge(graph, _edge(graph, "top.l"))
 
 
-def test_ascending_range_is_not_target_path():
-    graph = _build("""
+def test_ascending_range_is_not_target_path(monkeypatch):
+    graph = _build(monkeypatch, """
 module top(input [0:3] a, output [0:3] y);
   assign y = a;
-endmodule""")
+endmodule""", legacy=True)
     edge = _edge(graph, "top.y")
     assert not is_target_edge(graph, edge)
     assert target_diff(graph).target_edges == 0
@@ -105,3 +109,24 @@ def test_missing_legacy_bits_are_reported():
     assert diff.target_edges == 1
     assert len(diff.missing_legacy) == 4
     assert diff.missing_plan == ()
+
+
+def test_typed_cutover_matches_legacy_target_bits(monkeypatch):
+    src = """
+module top(input [3:0] a, output [3:0] y);
+  logic [3:0] ia, iy;
+  logic [3:0] iq;
+  assign ia = a;
+  assign iy = ia;
+  assign iq[2] = ia[1];
+  assign y = iy;
+endmodule"""
+    legacy = _build(monkeypatch, src, legacy=True)
+    typed = _build(monkeypatch, src)
+    assert target_diff(legacy).ok
+    # Compare only typed-produced target bit edges; whole-bus/port remain legacy.
+    def bit_edges(graph):
+        return {(s, d) for s, d in graph.edges()
+                if "[" in d and graph.get_edge(s, d) is not None
+                and graph.get_edge(s, d).kind == EdgeKind.DRIVER}
+    assert bit_edges(typed) == bit_edges(legacy)

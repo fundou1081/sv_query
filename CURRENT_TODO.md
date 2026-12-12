@@ -12,7 +12,7 @@
 - **当前 item**: **P214.2 continuous-assign direct-copy cutover** `<进行中>`
 - **刚完成**: P214.0 diff harness；P214.1 endpoint apply。
 - **当前动作**: P214.2 target cutover：pipeline 加 `target_cutover`，legacy slice 跳过 target 边；
-  `golden_mini` graph_sha/query_sha 不变，stage_order 22；gate 3929/4/126 绿，独立审查进行中。
+  `golden_mini` graph_sha/query_sha 不变，stage_order 22；gate 3930/4/126 绿，独立审查进行中。
 - **阶段结论**:
   - P213.1–P213.5.2 已完成：typed endpoint schema、assign producer（默认开启）、
     endpoint compiler（shadow）、query/CLI fallback、cache 3.6、graph_sha-only fingerprint。
@@ -38,7 +38,7 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3929 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  3930 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 

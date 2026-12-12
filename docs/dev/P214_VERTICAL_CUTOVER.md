@@ -141,6 +141,8 @@ bit_nodes -> target_cutover (typed apply) -> slice_bits (skips target edges)
 
 - `target_cutover` applies `apply_target_edges`; legacy `expand_slice_bit_nodes`
   skips any edge where `is_target_edge` is true.
+- Tests can build the legacy oracle with `SVQ_P214_LEGACY_ORACLE=1`; the env is
+  test-only and disables both the typed apply and the legacy skip.
 - Target is explicit BIT/range equal-width only; whole-bus/port copies stay
   legacy for P214.3/P214.5.
 - `golden_mini` fingerprint: `graph_sha` unchanged, `query_sha` unchanged,
