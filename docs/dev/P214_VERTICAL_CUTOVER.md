@@ -114,3 +114,17 @@ default graph: no pipeline wiring, no graph mutation
 The target selector rejects extension fills, literals, replication and
 ascending ranges; the diff compares plan mappings only with legacy bits under
 the target edge. `target_diff.ok` is the first acceptance gate.
+
+
+## 7. P214.1 evidence
+
+```text
+endpoint_compiler.apply_endpoint_edge(graph, edge)
+endpoint_compiler.apply_endpoint_graph(graph, predicate)
+cutover_contract.apply_target_edges(graph)
+tests: sim/tests/unit/test_p214_1_apply.py (4)
+```
+
+Apply creates typed bit nodes (parent/bit_range from BitSpec, no id parsing),
+copies condition/condition_chain/assign_type/source_location, skips existing
+DRIVER edges, and is idempotent. It is **not** wired into the pipeline.

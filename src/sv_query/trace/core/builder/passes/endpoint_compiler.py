@@ -13,9 +13,18 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ...graph.endpoints import BitRef, LiteralRef, Precision, RangeRef, RepeatRef, SignalRef
-from ...graph.models import EdgeKind, TraceEdge
+from ...graph.models import EdgeKind, NodeKind, TraceEdge, TraceNode
 from ...semantic.driver_contract import get_resolved_driver
 from ..context import GraphBuildContext
+
+
+@dataclass(frozen=True)
+class BitSpec:
+    """Node identity for one declared bit (no id parsing needed)."""
+
+    id: str
+    parent: str | None = None
+    index: int | None = None
 
 
 @dataclass(frozen=True)
@@ -27,6 +36,10 @@ class BitMapping:
     legacy_comparable: bool = True
     literal: bool = False
     replication: bool = False
+    src_parent: str | None = None
+    src_index: int | None = None
+    dst_parent: str | None = None
+    dst_index: int | None = None
 
 
 @dataclass(frozen=True)
@@ -52,7 +65,7 @@ def _bit_id(base: str, msb: int, lsb: int, offset: int) -> str:
     return f"{base}[{lsb + offset if msb >= lsb else lsb - offset}]"
 
 
-def _signal_bits(graph, signal_id: str) -> list[str] | None:
+def _signal_bit_specs(graph, signal_id: str) -> list[BitSpec] | None:
     node = graph.get_node(signal_id)
     if node is None:
         return None
@@ -60,25 +73,38 @@ def _signal_bits(graph, signal_id: str) -> list[str] | None:
     if not width:
         return None
     if width == 1:
-        return [signal_id]
+        return [BitSpec(signal_id)]
     msb, lsb = int(node.width[0]), int(node.width[1])
-    return [_bit_id(signal_id, msb, lsb, k) for k in range(width)]
+    return [BitSpec(_bit_id(signal_id, msb, lsb, k),
+                    parent=signal_id,
+                    index=lsb + k if msb >= lsb else lsb - k)
+            for k in range(width)]
+
+
+def endpoint_bit_specs(graph, end) -> list[BitSpec] | None:
+    """Expand a typed endpoint into bit identity specs (LSB first)."""
+    if isinstance(end, BitRef):
+        return [BitSpec(f"{end.signal_id}[{end.index}]",
+                        parent=end.signal_id, index=end.index)]
+    if isinstance(end, RangeRef):
+        return [BitSpec(_bit_id(end.signal_id, end.msb, end.lsb, k),
+                        parent=end.signal_id,
+                        index=(end.lsb + k if end.msb >= end.lsb
+                               else end.lsb - k))
+                for k in range(end.width)]
+    if isinstance(end, SignalRef):
+        return _signal_bit_specs(graph, end.id)
+    if isinstance(end, RepeatRef):
+        base = endpoint_bit_specs(
+            graph, RangeRef(end.signal_id, end.msb, end.lsb)) or []
+        return base * end.count
+    return None
 
 
 def endpoint_bits(graph, end) -> list[str] | None:
     """Expand a typed endpoint into declared bit ids (LSB first)."""
-    if isinstance(end, BitRef):
-        return [f"{end.signal_id}[{end.index}]"]
-    if isinstance(end, RangeRef):
-        return [_bit_id(end.signal_id, end.msb, end.lsb, k)
-                for k in range(end.width)]
-    if isinstance(end, SignalRef):
-        return _signal_bits(graph, end.id)
-    if isinstance(end, RepeatRef):
-        base = [_bit_id(end.signal_id, end.msb, end.lsb, k)
-                for k in range(abs(end.msb - end.lsb) + 1)]
-        return base * end.count
-    return None
+    specs = endpoint_bit_specs(graph, end)
+    return [spec.id for spec in specs] if specs is not None else None
 
 
 def _fill_bit(graph, src_bits: list[str], driver) -> str | None:
@@ -143,19 +169,21 @@ def _parse_literal(text: str) -> tuple[int, int, bool] | None:
     return width, value & ((1 << width) - 1), signed
 
 
-def _literal_mappings(text: str, dst_bits: list[str]) -> list[BitMapping]:
+def _literal_mappings(text: str, dst_specs: list[BitSpec]) -> list[BitMapping]:
     parsed = _parse_literal(text)
     if parsed is None:
         return []
     width, value, signed = parsed
-    mappings = [BitMapping(f"1'b{(value >> k) & 1}", dst, Precision.COARSE,
-                           literal=True)
-                for k, dst in enumerate(dst_bits[:width])]
-    if len(dst_bits) > width:
+    mappings = [BitMapping(f"1'b{(value >> k) & 1}", spec.id,
+                           Precision.COARSE, literal=True,
+                           dst_parent=spec.parent, dst_index=spec.index)
+                for k, spec in enumerate(dst_specs[:width])]
+    if len(dst_specs) > width:
         fill = f"1'b{(value >> (width - 1)) & 1}" if signed else "1'b0"
-        mappings += [BitMapping(fill, dst, Precision.COARSE, fill=True,
-                                literal=True)
-                     for dst in dst_bits[width:]]
+        mappings += [BitMapping(fill, spec.id, Precision.COARSE, fill=True,
+                                literal=True,
+                                dst_parent=spec.parent, dst_index=spec.index)
+                     for spec in dst_specs[width:]]
     return mappings
 
 
@@ -173,43 +201,51 @@ def _is_ascending(graph, end) -> bool:
 def _compile_literal(graph, edge: TraceEdge) -> list[BitMapping] | None:
     if edge.dst_end is None:
         return None
-    dst_bits = endpoint_bits(graph, edge.dst_end)
-    return _literal_mappings(edge.src_end.text, dst_bits or []) or None
+    dst_specs = endpoint_bit_specs(graph, edge.dst_end)
+    return _literal_mappings(edge.src_end.text, dst_specs or []) or None
 
 
 def _compile_pair(graph, edge: TraceEdge) -> list[BitMapping] | None:
-    src_bits = endpoint_bits(graph, edge.src_end)
-    dst_bits = endpoint_bits(graph, edge.dst_end)
-    if not src_bits or not dst_bits:
+    src_specs = endpoint_bit_specs(graph, edge.src_end)
+    dst_specs = endpoint_bit_specs(graph, edge.dst_end)
+    if not src_specs or not dst_specs:
         return None
     precision = edge.precision
     comparable = not (_is_ascending(graph, edge.src_end)
                       or _is_ascending(graph, edge.dst_end))
-    mappings = [BitMapping(src, dst, precision, legacy_comparable=comparable)
-                for src, dst in zip(src_bits, dst_bits, strict=False)]
-    if len(dst_bits) > len(src_bits):
-        fill = _fill_bit(graph, src_bits, get_resolved_driver(edge))
+    mappings = [BitMapping(src.id, dst.id, precision,
+                           legacy_comparable=comparable,
+                           src_parent=src.parent, src_index=src.index,
+                           dst_parent=dst.parent, dst_index=dst.index)
+                for src, dst in zip(src_specs, dst_specs, strict=False)]
+    if len(dst_specs) > len(src_specs):
+        fill = _fill_bit(graph, [s.id for s in src_specs],
+                         get_resolved_driver(edge))
         if fill is None:
             return None
-        mappings += [BitMapping(fill, dst, precision, fill=True,
-                                legacy_comparable=comparable)
-                     for dst in dst_bits[len(src_bits):]]
+        mappings += [BitMapping(fill, dst.id, precision, fill=True,
+                                legacy_comparable=comparable,
+                                dst_parent=dst.parent, dst_index=dst.index)
+                     for dst in dst_specs[len(src_specs):]]
     return mappings
 
 
 def _compile_repeat(graph, edge: TraceEdge) -> list[BitMapping] | None:
     if edge.dst_end is None:
         return None
-    src_bits = endpoint_bits(graph, edge.src_end)
-    dst_bits = endpoint_bits(graph, edge.dst_end)
-    if not src_bits or not dst_bits:
+    src_specs = endpoint_bit_specs(graph, edge.src_end)
+    dst_specs = endpoint_bit_specs(graph, edge.dst_end)
+    if not src_specs or not dst_specs:
         return None
-    mappings = [BitMapping(src, dst, Precision.COARSE, replication=True)
-                for src, dst in zip(src_bits, dst_bits, strict=False)]
-    if len(dst_bits) > len(src_bits):
-        mappings += [BitMapping("1'b0", dst, Precision.COARSE, fill=True,
-                                replication=True)
-                     for dst in dst_bits[len(src_bits):]]
+    mappings = [BitMapping(src.id, dst.id, Precision.COARSE, replication=True,
+                           src_parent=src.parent, src_index=src.index,
+                           dst_parent=dst.parent, dst_index=dst.index)
+                for src, dst in zip(src_specs, dst_specs, strict=False)]
+    if len(dst_specs) > len(src_specs):
+        mappings += [BitMapping("1'b0", dst.id, Precision.COARSE, fill=True,
+                                replication=True,
+                                dst_parent=dst.parent, dst_index=dst.index)
+                     for dst in dst_specs[len(src_specs):]]
     return mappings
 
 
@@ -235,6 +271,71 @@ def compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
 def is_ascending_endpoint(graph, end) -> bool:
     """Public ascending-range predicate for the cutover contract."""
     return _is_ascending(graph, end)
+
+
+def _ensure_bit_node(graph, spec: BitSpec, *, literal: bool = False) -> bool:
+    if spec.id in graph.nodes():
+        return True
+    if spec.parent is not None and spec.index is not None:
+        parent = graph.get_node(spec.parent)
+        if parent is None:
+            return False
+        graph.add_trace_node(TraceNode(
+            id=spec.id, name=spec.id,
+            module=getattr(parent, "module", ""),
+            kind=NodeKind.SIGNAL, width=(0, 0), parent=spec.parent,
+            parent_bit_start=spec.index, parent_bit_end=spec.index,
+            bit_range=f"[{spec.index}]",
+            is_signed=getattr(parent, "is_signed", None)))
+        return True
+    if literal:
+        graph.add_trace_node(TraceNode(
+            id=spec.id, name=spec.id, module="", kind=NodeKind.CONST,
+            width=(0, 0)))
+        return True
+    return spec.id in graph.nodes()
+
+
+def _has_driver(graph, src: str, dst: str) -> bool:
+    return any(edge.kind == EdgeKind.DRIVER
+               for edge in graph.get_edges(src, dst))
+
+
+def apply_endpoint_edge(graph, edge: TraceEdge) -> int:
+    """Create bit nodes/edges for one compiled edge; returns edges added."""
+    mappings = _compile_edge(graph, edge)
+    if not mappings:
+        return 0
+    added = 0
+    for mapping in mappings:
+        src = BitSpec(mapping.src, mapping.src_parent, mapping.src_index)
+        dst = BitSpec(mapping.dst, mapping.dst_parent, mapping.dst_index)
+        if not _ensure_bit_node(graph, src, literal=mapping.fill
+                                or mapping.literal):
+            continue
+        if not _ensure_bit_node(graph, dst):
+            continue
+        if _has_driver(graph, mapping.src, mapping.dst):
+            continue
+        graph.add_trace_edge(TraceEdge(
+            src=mapping.src, dst=mapping.dst, kind=EdgeKind.DRIVER,
+            assign_type=edge.assign_type or "continuous",
+            condition=edge.condition,
+            condition_chain=list(edge.condition_chain),
+            source_location=edge.source_location))
+        added += 1
+    return added
+
+
+def apply_endpoint_graph(graph, predicate=None) -> int:
+    """Apply compiled plans for edges accepted by ``predicate``; no pipeline."""
+    added = 0
+    for src, dst in graph.edges():
+        for edge in graph.get_edges(src, dst):
+            if predicate is not None and not predicate(graph, edge):
+                continue
+            added += apply_endpoint_edge(graph, edge)
+    return added
 
 
 def compile_graph(graph) -> list[BitMapping]:

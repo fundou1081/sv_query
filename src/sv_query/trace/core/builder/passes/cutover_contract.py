@@ -14,6 +14,7 @@ from ...graph.models import EdgeKind, TraceEdge
 from ...semantic.driver_contract import get_resolved_driver
 from .endpoint_compiler import (
     BitMapping,
+    apply_endpoint_edge,
     compile_edge,
     endpoint_bits,
     is_ascending_endpoint,
@@ -132,3 +133,11 @@ def target_diff(graph) -> TargetDiff:
         mismatched=tuple(mismatched),
         extra_legacy=tuple(extra_legacy),
     )
+
+
+def apply_target_edges(graph) -> int:
+    """Apply typed plans for target edges only; returns edges added."""
+    edges = [edge for src, dst in graph.edges()
+             for edge in graph.get_edges(src, dst)
+             if is_target_edge(graph, edge)]
+    return sum(apply_endpoint_edge(graph, edge) for edge in edges)

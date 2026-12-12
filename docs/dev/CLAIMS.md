@@ -230,6 +230,7 @@
 | C-211 | P213.5.3 additive typed-layout attempt rejected: wiring typed_bit_layout after legacy gives 19 failed/3901 pass/4 xfail (signed extension duplicate, bit node sets, struct idempotency, mutation/suggestions, goldens/bookkeeping); reverted; default remains legacy | analysis | `docs/dev/P213_5_DEFAULT_SWITCH_EXPERIMENT.md` §6 | `scoped` |
 | C-212 | P214 replan: abandoned full-graph P213.5.3 in favour of vertical-slice cutover; target path continuous-assign direct packed refs; legacy graph is oracle only; phases P214.0–P214.7; scope xfails handled separately by P211 | design | `docs/dev/P214_VERTICAL_CUTOVER.md`; PLAN P214 | `scoped` |
 | C-213 | P214.0 target-path contract + read-only diff harness: continuous/direct/packed/descending/equal-width selector; target_diff reports missing_plan/missing_legacy/mismatched/extra_legacy; no pipeline wiring or graph mutation; 5 tests | code/test | `cutover_contract.py`; `test_p214_0_target_diff.py` | `scoped` |
+| C-214 | P214.1 EndpointCompiler apply: BitSpec-based bit node creation + DRIVER edges for target edges; condition/assign_type preserved; idempotent; not pipeline-wired; 4 tests | code/test | `endpoint_compiler.apply_*`; `cutover_contract.apply_target_edges`; `test_p214_1_apply.py` | `scoped` |
 
 ---
 
