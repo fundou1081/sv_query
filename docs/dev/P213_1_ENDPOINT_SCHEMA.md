@@ -1,7 +1,7 @@
 # P213.1 — typed endpoint schema: change inventory
 
 Date: 2026-12-11 (inventory), 2026-12-12 (implementation)
-Status: **implemented; full gate verified (3840 passed / 4 xfailed)**
+Status: **implemented; full gate verified at b293c860 (3840 passed / 4 xfailed); P2 closure pending re-gate (3841)**
 Parent: [GRAPH_ENDPOINT_ARCHITECTURE.md](GRAPH_ENDPOINT_ARCHITECTURE.md)
 PLAN: `P213.1`
 
@@ -193,7 +193,7 @@ COARSE    = 明确决定不做位映射（必须由 producer 写入）
 {
   "src": "top.a[3]",
   "src_end": {"kind": "bit", "signal_id": "top.a", "index": 3},
-  "dst_end": {"kind": "signal", "id": "top.y[5]"},
+  "dst_end": {"kind": "bit", "signal_id": "top.y", "index": 5},
   "precision": "bit"
 }
 ```
@@ -281,6 +281,7 @@ partial dual-write（例如只写 `dst_end`），构造期硬校验会把迁移�
 | `test_snapshot_projection_always_has_endpoint_keys` | 即使全 `None`，edge dict 仍有 3 个键 |
 | `test_legacy_edge_dict_without_endpoint_keys_loads` | 手工删 3 键后仍能加载 |
 | `test_unknown_endpoint_precision_is_explicit_error` | `"BIT"`/`"foo"` → `ValueError` |
+| `test_malformed_precision_reports_edge_identity` | 经 `SignalGraph.from_dict` 的坏 precision 也抛 `ValueError`，含 `src -> dst` 上下文（R-02 回归锁） |
 
 图往返测试用 `SignalGraph.add_trace_edge` 公开方法，不读 `._edge_data`；
 需要遍历边时用 `graph.get_edges(src, dst)` 或 `graph.edges()`。
@@ -365,10 +366,10 @@ python3 tools/check_docs.py --strict
 期望：
 
 ```text
-targeted tests: pass (48 passed in the four snapshot/endpoint files)
+targeted tests: pass (49 passed in the four snapshot/endpoint files)
 fingerprint: PASS (graph_sha 新基线；query_sha / stage_order 未变)
 full gate: exit 0
-canonical: 3840 passed / 4 xfailed / 126 deselected / 35 subtests
+canonical: 3841 passed / 4 xfailed / 126 deselected / 35 subtests
 ```
 
 计数只在 gate 跑完后写入 `docs/INDEX.md` / `TESTING.md` /

@@ -216,3 +216,15 @@ def test_malformed_endpoint_reports_edge_identity():
     }]
     with pytest.raises(ValueError, match=r"top\.a.*top\.y.*missing required"):
         SignalGraph.from_dict(data)
+
+
+def test_malformed_precision_reports_edge_identity():
+    for bad in ("unknown", "BIT"):
+        data = SignalGraph().to_dict()
+        data["nodes"] = []
+        data["edges"] = [{
+            "src": "top.a", "dst": "top.y", "kind": "DRIVER",
+            "precision": bad,
+        }]
+        with pytest.raises(ValueError, match=r"top\.a.*top\.y.*unknown precision"):
+            SignalGraph.from_dict(data)

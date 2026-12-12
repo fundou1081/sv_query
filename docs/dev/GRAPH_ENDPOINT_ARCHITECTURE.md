@@ -111,7 +111,7 @@ Serialization:
 {
   "src": "top.a[3]",
   "src_end": {"kind": "bit", "signal_id": "top.a", "index": 3},
-  "dst_end": {"kind": "signal", "id": "top.y[5]"},
+  "dst_end": {"kind": "bit", "signal_id": "top.y", "index": 5},
   "precision": "bit"
 }
 ```

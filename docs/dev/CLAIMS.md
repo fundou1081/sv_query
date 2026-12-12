@@ -2,7 +2,7 @@
 
 > **公开 claim 的唯一登记处。** 纪律依据: [SEMANTIC_CONTRACTS.md](SEMANTIC_CONTRACTS.md) §8。
 > 没有 gate 的 claim = `unverified`；已知反例 = `known-broken`；不得写成“已支持”。
-> **最后更新**: 2026-11-26 (P197.10 audit claims/docs reconciliation)
+> **最后更新**: 2026-12-12 (P213.1 typed endpoint schema)
 
 ---
 
