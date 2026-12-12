@@ -462,10 +462,6 @@ JSON_CONTRACT = {
             "type": "boolean",
             "desc": "requested bit had no node; answer uses parent bus",
         },
-        "endpoint_fallback": {
-            "type": "object|null",
-            "desc": "typed-endpoint fallback metadata {precision,reason}; null when the legacy result was used",
-        },
         "dynamic_index": {
             "type": "boolean",
             "desc": "runtime index (mem[i]) affects this query's value -> precision=unknown",

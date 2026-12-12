@@ -1,7 +1,6 @@
 """P213.4.1 — typed-endpoint bit fallback for fanin/fanout."""
 from __future__ import annotations
 
-from sv_query.cli._registry import JSON_CONTRACT
 from sv_query.cli.core.semantic.trace import _query_trace_items
 from sv_query.trace.core.graph.endpoints import BitRef, Precision, RangeRef, SignalRef
 from sv_query.trace.core.graph.models import (
@@ -183,7 +182,6 @@ def test_cli_trace_items_surface_endpoint_fallback():
         _FakeTracer(fallback), "fanin", "top.y[0]", 1, False, False, False)
     assert [item["id"] for item in items] == ["top.a[0]"]
     assert meta == {"precision": "bit", "reason": "typed_endpoint"}
-    assert "endpoint_fallback" in JSON_CONTRACT["trace_signal"]
 
 
 def test_cli_trace_items_no_fallback_meta():

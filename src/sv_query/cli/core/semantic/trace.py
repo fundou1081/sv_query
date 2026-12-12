@@ -553,7 +553,6 @@ def _success_row(direction, sig, index, res, facts, truncated,
         "dynamic_index": facts.dynamic_index,
         "dynamic_control": facts.dynamic_control,
         "function_call": facts.function_call,
-        "endpoint_fallback": facts.endpoint_fallback,
         "runtime_system_call": facts.runtime_system_call,
         "conditions": facts.conditions,
         "condition_truncated": facts.condition_truncated,
@@ -561,6 +560,8 @@ def _success_row(direction, sig, index, res, facts, truncated,
         "cycles_detected": facts.cycles_detected, "error": "",
         **resolution_fields(res),
     })
+    if facts.endpoint_fallback is not None:
+        base["endpoint_fallback"] = facts.endpoint_fallback
     return base
 
 
