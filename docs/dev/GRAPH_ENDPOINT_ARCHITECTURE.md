@@ -220,7 +220,7 @@ P213.6  independent read-only review + full gate
 
 P213.2 was flag-gated; P213.5.2 makes the producer default-on. The graph
 payload now carries endpoints (fingerprint `graph_sha` migrated once), while
-graph bit expansion and query behavior remain legacy. The endpoint bridge
+graph bit expansion remains legacy; query fallback is active only for depth=1 BIT misses. The endpoint bridge
 (`src/sv_query/trace/core/endpoint_binding.py`) is structural:
 
 ```text

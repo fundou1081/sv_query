@@ -420,8 +420,8 @@ restore tools/graph_fingerprint_baseline.json
 ## 11. P213.2 assign dual-write（已实现）
 
 P213.2 的 `ResolvedDriver` → endpoint 映射是唯一实现
-（`src/sv_query/trace/core/endpoint_binding.py`），默认关闭、由
-`SVQ_TYPED_DRIVER=1` 触发：
+（`src/sv_query/trace/core/endpoint_binding.py`）。P213.5.2 起默认开启，
+`SVQ_TYPED_DRIVER` 仅为历史 no-op：
 
 ```text
 select=None, !array_element, !dynamic      -> SignalRef(base_id) + BUS

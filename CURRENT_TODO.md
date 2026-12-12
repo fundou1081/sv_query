@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P213.5.2 default producer + fingerprint/snapshot migration** `<进行中>`
+- **当前 item**: **P213.5.3 switch graph expansion + delete legacy + golden refresh** `<待做>`
 - **刚完成**: P213.2（commit `193f6358`）：assign 边 dual-write typed endpoints，审查 READY。
 - **刚完成**: P213.3.1 shadow compiler（审查 READY；N-02 文档已修）。
 - **刚完成**: P213.3.2 `LiteralRef` + literal compiler（审查 READY；producer 延到 v2）。

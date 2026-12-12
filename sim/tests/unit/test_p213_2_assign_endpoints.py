@@ -1,4 +1,4 @@
-"""P213.2 — assign extractor dual-writes typed endpoints (flag-gated)."""
+"""P213.2 — assign extractor dual-writes typed endpoints (default-on)."""
 from __future__ import annotations
 
 from pathlib import Path

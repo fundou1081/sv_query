@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P213.5.2 default producer + fingerprint/snapshot migration <进行中>
+current item : P213.5.3 switch graph expansion + delete legacy + golden refresh <待做>
 
 ## 计划树
 
@@ -753,7 +753,7 @@ P213 typed graph endpoint architecture (2026-12-11) <进行中>
 -- P213.4.2 CLI surfacing of fallback metadata <已完成>
 -- P213.5 delete legacy string inference + snapshot migration <进行中>
 -- P213.5.1 typed producer robustness + flag-on suite evidence <已完成>
--- P213.5.2 default producer + fingerprint/snapshot migration <进行中>
+-- P213.5.2 default producer + fingerprint/snapshot migration <已完成>
 -- P213.5.3 switch graph expansion + delete legacy + golden refresh <待做>
 -- P213.5.4 independent review + full gate <待做>
 -- P213.6 independent review + full gate <待做>
