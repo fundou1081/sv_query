@@ -98,6 +98,7 @@ def test_repeat_ref_roundtrip():
     end = RepeatRef("top.a", 3, 0, 2)
     assert edge_end_from_dict(edge_end_to_dict(end)) == end
     assert end.width == 8
+    assert RepeatRef("top.a", 0, 3, 2).width == 8
 
 
 def test_endpoint_dict_kinds():
@@ -164,9 +165,10 @@ def test_empty_signal_id_is_explicit_error(payload):
         edge_end_from_dict(payload)
 
 
-def test_repeat_count_must_be_positive():
+@pytest.mark.parametrize("count", [0, -1])
+def test_repeat_count_must_be_positive(count):
     with pytest.raises(ValueError, match="count must be > 0"):
-        RepeatRef("top.a", 3, 0, 0)
+        RepeatRef("top.a", 3, 0, count)
 
 
 @pytest.mark.parametrize("payload", [[], "top.a", 3])

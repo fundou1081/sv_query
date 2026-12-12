@@ -204,8 +204,13 @@ def _compile_repeat(graph, edge: TraceEdge) -> list[BitMapping] | None:
     dst_bits = endpoint_bits(graph, edge.dst_end)
     if not src_bits or not dst_bits:
         return None
-    return [BitMapping(src, dst, Precision.COARSE, replication=True)
-            for src, dst in zip(src_bits, dst_bits, strict=False)]
+    mappings = [BitMapping(src, dst, Precision.COARSE, replication=True)
+                for src, dst in zip(src_bits, dst_bits, strict=False)]
+    if len(dst_bits) > len(src_bits):
+        mappings += [BitMapping("1'b0", dst, Precision.COARSE, fill=True,
+                                replication=True)
+                     for dst in dst_bits[len(src_bits):]]
+    return mappings
 
 
 def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:

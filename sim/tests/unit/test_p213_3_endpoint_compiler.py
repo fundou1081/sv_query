@@ -198,7 +198,8 @@ def test_literal_parser_table(text, expected):
     assert _parse_literal(text) == expected
 
 
-def _repeat_graph(count: int = 2, width: int = 8) -> SignalGraph:
+def _repeat_graph(count: int = 2, width: int = 8, msb: int = 3,
+                  lsb: int = 0) -> SignalGraph:
     graph = SignalGraph()
     graph.add_trace_node(TraceNode(
         id="top.y", name="y", module="top", kind=NodeKind.SIGNAL,
@@ -206,7 +207,7 @@ def _repeat_graph(count: int = 2, width: int = 8) -> SignalGraph:
     graph.add_trace_edge(TraceEdge(
         src="{2{a[3:0]}}", dst="top.y", kind=EdgeKind.DRIVER,
         precision=Precision.COARSE,
-        src_end=RepeatRef("top.a", 3, 0, count),
+        src_end=RepeatRef("top.a", msb, lsb, count),
         dst_end=SignalRef("top.y")))
     return graph
 
@@ -264,6 +265,26 @@ def test_replication_maps_repeated_bits():
     }
     assert all(m.replication and m.precision is Precision.COARSE
                for m in mappings)
+
+
+def test_replication_zero_extends_wider_destination():
+    mappings = compile_graph(_repeat_graph(2, width=10))
+    by_dst = {m.dst: m.src for m in mappings}
+    assert by_dst["top.y[8]"] == "1'b0"
+    assert by_dst["top.y[9]"] == "1'b0"
+    assert all(m.replication for m in mappings)
+
+
+def test_replication_truncates_narrow_destination():
+    mappings = compile_graph(_repeat_graph(2, width=6))
+    assert len(mappings) == 6
+
+
+def test_replication_ascending_range_order():
+    mappings = compile_graph(_repeat_graph(2, width=8, msb=0, lsb=3))
+    assert {(m.src, m.dst) for m in mappings} == {
+        (f"top.a[{3 - (k % 4)}]", f"top.y[{k}]") for k in range(8)
+    }
 
 
 def test_unsupported_literal_forms_have_no_plan():
