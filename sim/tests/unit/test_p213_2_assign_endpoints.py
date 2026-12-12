@@ -1,6 +1,8 @@
 """P213.2 — assign extractor dual-writes typed endpoints (flag-gated)."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from sv_query.trace.core.endpoint_binding import is_dynamic_ref
@@ -9,6 +11,8 @@ from sv_query.trace.core.graph.endpoints import BitRef, Precision, RangeRef, Sig
 from sv_query.trace.core.graph.models import EdgeKind, SignalGraph, TraceEdge
 from sv_query.trace.core.semantic.driver_contract import DriverRef, get_resolved_driver
 from sv_query.trace.unified_tracer import UnifiedTracer
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 SRC = """
 module top(
@@ -210,3 +214,11 @@ def test_endpoints_survive_snapshot_roundtrip(monkeypatch):
     assert bit_edge.precision is Precision.BIT
     bus_edge = _driver_edge(restored, "top.a", "top.y")
     assert bus_edge.precision is Precision.BUS
+
+
+def test_flag_on_builds_type_alias_fixture(monkeypatch):
+    monkeypatch.setenv("SVQ_TYPED_DRIVER", "1")
+    fixture = PROJECT_ROOT / "sim/tests/pyslang_type_fixtures/type_taxonomy.sv"
+    tracer = UnifiedTracer(files=[str(fixture)], log_level="ERROR")
+    graph = tracer.build_graph(use_cache=False)
+    assert graph.number_of_nodes() > 0

@@ -579,12 +579,21 @@ def _type_layout(ty: object) -> tuple[tuple[int, int] | None, bool | None]:
             return None, signed
     if not getattr(ty, "hasFixedRange", False):
         return None, signed
-    text = str(ty.getBitVectorRange())
+    getter = getattr(ty, "getBitVectorRange", None)
+    if callable(getter):
+        text = str(getter())
+        try:
+            left, right = text.strip("[]").split(":")
+            return (int(left), int(right)), signed
+        except (ValueError, TypeError):
+            return None, signed
+    # TypeAliasType / packed struct / union expose bitWidth but no range getter.
+    bit_width = getattr(ty, "bitWidth", None)
     try:
-        left, right = text.strip("[]").split(":")
-        return (int(left), int(right)), signed
-    except (ValueError, TypeError):
+        width = int(bit_width)
+    except (TypeError, ValueError):
         return None, signed
+    return ((0, 0) if width == 1 else (width - 1, 0)), signed
 
 
 def _symbol_layout(sym: object) -> tuple[tuple[int, int] | None, bool | None, bool]:
