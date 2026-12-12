@@ -82,7 +82,9 @@ tag 前必须通过 `tools/release_preflight.py --tag <tag> --review <artifact> 
 
 ## 4. 工作流程
 
-1. 更新 `PLAN.md`；
+1. 更新 `PLAN.md`：当前阶段每个计划项写 `(目的: ...)`，并在 `current item`
+   下写“当前主任务”块（目的/本步只做/完成判据/禁止/下一步）；
+   规则见 [PLANNING_DISCIPLINE](docs/dev/PLANNING_DISCIPLINE.md)；
 2. 做窄的可观察改动；
 3. 补测试与文档；
 4. 跑：

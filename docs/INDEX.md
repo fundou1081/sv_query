@@ -49,6 +49,7 @@
 | [dev/BIT_LAYOUT_MIGRATION.md](dev/BIT_LAYOUT_MIGRATION.md) | **P212.4 (historical)**: rejected policy-table route; see P213 typed endpoints |
 | [dev/ISSUE_HISTORY_DYNAMIC_SCOPE_BIT_LAYOUT.md](dev/ISSUE_HISTORY_DYNAMIC_SCOPE_BIT_LAYOUT.md) | **Complete issue history** P208.1→P212.4: commits, reviews, attempts |
 | [dev/GRAPH_ENDPOINT_ARCHITECTURE.md](dev/GRAPH_ENDPOINT_ARCHITECTURE.md) | **P213**: typed graph endpoints (SignalRef/BitRef/RangeRef + Precision) |
+| [dev/PLANNING_DISCIPLINE.md](dev/PLANNING_DISCIPLINE.md) | **计划纪律**: 目的字段 / 当前主任务 / replan / 垂直切片 |
 | [dev/P213_1_ENDPOINT_SCHEMA.md](dev/P213_1_ENDPOINT_SCHEMA.md) | **P213.1**: endpoint schema change inventory, decisions, test matrix, baselines |
 | [dev/P213_5_DEFAULT_SWITCH_EXPERIMENT.md](dev/P213_5_DEFAULT_SWITCH_EXPERIMENT.md) | **P213.5**: producer flag-on experiment, type-layout root cause, remaining switch work |
 | [dev/P214_VERTICAL_CUTOVER.md](dev/P214_VERTICAL_CUTOVER.md) | **P214**: vertical-slice legacy cutover plan (target path, diff harness, phases) |
