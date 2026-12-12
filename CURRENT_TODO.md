@@ -3,20 +3,20 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-12（P213.4.1 typed bit fallback implemented; gate 3909）
+> **最后更新**: 2026-12-12（P213.4.1 typed bit fallback implemented + review READY; gate 3911）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P213.4.1 endpoint-bit fanin/fanout fallback + explicit metadata** `<进行中>`
+- **当前 item**: **P213.4.2 CLI surfacing of fallback metadata** `<待做>`
 - **刚完成**: P213.2（commit `193f6358`）：assign 边 dual-write typed endpoints，审查 READY。
 - **刚完成**: P213.3.1 shadow compiler（审查 READY；N-02 文档已修）。
 - **刚完成**: P213.3.2 `LiteralRef` + literal compiler（审查 READY；producer 延到 v2）。
 - **刚完成**: P213.3 compiler 全部阶段（审查 READY）。
-- **当前动作**: P213.4.1 typed bit fanin/fanout fallback（depth=1）+ `last_endpoint_fallback`
-  已实现（commit `17bc2045`）；gate 3909/4/126 绿，独立审查进行中。
-- **下一步**: 审查通过后做 P213.4.2（CLI 暴露 fallback metadata）。
+- **刚完成**: P213.4.1 typed bit fallback（commit `de67cbc9`）：legacy 优先、scope 过滤、
+  `last_endpoint_fallback` 显式；审查 READY（无 P0/P1）。
+- **下一步**: P213.4.2 把 fallback metadata 暴露到 CLI。
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
