@@ -3,18 +3,18 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-12（P213.3.2 literal type/compiler implemented; gate 3882）
+> **最后更新**: 2026-12-12（P213.3.2 literal type/compiler implemented + review READY; gate 3892）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P213.3.2 literal/constant typed endpoints + compiler** `<进行中>`
+- **当前 item**: **P213.3.3 replication typed endpoints + compiler** `<待做>`
 - **刚完成**: P213.2（commit `193f6358`）：assign 边 dual-write typed endpoints，审查 READY。
 - **刚完成**: P213.3.1 shadow compiler（审查 READY；N-02 文档已修）。
-- **当前动作**: P213.3.2 `LiteralRef` + literal bit compiler 已实现（commit `06cf2e52`）；
-  gate 3882/4/126 绿，独立审查进行中。
-- **下一步**: 审查通过后做 P213.3.3 replication，再进入 P213.4。
+- **刚完成**: P213.3.2 `LiteralRef` + literal bit compiler（sign/zero extension、parser table）；
+  独立审查 READY（无 P0/P1）；producer 延到 P213.5 snapshot v2。
+- **下一步**: P213.3.3 replication，再进入 P213.4。
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
@@ -25,11 +25,11 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3882 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  3892 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 
-- P213.1/P213.2/P213.3.1/P213.3.2 共新增 73 个测试；canonical 3882 = 旧 3809 + 73，gate 实测（2026-12-12）。
+- P213.1/P213.2/P213.3.1/P213.3.2 共新增 83 个测试；canonical 3892 = 旧 3809 + 83，gate 实测（2026-12-12）。
   计数真相源：[docs/INDEX.md](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)。
 - 126 deferred = opensource suite（外部 corpus/tool 缺失时按 marker skip），不是 126 unexecuted；
 - 计数真相源：[docs/INDEX.md](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)。
