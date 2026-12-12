@@ -3,18 +3,17 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-12（P213.3.1 shadow compiler implemented; gate 3872）
+> **最后更新**: 2026-12-12（P213.3.1 shadow compiler implemented + review READY; gate 3873）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P213.3.1 EndpointCompiler for direct BUS/BIT/Range + shadow compare** `<进行中>`
+- **当前 item**: **P213.3.2 literal/constant/replication typed endpoints + compiler** `<待做>`
 - **刚完成**: P213.2（commit `193f6358`）：assign 边 dual-write typed endpoints，审查 READY。
-- **当前动作**: P213.3.1 shadow compiler（commit `dedc6d4b`）：`endpoint_compiler.py`
-  生成 direct BUS/BIT/Range `BitMapping` + 双向 BIT shadow diff；gate 3872/4/126 绿，
-  独立审查进行中。
-- **下一步**: 审查通过后进入 P213.3.2（literal/constant/replication endpoints）。
+- **刚完成**: P213.3.1 shadow compiler（commit `e35544e2`）：direct BUS/BIT/Range
+  `BitMapping` + 双向 BIT shadow diff；独立审查 READY（无 P0/P1；N-02 文档已修）。
+- **下一步**: P213.3.2（literal/constant/replication endpoints）后再进入 P213.4。
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 

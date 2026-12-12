@@ -188,6 +188,7 @@
 | [validation/reviews/2026-12-08_506112cf.md](validation/reviews/2026-12-08_506112cf.md) | **P208.3 review**: PASS WITH CAVEATS; no P0/P1 |
 | [validation/reviews/2026-12-12_6b9438b.md](validation/reviews/2026-12-12_6b9438b.md) | **P213.1 review + re-audit**: READY; R-01/R-02/R-03 closed; final gate 3841/4/126 |
 | [validation/reviews/2026-12-12_193f635.md](validation/reviews/2026-12-12_193f635.md) | **P213.2 review + 2 re-audits**: READY; R-01 P1 + N-01..N-03 closed; gate 3860/4/126 |
+| [validation/reviews/2026-12-12_9b26134f.md](validation/reviews/2026-12-12_9b26134f.md) | **P213.3.1 review + 2 re-audits**: READY WITH CAVEATS; R-01 P1 + N-01 closed; N-02 docs fixed; gate 3873/4/126 |
 | [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |
