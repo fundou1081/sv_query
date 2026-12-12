@@ -3,13 +3,13 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-12（P213.5.1 type-layout alias fix + flag-on producer experiment; gate 3920）
+> **最后更新**: 2026-12-12（P213.5.2 typed producer default-on; fingerprint migrated）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P213.5.2 default producer + fingerprint/snapshot migration** `<待做>`
+- **当前 item**: **P213.5.2 default producer + fingerprint/snapshot migration** `<进行中>`
 - **刚完成**: P213.2（commit `193f6358`）：assign 边 dual-write typed endpoints，审查 READY。
 - **刚完成**: P213.3.1 shadow compiler（审查 READY；N-02 文档已修）。
 - **刚完成**: P213.3.2 `LiteralRef` + literal compiler（审查 READY；producer 延到 v2）。

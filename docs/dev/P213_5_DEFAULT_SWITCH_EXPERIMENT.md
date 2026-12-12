@@ -74,3 +74,13 @@ P213.5.4  independent review + full gate
 
 Do not update the fingerprint baseline before the default producer decision:
 a flag-on baseline would make the default gate depend on an env var.
+
+
+## 5. P213.5.2 — default-on producer
+
+The producer gate was removed; `SVQ_TYPED_DRIVER` is a legacy no-op. Default
+full suite: 3919 pass / 1 expected fingerprint failure / 4 xfail. The graph
+fingerprint baseline was migrated once: `graph_sha` changed, `query_sha` and
+`stage_order` did not. `CACHE_VERSION` was bumped 3.5 -> 3.6 so warm caches
+without typed endpoints are not reused. Graph bit expansion and query default
+behavior are still legacy.

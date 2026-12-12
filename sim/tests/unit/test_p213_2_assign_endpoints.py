@@ -146,11 +146,11 @@ def test_dynamic_rhs_stays_untyped(monkeypatch):
     assert edge.precision is None
 
 
-def test_flag_off_keeps_endpoints_none(monkeypatch):
+def test_default_graph_gets_endpoints(monkeypatch):
     edge = _driver_edge(_build(monkeypatch, typed=False), "top.a", "top.y")
-    assert edge.src_end is None
-    assert edge.dst_end is None
-    assert edge.precision is None
+    assert edge.src_end == SignalRef("top.a")
+    assert edge.dst_end == SignalRef("top.y")
+    assert edge.precision is Precision.BUS
 
 
 @pytest.mark.parametrize("dst", [

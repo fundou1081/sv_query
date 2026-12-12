@@ -217,8 +217,9 @@ P213.5  delete bit_expansion string inference; snapshot v2 migration;
 P213.6  independent read-only review + full gate
 ```
 
-P213.2 is flag-gated (`SVQ_TYPED_DRIVER=1`); default graphs keep endpoints
-`None`, so public behavior and fingerprint stay unchanged. The endpoint bridge
+P213.2 was flag-gated; P213.5.2 makes the producer default-on. The graph
+payload now carries endpoints (fingerprint `graph_sha` migrated once), while
+graph bit expansion and query behavior remain legacy. The endpoint bridge
 (`src/sv_query/trace/core/endpoint_binding.py`) is structural:
 
 ```text

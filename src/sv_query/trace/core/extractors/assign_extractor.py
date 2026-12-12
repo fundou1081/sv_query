@@ -137,14 +137,11 @@ def _attach_driver_contract(assign, module, module_name, genvar_ctx,
                            result, start: int, *, h) -> None:
     """Attach typed driver metadata and endpoints to existing assign edges.
 
-    Behind SVQ_TYPED_DRIVER=1; the default legacy string projection is
-    unchanged. Signal refs write BUS/BIT/COARSE endpoints; concat LHS,
-    literal, replication and dynamic RHS stay untyped (None). Literal
-    endpoints are schema/compiler-only until the P213.5 snapshot-v2 producer.
+    P213.5.2: the producer is default-on. Signal refs write BUS/BIT/COARSE
+    endpoints; concat LHS, literal, replication and dynamic RHS stay untyped
+    (None). Literal endpoints are schema/compiler-only until the P213.5
+    snapshot-v2 producer. SVQ_TYPED_DRIVER is a legacy no-op.
     """
-    import os
-    if os.environ.get("SVQ_TYPED_DRIVER") != "1":
-        return
     lhs, rhs_expr = _extract_assign_lr(assign)
     if rhs_expr is None:
         return

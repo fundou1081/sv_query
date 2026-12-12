@@ -431,7 +431,7 @@ array_element or dynamic                    -> SignalRef(ref.id) + COARSE
 ref 无法解析 / base 为空                     -> None（显式 unknown，不伪造 COARSE）
 ```
 
-P213.2 只在 **src/dst 都能解析为单个 ref，且 edge.dst 与 LHS ref id 一致**
+P213.2（P213.5.2 起默认开启）只在 **src/dst 都能解析为单个 ref，且 edge.dst 与 LHS ref id 一致**
 时写端点；single literal RHS 写 `LiteralRef` + `COARSE`；replication RHS、
 concat LHS、dynamic RHS 保持 `None`（显式 unknown）。写出的边同时写
 `src_end`、`dst_end`、`precision`。
