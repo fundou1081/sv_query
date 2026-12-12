@@ -1,6 +1,8 @@
 """P213.4.1 — typed-endpoint bit fallback for fanin/fanout."""
 from __future__ import annotations
 
+from sv_query.cli._registry import JSON_CONTRACT
+from sv_query.cli.core.semantic.trace import _query_trace_items
 from sv_query.trace.core.graph.endpoints import BitRef, Precision, RangeRef, SignalRef
 from sv_query.trace.core.graph.models import (
     EdgeKind,
@@ -9,6 +11,7 @@ from sv_query.trace.core.graph.models import (
     TraceEdge,
     TraceNode,
 )
+from sv_query.trace.core.query.endpoint_fallback import EndpointFallback
 from sv_query.trace.core.query.signal import SignalTracer
 from sv_query.trace.core.semantic.driver_contract import (
     DriverRef,
@@ -162,3 +165,28 @@ def test_whole_bus_query_has_no_fallback_metadata():
     tracer = SignalTracer(_graph(typed=False))
     tracer.trace_fanin("top.y")
     assert tracer.last_endpoint_fallback is None
+
+
+class _FakeTracer:
+    def __init__(self, fallback):
+        self.last_endpoint_fallback = fallback
+        self.node = TraceNode(id="top.a[0]", name="a[0]", module="top",
+                              kind=NodeKind.SIGNAL, width=(0, 0))
+
+    def trace_fanin(self, *_args, **_kwargs):
+        return [self.node]
+
+
+def test_cli_trace_items_surface_endpoint_fallback():
+    fallback = EndpointFallback("bit", "typed_endpoint", ())
+    items, meta = _query_trace_items(
+        _FakeTracer(fallback), "fanin", "top.y[0]", 1, False, False, False)
+    assert [item["id"] for item in items] == ["top.a[0]"]
+    assert meta == {"precision": "bit", "reason": "typed_endpoint"}
+    assert "endpoint_fallback" in JSON_CONTRACT["trace_signal"]
+
+
+def test_cli_trace_items_no_fallback_meta():
+    _, meta = _query_trace_items(
+        _FakeTracer(None), "fanin", "top.y[0]", 1, False, False, False)
+    assert meta is None

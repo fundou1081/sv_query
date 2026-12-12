@@ -422,6 +422,7 @@ class _TraceFacts:
     dynamic_control: bool
     function_call: bool
     runtime_system_call: bool
+    endpoint_fallback: dict | None = None
     driver_stats: tuple | None = None
 
 
@@ -435,8 +436,12 @@ def _query_trace_items(tracer, direction, query_sig, depth,
         raw = tracer.trace_fanout(
             query_sig, depth=depth, include_clock=include_clock,
             include_reset=include_reset, include_control=include_control)
+    fallback = getattr(tracer, "last_endpoint_fallback", None)
+    meta = None
+    if fallback is not None:
+        meta = {"precision": fallback.precision, "reason": fallback.reason}
     return [_node_to_dict(n) for n in (raw if hasattr(raw, "__iter__") else [])
-            if hasattr(n, "id")]
+            if hasattr(n, "id")], meta
 
 
 def _attach_trace_metadata(graph, direction, sig, query_sig, items, depth):
@@ -492,7 +497,7 @@ def _trace_signal_facts(tracer, direction, sig, query_sig, depth,
     # Ordering is a semantic contract (P171.4.2):
     #   driver_stats/precision/conditions/cycles = pre-filter
     #   driver_conflict_analysis = post-filter (inside _success_row)
-    items = _query_trace_items(
+    items, endpoint_fallback = _query_trace_items(
         tracer, direction, query_sig, depth,
         include_clock, include_reset, include_control)
     meta = _attach_trace_metadata(graph, direction, sig, query_sig, items, depth)
@@ -518,6 +523,7 @@ def _trace_signal_facts(tracer, direction, sig, query_sig, depth,
         dynamic_control=meta["dynamic_control"],
         function_call=meta["function_call"],
         runtime_system_call=meta["runtime_system_call"],
+        endpoint_fallback=endpoint_fallback,
         driver_stats=stats,
     ), truncated
 
@@ -547,6 +553,7 @@ def _success_row(direction, sig, index, res, facts, truncated,
         "dynamic_index": facts.dynamic_index,
         "dynamic_control": facts.dynamic_control,
         "function_call": facts.function_call,
+        "endpoint_fallback": facts.endpoint_fallback,
         "runtime_system_call": facts.runtime_system_call,
         "conditions": facts.conditions,
         "condition_truncated": facts.condition_truncated,
