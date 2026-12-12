@@ -13,13 +13,33 @@
 > -- P0.1 图快照基线工具 <待做>
 > ```
 > 状态词表：`待做` / `进行中` / `已完成` / `阻塞` / `放弃`（只能这五个）。
+> **目的字段**：当前阶段（P214、P211 未完成项）每项末尾必须写 `(目的: ...)`；
+> 新增计划项同样必须写目的，历史项不追溯。目的写“为什么做/做到什么程度”，不写步骤。
 > 父项可整体标 `进行中`（表示该组在做）；**叶子项**最多一项 `进行中`，
 > 且当 `current item` 标为 `进行中` 时，它必须是那个叶子项。
 > **全部完成时**：`current item` 可指向最后完成项并标 `已完成`（无 `待做/进行中/阻塞` 时才允许）。
 
 ## 当前项
 
-current item : P214.0 target-path contract + legacy/typed diff harness (no behavior) <待做>
+current item : P214.0 target-path contract + legacy/typed diff harness (目的: 先定义可验收切片与只读对照，不切运行行为) <待做>
+
+## 🎯 当前主任务（每次开工先读）
+
+**主任务：P214.0 — 为第一条垂直切片建立 target-path contract 与 legacy/typed 只读 diff harness。**
+
+```text
+目的     把 P213 的 typed endpoint 能力转成可验收的第一个 runtime 切面；
+         先证明“目标路径只有一种位布局”可测，而不是继续全图试错。
+本步只做 定义 target slice；写 legacy/typed 独立对照工具与测试；
+         不接 pipeline、不切默认、不刷新 golden。
+完成判据 target-path bit-edge diff == 0；non-target graph diff == 0；
+         full canonical gate 绿；默认行为不变。
+禁止     全图加 typed pass；用 skip/golden refresh 掩盖差异；
+         把 P214 的 bit-layout 与 P211 的 scope xfail 混成一个结论。
+下一步   P214.1（BitMapping -> bit nodes/edges，形成唯一 producer）。
+```
+
+> issue 的收敛必须拆成两条线：bit layout 由 P214 负责，scope/name 由 P211 负责。
 
 ## 计划树
 
@@ -758,15 +778,15 @@ P213 typed graph endpoint architecture (2026-12-11) <已完成>
 -- P213.5.4 independent review + full gate (moved to P214.7) <放弃>
 -- P213.6 independent review + full gate (moved to P214.7) <放弃>
 
-P214 vertical-slice legacy cutover (2026-12-12) <进行中>
--- P214.0 target-path contract + legacy/typed diff harness (no behavior) <待做>
--- P214.1 EndpointCompiler apply: plan -> bit nodes/edges (single producer) <待做>
--- P214.2 continuous-assign direct-copy cutover: typed only, legacy off for target <待做>
--- P214.3 slice/range/bit destination + signed/zero extension parity <待做>
--- P214.4 literal/constant/replication producer + compiler parity <待做>
--- P214.5 struct/always/port/array paths parity <待做>
--- P214.6 delete bit_expansion string inference + snapshot v2 + golden refresh <待做>
--- P214.7 independent review + full gate <待做>
+P214 vertical-slice legacy cutover (2026-12-12) (目的: 用垂直切片替代全图切换，避免双 producer) <进行中>
+-- P214.0 target-path contract + legacy/typed diff harness (目的: 先定义可验收切片与只读对照，不切运行行为) <待做>
+-- P214.1 EndpointCompiler apply: plan -> bit nodes/edges (目的: 让 BitMapping 成为能写图的唯一 producer) <待做>
+-- P214.2 continuous-assign direct-copy cutover: typed only, legacy off for target (目的: target 路径只保留 typed producer) <待做>
+-- P214.3 slice/range/bit destination + signed/zero extension parity (目的: 补齐 range/bit 与符号扩展的 bit-exact parity) <待做>
+-- P214.4 literal/constant/replication producer + compiler parity (目的: 让 literal/constant/replication 不再留 None 空洞) <待做>
+-- P214.5 struct/always/port/array paths parity (目的: 缩小 legacy 覆盖的剩余路径) <待做>
+-- P214.6 delete bit_expansion string inference + snapshot v2 + golden refresh (目的: 目标路径独占后才删 legacy 并一次性迁移) <待做>
+-- P214.7 independent review + full gate (目的: 独立审查确认无 P0/P1 后才算收敛) <待做>
 
 P212 typed edge/layout contract (2026-12-11) <阻塞>
 -- P212.1 RefMeta semantic layout: width/signed/select/array/dynamic <已完成>
@@ -787,10 +807,10 @@ P211 root-cause scoped-signal resolver (2026-12-09) <进行中>
 -- P211.4b dynamic-provenance contract for element edges <已完成>
 -- P211.4c dynamic element query contract (fanout transparency) <已完成>
 -- P211.4d wire assign extractor after dynamic contract (superseded by P213.2 producer) <放弃>
--- P211.4e wire always extractor after parity matrix <待做>
--- P211.5 migrate expression-tree/OP_TERNARY branch metadata <待做>
--- P211.6 delete duplicate mappers + anti-patch guard + one-time golden refresh <待做>
--- P211.7 independent review + full gate + CLAIMS/INDEX closure <待做>
+-- P211.4e wire always extractor after parity matrix (目的: always 提取接入 resolver，修 generate scope xfail) <待做>
+-- P211.5 migrate expression-tree/OP_TERNARY branch metadata (目的: 消除 expression/branch 重复映射) <待做>
+-- P211.6 delete duplicate mappers + anti-patch guard + one-time golden refresh (目的: 删重复 mapper 并一次性迁移 golden) <待做>
+-- P211.7 independent review + full gate + CLAIMS/INDEX closure (目的: 独立 review 收口 scope issue) <待做>
 
 P210 opensource deferred-suite triage (2026-12-08) <进行中>
 -- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) <阻塞>
