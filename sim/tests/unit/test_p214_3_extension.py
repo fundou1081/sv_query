@@ -67,7 +67,7 @@ endmodule"""
     assert typed.get_edge("1'b0", "top.iy[7]") is not None
 
 
-def test_signed_extension_is_not_target(monkeypatch):
+def test_signed_extension_is_expected_diff(monkeypatch):
     src = """
 module top(input signed [2:0] a, output [3:0] y);
   logic signed [2:0] ia;
@@ -76,9 +76,16 @@ module top(input signed [2:0] a, output [3:0] y);
   assign iy[7:4] = ia;
   assign y = iy[7:4];
 endmodule"""
-    graph = _build(monkeypatch, src, legacy=True)
-    assert not is_target_edge(graph, _edge(graph, "top.iy[7:4]"))
-    assert target_diff(graph).target_edges == 0
+    legacy = _build(monkeypatch, src, legacy=True)
+    assert is_target_edge(legacy, _edge(legacy, "top.iy[7:4]"))
+    diff = target_diff(legacy)
+    assert diff.target_edges == 1
+    assert diff.ok
+    assert [m.src for m in diff.signed_extension] == ["top.ia[2]"]
+
+    typed = _build(monkeypatch, src, legacy=False)
+    assert typed.get_edge("top.ia[2]", "top.iy[7]") is not None
+    assert typed.get_edge("1'b0", "top.iy[7]") is None
 
 
 def test_rhs_slice_extension_is_not_target(monkeypatch):

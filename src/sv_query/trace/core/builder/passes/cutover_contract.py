@@ -34,6 +34,7 @@ class TargetDiff:
     missing_legacy: tuple[BitMapping, ...] = ()
     mismatched: tuple[tuple[BitMapping, tuple[str, ...]], ...] = ()
     extra_legacy: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    signed_extension: tuple[BitMapping, ...] = ()
 
     @property
     def ok(self) -> bool:
@@ -89,6 +90,31 @@ def _plan_is_target(plan: list[BitMapping]) -> bool:
     return not any(m.fill for m in plan)
 
 
+def _signed_fill_source(graph, edge: TraceEdge) -> str | None:
+    specs = endpoint_bit_specs(graph, edge.src_end)
+    if not specs:
+        return None
+    return specs[-1].id
+
+
+def _signed_extension_parity(graph, edge: TraceEdge,
+                            plan: list[BitMapping]) -> bool:
+    if not any(m.fill for m in plan):
+        return False
+    if not isinstance(edge.src_end, SignalRef):
+        return False
+    if not isinstance(edge.dst_end, RangeRef):
+        return False
+    if not all(m.src == _signed_fill_source(graph, edge)
+               for m in plan if m.fill):
+        return False
+    driver = get_resolved_driver(edge)
+    if driver is None or len(driver.refs) != 1:
+        return False
+    ref = driver.refs[0]
+    return ref.select is None and ref.signed is True
+
+
 def _zero_extension_parity(edge: TraceEdge, plan: list[BitMapping]) -> bool:
     if not any(m.fill for m in plan):
         return True
@@ -124,9 +150,24 @@ def is_target_edge(graph, edge: TraceEdge) -> bool:
     # Equal width / truncation only. Zero extension is parity-safe only for an
     # unsigned whole-bus source into an explicit range; signed extension is
     # deferred to P214.3.2.
-    if not _plan_is_target(plan):
-        return bool(_zero_extension_parity(edge, plan))
-    return True
+    if _plan_is_target(plan):
+        return True
+    if _zero_extension_parity(edge, plan):
+        return True
+    return _signed_extension_parity(graph, edge, plan)
+
+
+def _source_kind(mapping: BitMapping, sources: set[str],
+                 sign: str | None) -> str:
+    if not sources:
+        if mapping.fill and sign is not None and mapping.src == sign:
+            return "signed"
+        return "missing"
+    if mapping.src not in sources:
+        return "mismatch"
+    if sources != {mapping.src}:
+        return "extra"
+    return ""
 
 
 def _edge_diff(graph, edge: TraceEdge) -> TargetDiff:
@@ -137,17 +178,21 @@ def _edge_diff(graph, edge: TraceEdge) -> TargetDiff:
     missing_legacy = []
     mismatched = []
     extra_legacy = []
+    signed_extension = []
     for dst in expected:
         mapping = by_dst.get(dst)
         if mapping is None:
             missing_plan.append(BitMapping("", dst, edge.precision))
             continue
         sources = _legacy_sources(graph, dst)
-        if not sources:
+        kind = _source_kind(mapping, sources, _signed_fill_source(graph, edge))
+        if kind == "signed":
+            signed_extension.append(mapping)
+        elif kind == "missing":
             missing_legacy.append(mapping)
-        elif mapping.src not in sources:
+        elif kind == "mismatch":
             mismatched.append((mapping, tuple(sorted(sources))))
-        elif sources != {mapping.src}:
+        elif kind == "extra":
             extra_legacy.append((dst, tuple(sorted(sources))))
     return TargetDiff(
         target_edges=1,
@@ -155,6 +200,7 @@ def _edge_diff(graph, edge: TraceEdge) -> TargetDiff:
         missing_legacy=tuple(missing_legacy),
         mismatched=tuple(mismatched),
         extra_legacy=tuple(extra_legacy),
+        signed_extension=tuple(signed_extension),
     )
 
 
@@ -165,6 +211,7 @@ def target_diff(graph) -> TargetDiff:
     missing_legacy = []
     mismatched = []
     extra_legacy = []
+    signed_extension = []
     for src, dst in graph.edges():
         for edge in graph.get_edges(src, dst):
             if not is_target_edge(graph, edge):
@@ -175,12 +222,14 @@ def target_diff(graph) -> TargetDiff:
             missing_legacy.extend(diff.missing_legacy)
             mismatched.extend(diff.mismatched)
             extra_legacy.extend(diff.extra_legacy)
+            signed_extension.extend(diff.signed_extension)
     return TargetDiff(
         target_edges=target_edges,
         missing_plan=tuple(missing_plan),
         missing_legacy=tuple(missing_legacy),
         mismatched=tuple(mismatched),
         extra_legacy=tuple(extra_legacy),
+        signed_extension=tuple(signed_extension),
     )
 
 

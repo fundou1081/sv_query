@@ -3,16 +3,17 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-12（P214.3.1 truncation/zero-extension parity; gate 3935）
+> **最后更新**: 2026-12-12（P214.3.2 signed extension cutover; gate 3935）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P214.3.2 signed extension semantics/parity** `<待做>`
+- **当前 item**: **P214.4 literal/constant/replication producer + compiler parity** `<待做>`
 - **刚完成**: P214.0 diff harness；P214.1 endpoint apply。
-- **刚完成**: P214.2 target cutover（审查 READY）；P214.3.1 truncation + unsigned zero-extension parity（4 tests）。
-- **下一步**: P214.3.2 决定 signed extension：是修 legacy signed fill，还是保持 non-target frontier。
+- **刚完成**: P214.2 target cutover（审查 READY）；P214.3.1 truncation/zero-extension；
+  P214.3.2 signed extension（sign-bit fill，legacy 缺失位显式记录）。
+- **下一步**: P214.4 literal/constant/replication producer，消除 `None` 空洞。
 - **阶段结论**:
   - P213.1–P213.5.2 已完成：typed endpoint schema、assign producer（默认开启）、
     endpoint compiler（shadow）、query/CLI fallback、cache 3.6、graph_sha-only fingerprint。

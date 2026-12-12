@@ -28,8 +28,7 @@ First slice:
 continuous assign
   + direct single **bit/range** reference (whole-bus copy deferred)
   + packed (no dynamic index, unpacked element, struct member, port)
-  + equal width, truncation, or unsigned zero-extension
-    (signed extension deferred to P214.3.2)
+  + equal width, truncation, unsigned zero-extension, or signed extension
 ```
 
 Out of scope until later P214 phases:
@@ -159,7 +158,17 @@ bit_nodes -> target_cutover (typed apply) -> slice_bits (skips target edges)
   destination is an explicit range (zero fill `1'b0`).
 - `target_diff` now compares fill mappings too; zero fills match the legacy
   `1'b0` driver.
-- Signed extension remains non-target: legacy does not sign-fill, so enabling it
-  would be a behavior change rather than parity (P214.3.2).
+- Signed extension is handled in P214.3.2 as an intentional behavior change.
 - Tests: `sim/tests/unit/test_p214_3_extension.py` (4); full gate 3935 pass /
   4 xfail; `graph_sha` unchanged.
+
+
+## 10. P214.3.2 evidence — signed extension (intentional diff)
+
+- Target accepts a whole-bus **signed** `SignalRef` narrower than an explicit
+  LHS `RangeRef`; every fill must be exactly the source sign bit.
+- `target_diff.signed_extension` records the missing legacy bits; those entries
+  are expected and must all point at the sign bit. Legacy bits remain a subset.
+- Typed cutover adds `sign_bit -> dst_high_bit`; it does not add `1'b0`.
+- `test_p214_3_extension.py` covers signed source (4 tests total).
+- `graph_sha` of `golden_mini` unchanged (no signed extension in that fixture).
