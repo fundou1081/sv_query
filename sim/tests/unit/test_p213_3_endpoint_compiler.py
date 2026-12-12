@@ -179,11 +179,21 @@ def test_missing_in_graph_one_way_helper():
     assert missing_in_graph(graph, [mapping]) == [mapping]
 
 
-def test_coarse_and_untyped_edges_are_skipped(monkeypatch):
+def test_literal_rhs_maps_constant_bits(monkeypatch):
     graph, _ = _build(monkeypatch, """
-module top(input [7:0] a, b, output [7:0] y, z);
-  assign y = a + b;
-  assign z = 8'h00;
+module top(output [7:0] y);
+  assign y = 8'hA5;
 endmodule""")
-    pairs = _pairs(compile_graph(graph))
-    assert not any(dst in {"top.y[0]", "top.z[0]"} for (_src, dst) in pairs)
+    mappings = compile_graph(graph)
+    assert all(m.literal for m in mappings)
+    assert {(m.src, m.dst) for m in mappings} == {
+        (f"1'b{(0xA5 >> k) & 1}", f"top.y[{k}]") for k in range(8)
+    }
+
+
+def test_coarse_expression_is_skipped(monkeypatch):
+    graph, _ = _build(monkeypatch, """
+module top(input [7:0] a, b, output [7:0] y);
+  assign y = a + b;
+endmodule""")
+    assert not any(dst.startswith("top.y[") for (_src, dst) in _pairs(compile_graph(graph)))

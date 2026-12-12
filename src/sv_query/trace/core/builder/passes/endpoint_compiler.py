@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ...graph.endpoints import BitRef, Precision, RangeRef, SignalRef
+from ...graph.endpoints import BitRef, LiteralRef, Precision, RangeRef, SignalRef
 from ...graph.models import EdgeKind, TraceEdge
 from ...semantic.driver_contract import get_resolved_driver
 from ..context import GraphBuildContext
@@ -25,6 +25,7 @@ class BitMapping:
     precision: Precision = Precision.BIT
     fill: bool = False
     legacy_comparable: bool = True
+    literal: bool = False
 
 
 @dataclass(frozen=True)
@@ -89,6 +90,45 @@ def _fill_bit(graph, src_bits: list[str], driver) -> str | None:
     return None
 
 
+def _parse_literal(text: str) -> tuple[int, int] | None:
+    """Parse a normalized literal token without regex; None if unsupported."""
+    quote = -1
+    for index, char in enumerate(text):
+        if char == "'":
+            quote = index
+            break
+    if quote <= 0:
+        return None
+    try:
+        width = int(text[:quote])
+    except ValueError:
+        return None
+    body = text[quote + 1:]
+    if body[:1] == "s" or body[:1] == "S":
+        body = body[1:]
+    if len(body) < 2:
+        return None
+    base = {"b": 2, "o": 8, "d": 10, "h": 16,
+            "B": 2, "O": 8, "D": 10, "H": 16}.get(body[0])
+    if base is None:
+        return None
+    try:
+        value = int(body[1:], base)
+    except ValueError:
+        return None
+    return width, value & ((1 << max(width, 1)) - 1)
+
+
+def _literal_mappings(text: str, dst_bits: list[str]) -> list[BitMapping]:
+    parsed = _parse_literal(text)
+    if parsed is None:
+        return []
+    width, value = parsed
+    return [BitMapping(f"1'b{(value >> k) & 1}", dst, Precision.COARSE,
+                       literal=True)
+            for k, dst in enumerate(dst_bits[:width])]
+
+
 def _is_ascending(graph, end) -> bool:
     if isinstance(end, RangeRef):
         return end.msb < end.lsb
@@ -100,13 +140,14 @@ def _is_ascending(graph, end) -> bool:
     return False
 
 
-def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
-    if edge.kind != EdgeKind.DRIVER:
+def _compile_literal(graph, edge: TraceEdge) -> list[BitMapping] | None:
+    if edge.dst_end is None:
         return None
-    if edge.precision not in (Precision.BIT, Precision.BUS):
-        return None
-    if edge.src_end is None or edge.dst_end is None:
-        return None
+    dst_bits = endpoint_bits(graph, edge.dst_end)
+    return _literal_mappings(edge.src_end.text, dst_bits or []) or None
+
+
+def _compile_pair(graph, edge: TraceEdge) -> list[BitMapping] | None:
     src_bits = endpoint_bits(graph, edge.src_end)
     dst_bits = endpoint_bits(graph, edge.dst_end)
     if not src_bits or not dst_bits:
@@ -124,6 +165,18 @@ def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
                                 legacy_comparable=comparable)
                      for dst in dst_bits[len(src_bits):]]
     return mappings
+
+
+def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
+    if edge.kind != EdgeKind.DRIVER:
+        return None
+    if isinstance(edge.src_end, LiteralRef):
+        return _compile_literal(graph, edge)
+    if edge.precision not in (Precision.BIT, Precision.BUS):
+        return None
+    if edge.src_end is None or edge.dst_end is None:
+        return None
+    return _compile_pair(graph, edge)
 
 
 def compile_graph(graph) -> list[BitMapping]:

@@ -17,6 +17,7 @@ from typing import Any, TypeAlias
 _KIND_SIGNAL = "signal"
 _KIND_BIT = "bit"
 _KIND_RANGE = "range"
+_KIND_LITERAL = "literal"
 
 
 def _require_nonempty_str(value: object, field: str) -> str:
@@ -77,7 +78,17 @@ class RangeRef:
         return abs(self.msb - self.lsb) + 1
 
 
-EdgeEnd: TypeAlias = SignalRef | BitRef | RangeRef
+@dataclass(frozen=True)
+class LiteralRef:
+    """A source literal (normalized token, e.g. ``8'd0`` or ``1'b0``)."""
+
+    text: str
+
+    def __post_init__(self) -> None:
+        _require_nonempty_str(self.text, "LiteralRef.text")
+
+
+EdgeEnd: TypeAlias = SignalRef | BitRef | RangeRef | LiteralRef
 
 
 class Precision(StrEnum):
@@ -108,6 +119,8 @@ def edge_end_to_dict(end: EdgeEnd | None) -> dict[str, Any] | None:
             "msb": end.msb,
             "lsb": end.lsb,
         }
+    if isinstance(end, LiteralRef):
+        return {"kind": _KIND_LITERAL, "text": end.text}
     raise TypeError(f"unsupported endpoint type: {type(end).__name__}")
 
 
@@ -146,6 +159,8 @@ def edge_end_from_dict(data: object) -> EdgeEnd | None:
             _json_int(data, "msb"),
             _json_int(data, "lsb"),
         )
+    if kind == _KIND_LITERAL:
+        return LiteralRef(_json_str(data, "text"))
     raise ValueError(f"unknown endpoint kind {kind!r}")
 
 

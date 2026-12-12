@@ -40,6 +40,7 @@ from typing import Any, Callable
 
 from ..ast_utils import kind_matches, unwrap
 from ..endpoint_binding import binding_for_ref, edge_precision, is_dynamic_ref
+from ..graph.endpoints import LiteralRef, Precision
 from ..graph.models import EdgeKind, NodeKind, TraceNode
 from ..semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver
 from ..semantic.scope_resolver import ScopeContext, resolve_expr
@@ -112,8 +113,19 @@ def _attach_typed_endpoints(edge, src_ref, dst_ref, *, direct_copy: bool) -> Non
                                     direct_copy=direct_copy)
 
 
+def _attach_literal_endpoints(edge, text, dst_ref) -> None:
+    if dst_ref is None or edge.dst != dst_ref.id or is_dynamic_ref(dst_ref):
+        return
+    dst_binding = binding_for_ref(dst_ref)
+    if dst_binding is None or dst_binding.coarse:
+        return
+    edge.src_end = LiteralRef(text)
+    edge.dst_end = dst_binding.end
+    edge.precision = Precision.COARSE
+
+
 def _driver_for_edge(edge, ref, resolved):
-    """Build (ResolvedDriver, src_ref) for one edge; None = not attributable."""
+    """Build (driver, src_ref, literal) for one edge; None = not attributable."""
     if ref is not None:
         src_ref = DriverRef.from_meta(ref)
         driver = ResolvedDriver(
@@ -123,13 +135,13 @@ def _driver_for_edge(edge, ref, resolved):
             source_text=resolved.source_text,
             direct_copy=resolved.direct,
         )
-        return driver, src_ref
+        return driver, src_ref, None
     if edge.src in resolved.constants:
         driver = ResolvedDriver(
             dst=edge.dst, constants=(edge.src,),
             condition=edge.condition, source_text=resolved.source_text,
             direct_copy=True)
-        return driver, None
+        return driver, None, edge.src
     return None
 
 
@@ -138,9 +150,9 @@ def _attach_driver_contract(assign, module, module_name, genvar_ctx,
     """Attach typed driver metadata and endpoints to existing assign edges.
 
     Behind SVQ_TYPED_DRIVER=1; the default legacy string projection is
-    unchanged. Endpoints are only written when both src and dst resolve to a
-    single structural ref and the edge dst matches that ref; constants and
-    concat LHS stay untyped (None) until the P213.3 compiler.
+    unchanged. Signal refs write BUS/BIT/COARSE endpoints; single literals
+    write a LiteralRef + COARSE. Concat LHS / replication / dynamic RHS stay
+    untyped (None) until their compiler phases.
     """
     import os
     if os.environ.get("SVQ_TYPED_DRIVER") != "1":
@@ -159,9 +171,13 @@ def _attach_driver_contract(assign, module, module_name, genvar_ctx,
         built = _driver_for_edge(edge, meta.get(edge.src), resolved)
         if built is None:
             continue
-        driver, src_ref = built
+        driver, src_ref, literal = built
         attach_resolved_driver(edge, driver)
-        _attach_typed_endpoints(edge, src_ref, dst_ref, direct_copy=direct_copy)
+        if literal is not None:
+            _attach_literal_endpoints(edge, literal, dst_ref)
+        else:
+            _attach_typed_endpoints(edge, src_ref, dst_ref,
+                                    direct_copy=direct_copy)
 
 
 def _apply_assignment_location(result, start: int, location) -> None:

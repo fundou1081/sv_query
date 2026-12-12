@@ -7,6 +7,7 @@ import pytest
 
 from sv_query.trace.core.graph.endpoints import (
     BitRef,
+    LiteralRef,
     Precision,
     RangeRef,
     SignalRef,
@@ -54,6 +55,7 @@ def _graph_with_endpoints() -> SignalGraph:
     (SignalRef("top.a"), "id"),
     (BitRef("top.a", 3), "index"),
     (RangeRef("top.a", 7, 4), "msb"),
+    (LiteralRef("8'd0"), "text"),
 ])
 def test_endpoint_types_are_frozen(end, field):
     with pytest.raises(FrozenInstanceError):
@@ -85,6 +87,11 @@ def test_range_ref_roundtrip():
     assert edge_end_from_dict(edge_end_to_dict(end)) == end
 
 
+def test_literal_ref_roundtrip():
+    end = LiteralRef("8'd0")
+    assert edge_end_from_dict(edge_end_to_dict(end)) == end
+
+
 def test_endpoint_dict_kinds():
     assert edge_end_to_dict(SignalRef("top.a")) == {
         "kind": "signal", "id": "top.a",
@@ -94,6 +101,9 @@ def test_endpoint_dict_kinds():
     }
     assert edge_end_to_dict(RangeRef("top.a", 7, 4)) == {
         "kind": "range", "signal_id": "top.a", "msb": 7, "lsb": 4,
+    }
+    assert edge_end_to_dict(LiteralRef("8'd0")) == {
+        "kind": "literal", "text": "8'd0",
     }
 
 
@@ -111,6 +121,7 @@ def test_unknown_endpoint_kind_is_explicit_error():
     {"kind": "signal"},
     {"kind": "bit", "signal_id": "top.a"},
     {"kind": "range", "signal_id": "top.a", "msb": 7},
+    {"kind": "literal"},
 ])
 def test_missing_endpoint_key_is_explicit_error(payload):
     with pytest.raises(ValueError, match="missing required endpoint key"):
@@ -132,6 +143,7 @@ def test_wrong_endpoint_type_is_explicit_error(payload):
     {"kind": "signal", "id": ""},
     {"kind": "bit", "signal_id": "", "index": 3},
     {"kind": "range", "signal_id": "", "msb": 7, "lsb": 4},
+    {"kind": "literal", "text": ""},
 ])
 def test_empty_signal_id_is_explicit_error(payload):
     with pytest.raises(ValueError, match="non-empty string"):

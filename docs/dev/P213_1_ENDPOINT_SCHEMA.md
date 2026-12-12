@@ -93,7 +93,12 @@ class RangeRef:
         return abs(self.msb - self.lsb) + 1
 
 
-EdgeEnd: TypeAlias = SignalRef | BitRef | RangeRef
+@dataclass(frozen=True)
+class LiteralRef:
+    text: str          # normalized literal token, e.g. 8'd0
+
+
+EdgeEnd: TypeAlias = SignalRef | BitRef | RangeRef | LiteralRef
 
 
 class Precision(StrEnum):
@@ -148,6 +153,7 @@ P213.1 的 `BitRef` / `RangeRef` **只表示 packed bit**：
 | `mem[3]` unpacked element | `SignalRef("top.mem[3]")` | `COARSE` |
 | `mem[i]` dynamic element | `SignalRef("top.mem[i]")` | `COARSE` |
 | `mem[3:0]` unpacked slice | `SignalRef("top.mem[3:0]")` | `COARSE` |
+| `8'hA5` literal | `LiteralRef("8'hA5")` | `COARSE`（非信号拷贝，P213.3.2 编译器处理位） |
 
 这不是把 unpacked 混成 packed，而是显式声明：**P213.1 不建模 unpacked
 element/slice 的 typed endpoint**。trace 仍靠 canonical node id 保持身份，
@@ -215,6 +221,7 @@ COARSE    = 明确决定不做位映射（必须由 producer 写入）
  "index": int}                      -> BitRef
 {"kind": "range", "signal_id": str,
  "msb": int, "lsb": int}            -> RangeRef
+{"kind": "literal", "text": str}    -> LiteralRef
 未知 kind / 缺必需键 / 类型不对      -> ValueError（带 src->dst 上下文）
 precision 未知值                    -> ValueError
 ```
@@ -408,8 +415,9 @@ ref 无法解析 / base 为空                     -> None（显式 unknown，�
 ```
 
 P213.2 只在 **src/dst 都能解析为单个 ref，且 edge.dst 与 LHS ref id 一致**
-时写端点；constant RHS、replication RHS、concat LHS、dynamic RHS 保持
-`None`（显式 unknown）。写出的边同时写 `src_end`、`dst_end`、`precision`。
+时写端点；single literal RHS 写 `LiteralRef` + `COARSE`；replication RHS、
+concat LHS、dynamic RHS 保持 `None`（显式 unknown）。写出的边同时写
+`src_end`、`dst_end`、`precision`。
 
 `precision` 规则（COARSE 优先）：
 
