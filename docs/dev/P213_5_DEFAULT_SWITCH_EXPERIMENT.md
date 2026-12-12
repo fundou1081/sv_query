@@ -85,3 +85,39 @@ fingerprint baseline was migrated once: `graph_sha` changed, `query_sha` and
 `stage_order` did not. `CACHE_VERSION` was bumped 3.5 -> 3.6 so warm caches
 without typed endpoints are not reused. Graph bit expansion and query default
 behavior are still legacy.
+
+## 6. P213.5.3 attempt — wire typed layout after legacy (rejected)
+
+Experiment: register `typed_bit_layout.layout_resolved_edges` as a graph-builder
+stage after `bit_bridge_synth`, leaving legacy expansion in place.
+
+Result:
+
+```text
+19 failed / 3901 pass / 4 xfail / 126 deselected
+```
+
+Notable failures:
+
+```text
+signedness: bit y[2] got both 1'b0 and 1'b1 (typed extension added beside legacy)
+bit_select_truth: unexpected per-bit nodes
+struct layout idempotency: 42 -> 58 edges after rebuild
+mutation faults / suggestions / advanced grammar / boundary / graph diff
+5 graph_baseline goldens; stage_order/line_budget/fingerprint bookkeeping
+```
+
+Conclusion: the typed layout pass is not a drop-in replacement yet. Adding it
+after legacy duplicates/conflicts with existing expansion; a real switch must
+replace the legacy slice stage, and must first reach bit-exact parity for
+signed/zero extension, constants, struct members and always-block edges. The
+stage was reverted; P213.5.3 remains pending.
+
+Prerequisites before the next attempt:
+
+```text
+1. compile from endpoints (not ResolvedDriver-only) and replace slice expansion
+2. parity for sign/zero extension + constants + struct/always edges
+3. stage_order / line budget / graph goldens migrated once
+4. full gate green, independent review
+```
