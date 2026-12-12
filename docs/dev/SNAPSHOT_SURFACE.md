@@ -22,7 +22,7 @@ source 11/11 丢、node.extra 16 条丢 —— 本迭代已全部补齐。
 | TraceEdge.effective_condition | 🔁 重算恢复 | `add_trace_edge` 在 from_dict 路径自动重算（实测 72/72 一致），不占快照体积 |
 | TraceEdge.condition_ast | ❌ **显式不保证** | 运行期 AST 对象（pyslang 节点），不可 JSON 序列化。快照路径恒为 None；消费方仅 `driver_extractor`（build 期回填 source_location），查询路径不受影响 |
 | TraceEdge.extra（非 JSON-safe 值） | ❌ **显式不保证** | 同 `_filter_json_safe` 策略 |
-| TraceEdge.src_end / dst_end（P213.1） | ✅ 序列化 | typed endpoint 对象：`signal` / `bit` / `range`；`null` = 尚未 typed（**不是** `coarse`）；损坏的 kind/字段显式 `ValueError` |
+| TraceEdge.src_end / dst_end（P213.1） | ✅ 序列化 | typed endpoint 对象：`signal` / `bit` / `range`；`literal` 仅 schema/compiler，P213.2 暂不写出（待 P213.5 v2）；`null` = 尚未 typed（**不是** `coarse`）；损坏的 kind/字段显式 `ValueError` |
 | TraceEdge.precision（P213.1） | ✅ 序列化 | `bit` / `bus` / `coarse`；`null` = 尚未 typed；未知值显式 `ValueError`，不回退 |
 | MIG（module_graph） | ✅ 序列化 | `snapshot save` 恒随图保存（`state/snapshot.py:124`） |
 | class hierarchy / covergroup | ❌ **显式不保证** | `load_snapshot` 显式置 None/[]（`unified_tracer.py:470`），不静默沿用陈旧状态 |

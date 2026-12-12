@@ -9,7 +9,7 @@ from sv_query.trace.core.builder.passes.endpoint_compiler import (
     missing_in_graph,
     shadow_diff,
 )
-from sv_query.trace.core.graph.endpoints import Precision, RangeRef, SignalRef
+from sv_query.trace.core.graph.endpoints import LiteralRef, Precision, RangeRef, SignalRef
 from sv_query.trace.core.graph.models import (
     EdgeKind,
     NodeKind,
@@ -179,16 +179,55 @@ def test_missing_in_graph_one_way_helper():
     assert missing_in_graph(graph, [mapping]) == [mapping]
 
 
-def test_literal_rhs_maps_constant_bits(monkeypatch):
-    graph, _ = _build(monkeypatch, """
-module top(output [7:0] y);
-  assign y = 8'hA5;
-endmodule""")
-    mappings = compile_graph(graph)
+def _literal_graph(text: str, width: int = 8) -> SignalGraph:
+    graph = SignalGraph()
+    graph.add_trace_node(TraceNode(
+        id="top.y", name="y", module="top", kind=NodeKind.SIGNAL,
+        width=(width - 1, 0)))
+    graph.add_trace_edge(TraceEdge(
+        src=text, dst="top.y", kind=EdgeKind.DRIVER, precision=Precision.COARSE,
+        src_end=LiteralRef(text), dst_end=SignalRef("top.y")))
+    return graph
+
+
+def test_literal_rhs_maps_constant_bits():
+    mappings = compile_graph(_literal_graph("8'd165"))
     assert all(m.literal for m in mappings)
     assert {(m.src, m.dst) for m in mappings} == {
         (f"1'b{(0xA5 >> k) & 1}", f"top.y[{k}]") for k in range(8)
     }
+
+
+def test_negative_signed_literal_sign_extends():
+    mappings = compile_graph(_literal_graph("-4'sd1"))
+    expected = {f"top.y[{k}]": "1" for k in range(8)}
+    assert {m.dst: m.src for m in mappings} == {
+        f"top.y[{k}]": f"1'b{expected[f'top.y[{k}]']}" for k in range(8)
+    }
+
+
+def test_narrow_unsigned_literal_zero_extends():
+    mappings = compile_graph(_literal_graph("4'hA"))
+    by_dst = {m.dst: m.src for m in mappings}
+    assert by_dst == {
+        "top.y[0]": "1'b0", "top.y[1]": "1'b1",
+        "top.y[2]": "1'b0", "top.y[3]": "1'b1",
+        "top.y[4]": "1'b0", "top.y[5]": "1'b0",
+        "top.y[6]": "1'b0", "top.y[7]": "1'b0",
+    }
+    assert all(m.precision is Precision.COARSE and m.literal for m in mappings)
+
+
+def test_literal_truncates_to_destination_width():
+    mappings = compile_graph(_literal_graph("8'hA5", width=4))
+    assert {(m.src, m.dst) for m in mappings} == {
+        (f"1'b{(0xA5 >> k) & 1}", f"top.y[{k}]") for k in range(4)
+    }
+
+
+def test_unsupported_literal_forms_have_no_plan():
+    assert compile_graph(_literal_graph("42")) == []
+    assert compile_graph(_literal_graph("4'b1x0z")) == []
 
 
 def test_coarse_expression_is_skipped(monkeypatch):

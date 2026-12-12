@@ -5,7 +5,7 @@ import pytest
 
 from sv_query.trace.core.endpoint_binding import is_dynamic_ref
 from sv_query.trace.core.extractors.assign_extractor import _attach_typed_endpoints
-from sv_query.trace.core.graph.endpoints import BitRef, LiteralRef, Precision, RangeRef, SignalRef
+from sv_query.trace.core.graph.endpoints import BitRef, Precision, RangeRef, SignalRef
 from sv_query.trace.core.graph.models import EdgeKind, SignalGraph, TraceEdge
 from sv_query.trace.core.semantic.driver_contract import DriverRef, get_resolved_driver
 from sv_query.trace.unified_tracer import UnifiedTracer
@@ -114,16 +114,16 @@ def test_unpacked_bit_element_keeps_bit_ref_but_is_coarse(monkeypatch):
     assert edge.precision is Precision.COARSE
 
 
-def test_literal_rhs_gets_literal_endpoint(monkeypatch):
+def test_literal_rhs_stays_untyped_until_v2(monkeypatch):
     graph = _build(monkeypatch)
     edges = [e for (src, dst) in graph.edges()
              for e in graph.get_edges(src, dst)
              if e.kind == EdgeKind.DRIVER and e.dst == "top.k"]
     assert len(edges) == 1
     edge = edges[0]
-    assert edge.src_end == LiteralRef("8'd0")
-    assert edge.dst_end == SignalRef("top.k")
-    assert edge.precision is Precision.COARSE
+    assert edge.src_end is None
+    assert edge.dst_end is None
+    assert edge.precision is None
 
 
 def test_concat_lhs_stays_untyped(monkeypatch):

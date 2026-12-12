@@ -213,9 +213,10 @@ ranges are explicit exceptions (legacy lacks fills or has a known reversed
 mapping); BUS stays coarse in the legacy graph by design. Unknown signedness on
 a widening copy yields explicit unknown, never a silent zero fill. Literal,
 constant and replication sources are P213.3.2 (they need their own endpoint
-representation). P213.3.2 adds `LiteralRef` for single literals and compiles
-their bits (edge precision stays COARSE because it is not a signal copy);
-replication remains P213.3.3.
+representation). P213.3.2 adds `LiteralRef` and compiles literal bits in the shadow stage
+(b/o/d/h, signed/negative, zero/sign extension); P213.2 does not emit
+literal endpoints yet because that needs the P213.5 snapshot-v2 producer.
+Replication remains P213.3.3.
 
 P213.1 must be schema-compatible and green. P213.2–P213.4 use shadow
 comparison only as verification, not as a policy table.

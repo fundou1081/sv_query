@@ -90,8 +90,7 @@ def _fill_bit(graph, src_bits: list[str], driver) -> str | None:
     return None
 
 
-def _parse_literal(text: str) -> tuple[int, int] | None:
-    """Parse a normalized literal token without regex; None if unsupported."""
+def _split_literal(text: str) -> tuple[int, str, int] | None:
     quote = -1
     for index, char in enumerate(text):
         if char == "'":
@@ -99,12 +98,32 @@ def _parse_literal(text: str) -> tuple[int, int] | None:
             break
     if quote <= 0:
         return None
+    head, body = text[:quote], text[quote + 1:]
+    sign = 1
+    if head[:1] == "-":
+        sign = -1
+        head = head[1:]
     try:
-        width = int(text[:quote])
+        width = int(head)
     except ValueError:
         return None
-    body = text[quote + 1:]
-    if body[:1] == "s" or body[:1] == "S":
+    if width <= 0:
+        return None
+    return width, body, sign
+
+
+def _parse_literal(text: str) -> tuple[int, int, bool] | None:
+    """Parse a normalized literal token without regex.
+
+    Returns (width, two's-complement value, signed). Unsupported forms
+    (unsized decimal, x/z digits) return None; they are not silently guessed.
+    """
+    split = _split_literal(text)
+    if split is None:
+        return None
+    width, body, sign = split
+    signed = body[:1] == "s" or body[:1] == "S"
+    if signed:
         body = body[1:]
     if len(body) < 2:
         return None
@@ -113,20 +132,26 @@ def _parse_literal(text: str) -> tuple[int, int] | None:
     if base is None:
         return None
     try:
-        value = int(body[1:], base)
+        value = int(body[1:], base) * sign
     except ValueError:
         return None
-    return width, value & ((1 << max(width, 1)) - 1)
+    return width, value & ((1 << width) - 1), signed
 
 
 def _literal_mappings(text: str, dst_bits: list[str]) -> list[BitMapping]:
     parsed = _parse_literal(text)
     if parsed is None:
         return []
-    width, value = parsed
-    return [BitMapping(f"1'b{(value >> k) & 1}", dst, Precision.COARSE,
-                       literal=True)
-            for k, dst in enumerate(dst_bits[:width])]
+    width, value, signed = parsed
+    mappings = [BitMapping(f"1'b{(value >> k) & 1}", dst, Precision.COARSE,
+                           literal=True)
+                for k, dst in enumerate(dst_bits[:width])]
+    if len(dst_bits) > width:
+        fill = f"1'b{(value >> (width - 1)) & 1}" if signed else "1'b0"
+        mappings += [BitMapping(fill, dst, Precision.COARSE, fill=True,
+                                literal=True)
+                     for dst in dst_bits[width:]]
+    return mappings
 
 
 def _is_ascending(graph, end) -> bool:

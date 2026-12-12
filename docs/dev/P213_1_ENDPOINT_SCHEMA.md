@@ -153,7 +153,7 @@ P213.1 的 `BitRef` / `RangeRef` **只表示 packed bit**：
 | `mem[3]` unpacked element | `SignalRef("top.mem[3]")` | `COARSE` |
 | `mem[i]` dynamic element | `SignalRef("top.mem[i]")` | `COARSE` |
 | `mem[3:0]` unpacked slice | `SignalRef("top.mem[3:0]")` | `COARSE` |
-| `8'hA5` literal | `LiteralRef("8'hA5")` | `COARSE`（非信号拷贝，P213.3.2 编译器处理位） |
+| `8'hA5` literal | `LiteralRef("8'hA5")` | `COARSE`（schema/compiler；P213.2 暂不写出，待 P213.5 v2） |
 
 这不是把 unpacked 混成 packed，而是显式声明：**P213.1 不建模 unpacked
 element/slice 的 typed endpoint**。trace 仍靠 canonical node id 保持身份，
