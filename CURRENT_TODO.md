@@ -3,17 +3,16 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-12（P214.2 target cutover implemented + review READY; gate 3931）
+> **最后更新**: 2026-12-12（P214.3.1 truncation/zero-extension parity; gate 3935）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P214.3 slice/range/bit destination + signed/zero extension parity** `<待做>`
+- **当前 item**: **P214.3.2 signed extension semantics/parity** `<待做>`
 - **刚完成**: P214.0 diff harness；P214.1 endpoint apply。
-- **刚完成**: P214.2 target cutover：`target_cutover` stage + legacy 对全 target 边组跳过；
-  cache 3.7，equal-width，oracle env；`golden_mini` graph_sha/query_sha 不变；审查 READY。
-- **下一步**: P214.3 range/bit/符号扩展 parity，扩大 target 路径。
+- **刚完成**: P214.2 target cutover（审查 READY）；P214.3.1 truncation + unsigned zero-extension parity（4 tests）。
+- **下一步**: P214.3.2 决定 signed extension：是修 legacy signed fill，还是保持 non-target frontier。
 - **阶段结论**:
   - P213.1–P213.5.2 已完成：typed endpoint schema、assign producer（默认开启）、
     endpoint compiler（shadow）、query/CLI fallback、cache 3.6、graph_sha-only fingerprint。
@@ -39,7 +38,7 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3931 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  3935 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 

@@ -28,7 +28,8 @@ First slice:
 continuous assign
   + direct single **bit/range** reference (whole-bus copy deferred)
   + packed (no dynamic index, unpacked element, struct member, port)
-  + equal width (truncation/extension deferred)
+  + equal width, truncation, or unsigned zero-extension
+    (signed extension deferred to P214.3.2)
 ```
 
 Out of scope until later P214 phases:
@@ -149,3 +150,16 @@ bit_nodes -> target_cutover (typed apply) -> slice_bits (skips target edges)
   `stage_order` gained `target_cutover` (22 stages).
 - `CACHE_VERSION` is 3.7 (the stage/graph change invalidates 3.6 caches).
 - Full gate: 3931 pass / 4 xfail / 126 deselected.
+
+
+## 9. P214.3.1 evidence — truncation + unsigned zero-extension
+
+- Target now accepts explicit BIT/range assignments when the source is wider
+  (truncation), or when an unsigned whole-bus source is narrower and the
+  destination is an explicit range (zero fill `1'b0`).
+- `target_diff` now compares fill mappings too; zero fills match the legacy
+  `1'b0` driver.
+- Signed extension remains non-target: legacy does not sign-fill, so enabling it
+  would be a behavior change rather than parity (P214.3.2).
+- Tests: `sim/tests/unit/test_p214_3_extension.py` (4); full gate 3935 pass /
+  4 xfail; `graph_sha` unchanged.

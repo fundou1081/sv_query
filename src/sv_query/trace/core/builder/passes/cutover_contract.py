@@ -78,14 +78,31 @@ def _target_endpoints(graph, edge: TraceEdge) -> bool:
         return False
     src_specs = endpoint_bit_specs(graph, edge.src_end)
     dst_specs = endpoint_bit_specs(graph, edge.dst_end)
-    return bool(src_specs and dst_specs
-                and len(src_specs) == len(dst_specs))
+    return bool(src_specs and dst_specs)
 
 
 def _plan_is_target(plan: list[BitMapping]) -> bool:
-    return all(not m.fill and not m.literal and not m.replication
-               and m.precision in (Precision.BIT, Precision.BUS)
-               for m in plan)
+    if any(m.literal or m.replication for m in plan):
+        return False
+    if any(m.precision not in (Precision.BIT, Precision.BUS) for m in plan):
+        return False
+    return not any(m.fill for m in plan)
+
+
+def _zero_extension_parity(edge: TraceEdge, plan: list[BitMapping]) -> bool:
+    if not any(m.fill for m in plan):
+        return True
+    if not all(m.fill and m.src == "1'b0" for m in plan if m.fill):
+        return False
+    if not isinstance(edge.src_end, SignalRef):
+        return False
+    if not isinstance(edge.dst_end, RangeRef):
+        return False
+    driver = get_resolved_driver(edge)
+    if driver is None or len(driver.refs) != 1:
+        return False
+    ref = driver.refs[0]
+    return ref.select is None and ref.signed is False
 
 
 def is_target_edge(graph, edge: TraceEdge) -> bool:
@@ -102,13 +119,20 @@ def is_target_edge(graph, edge: TraceEdge) -> bool:
     if driver is None or not driver.direct_copy:
         return False
     plan = compile_edge(graph, edge)
-    return bool(plan) and _plan_is_target(plan)
+    if not plan:
+        return False
+    # Equal width / truncation only. Zero extension is parity-safe only for an
+    # unsigned whole-bus source into an explicit range; signed extension is
+    # deferred to P214.3.2.
+    if not _plan_is_target(plan):
+        return bool(_zero_extension_parity(edge, plan))
+    return True
 
 
 def _edge_diff(graph, edge: TraceEdge) -> TargetDiff:
     plan = compile_edge(graph, edge) or []
     expected = endpoint_bits(graph, edge.dst_end) or []
-    by_dst = {mapping.dst: mapping for mapping in plan if not mapping.fill}
+    by_dst = {mapping.dst: mapping for mapping in plan}
     missing_plan = []
     missing_legacy = []
     mismatched = []

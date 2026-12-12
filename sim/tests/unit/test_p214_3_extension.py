@@ -1,0 +1,94 @@
+"""P214.3 — truncation and unsigned zero-extension parity."""
+from __future__ import annotations
+
+from sv_query.trace.core.builder.passes.cutover_contract import (
+    is_target_edge,
+    target_diff,
+)
+from sv_query.trace.core.graph.models import EdgeKind, SignalGraph
+from sv_query.trace.unified_tracer import UnifiedTracer
+
+
+def _build(monkeypatch, src: str, *, legacy: bool) -> SignalGraph:
+    if legacy:
+        monkeypatch.setenv("SVQ_P214_LEGACY_ORACLE", "1")
+    else:
+        monkeypatch.delenv("SVQ_P214_LEGACY_ORACLE", raising=False)
+    tracer = UnifiedTracer(sources={"t.sv": src}, log_level="ERROR")
+    return tracer.build_graph(use_cache=False)
+
+
+def _edge(graph, dst: str):
+    for src, other in graph.edges():
+        if other != dst:
+            continue
+        for edge in graph.get_edges(src, other):
+            if edge.kind == EdgeKind.DRIVER:
+                return edge
+    raise AssertionError(f"missing driver edge to {dst}")
+
+
+def _target_bits(graph) -> set[tuple[str, str]]:
+    return {(src, dst) for src, dst in graph.edges()
+            if "[" in dst
+            and graph.get_edge(src, dst).kind == EdgeKind.DRIVER}
+
+
+def test_truncation_parity(monkeypatch):
+    src = """
+module top(input [7:0] a, output [3:0] y);
+  logic [7:0] ia;
+  logic [3:0] iy;
+  assign ia = a;
+  assign iy[3:0] = ia;
+  assign y = iy;
+endmodule"""
+    legacy = _build(monkeypatch, src, legacy=True)
+    typed = _build(monkeypatch, src, legacy=False)
+    assert is_target_edge(legacy, _edge(legacy, "top.iy[3:0]"))
+    assert target_diff(legacy).ok
+    assert _target_bits(typed) == _target_bits(legacy)
+
+
+def test_zero_extension_parity(monkeypatch):
+    src = """
+module top(input [2:0] a, output [3:0] y);
+  logic [2:0] ia;
+  logic [7:0] iy;
+  assign ia = a;
+  assign iy[7:4] = ia;
+  assign y = iy[7:4];
+endmodule"""
+    legacy = _build(monkeypatch, src, legacy=True)
+    typed = _build(monkeypatch, src, legacy=False)
+    assert is_target_edge(legacy, _edge(legacy, "top.iy[7:4]"))
+    assert target_diff(legacy).ok
+    assert _target_bits(typed) == _target_bits(legacy)
+    assert typed.get_edge("1'b0", "top.iy[7]") is not None
+
+
+def test_signed_extension_is_not_target(monkeypatch):
+    src = """
+module top(input signed [2:0] a, output [3:0] y);
+  logic signed [2:0] ia;
+  logic [7:0] iy;
+  assign ia = a;
+  assign iy[7:4] = ia;
+  assign y = iy[7:4];
+endmodule"""
+    graph = _build(monkeypatch, src, legacy=True)
+    assert not is_target_edge(graph, _edge(graph, "top.iy[7:4]"))
+    assert target_diff(graph).target_edges == 0
+
+
+def test_rhs_slice_extension_is_not_target(monkeypatch):
+    src = """
+module top(input [2:0] a, output [3:0] y);
+  logic [2:0] ia;
+  logic [3:0] iy;
+  assign ia = a;
+  assign iy = ia[2:0];
+  assign y = iy;
+endmodule"""
+    graph = _build(monkeypatch, src, legacy=True)
+    assert not is_target_edge(graph, _edge(graph, "top.iy"))

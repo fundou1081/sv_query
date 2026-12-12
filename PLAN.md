@@ -21,7 +21,7 @@
 
 ## 当前项
 
-current item : P214.3 slice/range/bit destination + signed/zero extension parity (目的: 补齐 range/bit 与符号扩展的 bit-exact parity) <待做>
+current item : P214.3.2 signed extension semantics/parity (目的: 决定 signed extension 是修 legacy 还是保持 frontier) <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
@@ -782,7 +782,9 @@ P214 vertical-slice legacy cutover (2026-12-12) (目的: 用垂直切片替代�
 -- P214.0 target-path contract + legacy/typed diff harness (目的: 先定义可验收切片与只读对照，不切运行行为) <已完成>
 -- P214.1 EndpointCompiler apply: plan -> bit nodes/edges (目的: 让 BitMapping 成为能写图的唯一 producer) <已完成>
 -- P214.2 continuous-assign direct-copy cutover: typed only, legacy off for target (目的: target 路径只保留 typed producer) <已完成>
--- P214.3 slice/range/bit destination + signed/zero extension parity (目的: 补齐 range/bit 与符号扩展的 bit-exact parity) <待做>
+-- P214.3 slice/range/bit destination + signed/zero extension parity (目的: 补齐 range/bit 与符号扩展的 bit-exact parity) <进行中>
+-- P214.3.1 truncation + unsigned zero-extension parity (目的: 先扩大等宽之外的 bit-exact 路径) <已完成>
+-- P214.3.2 signed extension semantics/parity (目的: 决定 signed extension 是修 legacy 还是保持 frontier) <待做>
 -- P214.4 literal/constant/replication producer + compiler parity (目的: 让 literal/constant/replication 不再留 None 空洞) <待做>
 -- P214.5 struct/always/port/array paths parity (目的: 缩小 legacy 覆盖的剩余路径) <待做>
 -- P214.6 delete bit_expansion string inference + snapshot v2 + golden refresh (目的: 目标路径独占后才删 legacy 并一次性迁移) <待做>
