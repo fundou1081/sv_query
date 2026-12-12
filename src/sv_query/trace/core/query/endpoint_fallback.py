@@ -43,3 +43,27 @@ def typed_bit_loads(graph, bit_id: str) -> EndpointFallback | None:
 def ambiguous_bit(graph, bit_id: str) -> EndpointFallback:
     """Explicit fallback marker when no typed BIT driver/load exists."""
     return EndpointFallback("bus_fallback", "no_bit_driver")
+
+
+def fallback_loads(tracer, signal_id: str, orig_bit: int | None,
+                   depth: int | None) -> list[TraceNode] | None:
+    if orig_bit is None or depth != 1:
+        return None
+    typed = typed_bit_loads(tracer.graph, signal_id)
+    if typed is None:
+        return None
+    tracer.last_endpoint_fallback = typed
+    return list(typed.nodes)
+
+
+def fallback_drivers(tracer, signal_id: str,
+                     depth: int | None) -> list[TraceNode] | None:
+    if depth != 1:
+        return None
+    typed = typed_bit_drivers(tracer.graph, signal_id)
+    if typed is not None:
+        tracer.last_endpoint_fallback = typed
+        return list(typed.nodes)
+    if tracer._bit_index_of(signal_id) is not None:
+        tracer.last_endpoint_fallback = ambiguous_bit(tracer.graph, signal_id)
+    return None

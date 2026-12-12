@@ -7,12 +7,7 @@ from dataclasses import dataclass
 
 from ..graph.contracts import CONDITIONAL_EDGE_KINDS, DATA_EDGE_KINDS
 from ..graph.models import DriverInfo, EdgeKind, NodeKind, SignalGraph, TraceNode
-from .endpoint_fallback import (
-    EndpointFallback,
-    ambiguous_bit,
-    typed_bit_drivers,
-    typed_bit_loads,
-)
+from .endpoint_fallback import EndpointFallback, fallback_drivers, fallback_loads
 from .signal_traversal import SignalTraversal
 
 logger = logging.getLogger(__name__)
@@ -62,28 +57,6 @@ class SignalTracer(SignalTraversal):
             if coarse:
                 return "low"
         return "high"
-
-    def _typed_bit_load_fallback(self, signal_id: str, orig_bit: int | None,
-                                 depth: int | None) -> list[TraceNode] | None:
-        if orig_bit is None or depth != 1:
-            return None
-        typed = typed_bit_loads(self.graph, signal_id)
-        if typed is None:
-            return None
-        self.last_endpoint_fallback = typed
-        return list(typed.nodes)
-
-    def _typed_bit_driver_fallback(self, signal_id: str,
-                                   depth: int | None) -> list[TraceNode] | None:
-        if depth != 1:
-            return None
-        typed = typed_bit_drivers(self.graph, signal_id)
-        if typed is not None:
-            self.last_endpoint_fallback = typed
-            return list(typed.nodes)
-        if self._bit_index_of(signal_id) is not None:
-            self.last_endpoint_fallback = ambiguous_bit(self.graph, signal_id)
-        return None
 
     def trace(self, signal: str, module: str = None) -> SignalChain:
         """Trace signal drivers and loads"""
@@ -163,7 +136,7 @@ class SignalTracer(SignalTraversal):
             return []
         # [iter_300 / PLAN P12] packed 成员位：先换到聚合位，避免 _load_bus_fallback
         # 把成员位当成"父总线的同位"（p.a[1] 会错误落到 p[1] 而不是 p[5]）
-        typed_loads = self._typed_bit_load_fallback(signal_id, _orig_bit, depth)
+        typed_loads = fallback_loads(self, signal_id, _orig_bit, depth)
         if typed_loads is not None:
             return typed_loads
         _member_top = (self._packed_top_bit(signal_id, _orig_bit)
@@ -231,15 +204,7 @@ class SignalTracer(SignalTraversal):
                 signal_id, max_depth=depth, allowed_kinds=allowed_kinds,
                 allow_cross_module=allow_cross, scope_prefix=scope_prefix,
                 bit_index=_orig_bit)
-        result = _merge(main)
-        if not result:
-            fallback = typed_bit_loads(self.graph, signal_id)
-            if fallback is not None:
-                self.last_endpoint_fallback = fallback
-                result = list(fallback.nodes)
-            elif self._bit_index_of(signal_id) is not None:
-                self.last_endpoint_fallback = ambiguous_bit(self.graph, signal_id)
-        return result
+        return _merge(main)
 
     def trace_fanin(self, signal: str, module: str = None, depth: int | None = None,
                     allow_cross_module: bool | None = None,
@@ -273,32 +238,11 @@ class SignalTracer(SignalTraversal):
                                                allow_cross_module=allow_cross,
                                                scope_prefix=scope_prefix)
         if not result:
-            typed = self._typed_bit_driver_fallback(signal_id, depth)
+            typed = fallback_drivers(self, signal_id, depth)
             if typed is not None:
                 result = typed
         self._append_control_drivers(signal_id, result, include_clock, include_reset)
         return result
-
-    def _append_control_drivers(self, signal_id, result,
-                                include_clock: bool, include_reset: bool) -> None:
-        wanted = set()
-        if include_clock:
-            wanted.add(EdgeKind.CLOCK)
-        if include_reset:
-            wanted.add(EdgeKind.RESET)
-        if not wanted:
-            return
-        seen = {n.id for n in result}
-        for src in self.graph.predecessors(signal_id):
-            if src == signal_id or src in seen:
-                continue
-            for edge in self.graph.get_edges(src, signal_id):
-                if edge.kind in wanted:
-                    node = self.graph.get_node(src)
-                    if node is not None:
-                        result.append(node)
-                        seen.add(src)
-                    break
 
     def _driver_full_expression(self, node, edge) -> str:
         if edge is None:

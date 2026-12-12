@@ -1172,3 +1172,25 @@ class SignalTraversal(ExprBitMapper):
                         self._trace_loads_recursive(
                             succ, loads, seen_ids, current_depth + 1, max_depth,
                             allowed_kinds, allow_cross_module, scope_prefix)
+
+    def _append_control_drivers(self, signal_id, result,
+                                include_clock: bool, include_reset: bool) -> None:
+        wanted = set()
+        if include_clock:
+            wanted.add(EdgeKind.CLOCK)
+        if include_reset:
+            wanted.add(EdgeKind.RESET)
+        if not wanted:
+            return
+        seen = {n.id for n in result}
+        for src in self.graph.predecessors(signal_id):
+            if src == signal_id or src in seen:
+                continue
+            for edge in self.graph.get_edges(src, signal_id):
+                if edge.kind in wanted:
+                    node = self.graph.get_node(src)
+                    if node is not None:
+                        result.append(node)
+                        seen.add(src)
+                    break
+
