@@ -1,7 +1,7 @@
 # P213.1 — typed endpoint schema: change inventory
 
 Date: 2026-12-11 (inventory), 2026-12-12 (implementation)
-Status: **implemented; full gate verified at b293c860 (3840 passed / 4 xfailed); P2 closure pending re-gate (3841)**
+Status: **implemented; first gate verified at b293c860 (3840 pass / 4 xfail); R-01/R-02 closed; final gate pending at 45a168a5 (3841)**
 Parent: [GRAPH_ENDPOINT_ARCHITECTURE.md](GRAPH_ENDPOINT_ARCHITECTURE.md)
 PLAN: `P213.1`
 
