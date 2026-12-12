@@ -16,7 +16,7 @@
 - **刚完成**: P213.3 compiler 全部阶段（审查 READY）。
 - **刚完成**: P213.4.1 typed bit fallback（审查 READY）。
 - **当前动作**: P213.4.2 `trace fanin/fanout --json` 在 fallback 使用时输出
-  `endpoint_fallback: {precision,reason}`（commit `87c57558`）；gate 3915/4/126 绿，审查进行中。
+  `endpoint_fallback: {precision,reason}`（commit `5c25edd8`）；gate 3915/4/126 绿，审查 READY。
 - **下一步**: 审查通过后进入 P213.5 默认切换评估。
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
