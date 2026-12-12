@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P213.3 EndpointCompiler for bit/range/constant/extension <待做>
+current item : P213.3.1 EndpointCompiler for direct BUS/BIT/Range + shadow compare <进行中>
 
 ## 计划树
 
@@ -744,7 +744,9 @@ P207 release engineering discipline (2026-12-07 retrospective) <已完成>
 P213 typed graph endpoint architecture (2026-12-11) <进行中>
 -- P213.1 EdgeEnd/BitRef/Precision types + TraceEdge schema fields (inventory: docs/dev/P213_1_ENDPOINT_SCHEMA.md) <已完成>
 -- P213.2 assign extractor dual-writes typed endpoints <已完成>
--- P213.3 EndpointCompiler for bit/range/constant/extension <待做>
+-- P213.3 EndpointCompiler for bit/range/constant/extension <进行中>
+-- P213.3.1 EndpointCompiler for direct BUS/BIT/Range + shadow compare <进行中>
+-- P213.3.2 literal/constant/replication typed endpoints + compiler <待做>
 -- P213.4 query consumes endpoints + explicit coarse fallback <待做>
 -- P213.5 delete legacy string inference + snapshot migration <待做>
 -- P213.6 independent review + full gate <待做>

@@ -1,10 +1,9 @@
 # P213 — typed graph endpoints (root architecture fix)
 
-Date: 2026-12-11. Status: architecture decision; P213.1 endpoint schema and
-P213.2 assign dual-write implemented and gate-verified (2026-12-12);
-independent review READY, no P0/P1
-([2026-12-12_193f635](../validation/reviews/2026-12-12_193f635.md)).
-Supersedes the P212.4c “shadow diff + policy table” plan as the root fix.
+Date: 2026-12-11. Status: architecture decision; P213.1 schema and P213.2
+assign dual-write implemented and reviewed READY (2026-12-12); P213.3.1
+shadow compiler implemented, review pending. Supersedes the P212.4c
+“shadow diff + policy table” plan as the root fix.
 
 P213.1 implementation inventory (file-level blast radius, decisions, test
 matrix, baseline updates): [P213_1_ENDPOINT_SCHEMA.md](P213_1_ENDPOINT_SCHEMA.md).
@@ -198,6 +197,14 @@ constant RHS / concat LHS / dynamic RHS  -> None (explicit unknown)
 direct single-ref copy                   -> BUS or BIT
 non-direct expression / unpacked/dynamic -> COARSE
 ```
+
+P213.3.1 adds a shadow endpoint compiler (`builder/passes/endpoint_compiler.py`)
+that turns direct BUS/BIT/Range endpoints into `BitMapping` plans, including
+signed/zero extension. It does not mutate the graph and is not wired into the
+pipeline. The shadow check compares **BIT** mappings with the legacy
+bit-expansion graph; BUS stays coarse in the legacy graph by design. Literal,
+constant and replication sources are P213.3.2 (they need their own endpoint
+representation).
 
 P213.1 must be schema-compatible and green. P213.2–P213.4 use shadow
 comparison only as verification, not as a policy table.
