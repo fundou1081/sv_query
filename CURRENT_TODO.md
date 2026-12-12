@@ -3,21 +3,23 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-12（P213.4.2 CLI endpoint fallback metadata implemented; gate 3915）
+> **最后更新**: 2026-12-12（P213.5.1 type-layout fallback + flag-on producer experiment; gate 3916）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P213.4.2 CLI surfacing of fallback metadata** `<进行中>`
+- **当前 item**: **P213.5.1 typed producer robustness + flag-on suite evidence** `<进行中>`
 - **刚完成**: P213.2（commit `193f6358`）：assign 边 dual-write typed endpoints，审查 READY。
 - **刚完成**: P213.3.1 shadow compiler（审查 READY；N-02 文档已修）。
 - **刚完成**: P213.3.2 `LiteralRef` + literal compiler（审查 READY；producer 延到 v2）。
 - **刚完成**: P213.3 compiler 全部阶段（审查 READY）。
 - **刚完成**: P213.4.1 typed bit fallback（审查 READY）。
-- **当前动作**: P213.4.2 `trace fanin/fanout --json` 在 fallback 使用时输出
-  `endpoint_fallback: {precision,reason}`（commit `5c25edd8`）；gate 3915/4/126 绿，审查 READY。
-- **下一步**: 审查通过后进入 P213.5 默认切换评估。
+- **刚完成**: P213.4.2 CLI endpoint fallback metadata（审查 READY）。
+- **当前动作**: P213.5.1 修复 `TypeAliasType`/struct/union 的 type layout（`getBitVectorRange` 缺失时
+  回退 `bitWidth`）；`SVQ_TYPED_DRIVER=1` 全量 3914 pass / 1 预期 fingerprint / 4 xfail。
+  commit `dae1ef45`；默认 gate 3916/4/126 绿，独立审查进行中。
+- **下一步**: 审查通过后评估 P213.5.2 默认 producer + fingerprint 迁移。
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
@@ -28,11 +30,11 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3915 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  3916 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 
-- P213.1/P213.2/P213.3/P213.4 共新增 106 个测试；canonical 3915 = 旧 3809 + 106，gate 实测（2026-12-12）。
+- P213.1/P213.2/P213.3/P213.4/P213.5.1 共新增 107 个测试；canonical 3916 = 旧 3809 + 107，gate 实测（2026-12-12）。
   计数真相源：[docs/INDEX.md](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)。
 - 126 deferred = opensource suite（外部 corpus/tool 缺失时按 marker skip），不是 126 unexecuted；
 - 计数真相源：[docs/INDEX.md](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)。
