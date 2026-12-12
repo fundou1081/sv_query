@@ -196,7 +196,8 @@ no typed BIT mapping -> last_endpoint_fallback = bus_fallback / no_bit_driver
 
 `SignalTracer.last_endpoint_fallback` is the explicit metadata object; P213.4.2
 surfaces it in `trace fanin/fanout --json` as `endpoint_fallback`
-(`{precision, reason}` or `null`). Default graphs have no typed
+(`{precision, reason}`) when a depth=1 bit fallback is used; non-empty legacy
+rows do not gain the key. Default graphs have no typed
 endpoints, so behavior is unchanged; recursive/depth>1 typed fallback remains
 P213.4.2/P213.5. COARSE literal/repeat mappings are never used as BIT fallback.
 

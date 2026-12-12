@@ -1210,6 +1210,11 @@ class UnifiedTracer:
         )
         return sorted(rows, key=lambda n: str(getattr(n, "id", n)))
 
+    @property
+    def last_endpoint_fallback(self):
+        """P213.4.2: metadata from the most recent typed bit fallback."""
+        return getattr(self._signal_tracer, "last_endpoint_fallback", None)
+
     def trace_fanin(self, signal: str, module: str = None, depth: int | None = None,
                     include_clock: bool = False, include_reset: bool = False,
                     include_control: bool = False) -> list:

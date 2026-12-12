@@ -1,6 +1,12 @@
 """P213.4.1 — typed-endpoint bit fallback for fanin/fanout."""
 from __future__ import annotations
 
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 from sv_query.cli.core.semantic.trace import _query_trace_items
 from sv_query.trace.core.graph.endpoints import BitRef, Precision, RangeRef, SignalRef
 from sv_query.trace.core.graph.models import (
@@ -17,6 +23,7 @@ from sv_query.trace.core.semantic.driver_contract import (
     ResolvedDriver,
     attach_resolved_driver,
 )
+from sv_query.trace.core.snapshot_manager import SnapshotManager
 
 
 def _graph(*, typed: bool = True) -> SignalGraph:
@@ -188,3 +195,40 @@ def test_cli_trace_items_no_fallback_meta():
     _, meta = _query_trace_items(
         _FakeTracer(None), "fanin", "top.y[0]", 1, False, False, False)
     assert meta is None
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+
+
+def test_cli_end_to_end_endpoint_fallback(tmp_path):
+    snaps = tmp_path / "snaps"
+    data = _graph().to_dict()
+    data["module_graph"] = {"module_ports": {}, "instances": {}}
+    SnapshotManager(str(snaps)).save("p2134", data, files=["t.sv"])
+    env = {**os.environ, "SVQ_SNAPSHOT_DIR": str(snaps)}
+    proc = subprocess.run(
+        [sys.executable, "run_cli.py", "trace", "fanin", "top.y[0]",
+         "--from-snapshot", "p2134", "--depth", "1", "--json"],
+        cwd=str(PROJECT_ROOT), env=env, capture_output=True, text=True,
+        timeout=120)
+    assert proc.returncode == 0, proc.stderr[-400:]
+    row = json.loads(proc.stdout)["result"]["signals"][0]
+    assert row["endpoint_fallback"] == {
+        "precision": "bit", "reason": "typed_endpoint"}
+
+
+def test_cli_end_to_end_bus_fallback_metadata(tmp_path):
+    snaps = tmp_path / "snaps"
+    data = _graph(typed=False).to_dict()
+    data["module_graph"] = {"module_ports": {}, "instances": {}}
+    SnapshotManager(str(snaps)).save("p2134b", data, files=["t.sv"])
+    env = {**os.environ, "SVQ_SNAPSHOT_DIR": str(snaps)}
+    proc = subprocess.run(
+        [sys.executable, "run_cli.py", "trace", "fanin", "top.y[0]",
+         "--from-snapshot", "p2134b", "--depth", "1", "--json"],
+        cwd=str(PROJECT_ROOT), env=env, capture_output=True, text=True,
+        timeout=120)
+    assert proc.returncode == 0, proc.stderr[-400:]
+    row = json.loads(proc.stdout)["result"]["signals"][0]
+    assert row["endpoint_fallback"] == {
+        "precision": "bus_fallback", "reason": "no_bit_driver"}
