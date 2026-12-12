@@ -235,6 +235,7 @@
 | C-216 | P214.3.1 truncation + unsigned zero-extension target parity: explicit BIT/range source wider (truncation) or unsigned whole-bus narrower into LHS range (zero fill); target_diff includes fills; signed extension non-target; 3 tests; graph_sha unchanged | code/test | `cutover_contract.is_target_edge`; `test_p214_3_extension.py` | `scoped` |
 | C-217 | P214.3.2 signed extension cutover: whole-bus signed SignalRef to explicit LHS RangeRef; fills must be the source sign bit; `target_diff.signed_extension` marks the intentional legacy gap; typed adds sign-bit edges, no zero fill; multi-fill covered; golden_mini graph_sha unchanged; cache 3.8; gate 3937 | code/test | `cutover_contract._signed_extension_parity`; `test_p214_3_extension.py`; review `2026-12-12_53cabe69.md` | `scoped` |
 | C-218 | P214.4.1 literal + whole-signal replication producers: LiteralRef for assign constants, RepeatRef for whole-signal replication; compiler plan bit-exact tests; ranged replication deferred; endpoints remain non-target and graph expansion unchanged; snapshot v2/old-reader contract remains P214.6 | code/test | `assign_extractor`; `test_p214_4_literals.py`; review `2026-12-13_cfb2ea7b.md` | `scoped` |
+| C-219 | P214.4.2 ranged replication producer: single RangeSelect concat operand -> RepeatRef(base, msb, lsb, count); compiler plan bit-exact; multi-operand/concat-literal/element replication stay untyped; non-target; cache 4.0 | code/test | `assign_extractor._replication_ref`; `test_p214_4_literals.py` | `scoped` |
 
 ---
 

@@ -131,10 +131,13 @@ def _replication_ref(rhs_expr, ctx):
         return None
     concat = getattr(rhs_expr, "concat", None)
     operands = getattr(concat, "operands", None) or []
-    if any(kind_matches(op, "RangeSelect", "ElementSelect")
-           for op in operands):
+    if len(operands) != 1:
         return None
-    resolved = resolve_expr(concat, ctx)
+    operand = unwrap(operands[0])
+    if not kind_matches(operand, "NamedValue", "IdentifierName",
+                        "RangeSelect", "ElementSelect"):
+        return None
+    resolved = resolve_expr(operand, ctx)
     if len(resolved.ref_meta) != 1:
         return None
     ref = resolved.ref_meta[0]
@@ -145,7 +148,8 @@ def _replication_ref(rhs_expr, ctx):
 
 def _repeat_bounds(ref, result):
     if ref.select is not None:
-        _kind, msb, lsb = ref.select
+        msb = getattr(ref.select, "msb", None)
+        lsb = getattr(ref.select, "lsb", None)
         return (msb, lsb) if msb is not None and lsb is not None else None
     if ref.width is not None:
         return int(ref.width[0]), int(ref.width[1])

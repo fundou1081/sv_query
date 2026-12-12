@@ -12,6 +12,7 @@ from sv_query.trace.core.graph.endpoints import (
     LiteralRef,
     Precision,
     RangeRef,
+    RepeatRef,
     SignalRef,
 )
 from sv_query.trace.core.graph.models import EdgeKind, SignalGraph, TraceEdge
@@ -177,12 +178,12 @@ def test_non_direct_rhs_is_coarse_and_keeps_both_endpoints(monkeypatch, dst):
         assert edge.precision is Precision.COARSE
 
 
-def test_ranged_replication_stays_untyped(monkeypatch):
+def test_ranged_replication_gets_repeat_endpoint(monkeypatch):
     edges = _driver_edges_to(_build(monkeypatch), "top.f2")
     assert len(edges) == 1
-    assert edges[0].src_end is None
-    assert edges[0].dst_end is None
-    assert edges[0].precision is None
+    assert edges[0].src_end == RepeatRef("top.a", 3, 0, 2)
+    assert edges[0].dst_end == SignalRef("top.f2")
+    assert edges[0].precision is Precision.COARSE
 
 
 def test_constant_expression_stays_untyped(monkeypatch):

@@ -61,3 +61,17 @@ module top(input [3:0] a, output [7:0] l, output [7:0] r);
 endmodule""")
     assert not is_target_edge(graph, _driver(graph, "top.l"))
     assert not is_target_edge(graph, _driver(graph, "top.r"))
+
+
+def test_ranged_replication_endpoint_and_plan():
+    graph = _build("""
+module top(input [3:0] a, output [7:0] r);
+  assign r = {2{a[3:0]}};
+endmodule""")
+    edge = _driver(graph, "top.r")
+    assert edge.src_end == RepeatRef("top.a", 3, 0, 2)
+    plan = compile_edge(graph, edge)
+    assert plan is not None and len(plan) == 8
+    assert [m.src for m in plan] == [
+        "top.a[0]", "top.a[1]", "top.a[2]", "top.a[3]",
+        "top.a[0]", "top.a[1]", "top.a[2]", "top.a[3]"]

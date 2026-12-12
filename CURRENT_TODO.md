@@ -3,17 +3,16 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-13（P214.4.1 literal/whole replication producers; gate 3940）
+> **最后更新**: 2026-12-13（P214.4.2 ranged replication producer; gate 3941）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P214.4.2 ranged replication producer** `<待做>`
+- **当前 item**: **P214.5 struct/always/port/array paths parity** `<待做>`
 - **刚完成**: P214.0 diff harness；P214.1 endpoint apply。
-- **刚完成**: P214.3 signed/zero/truncation extension（审查 READY）；
-  P214.4.1 literal + whole-signal replication producers（3 tests，仍 non-target）。
-- **下一步**: P214.4.2 `{N{a[msb:lsb]}}` producer，需 base-id/select 解析。
+- **刚完成**: P214.4.1 literal + whole replication；P214.4.2 ranged replication（均仍 non-target）。
+- **下一步**: P214.5 struct/always/port/array parity；之后 P214.6 删除 legacy + snapshot v2。
 - **阶段结论**:
   - P213.1–P213.5.2 已完成：typed endpoint schema、assign producer（默认开启）、
     endpoint compiler（shadow）、query/CLI fallback、cache 3.6、graph_sha-only fingerprint。
@@ -39,7 +38,7 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3940 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  3941 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 

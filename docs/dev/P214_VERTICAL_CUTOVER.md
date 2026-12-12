@@ -188,8 +188,19 @@ bit_nodes -> target_cutover (typed apply) -> slice_bits (skips target edges)
   replication -> `a[0..3]` twice.
 - Literal/replication remain non-target, so graph expansion/cutover is
   unchanged; graph_sha unchanged.
-- `CACHE_VERSION` is 3.9 (literal/replication endpoints invalidate 3.8 caches).
+- `CACHE_VERSION` is 4.0 (ranged replication endpoints invalidate 3.9 caches).
 - Snapshot forward compatibility: writer stays `SNAPSHOT_VERSION=1.0`; a P213.1+
   endpoint-aware reader rejects the new `literal`/`repeat` kinds. Snapshot v2 is
   P214.6; pre-endpoint readers ignore the fields.
 - Tests: `sim/tests/unit/test_p214_4_literals.py` (3); gate 3940.
+
+
+## 12. P214.4.2 evidence — ranged replication
+
+- `_replication_ref` unwraps the single concat operand and resolves the
+  RangeSelect ref, so `{2{a[3:0]}}` -> `RepeatRef("top.a", 3, 0, 2)`.
+- Compiler plan is `a[0..3]` twice; target remains non-target (COARSE), so graph
+  expansion is unchanged.
+- Multi-operand concat (`{2{a,b}}`), concat literal and element replication
+  (`{2{a[0]}}`) remain untyped.
+- `CACHE_VERSION` 4.0; tests: `test_p214_4_literals.py` (4), gate 3941.
