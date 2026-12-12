@@ -174,3 +174,18 @@ bit_nodes -> target_cutover (typed apply) -> slice_bits (skips target edges)
   extension (5 tests total).
 - `graph_sha` of `golden_mini` unchanged (no signed extension in that fixture).
 - `CACHE_VERSION` is 3.8; a warm 3.7 cache is rejected.
+
+
+## 11. P214.4.1 evidence — literal + whole-signal replication producers
+
+- Assign extractor writes `LiteralRef` for constant RHS edges
+  (`assign l = 8'hA5` -> `LiteralRef("8'd165")`).
+- Whole-signal replication writes `RepeatRef`:
+  (`assign r = {2{a}}` -> `RepeatRef("top.a", 3, 0, 2)`).
+- Ranged replication (`{2{a[3:0]}}`) stays untyped; base-id/select resolution is
+  P214.4.2.
+- `EndpointCompiler` plans are asserted bit-exactly: literal `8'd165` -> 8 bits,
+  replication -> `a[0..3]` twice.
+- Literal/replication remain non-target, so graph expansion/cutover is
+  unchanged; graph_sha unchanged.
+- Tests: `sim/tests/unit/test_p214_4_literals.py` (3); gate 3940.

@@ -40,6 +40,7 @@ from typing import Any, Callable
 
 from ..ast_utils import kind_matches, unwrap
 from ..endpoint_binding import binding_for_ref, edge_precision, is_dynamic_ref
+from ..graph.endpoints import LiteralRef, Precision, RepeatRef
 from ..graph.models import EdgeKind, NodeKind, TraceNode
 from ..semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver
 from ..semantic.scope_resolver import ScopeContext, resolve_expr
@@ -112,6 +113,69 @@ def _attach_typed_endpoints(edge, src_ref, dst_ref, *, direct_copy: bool) -> Non
                                     direct_copy=direct_copy)
 
 
+def _attach_special_endpoint(edge, dst_ref, src_end) -> None:
+    if dst_ref is None or edge.dst != dst_ref.id:
+        return
+    if is_dynamic_ref(dst_ref):
+        return
+    dst_binding = binding_for_ref(dst_ref)
+    if dst_binding is None:
+        return
+    edge.src_end = src_end
+    edge.dst_end = dst_binding.end
+    edge.precision = Precision.COARSE
+
+
+def _replication_ref(rhs_expr, ctx):
+    if not kind_matches(rhs_expr, "Replication"):
+        return None
+    concat = getattr(rhs_expr, "concat", None)
+    operands = getattr(concat, "operands", None) or []
+    if any(kind_matches(op, "RangeSelect", "ElementSelect")
+           for op in operands):
+        return None
+    resolved = resolve_expr(concat, ctx)
+    if len(resolved.ref_meta) != 1:
+        return None
+    ref = resolved.ref_meta[0]
+    if ref.dynamic or ref.array_element:
+        return None
+    return ref
+
+
+def _repeat_bounds(ref, result):
+    if ref.select is not None:
+        _kind, msb, lsb = ref.select
+        return (msb, lsb) if msb is not None and lsb is not None else None
+    if ref.width is not None:
+        return int(ref.width[0]), int(ref.width[1])
+    node = next((n for n in result.nodes if n.id == ref.id), None)
+    width = getattr(node, "width", None)
+    if not isinstance(width, (tuple, list)) or len(width) < 2:
+        return None
+    return int(width[0]), int(width[1])
+
+
+def _repeat_count(rhs_expr):
+    count = getattr(getattr(rhs_expr, "count", None), "value", None)
+    try:
+        repeat = int(count)
+    except (TypeError, ValueError):
+        return None
+    return repeat if repeat >= 1 else None
+
+
+def _replication_endpoint(rhs_expr, resolved, result, ctx):
+    ref = _replication_ref(rhs_expr, ctx)
+    if ref is None:
+        return None
+    bounds = _repeat_bounds(ref, result)
+    repeat = _repeat_count(rhs_expr)
+    if bounds is None or repeat is None:
+        return None
+    return RepeatRef(ref.base_id or ref.id, bounds[0], bounds[1], repeat)
+
+
 def _driver_for_edge(edge, ref, resolved):
     """Build (driver, src_ref) for one edge; None = not attributable."""
     if ref is not None:
@@ -153,13 +217,20 @@ def _attach_driver_contract(assign, module, module_name, genvar_ctx,
     for edge in result.edges[start:]:
         if edge.kind != EdgeKind.DRIVER:
             continue
+        src_ref = None
         built = _driver_for_edge(edge, meta.get(edge.src), resolved)
-        if built is None:
+        if built is not None:
+            driver, src_ref = built
+            attach_resolved_driver(edge, driver)
+            _attach_typed_endpoints(edge, src_ref, dst_ref,
+                                    direct_copy=direct_copy)
+        if src_ref is None and edge.src in resolved.constants:
+            _attach_special_endpoint(edge, dst_ref, LiteralRef(edge.src))
             continue
-        driver, src_ref = built
-        attach_resolved_driver(edge, driver)
-        _attach_typed_endpoints(edge, src_ref, dst_ref,
-                                direct_copy=direct_copy)
+        if src_ref is None:
+            repeat = _replication_endpoint(rhs_expr, resolved, result, ctx)
+            if repeat is not None:
+                _attach_special_endpoint(edge, dst_ref, repeat)
 
 
 def _apply_assignment_location(result, start: int, location) -> None:
