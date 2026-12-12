@@ -108,7 +108,7 @@ no golden refresh before a path is the sole producer
 module: builder/passes/cutover_contract.py
   is_target_edge: continuous / direct / packed / descending / equal-width
   target_diff: missing_plan / missing_legacy / mismatched / extra_legacy
-tests:  sim/tests/unit/test_p214_0_target_diff.py (5)
+tests:  sim/tests/unit/test_p214_0_target_diff.py (6)
 default graph: no pipeline wiring, no graph mutation
 ```
 
@@ -148,7 +148,7 @@ bit_nodes -> target_cutover (typed apply) -> slice_bits (skips target edges)
 - `golden_mini` fingerprint: `graph_sha` unchanged, `query_sha` unchanged,
   `stage_order` gained `target_cutover` (22 stages).
 - `CACHE_VERSION` is 3.7 (the stage/graph change invalidates 3.6 caches).
-- Full gate: 3931 pass / 4 xfail / 126 deselected.
+- Full gate: 3931 pass / 4 xfail / 126 deselected (P214.2 baseline).
 
 
 ## 9. P214.3.1 evidence — truncation + unsigned zero-extension
@@ -159,8 +159,8 @@ bit_nodes -> target_cutover (typed apply) -> slice_bits (skips target edges)
 - `target_diff` now compares fill mappings too; zero fills match the legacy
   `1'b0` driver.
 - Signed extension is handled in P214.3.2 as an intentional behavior change.
-- Tests: `sim/tests/unit/test_p214_3_extension.py` (4); full gate 3935 pass /
-  4 xfail; `graph_sha` unchanged.
+- Tests: `sim/tests/unit/test_p214_3_extension.py` (4 at P214.3.1; 5 after
+  signed multi-fill); full gate 3937 pass / 4 xfail; `graph_sha` unchanged.
 
 
 ## 10. P214.3.2 evidence — signed extension (intentional diff)
