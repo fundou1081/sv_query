@@ -25,11 +25,11 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3872 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  3873 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 
-- P213.1/P213.2/P213.3.1 共新增 63 个测试；canonical 3872 = 旧 3809 + 63，gate 实测（2026-12-12）。
+- P213.1/P213.2/P213.3.1 共新增 64 个测试；canonical 3873 = 旧 3809 + 64，gate 实测（2026-12-12）。
   计数真相源：[docs/INDEX.md](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)。
 - 126 deferred = opensource suite（外部 corpus/tool 缺失时按 marker skip），不是 126 unexecuted；
 - 计数真相源：[docs/INDEX.md](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)。
