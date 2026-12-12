@@ -23,6 +23,18 @@ class BitMapping:
     src: str
     dst: str
     precision: Precision = Precision.BIT
+    fill: bool = False
+    legacy_comparable: bool = True
+
+
+@dataclass(frozen=True)
+class ShadowDiff:
+    """Two-way BIT shadow result; fills/ascending are explicit exceptions."""
+
+    missing_plan: tuple[BitMapping, ...] = ()
+    missing_legacy: tuple[BitMapping, ...] = ()
+    mismatched: tuple[tuple[BitMapping, tuple[str, ...]], ...] = ()
+    skipped_ascending: int = 0
 
 
 def _width(width: object) -> int | None:
@@ -68,9 +80,24 @@ def _fill_bit(graph, src_bits: list[str], driver) -> str | None:
     if len(refs) != 1:
         return None
     ref = refs[0]
-    if ref.signed and ref.select is None:
+    if ref.select is not None:
+        return "1'b0"
+    if ref.signed is True:
         return src_bits[-1]
-    return "1'b0"
+    if ref.signed is False:
+        return "1'b0"
+    return None
+
+
+def _is_ascending(graph, end) -> bool:
+    if isinstance(end, RangeRef):
+        return end.msb < end.lsb
+    if isinstance(end, SignalRef):
+        node = graph.get_node(end.id)
+        width = getattr(node, "width", None) if node is not None else None
+        if isinstance(width, (tuple, list)) and len(width) >= 2:
+            return int(width[0]) < int(width[1])
+    return False
 
 
 def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
@@ -85,13 +112,16 @@ def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
     if not src_bits or not dst_bits:
         return None
     precision = edge.precision
-    mappings = [BitMapping(src, dst, precision)
+    comparable = not (_is_ascending(graph, edge.src_end)
+                      or _is_ascending(graph, edge.dst_end))
+    mappings = [BitMapping(src, dst, precision, legacy_comparable=comparable)
                 for src, dst in zip(src_bits, dst_bits, strict=False)]
     if len(dst_bits) > len(src_bits):
         fill = _fill_bit(graph, src_bits, get_resolved_driver(edge))
         if fill is None:
             return None
-        mappings += [BitMapping(fill, dst, precision)
+        mappings += [BitMapping(fill, dst, precision, fill=True,
+                                legacy_comparable=comparable)
                      for dst in dst_bits[len(src_bits):]]
     return mappings
 
@@ -108,7 +138,7 @@ def compile_graph(graph) -> list[BitMapping]:
 
 
 def missing_in_graph(graph, mappings: list[BitMapping]) -> list[BitMapping]:
-    """Shadow check: mappings with no existing DRIVER edge in the legacy graph."""
+    """Mappings with no existing DRIVER edge (one-way helper)."""
     missing = []
     for mapping in mappings:
         edges = graph.get_edges(mapping.src, mapping.dst)
@@ -117,8 +147,70 @@ def missing_in_graph(graph, mappings: list[BitMapping]) -> list[BitMapping]:
     return missing
 
 
-def shadow_compare(ctx: GraphBuildContext) -> list[BitMapping]:
-    """BIT mappings the legacy expansion lacks (BUS stays coarse by design)."""
-    plan = [m for m in compile_graph(ctx.graph)
-            if m.precision is Precision.BIT]
-    return missing_in_graph(ctx.graph, plan)
+def _expected_dst_bits(graph, edge: TraceEdge) -> list[str]:
+    if edge.precision is not Precision.BIT or edge.dst_end is None:
+        return []
+    return endpoint_bits(graph, edge.dst_end) or []
+
+
+def _legacy_sources(graph, dst: str) -> set[str]:
+    if dst not in graph:
+        return set()
+    sources = set()
+    for src in graph.predecessors(dst):
+        for edge in graph.get_edges(src, dst):
+            if edge.kind == EdgeKind.DRIVER:
+                sources.add(src)
+    return sources
+
+
+def _collect(graph) -> tuple[list[BitMapping], list[str]]:
+    plan: list[BitMapping] = []
+    expected: list[str] = []
+    for src, dst in graph.edges():
+        for edge in graph.get_edges(src, dst):
+            compiled = _compile_edge(graph, edge)
+            if compiled:
+                plan.extend(compiled)
+            expected.extend(_expected_dst_bits(graph, edge))
+    return plan, expected
+
+
+def _mapping_diff(graph, plan: list[BitMapping],
+                  expected: list[str]) -> ShadowDiff:
+    by_dst = {mapping.dst: mapping for mapping in plan}
+    missing_plan = tuple(BitMapping("", dst) for dst in expected
+                         if dst not in by_dst)
+    missing_legacy = []
+    mismatched = []
+    skipped = 0
+    for mapping in plan:
+        if mapping.precision is not Precision.BIT:
+            continue
+        if mapping.fill:
+            continue
+        if not mapping.legacy_comparable:
+            skipped += 1
+            continue
+        sources = _legacy_sources(graph, mapping.dst)
+        if not sources:
+            missing_legacy.append(mapping)
+        elif mapping.src not in sources:
+            mismatched.append((mapping, tuple(sorted(sources))))
+    return ShadowDiff(missing_plan=missing_plan,
+                      missing_legacy=tuple(missing_legacy),
+                      mismatched=tuple(mismatched),
+                      skipped_ascending=skipped)
+
+
+def shadow_diff(ctx: GraphBuildContext) -> ShadowDiff:
+    """Two-way BIT shadow compare with explicit fill/ascending exceptions.
+
+    - missing_plan: a BIT destination bit has no compiler mapping.
+    - missing_legacy: a non-fill compiler mapping has no legacy DRIVER edge.
+    - mismatched: legacy drives the destination bit from a different source.
+    Fill bits and ascending-declared ranges are excluded from the legacy
+    comparison (legacy either lacks fills or has a known reversed mapping).
+    """
+    plan, expected = _collect(ctx.graph)
+    return _mapping_diff(ctx.graph, plan, expected)

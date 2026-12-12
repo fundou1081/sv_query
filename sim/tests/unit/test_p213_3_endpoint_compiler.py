@@ -4,9 +4,23 @@ from __future__ import annotations
 from sv_query.trace.core.builder.context import GraphBuildContext
 from sv_query.trace.core.builder.passes.endpoint_compiler import (
     BitMapping,
+    ShadowDiff,
     compile_graph,
     missing_in_graph,
-    shadow_compare,
+    shadow_diff,
+)
+from sv_query.trace.core.graph.endpoints import Precision, RangeRef, SignalRef
+from sv_query.trace.core.graph.models import (
+    EdgeKind,
+    NodeKind,
+    SignalGraph,
+    TraceEdge,
+    TraceNode,
+)
+from sv_query.trace.core.semantic.driver_contract import (
+    DriverRef,
+    ResolvedDriver,
+    attach_resolved_driver,
 )
 from sv_query.trace.unified_tracer import UnifiedTracer
 
@@ -24,14 +38,34 @@ def _pairs(mappings):
     return {(m.src, m.dst) for m in mappings}
 
 
+def _synthetic(*, precision=Precision.BIT, signed=False) -> SignalGraph:
+    graph = SignalGraph()
+    for node in (
+        TraceNode(id="top.a", name="a", module="top", kind=NodeKind.SIGNAL,
+                  width=(3, 0)),
+        TraceNode(id="top.y", name="y", module="top", kind=NodeKind.SIGNAL,
+                  width=(7, 0)),
+    ):
+        graph.add_trace_node(node)
+    edge = TraceEdge(
+        src="top.a", dst="top.y", kind=EdgeKind.DRIVER, precision=precision,
+        src_end=RangeRef("top.a", 3, 0), dst_end=SignalRef("top.y"))
+    attach_resolved_driver(edge, ResolvedDriver(
+        dst="top.y", direct_copy=True,
+        refs=(DriverRef(id="top.a", base_id="top.a", width=(3, 0),
+                        signed=signed),)))
+    graph.add_trace_edge(edge)
+    return graph
+
+
 def test_bus_copy_maps_all_bits(monkeypatch):
     graph, _ = _build(monkeypatch, """
 module top(input [3:0] a, output [3:0] y);
   assign y = a;
 endmodule""")
-    assert _pairs(compile_graph(graph)) == {
-        (f"top.a[{i}]", f"top.y[{i}]") for i in range(4)
-    }
+    mappings = compile_graph(graph)
+    assert _pairs(mappings) == {(f"top.a[{i}]", f"top.y[{i}]") for i in range(4)}
+    assert all(m.precision is Precision.BUS for m in mappings)
 
 
 def test_lhs_range_maps_bitwise(monkeypatch):
@@ -57,9 +91,11 @@ def test_unsigned_extension_fills_zero(monkeypatch):
 module top(input [3:0] a, output [7:0] y);
   assign y = a;
 endmodule""")
-    pairs = _pairs(compile_graph(graph))
+    mappings = compile_graph(graph)
+    pairs = _pairs(mappings)
     assert all((f"top.a[{i}]", f"top.y[{i}]") in pairs for i in range(4))
     assert all(("1'b0", f"top.y[{i}]") in pairs for i in range(4, 8))
+    assert sum(m.fill for m in mappings) == 4
 
 
 def test_signed_extension_repeats_sign_bit(monkeypatch):
@@ -71,27 +107,52 @@ endmodule""")
     assert all(("top.a[3]", f"top.y[{i}]") in pairs for i in range(4, 8))
 
 
-def test_ascending_range_preserves_declared_order(monkeypatch):
-    graph, _ = _build(monkeypatch, """
+def test_unknown_signedness_does_not_zero_fill():
+    graph = _synthetic(signed=None)
+    assert compile_graph(graph) == []
+    diff = shadow_diff(GraphBuildContext(graph=graph))
+    assert diff.missing_plan, "unknown signedness must be explicit, not zero-fill"
+
+
+def test_ascending_range_plan_and_legacy_skip(monkeypatch):
+    graph, ctx = _build(monkeypatch, """
 module top(input [0:7] a, output [0:3] q);
   assign q = a[0:3];
 endmodule""")
     assert _pairs(compile_graph(graph)) == {
         (f"top.a[{i}]", f"top.q[{i}]") for i in range(4)
     }
+    diff = shadow_diff(ctx)
+    assert diff.missing_plan == ()
+    assert diff.skipped_ascending == 4
 
 
-def test_shadow_matches_legacy_direct_copies(monkeypatch):
+def test_bit_extension_shadow_ignores_fills(monkeypatch):
     graph, ctx = _build(monkeypatch, """
-module top(input [3:0] a, input [7:0] b, output [7:0] y, output [3:0] q);
-  assign y = a;
+module top(input [3:0] a, output [7:0] y);
+  assign y = a[3:0];
+endmodule""")
+    diff = shadow_diff(ctx)
+    assert diff == ShadowDiff()
+    assert sum(m.fill for m in compile_graph(graph)) == 4
+
+
+def test_shadow_matches_legacy_bit_copies(monkeypatch):
+    graph, ctx = _build(monkeypatch, """
+module top(input [3:0] a, input [7:0] b, output [3:0] r, output [3:0] q);
+  assign r = a;
   assign q = b[7:4];
 endmodule""")
-    assert shadow_compare(ctx) == []
+    assert shadow_diff(ctx) == ShadowDiff()
 
 
-def test_shadow_reports_missing_legacy_edge():
-    from sv_query.trace.core.graph.models import SignalGraph
+def test_shadow_reports_missing_legacy_edges():
+    diff = shadow_diff(GraphBuildContext(graph=_synthetic()))
+    assert len(diff.missing_legacy) == 4
+    assert diff.missing_plan == ()
+
+
+def test_missing_in_graph_one_way_helper():
     graph = SignalGraph()
     mapping = BitMapping("top.a[0]", "top.y[0]")
     assert missing_in_graph(graph, [mapping]) == [mapping]

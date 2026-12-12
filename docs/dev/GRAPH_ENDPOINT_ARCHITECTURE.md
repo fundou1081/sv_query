@@ -201,8 +201,13 @@ non-direct expression / unpacked/dynamic -> COARSE
 P213.3.1 adds a shadow endpoint compiler (`builder/passes/endpoint_compiler.py`)
 that turns direct BUS/BIT/Range endpoints into `BitMapping` plans, including
 signed/zero extension. It does not mutate the graph and is not wired into the
-pipeline. The shadow check compares **BIT** mappings with the legacy
-bit-expansion graph; BUS stays coarse in the legacy graph by design. Literal,
+pipeline. `shadow_diff` is a **two-way** BIT comparison: it checks that every
+expected BIT destination bit has a plan mapping (`missing_plan`), that every
+non-fill plan mapping exists in the legacy graph (`missing_legacy`), and that
+the legacy source agrees (`mismatched`). Extension fills and ascending-declared
+ranges are explicit exceptions (legacy lacks fills or has a known reversed
+mapping); BUS stays coarse in the legacy graph by design. Unknown signedness on
+a widening copy yields explicit unknown, never a silent zero fill. Literal,
 constant and replication sources are P213.3.2 (they need their own endpoint
 representation).
 
