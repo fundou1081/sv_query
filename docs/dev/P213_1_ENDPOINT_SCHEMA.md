@@ -413,6 +413,12 @@ P213.2 允许 partial dual-write，但每条写出的端点必须同时写
 P213.1 改的是 graph/snapshot schema，属于 cache/session 契约面。按
 AGENTS 铁律 14，**合并前必须由独立 worker 只读审查**；若作为 P213 整体
 的一部分，则审查范围并入 P213.6，但不得以“后面还会改”为由跳过。
+
+**状态：已完成。** 独立只读审查（含两轮 P2 关闭）见
+[`docs/validation/reviews/2026-12-12_6b9438b.md`](../validation/reviews/2026-12-12_6b9438b.md)：
+最终 verdict READY，无 P0/P1；R-01（文档示例）、R-02（graph 级坏 precision
+回归测试）、R-03（历史计数措辞）均已关闭。
+
 审查重点：
 
 ```text
