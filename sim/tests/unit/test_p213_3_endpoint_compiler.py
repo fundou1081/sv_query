@@ -124,6 +124,8 @@ endmodule""")
     }
     diff = shadow_diff(ctx)
     assert diff.missing_plan == ()
+    assert diff.missing_legacy == ()
+    assert diff.mismatched == ()
     assert diff.skipped_ascending == 4
 
 
@@ -150,6 +152,25 @@ def test_shadow_reports_missing_legacy_edges():
     diff = shadow_diff(GraphBuildContext(graph=_synthetic()))
     assert len(diff.missing_legacy) == 4
     assert diff.missing_plan == ()
+
+
+def test_shadow_reports_mismatched_legacy_source():
+    graph = _synthetic()
+    graph.add_trace_node(TraceNode(
+        id="top.y[0]", name="y[0]", module="top", kind=NodeKind.SIGNAL,
+        width=(0, 0)))
+    graph.add_trace_node(TraceNode(
+        id="top.z[0]", name="z[0]", module="top", kind=NodeKind.SIGNAL,
+        width=(0, 0)))
+    graph.add_trace_edge(TraceEdge(
+        src="top.z[0]", dst="top.y[0]", kind=EdgeKind.DRIVER))
+    diff = shadow_diff(GraphBuildContext(graph=graph))
+    assert len(diff.mismatched) == 1
+    mapping, sources = diff.mismatched[0]
+    assert mapping.src == "top.a[0]"
+    assert mapping.dst == "top.y[0]"
+    assert sources == ("top.z[0]",)
+    assert len(diff.missing_legacy) == 3
 
 
 def test_missing_in_graph_one_way_helper():
