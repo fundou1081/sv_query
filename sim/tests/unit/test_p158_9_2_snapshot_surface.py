@@ -30,7 +30,7 @@ import json
 import os
 import subprocess
 import sys
-from dataclasses import asdict, fields
+from dataclasses import fields
 from pathlib import Path
 
 import pytest
@@ -40,8 +40,8 @@ SRC = str(PROJECT_ROOT / "src")
 if SRC not in sys.path:
     sys.path.insert(0, SRC)
 
+from sv_query.trace.core.graph.models import SignalGraph, TraceEdge  # noqa: E402
 from sv_query.trace.unified_tracer import UnifiedTracer  # noqa: E402
-from sv_query.trace.core.graph.models import SignalGraph, TraceEdge, TraceNode  # noqa: E402
 
 MINIMAL_FILELIST = str(PROJECT_ROOT / "sim/tests/fixtures/minimal_3module/filelist.f")
 RUN_CLI = str(PROJECT_ROOT / "run_cli.py")
@@ -49,7 +49,10 @@ RUN_CLI = str(PROJECT_ROOT / "run_cli.py")
 # P158.9.2 显式声明不保证的运行期字段（快照路径上恒为默认值）
 DECLARED_NOT_PERSISTED = frozenset({"condition_ast"})
 # 快照增量键（from_dict 旧格式兼容测试用）
-NEW_EDGE_KEYS = ("condition_chain", "function_return", "is_function_call", "source", "extra")
+NEW_EDGE_KEYS = (
+    "condition_chain", "function_return", "is_function_call", "source", "extra",
+    "src_end", "dst_end", "precision",
+)
 
 
 @pytest.fixture(scope="module")
@@ -80,7 +83,7 @@ class TestEdgeRoundTrip:
         """除 condition_ast 外, 任意边字段往返后必须相等 — 不许中间态。"""
         src_edges, dst_edges = _all_edges(live_graph), _all_edges(roundtripped)
         mismatches: dict[str, int] = {}
-        for e1, e2 in zip(src_edges, dst_edges):
+        for e1, e2 in zip(src_edges, dst_edges, strict=True):
             for f in fields(e1):
                 if f.name in DECLARED_NOT_PERSISTED:
                     continue  # 单独由下方测试锁定语义
@@ -115,7 +118,7 @@ class TestEdgeRoundTrip:
         """source 往返后派生 property (bit_slice) 必须可用且一致。"""
         src_with_source = [e for e in _all_edges(live_graph) if e.source is not None]
         assert src_with_source, "fixture 无 source 边, 测试在测空气"
-        pairs = zip(_all_edges(live_graph), _all_edges(roundtripped))
+        pairs = zip(_all_edges(live_graph), _all_edges(roundtripped), strict=True)
         n_checked = 0
         for e1, e2 in pairs:
             if e1.source is None:
@@ -156,7 +159,7 @@ class TestNodeRoundTrip:
 # ---------------------------------------------------------------------------
 def test_effective_condition_recomputed_on_restore(live_graph, roundtripped):
     ok = sum(
-        1 for e1, e2 in zip(_all_edges(live_graph), _all_edges(roundtripped))
+        1 for e1, e2 in zip(_all_edges(live_graph), _all_edges(roundtripped), strict=True)
         if e1.effective_condition == e2.effective_condition
     )
     assert ok == len(_all_edges(live_graph))

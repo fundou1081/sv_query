@@ -1,8 +1,8 @@
 # P213 — typed graph endpoints (root architecture fix)
 
-Date: 2026-12-11. Status: architecture decision; P213.1 change inventory
-recorded, code not started. Supersedes the P212.4c “shadow diff + policy table”
-plan as the root fix.
+Date: 2026-12-11. Status: architecture decision; P213.1 endpoint schema
+implemented and gate-verified (2026-12-12). Supersedes the P212.4c “shadow
+diff + policy table” plan as the root fix.
 
 P213.1 implementation inventory (file-level blast radius, decisions, test
 matrix, baseline updates): [P213_1_ENDPOINT_SCHEMA.md](P213_1_ENDPOINT_SCHEMA.md).

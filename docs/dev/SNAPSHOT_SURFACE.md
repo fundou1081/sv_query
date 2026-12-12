@@ -22,11 +22,15 @@ source 11/11 丢、node.extra 16 条丢 —— 本迭代已全部补齐。
 | TraceEdge.effective_condition | 🔁 重算恢复 | `add_trace_edge` 在 from_dict 路径自动重算（实测 72/72 一致），不占快照体积 |
 | TraceEdge.condition_ast | ❌ **显式不保证** | 运行期 AST 对象（pyslang 节点），不可 JSON 序列化。快照路径恒为 None；消费方仅 `driver_extractor`（build 期回填 source_location），查询路径不受影响 |
 | TraceEdge.extra（非 JSON-safe 值） | ❌ **显式不保证** | 同 `_filter_json_safe` 策略 |
+| TraceEdge.src_end / dst_end（P213.1） | ✅ 序列化 | typed endpoint 对象：`signal` / `bit` / `range`；`null` = 尚未 typed（**不是** `coarse`）；损坏的 kind/字段显式 `ValueError` |
+| TraceEdge.precision（P213.1） | ✅ 序列化 | `bit` / `bus` / `coarse`；`null` = 尚未 typed；未知值显式 `ValueError`，不回退 |
 | MIG（module_graph） | ✅ 序列化 | `snapshot save` 恒随图保存（`state/snapshot.py:124`） |
 | class hierarchy / covergroup | ❌ **显式不保证** | `load_snapshot` 显式置 None/[]（`unified_tracer.py:470`），不静默沿用陈旧状态 |
 
-**旧格式兼容**：from_dict 对 2026-11-11 前的快照（无新键）保持默认值语义
-（condition_chain=[]、function 标记 False），加载不炸。
+**旧格式兼容**：from_dict 对缺少相应键的旧快照（含 2026-11-11 前、P213.1 前）
+保持默认值语义（condition_chain=[]、function 标记 False、typed endpoint=None），
+加载不炸。P213.1 的端点字段始终写入（`null` 也写），因此新快照的 edge 字段集
+仍可由 `dataclasses.fields(TraceEdge)` 推导。
 **EdgeKind/NodeKind 严格化（P183.1 / D1+D4）**：未知、缺失或非字符串
 `EdgeKind` 显式失败，不再回退 `DRIVER`；未知/缺失 `NodeKind` 显式失败，不再回退
 `SIGNAL`。合法旧快照（均写 `kind`）不受影响。

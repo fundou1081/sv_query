@@ -14,6 +14,14 @@ import networkx as nx
 # coverage_models 不反向依赖 graph.models, 无循环 import 风险
 from ..coverage_models import SourceLocation
 from ..expression_ir import AssignmentExpr, ExpressionStore
+from .endpoints import (
+    EdgeEnd,
+    Precision,
+    edge_end_from_dict,
+    edge_end_to_dict,
+    precision_from_value,
+    precision_to_value,
+)
 
 
 def _filter_json_safe(d: dict | None) -> dict:
@@ -296,6 +304,11 @@ class TraceEdge:
     # 互斥关系由渲染器自动推导: 按 (dst, chain[:-1]) 分组, >=2 条边 → mux/case
     condition_chain: list[str] = field(default_factory=list)
     extra: dict[str, Any] = field(default_factory=dict)
+    # Typed endpoints. None = legacy / not yet typed, NOT coarse; a producer
+    # that deliberately skips bit mapping must write Precision.COARSE.
+    src_end: EdgeEnd | None = None
+    dst_end: EdgeEnd | None = None
+    precision: Precision | None = None
 
 
 @dataclass
@@ -738,6 +751,13 @@ class SignalGraph(nx.DiGraph):
                         "extra": _filter_json_safe(edge.extra),
                         "expr_id": edge.expr_id,
                         "assignment_id": edge.assignment_id,
+                        # Typed endpoints always serialize (None included) so
+                        # the snapshot field set stays derivable from
+                        # dataclasses.fields(TraceEdge); old snapshots lack
+                        # these keys and restore to None.
+                        "src_end": edge_end_to_dict(edge.src_end),
+                        "dst_end": edge_end_to_dict(edge.dst_end),
+                        "precision": precision_to_value(edge.precision),
                     }
                 )
 
@@ -853,9 +873,21 @@ class SignalGraph(nx.DiGraph):
                 # 过滤未知键, 前向兼容 (新格式多出的键不至于炸旧 reader 的构造)
                 known = {k: v for k, v in src_data.items() if k in _SIGNAL_SOURCE_FIELDS}
                 source = SignalSource(**known) if known else None
+            src_id = edge_dict["src"]
+            dst_id = edge_dict["dst"]
+            try:
+                src_end = edge_end_from_dict(edge_dict.get("src_end"))
+                dst_end = edge_end_from_dict(edge_dict.get("dst_end"))
+                precision = precision_from_value(edge_dict.get("precision"))
+            except ValueError as exc:
+                # Include edge identity: a malformed endpoint deep in a large
+                # snapshot must be locatable without guessing.
+                raise ValueError(
+                    f"SignalGraph.from_dict: edge {src_id!r} -> {dst_id!r}: {exc}"
+                ) from None
             edge = TraceEdge(
-                src=edge_dict["src"],
-                dst=edge_dict["dst"],
+                src=src_id,
+                dst=dst_id,
                 kind=kind,
                 assign_type=edge_dict.get("assign_type", ""),
                 condition=edge_dict.get("condition", ""),
@@ -873,6 +905,9 @@ class SignalGraph(nx.DiGraph):
                 extra=dict(edge_dict.get("extra") or {}),
                 expr_id=edge_dict.get("expr_id", ""),
                 assignment_id=edge_dict.get("assignment_id", ""),
+                src_end=src_end,
+                dst_end=dst_end,
+                precision=precision,
             )
             graph.add_trace_edge(edge)
 

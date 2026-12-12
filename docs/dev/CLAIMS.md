@@ -219,6 +219,7 @@
 | C-200 | P212.4 migration decision: no global typed-layout switch; use shadow old/new graph diff + explicit BitLayoutPolicy table, enable policy rows one at a time | design | `docs/dev/BIT_LAYOUT_MIGRATION.md`; PLAN P212.4c | `scoped` |
 | C-201 | complete issue history P208.1–P212.4 recorded with every related commit/review/artifact; no behavior change | docs | `docs/dev/ISSUE_HISTORY_DYNAMIC_SCOPE_BIT_LAYOUT.md` | `verified` |
 | C-202 | root architecture: graph endpoints must be typed (SignalRef/BitRef/RangeRef + explicit Precision); string ids are display only; P212.4c policy table superseded by P213 | design | `docs/dev/GRAPH_ENDPOINT_ARCHITECTURE.md`; PLAN P213 | `scoped` |
+| C-203 | P213.1 typed endpoint schema: SignalRef/BitRef/RangeRef + Precision on TraceEdge; strict JSON round-trip; NULL means not-yet-typed (not coarse); old snapshots load; no query behavior change (fingerprint query_sha unchanged) | code/test | `test_p213_1_endpoints.py`; `test_p158_9_2_snapshot_surface.py`; `tools/check_graph_fingerprint.py` | `verified` |
 
 ---
 

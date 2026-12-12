@@ -3,16 +3,17 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-11（P213.1 endpoint schema inventory recorded）
+> **最后更新**: 2026-12-12（P213.1 typed endpoint schema implemented; gate green）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P213.1 EdgeEnd/BitRef/Precision types + TraceEdge schema fields** `<进行中>`
-- **当前动作**: 变更清单已记录（[P213_1_ENDPOINT_SCHEMA.md](docs/dev/P213_1_ENDPOINT_SCHEMA.md)）；**代码未开始**。
-  下一步按该文档 §8 顺序实现：`endpoints.py` → `TraceEdge` 字段/序列化 → 测试 →
-  fingerprint baseline → 全量 gate。
+- **当前 item**: **P213.2 assign extractor dual-writes typed endpoints** `<待做>`
+- **刚完成**: P213.1 typed endpoint schema（[P213_1_ENDPOINT_SCHEMA.md](docs/dev/P213_1_ENDPOINT_SCHEMA.md)）：
+  `endpoints.py` + `TraceEdge.src_end/dst_end/precision` + 严格 JSON 往返；旧快照兼容；
+  fingerprint 仅 `graph_sha` 变化（`query_sha` 不变）；全量 gate exit 0。
+- **下一步**: 按 P213.2 让 assign extractor dual-write；旧字符串路径仍是 public 行为。
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
@@ -23,12 +24,12 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3809 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  3840 passed / 4 xfailed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 
-- P213.1 尚未改代码，canonical 计数未变；新增测试落地后以 gate 实测为准并同步
-  [docs/INDEX.md](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)。
+- P213.1 新增 31 个端点测试；canonical 3840 = 旧 3809 + 31，gate 实测（2026-12-12）。
+  计数真相源：[docs/INDEX.md](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)。
 - 126 deferred = opensource suite（外部 corpus/tool 缺失时按 marker skip），不是 126 unexecuted；
 - 计数真相源：[docs/INDEX.md](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)。
 

@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P213.1 EdgeEnd/BitRef/Precision types + TraceEdge schema fields (inventory: docs/dev/P213_1_ENDPOINT_SCHEMA.md) <进行中>
+current item : P213.2 assign extractor dual-writes typed endpoints <待做>
 
 ## 计划树
 
@@ -742,7 +742,7 @@ P207 release engineering discipline (2026-12-07 retrospective) <已完成>
 -- P207.3 0.3.16 dry-run: measure freeze-to-publish time and close the loop <已完成>
 
 P213 typed graph endpoint architecture (2026-12-11) <进行中>
--- P213.1 EdgeEnd/BitRef/Precision types + TraceEdge schema fields (inventory: docs/dev/P213_1_ENDPOINT_SCHEMA.md) <进行中>
+-- P213.1 EdgeEnd/BitRef/Precision types + TraceEdge schema fields (inventory: docs/dev/P213_1_ENDPOINT_SCHEMA.md) <已完成>
 -- P213.2 assign extractor dual-writes typed endpoints <待做>
 -- P213.3 EndpointCompiler for bit/range/constant/extension <待做>
 -- P213.4 query consumes endpoints + explicit coarse fallback <待做>

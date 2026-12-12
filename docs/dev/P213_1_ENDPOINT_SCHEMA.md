@@ -1,7 +1,7 @@
 # P213.1 — typed endpoint schema: change inventory
 
-Date: 2026-12-11
-Status: **recorded; code not started**
+Date: 2026-12-11 (inventory), 2026-12-12 (implementation)
+Status: **implemented; full gate verified (3840 passed / 4 xfailed)**
 Parent: [GRAPH_ENDPOINT_ARCHITECTURE.md](GRAPH_ENDPOINT_ARCHITECTURE.md)
 PLAN: `P213.1`
 
@@ -104,6 +104,8 @@ class Precision(StrEnum):
 
 def edge_end_to_dict(end: EdgeEnd | None) -> dict | None: ...
 def edge_end_from_dict(data: object) -> EdgeEnd | None: ...
+def precision_to_value(precision: Precision | None) -> str | None: ...
+def precision_from_value(value: object) -> Precision | None: ...
 ```
 
 约定：
@@ -363,11 +365,10 @@ python3 tools/check_docs.py --strict
 期望：
 
 ```text
-targeted tests: pass
-fingerprint: PASS (graph_sha 新基线；query_sha 未变)
-full gate: exit 0；canonical passed = 旧基线 + 新测试数
-xfailed: 4（不变）
-deferred: 126（不变）
+targeted tests: pass (48 passed in the four snapshot/endpoint files)
+fingerprint: PASS (graph_sha 新基线；query_sha / stage_order 未变)
+full gate: exit 0
+canonical: 3840 passed / 4 xfailed / 126 deselected / 35 subtests
 ```
 
 计数只在 gate 跑完后写入 `docs/INDEX.md` / `TESTING.md` /
