@@ -1,10 +1,13 @@
 """P213.3.1 — endpoint compiler shadow stage (direct BUS/BIT/Range)."""
 from __future__ import annotations
 
+import pytest
+
 from sv_query.trace.core.builder.context import GraphBuildContext
 from sv_query.trace.core.builder.passes.endpoint_compiler import (
     BitMapping,
     ShadowDiff,
+    _parse_literal,
     compile_graph,
     missing_in_graph,
     shadow_diff,
@@ -177,6 +180,22 @@ def test_missing_in_graph_one_way_helper():
     graph = SignalGraph()
     mapping = BitMapping("top.a[0]", "top.y[0]")
     assert missing_in_graph(graph, [mapping]) == [mapping]
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("4'hA", (4, 10, False)),
+    ("4'ha", (4, 10, False)),
+    ("4'HA", (4, 10, False)),
+    ("4'b1010", (4, 10, False)),
+    ("4'o17", (4, 15, False)),
+    ("4'sd7", (4, 7, True)),
+    ("-4'd1", (4, 15, False)),
+    ("-4'sd1", (4, 15, True)),
+    ("42", None),
+    ("4'b1x0z", None),
+])
+def test_literal_parser_table(text, expected):
+    assert _parse_literal(text) == expected
 
 
 def _literal_graph(text: str, width: int = 8) -> SignalGraph:

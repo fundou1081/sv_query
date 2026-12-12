@@ -255,15 +255,16 @@ partial dual-write（例如只写 `dst_end`），构造期硬校验会把迁移�
 | 场景 | 结果 |
 |---|---|
 | 旧 snapshot 无 3 个键 | 加载为 `None`，行为不变 |
-| 新 snapshot 被旧 reader 读取 | 旧 reader 忽略未知键，行为不变 |
+| 工具生成的 P213.2 snapshot 被旧 reader 读取 | 旧 reader 忽略未知字段，行为不变（不含 LiteralRef） |
 | 新 snapshot 被新 reader 读取 | 端点/精度完整往返 |
 | endpoint 有值、precision=None | 允许（P213.1 过渡态） |
 | endpoint=None、precision=有值 | 允许（P213.1 过渡态），P213.2 测试应避免生产 |
 | 损坏 endpoint dict | `ValueError`，不静默变成 None |
 | 损坏 precision 值 | `ValueError`，不回退 BUS/COARSE |
 
-**版本号**：`SNAPSHOT_VERSION` 保持 `"1.0"`。这是可选键的增量 schema，
-旧 reader 可忽略；只有 P213.5 删除 legacy 字段时才讨论 v2 迁移。
+**版本号**：`SNAPSHOT_VERSION` 保持 `"1.0"`，因为 P213.2 不写出 `LiteralRef`。
+含 literal endpoint 的手工/未来 snapshot 需要 P213.5 的 v2 迁移：旧 reader 会对
+`kind="literal"` 显式失败（不会静默猜测）。
 
 ## 6. 测试矩阵
 
