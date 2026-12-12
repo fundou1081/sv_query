@@ -229,6 +229,7 @@
 | C-210 | resolver type layout follows TypeAliasType canonical/target range before bitWidth; packed struct/union use bitWidth; zero width is unknown; exprs_drivers reuses the helper; producer build no longer aborts and flag-on full suite is 3919 pass/1 expected fingerprint failure/4 xfailed; default behavior unchanged at this stage (P213.5.2 later enables the producer) | code/test | `scope_resolver.type_layout`; `test_p211_scope_resolver.py` alias table; `test_flag_on_builds_type_alias_fixture` | `scoped` |
 | C-211 | P213.5.3 additive typed-layout attempt rejected: wiring typed_bit_layout after legacy gives 19 failed/3901 pass/4 xfail (signed extension duplicate, bit node sets, struct idempotency, mutation/suggestions, goldens/bookkeeping); reverted; default remains legacy | analysis | `docs/dev/P213_5_DEFAULT_SWITCH_EXPERIMENT.md` §6 | `scoped` |
 | C-212 | P214 replan: abandoned full-graph P213.5.3 in favour of vertical-slice cutover; target path continuous-assign direct packed refs; legacy graph is oracle only; phases P214.0–P214.7; scope xfails handled separately by P211 | design | `docs/dev/P214_VERTICAL_CUTOVER.md`; PLAN P214 | `scoped` |
+| C-213 | P214.0 target-path contract + read-only diff harness: continuous/direct/packed/descending/equal-width selector; target_diff reports missing_plan/missing_legacy/mismatched/extra_legacy; no pipeline wiring or graph mutation; 5 tests | code/test | `cutover_contract.py`; `test_p214_0_target_diff.py` | `scoped` |
 
 ---
 
