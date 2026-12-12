@@ -19,7 +19,7 @@
 
 ## 当前项
 
-current item : P213.4.2 CLI surfacing of fallback metadata <待做>
+current item : P213.4.2 CLI surfacing of fallback metadata <进行中>
 
 ## 计划树
 
@@ -750,7 +750,7 @@ P213 typed graph endpoint architecture (2026-12-11) <进行中>
 -- P213.3.3 replication typed endpoints + compiler <已完成>
 -- P213.4 query consumes endpoints + explicit coarse fallback <进行中>
 -- P213.4.1 endpoint-bit fanin/fanout fallback + explicit metadata <已完成>
--- P213.4.2 CLI surfacing of fallback metadata <待做>
+-- P213.4.2 CLI surfacing of fallback metadata <进行中>
 -- P213.5 delete legacy string inference + snapshot migration <待做>
 -- P213.6 independent review + full gate <待做>
 
