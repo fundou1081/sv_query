@@ -50,10 +50,25 @@ def _legacy_sources(graph, dst: str) -> set[str]:
     return sources
 
 
+def _base_id(end) -> str:
+    if isinstance(end, SignalRef):
+        return end.id
+    return getattr(end, "signal_id", "")
+
+
+def _is_port_endpoint(graph, end) -> bool:
+    node = graph.get_node(_base_id(end))
+    return bool(node is not None and getattr(node, "is_port", False))
+
+
 def _target_endpoints(graph, edge: TraceEdge) -> bool:
     if not isinstance(edge.src_end, _ENDPOINT_TYPES):
         return False
     if not isinstance(edge.dst_end, _ENDPOINT_TYPES):
+        return False
+    if _is_port_endpoint(graph, edge.src_end):
+        return False
+    if _is_port_endpoint(graph, edge.dst_end):
         return False
     return not (is_ascending_endpoint(graph, edge.src_end)
                 or is_ascending_endpoint(graph, edge.dst_end))
@@ -69,7 +84,9 @@ def is_target_edge(graph, edge: TraceEdge) -> bool:
     """The first vertical slice: continuous, direct, packed, equal-width."""
     if edge.kind != EdgeKind.DRIVER or edge.assign_type != "continuous":
         return False
-    if edge.precision not in (Precision.BIT, Precision.BUS):
+    # First slice is explicit bit/range; whole-bus copies remain legacy
+    # until the bridge/port parity phase.
+    if edge.precision is not Precision.BIT:
         return False
     if not _target_endpoints(graph, edge):
         return False

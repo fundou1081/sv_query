@@ -1,7 +1,3 @@
-# ==============================================================================
-# graph_builder.py - Builder Layer
-# ==============================================================================
-
 from __future__ import annotations
 
 import logging
@@ -15,6 +11,7 @@ from .builder.passes.bit_expansion import (
     expand_slice_bit_nodes,
     synthesize_missing_bit_bridges,
 )
+from .builder.passes.cutover_contract import apply_target_edges
 from .builder.passes.expression_ir import attach_expression_ir
 from .builder.passes.instances import configure_instance_paths, find_target_top
 from .builder.passes.interface import (
@@ -120,10 +117,12 @@ class GraphBuilder:
                 provides={"bit_nodes"},
                 note="按 RTL 位选建位节点",
             ),
+            Stage("target_cutover", lambda: apply_target_edges(self.graph),
+                  requires={"bit_nodes"}, provides={"target_cutover"}),
             Stage(
                 "slice_bits",
                 self._expand_slice_bit_nodes,
-                requires={"bit_nodes"},
+                requires={"bit_nodes", "target_cutover"},
                 provides={"slice_bits"},
                 note="[iter_291] 切片赋值展开成逐位节点 (LHS/RHS 切片 → 位对位 DRIVER)",
             ),

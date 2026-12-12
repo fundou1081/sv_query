@@ -26,16 +26,17 @@ First slice:
 
 ```text
 continuous assign
-  + direct single signal/range/bit reference
-  + packed (no dynamic index, unpacked element, struct member)
+  + direct single **bit/range** reference (whole-bus copy deferred)
+  + packed (no dynamic index, unpacked element, struct member, port)
   + equal width or explicit declared range
 ```
 
 Out of scope until later P214 phases:
 
 ```text
-literals/constants, replication, always blocks, ports/instance bridges,
-struct members, unpacked arrays, dynamic selects, width extension
+whole-bus copies, literals/constants, replication, always blocks,
+ports/instance bridges, struct members, unpacked arrays, dynamic selects,
+width extension
 ```
 
 Harness (tests/tools only, no runtime switch):
@@ -128,3 +129,20 @@ tests: sim/tests/unit/test_p214_1_apply.py (4)
 Apply creates typed bit nodes (parent/bit_range from BitSpec, no id parsing),
 copies condition/condition_chain/assign_type/source_location, skips existing
 DRIVER edges, and is idempotent. It is **not** wired into the pipeline.
+
+
+## 8. P214.2 evidence — target cutover
+
+Graph pipeline:
+
+```text
+bit_nodes -> target_cutover (typed apply) -> slice_bits (skips target edges)
+```
+
+- `target_cutover` applies `apply_target_edges`; legacy `expand_slice_bit_nodes`
+  skips any edge where `is_target_edge` is true.
+- Target is explicit BIT/range equal-width only; whole-bus/port copies stay
+  legacy for P214.3/P214.5.
+- `golden_mini` fingerprint: `graph_sha` unchanged, `query_sha` unchanged,
+  `stage_order` gained `target_cutover` (22 stages).
+- Full gate: 3929 pass / 4 xfail / 126 deselected.

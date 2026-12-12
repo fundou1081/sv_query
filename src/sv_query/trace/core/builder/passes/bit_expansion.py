@@ -6,6 +6,7 @@ import re
 from ...._safe import safe_attr, safe_str
 from ...graph.models import EdgeKind, NodeKind, TraceEdge, TraceNode
 from ..context import GraphBuildContext
+from .cutover_contract import is_target_edge
 
 logger = logging.getLogger(__name__)
 
@@ -113,6 +114,9 @@ def expand_slice_bit_nodes(ctx: GraphBuildContext) -> None:
         dst_node = ctx.graph.get_node(dst)
         if src_node is None or dst_node is None:
             continue
+        if any(e.kind == EdgeKind.DRIVER and is_target_edge(ctx.graph, e)
+               for e in edges):
+            continue  # P214.2: target path has a typed producer already
 
         # [iter_352 / PLAN P51.2] 只有“直接拷贝”边才做位展开。
         # expression 是整条 RHS 表达式；例如 full = (... && wr_ptr_reg[4:0] ...)

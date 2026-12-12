@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 def test_stage_order_includes_explicit_tail_passes():
     data = fingerprint()
-    assert len(data["stage_order"]) == 21
+    assert len(data["stage_order"]) == 22
     assert data["stage_order"][-5] == "expression_ir"
     assert data["stage_order"][-4:] == [
         "packed_member_layout", "dynamic_provenance",

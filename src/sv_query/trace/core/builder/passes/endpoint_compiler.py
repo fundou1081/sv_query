@@ -329,12 +329,13 @@ def apply_endpoint_edge(graph, edge: TraceEdge) -> int:
 
 def apply_endpoint_graph(graph, predicate=None) -> int:
     """Apply compiled plans for edges accepted by ``predicate``; no pipeline."""
+    edges = [edge for src, dst in list(graph.edges())
+             for edge in graph.get_edges(src, dst)]
     added = 0
-    for src, dst in graph.edges():
-        for edge in graph.get_edges(src, dst):
-            if predicate is not None and not predicate(graph, edge):
-                continue
-            added += apply_endpoint_edge(graph, edge)
+    for edge in edges:
+        if predicate is not None and not predicate(graph, edge):
+            continue
+        added += apply_endpoint_edge(graph, edge)
     return added
 
 

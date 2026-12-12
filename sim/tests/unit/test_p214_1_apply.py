@@ -6,7 +6,7 @@ from sv_query.trace.core.builder.passes.cutover_contract import (
     is_target_edge,
     target_diff,
 )
-from sv_query.trace.core.graph.endpoints import Precision, SignalRef
+from sv_query.trace.core.graph.endpoints import Precision, RangeRef, SignalRef
 from sv_query.trace.core.graph.models import (
     EdgeKind,
     NodeKind,
@@ -32,8 +32,8 @@ def _typed_graph(*, dst_width: int = 4) -> SignalGraph:
     edge = TraceEdge(
         src="top.a", dst="top.y", kind=EdgeKind.DRIVER,
         assign_type="continuous", condition="en",
-        condition_chain=["en"], precision=Precision.BUS,
-        src_end=SignalRef("top.a"), dst_end=SignalRef("top.y"))
+        condition_chain=["en"], precision=Precision.BIT,
+        src_end=RangeRef("top.a", 3, 0), dst_end=SignalRef("top.y"))
     attach_resolved_driver(edge, ResolvedDriver(
         dst="top.y", direct_copy=True,
         refs=(DriverRef(id="top.a", base_id="top.a", width=(3, 0),

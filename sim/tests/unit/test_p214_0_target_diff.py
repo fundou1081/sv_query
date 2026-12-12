@@ -5,7 +5,7 @@ from sv_query.trace.core.builder.passes.cutover_contract import (
     is_target_edge,
     target_diff,
 )
-from sv_query.trace.core.graph.endpoints import Precision, SignalRef
+from sv_query.trace.core.graph.endpoints import Precision, RangeRef, SignalRef
 from sv_query.trace.core.graph.models import (
     EdgeKind,
     NodeKind,
@@ -39,12 +39,18 @@ def _edge(graph: SignalGraph, dst: str):
 def test_target_diff_zero_for_direct_copies():
     graph = _build("""
 module top(input [3:0] a, output [3:0] y, output [7:0] r, output [3:0] q);
-  assign y = a;
-  assign r[7:4] = a;
-  assign q[2] = a[1];
+  logic [3:0] ia, iy, iq;
+  logic [7:0] ir;
+  assign ia = a;
+  assign iy = ia;
+  assign ir[7:4] = ia;
+  assign iq[2] = ia[1];
+  assign y = iy;
+  assign r = ir;
+  assign q = iq;
 endmodule""")
     diff = target_diff(graph)
-    assert diff.target_edges == 3
+    assert diff.target_edges == 2
     assert diff.ok, diff
 
 
@@ -87,8 +93,8 @@ def test_missing_legacy_bits_are_reported():
         id="top.y", name="y", module="top", kind=NodeKind.SIGNAL, width=(3, 0)))
     edge = TraceEdge(
         src="top.a", dst="top.y", kind=EdgeKind.DRIVER,
-        assign_type="continuous", precision=Precision.BUS,
-        src_end=SignalRef("top.a"), dst_end=SignalRef("top.y"))
+        assign_type="continuous", precision=Precision.BIT,
+        src_end=RangeRef("top.a", 3, 0), dst_end=SignalRef("top.y"))
     attach_resolved_driver(edge, ResolvedDriver(
         dst="top.y", direct_copy=True,
         refs=(DriverRef(id="top.a", base_id="top.a", width=(3, 0),
