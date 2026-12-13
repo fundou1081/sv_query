@@ -13,6 +13,28 @@ from ._wrappers import SemanticInstanceWrapper  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
+def _generate_block_scope(module, container, hp_str, iter_children):
+    local_names = set()
+    try:
+        members = list(container)
+    except TypeError:
+        members = iter_children(container)
+    net_kinds = (pyslang.ast.SymbolKind.Net,
+                 pyslang.ast.SymbolKind.Variable)
+    for sym in members:
+        if getattr(sym, "kind", None) not in net_kinds:
+            continue
+        name = str(getattr(sym, "name", "") or "")
+        if name:
+            local_names.add(name)
+    module_hp = str(getattr(module, "hierarchicalPath", "") or "")
+    prefix = module_hp + "."
+    rel = (hp_str[len(prefix):] if module_hp and hp_str[:len(prefix)] == prefix
+           else hp_str)
+    return rel, tuple(sorted(local_names))
+
+
+
 
 class ModulesMixin:
     """modules 域方法集 (mixin — 由 SemanticAdapter 组合)"""
@@ -617,11 +639,15 @@ class ModulesMixin:
                     hp_str = str(hp) or ""
             except Exception:
                 hp_str = ""
+            scope_path, local_names = _generate_block_scope(
+                module, container, hp_str, self._iter_children)
             results.append({
                 "always": child,
                 "genvar_ctx": dict(ctx),
                 "array_index": arr_idx,
                 "hierarchical_path": hp_str,
+                "scope_path": scope_path,
+                "local_names": local_names,
                 "loop_var": loop_var,
             })
         return results

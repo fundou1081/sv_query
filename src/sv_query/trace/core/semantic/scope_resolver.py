@@ -35,6 +35,14 @@ class ScopeContext:
         return cls(module_path=module_path, scope_path=scope,
                    locals=local_map, genvars=genvars, module=module)
 
+    def relative_name(self, name: str) -> str:
+        """Qualify a local name relative to the module (no module prefix)."""
+        if not name:
+            return name
+        full = self.qualify(name)
+        prefix = self.module_path + "."
+        return full[len(prefix):] if full[:len(prefix)] == prefix else full
+
     def qualify(self, name: str) -> str:
         """Return one canonical id; name is qualified exactly once."""
         if not name:

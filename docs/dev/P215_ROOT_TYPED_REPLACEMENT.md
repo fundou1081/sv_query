@@ -34,8 +34,9 @@ no shape-specific producer
 no runtime oracle/env switch
 ```
 
-The issue is also not closed: the four P211 scope rows (`always_comb/ff`
-generate scope, unpacked dynamic element, user-call argument) still fail.
+The issue is also not closed: after P211.4e, two P211 scope rows remain
+(unpacked dynamic element, user-call argument); always_comb/ff generate scope
+now passes.
 
 ## 2. Non-negotiable design
 
@@ -69,8 +70,6 @@ Acceptance for this prerequisite:
 
 ```text
 13-row scope matrix: 13 pass / 0 xfail
-m_always_comb.g.loc -> q
-m_always_ff.g.loc -> q
 m_array.mem[i] -> y
 m_usercall.a -> y
 ```

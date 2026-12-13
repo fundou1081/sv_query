@@ -36,6 +36,7 @@ from pyslang.pyslang.ast import ExpressionKind, StatementKind, UnaryOperator  # 
 
 from ..ast_utils import kind_matches, unwrap
 from ..graph.models import EdgeKind, NodeKind, TraceNode
+from ..semantic.scope_resolver import ScopeContext
 from ._common import safe_symbol_name  # [iter_141] symbol 名安全提取 (非 utf8 防护)
 
 logger = logging.getLogger(__name__)
@@ -148,6 +149,28 @@ def _extract_clock_from_event_ctrl(n, *, h: 'AlwaysHelpers',
 
 
 
+def _always_scope(module, module_name, ga, genvar_ctx):
+    if ga is None:
+        return None
+    scope_path = str(ga.get("scope_path", "") or "")
+    if not scope_path:
+        return None
+    local_names = ga.get("local_names", ()) or ()
+    return ScopeContext(
+        module_path=module_name,
+        scope_path=scope_path,
+        locals={str(name): scope_path for name in local_names},
+        genvars=genvar_ctx or {},
+        module=module,
+    )
+
+
+def _scope_name(scope, name):
+    if scope is None or not name:
+        return name
+    return scope.relative_name(name)
+
+
 def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = None, *, h: 'AlwaysHelpers'):
     """[REFACTOR 2026-06-26] 处理 always 块 (含 always_ff/always_comb/always_latch).
 
@@ -161,13 +184,13 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
     # (e.g. `for(i...) begin: gen always_ff @(posedge clk) acc[i] <= data_in; end`)
     # 在 GenerateBlockArray.entries 里, 需要 get_generate_always_blocks 补上,
     # 否则 generate 内所有 procedural 赋值没有 DRIVER 边。
-    all_always = list(h.adapter.get_always_blocks(module))
+    all_always = [(a, None, None) for a in h.adapter.get_always_blocks(module)]
     for ga in h.adapter.get_generate_always_blocks(module):
-        all_always.append((ga["always"], ga["genvar_ctx"]))
+        all_always.append((ga["always"], ga["genvar_ctx"], ga))
 
     for item_ga in all_always:
-        always = item_ga[0] if isinstance(item_ga, tuple) else item_ga
-        ga_ctx = item_ga[1] if isinstance(item_ga, tuple) else None
+        always, ga_ctx, ga = item_ga
+        scope = _always_scope(module, module_name, ga, ga_ctx)
         # [铁律29] 使用 _collect_stmts_with_context 包装方法
         # 内部使用 StatementCollectorVisitor
         stmts_ctx = _collect_stmts_with_context(always, h=h, genvar_ctx=ga_ctx)
@@ -207,6 +230,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                     continue
 
             lhs, rhs, rhs_expr = h.parse_assign(stmt)
+            lhs_scope = _scope_name(scope, lhs)
             if lhs and (rhs or rhs_expr):
                 # [FIX] 检测 RHS 是否为函数调用
                 rhs_kind = str(getattr(rhs, "kind", None)) if rhs else ""
@@ -235,7 +259,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
             if lhs and (rhs or rhs_expr):
                 # Only upgrade to REG if there's a clock context (always_ff)
                 is_always_ff = bool(ctx.get("clock"))
-                dst_node_id = f"{module_name}.{lhs}"
+                dst_node_id = f"{module_name}.{lhs_scope}"
                 existing = next((n for n in result.nodes if n.id == dst_node_id), None)
                 if existing:
                     if is_always_ff:
@@ -257,7 +281,8 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                 leaf_from_ctx = ctx.get("leaf_name", "")
                 if leaf_from_ctx:
                     sig_cond = ctx.get("condition", "")
-                    src_node_id = f"{module_name}.{leaf_from_ctx}"
+                    leaf_scope = _scope_name(scope, leaf_from_ctx)
+                    src_node_id = f"{module_name}.{leaf_scope}"
                     if src_node_id not in [n.id for n in result.nodes]:
                         result.nodes.append(
                             TraceNode(
@@ -336,6 +361,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                 # [NEW] 使用 rhs_expr (来自 _parse_assign) 提取所有驱动源
                 # [FIX 2026-7-15] Pass module for Syntax AST resolution
                 rhs_signals = h.get_all_real_signals(rhs_expr, module=module, genvar_ctx=genvar_ctx) if rhs_expr else [rhs]
+                rhs_signals = [_scope_name(scope, n) for n in rhs_signals]
                 if not rhs_signals:
                     # [Phase 8 / Fix F 2026-7-14] Skip if compile-time symbol
                     # [FIX 2026-7-15] Pass module for Syntax AST resolution
@@ -441,7 +467,9 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                         return result
 
                     cond_map = _build_cond_map(check_expr)
-                    signal_conditions = [(s, cond_map.get(s, "")) for s in leaf_signals2]
+                    signal_conditions = [
+                        (_scope_name(scope, s), cond_map.get(s, ""))
+                        for s in leaf_signals2]
 
                     signal_conditions = h.filter_signal_conditions_by_module(
                         signal_conditions, module=module
@@ -570,7 +598,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                             )
 
                 # [NEW] CLOCK 边: always_ff 块内创建 clk -> dst (CLOCK) 边
-                clock_signal = ctx.get("clock", "")
+                clock_signal = _scope_name(scope, ctx.get("clock", ""))
                 if clock_signal:
                     clock_node_id = f"{module_name}.{clock_signal}"
                     if clock_node_id not in [n.id for n in result.nodes]:
@@ -596,7 +624,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                     )
 
                 # [NEW] RESET 边: always_ff 块内创建 rst -> dst (RESET) 边
-                reset_signal = ctx.get("reset", "")
+                reset_signal = _scope_name(scope, ctx.get("reset", ""))
                 if reset_signal:
                     reset_node_id = f"{module_name}.{reset_signal}"
                     if reset_node_id not in [n.id for n in result.nodes]:

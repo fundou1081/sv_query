@@ -75,13 +75,11 @@ def test_generate_case_scope(graph):
     assert "m_gen_case.loc" not in graph.nodes()
 
 
-@pytest.mark.xfail(strict=True, reason="P211.3 always_comb generate scope gap")
 def test_always_comb_generate_scope(graph):
     _driver(graph, "m_always_comb.g.loc", "m_always_comb.q")
     assert "m_always_comb.loc" not in graph.nodes()
 
 
-@pytest.mark.xfail(strict=True, reason="P211.3 always_ff generate scope gap")
 def test_always_ff_generate_scope(graph):
     _driver(graph, "m_always_ff.g.loc", "m_always_ff.q")
     assert "m_always_ff.loc" not in graph.nodes()

@@ -18,7 +18,7 @@ expected:  contracts describe the sole typed producer, explicit unknown/COARSE,
 scope:     docs/contracts only; no runtime, no graph change
 non-goals: implement snapshot v2; switch producer; fix P211 scope
 acceptance: docs consistent; P215.5 implementation list explicit; no false claim
-baseline:  3941 passed / 4 xfailed / 126 deselected / 35 subtests
+baseline:  3941 / 4 xfailed / 126 deselected (at P215.1)
 ```
 
 ## 2. Baseline contradictions (observed)
