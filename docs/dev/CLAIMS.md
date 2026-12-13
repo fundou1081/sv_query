@@ -244,7 +244,7 @@
 | C-225 | P211.6 mapper cleanup: removed legacy `scope_signal_name`; driver extraction uses ScopeContext.relative_name; guard test forbids reintroducing `def scope_signal_name`; scanner 2775; no golden change | code/test | `driver_extractor._get_all_real_signals`; `test_p211_6_scope_guard.py`; review `2026-12-13_feb61ebb.md` | `scoped` |
 | C-226 | P211 closure: scope matrix 19/19 (0 xfail), GPGPU smoke cta/ev PASS, signed/zero/truncation probes PASS, full gate 3952/0; P211.6 P2 replacement-path/guard/cache caveats tracked; architecture still P215 | design | `docs/validation/reviews/2026-12-13_p211_7.md`; PLAN P211 | `verified` |
 | C-227 | P215.2.1 ADR: one ResolvedDriver -> EndpointBinder -> endpoints pipeline; binder sole writer; migration P215.2.2–P215.2.6; no shape whitelist/ID parsing; acceptance requires every DRIVER edge bound or explicit unknown | design | `docs/dev/P215_2_UNIFIED_PRODUCER.md`; PLAN P215.2 | `scoped` |
-| C-228 | P215.2.2 always/function DRIVER edges carry ResolvedDriver (scoped refs, constants, condition, width/signed); driver coverage test; multi-branch drivers keyed by condition/source; graph_sha ff8b3424 migrated, query_sha unchanged; cache 4.8 | code/test | `always_extractor._attach_always_drivers`; `function_extractor._attach_function_drivers`; `test_p215_2_drivers.py` | `scoped` |
+| C-228 | P215.2.2 always/function DRIVER edges carry ResolvedDriver (scoped refs, constants, condition, width/signed); driver coverage test; multi-branch drivers keyed by source first, condition fallback; graph_sha ff8b3424 migrated, query_sha unchanged; cache 4.9 | code/test | `always_extractor._attach_always_drivers`; `function_extractor._attach_function_drivers`; `test_p215_2_drivers.py` | `scoped` |
 
 ---
 

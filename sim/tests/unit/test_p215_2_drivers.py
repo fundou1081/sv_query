@@ -34,3 +34,12 @@ def test_multi_branch_drivers_are_not_all_direct(graph):
         assert get_resolved_driver(edge).direct_copy is False
     edge = graph.get_edge("m_multi_branch.c", "m_multi_branch.q")
     assert get_resolved_driver(edge).direct_copy is True
+
+
+def test_same_condition_source_matching(graph):
+    from sv_query.trace.core.semantic.driver_contract import get_resolved_driver
+    for src in ("m_same_cond.a", "m_same_cond.b"):
+        edge = graph.get_edge(src, "m_same_cond.q")
+        assert get_resolved_driver(edge).direct_copy is False
+    edge = graph.get_edge("m_same_cond.c", "m_same_cond.q")
+    assert get_resolved_driver(edge).direct_copy is True

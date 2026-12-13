@@ -221,11 +221,11 @@ def _attach_always_drivers(result, start, resolved_by_dst):
             continue
         entries = resolved_by_dst.get(edge.dst, [])
         entry = next((e for e in reversed(entries)
-                      if e[1] == edge.condition), None)
+                      if any(m.id == edge.src or m.base_id == edge.src
+                             for m in e[0].ref_meta)), None)
         if entry is None:
             entry = next((e for e in reversed(entries)
-                          if any(m.id == edge.src for m in e[0].ref_meta)),
-                         None)
+                          if e[1] == edge.condition), None)
         resolved = entry[0] if entry else None
         attach_resolved_driver(edge, _always_driver(edge, resolved, result))
 
