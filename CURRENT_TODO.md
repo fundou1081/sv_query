@@ -3,13 +3,13 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-13（P211.5.1 scope rows closed; next branch metadata）
+> **最后更新**: 2026-12-13（P211.5.2 branch metadata; gate 3949/0）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P211.5.2 expression-tree/OP_TERNARY branch metadata** `<待做>`
+- **当前 item**: **P211.5.2 expression-tree/OP_TERNARY branch metadata** `<进行中>`
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。
@@ -20,8 +20,7 @@
 - **端到端确认**:
   - GPGPU pinned corpus smoke：PASS（cta bus/control、l1d ev unknown/data）。
   - bit layout CLI：signed/zero/truncation 目标路径 PASS。
-  - P211 scope matrix：**16 pass / 0 xfail**；动态元素、user-call、generate function、条件上下文已修，
-    但 P211.6/P211.7 未收口前仍不宣称 issue 完成。
+  - P211 scope matrix：**17 pass / 0 xfail**；branch metadata 已修，P211.6/P211.7 未收口前仍不宣称 issue 完成。
 - **执行顺序**:
   - P215.1 契约重置 ✅
   - P211.4e always scope ✅；P211.5.1 dynamic/call/function scope ✅ -> P211.5.2 branch metadata -> P211.6 去重
@@ -40,7 +39,7 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3948 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  3949 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 

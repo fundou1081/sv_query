@@ -979,13 +979,17 @@ class UnifiedTracer:
             if len(parts) != 2:
                 continue
             parent_module, lhs_short = parts
+            del lhs_short
+            parent_path = parent_module
+            parent_node = self._graph.get_node(tree_key)
+            module = getattr(parent_node, "module", parent_module) if parent_node else parent_module
             seen: set[str] = set()
             for node in self._iter_op_nodes(tree):
                 op = node.get("op")
                 if op in self._OP_TERNARY:
-                    self._emit_ternary_op(parent_module, lhs_short, node, seen)
+                    self._emit_ternary_op(module, tree_key, parent_path, node, seen)
                 elif op in self._OP_CASE:
-                    self._emit_case_op(parent_module, lhs_short, node, seen)
+                    self._emit_case_op(module, tree_key, parent_path, node, seen)
 
     def _iter_op_nodes(self, node):
         """先序遍历表达式树，产出 Ternary/Case 节点。"""
@@ -1031,52 +1035,70 @@ class UnifiedTracer:
         if src in self._graph and dst in self._graph:
             self._graph.add_trace_edge(TraceEdge(src=src, dst=dst, kind=kind))
 
-    def _emit_ternary_op(self, parent_module, lhs_short, node, seen: set[str]) -> None:
+    def _resolve_op_ref(self, module: str, parent_path: str, label: str) -> str:
+        first = f"{module}.{label}"
+        if first in self._graph:
+            return first
+        if parent_path != module:
+            nested = f"{parent_path}.{label}"
+            if nested in self._graph:
+                return nested
+        return first
+
+    def _emit_ternary_op(self, module, tree_key, parent_path, node, seen: set[str]) -> None:
         """OP_TERNARY + BRANCH_CONDITION/TRUE/FALSE/RESULT 边。"""
         from sv_query.trace.core.graph.models import EdgeKind, NodeKind
 
         children = node.get("children", []) or []
         cond_sigs = self._signal_refs(children[0]) if children else []
         sel_label = ", ".join(sorted(cond_sigs)) if cond_sigs else "?"
-        op_id = f"{parent_module}.{lhs_short}.ternary_{sel_label.replace(',', '_').replace(' ', '')}"
+        op_id = f"{tree_key}.ternary_{sel_label.replace(',', '_').replace(' ', '')}"
         if op_id in seen or op_id in self._graph:
             return
         seen.add(op_id)
-        if not self._add_op_node(op_id, f"?: ({sel_label})", parent_module,
+        if not self._add_op_node(op_id, f"?: ({sel_label})", module,
                                  NodeKind.OP_TERNARY, {"op": "Ternary", "sel_label": sel_label}):
             return
         for cond in cond_sigs:
-            self._link_op_edge(f"{parent_module}.{cond}", op_id, EdgeKind.BRANCH_CONDITION)
+            self._link_op_edge(
+                self._resolve_op_ref(module, parent_path, cond),
+                op_id, EdgeKind.BRANCH_CONDITION)
         for ci, edge_kind in ((1, EdgeKind.BRANCH_TRUE), (2, EdgeKind.BRANCH_FALSE)):
             branch = children[ci] if ci < len(children) else None
             if isinstance(branch, dict) and branch.get("op") == "SignalRef":
                 label = branch.get("label", "")
                 if label:
-                    self._link_op_edge(f"{parent_module}.{label}", op_id, edge_kind)
-        self._link_op_edge(op_id, f"{parent_module}.{lhs_short}", EdgeKind.BRANCH_RESULT)
+                    self._link_op_edge(
+                        self._resolve_op_ref(module, parent_path, label),
+                        op_id, edge_kind)
+        self._link_op_edge(op_id, tree_key, EdgeKind.BRANCH_RESULT)
 
-    def _emit_case_op(self, parent_module, lhs_short, node, seen: set[str]) -> None:
+    def _emit_case_op(self, module, tree_key, parent_path, node, seen: set[str]) -> None:
         """OP_CASE + CASE_SELECT/ITEM/RESULT 边。"""
         from sv_query.trace.core.graph.models import EdgeKind, NodeKind
 
         children = node.get("children", []) or []
         cond_sigs = self._signal_refs(children[0]) if children else []
         sel_label = ", ".join(sorted(cond_sigs)) if cond_sigs else "?"
-        op_id = f"{parent_module}.{lhs_short}.case_{sel_label.replace(',', '_').replace(' ', '')}"
+        op_id = f"{tree_key}.case_{sel_label.replace(',', '_').replace(' ', '')}"
         if op_id in seen or op_id in self._graph:
             return
         seen.add(op_id)
-        if not self._add_op_node(op_id, f"case ({sel_label})", parent_module,
+        if not self._add_op_node(op_id, f"case ({sel_label})", module,
                                  NodeKind.OP_CASE, {"op": "Case", "sel_label": sel_label}):
             return
         for cond in cond_sigs:
-            self._link_op_edge(f"{parent_module}.{cond}", op_id, EdgeKind.CASE_SELECT)
+            self._link_op_edge(
+                self._resolve_op_ref(module, parent_path, cond),
+                op_id, EdgeKind.CASE_SELECT)
         for item in children[1:]:
             if isinstance(item, dict) and item.get("op") == "SignalRef":
                 label = item.get("label", "")
                 if label:
-                    self._link_op_edge(f"{parent_module}.{label}", op_id, EdgeKind.CASE_ITEM)
-        self._link_op_edge(op_id, f"{parent_module}.{lhs_short}", EdgeKind.CASE_RESULT)
+                    self._link_op_edge(
+                        self._resolve_op_ref(module, parent_path, label),
+                        op_id, EdgeKind.CASE_ITEM)
+        self._link_op_edge(op_id, tree_key, EdgeKind.CASE_RESULT)
 
     # =========================================================================
     # 实例提取 API (Req-1: API 简化)

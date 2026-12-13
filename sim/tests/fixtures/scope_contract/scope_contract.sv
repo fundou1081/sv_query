@@ -77,6 +77,14 @@ module m_always_ff(input clk, input logic en, input logic d, output logic q);
   end
 endmodule
 
+module m_tern_gen(input logic c, input logic a, input logic b, output logic y);
+  if (1) begin : g
+    logic loc;
+    assign loc = c ? a : b;
+    assign y = loc;
+  end
+endmodule
+
 module m_func_ctx(input logic clk, input logic rst_n, input logic en,
                   input logic a, output logic q, output logic q2);
   function automatic logic f(input logic x);

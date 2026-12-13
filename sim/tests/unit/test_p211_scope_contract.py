@@ -105,3 +105,12 @@ def test_function_call_keeps_statement_context(graph):
     assert "en" in edge.condition and "rst_n" in edge.condition
     edge2 = _driver(graph, "m_func_ctx.a", "m_func_ctx.q2")
     assert edge2.condition == "en"
+
+
+def test_generate_ternary_branch_scope(graph):
+    op = "m_tern_gen.g.loc.ternary_c"
+    assert graph.get_edge("m_tern_gen.c", op).kind.name == "BRANCH_CONDITION"
+    assert graph.get_edge("m_tern_gen.a", op).kind.name == "BRANCH_TRUE"
+    assert graph.get_edge("m_tern_gen.b", op).kind.name == "BRANCH_FALSE"
+    assert graph.get_edge(op, "m_tern_gen.g.loc").kind.name == "BRANCH_RESULT"
+    assert graph.get_node(op).module == "m_tern_gen"
