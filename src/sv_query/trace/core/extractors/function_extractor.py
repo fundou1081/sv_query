@@ -33,6 +33,7 @@ from typing import Any, Callable
 from ..._safe import safe_attr, safe_str  # [iter_141] 非 utf8 防崩
 from ..builder.subroutine_expander import CallSiteInfo
 from ..graph.models import EdgeKind, NodeKind, SignalSource, TraceNode
+from ..semantic.scope_resolver import ScopeContext
 
 logger = logging.getLogger(__name__)
 
@@ -803,6 +804,9 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
     receiver_class_name: [iter_157 E5/E13] receiver 的类型名 (嵌套调用解析
     成员 receiver 用), None = module 调用。
     """
+    scope = ScopeContext.from_legacy_ctx(module_name, ctx, module)
+    if lhs_name:
+        lhs_name = scope.relative_name(lhs_name)
     try:
         # 内部计算 def_params
         if "Task" in str(getattr(task_def, "kind", "")):
@@ -846,6 +850,8 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
             task_def, "subroutineKind", None
         ) == task_def.subroutineKind.Function or "Function" in str(getattr(task_def, "kind", ""))
 
+        param_map = {name: scope.relative_name(value)
+                     for name, value in param_map.items()}
         # 建立映射: def_param_name -> call_arg_name (反向映射,用于查找调用参数)
         reverse_param_map = {}  # call_arg_name -> def_param_name
         for def_param_name, call_arg_name in param_map.items():

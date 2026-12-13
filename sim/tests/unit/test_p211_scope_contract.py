@@ -92,3 +92,9 @@ def test_nested_generate_always_scope(graph):
     _driver(graph, "m_nested_gen.a", "m_nested_gen.g1.loc")
     _driver(graph, "m_nested_gen.g1.loc", "m_nested_gen.q")
     assert "m_nested_gen.loc" not in graph.nodes()
+
+
+def test_generate_function_argument_scope(graph):
+    _driver(graph, "m_gen_func.a", "m_gen_func.g.loc")
+    _driver(graph, "m_gen_func.g.loc", "m_gen_func.q")
+    assert "m_gen_func.loc" not in graph.nodes()

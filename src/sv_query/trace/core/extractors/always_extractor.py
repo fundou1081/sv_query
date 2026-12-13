@@ -171,6 +171,15 @@ def _scope_name(scope, name):
     return scope.relative_name(name)
 
 
+def _scope_ctx(scope, ctx):
+    if scope is None:
+        return ctx
+    out = dict(ctx)
+    out["__scope_path__"] = scope.scope_path
+    out["__scope_local_map__"] = dict(scope.locals)
+    return out
+
+
 def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = None, *, h: 'AlwaysHelpers'):
     """[REFACTOR 2026-06-26] 处理 always 块 (含 always_ff/always_comb/always_latch).
 
@@ -191,6 +200,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
     for item_ga in all_always:
         always, ga_ctx, ga = item_ga
         scope = _always_scope(module, module_name, ga, ga_ctx)
+        call_ctx = _scope_ctx(scope, {})
         # [铁律29] 使用 _collect_stmts_with_context 包装方法
         # 内部使用 StatementCollectorVisitor
         stmts_ctx = _collect_stmts_with_context(always, h=h, genvar_ctx=ga_ctx)
@@ -214,7 +224,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
             # 如果是 invocation,暂不处理赋值
             if False:  # [V6.9] ItemType removed
                 # [NEW] 处理 task/function 调用
-                h.handle_invocation(stmt, ctx, module, module_name, result)
+                h.handle_invocation(stmt, call_ctx, module, module_name, result)
                 continue
 
             # [FIX] 检测 RHS 是否为函数调用InvocationExpression
@@ -226,7 +236,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                     # 函数调用 RHS: 提取 lhs 并调用 _handle_invocation
                     raw_lhs = getattr(stmt, "left", None)
                     lhs_name = h.get_signal(raw_lhs) if raw_lhs else None
-                    h.handle_invocation(raw_rhs, ctx, module, module_name, result, lhs_name)
+                    h.handle_invocation(raw_rhs, call_ctx, module, module_name, result, lhs_name)
                     continue
 
             lhs, rhs, rhs_expr = h.parse_assign(stmt)
@@ -236,7 +246,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                 rhs_kind = str(getattr(rhs, "kind", None)) if rhs else ""
                 if "Invocation" in rhs_kind or "Call" in rhs_kind:
                     # 函数调用: 调用 _handle_invocation 处理
-                    h.handle_invocation(rhs, ctx, module, module_name, result, lhs)
+                    h.handle_invocation(rhs, call_ctx, module, module_name, result, lhs)
                     continue
 
             if not lhs:
@@ -246,14 +256,14 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                 if raw_expr:
                     ek = str(getattr(raw_expr, "kind", ""))
                     if "Invocation" in ek or "Call" in ek:
-                        h.handle_invocation(raw_expr, ctx, module, module_name, result)
+                        h.handle_invocation(raw_expr, call_ctx, module, module_name, result)
                         continue
                 # [iter_076 #42/#43] flattener 保留 Call 整体后, stmt 本身可能是
                 # CallExpression (无 .expr 包装) — 直接调 handle_invocation
                 # 做完整形参映射 (param_map + internal_drivers → output 边).
                 stmt_kind = str(getattr(stmt, "kind", ""))
                 if "Call" in stmt_kind or "Invocation" in stmt_kind:
-                    h.handle_invocation(stmt, ctx, module, module_name, result)
+                    h.handle_invocation(stmt, call_ctx, module, module_name, result)
                     continue
 
             if lhs and (rhs or rhs_expr):

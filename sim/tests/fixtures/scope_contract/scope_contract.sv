@@ -77,6 +77,17 @@ module m_always_ff(input clk, input logic en, input logic d, output logic q);
   end
 endmodule
 
+module m_gen_func(input logic a, output logic q);
+  function automatic logic f(input logic x);
+    return x;
+  endfunction
+  if (1) begin : g
+    logic loc;
+    always_comb loc = f(a);
+    always_comb q = loc;
+  end
+endmodule
+
 module m_nested_gen(input logic a, output logic q);
   if (1) begin : g1
     logic loc;
