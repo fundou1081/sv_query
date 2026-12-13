@@ -1,7 +1,7 @@
 # P214 — vertical-slice legacy cutover
 
 Date: 2026-12-12
-Status: planned; replaces the P213.5.3 big-bang switch
+Status: **superseded 2026-12-13 by P215 root typed replacement**; this document records the proof phase only
 Parent decision: [GRAPH_ENDPOINT_ARCHITECTURE.md](GRAPH_ENDPOINT_ARCHITECTURE.md) §6
 
 ## 1. Why P213.5.3 was stopped
@@ -204,3 +204,11 @@ bit_nodes -> target_cutover (typed apply) -> slice_bits (skips target edges)
 - Multi-operand concat (`{2{a,b}}`), concat literal and element replication
   (`{2{a[0]}}`) remain untyped.
 - `CACHE_VERSION` 4.0; tests: `test_p214_4_literals.py` (4), gate 3941.
+
+
+## 13. Superseded by P215
+
+P214 proved the typed model can produce parity on the target path, but the
+integration remained a whitelist/dual producer (`is_target_edge` + legacy skip).
+It is not the final architecture. P214.5–P214.7 are abandoned; the root
+replacement is [P215_ROOT_TYPED_REPLACEMENT.md](P215_ROOT_TYPED_REPLACEMENT.md).

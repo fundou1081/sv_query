@@ -53,6 +53,7 @@
 | [dev/P213_1_ENDPOINT_SCHEMA.md](dev/P213_1_ENDPOINT_SCHEMA.md) | **P213.1**: endpoint schema change inventory, decisions, test matrix, baselines |
 | [dev/P213_5_DEFAULT_SWITCH_EXPERIMENT.md](dev/P213_5_DEFAULT_SWITCH_EXPERIMENT.md) | **P213.5**: producer flag-on experiment, type-layout root cause, remaining switch work |
 | [dev/P214_VERTICAL_CUTOVER.md](dev/P214_VERTICAL_CUTOVER.md) | **P214**: vertical-slice legacy cutover plan (target path, diff harness, phases) |
+| [dev/P215_ROOT_TYPED_REPLACEMENT.md](dev/P215_ROOT_TYPED_REPLACEMENT.md) | **P215**: root typed replacement; sole producer, no whitelist/legacy |
 | [dev/SNAPSHOT_SURFACE.md](dev/SNAPSHOT_SURFACE.md) | **快照能力面矩阵 (P158.9.2)**: 字段级保真 / 命令级支持面 / 显式不保证清单 |
 | [dev/CLAIMS.md](dev/CLAIMS.md) | **claim 台账**: 公开能力的证据与状态 |
 | [dev/CI_PINS.md](dev/CI_PINS.md) | CI action/tool pin policy |

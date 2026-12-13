@@ -3,31 +3,31 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-13（P214.4.2 ranged replication producer; gate 3941）
+> **最后更新**: 2026-12-13（P215 root replacement plan; P214 proof phase closed）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P214.5.1 whole-bus copy + port bridge semantics decision** `<待做>`
-- **刚完成**: P214.0 diff harness；P214.1 endpoint apply。
-- **刚完成**: P214.4 literal/whole/ranged replication producers（仍 non-target）。
-- **下一步**: P214.5.1 whole-bus/port 语义决策；再 struct/always/array，最后 P214.6 删 legacy + snapshot v2。
+- **当前 item**: **P215.1 contract reset: snapshot v2 + endpoint/unknown semantics + acceptance matrix** `<待做>`
 - **阶段结论**:
-  - P213.1–P213.5.2 已完成：typed endpoint schema、assign producer（默认开启）、
-    endpoint compiler（shadow）、query/CLI fallback、cache 3.6、graph_sha-only fingerprint。
-  - P213.5.3 全图 additive switch **已放弃**：19 failed / 3901 pass，双 producer 冲突；
-    记录见 [P213_5_DEFAULT_SWITCH_EXPERIMENT.md](docs/dev/P213_5_DEFAULT_SWITCH_EXPERIMENT.md) §6。
-- **新方案**: [P214_VERTICAL_CUTOVER.md](docs/dev/P214_VERTICAL_CUTOVER.md)
-  - P214.0 target-path contract + diff harness ✅
-  - P214.1 compiler apply ✅
-  - P214.2 continuous-assign direct-copy cutover（当前，审查中）
-  - P214.3 range/bit/signedness/extension parity
-  - P214.4 literal/constant/replication producer
-  - P214.5 struct/always/port/array parity
-  - P214.6 delete bit_expansion + snapshot v2 + golden refresh
-  - P214.7 independent review + full gate
-- **scope issue 独立**: 4 个 xfail 由 P211.4e/P211.5–P211.7 负责，不由 P214 冒充修复。
+  - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
+    `is_target_edge` 白名单 + legacy 双 producer。
+  - P214.5–P214.7 已放弃，P212.4c–P212.5 一并放弃；根替换入口
+    [P215_ROOT_TYPED_REPLACEMENT.md](docs/dev/P215_ROOT_TYPED_REPLACEMENT.md)。
+- **端到端确认**:
+  - GPGPU pinned corpus smoke：PASS（cta bus/control、l1d ev unknown/data）。
+  - bit layout CLI：signed/zero/truncation 目标路径 PASS。
+  - P211 scope matrix：**9 pass / 4 strict xfail**；always generate、动态元素、
+    user-call 仍未修，所以 issue 不能宣称已修。
+- **执行顺序**:
+  - P215.1 契约重置（先做）
+  - P211.4e always scope -> P211.5 dynamic/call -> P211.6 去重
+  - P215.2 统一 expression→endpoint producer
+  - P215.3 单一 bit producer，删除 legacy/whitelist
+  - P215.4 typed-first query
+  - P215.5 snapshot v2/cache/golden
+  - P215.6 E2E acceptance + review
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 

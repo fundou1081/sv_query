@@ -21,25 +21,24 @@
 
 ## 当前项
 
-current item : P214.5.1 whole-bus copy + port bridge semantics decision (目的: 决定 coarse 端口契约保持还是升级为 bit) <待做>
+current item : P215.1 contract reset: snapshot v2 + endpoint/unknown semantics + acceptance matrix (目的: 先定义唯一 producer 的契约与验收面) <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**主任务：P214.0 — 为第一条垂直切片建立 target-path contract 与 legacy/typed 只读 diff harness。**
+**主任务：P215.1 — 重置 typed graph 契约与验收面，为唯一 producer 做准备。**
 
 ```text
-目的     把 P213 的 typed endpoint 能力转成可验收的第一个 runtime 切面；
-         先证明“目标路径只有一种位布局”可测，而不是继续全图试错。
-本步只做 定义 target slice；写 legacy/typed 独立对照工具与测试；
-         不接 pipeline、不切默认、不刷新 golden。
-完成判据 target-path bit-edge diff == 0；non-target graph diff == 0；
-         full canonical gate 绿；默认行为不变。
-禁止     全图加 typed pass；用 skip/golden refresh 掩盖差异；
-         把 P214 的 bit-layout 与 P211 的 scope xfail 混成一个结论。
-下一步   P214.1（BitMapping -> bit nodes/edges，形成唯一 producer）。
+目的     停止在 legacy 上继续加白名单；先把“唯一 producer”的契约写清楚。
+本步只做 重写 snapshot v2 / endpoint unknown / target 语义 / cache 版本规则；
+         定义 P215 验收矩阵；不改 runtime 行为。
+完成判据 契约不再声称 literal/repeat 未写出；unknown/COARSE 有唯一定义；
+         snapshot 1.0/2.0 兼容矩阵明确；P211 13-row 验收目标明确。
+禁止     新增 is_target_edge 形状、新增 _attach_special_endpoint 分支、
+         用 env/legacy fallback 掩盖未覆盖路径、先刷 golden 再补语义。
+下一步   P211.4e（always scope）-> P211.5（dynamic/call）-> P215.2。
 ```
 
-> issue 的收敛必须拆成两条线：bit layout 由 P214 负责，scope/name 由 P211 负责。
+> P214 是“可修复性证明”，不是最终架构；P215 才做唯一 producer 收口。
 
 ## 计划树
 
@@ -778,7 +777,7 @@ P213 typed graph endpoint architecture (2026-12-11) <已完成>
 -- P213.5.4 independent review + full gate (moved to P214.7) <放弃>
 -- P213.6 independent review + full gate (moved to P214.7) <放弃>
 
-P214 vertical-slice legacy cutover (2026-12-12) (目的: 用垂直切片替代全图切换，避免双 producer) <进行中>
+P214 vertical-slice legacy cutover (2026-12-12) (目的: 证明 typed 路径可修复；已被 P215 根本替换取代) <放弃>
 -- P214.0 target-path contract + legacy/typed diff harness (目的: 先定义可验收切片与只读对照，不切运行行为) <已完成>
 -- P214.1 EndpointCompiler apply: plan -> bit nodes/edges (目的: 让 BitMapping 成为能写图的唯一 producer) <已完成>
 -- P214.2 continuous-assign direct-copy cutover: typed only, legacy off for target (目的: target 路径只保留 typed producer) <已完成>
@@ -788,24 +787,32 @@ P214 vertical-slice legacy cutover (2026-12-12) (目的: 用垂直切片替代�
 -- P214.4 literal/constant/replication producer + compiler parity (目的: 让 literal/constant/replication 不再留 None 空洞) <已完成>
 -- P214.4.1 literal + whole-signal replication producer + compiler parity (目的: 消除常量与整信号复制的 None 空洞) <已完成>
 -- P214.4.2 ranged replication producer (目的: 让 {N{a[msb:lsb]}} 也有 typed endpoint) <已完成>
--- P214.5 struct/always/port/array paths parity (目的: 缩小 legacy 覆盖的剩余路径) <进行中>
--- P214.5.1 whole-bus copy + port bridge semantics decision (目的: 决定 coarse 端口契约保持还是升级为 bit) <待做>
--- P214.5.2 struct member endpoints + packed struct parity (目的: 让 struct 成员复制进入 typed 路径) <待做>
--- P214.5.3 always-block endpoints + bit layout parity (目的: 让 always_comb/ff 位边也走 typed producer) <待做>
--- P214.5.4 unpacked array/dynamic select boundaries (目的: 把 array/dynamic 留在明确的 legacy frontier) <待做>
--- P214.6 delete bit_expansion string inference + snapshot v2 + golden refresh (目的: 目标路径独占后才删 legacy 并一次性迁移) <待做>
--- P214.7 independent review + full gate (目的: 独立审查确认无 P0/P1 后才算收敛) <待做>
+-- P214.5 struct/always/port/array paths parity (目的: 缩小 legacy 覆盖的剩余路径) (superseded by P215) <放弃>
+-- P214.5.1 whole-bus copy + port bridge semantics decision (目的: 决定 coarse 端口契约保持还是升级为 bit) (superseded by P215) <放弃>
+-- P214.5.2 struct member endpoints + packed struct parity (目的: 让 struct 成员复制进入 typed 路径) (superseded by P215) <放弃>
+-- P214.5.3 always-block endpoints + bit layout parity (目的: 让 always_comb/ff 位边也走 typed producer) (superseded by P215) <放弃>
+-- P214.5.4 unpacked array/dynamic select boundaries (目的: 把 array/dynamic 留在明确的 legacy frontier) (superseded by P215) <放弃>
+-- P214.6 delete bit_expansion string inference + snapshot v2 + golden refresh (目的: 目标路径独占后才删 legacy 并一次性迁移) (moved to P215.5) <放弃>
+-- P214.7 independent review + full gate (目的: 独立审查确认无 P0/P1 后才算收敛) (moved to P215.6) <放弃>
 
-P212 typed edge/layout contract (2026-12-11) <阻塞>
+P215 root typed graph replacement (2026-12-13) (目的: 让 typed endpoint compiler 成为唯一位布局 producer，删除白名单/双轨) <进行中>
+-- P215.1 contract reset: snapshot v2 + endpoint/unknown semantics + acceptance matrix (目的: 先定义唯一 producer 的契约与验收面) <待做>
+-- P215.2 unified expression-to-endpoint producer for assign/always/struct/ports (目的: 删除形状特调与 _attach_special_endpoint) <待做>
+-- P215.3 single bit producer: EndpointCompiler applies all edges; delete bit_expansion/target_cutover/oracle (目的: 一份语义只留一份实现) <待做>
+-- P215.4 typed-first query: remove legacy fallback paths; explicit unknown only (目的: 查询不再依赖旧图兜底) <待做>
+-- P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync (目的: 版本与契约跟随唯一 producer) <待做>
+-- P215.6 end-to-end acceptance + independent review (目的: 用 GPGPU/scope/CLI 证明 issue 真修好) <待做>
+
+P212 typed edge/layout contract (2026-12-11) (superseded by P215) <放弃>
 -- P212.1 RefMeta semantic layout: width/signed/select/array/dynamic <已完成>
 -- P212.2 ResolvedDriver + TraceEdge metadata + serialization <已完成>
 -- P212.3 BitLayoutPass: copy/slice/constant/concat/replication <已完成>
 -- P212.4a attach ResolvedDriver to real assign edges behind flag <已完成>
 -- P212.4b typed layout parity probes (slice/load/struct/coarse) <已完成>
--- P212.4c shadow graph diff + BitLayoutPolicy table <阻塞>
--- P212.4d enable policy rows one at a time; default switch <阻塞>
--- P212.4e delete legacy inference; golden refresh <阻塞>
--- P212.5 full gate + one-time golden refresh + independent review <阻塞>
+-- P212.4c shadow graph diff + BitLayoutPolicy table (superseded by P215) <放弃>
+-- P212.4d enable policy rows one at a time; default switch (superseded by P215) <放弃>
+-- P212.4e delete legacy inference; golden refresh (superseded by P215) <放弃>
+-- P212.5 full gate + one-time golden refresh + independent review (superseded by P215) <放弃>
 
 P211 root-cause scoped-signal resolver (2026-12-09) <进行中>
 -- P211.1 inventory every scope/name path + 13-row contract matrix fixtures <已完成>
