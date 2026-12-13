@@ -201,7 +201,16 @@ def _driver_inputs(edge, resolved, result):
     return refs, constants, node
 
 
-def _always_driver(edge, resolved, result):
+def _always_dst_ref(lhs, ctx):
+    if lhs is None:
+        return None
+    resolved = resolve_expr(lhs, ctx)
+    if len(resolved.ref_meta) != 1:
+        return None
+    return DriverRef.from_meta(resolved.ref_meta[0])
+
+
+def _always_driver(edge, resolved, result, dst_ref=None):
     refs, constants, node = _driver_inputs(edge, resolved, result)
     drivers = tuple(DriverRef(
         id=m.id, base_id=m.base_id,
@@ -211,8 +220,9 @@ def _always_driver(edge, resolved, result):
         select=(m.select.kind, m.select.msb, m.select.lsb) if m.select else None)
         for m in refs)
     direct = bool(resolved is not None and resolved.direct and len(refs) == 1)
-    return ResolvedDriver(dst=edge.dst, refs=drivers, constants=constants,
-                          condition=edge.condition, direct_copy=direct)
+    return ResolvedDriver(dst=edge.dst, dst_ref=dst_ref, refs=drivers,
+                          constants=constants, condition=edge.condition,
+                          direct_copy=direct)
 
 
 def _source_matches(entry, edge):
@@ -253,7 +263,8 @@ def _attach_always_drivers(result, start, resolved_by_dst):
             continue
         entry = _select_driver_entry(resolved_by_dst.get(edge.dst, []), edge)
         resolved = entry[0] if entry else None
-        attach_resolved_driver(edge, _always_driver(edge, resolved, result))
+        dst_ref = entry[2] if entry else None
+        attach_resolved_driver(edge, _always_driver(edge, resolved, result, dst_ref))
 
 
 def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = None, *, h: 'AlwaysHelpers'):
@@ -363,10 +374,16 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                         TraceNode(id=dst_node_id, name=lhs, module=module_name, kind=kind, width=(1, 0))
                     )
 
-                resolved = resolve_expr(
-                    rhs_expr, _always_expr_ctx(module, module_name, scope, ga_ctx))
+                expr_ctx = _always_expr_ctx(module, module_name, scope, ga_ctx)
+                resolved = resolve_expr(rhs_expr, expr_ctx)
+                dst_ref = _always_dst_ref(getattr(stmt, "left", None), expr_ctx)
+                if dst_ref is None:
+                    node = next((n for n in result.nodes if n.id == dst_node_id), None)
+                    dst_ref = DriverRef(id=dst_node_id, base_id=dst_node_id,
+                                        width=getattr(node, "width", None),
+                                        signed=getattr(node, "is_signed", None))
                 resolved_by_dst.setdefault(dst_node_id, []).append(
-                    (resolved, ctx.get("condition", "")))
+                    (resolved, ctx.get("condition", ""), dst_ref))
 
                 # [V6.9] 如果 ctx["leaf_name"] 存在, 说明 ternary 已在 _flatten_assignments
                 # 中展开。直接使用 leaf_name + ctx["condition"] 创建 edge.

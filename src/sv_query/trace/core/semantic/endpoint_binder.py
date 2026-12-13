@@ -1,0 +1,93 @@
+"""P215.2.3 — the sole endpoint writer.
+
+Extractors attach a :class:`ResolvedDriver`; this pass converts it into
+``src_end``/``dst_end``/``precision``. No extractor writes endpoints.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from ..endpoint_binding import binding_for_ref, edge_precision, is_dynamic_ref
+from ..graph.endpoints import LiteralRef, Precision, RepeatRef
+from ..graph.models import EdgeKind
+from .driver_contract import get_resolved_driver
+
+
+@dataclass
+class BindStats:
+    bound: int = 0
+    skipped: int = 0
+    missing_driver: int = 0
+
+
+class EndpointBinder:
+    """Bind every DRIVER edge that has a semantic destination ref."""
+
+    def __init__(self) -> None:
+        self.stats = BindStats()
+
+    def bind_graph(self, graph) -> BindStats:
+        for src, dst in graph.edges():
+            for edge in graph.get_edges(src, dst):
+                if edge.kind == EdgeKind.DRIVER:
+                    self.bind_edge(edge)
+        return self.stats
+
+    def bind_edge(self, edge) -> bool:
+        driver = get_resolved_driver(edge)
+        if driver is None:
+            self.stats.missing_driver += 1
+            return False
+        if driver.dst_ref is None:
+            self.stats.skipped += 1
+            return False
+        if self._bind_constant(edge, driver):
+            return True
+        if self._bind_signal(edge, driver):
+            return True
+        self._bind_segments(edge, driver)
+        return False
+
+    def _bind_constant(self, edge, driver) -> bool:
+        if not driver.constants:
+            return False
+        dst_binding = binding_for_ref(driver.dst_ref)
+        if dst_binding is None:
+            return False
+        edge.src_end = LiteralRef(edge.src)
+        edge.dst_end = dst_binding.end
+        edge.precision = Precision.COARSE
+        self.stats.bound += 1
+        return True
+
+    def _bind_signal(self, edge, driver) -> bool:
+        if len(driver.refs) != 1:
+            return False
+        src_ref = driver.refs[0]
+        if is_dynamic_ref(src_ref) or is_dynamic_ref(driver.dst_ref):
+            return False
+        relaxed = not driver.direct_copy
+        src_binding = binding_for_ref(src_ref, allow_collapsed=relaxed)
+        dst_binding = binding_for_ref(driver.dst_ref, allow_collapsed=relaxed)
+        if src_binding is None or dst_binding is None:
+            return False
+        edge.src_end = src_binding.end
+        edge.dst_end = dst_binding.end
+        edge.precision = edge_precision(src_binding, dst_binding,
+                                        direct_copy=driver.direct_copy)
+        self.stats.bound += 1
+        return True
+
+    def _bind_segments(self, edge, driver) -> bool:
+        if len(driver.segments) != 1 or driver.segments[0].get("kind") != "repeat":
+            return False
+        dst_binding = binding_for_ref(driver.dst_ref)
+        if dst_binding is None:
+            return False
+        segment = driver.segments[0]
+        edge.src_end = RepeatRef(str(segment["base_id"]), int(segment["msb"]),
+                                 int(segment["lsb"]), int(segment["count"]))
+        edge.dst_end = dst_binding.end
+        edge.precision = Precision.COARSE
+        self.stats.bound += 1
+        return True

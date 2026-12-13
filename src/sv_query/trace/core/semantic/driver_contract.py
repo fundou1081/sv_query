@@ -59,6 +59,7 @@ class DriverRef:
 @dataclass(frozen=True)
 class ResolvedDriver:
     dst: str
+    dst_ref: DriverRef | None = None
     refs: tuple[DriverRef, ...] = ()
     constants: tuple[str, ...] = ()
     condition: str = ""
@@ -71,6 +72,7 @@ class ResolvedDriver:
                   *, direct_copy: bool = False) -> ResolvedDriver:
         return cls(
             dst=dst,
+            dst_ref=None,
             refs=tuple(DriverRef.from_meta(m) for m in resolved.ref_meta),
             constants=tuple(resolved.constants),
             condition=resolved.condition,
@@ -81,6 +83,7 @@ class ResolvedDriver:
     def to_dict(self) -> dict[str, Any]:
         return {
             "dst": self.dst,
+            "dst_ref": self.dst_ref.to_dict() if self.dst_ref else None,
             "refs": [r.to_dict() for r in self.refs],
             "constants": list(self.constants),
             "condition": self.condition,
@@ -93,6 +96,8 @@ class ResolvedDriver:
     def from_dict(cls, data: dict[str, Any]) -> ResolvedDriver:
         return cls(
             dst=str(data.get("dst", "")),
+            dst_ref=(DriverRef.from_dict(data["dst_ref"])
+                     if data.get("dst_ref") else None),
             refs=tuple(DriverRef.from_dict(r) for r in data.get("refs") or []),
             constants=tuple(str(c) for c in data.get("constants") or []),
             condition=str(data.get("condition", "")),

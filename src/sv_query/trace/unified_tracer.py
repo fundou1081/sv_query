@@ -722,6 +722,7 @@ class UnifiedTracer:
                                target_module=ctx.get("target"))
         graph = builder.build()
         self._graph_builder = builder
+        self._endpoint_bind_stats = getattr(builder, "_endpoint_bind_stats", None)
         # [V2.A.2 cycle 17c] coverage_generator 需要 adapter 上的 AST 访问
         graph._adapter = adapter
         self._graph = graph

@@ -246,6 +246,7 @@
 | C-227 | P215.2.1 ADR: one ResolvedDriver -> EndpointBinder -> endpoints pipeline; binder sole writer; migration P215.2.2–P215.2.6; no shape whitelist/ID parsing; acceptance requires every DRIVER edge bound or explicit unknown | design | `docs/dev/P215_2_UNIFIED_PRODUCER.md`; PLAN P215.2 | `scoped` |
 | C-228 | P215.2.2 always/function DRIVER edges carry ResolvedDriver (scoped refs, constants, condition, width/signed); driver coverage test; multi-branch drivers keyed by condition+source/constant first, unambiguous fallback; graph_sha ff8b3424 migrated, query_sha unchanged; cache 5.1 | code/test | `always_extractor._attach_always_drivers`; `function_extractor._attach_function_drivers`; `test_p215_2_drivers.py` | `scoped` |
 | C-229 | P215.2.2 acceptance: always/function DRIVER edges carry ResolvedDriver; shared/same/different branch and constants exact; independent review READY WITH CAVEATS no P0/P1; remaining P2s (explicit unknown, function COARSE, coverage) tracked for binder | review | `docs/validation/reviews/2026-12-13_p215_2_readdendum4.md`; gate 3957/0 | `verified` |
+| C-230 | P215.2.3 EndpointBinder is the sole endpoint writer, invoked in graph edge-extraction before target/bit expansion; assign extractor no longer writes endpoints; dst_ref/segments added to ResolvedDriver; graph_sha 46017e4a migrated, query_sha unchanged; cache 5.2 | code/test | `endpoint_binder.py`; `graph_builder._extract_all_edges`; `test_p215_2_3_binder.py` | `scoped` |
 
 ---
 

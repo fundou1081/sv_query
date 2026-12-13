@@ -40,7 +40,7 @@ from typing import Any, Callable
 
 from ..ast_utils import kind_matches, unwrap
 from ..endpoint_binding import binding_for_ref, edge_precision, is_dynamic_ref
-from ..graph.endpoints import LiteralRef, Precision, RepeatRef
+from ..graph.endpoints import Precision, RepeatRef
 from ..graph.models import EdgeKind, NodeKind, TraceNode
 from ..semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver
 from ..semantic.scope_resolver import ScopeContext, resolve_expr
@@ -180,23 +180,21 @@ def _replication_endpoint(rhs_expr, resolved, result, ctx):
     return RepeatRef(ref.base_id or ref.id, bounds[0], bounds[1], repeat)
 
 
-def _driver_for_edge(edge, ref, resolved):
+def _driver_for_edge(edge, ref, resolved, dst_ref, segments=()):
     """Build (driver, src_ref) for one edge; None = not attributable."""
     if ref is not None:
         src_ref = DriverRef.from_meta(ref)
         driver = ResolvedDriver(
-            dst=edge.dst,
-            refs=(src_ref,),
-            condition=edge.condition,
-            source_text=resolved.source_text,
-            direct_copy=resolved.direct,
+            dst=edge.dst, dst_ref=dst_ref, refs=(src_ref,),
+            condition=edge.condition, source_text=resolved.source_text,
+            direct_copy=resolved.direct, segments=segments,
         )
         return driver, src_ref
     if edge.src in resolved.constants:
         driver = ResolvedDriver(
-            dst=edge.dst, constants=(edge.src,),
+            dst=edge.dst, dst_ref=dst_ref, constants=(edge.src,),
             condition=edge.condition, source_text=resolved.source_text,
-            direct_copy=True)
+            direct_copy=True, segments=segments)
         return driver, None
     return None
 
@@ -234,26 +232,23 @@ def _attach_driver_contract(assign, module, module_name, genvar_ctx,
     ctx = ScopeContext.from_legacy_ctx(module_name, genvar_ctx, module)
     resolved = resolve_expr(rhs_expr, ctx)
     dst_ref = _single_lhs_ref(lhs, ctx)
-    direct_copy = resolved.direct
+    repeat = _replication_endpoint(rhs_expr, resolved, result, ctx)
+    segments = ({"kind": "repeat", "base_id": repeat.signal_id,
+                 "msb": repeat.msb, "lsb": repeat.lsb,
+                 "count": repeat.count},) if repeat is not None else ()
     meta = {m.id: m for m in resolved.ref_meta}
     for edge in result.edges[start:]:
         if edge.kind != EdgeKind.DRIVER:
             continue
-        src_ref = None
         ref = _edge_resolved_ref(edge, meta, resolved, result)
-        built = _driver_for_edge(edge, ref, resolved)
+        built = _driver_for_edge(edge, ref, resolved, dst_ref, segments)
         if built is not None:
-            driver, src_ref = built
+            driver, _src_ref = built
             attach_resolved_driver(edge, driver)
-            _attach_typed_endpoints(edge, src_ref, dst_ref,
-                                    direct_copy=direct_copy)
-        if src_ref is None and edge.src in resolved.constants:
-            _attach_special_endpoint(edge, dst_ref, LiteralRef(edge.src))
-            continue
-        if src_ref is None:
-            repeat = _replication_endpoint(rhs_expr, resolved, result, ctx)
-            if repeat is not None:
-                _attach_special_endpoint(edge, dst_ref, repeat)
+        elif repeat is not None:
+            attach_resolved_driver(edge, ResolvedDriver(
+                dst=edge.dst, dst_ref=dst_ref, condition=edge.condition,
+                source_text=resolved.source_text, segments=segments))
 
 
 def _apply_assignment_location(result, start: int, location) -> None:

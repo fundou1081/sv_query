@@ -22,7 +22,7 @@
 
 ## 当前项
 
-current item : P215.2.3 EndpointBinder.bind_graph; assign stops writing endpoints (目的: 建立唯一 endpoint writer) <待做>
+current item : P215.2.3 EndpointBinder.bind_graph; assign stops writing endpoints (目的: 建立唯一 endpoint writer) <进行中>
 
 ## 🎯 当前主任务（每次开工先读）
 
@@ -801,7 +801,7 @@ P215 root typed graph replacement (2026-12-13) (目的: 让 typed endpoint compi
 -- P215.2 unified expression-to-endpoint producer for assign/always/struct/ports (目的: 删除形状特调与 _attach_special_endpoint) <进行中>
 -- P215.2.1 ADR + endpoint binder acceptance matrix (目的: 定义唯一 writer 与迁移顺序) <已完成>
 -- P215.2.2 always/function extraction attaches ResolvedDriver (目的: 让统一 binder 有完整输入) <已完成>
--- P215.2.3 EndpointBinder.bind_graph; assign stops writing endpoints (目的: 建立唯一 endpoint writer) <待做>
+-- P215.2.3 EndpointBinder.bind_graph; assign stops writing endpoints (目的: 建立唯一 endpoint writer) <进行中>
 -- P215.2.4 remove _attach_driver_contract/_attach_special_endpoint and edge-source rewrite (目的: 消除旧 producer) <待做>
 -- P215.2.5 struct/port/concat driver or explicit unsupported marker (目的: 覆盖剩余 endpoint 来源) <待做>
 -- P215.2.6 parity: every DRIVER edge bound, scope 19/19 + GPGPU + gate (目的: 验收统一 producer) <待做>

@@ -671,7 +671,8 @@ class GraphBuilder:
                 if not hasattr(self.graph, "_interface_links"):
                     self.graph._interface_links = []
                 self.graph._interface_links.extend(result.interface_links)
-
+        from .semantic.endpoint_binder import EndpointBinder
+        self._endpoint_bind_stats = EndpointBinder().bind_graph(self.graph)
         # [P0-3] 设置 interface 信号的 modport_dir
         self._set_interface_modport_dirs()
         # [iter_129] interface 成员级桥 (实例端口成员 ↔ interface 实例成员)
