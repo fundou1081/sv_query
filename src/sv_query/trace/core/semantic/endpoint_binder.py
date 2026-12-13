@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from ..endpoint_binding import binding_for_ref, edge_precision, is_dynamic_ref
 from ..graph.endpoints import LiteralRef, Precision, RepeatRef
 from ..graph.models import EdgeKind
-from .driver_contract import attach_resolved_driver, get_resolved_driver
+from .driver_contract import ResolvedDriver, attach_resolved_driver, get_resolved_driver
 
 
 @dataclass
@@ -38,38 +38,49 @@ class EndpointBinder:
     def bind_edge(self, edge) -> bool:
         driver = get_resolved_driver(edge)
         if driver is None:
-            self.stats.missing_driver += 1
+            if self.mark_unsupported:
+                attach_resolved_driver(edge, ResolvedDriver(
+                    dst=edge.dst, unsupported="missing_driver"))
+                self.stats.unsupported += 1
+            else:
+                self.stats.missing_driver += 1
             return False
         if driver.unsupported:
             self.stats.unsupported += 1
             return False
-        dynamic_dst = driver.dst_ref is None or is_dynamic_ref(driver.dst_ref)
-        dynamic_src = any(is_dynamic_ref(ref) for ref in driver.refs)
-        if dynamic_dst or dynamic_src:
-            if self.mark_unsupported:
-                attach_resolved_driver(edge, replace(
-                    driver, unsupported=("dynamic_destination" if dynamic_dst
-                                         else "dynamic_source")))
-                self.stats.unsupported += 1
-            else:
-                self.stats.skipped += 1
+        if self._skip_dynamic(edge, driver):
             return False
         if edge.src_end is not None and edge.dst_end is not None:
             self.stats.bound += 1
             return True
-        if self._bind_constant(edge, driver):
-            return True
-        if self._bind_signal(edge, driver):
-            return True
-        if self._bind_segments(edge, driver):
-            return True
+        for binder in (self._bind_constant, self._bind_signal,
+                       self._bind_segments):
+            if binder(edge, driver):
+                return True
+        self._record_failure(edge, driver)
+        return False
+
+    def _skip_dynamic(self, edge, driver) -> bool:
+        dynamic_dst = driver.dst_ref is None or is_dynamic_ref(driver.dst_ref)
+        dynamic_src = any(is_dynamic_ref(ref) for ref in driver.refs)
+        if not dynamic_dst and not dynamic_src:
+            return False
+        if self.mark_unsupported:
+            attach_resolved_driver(edge, replace(
+                driver, unsupported=("dynamic_destination" if dynamic_dst
+                                     else "dynamic_source")))
+            self.stats.unsupported += 1
+        else:
+            self.stats.skipped += 1
+        return True
+
+    def _record_failure(self, edge, driver) -> None:
         if self.mark_unsupported:
             attach_resolved_driver(edge, replace(
                 driver, unsupported="binding_unavailable"))
             self.stats.unsupported += 1
         else:
             self.stats.skipped += 1
-        return False
 
     def _bind_constant(self, edge, driver) -> bool:
         if not driver.constants:
