@@ -200,13 +200,13 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
     for item_ga in all_always:
         always, ga_ctx, ga = item_ga
         scope = _always_scope(module, module_name, ga, ga_ctx)
-        call_ctx = _scope_ctx(scope, {})
         # [铁律29] 使用 _collect_stmts_with_context 包装方法
         # 内部使用 StatementCollectorVisitor
         stmts_ctx = _collect_stmts_with_context(always, h=h, genvar_ctx=ga_ctx)
         for item in stmts_ctx:
             # [铁律29] StatementCollectorVisitor 返回 (node, ctx, ItemType)
             stmt, ctx, item_type = item
+            call_ctx = _scope_ctx(scope, ctx)
             from ..edge_factory import set_assignment_context
             set_assignment_context(ctx.get("source_location"))
             # [#8 2026-08-28] 把 genvar_ctx 塞进 adapter._genvar_context (id-keyed),

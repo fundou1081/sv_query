@@ -98,3 +98,10 @@ def test_generate_function_argument_scope(graph):
     _driver(graph, "m_gen_func.a", "m_gen_func.g.loc")
     _driver(graph, "m_gen_func.g.loc", "m_gen_func.q")
     assert "m_gen_func.loc" not in graph.nodes()
+
+
+def test_function_call_keeps_statement_context(graph):
+    edge = _driver(graph, "m_func_ctx.a", "m_func_ctx.q")
+    assert "en" in edge.condition and "rst_n" in edge.condition
+    edge2 = _driver(graph, "m_func_ctx.a", "m_func_ctx.q2")
+    assert edge2.condition == "en"

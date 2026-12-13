@@ -77,6 +77,20 @@ module m_always_ff(input clk, input logic en, input logic d, output logic q);
   end
 endmodule
 
+module m_func_ctx(input logic clk, input logic rst_n, input logic en,
+                  input logic a, output logic q, output logic q2);
+  function automatic logic f(input logic x);
+    return x;
+  endfunction
+  always_ff @(posedge clk) begin
+    if (!rst_n) q <= 1'b0;
+    else if (en) q <= f(a);
+  end
+  always_comb begin
+    if (en) q2 = f(a);
+  end
+endmodule
+
 module m_gen_func(input logic a, output logic q);
   function automatic logic f(input logic x);
     return x;
