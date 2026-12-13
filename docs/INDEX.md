@@ -213,6 +213,10 @@
 | [validation/reviews/2026-12-13_ffa2aa3e.md](validation/reviews/2026-12-13_ffa2aa3e.md) | **P211.5.2 review + re-audit**: READY WITH CAVEATS; lexical branch shadow/nested fixed; cache 4.6; gate 3951/0 |
 | [validation/reviews/2026-12-13_feb61ebb.md](validation/reviews/2026-12-13_feb61ebb.md) | **P211.6 review**: READY WITH CAVEATS; legacy scope mapper removed/guard; scanner 2775; gate 3952/0 |
 | [validation/reviews/2026-12-13_p211_7.md](validation/reviews/2026-12-13_p211_7.md) | **P211.7 final review**: PASS WITH CAVEATS; scope 19/19 + GPGPU smoke + bit layout; gate 3952/0 |
+| [validation/reviews/2026-12-13_p215_2_initial.md](validation/reviews/2026-12-13_p215_2_initial.md) | **P215.2.2 initial review**: NOT READY; multi-branch driver P1 |
+| [validation/reviews/2026-12-13_p215_2_readdendum2.md](validation/reviews/2026-12-13_p215_2_readdendum2.md) | **P215.2.2 re-audit 2**: NOT READY; same-condition residual P1 |
+| [validation/reviews/2026-12-13_p215_2_readdendum3.md](validation/reviews/2026-12-13_p215_2_readdendum3.md) | **P215.2.2 re-audit 3**: READY WITH CAVEATS; shared-source closed; constant P2 |
+| [validation/reviews/2026-12-13_p215_2_readdendum4.md](validation/reviews/2026-12-13_p215_2_readdendum4.md) | **P215.2.2 final review**: READY WITH CAVEATS; constant P2 closed; no P0/P1 |
 | [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |

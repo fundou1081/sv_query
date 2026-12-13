@@ -106,7 +106,7 @@ bound / explicit_unknown / missing_driver
 
 ```text
 P215.2.1  ADR + acceptance matrix (this document)                     done
-P215.2.2  always/function extraction attaches ResolvedDriver             done
+P215.2.2  always/function extraction attaches ResolvedDriver             done (reviewed)
 P215.2.3  add EndpointBinder.bind_graph; assign stops writing endpoints
 P215.2.4  remove _attach_driver_contract/_attach_special_endpoint and
           dynamic edge-source rewrite; endpoints come from binder only
@@ -174,4 +174,18 @@ always_extractor._attach_always_drivers
 function_extractor._attach_function_drivers
 test_p215_2_drivers.py: all DRIVER edges in always/function fixtures have driver
 graph_sha migrated; query_sha unchanged; cache 4.7
+```
+
+## 10. P215.2.2 closure
+
+Review chain: initial NOT READY (multi-branch P1) -> re-audit NOT READY
+(same-condition P1) -> READY WITH CAVEATS (shared-source P1 closed) ->
+READY WITH CAVEATS (constant P2 closed). No P0/P1.
+
+Remaining P2s are binder inputs, not blockers:
+
+```text
+explicit unknown instead of synthetic driver
+function COARSE marker/literal constants
+ternary/leaf, CLOCK/RESET exclusion, refs/width/select, no-endpoint assertions
 ```
