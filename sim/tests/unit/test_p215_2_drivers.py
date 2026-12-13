@@ -43,3 +43,16 @@ def test_same_condition_source_matching(graph):
         assert get_resolved_driver(edge).direct_copy is False
     edge = graph.get_edge("m_same_cond.c", "m_same_cond.q")
     assert get_resolved_driver(edge).direct_copy is True
+
+
+def test_shared_source_branches_use_condition_and_source(graph):
+    from sv_query.trace.core.semantic.driver_contract import get_resolved_driver
+    a_sel = graph.get_edge("m_shared_branch.a", "m_shared_branch.q")
+    assert get_resolved_driver(a_sel).condition == "sel"
+    assert get_resolved_driver(a_sel).direct_copy is False
+    a_else = [e for e in graph.get_edges(
+        "m_shared_branch.a", "m_shared_branch.q")
+        if get_resolved_driver(e).condition == "!sel"][0]
+    assert get_resolved_driver(a_else).direct_copy is True
+    b_sel = graph.get_edge("m_shared_branch.b", "m_shared_branch.q")
+    assert get_resolved_driver(b_sel).direct_copy is False

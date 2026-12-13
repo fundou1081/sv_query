@@ -153,7 +153,7 @@ class TestBackwardCompatibility:
     def test_previous_cache_version_is_invalidated(self, cache):
         """Previous graph schema must not be reused after a cutover."""
         path = cache._cache_path("oldschema-v2-tall")
-        body = {"version": "4.8", "sources_hash": "oldschema-v2-tall",
+        body = {"version": "4.9", "sources_hash": "oldschema-v2-tall",
                 "cached_at": "", "data": {"graph_data": {"n": 2}}}
         with gzip.open(path, "wt", encoding="utf-8") as f:
             json.dump(body, f)

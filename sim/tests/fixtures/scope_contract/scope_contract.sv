@@ -61,6 +61,14 @@ module m_gen_case(input logic a, output logic y);
   endcase
 endmodule
 
+module m_shared_branch(input logic sel, input logic a, input logic b,
+                       output logic q);
+  always_comb begin
+    if (sel) q = a + b;
+    else     q = a;
+  end
+endmodule
+
 module m_same_cond(input logic a, input logic b, input logic c, output logic q);
   always_comb begin
     q = a + b;
