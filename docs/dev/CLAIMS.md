@@ -252,7 +252,7 @@
 | C-233 | P215.2.4 acceptance: dead assign endpoint writers removed; EndpointBinder sole writer; test docs/ADR/PLAN aligned; edge-source rewrite remains tracked P2; independent review READY WITH CAVEATS no P0/P1 | review | `docs/validation/reviews/2026-12-13_p215_2_4.md`; gate 3960/0 | `verified` |
 | C-234 | P215.2.5 acceptance: struct member DRIVER edges bound by final binder; concat/function/binding failures explicit; dynamic source/destination explicit; independent review READY WITH CAVEATS no P0/P1; P2s (missing_driver, stats) tracked | review | `docs/validation/reviews/2026-12-13_p215_2_5_readdendum.md`; gate 3964/0 | `verified` |
 | C-235 | P215.2.6 acceptance: every DRIVER edge has driver + disposition; scope 77=57 bound+20 unsupported, 0 silent; struct/dynamic parity tests; final stats missing/skipped 0; review READY WITH CAVEATS no P0/P1; stats tautology/idempotence P2 tracked | review | `docs/validation/reviews/2026-12-13_p215_2_6.md`; gate 3967/0; GPGPU smoke ok | `verified` |
-| C-236 | P215.3.1 legacy oracle switch removed from cutover/bit_expansion producers; default graph unchanged (46017e4a); P214 harness tests now assert typed/legacy parity without oracle | code/test | `cutover_contract.py`; `bit_expansion.py`; gate 3966/0 | `scoped` |
+| C-236 | P215.3.1 legacy oracle switch removed from cutover/bit_expansion producers; default graph unchanged (46017e4a); P214 harness tests build a true legacy baseline by patching producers | code/test | `cutover_contract.py`; `bit_expansion.py`; gate 3966/0 | `scoped` |
 
 ---
 

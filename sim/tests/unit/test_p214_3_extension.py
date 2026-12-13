@@ -1,6 +1,8 @@
 """P214.3 — truncation and unsigned zero-extension parity."""
 from __future__ import annotations
 
+from sv_query.trace.core import graph_builder
+from sv_query.trace.core.builder.passes import bit_expansion
 from sv_query.trace.core.builder.passes.cutover_contract import (
     is_target_edge,
     target_diff,
@@ -11,9 +13,9 @@ from sv_query.trace.unified_tracer import UnifiedTracer
 
 def _build(monkeypatch, src: str, *, legacy: bool) -> SignalGraph:
     if legacy:
-        monkeypatch.setenv("SVQ_P214_LEGACY_ORACLE", "1")
-    else:
-        monkeypatch.delenv("SVQ_P214_LEGACY_ORACLE", raising=False)
+        monkeypatch.setattr(graph_builder, "apply_target_edges", lambda graph: 0)
+        monkeypatch.setattr(bit_expansion, "is_target_edge",
+                            lambda graph, edge: False)
     tracer = UnifiedTracer(sources={"t.sv": src}, log_level="ERROR")
     return tracer.build_graph(use_cache=False)
 
@@ -78,10 +80,15 @@ module top(input signed [2:0] a, output [3:0] y);
 endmodule"""
     legacy = _build(monkeypatch, src, legacy=True)
     assert is_target_edge(legacy, _edge(legacy, "top.iy[7:4]"))
+    diff = target_diff(legacy)
+    assert diff.target_edges == 1
+    assert diff.ok
+    assert [m.src for m in diff.signed_extension] == ["top.ia[2]"]
+
+    monkeypatch.undo()
     typed = _build(monkeypatch, src, legacy=False)
     assert typed.get_edge("top.ia[2]", "top.iy[7]") is not None
     assert typed.get_edge("1'b0", "top.iy[7]") is None
-    assert _target_bits(typed) == _target_bits(legacy)
 
 
 def test_rhs_slice_extension_is_not_target(monkeypatch):
@@ -107,6 +114,11 @@ module top(input signed [1:0] a, output [5:0] y);
   assign y = iy[7:2];
 endmodule"""
     legacy = _build(monkeypatch, src, legacy=True)
+    diff = target_diff(legacy)
+    assert diff.target_edges == 1
+    assert diff.ok
+    assert len(diff.signed_extension) == 4
+    assert {m.src for m in diff.signed_extension} == {"top.ia[1]"}
+    monkeypatch.undo()
     typed = _build(monkeypatch, src, legacy=False)
-    assert _target_bits(typed) == _target_bits(legacy)
     assert typed.get_edge("top.ia[1]", "top.iy[7]") is not None

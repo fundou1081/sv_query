@@ -1,6 +1,8 @@
 """P214.0 — target-path contract and read-only legacy/typed diff."""
 from __future__ import annotations
 
+from sv_query.trace.core import graph_builder
+from sv_query.trace.core.builder.passes import bit_expansion
 from sv_query.trace.core.builder.passes.cutover_contract import (
     is_target_edge,
     target_diff,
@@ -23,9 +25,9 @@ from sv_query.trace.unified_tracer import UnifiedTracer
 
 def _build(monkeypatch, src: str, *, legacy: bool = False) -> SignalGraph:
     if legacy:
-        monkeypatch.setenv("SVQ_P214_LEGACY_ORACLE", "1")
-    else:
-        monkeypatch.delenv("SVQ_P214_LEGACY_ORACLE", raising=False)
+        monkeypatch.setattr(graph_builder, "apply_target_edges", lambda graph: 0)
+        monkeypatch.setattr(bit_expansion, "is_target_edge",
+                            lambda graph, edge: False)
     tracer = UnifiedTracer(sources={"t.sv": src}, log_level="ERROR")
     return tracer.build_graph(use_cache=False)
 
