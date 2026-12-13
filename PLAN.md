@@ -22,7 +22,7 @@
 
 ## 当前项
 
-current item : P211.5 migrate expression-tree/OP_TERNARY branch metadata (目的: 消除 expression/branch 重复映射) <待做>
+current item : P211.6 delete duplicate mappers + anti-patch guard + one-time golden refresh (目的: 删重复 mapper 并一次性迁移 golden) <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
@@ -824,7 +824,7 @@ P211 root-cause scoped-signal resolver (2026-12-09) <进行中>
 -- P211.4c dynamic element query contract (fanout transparency) <已完成>
 -- P211.4d wire assign extractor after dynamic contract (superseded by P213.2 producer) <放弃>
 -- P211.4e wire always extractor after parity matrix (目的: always 提取接入 resolver，修 generate scope xfail) <已完成>
--- P211.5 migrate expression-tree/OP_TERNARY branch metadata (目的: 消除 expression/branch 重复映射) <待做>
+-- P211.5 migrate expression-tree/OP_TERNARY branch metadata (目的: 消除 expression/branch 重复映射) <已完成>
 -- P211.6 delete duplicate mappers + anti-patch guard + one-time golden refresh (目的: 删重复 mapper 并一次性迁移 golden) <待做>
 -- P211.7 independent review + full gate + CLAIMS/INDEX closure (目的: 独立 review 收口 scope issue) <待做>
 

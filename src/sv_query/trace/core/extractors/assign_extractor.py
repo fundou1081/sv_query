@@ -201,6 +201,24 @@ def _driver_for_edge(edge, ref, resolved):
     return None
 
 
+def _edge_resolved_ref(edge, meta, resolved, result):
+    ref = meta.get(edge.src)
+    if ref is not None:
+        return ref
+    candidates = [m for m in resolved.ref_meta
+                  if m.dynamic and m.array_element
+                  and m.base_id == edge.src and m.id != edge.src]
+    if len(candidates) != 1:
+        return None
+    ref = candidates[0]
+    edge.src = ref.id
+    if ref.id not in [n.id for n in result.nodes]:
+        result.nodes.append(TraceNode(
+            id=ref.id, name=ref.id, module=result.nodes[0].module
+            if result.nodes else "", kind=NodeKind.SIGNAL, width=ref.width))
+    return ref
+
+
 def _attach_driver_contract(assign, module, module_name, genvar_ctx,
                            result, start: int, *, h) -> None:
     """Attach typed driver metadata and endpoints to existing assign edges.
@@ -222,7 +240,8 @@ def _attach_driver_contract(assign, module, module_name, genvar_ctx,
         if edge.kind != EdgeKind.DRIVER:
             continue
         src_ref = None
-        built = _driver_for_edge(edge, meta.get(edge.src), resolved)
+        ref = _edge_resolved_ref(edge, meta, resolved, result)
+        built = _driver_for_edge(edge, ref, resolved)
         if built is not None:
             driver, src_ref = built
             attach_resolved_driver(edge, driver)

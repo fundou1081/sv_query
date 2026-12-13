@@ -35,7 +35,6 @@ def test_packed_range_select(graph):
     _driver(graph, "m_packed.a[3:0]", "m_packed.y")
 
 
-@pytest.mark.xfail(strict=True, reason="P211.2 dynamic array element ref is collapsed to parent")
 def test_unpacked_dynamic_element(graph):
     _driver(graph, "m_array.mem[i]", "m_array.y")
 
@@ -44,7 +43,6 @@ def test_system_call_argument(graph):
     _driver(graph, "m_syscall.a", "m_syscall.y")
 
 
-@pytest.mark.xfail(strict=True, reason="P211.2 user-call argument has no direct signal path")
 def test_user_call_argument(graph):
     _driver(graph, "m_usercall.a", "m_usercall.y")
 

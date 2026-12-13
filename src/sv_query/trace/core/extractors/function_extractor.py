@@ -26,12 +26,15 @@
 # - 副作用仅通过 append result.nodes/result.edges。
 # - 内部互调 _xxx(...) 带 h=h 自动转发。
 # ==============================================================================
+import logging
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from ..._safe import safe_attr, safe_str  # [iter_141] 非 utf8 防崩
 from ..builder.subroutine_expander import CallSiteInfo
 from ..graph.models import EdgeKind, NodeKind, SignalSource, TraceNode
-from ..._safe import safe_attr, safe_str  # [iter_141] 非 utf8 防崩
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -575,7 +578,6 @@ def _expand_nested_class_calls(method_def, receiver_id, receiver_class_name,
         if node is None:
             return
         k = str(getattr(node, 'kind', ''))
-        sk = str(getattr(node, 'statementKind', ''))
         if 'Call' in k or 'Invocation' in k:
             found.append(node)
             return
@@ -754,6 +756,43 @@ def _member_class_name(class_name: str, member_name: str, *, h: 'FunctionHelpers
     return None
 
 
+def _ensure_summary_node(module_name, lhs_name, call_arg, result):
+    dst_id = f"{module_name}.{lhs_name}"
+    src_id = f"{module_name}.{call_arg}"
+    ids = {n.id for n in result.nodes}
+    if dst_id not in ids:
+        result.nodes.append(TraceNode(
+            id=dst_id, name=lhs_name, module=module_name,
+            kind=NodeKind.SIGNAL, width=(1, 0)))
+    if src_id not in ids:
+        result.nodes.append(TraceNode(
+            id=src_id, name=call_arg, module=module_name,
+            kind=NodeKind.SIGNAL, width=(1, 0)))
+    return src_id, dst_id
+
+
+def _add_argument_summaries(module_name, lhs_name, param_map, func_name,
+                            ctx, result, *, h):
+    """Function result depends on its arguments: add summary data edges."""
+    if not lhs_name:
+        return
+    for call_arg in sorted(set(param_map.values())):
+        if not call_arg:
+            continue
+        src_id, dst_id = _ensure_summary_node(
+            module_name, lhs_name, call_arg, result)
+        if src_id == dst_id:
+            continue
+        if any(e.kind == EdgeKind.DRIVER for e in result.edges
+               if e.src == src_id and e.dst == dst_id):
+            continue
+        source = SignalSource(
+            signal=call_arg, full_expression=f"{func_name}({call_arg})", op="Call")
+        result.edges.append(h.edge_factory.make_edge(
+            src=src_id, dst=dst_id, kind=EdgeKind.DRIVER,
+            assign_type="continuous", ctx=ctx, source=source))
+
+
 def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_name,
                                  call_name, call_args, named_args, task_def, *, h: 'FunctionHelpers',
                                  receiver_id=None, receiver_class_name=None):
@@ -826,6 +865,8 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
 
         if is_function:
             func_name = h.adapter.get_function_name(task_def)
+            _add_argument_summaries(
+                module_name, lhs_name, param_map, func_name, ctx, result, h=h)
 
             # [NEW] 使用 SubroutineExpander 展开函数
             # 条件: 有条件分支的函数 OR 无内部驱动的简单函数(常量赋值)

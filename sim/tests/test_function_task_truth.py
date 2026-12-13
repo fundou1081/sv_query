@@ -67,6 +67,9 @@ class TestFunctionMultiTruth(unittest.TestCase):
             (f"{m}.b", f"{m}.sat_add", "DRIVER"),
             (f"{m}.c", f"{m}.sat_add", "DRIVER"),
             (f"{m}.sat_add", f"{m}.overflow", "DRIVER"),  # sat_add(a,b) > 200
+            (f"{m}.a", f"{m}.overflow", "DRIVER"),       # P211.5 arg summary
+            (f"{m}.b", f"{m}.overflow", "DRIVER"),
+            (f"{m}.c", f"{m}.overflow", "DRIVER"),
             (f"{m}.clamp", f"{m}.z", "DRIVER"),      # clamp(...) → z
             (f"{m}.a", f"{m}.y", "DRIVER"),          # abs_val(a) 分支
             (f"{m}.b", f"{m}.y", "DRIVER"),

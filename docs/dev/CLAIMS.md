@@ -239,6 +239,7 @@
 | C-220 | P215 decision: P214 whitelist/dual-producer is a proof phase only; root replacement makes EndpointCompiler the sole bit producer, removes is_target_edge/legacy oracle/target_cutover, requires P211 scope roots first, and permits snapshot v2/contract reset | design | `docs/dev/P215_ROOT_TYPED_REPLACEMENT.md`; PLAN P215 | `scoped` |
 | C-221 | P215.1 contract reset: endpoint kinds/precision/unknown semantics, LiteralRef normalization, RepeatRef limits, coarse port/bus decision, snapshot 1.0/2.0 matrix, cache/snapshot/IR version axes; no runtime change | design | `docs/dev/P215_1_CONTRACT_RESET.md`; `SNAPSHOT_SURFACE.md`; `P213_1_ENDPOINT_SCHEMA.md` | `verified` |
 | C-222 | P211.4e always generate scope: generate-block locals are carried through ScopeContext.relative_name; always_comb/ff LHS/RHS/clock/reset names resolve to `m.g.loc` instead of `m.loc`; 2 strict xfail promoted; no prefix patch; nested generate ancestor locals + cache 4.1 | code/test | `always_extractor._always_scope`; `modules._walk_generate`; `test_p211_scope_contract.py`; review `2026-12-13_b066c545.md` | `scoped` |
+| C-223 | P211.5 dynamic element + user-call: unpacked dynamic array source keeps element id (`mem[i]`), function argument summaries make `f(a)` a direct argument dependency of the call result; packed dynamic select and static parameter selects keep legacy base behavior; cache 4.2; 14/14 scope matrix | code/test | `assign_extractor._edge_resolved_ref`; `function_extractor._add_argument_summaries`; `test_p211_scope_contract.py` | `scoped` |
 
 ---
 

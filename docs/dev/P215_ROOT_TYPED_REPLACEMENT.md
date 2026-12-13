@@ -34,9 +34,8 @@ no shape-specific producer
 no runtime oracle/env switch
 ```
 
-The issue is also not closed: after P211.4e, two P211 scope rows remain
-(unpacked dynamic element, user-call argument); always_comb/ff generate scope
-now passes.
+The issue is also not closed: P211.4e + P211.5 close all four original scope rows; P211.6/P211.7
+still own mapper deletion and independent review.
 
 ## 2. Non-negotiable design
 
