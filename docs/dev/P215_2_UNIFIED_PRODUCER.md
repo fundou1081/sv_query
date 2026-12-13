@@ -107,7 +107,7 @@ bound / explicit_unknown / missing_driver
 ```text
 P215.2.1  ADR + acceptance matrix (this document)                     done
 P215.2.2  always/function extraction attaches ResolvedDriver             done (reviewed)
-P215.2.3  add EndpointBinder.bind_graph; assign stops writing endpoints
+P215.2.3  add EndpointBinder.bind_graph; assign stops writing endpoints       done (reviewed)
 P215.2.4  remove _attach_driver_contract/_attach_special_endpoint and
           dynamic edge-source rewrite; endpoints come from binder only
 P215.2.5  struct/port/concat drivers get ResolvedDriver or explicit
@@ -189,3 +189,12 @@ explicit unknown instead of synthetic driver
 function COARSE marker/literal constants
 ternary/leaf, CLOCK/RESET exclusion, refs/width/select, no-endpoint assertions
 ```
+
+## 11. P215.2.3 closure
+
+Review chain: initial NOT READY (cache 5.1, dynamic-destination bypass) ->
+READY WITH CAVEATS (both P1s closed). No P0/P1.
+
+Binder runs once at the end of edge extraction, before target/bit expansion.
+Cache 5.2 invalidates pre-binder graphs. Remaining P2s are P215.2.4 cleanup:
+dead assign endpoint writers, stats/unknown policy, function COARSE.
