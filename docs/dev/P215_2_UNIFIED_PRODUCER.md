@@ -225,3 +225,15 @@ disposition: endpoints, explicit unsupported marker, or synthetic
 unresolved_source 2, dynamic_source 1); final stats missing=0, skipped=0.
 Struct: 4 bound + 2 binding_unavailable. Dynamic source/destination explicit.
 Review: READY WITH CAVEATS, no P0/P1.
+
+## 15. P215.3.1 oracle removal
+
+`SVQ_P214_LEGACY_ORACLE` is gone from production. P214 parity tests now build
+an independent legacy baseline by monkeypatching `graph_builder.apply_target_edges`
+to 0 and `bit_expansion.is_target_edge` to False. Default graph/query
+fingerprint is unchanged (46017e4a). Review: initial NOT READY (tautological
+parity) -> READY WITH CAVEATS after true legacy/typed independence. No P0/P1.
+
+P215.3.2 (all-edge EndpointCompiler, delete `target_cutover`/`bit_expansion`)
+is not started: a blunt all-edge replacement produced 65 regressions and was
+reverted. It needs a class-by-class coverage inventory and parity matrix first.

@@ -223,6 +223,9 @@
 | [validation/reviews/2026-12-13_p215_2_5_initial.md](validation/reviews/2026-12-13_p215_2_5_initial.md) | **P215.2.5 initial review**: NOT READY; silent unbound struct/assign DRIVER edges |
 | [validation/reviews/2026-12-13_p215_2_5_readdendum.md](validation/reviews/2026-12-13_p215_2_5_readdendum.md) | **P215.2.5 final review**: READY WITH CAVEATS; R-01 closed; no P0/P1 |
 | [validation/reviews/2026-12-13_p215_2_6.md](validation/reviews/2026-12-13_p215_2_6.md) | **P215.2.6 review**: READY WITH CAVEATS; parity true; no P0/P1 |
+| [validation/reviews/2026-12-14_p215_3_1_initial.md](validation/reviews/2026-12-14_p215_3_1_initial.md) | **P215.3.1 initial review**: NOT READY; tautological P214.3 parity |
+| [validation/reviews/2026-12-14_p215_3_1_readdendum.md](validation/reviews/2026-12-14_p215_3_1_readdendum.md) | **P215.3.1 re-audit**: NOT READY; truncation/zero still tautological |
+| [validation/reviews/2026-12-14_p215_3_1_readdendum2.md](validation/reviews/2026-12-14_p215_3_1_readdendum2.md) | **P215.3.1 final review**: READY WITH CAVEATS; R-01 closed |
 | [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |
