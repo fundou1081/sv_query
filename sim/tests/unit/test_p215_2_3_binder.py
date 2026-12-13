@@ -13,6 +13,12 @@ module top(input logic [7:0] a, input logic [7:0] b, output logic [7:0] y,
 endmodule
 """
 
+DYN_SRC = """
+module m(input logic [3:0] idx, output logic [7:0] q);
+  always_comb q[idx] = 1'b0;
+endmodule
+"""
+
 
 def _build():
     return UnifiedTracer(sources={"t.sv": SRC}, log_level="ERROR").build_graph(
@@ -41,3 +47,14 @@ def test_binder_stats_account_for_every_driver(monkeypatch):
     assert isinstance(stats, BindStats)
     assert stats.bound == 3
     assert stats.missing_driver == 0
+
+
+def test_dynamic_destination_is_never_bound():
+    tracer = UnifiedTracer(sources={"t.sv": DYN_SRC}, log_level="ERROR")
+    graph = tracer.build_graph(use_cache=False)
+    edge = graph.get_edge("1'b0", "m.q[idx]")
+    assert edge is not None
+    assert edge.src_end is None
+    assert edge.dst_end is None
+    assert edge.precision is None
+    assert tracer._endpoint_bind_stats.skipped >= 1

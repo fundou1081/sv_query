@@ -38,14 +38,16 @@ class EndpointBinder:
         if driver is None:
             self.stats.missing_driver += 1
             return False
-        if driver.dst_ref is None:
+        if driver.dst_ref is None or is_dynamic_ref(driver.dst_ref):
             self.stats.skipped += 1
             return False
         if self._bind_constant(edge, driver):
             return True
         if self._bind_signal(edge, driver):
             return True
-        self._bind_segments(edge, driver)
+        if self._bind_segments(edge, driver):
+            return True
+        self.stats.skipped += 1
         return False
 
     def _bind_constant(self, edge, driver) -> bool:

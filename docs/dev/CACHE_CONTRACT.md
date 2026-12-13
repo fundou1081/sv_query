@@ -40,7 +40,7 @@ Changing any field must produce a different key:
 filelists, resolved source bytes, `+define+` values, filelist `+incdir+` dirs and
 all HDL headers under those dirs are hashed. Sources mode hashes explicit
 include-dir headers. Missing/unreadable closure members raise `CacheKeyError`
-(explicit cache miss), never skip. P195.1.
+(explicit cache miss), never skip. P195.2.
 
 ### Extractor semantics
 
@@ -64,7 +64,7 @@ Every entry self-describes:
 Version axes are independent: `CACHE_VERSION` (graph/build schema),
 `SNAPSHOT_VERSION` (snapshot payload), `IR_VERSION` (expression IR). A graph-shape
 or endpoint-producer change bumps `CACHE_VERSION`; a snapshot endpoint-kind change
-bumps `SNAPSHOT_VERSION`. Current cache schema is 5.1.
+bumps `SNAPSHOT_VERSION`. Current cache schema is 5.2.
 
 Current graph cache stores **graph + MIG + path-resolver state**. The manifest
 declares the actual capabilities (`graph`, and `mig` when
@@ -74,7 +74,7 @@ capability; a manifest that claims MIG without `module_graph_data` is a miss.
 Class hierarchy is still not cached. P197.7 extends P195.2/P194.2a.
 
 A missing manifest or missing required capability is a **miss**, not a partial
-hit. Old entries (schema 3.4 and earlier) are rejected by the cache version. P195.1
+hit. Old entries (schema 3.4 and earlier) are rejected by the cache version. P195.2
 covers closure hashing; P195.2 covers capability enforcement; P197.7 covers MIG.
 
 ## 3. Default policy
