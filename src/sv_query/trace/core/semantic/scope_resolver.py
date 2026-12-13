@@ -39,8 +39,10 @@ class ScopeContext:
         """Qualify a local name relative to the module (no module prefix)."""
         if not name:
             return name
-        full = self.qualify(name)
         prefix = self.module_path + "."
+        if name[:len(prefix)] == prefix:
+            return name[len(prefix):]
+        full = self.qualify(name)
         return full[len(prefix):] if full[:len(prefix)] == prefix else full
 
     def qualify(self, name: str) -> str:
