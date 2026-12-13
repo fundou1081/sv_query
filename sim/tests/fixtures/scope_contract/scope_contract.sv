@@ -61,6 +61,13 @@ module m_gen_case(input logic a, output logic y);
   endcase
 endmodule
 
+module m_same_const(output logic q);
+  always_comb begin
+    q = 1'b0;
+    q = 1'b1;
+  end
+endmodule
+
 module m_shared_branch(input logic sel, input logic a, input logic b,
                        output logic q);
   always_comb begin

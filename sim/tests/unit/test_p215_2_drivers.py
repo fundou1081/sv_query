@@ -56,3 +56,9 @@ def test_shared_source_branches_use_condition_and_source(graph):
     assert get_resolved_driver(a_else).direct_copy is True
     b_sel = graph.get_edge("m_shared_branch.b", "m_shared_branch.q")
     assert get_resolved_driver(b_sel).direct_copy is False
+
+
+def test_same_condition_constants_keep_their_own_value(graph):
+    from sv_query.trace.core.semantic.driver_contract import get_resolved_driver
+    assert get_resolved_driver(graph.get_edge("1'b0", "m_same_const.q")).constants == ("1'b0",)
+    assert get_resolved_driver(graph.get_edge("1'b1", "m_same_const.q")).constants == ("1'b1",)

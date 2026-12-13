@@ -220,16 +220,31 @@ def _source_matches(entry, edge):
                for m in entry[0].ref_meta)
 
 
+def _constant_matches(entry, edge):
+    return edge.src in entry[0].constants
+
+
+def _exact_entry(entries, edge):
+    return [e for e in entries if e[1] == edge.condition
+            and (_source_matches(e, edge) or _constant_matches(e, edge))]
+
+
+def _only_match(entries):
+    return entries[0] if len(entries) == 1 else None
+
+
 def _select_driver_entry(entries, edge):
-    by_cond_and_source = [e for e in entries
-                          if e[1] == edge.condition and _source_matches(e, edge)]
-    if by_cond_and_source:
-        return by_cond_and_source[-1]
+    exact = _exact_entry(entries, edge)
+    if exact:
+        return exact[-1]
+    by_source = _only_match([e for e in entries if _source_matches(e, edge)])
+    if by_source:
+        return by_source
+    by_constant = _only_match([e for e in entries if _constant_matches(e, edge)])
+    if by_constant:
+        return by_constant
     by_condition = [e for e in entries if e[1] == edge.condition]
-    if by_condition:
-        return by_condition[-1]
-    by_source = [e for e in entries if _source_matches(e, edge)]
-    return by_source[0] if len(by_source) == 1 else None
+    return by_condition[-1] if by_condition else None
 
 
 def _attach_always_drivers(result, start, resolved_by_dst):
