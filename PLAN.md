@@ -4,7 +4,7 @@
 > 迭代记录（private iteration archive: ）是**历史**；本文件是**现在做什么、做到哪**。
 >
 > 维护规则见 [AGENTS.md §2](AGENTS.md) 与 [PLANNING_DISCIPLINE](docs/dev/PLANNING_DISCIPLINE.md)；
-> 修复流程见 [LOOP](docs/dev/LOOP.md)；机械校验：`python3 tools/check_plan.py`。
+> 修复流程见 [issue fix loop](docs/dev/issue_fix_loop.md)；机械校验：`python3 tools/check_plan.py`。
 >
 > 格式（每行一项，子项用 `-- ` 前缀，id 全局唯一）：
 > ```

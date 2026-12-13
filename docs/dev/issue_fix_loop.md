@@ -1,7 +1,7 @@
-# LOOP — 修复流程（先证明可修，再做根本修复）
+# ISSUE FIX LOOP — 修复流程（先证明可修，再做根本修复）
 
 Date: 2026-12-13
-Status: active process contract
+Status: active process contract (简称 LOOP)
 Applies to: every bug fix, semantic change, migration, or architecture change
 Companions: [PLANNING_DISCIPLINE](PLANNING_DISCIPLINE.md),
 [CODE_REVIEW_PROTOCOL](CODE_REVIEW_PROTOCOL.md),
@@ -393,7 +393,7 @@ endpoint unknown/COARSE 语义重定义
 每次修复开始前：
 
 ```text
-[ ] 读了 LOOP.md
+[ ] 读了 issue_fix_loop.md
 [ ] 读了 SEMANTIC_CONTRACTS / 相关设计文档
 [ ] 写清 issue card
 [ ] 复现并记录 baseline
@@ -460,7 +460,7 @@ P215 = Stage 4/5 根本修复
 AGENTS.md                 入口与硬边界
 PLAN.md                   唯一计划源（当前项写目的/验收）
 PLANNING_DISCIPLINE.md    计划格式、目的、replan
-LOOP.md                   修复流程与根因门禁
+issue_fix_loop.md                   修复流程与根因门禁
 CODE_REVIEW_PROTOCOL.md   独立审查
 SEMANTIC_CONTRACTS.md     跨命令语义契约
 P215_ROOT_TYPED_REPLACEMENT.md  当前架构根替换

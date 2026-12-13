@@ -82,7 +82,7 @@ tag 前必须通过 `tools/release_preflight.py --tag <tag> --review <artifact> 
 
 ## 4. 工作流程
 
-0. 任何修复先走 [LOOP](docs/dev/LOOP.md)：复现 -> 根因 -> 可修复性证明 ->
+0. 任何修复先走 [issue fix loop](docs/dev/issue_fix_loop.md)：复现 -> 根因 -> 可修复性证明 ->
    根本方案 -> 单实现替换 -> E2E 验收；禁止把临时特调当最终修复。
 1. 更新 `PLAN.md`：当前阶段每个计划项写 `(目的: ...)`，并在 `current item`
    下写“当前主任务”块（目的/本步只做/完成判据/禁止/下一步）；
