@@ -22,7 +22,7 @@
 
 ## 当前项
 
-current item : P211.7 independent review + full gate + CLAIMS/INDEX closure (目的: 独立 review 收口 scope issue) <待做>
+current item : P215.2 unified expression-to-endpoint producer for assign/always/struct/ports (目的: 删除形状特调与 _attach_special_endpoint) <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
@@ -815,7 +815,7 @@ P212 typed edge/layout contract (2026-12-11) (superseded by P215) <放弃>
 -- P212.4e delete legacy inference; golden refresh (superseded by P215) <放弃>
 -- P212.5 full gate + one-time golden refresh + independent review (superseded by P215) <放弃>
 
-P211 root-cause scoped-signal resolver (2026-12-09) <进行中>
+P211 root-cause scoped-signal resolver (2026-12-09) <已完成>
 -- P211.1 inventory every scope/name path + 13-row contract matrix fixtures <已完成>
 -- P211.2 ScopeContext + canonical naming core + equivalence tests <已完成>
 -- P211.3 ResolvedExpr AST traversal + contract comparison <已完成>
@@ -828,7 +828,7 @@ P211 root-cause scoped-signal resolver (2026-12-09) <进行中>
 -- P211.5.1 dynamic element + user-call + function scope (目的: 关闭剩余 scope xfail，function 调用保持语句上下文) <已完成>
 -- P211.5.2 expression-tree/OP_TERNARY branch metadata (目的: 消除 expression/branch 重复映射) <已完成>
 -- P211.6 delete duplicate mappers + anti-patch guard + one-time golden refresh (目的: 删重复 mapper 并一次性迁移 golden) <已完成>
--- P211.7 independent review + full gate + CLAIMS/INDEX closure (目的: 独立 review 收口 scope issue) <待做>
+-- P211.7 independent review + full gate + CLAIMS/INDEX closure (目的: 独立 review 收口 scope issue) <已完成>
 
 P210 opensource deferred-suite triage (2026-12-08) <进行中>
 -- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) <阻塞>

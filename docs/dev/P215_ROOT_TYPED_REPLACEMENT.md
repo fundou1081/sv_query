@@ -34,8 +34,8 @@ no shape-specific producer
 no runtime oracle/env switch
 ```
 
-The issue is also not closed: P211.4e + P211.5 close all four original scope rows; P211.6/P211.7
-still own mapper deletion and independent review.
+The issue is also not closed: P211.4e–P211.7 close all original scope rows (19/19, 0 xfail); the next step
+is P215.2 unified producer.
 
 ## 2. Non-negotiable design
 

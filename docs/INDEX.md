@@ -211,6 +211,7 @@
 | [validation/reviews/2026-12-13_d29e7a38.md](validation/reviews/2026-12-13_d29e7a38.md) | **P211.5 review + 2 re-audits**: READY WITH CAVEATS; dynamic/user-call/function scope closed; cache 4.4; gate 3948/0 |
 | [validation/reviews/2026-12-13_ffa2aa3e.md](validation/reviews/2026-12-13_ffa2aa3e.md) | **P211.5.2 review + re-audit**: READY WITH CAVEATS; lexical branch shadow/nested fixed; cache 4.6; gate 3951/0 |
 | [validation/reviews/2026-12-13_feb61ebb.md](validation/reviews/2026-12-13_feb61ebb.md) | **P211.6 review**: READY WITH CAVEATS; legacy scope mapper removed/guard; scanner 2775; gate 3952/0 |
+| [validation/reviews/2026-12-13_p211_7.md](validation/reviews/2026-12-13_p211_7.md) | **P211.7 final review**: PASS WITH CAVEATS; scope 19/19 + GPGPU smoke + bit layout; gate 3952/0 |
 | [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |
