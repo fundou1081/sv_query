@@ -26,11 +26,10 @@ from .ast_utils import unwrap  # [V6.3+3 2026-07-27] (kind_matches 已随 Step 6
 from .builder.subroutine_expander import SubroutineExpander  # [Step 7] CallSiteInfo 已随 function_extractor 拆走
 from .edge_factory import TraceEdgeFactory
 from .extractor_models import ExtractorResult  # [P1 cycle 9] 共享
-from .extractors._common import get_signal, scope_signal_name
+from .extractors._common import get_signal
 from .graph.models import EdgeKind, NodeKind, SignalSource, TraceNode
+from .semantic.scope_resolver import ScopeContext
 from .semantic_adapter import SemanticAdapter
-
-# [V6.9] SignalExpressionVisitor removed — using semantic_adapter
 
 logger = logging.getLogger(__name__)
 
@@ -238,15 +237,15 @@ class DriverExtractor:
         """[Phase 8 / Fix F 2026-7-14 + 2026-7-15] Like _get_all_signals but filters out
         compile-time constants (Parameter, EnumValue, localparam, etc.).
 
-        These symbols look like signals but are not real hardware signals.
-        Returning them as drivers would pollute trace_fanin results.
-
         [FIX 2026-7-15] `module` enables resolution of Syntax AST nodes (IdentifierNameSyntax)
         via safe_attr(module, "body", []).lookupName().
         """
         if signal is None:
             return []
-        names = [scope_signal_name(n, genvar_ctx) for n in (
+        module_name = (self.adapter.get_module_name(module)
+                       if module is not None else "")
+        scope = ScopeContext.from_legacy_ctx(module_name, genvar_ctx, module)
+        names = [scope.relative_name(n) for n in (
             self._signal_visitor._extract_signals_from_expr(signal, genvar_ctx) or [])]
         return self._filter_compile_time_signal_names(signal, names, module=module)
 

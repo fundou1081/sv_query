@@ -59,15 +59,15 @@ def test_resolved_names_are_deduplicated_in_order():
     assert got == ("m.g.loc", "m.a")
 
 
-def test_naming_core_matches_legacy_scope_helper():
-    from sv_query.trace.core.extractors._common import scope_signal_name
-
+def test_naming_core_contract_table():
     legacy = {"__scope_path__": "g", "__scope_local_map__": {"loc": "g"},
               "__scope_locals__": {"loc"}}
     ctx = ScopeContext.from_legacy_ctx("m", legacy)
     resolver = ScopedSignalResolver()
-    for name in ("loc", "loc[3:0]", "a", "u.y"):
-        assert resolver.qualify(name, ctx) == f"m.{scope_signal_name(name, legacy)}"
+    assert resolver.qualify("loc", ctx) == "m.g.loc"
+    assert resolver.qualify("loc[3:0]", ctx) == "m.g.loc[3:0]"
+    assert resolver.qualify("a", ctx) == "m.a"
+    assert resolver.qualify("u.y", ctx) == "m.u.y"
 
 
 def _rhs_by_lhs():

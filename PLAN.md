@@ -22,7 +22,7 @@
 
 ## 当前项
 
-current item : P211.6 delete duplicate mappers + anti-patch guard + one-time golden refresh (目的: 删重复 mapper 并一次性迁移 golden) <待做>
+current item : P211.6 delete duplicate mappers + anti-patch guard + one-time golden refresh (目的: 删重复 mapper 并一次性迁移 golden) <进行中>
 
 ## 🎯 当前主任务（每次开工先读）
 
@@ -827,7 +827,7 @@ P211 root-cause scoped-signal resolver (2026-12-09) <进行中>
 -- P211.5 migrate expression-tree/OP_TERNARY branch metadata (目的: 消除 expression/branch 重复映射) <已完成>
 -- P211.5.1 dynamic element + user-call + function scope (目的: 关闭剩余 scope xfail，function 调用保持语句上下文) <已完成>
 -- P211.5.2 expression-tree/OP_TERNARY branch metadata (目的: 消除 expression/branch 重复映射) <已完成>
--- P211.6 delete duplicate mappers + anti-patch guard + one-time golden refresh (目的: 删重复 mapper 并一次性迁移 golden) <待做>
+-- P211.6 delete duplicate mappers + anti-patch guard + one-time golden refresh (目的: 删重复 mapper 并一次性迁移 golden) <进行中>
 -- P211.7 independent review + full gate + CLAIMS/INDEX closure (目的: 独立 review 收口 scope issue) <待做>
 
 P210 opensource deferred-suite triage (2026-12-08) <进行中>
