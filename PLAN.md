@@ -22,7 +22,7 @@
 
 ## 当前项
 
-current item : P215.2.2 always/function extraction attaches ResolvedDriver (目的: 让统一 binder 有完整输入) <待做>
+current item : P215.2.2 always/function extraction attaches ResolvedDriver (目的: 让统一 binder 有完整输入) <进行中>
 
 ## 🎯 当前主任务（每次开工先读）
 
@@ -800,7 +800,7 @@ P215 root typed graph replacement (2026-12-13) (目的: 让 typed endpoint compi
 -- P215.1 contract reset: snapshot v2 + endpoint/unknown semantics + acceptance matrix (目的: 先定义唯一 producer 的契约与验收面) <已完成>
 -- P215.2 unified expression-to-endpoint producer for assign/always/struct/ports (目的: 删除形状特调与 _attach_special_endpoint) <进行中>
 -- P215.2.1 ADR + endpoint binder acceptance matrix (目的: 定义唯一 writer 与迁移顺序) <已完成>
--- P215.2.2 always/function extraction attaches ResolvedDriver (目的: 让统一 binder 有完整输入) <待做>
+-- P215.2.2 always/function extraction attaches ResolvedDriver (目的: 让统一 binder 有完整输入) <进行中>
 -- P215.3 single bit producer: EndpointCompiler applies all edges; delete bit_expansion/target_cutover/oracle (目的: 一份语义只留一份实现) <待做>
 -- P215.4 typed-first query: remove legacy fallback paths; explicit unknown only (目的: 查询不再依赖旧图兜底) <待做>
 -- P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync (目的: 版本与契约跟随唯一 producer) <待做>

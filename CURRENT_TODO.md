@@ -3,13 +3,13 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-13（P215.2.1 ADR done; next P215.2.2 ResolvedDriver）
+> **最后更新**: 2026-12-13（P215.2.2 resolved drivers attached; gate pending）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.2.2 always/function extraction attaches ResolvedDriver** `<待做>`
+- **当前 item**: **P215.2.2 always/function extraction attaches ResolvedDriver** `<进行中>`
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。
@@ -23,7 +23,7 @@
   - P211 scope matrix：**19 pass / 0 xfail**；root scope 行已收口，P211.6/P211.7 未完成前仍不宣称 issue 完成。
 - **执行顺序**:
   - P215.1 契约重置 ✅
-  - P211 scope 全部完成 ✅；P215.2.1 ADR 完成；下一步 P215.2.2 给 always/function 边附 ResolvedDriver
+  - P211 scope 全部完成 ✅；P215.2.1 ADR ✅；P215.2.2 已给 always/function 边附 ResolvedDriver，gate 待跑。
   - P215.2 统一 expression→endpoint producer
   - P215.3 单一 bit producer，删除 legacy/whitelist
   - P215.4 typed-first query
@@ -39,7 +39,7 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3952 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  3953 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 

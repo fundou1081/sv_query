@@ -106,7 +106,7 @@ bound / explicit_unknown / missing_driver
 
 ```text
 P215.2.1  ADR + acceptance matrix (this document)                     done
-P215.2.2  always/function extraction attaches ResolvedDriver
+P215.2.2  always/function extraction attaches ResolvedDriver             done
 P215.2.3  add EndpointBinder.bind_graph; assign stops writing endpoints
 P215.2.4  remove _attach_driver_contract/_attach_special_endpoint and
           dynamic edge-source rewrite; endpoints come from binder only
@@ -164,4 +164,14 @@ F. struct/port: either bound or explicit unsupported, no silent None
 - no second scope/type resolver
 - no golden refresh to hide missing endpoints
 - no query fallback removal in this phase (P215.4)
+```
+
+
+## 9. P215.2.2 evidence
+
+```text
+always_extractor._attach_always_drivers
+function_extractor._attach_function_drivers
+test_p215_2_drivers.py: all DRIVER edges in always/function fixtures have driver
+graph_sha migrated; query_sha unchanged; cache 4.7
 ```

@@ -36,7 +36,8 @@ from pyslang.pyslang.ast import ExpressionKind, StatementKind, UnaryOperator  # 
 
 from ..ast_utils import kind_matches, unwrap
 from ..graph.models import EdgeKind, NodeKind, TraceNode
-from ..semantic.scope_resolver import ScopeContext
+from ..semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver, get_resolved_driver
+from ..semantic.scope_resolver import ScopeContext, resolve_expr
 from ._common import safe_symbol_name  # [iter_141] symbol 名安全提取 (非 utf8 防护)
 
 logger = logging.getLogger(__name__)
@@ -180,6 +181,49 @@ def _scope_ctx(scope, ctx):
     return out
 
 
+def _always_expr_ctx(module, module_name, scope, genvar_ctx):
+    if scope is not None:
+        return scope
+    return ScopeContext(module_name, "", {}, genvar_ctx or {}, module)
+
+
+def _driver_inputs(edge, resolved, result):
+    refs = []
+    if resolved is not None:
+        refs = [m for m in resolved.ref_meta
+                if m.id == edge.src or m.base_id == edge.src]
+    constants = (edge.src,) if resolved is not None and edge.src in resolved.constants else ()
+    node = next((n for n in result.nodes if n.id == edge.src), None)
+    if not refs and not constants:
+        refs = [DriverRef(id=edge.src, base_id=edge.src,
+                          width=getattr(node, "width", None),
+                          signed=getattr(node, "is_signed", None))]
+    return refs, constants, node
+
+
+def _always_driver(edge, resolved, result):
+    refs, constants, node = _driver_inputs(edge, resolved, result)
+    drivers = tuple(DriverRef(
+        id=m.id, base_id=m.base_id,
+        width=m.width if m.width is not None else getattr(node, "width", None),
+        signed=m.signed if m.signed is not None else getattr(node, "is_signed", None),
+        array_element=m.array_element, dynamic=m.dynamic,
+        select=(m.select.kind, m.select.msb, m.select.lsb) if m.select else None)
+        for m in refs)
+    direct = bool(resolved is not None and resolved.direct and len(refs) == 1)
+    return ResolvedDriver(dst=edge.dst, refs=drivers, constants=constants,
+                          condition=edge.condition, direct_copy=direct)
+
+
+def _attach_always_drivers(result, start, resolved_by_dst):
+    for edge in result.edges[start:]:
+        if edge.kind != EdgeKind.DRIVER or get_resolved_driver(edge) is not None:
+            continue
+        entry = resolved_by_dst.get(edge.dst)
+        resolved = entry[0] if entry else None
+        attach_resolved_driver(edge, _always_driver(edge, resolved, result))
+
+
 def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = None, *, h: 'AlwaysHelpers'):
     """[REFACTOR 2026-06-26] 处理 always 块 (含 always_ff/always_comb/always_latch).
 
@@ -193,6 +237,8 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
     # (e.g. `for(i...) begin: gen always_ff @(posedge clk) acc[i] <= data_in; end`)
     # 在 GenerateBlockArray.entries 里, 需要 get_generate_always_blocks 补上,
     # 否则 generate 内所有 procedural 赋值没有 DRIVER 边。
+    edge_start = len(result.edges)
+    resolved_by_dst = {}
     all_always = [(a, None, None) for a in h.adapter.get_always_blocks(module)]
     for ga in h.adapter.get_generate_always_blocks(module):
         all_always.append((ga["always"], ga["genvar_ctx"], ga))
@@ -285,8 +331,14 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                         TraceNode(id=dst_node_id, name=lhs, module=module_name, kind=kind, width=(1, 0))
                     )
 
+                resolved = resolve_expr(
+                    rhs_expr, _always_expr_ctx(module, module_name, scope, ga_ctx))
+                resolved_by_dst[dst_node_id] = (resolved, scope)
+
                 # [V6.9] 如果 ctx["leaf_name"] 存在, 说明 ternary 已在 _flatten_assignments
-                # 中展开。直接使用 leaf_name + ctx["condition"] 创建 edge.                    # [V6.9] 如果 ctx["leaf_name"] 存在, 说明 ternary 已在 _flatten_assignments
+                # 中展开。直接使用 leaf_name + ctx["condition"] 创建 edge.
+
+                # [V6.9] 如果 ctx["leaf_name"] 存在, 说明 ternary 已在 _flatten_assignments
                 # 中展开。直接使用 leaf_name + ctx["condition"] 创建 edge.
                 leaf_from_ctx = ctx.get("leaf_name", "")
                 if leaf_from_ctx:
@@ -671,6 +723,9 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
 )
 
 
+
+
+    _attach_always_drivers(result, edge_start, resolved_by_dst)
 
 
 def _add_condition_drivers(dst_node_id: str,

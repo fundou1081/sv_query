@@ -1,0 +1,27 @@
+"""P215.2.2 — always/function DRIVER edges carry ResolvedDriver."""
+from pathlib import Path
+
+import pytest
+
+from sv_query.trace.core.semantic.driver_contract import get_resolved_driver
+from sv_query.trace.unified_tracer import UnifiedTracer
+
+FIXTURE = Path(__file__).resolve().parents[1] / "fixtures/scope_contract/scope_contract.sv"
+MODULES = ("m_always_comb", "m_always_ff", "m_func_ctx", "m_gen_func",
+           "m_usercall", "m_ternary", "m_nested", "m_tern_gen", "m_tern_nested")
+
+
+@pytest.fixture(scope="module")
+def graph():
+    return UnifiedTracer(files=[str(FIXTURE)], log_level="ERROR").build_graph(use_cache=False)
+
+
+def test_always_and_function_drivers_are_attached(graph):
+    missing = []
+    for src, dst in graph.edges():
+        if not any(m in src or m in dst for m in MODULES):
+            continue
+        for edge in graph.get_edges(src, dst):
+            if edge.kind.name == "DRIVER" and get_resolved_driver(edge) is None:
+                missing.append((src, dst))
+    assert missing == []

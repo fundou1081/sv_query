@@ -33,6 +33,7 @@ from typing import Any, Callable
 from ..._safe import safe_attr, safe_str  # [iter_141] 非 utf8 防崩
 from ..builder.subroutine_expander import CallSiteInfo
 from ..graph.models import EdgeKind, NodeKind, SignalSource, TraceNode
+from ..semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver, get_resolved_driver
 from ..semantic.scope_resolver import ScopeContext
 
 logger = logging.getLogger(__name__)
@@ -794,6 +795,19 @@ def _add_argument_summaries(module_name, lhs_name, param_map, func_name,
             assign_type="continuous", ctx=ctx, source=source))
 
 
+def _attach_function_drivers(result, start):
+    for edge in result.edges[start:]:
+        if edge.kind != EdgeKind.DRIVER or get_resolved_driver(edge) is not None:
+            continue
+        node = next((n for n in result.nodes if n.id == edge.src), None)
+        ref = DriverRef(id=edge.src, base_id=edge.src,
+                        width=getattr(node, "width", None),
+                        signed=getattr(node, "is_signed", None))
+        attach_resolved_driver(edge, ResolvedDriver(
+            dst=edge.dst, refs=(ref,), condition=edge.condition,
+            direct_copy=False))
+
+
 def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_name,
                                  call_name, call_args, named_args, task_def, *, h: 'FunctionHelpers',
                                  receiver_id=None, receiver_class_name=None):
@@ -804,6 +818,7 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
     receiver_class_name: [iter_157 E5/E13] receiver 的类型名 (嵌套调用解析
     成员 receiver 用), None = module 调用。
     """
+    edge_start = len(result.edges)
     scope = ScopeContext.from_legacy_ctx(module_name, ctx, module)
     if lhs_name:
         lhs_name = scope.relative_name(lhs_name)
@@ -1269,6 +1284,7 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
                     import traceback as _tb
                     logger.warning("nested class call expand failed: %s",
                                    _tb.format_exc(limit=4))
+        _attach_function_drivers(result, edge_start)
         # [REFACTOR 2026-06-26] silent (preserve original except: pass behavior)
         return
     except Exception:
