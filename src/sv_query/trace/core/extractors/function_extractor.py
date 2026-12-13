@@ -805,7 +805,7 @@ def _attach_function_drivers(result, start):
                         signed=getattr(node, "is_signed", None))
         attach_resolved_driver(edge, ResolvedDriver(
             dst=edge.dst, refs=(ref,), condition=edge.condition,
-            direct_copy=False))
+            direct_copy=False, unsupported="function_summary"))
 
 
 def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_name,

@@ -18,6 +18,7 @@ class BindStats:
     bound: int = 0
     skipped: int = 0
     missing_driver: int = 0
+    unsupported: int = 0
 
 
 class EndpointBinder:
@@ -37,6 +38,9 @@ class EndpointBinder:
         driver = get_resolved_driver(edge)
         if driver is None:
             self.stats.missing_driver += 1
+            return False
+        if driver.unsupported:
+            self.stats.unsupported += 1
             return False
         if driver.dst_ref is None or is_dynamic_ref(driver.dst_ref):
             self.stats.skipped += 1

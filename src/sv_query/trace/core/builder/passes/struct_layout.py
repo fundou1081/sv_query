@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 
 from ...graph.models import EdgeKind, TraceEdge
+from ...semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver
 from ..context import GraphBuildContext
 
 logger = logging.getLogger(__name__)
@@ -299,14 +300,30 @@ def expand_struct_assignments(ctx: GraphBuildContext):
                     dst_member_id not in ctx.graph.nodes():
                 blocked_members.setdefault(dst_struct, set()).add(member)
                 continue
-            ctx.graph.add_trace_edge(TraceEdge(
+            edge = TraceEdge(
                 src=src_member_id, dst=dst_member_id,
                 kind=orig.kind,
                 assign_type=getattr(orig, "assign_type", "continuous"),
                 expression=f"{src_struct}.{chosen[0]}",
                 condition=getattr(orig, "condition", "") or "",
                 condition_chain=list(getattr(orig, "condition_chain", ()) or ()),
-                source_location=getattr(orig, "source_location", None)))
+                source_location=getattr(orig, "source_location", None))
+            if edge.kind == EdgeKind.DRIVER:
+                src_node = ctx.graph.get_node(src_member_id)
+                dst_node = ctx.graph.get_node(dst_member_id)
+                attach_resolved_driver(edge, ResolvedDriver(
+                    dst=dst_member_id,
+                    dst_ref=DriverRef(
+                        id=dst_member_id, base_id=dst_member_id,
+                        width=getattr(dst_node, "width", None),
+                        signed=getattr(dst_node, "is_signed", None)),
+                    refs=(DriverRef(
+                        id=src_member_id, base_id=src_member_id,
+                        width=getattr(src_node, "width", None),
+                        signed=getattr(src_node, "is_signed", None)),),
+                    source_text=f"{src_struct}.{chosen[0]}",
+                    direct_copy=True))
+            ctx.graph.add_trace_edge(edge)
             added += 1
         return added
 

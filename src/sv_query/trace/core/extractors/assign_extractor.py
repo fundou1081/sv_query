@@ -212,11 +212,25 @@ def _attach_driver_contract(assign, module, module_name, genvar_ctx,
         built = _driver_for_edge(edge, ref, resolved, dst_ref, segments)
         if built is not None:
             driver, _src_ref = built
+            if driver.dst_ref is None:
+                driver = ResolvedDriver(
+                    dst=driver.dst, refs=driver.refs,
+                    constants=driver.constants,
+                    condition=driver.condition,
+                    source_text=driver.source_text,
+                    direct_copy=driver.direct_copy,
+                    unsupported="lhs_not_single_ref",
+                    segments=driver.segments)
             attach_resolved_driver(edge, driver)
         elif repeat is not None:
             attach_resolved_driver(edge, ResolvedDriver(
                 dst=edge.dst, dst_ref=dst_ref, condition=edge.condition,
                 source_text=resolved.source_text, segments=segments))
+        else:
+            attach_resolved_driver(edge, ResolvedDriver(
+                dst=edge.dst, dst_ref=dst_ref, condition=edge.condition,
+                source_text=resolved.source_text,
+                unsupported="unresolved_source"))
 
 
 def _apply_assignment_location(result, start: int, location) -> None:

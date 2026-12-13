@@ -65,6 +65,7 @@ class ResolvedDriver:
     condition: str = ""
     source_text: str = ""
     direct_copy: bool = False
+    unsupported: str = ""
     segments: tuple[dict[str, Any], ...] = field(default_factory=tuple)
 
     @classmethod
@@ -81,7 +82,7 @@ class ResolvedDriver:
         )
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data = {
             "dst": self.dst,
             "dst_ref": self.dst_ref.to_dict() if self.dst_ref else None,
             "refs": [r.to_dict() for r in self.refs],
@@ -91,6 +92,9 @@ class ResolvedDriver:
             "direct_copy": self.direct_copy,
             "segments": [dict(s) for s in self.segments],
         }
+        if self.unsupported:
+            data["unsupported"] = self.unsupported
+        return data
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ResolvedDriver:
@@ -103,6 +107,7 @@ class ResolvedDriver:
             condition=str(data.get("condition", "")),
             source_text=str(data.get("source_text", "")),
             direct_copy=bool(data.get("direct_copy", False)),
+            unsupported=str(data.get("unsupported", "")),
             segments=tuple(dict(s) for s in data.get("segments") or []),
         )
 
