@@ -48,10 +48,10 @@ At minimum check:
    executed checks are `unknown`, not `verified`; CLI and session agree.
 5. **Test validity** — new tests fail if the fix is reverted; fixtures actually
    exercise the claimed path (no vacuous alias/empty-graph assertions).
-6. **LOOP compliance** — issue card, fixability proof, and root-fix decision
+6. **DEV LOOP compliance** — profile, task card, feasibility proof, and root-fix decision
    are present; no symptom-shape whitelist, special-attach producer, duplicate
    resolver, or temporary flag left as the final implementation
-   ([issue_fix_loop.md](issue_fix_loop.md) §5).
+   ([dev_loop.md](dev_loop.md) §4, §7).
 6. **Claims/docs** — `CLAIMS.md`, `PLAN.md`, `TESTING.md`, `INDEX.md`, and user
    docs match the implementation; no unverified claim marked `verified`.
 7. **Prior-fix regression** — the previous review's P1 scenarios still hold.

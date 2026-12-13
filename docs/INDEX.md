@@ -50,7 +50,10 @@
 | [dev/ISSUE_HISTORY_DYNAMIC_SCOPE_BIT_LAYOUT.md](dev/ISSUE_HISTORY_DYNAMIC_SCOPE_BIT_LAYOUT.md) | **Complete issue history** P208.1→P212.4: commits, reviews, attempts |
 | [dev/GRAPH_ENDPOINT_ARCHITECTURE.md](dev/GRAPH_ENDPOINT_ARCHITECTURE.md) | **P213**: typed graph endpoints (SignalRef/BitRef/RangeRef + Precision) |
 | [dev/PLANNING_DISCIPLINE.md](dev/PLANNING_DISCIPLINE.md) | **计划纪律**: 目的字段 / 当前主任务 / replan / 垂直切片 |
-| [dev/issue_fix_loop.md](dev/issue_fix_loop.md) | **修复流程**: 复现→根因→可修复性证明→根修复→E2E 验收；禁特调/补丁 |
+| [dev/dev_loop.md](dev/dev_loop.md) | **通用变更循环**: 识别→上下文→计划→执行→验证→回退；所有修复/功能/架构变更的引擎 |
+| [dev/loop_profiles/issue_fix.md](dev/loop_profiles/issue_fix.md) | **issue_fix profile**: reproducer + regression + 删除旧实现；max 3 |
+| [dev/loop_profiles/new_feature.md](dev/loop_profiles/new_feature.md) | **new_feature profile**: capability gap + vertical slice + 验收；max 5 |
+| [dev/loop_profiles/arch_update.md](dev/loop_profiles/arch_update.md) | **arch_update profile**: ADR + migration + rollback + 人工确认；max 8 |
 | [dev/P213_1_ENDPOINT_SCHEMA.md](dev/P213_1_ENDPOINT_SCHEMA.md) | **P213.1**: endpoint schema change inventory, decisions, test matrix, baselines |
 | [dev/P213_5_DEFAULT_SWITCH_EXPERIMENT.md](dev/P213_5_DEFAULT_SWITCH_EXPERIMENT.md) | **P213.5**: producer flag-on experiment, type-layout root cause, remaining switch work |
 | [dev/P214_VERTICAL_CUTOVER.md](dev/P214_VERTICAL_CUTOVER.md) | **P214**: vertical-slice legacy cutover plan (target path, diff harness, phases) |

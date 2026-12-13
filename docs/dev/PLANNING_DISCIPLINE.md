@@ -117,6 +117,6 @@ target diff == 0 / non-target diff == 0
 
 - AGENTS 铁律 14：语义/cache/session/verification 改动必须独立审查。
 - AGENTS 铁律 16：根因修复，禁止调用点补丁、golden/skip 掩盖；
-  修复流程按 [issue_fix_loop.md](issue_fix_loop.md) 的“先证可修、再做根修复”执行。
+  变更流程按 [dev_loop.md](dev_loop.md) 的 profile + “先证可做、再做根实现”执行。
 - `SEMANTIC_CONTRACTS`：一个语义只允许一份实现。
 - 本文件只加计划纪律，不替代上述硬规则。

@@ -2,6 +2,7 @@
 
 Date: 2026-12-13
 Status: active; supersedes P214.5–P214.7 and P212.4c–P212.5
+Process profile: [arch_update](loop_profiles/arch_update.md) (parent [dev_loop](dev_loop.md))
 Decision: stop extending the whitelist/dual-producer migration; make the typed
 endpoint compiler the only bit-layout producer.
 
