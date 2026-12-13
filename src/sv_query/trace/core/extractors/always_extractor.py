@@ -219,7 +219,13 @@ def _attach_always_drivers(result, start, resolved_by_dst):
     for edge in result.edges[start:]:
         if edge.kind != EdgeKind.DRIVER or get_resolved_driver(edge) is not None:
             continue
-        entry = resolved_by_dst.get(edge.dst)
+        entries = resolved_by_dst.get(edge.dst, [])
+        entry = next((e for e in reversed(entries)
+                      if e[1] == edge.condition), None)
+        if entry is None:
+            entry = next((e for e in reversed(entries)
+                          if any(m.id == edge.src for m in e[0].ref_meta)),
+                         None)
         resolved = entry[0] if entry else None
         attach_resolved_driver(edge, _always_driver(edge, resolved, result))
 
@@ -333,7 +339,8 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
 
                 resolved = resolve_expr(
                     rhs_expr, _always_expr_ctx(module, module_name, scope, ga_ctx))
-                resolved_by_dst[dst_node_id] = (resolved, scope)
+                resolved_by_dst.setdefault(dst_node_id, []).append(
+                    (resolved, ctx.get("condition", "")))
 
                 # [V6.9] 如果 ctx["leaf_name"] 存在, 说明 ternary 已在 _flatten_assignments
                 # 中展开。直接使用 leaf_name + ctx["condition"] 创建 edge.

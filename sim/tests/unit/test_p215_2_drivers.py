@@ -25,3 +25,12 @@ def test_always_and_function_drivers_are_attached(graph):
             if edge.kind.name == "DRIVER" and get_resolved_driver(edge) is None:
                 missing.append((src, dst))
     assert missing == []
+
+
+def test_multi_branch_drivers_are_not_all_direct(graph):
+    from sv_query.trace.core.semantic.driver_contract import get_resolved_driver
+    for src in ("m_multi_branch.a", "m_multi_branch.b"):
+        edge = graph.get_edge(src, "m_multi_branch.q")
+        assert get_resolved_driver(edge).direct_copy is False
+    edge = graph.get_edge("m_multi_branch.c", "m_multi_branch.q")
+    assert get_resolved_driver(edge).direct_copy is True
