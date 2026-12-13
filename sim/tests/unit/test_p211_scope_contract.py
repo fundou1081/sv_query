@@ -114,3 +114,14 @@ def test_generate_ternary_branch_scope(graph):
     assert graph.get_edge("m_tern_gen.b", op).kind.name == "BRANCH_FALSE"
     assert graph.get_edge(op, "m_tern_gen.g.loc").kind.name == "BRANCH_RESULT"
     assert graph.get_node(op).module == "m_tern_gen"
+
+
+def test_generate_ternary_shadowing(graph):
+    op = "m_tern_shadow.g.loc.ternary_c"
+    assert graph.get_edge("m_tern_shadow.g.c", op).kind.name == "BRANCH_CONDITION"
+    assert graph.get_edge("m_tern_shadow.c", op) is None
+
+
+def test_generate_ternary_ancestor_scope(graph):
+    op = "m_tern_nested.g1.g2.loc.ternary_c"
+    assert graph.get_edge("m_tern_nested.g1.c", op).kind.name == "BRANCH_CONDITION"

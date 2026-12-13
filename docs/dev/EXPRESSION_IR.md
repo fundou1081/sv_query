@@ -227,7 +227,7 @@ function; their per-op regex/branch logic is removed.
 - **These hooks are not yet wired into production viz/const extraction.** The
   legacy syntax tree remains functionally live (including OP_TERNARY/OP_CASE
   emission) until P198.11+ performs the migration with parity tests.
-- IR wire schema is 3 (`IR_VERSION = 3`) and cache schema is 4.5; no new field was
+- IR wire schema is 3 (`IR_VERSION = 3`) and cache schema is 4.6; no new field was
   added by P198.6.
 
 ## 10. Acceptance tests

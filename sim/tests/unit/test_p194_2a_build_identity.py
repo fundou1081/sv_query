@@ -19,7 +19,7 @@ BASE = {
     "top_modules": ("top",),
     "target_module": "top",
     "bit_bridge": "one",
-    "cache_schema": "4.5",
+    "cache_schema": "4.6",
     "pyslang_version": "11",
     "sv_query_version": "0.3.13",
 }
@@ -39,7 +39,7 @@ def test_key_changes_when_any_graph_input_changes():
         _identity(top_modules=("other",)),
         _identity(target_module="other"),
         _identity(bit_bridge="full"),
-        _identity(cache_schema="4.6"),
+        _identity(cache_schema="4.7"),
         _identity(graph_semantics="63"),
         _identity(pyslang_version="12"),
         _identity(sv_query_version="0.3.14"),
@@ -53,9 +53,9 @@ def test_manifest_declares_graph_capability_only():
     assert manifest["capabilities"] == ["graph"]
     assert _identity().manifest({"graph", "mig"})["capabilities"] == ["graph", "mig"]
     assert manifest["graph_semantics"] == "62"
-    assert manifest["cache_schema"] == "4.5"
+    assert manifest["cache_schema"] == "4.6"
     from sv_query.trace.core.cache.ast_cache import CACHE_VERSION
-    assert CACHE_VERSION == "4.5"
+    assert CACHE_VERSION == "4.6"
     assert manifest["build_identity"]["preprocess_macros"] is True
 
 

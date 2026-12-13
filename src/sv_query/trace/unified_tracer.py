@@ -1036,14 +1036,24 @@ class UnifiedTracer:
             self._graph.add_trace_edge(TraceEdge(src=src, dst=dst, kind=kind))
 
     def _resolve_op_ref(self, module: str, parent_path: str, label: str) -> str:
-        first = f"{module}.{label}"
-        if first in self._graph:
-            return first
-        if parent_path != module:
-            nested = f"{parent_path}.{label}"
-            if nested in self._graph:
-                return nested
-        return first
+        if label in self._graph:
+            return label
+        suffix = "." + label
+        best = ""
+        best_scope = ""
+        for node_id in self._graph.nodes():
+            if node_id[-len(suffix):] != suffix:
+                continue
+            scope = node_id[:-len(suffix)]
+            if scope != module and parent_path != scope \
+                    and parent_path[:len(scope) + 1] != scope + ".":
+                continue
+            if len(scope) > len(best_scope):
+                best = node_id
+                best_scope = scope
+        if best:
+            return best
+        return f"{module}.{label}"
 
     def _emit_ternary_op(self, module, tree_key, parent_path, node, seen: set[str]) -> None:
         """OP_TERNARY + BRANCH_CONDITION/TRUE/FALSE/RESULT 边。"""

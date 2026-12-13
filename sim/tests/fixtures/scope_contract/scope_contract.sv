@@ -77,6 +77,28 @@ module m_always_ff(input clk, input logic en, input logic d, output logic q);
   end
 endmodule
 
+module m_tern_shadow(input logic c, input logic a, input logic b, output logic y);
+  if (1) begin : g
+    logic c;
+    logic loc;
+    assign c = 1'b1;
+    assign loc = c ? a : b;
+    assign y = loc;
+  end
+endmodule
+
+module m_tern_nested(input logic a, input logic b, output logic y);
+  if (1) begin : g1
+    logic c;
+    assign c = 1'b1;
+    if (1) begin : g2
+      logic loc;
+      assign loc = c ? a : b;
+      assign y = loc;
+    end
+  end
+endmodule
+
 module m_tern_gen(input logic c, input logic a, input logic b, output logic y);
   if (1) begin : g
     logic loc;
