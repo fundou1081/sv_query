@@ -1,6 +1,8 @@
 # P212.4 bit-layout migration: attempts, root cause, and decision
 
-Date: 2026-12-11. Status: analysis / decision record.
+Date: 2026-12-11. Status: historical analysis; **superseded by
+[P215_ROOT_TYPED_REPLACEMENT.md](P215_ROOT_TYPED_REPLACEMENT.md)**. The P213.5/P213.6
+phases below are not active; P214 was a proof phase and P215 is the root replacement.
 
 ## 1. What was attempted
 

@@ -22,7 +22,7 @@
 
 ## 当前项
 
-current item : P215.1 contract reset: snapshot v2 + endpoint/unknown semantics + acceptance matrix (目的: 先定义唯一 producer 的契约与验收面) <待做>
+current item : P211.4e wire always extractor after parity matrix (目的: always 提取接入 resolver，修 generate scope xfail) <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
@@ -797,7 +797,7 @@ P214 vertical-slice legacy cutover (2026-12-12) (目的: 证明 typed 路径可�
 -- P214.7 independent review + full gate (目的: 独立审查确认无 P0/P1 后才算收敛) (moved to P215.6) <放弃>
 
 P215 root typed graph replacement (2026-12-13) (目的: 让 typed endpoint compiler 成为唯一位布局 producer，删除白名单/双轨) <进行中>
--- P215.1 contract reset: snapshot v2 + endpoint/unknown semantics + acceptance matrix (目的: 先定义唯一 producer 的契约与验收面) <待做>
+-- P215.1 contract reset: snapshot v2 + endpoint/unknown semantics + acceptance matrix (目的: 先定义唯一 producer 的契约与验收面) <已完成>
 -- P215.2 unified expression-to-endpoint producer for assign/always/struct/ports (目的: 删除形状特调与 _attach_special_endpoint) <待做>
 -- P215.3 single bit producer: EndpointCompiler applies all edges; delete bit_expansion/target_cutover/oracle (目的: 一份语义只留一份实现) <待做>
 -- P215.4 typed-first query: remove legacy fallback paths; explicit unknown only (目的: 查询不再依赖旧图兜底) <待做>

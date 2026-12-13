@@ -1,9 +1,11 @@
 # P213 — typed graph endpoints (root architecture fix)
 
-Date: 2026-12-11. Status: architecture decision; P213.1 schema and P213.2
-assign dual-write implemented and reviewed READY (2026-12-12); P213.3.1
-shadow compiler implemented, review pending. Supersedes the P212.4c
-“shadow diff + policy table” plan as the root fix.
+Date: 2026-12-11. Status: P213 endpoint architecture plus P214 proof phase;
+**P215 is now the active root replacement** (sole typed producer, no whitelist).
+P213.1 schema, P213.2 default producer, P213.3 compiler, P213.4 query fallback,
+P214.0–P214.4 proof slices are implemented and reviewed. P214.5–P214.7 and
+P212.4c–P212.5 are abandoned. See [P215_ROOT_TYPED_REPLACEMENT.md](P215_ROOT_TYPED_REPLACEMENT.md)
+and [P215_1_CONTRACT_RESET.md](P215_1_CONTRACT_RESET.md).
 
 P213.1 implementation inventory (file-level blast radius, decisions, test
 matrix, baseline updates): [P213_1_ENDPOINT_SCHEMA.md](P213_1_ENDPOINT_SCHEMA.md).
@@ -208,19 +210,27 @@ used as BIT fallback.
 ```text
 P213.1  EdgeEnd/BitRef/Precision types; additive TraceEdge fields;
         serialization + round-trip tests; no behavior change
-P213.2  assign extractor dual-writes src_end/dst_end/precision;
-        old string path remains public
+P213.2  assign extractor writes src_end/dst_end/precision; default-on
 P213.3  EndpointCompiler for bit/range/constant/extension; shadow compare
-        against old bit_expansion
-P213.4  query consumes endpoints + explicit coarse fallback
-P213.5  delete bit_expansion string inference; snapshot v2 migration;
-        one-time golden refresh
-P213.6  independent read-only review + full gate
+P213.4  query consumes endpoints + explicit depth=1 fallback
+P214.0  target-path contract + read-only legacy/typed diff harness
+P214.1  EndpointCompiler apply: BitMapping -> bit nodes/edges
+P214.2  continuous-assign direct-copy target cutover (temporary whitelist)
+P214.3  truncation + unsigned zero-extension + signed extension
+P214.4  literal + whole/ranged replication producers
+P215.1  contract reset (snapshot v2, unknown/COARSE, cache/version)
+P215.2  unified expression->endpoint producer (assign/always/struct/ports)
+P215.3  sole bit producer; delete bit_expansion/target_cutover/oracle
+P215.4  typed-first query; remove legacy fallback
+P215.5  snapshot v2 + cache + one-time golden + contract sync
+P215.6  E2E acceptance + independent review
 ```
 
-P213.2 was flag-gated; P213.5.2 makes the producer default-on. The graph
-payload now carries endpoints (fingerprint `graph_sha` migrated once), while
-graph bit expansion remains legacy; query fallback is active only for depth=1 BIT misses. The endpoint bridge
+P213.2 was flag-gated; P213.5.2 made the producer default-on. P214.2–P214.4
+cut over a narrow target path and remain a whitelist/dual producer. P215
+replaces that with a single producer; until P215.3, graph bit expansion outside
+the target path remains legacy and query fallback is active only for depth=1
+BIT misses. The endpoint bridge
 (`src/sv_query/trace/core/endpoint_binding.py`) is structural:
 
 ```text
@@ -240,12 +250,13 @@ the legacy source agrees (`mismatched`). Extension fills and ascending-declared
 ranges are explicit exceptions (legacy lacks fills or has a known reversed
 mapping); BUS stays coarse in the legacy graph by design. Unknown signedness on
 a widening copy yields explicit unknown, never a silent zero fill. Literal,
-constant and replication sources are P213.3.2 (they need their own endpoint
-representation). P213.3.2 adds `LiteralRef` and compiles literal bits in the shadow stage
-(b/o/d/h, signed/negative, zero/sign extension); P213.2 does not emit
-literal endpoints yet because that needs the P213.5 snapshot-v2 producer.
-P213.3.3 adds `RepeatRef` and compiles replicated ranges in the shadow stage;
-the producer is likewise deferred to the P213.5 snapshot-v2 migration.
+constant and replication sources have their own endpoints and compiler.
+P213.3.2 defines `LiteralRef` and compiles b/o/d/h, signed/negative and
+zero/sign extension; P214.4.1 makes the assign producer emit the normalized
+token (e.g. `8'hA5` -> `LiteralRef("8'd165")`). P213.3.3 defines `RepeatRef`;
+P214.4.1/P214.4.2 emit whole-signal and single-range replication. These
+endpoints remain COARSE and non-target in P214; the snapshot v2 transition is
+P215.5.
 
 P213.1 must be schema-compatible and green. P213.2–P213.4 use shadow
 comparison only as verification, not as a policy table.
@@ -255,20 +266,22 @@ comparison only as verification, not as a policy table.
 ```text
 no regex parsing of node ids in graph passes
 no expression-string equality in bit layout
-every edge has endpoint + precision (new graphs)
-bit query follows typed endpoints first
-coarse fallback is explicitly recorded
-old snapshots still load
-full canonical gate green at P213.5
-independent review at P213.6
+no target-shape whitelist; no legacy bit producer after P215.3
+every data edge has endpoint + precision, or explicit unknown
+bit query uses typed endpoints first; unknown/coarse is explicit
+snapshot v1 loads on the v2 reader; v2 is explicit
+old endpoint reader rejects v2 by version, not unknown kind
+full canonical gate green
+independent review at P215.6
 ```
 
 ## 7. Cost and risk
 
 - Touches graph model, serialization, extractors, query, snapshots.
 - P213.1 is safe; P213.2–P213.4 can keep old public behavior while dual-writing.
-- P213.5 is the only intentional behavior/golden migration; it must land with a
-  review artifact and a schema version note.
+- P214 is a proof phase, not the final architecture; P215 is the only
+  intentional root migration and must land with an ADR, contract delta,
+  compatibility matrix and independent review.
 
 ## 8. Relationship to P212
 

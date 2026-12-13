@@ -3,26 +3,28 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-13（P215 root replacement plan; P214 proof phase closed）
+> **最后更新**: 2026-12-13（P215.1 contracts reset; next P211.4e）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.1 contract reset: snapshot v2 + endpoint/unknown semantics + acceptance matrix** `<待做>`
+- **当前 item**: **P211.4e wire always extractor after parity matrix** `<待做>`
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。
   - P214.5–P214.7 已放弃，P212.4c–P212.5 一并放弃；根替换入口
     [P215_ROOT_TYPED_REPLACEMENT.md](docs/dev/P215_ROOT_TYPED_REPLACEMENT.md)。
+  - P215.1 契约重置已完成：
+    [P215_1_CONTRACT_RESET.md](docs/dev/P215_1_CONTRACT_RESET.md)。
 - **端到端确认**:
   - GPGPU pinned corpus smoke：PASS（cta bus/control、l1d ev unknown/data）。
   - bit layout CLI：signed/zero/truncation 目标路径 PASS。
   - P211 scope matrix：**9 pass / 4 strict xfail**；always generate、动态元素、
     user-call 仍未修，所以 issue 不能宣称已修。
 - **执行顺序**:
-  - P215.1 契约重置（先做）
-  - P211.4e always scope -> P211.5 dynamic/call -> P211.6 去重
+  - P215.1 契约重置 ✅
+  - P211.4e always scope（当前）-> P211.5 dynamic/call -> P211.6 去重
   - P215.2 统一 expression→endpoint producer
   - P215.3 单一 bit producer，删除 legacy/whitelist
   - P215.4 typed-first query

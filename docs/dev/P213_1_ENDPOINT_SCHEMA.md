@@ -165,8 +165,8 @@ P213.1 的 `BitRef` / `RangeRef` **只表示 packed bit**：
 | `mem[3]` unpacked element | `SignalRef("top.mem[3]")` | `COARSE` |
 | `mem[i]` dynamic element | `SignalRef("top.mem[i]")` | `COARSE` |
 | `mem[3:0]` unpacked slice | `SignalRef("top.mem[3:0]")` | `COARSE` |
-| `8'hA5` literal | `LiteralRef("8'hA5")` | `COARSE`（schema/compiler；P213.2 暂不写出，待 P213.5 v2） |
-| `{2{a[3:0]}}` replication | `RepeatRef("top.a", 3, 0, 2)` | `COARSE`（schema/compiler；P213.3.3，producer 待 v2） |
+| `8'hA5` literal | `LiteralRef("8'd165")`（producer 归一化） | `COARSE`（P214.4.1 起写出） |
+| `{2{a[3:0]}}` replication | `RepeatRef("top.a", 3, 0, 2)` | `COARSE`（P214.4.2 起写出；单 operand） |
 
 这不是把 unpacked 混成 packed，而是显式声明：**P213.1 不建模 unpacked
 element/slice 的 typed endpoint**。trace 仍靠 canonical node id 保持身份，
@@ -271,16 +271,17 @@ partial dual-write（例如只写 `dst_end`），构造期硬校验会把迁移�
 | 场景 | 结果 |
 |---|---|
 | 旧 snapshot 无 3 个键 | 加载为 `None`，行为不变 |
-| 工具生成的 P213.2 snapshot 被旧 reader 读取 | 旧 reader 忽略未知字段，行为不变（不含 LiteralRef/RepeatRef） |
+| P214.4 后 snapshot 含 LiteralRef/RepeatRef，被旧 endpoint reader 读取 | 旧 reader 对未知 kind 显式失败；pre-endpoint reader 忽略字段。P215.5 用 snapshot 2.0 显式化 |
 | 新 snapshot 被新 reader 读取 | 端点/精度完整往返 |
 | endpoint 有值、precision=None | 允许（P213.1 过渡态） |
 | endpoint=None、precision=有值 | 允许（P213.1 过渡态），P213.2 测试应避免生产 |
 | 损坏 endpoint dict | `ValueError`，不静默变成 None |
 | 损坏 precision 值 | `ValueError`，不回退 BUS/COARSE |
 
-**版本号**：`SNAPSHOT_VERSION` 保持 `"1.0"`，因为 P213.2 不写出 `LiteralRef` / `RepeatRef`。
-含这些 endpoint 的手工/未来 snapshot 需要 P213.5 的 v2 迁移：旧 reader 会对
-`kind="literal"`/`"repeat"` 显式失败（不会静默猜测）。
+**版本号**：P214.4 起默认 graph 已可能写出 `LiteralRef` / `RepeatRef`；
+当前 `SNAPSHOT_VERSION="1.0"` 是过渡态。P215.5 的目标是 v2.0：v1 只允许
+signal/bit/range，v2 允许全部五种；target reader 接受 1.0/2.0。完整矩阵见
+[P215_1_CONTRACT_RESET.md](P215_1_CONTRACT_RESET.md) §6。
 
 ## 6. 测试矩阵
 
