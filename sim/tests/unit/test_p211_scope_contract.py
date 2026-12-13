@@ -88,3 +88,9 @@ def test_always_ff_generate_scope(graph):
 def test_hierarchical_reference(graph):
     _driver(graph, "m_hier.u_y", "m_hier.y")
     assert "m_hier.u_plain.y" in graph.nodes()
+
+
+def test_nested_generate_always_scope(graph):
+    _driver(graph, "m_nested_gen.a", "m_nested_gen.g1.loc")
+    _driver(graph, "m_nested_gen.g1.loc", "m_nested_gen.q")
+    assert "m_nested_gen.loc" not in graph.nodes()

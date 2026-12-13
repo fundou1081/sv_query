@@ -13,27 +13,88 @@ from ._wrappers import SemanticInstanceWrapper  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
-def _generate_block_scope(module, container, hp_str, iter_children):
-    local_names = set()
+_SCOPE_NET_KINDS = (pyslang.ast.SymbolKind.Net,
+                     pyslang.ast.SymbolKind.Variable)
+
+
+def _children_of(container, iter_children):
     try:
-        members = list(container)
+        return list(container)
     except TypeError:
-        members = iter_children(container)
-    net_kinds = (pyslang.ast.SymbolKind.Net,
-                 pyslang.ast.SymbolKind.Variable)
+        return iter_children(container)
+
+
+def _relative_scope(module, hp_str):
+    module_hp = str(getattr(module, "hierarchicalPath", "") or "")
+    prefix = module_hp + "."
+    if module_hp and hp_str[:len(prefix)] == prefix:
+        return hp_str[len(prefix):]
+    return hp_str
+
+
+def _generate_scope(module, container, iter_children, parent_scopes=None):
+    members = _children_of(container, iter_children)
+    hp_str = str(getattr(container, "hierarchicalPath", "") or "")
+    rel = _relative_scope(module, hp_str)
+    scopes = dict(parent_scopes or {})
     for sym in members:
-        if getattr(sym, "kind", None) not in net_kinds:
+        if getattr(sym, "kind", None) not in _SCOPE_NET_KINDS:
             continue
         name = str(getattr(sym, "name", "") or "")
         if name:
-            local_names.add(name)
-    module_hp = str(getattr(module, "hierarchicalPath", "") or "")
-    prefix = module_hp + "."
-    rel = (hp_str[len(prefix):] if module_hp and hp_str[:len(prefix)] == prefix
-           else hp_str)
-    return rel, tuple(sorted(local_names))
+            scopes[name] = rel
+    return rel, scopes
 
 
+def _walk_generate_array(module, node, ctx, iter_children, parent_scopes, out):
+    loop = getattr(node, "loopVariable", None)
+    genvar = str(getattr(loop, "name", "") or "") if loop is not None else ""
+    for entry in _children_of(node, iter_children):
+        if getattr(entry, "isUninstantiated", False):
+            continue
+        index = getattr(entry, "arrayIndex", None)
+        child_ctx = dict(ctx)
+        if genvar and index is not None:
+            try:
+                child_ctx[genvar] = int(index)
+            except (TypeError, ValueError):
+                child_ctx[genvar] = index
+        _walk_generate(module, entry, child_ctx, index, genvar,
+                       iter_children, parent_scopes, out)
+
+
+def _walk_generate_block(module, node, ctx, arr_idx, loop_var, iter_children,
+                         parent_scopes, out):
+    scope, scopes = _generate_scope(module, node, iter_children, parent_scopes)
+    for child in _children_of(node, iter_children):
+        child_kind = getattr(child, "kind", None)
+        if child_kind is pyslang.ast.SymbolKind.ProceduralBlock:
+            out.append({
+                "always": child,
+                "genvar_ctx": dict(ctx),
+                "array_index": arr_idx,
+                "hierarchical_path": scope,
+                "scope_path": scope,
+                "local_names": tuple(sorted(scopes)),
+                "local_scopes": dict(scopes),
+                "loop_var": loop_var,
+            })
+        elif child_kind in (pyslang.ast.SymbolKind.GenerateBlock,
+                            pyslang.ast.SymbolKind.GenerateBlockArray):
+            _walk_generate(module, child, ctx, arr_idx, loop_var,
+                           iter_children, scopes, out)
+
+
+def _walk_generate(module, node, ctx, arr_idx, loop_var, iter_children,
+                   parent_scopes, out):
+    if getattr(node, "isUninstantiated", False):
+        return
+    kind = getattr(node, "kind", None)
+    if kind is pyslang.ast.SymbolKind.GenerateBlockArray:
+        _walk_generate_array(module, node, ctx, iter_children, parent_scopes, out)
+    elif kind is pyslang.ast.SymbolKind.GenerateBlock:
+        _walk_generate_block(module, node, ctx, arr_idx, loop_var,
+                             iter_children, parent_scopes, out)
 
 
 class ModulesMixin:
@@ -616,38 +677,14 @@ class ModulesMixin:
 
 
     def get_generate_always_blocks(self, module) -> list[dict]:
-        """[#8 2026-08-28] 纯 semantic 收集 generate-for/if/case 内展开后的 always 块.
-
-        [iter_108] 遍历逻辑收敛到 _iter_generate_children (与
-        get_generate_net_declarations 去重); 本方法只做 ProceduralBlock 专属提取
-        (hierarchical_path 用 container 的, 与 #8 原行为一致).
-
-        Returns:
-            list[dict], 每个 dict:
-              always: object             — ProceduralBlockSymbol
-              genvar_ctx: dict           — {'i': 0} 之类 (0 = arrayIndex 数值)
-              array_index: int|None
-              hierarchical_path: str     — generate block 路径 (供 node id)
-              loop_var: str              — genvar 名字 (如 'i')
-        """
+        """Collect always blocks in generated scopes, including nested blocks."""
         results: list[dict] = []
-        for child, ctx, arr_idx, loop_var, container in self._iter_generate_children(module, "ProceduralBlock"):
-            hp_str = ""
-            try:
-                hp = getattr(container, "hierarchicalPath", None)
-                if hp is not None:
-                    hp_str = str(hp) or ""
-            except Exception:
-                hp_str = ""
-            scope_path, local_names = _generate_block_scope(
-                module, container, hp_str, self._iter_children)
-            results.append({
-                "always": child,
-                "genvar_ctx": dict(ctx),
-                "array_index": arr_idx,
-                "hierarchical_path": hp_str,
-                "scope_path": scope_path,
-                "local_names": local_names,
-                "loop_var": loop_var,
-            })
+        if not hasattr(module, "body") or not safe_attr(module, "body", []):
+            return results
+        for member in safe_attr(module, "body", []):
+            if getattr(member, "kind", None) in (
+                    pyslang.ast.SymbolKind.GenerateBlock,
+                    pyslang.ast.SymbolKind.GenerateBlockArray):
+                _walk_generate(module, member, {}, None, "",
+                               self._iter_children, {}, results)
         return results

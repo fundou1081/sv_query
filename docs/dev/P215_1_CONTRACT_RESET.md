@@ -39,7 +39,7 @@ GRAPH_ENDPOINT_ARCHITECTURE:
 
 CACHE_CONTRACT / EXPRESSION_IR:
   cache_schema 3.5
-  reality: CACHE_VERSION 4.0
+  reality: CACHE_VERSION 4.0 at P215.1 (4.1 after P211.4e)
 
 P214 doc:
   describes target whitelist as current architecture

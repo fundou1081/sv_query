@@ -77,6 +77,16 @@ module m_always_ff(input clk, input logic en, input logic d, output logic q);
   end
 endmodule
 
+module m_nested_gen(input logic a, output logic q);
+  if (1) begin : g1
+    logic loc;
+    always_comb loc = a;
+    if (1) begin : g2
+      always_comb q = loc;
+    end
+  end
+endmodule
+
 module m_child(input logic a, input logic b, output logic y);
   assign y = a;
 endmodule

@@ -155,11 +155,11 @@ def _always_scope(module, module_name, ga, genvar_ctx):
     scope_path = str(ga.get("scope_path", "") or "")
     if not scope_path:
         return None
-    local_names = ga.get("local_names", ()) or ()
+    local_scopes = ga.get("local_scopes", {}) or {}
     return ScopeContext(
         module_path=module_name,
         scope_path=scope_path,
-        locals={str(name): scope_path for name in local_names},
+        locals={str(name): str(scope) for name, scope in local_scopes.items()},
         genvars=genvar_ctx or {},
         module=module,
     )

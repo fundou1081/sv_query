@@ -238,7 +238,7 @@
 | C-219 | P214.4.2 ranged replication producer: single RangeSelect concat operand -> RepeatRef(base, msb, lsb, count); compiler plan bit-exact; multi-operand/concat-literal/element replication stay untyped; non-target; cache 4.0 | code/test | `assign_extractor._replication_ref`; `test_p214_4_literals.py` | `scoped` |
 | C-220 | P215 decision: P214 whitelist/dual-producer is a proof phase only; root replacement makes EndpointCompiler the sole bit producer, removes is_target_edge/legacy oracle/target_cutover, requires P211 scope roots first, and permits snapshot v2/contract reset | design | `docs/dev/P215_ROOT_TYPED_REPLACEMENT.md`; PLAN P215 | `scoped` |
 | C-221 | P215.1 contract reset: endpoint kinds/precision/unknown semantics, LiteralRef normalization, RepeatRef limits, coarse port/bus decision, snapshot 1.0/2.0 matrix, cache/snapshot/IR version axes; no runtime change | design | `docs/dev/P215_1_CONTRACT_RESET.md`; `SNAPSHOT_SURFACE.md`; `P213_1_ENDPOINT_SCHEMA.md` | `verified` |
-| C-222 | P211.4e always generate scope: generate-block locals are carried through ScopeContext.relative_name; always_comb/ff LHS/RHS/clock/reset names resolve to `m.g.loc` instead of `m.loc`; 2 strict xfail promoted; no prefix patch | code/test | `always_extractor._always_scope`; `modules._generate_block_scope`; `test_p211_scope_contract.py` | `scoped` |
+| C-222 | P211.4e always generate scope: generate-block locals are carried through ScopeContext.relative_name; always_comb/ff LHS/RHS/clock/reset names resolve to `m.g.loc` instead of `m.loc`; 2 strict xfail promoted; no prefix patch; nested generate ancestor locals + cache 4.1 | code/test | `always_extractor._always_scope`; `modules._walk_generate`; `test_p211_scope_contract.py` | `scoped` |
 
 ---
 
