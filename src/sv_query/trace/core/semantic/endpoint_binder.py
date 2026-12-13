@@ -5,12 +5,12 @@ Extractors attach a :class:`ResolvedDriver`; this pass converts it into
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ..endpoint_binding import binding_for_ref, edge_precision, is_dynamic_ref
 from ..graph.endpoints import LiteralRef, Precision, RepeatRef
 from ..graph.models import EdgeKind
-from .driver_contract import get_resolved_driver
+from .driver_contract import attach_resolved_driver, get_resolved_driver
 
 
 @dataclass
@@ -24,8 +24,9 @@ class BindStats:
 class EndpointBinder:
     """Bind every DRIVER edge that has a semantic destination ref."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, mark_unsupported: bool = False) -> None:
         self.stats = BindStats()
+        self.mark_unsupported = mark_unsupported
 
     def bind_graph(self, graph) -> BindStats:
         for src, dst in graph.edges():
@@ -51,7 +52,12 @@ class EndpointBinder:
             return True
         if self._bind_segments(edge, driver):
             return True
-        self.stats.skipped += 1
+        if self.mark_unsupported:
+            attach_resolved_driver(edge, replace(
+                driver, unsupported="binding_unavailable"))
+            self.stats.unsupported += 1
+        else:
+            self.stats.skipped += 1
         return False
 
     def _bind_constant(self, edge, driver) -> bool:

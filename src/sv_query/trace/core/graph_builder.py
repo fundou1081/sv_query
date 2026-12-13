@@ -33,6 +33,7 @@ from .builder.subroutine_expander import SubroutineExpander
 from .connection_extractor import ConnectionExtractor  # [P1 cycle 9b] re-export 保兼容
 from .driver_extractor import DriverExtractor  # [P1 cycle 8] re-export 保兼容
 from .graph.models import EdgeKind, NodeKind, SignalGraph, TraceEdge
+from .semantic.endpoint_binder import EndpointBinder
 from .semantic_adapter import SemanticAdapter
 
 logger = logging.getLogger(__name__)
@@ -238,22 +239,22 @@ class GraphBuilder:
             ),
         ])
         self.stage_order = pipeline.run()
+        self._endpoint_bind_stats = EndpointBinder(mark_unsupported=True).bind_graph(self.graph)
         return self.graph
 
     def _attach_expression_ir(self):
         attach_expression_ir(GraphBuildContext(
             self.graph, self.adapter, instance_paths=self._instance_paths))
 
+
     def _expand_slice_bit_nodes(self):
         expand_slice_bit_nodes(GraphBuildContext(
             self.graph, self.adapter, target_module=self.target_module,
             root=getattr(self.adapter, "_root", None)))
-
     def _expand_bus_conn_bit_bridges(self):
         expand_bus_conn_bit_bridges(GraphBuildContext(
             self.graph, self.adapter, target_module=self.target_module,
             root=getattr(self.adapter, "_root", None)))
-
     def _capture_generate_block_map(self):
         """[V16.11.1 2026-08-18] Capture pyslang GenerateBlockArray/GenerateBlock.name → LHS base signal mapping.
 
@@ -827,7 +828,6 @@ class GraphBuilder:
 
     def stats(self) -> dict:
         return {"nodes": self.graph.number_of_nodes(), "edges": self.graph.number_of_edges(), **self.graph.stats()}
-
 
 # ==============================================================================
 # [补丁] 修复多事件敏感信号列表的时钟提取 (2026-05-09)
