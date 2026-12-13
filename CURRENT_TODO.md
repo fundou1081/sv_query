@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.2.4 remove old assign endpoint writers and edge-source rewrite** `<待做>`
+- **当前 item**: **P215.2.4 remove dead assign endpoint writers** `<进行中>`
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。

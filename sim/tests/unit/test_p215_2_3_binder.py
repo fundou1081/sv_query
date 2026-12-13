@@ -25,11 +25,9 @@ def _build():
         use_cache=False)
 
 
-def test_assign_endpoints_survive_without_assign_writer(monkeypatch):
-    def fail(*args, **kwargs):
-        raise AssertionError("assign extractor wrote an endpoint")
-    monkeypatch.setattr(assign_extractor, "_attach_typed_endpoints", fail)
-    monkeypatch.setattr(assign_extractor, "_attach_special_endpoint", fail)
+def test_assign_endpoints_survive_without_assign_writer():
+    assert not hasattr(assign_extractor, "_attach_typed_endpoints")
+    assert not hasattr(assign_extractor, "_attach_special_endpoint")
     graph = _build()
     y = graph.get_edge("top.a", "top.y")
     assert y.kind == EdgeKind.DRIVER

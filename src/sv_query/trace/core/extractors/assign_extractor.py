@@ -39,8 +39,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from ..ast_utils import kind_matches, unwrap
-from ..endpoint_binding import binding_for_ref, edge_precision, is_dynamic_ref
-from ..graph.endpoints import Precision, RepeatRef
+from ..graph.endpoints import RepeatRef
 from ..graph.models import EdgeKind, NodeKind, TraceNode
 from ..semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver
 from ..semantic.scope_resolver import ScopeContext, resolve_expr
@@ -95,35 +94,6 @@ def _single_lhs_ref(lhs, ctx) -> DriverRef | None:
     if len(resolved.ref_meta) != 1:
         return None
     return DriverRef.from_meta(resolved.ref_meta[0])
-
-
-def _attach_typed_endpoints(edge, src_ref, dst_ref, *, direct_copy: bool) -> None:
-    if src_ref is None or dst_ref is None or edge.dst != dst_ref.id:
-        return
-    if is_dynamic_ref(src_ref) or is_dynamic_ref(dst_ref):
-        return
-    relaxed = not direct_copy
-    src_binding = binding_for_ref(src_ref, allow_collapsed=relaxed)
-    dst_binding = binding_for_ref(dst_ref, allow_collapsed=relaxed)
-    if src_binding is None or dst_binding is None:
-        return
-    edge.src_end = src_binding.end
-    edge.dst_end = dst_binding.end
-    edge.precision = edge_precision(src_binding, dst_binding,
-                                    direct_copy=direct_copy)
-
-
-def _attach_special_endpoint(edge, dst_ref, src_end) -> None:
-    if dst_ref is None or edge.dst != dst_ref.id:
-        return
-    if is_dynamic_ref(dst_ref):
-        return
-    dst_binding = binding_for_ref(dst_ref)
-    if dst_binding is None:
-        return
-    edge.src_end = src_end
-    edge.dst_end = dst_binding.end
-    edge.precision = Precision.COARSE
 
 
 def _replication_ref(rhs_expr, ctx):
@@ -219,12 +189,10 @@ def _edge_resolved_ref(edge, meta, resolved, result):
 
 def _attach_driver_contract(assign, module, module_name, genvar_ctx,
                            result, start: int, *, h) -> None:
-    """Attach typed driver metadata and endpoints to existing assign edges.
+    """Attach ResolvedDriver metadata to existing assign edges.
 
-    P213.5.2: the producer is default-on. Signal refs write BUS/BIT/COARSE
-    endpoints; concat LHS, literal, replication and dynamic RHS stay untyped
-    (None). Literal endpoints are schema/compiler-only until the P213.5
-    snapshot-v2 producer. SVQ_TYPED_DRIVER is a legacy no-op.
+    Endpoint writing belongs to EndpointBinder (P215.2.3). This function
+    only attaches the semantic driver used by that pass.
     """
     lhs, rhs_expr = _extract_assign_lr(assign)
     if rhs_expr is None:

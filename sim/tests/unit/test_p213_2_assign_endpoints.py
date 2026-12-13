@@ -5,8 +5,6 @@ from pathlib import Path
 
 import pytest
 
-from sv_query.trace.core.endpoint_binding import is_dynamic_ref
-from sv_query.trace.core.extractors.assign_extractor import _attach_typed_endpoints
 from sv_query.trace.core.graph.endpoints import (
     BitRef,
     LiteralRef,
@@ -195,11 +193,15 @@ def test_constant_expression_stays_untyped(monkeypatch):
 
 
 def test_dynamic_ref_never_gets_endpoints():
+    from sv_query.trace.core.semantic.driver_contract import ResolvedDriver, attach_resolved_driver
+    from sv_query.trace.core.semantic.endpoint_binder import EndpointBinder
     ref = DriverRef(id="top.q[idx]", base_id="top.q", dynamic=True,
                     select=("dynamic", None, None))
-    assert is_dynamic_ref(ref) is True
     edge = TraceEdge(src="top.q[idx]", dst="top.y", kind=EdgeKind.DRIVER)
-    _attach_typed_endpoints(edge, ref, DriverRef(id="top.y", base_id="top.y"), direct_copy=True)
+    attach_resolved_driver(edge, ResolvedDriver(
+        dst="top.y", dst_ref=DriverRef(id="top.y", base_id="top.y"),
+        refs=(ref,), direct_copy=True))
+    EndpointBinder().bind_edge(edge)
     assert edge.src_end is None
     assert edge.dst_end is None
     assert edge.precision is None
