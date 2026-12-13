@@ -220,6 +220,8 @@
 | [validation/reviews/2026-12-13_p215_2_3_initial.md](validation/reviews/2026-12-13_p215_2_3_initial.md) | **P215.2.3 initial review**: NOT READY; cache 5.1 + dynamic dst P1s |
 | [validation/reviews/2026-12-13_p215_2_3_readdendum.md](validation/reviews/2026-12-13_p215_2_3_readdendum.md) | **P215.2.3 final review**: READY WITH CAVEATS; P1s closed; no P0/P1 |
 | [validation/reviews/2026-12-13_p215_2_4.md](validation/reviews/2026-12-13_p215_2_4.md) | **P215.2.4 review**: READY WITH CAVEATS; dead writers removed; no P0/P1 |
+| [validation/reviews/2026-12-13_p215_2_5_initial.md](validation/reviews/2026-12-13_p215_2_5_initial.md) | **P215.2.5 initial review**: NOT READY; silent unbound struct/assign DRIVER edges |
+| [validation/reviews/2026-12-13_p215_2_5_readdendum.md](validation/reviews/2026-12-13_p215_2_5_readdendum.md) | **P215.2.5 final review**: READY WITH CAVEATS; R-01 closed; no P0/P1 |
 | [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |

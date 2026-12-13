@@ -55,4 +55,5 @@ def test_dynamic_destination_is_never_bound():
     assert edge.src_end is None
     assert edge.dst_end is None
     assert edge.precision is None
-    assert tracer._endpoint_bind_stats.skipped >= 1
+    assert (tracer._endpoint_bind_stats.skipped +
+            tracer._endpoint_bind_stats.unsupported) >= 1

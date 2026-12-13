@@ -206,3 +206,12 @@ attaches `ResolvedDriver`. `_edge_resolved_ref` (edge-source canonicalization)
 is not an endpoint writer and remains tracked for P215.2.5/P215.2.6.
 
 Review: READY WITH CAVEATS, no P0/P1.
+
+## 13. P215.2.5 closure
+
+A final `EndpointBinder(mark_unsupported=True)` runs after all graph stages.
+Struct member edges created during `struct_assigns` are therefore bound.
+Concat/function/unbindable/dynamic sources carry an explicit marker instead
+of silent None. Review: initial NOT READY (silent struct edges) -> READY WITH
+CAVEATS (fixed). No P0/P1. Missing driver edges (8 on the scope fixture) are
+reserved for P215.2.6 parity.

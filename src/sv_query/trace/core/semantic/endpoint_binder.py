@@ -43,9 +43,20 @@ class EndpointBinder:
         if driver.unsupported:
             self.stats.unsupported += 1
             return False
-        if driver.dst_ref is None or is_dynamic_ref(driver.dst_ref):
-            self.stats.skipped += 1
+        dynamic_dst = driver.dst_ref is None or is_dynamic_ref(driver.dst_ref)
+        dynamic_src = any(is_dynamic_ref(ref) for ref in driver.refs)
+        if dynamic_dst or dynamic_src:
+            if self.mark_unsupported:
+                attach_resolved_driver(edge, replace(
+                    driver, unsupported=("dynamic_destination" if dynamic_dst
+                                         else "dynamic_source")))
+                self.stats.unsupported += 1
+            else:
+                self.stats.skipped += 1
             return False
+        if edge.src_end is not None and edge.dst_end is not None:
+            self.stats.bound += 1
+            return True
         if self._bind_constant(edge, driver):
             return True
         if self._bind_signal(edge, driver):

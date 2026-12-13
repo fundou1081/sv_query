@@ -22,7 +22,7 @@
 
 ## 当前项
 
-current item : P215.2.5 struct/port/concat driver or explicit unsupported marker (目的: 覆盖剩余 endpoint 来源) <待做>
+current item : P215.2.6 parity: every DRIVER edge bound, scope 19/19 + GPGPU + gate (目的: 验收统一 producer) <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
@@ -803,7 +803,7 @@ P215 root typed graph replacement (2026-12-13) (目的: 让 typed endpoint compi
 -- P215.2.2 always/function extraction attaches ResolvedDriver (目的: 让统一 binder 有完整输入) <已完成>
 -- P215.2.3 EndpointBinder.bind_graph; assign stops writing endpoints (目的: 建立唯一 endpoint writer) <已完成>
 -- P215.2.4 remove dead assign endpoint writers (目的: 旧 producer 只保留 driver 契约) <已完成>
--- P215.2.5 struct/port/concat driver or explicit unsupported marker (目的: 覆盖剩余 endpoint 来源) <待做>
+-- P215.2.5 struct/port/concat driver or explicit unsupported marker (目的: 覆盖剩余 endpoint 来源) <已完成>
 -- P215.2.6 parity: every DRIVER edge bound, scope 19/19 + GPGPU + gate (目的: 验收统一 producer) <待做>
 -- P215.3 single bit producer: EndpointCompiler applies all edges; delete bit_expansion/target_cutover/oracle (目的: 一份语义只留一份实现) <待做>
 -- P215.4 typed-first query: remove legacy fallback paths; explicit unknown only (目的: 查询不再依赖旧图兜底) <待做>
