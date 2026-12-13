@@ -108,8 +108,8 @@ bound / explicit_unknown / missing_driver
 P215.2.1  ADR + acceptance matrix (this document)                     done
 P215.2.2  always/function extraction attaches ResolvedDriver             done (reviewed)
 P215.2.3  add EndpointBinder.bind_graph; assign stops writing endpoints       done (reviewed)
-P215.2.4  remove _attach_driver_contract/_attach_special_endpoint and
-          dynamic edge-source rewrite; endpoints come from binder only
+P215.2.4  remove dead endpoint writers; assign keeps ResolvedDriver only
+          (edge-source rewrite deferred as P2)
 P215.2.5  struct/port/concat drivers get ResolvedDriver or explicit
           unsupported marker
 P215.2.6  parity tests: every DRIVER edge bound; no None except documented
@@ -198,3 +198,11 @@ READY WITH CAVEATS (both P1s closed). No P0/P1.
 Binder runs once at the end of edge extraction, before target/bit expansion.
 Cache 5.2 invalidates pre-binder graphs. Remaining P2s are P215.2.4 cleanup:
 dead assign endpoint writers, stats/unknown policy, function COARSE.
+
+## 12. P215.2.4 closure
+
+Dead assign endpoint writers were deleted; the assign extractor now only
+attaches `ResolvedDriver`. `_edge_resolved_ref` (edge-source canonicalization)
+is not an endpoint writer and remains tracked for P215.2.5/P215.2.6.
+
+Review: READY WITH CAVEATS, no P0/P1.

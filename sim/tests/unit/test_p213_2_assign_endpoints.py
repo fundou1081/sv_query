@@ -1,4 +1,4 @@
-"""P213.2 — assign extractor dual-writes typed endpoints (default-on)."""
+"""P213.2 — assign endpoints are now produced by EndpointBinder."""
 from __future__ import annotations
 
 from pathlib import Path

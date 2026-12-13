@@ -249,6 +249,7 @@
 | C-230 | P215.2.3 EndpointBinder is the sole endpoint writer, invoked in graph edge-extraction before target/bit expansion; assign extractor no longer writes endpoints; dst_ref/segments added to ResolvedDriver; graph_sha 46017e4a migrated, query_sha unchanged; cache 5.2 | code/test | `endpoint_binder.py`; `graph_builder._extract_all_edges`; `test_p215_2_3_binder.py` | `scoped` |
 | C-231 | P215.2.3 acceptance: EndpointBinder sole writer; cache 5.2 invalidates 5.1; dynamic destinations skipped; independent review READY WITH CAVEATS no P0/P1; remaining P2s (stats/unknown, function COARSE, dead writers) tracked | review | `docs/validation/reviews/2026-12-13_p215_2_3_readdendum.md`; gate 3960/0 | `verified` |
 | C-232 | P215.2.4 dead assign endpoint writers deleted; assign keeps ResolvedDriver only; P213.2 direct test migrated to EndpointBinder; edge-source canonicalization remains a tracked P2 | code/test | `assign_extractor`; `test_p213_2_assign_endpoints.py` | `scoped` |
+| C-233 | P215.2.4 acceptance: dead assign endpoint writers removed; EndpointBinder sole writer; test docs/ADR/PLAN aligned; edge-source rewrite remains tracked P2; independent review READY WITH CAVEATS no P0/P1 | review | `docs/validation/reviews/2026-12-13_p215_2_4.md`; gate 3960/0 | `verified` |
 
 ---
 
