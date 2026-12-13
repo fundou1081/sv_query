@@ -215,3 +215,13 @@ Concat/function/unbindable/dynamic sources carry an explicit marker instead
 of silent None. Review: initial NOT READY (silent struct edges) -> READY WITH
 CAVEATS (fixed). No P0/P1. Missing driver edges (8 on the scope fixture) are
 reserved for P215.2.6 parity.
+
+## 14. P215.2.6 parity closure
+
+Final binder runs after all pipeline stages. Every DRIVER edge has a
+disposition: endpoints, explicit unsupported marker, or synthetic
+`missing_driver` marker for legacy bit-producer edges. Scope fixture:
+77 DRIVER = 57 bound + 20 unsupported (function_summary 9, missing_driver 8,
+unresolved_source 2, dynamic_source 1); final stats missing=0, skipped=0.
+Struct: 4 bound + 2 binding_unavailable. Dynamic source/destination explicit.
+Review: READY WITH CAVEATS, no P0/P1.

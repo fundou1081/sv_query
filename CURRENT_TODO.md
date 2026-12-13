@@ -3,13 +3,13 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-13（P215.2.5 closed; next P215.2.6 parity closure）
+> **最后更新**: 2026-12-13（P215.2.6 closed; next P215.3 delete legacy producer）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.2.6 parity: every DRIVER edge bound or explicitly marked** `<待做>`
+- **当前 item**: **P215.3 delete target_cutover/is_target_edge/legacy bit producer** `<待做>`
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。
@@ -39,7 +39,7 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3966 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  3967 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 

@@ -251,6 +251,7 @@
 | C-232 | P215.2.4 dead assign endpoint writers deleted; assign keeps ResolvedDriver only; P213.2 direct test migrated to EndpointBinder; edge-source canonicalization remains a tracked P2 | code/test | `assign_extractor`; `test_p213_2_assign_endpoints.py` | `scoped` |
 | C-233 | P215.2.4 acceptance: dead assign endpoint writers removed; EndpointBinder sole writer; test docs/ADR/PLAN aligned; edge-source rewrite remains tracked P2; independent review READY WITH CAVEATS no P0/P1 | review | `docs/validation/reviews/2026-12-13_p215_2_4.md`; gate 3960/0 | `verified` |
 | C-234 | P215.2.5 acceptance: struct member DRIVER edges bound by final binder; concat/function/binding failures explicit; dynamic source/destination explicit; independent review READY WITH CAVEATS no P0/P1; P2s (missing_driver, stats) tracked | review | `docs/validation/reviews/2026-12-13_p215_2_5_readdendum.md`; gate 3964/0 | `verified` |
+| C-235 | P215.2.6 acceptance: every DRIVER edge has driver + disposition; scope 77=57 bound+20 unsupported, 0 silent; struct/dynamic parity tests; final stats missing/skipped 0; review READY WITH CAVEATS no P0/P1; stats tautology/idempotence P2 tracked | review | `docs/validation/reviews/2026-12-13_p215_2_6.md`; gate 3967/0; GPGPU smoke ok | `verified` |
 
 ---
 
