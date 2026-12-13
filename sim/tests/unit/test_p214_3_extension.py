@@ -46,9 +46,10 @@ module top(input [7:0] a, output [3:0] y);
   assign y = iy;
 endmodule"""
     legacy = _build(monkeypatch, src, legacy=True)
-    typed = _build(monkeypatch, src, legacy=False)
     assert is_target_edge(legacy, _edge(legacy, "top.iy[3:0]"))
     assert target_diff(legacy).ok
+    monkeypatch.undo()
+    typed = _build(monkeypatch, src, legacy=False)
     assert _target_bits(typed) == _target_bits(legacy)
 
 
@@ -62,9 +63,10 @@ module top(input [2:0] a, output [3:0] y);
   assign y = iy[7:4];
 endmodule"""
     legacy = _build(monkeypatch, src, legacy=True)
-    typed = _build(monkeypatch, src, legacy=False)
     assert is_target_edge(legacy, _edge(legacy, "top.iy[7:4]"))
     assert target_diff(legacy).ok
+    monkeypatch.undo()
+    typed = _build(monkeypatch, src, legacy=False)
     assert _target_bits(typed) == _target_bits(legacy)
     assert typed.get_edge("1'b0", "top.iy[7]") is not None
 
