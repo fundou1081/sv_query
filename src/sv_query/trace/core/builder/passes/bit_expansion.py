@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import os
 import re
 
 from ...._safe import safe_attr, safe_str
@@ -116,9 +115,7 @@ def expand_slice_bit_nodes(ctx: GraphBuildContext) -> None:
         if src_node is None or dst_node is None:
             continue
         drivers = [e for e in edges if e.kind == EdgeKind.DRIVER]
-        if (os.environ.get("SVQ_P214_LEGACY_ORACLE") != "1"
-                and drivers
-                and all(is_target_edge(ctx.graph, e) for e in drivers)):
+        if drivers and all(is_target_edge(ctx.graph, e) for e in drivers):
             continue  # P214.2: the whole driver group has a typed producer
 
         # [iter_352 / PLAN P51.2] 只有“直接拷贝”边才做位展开。

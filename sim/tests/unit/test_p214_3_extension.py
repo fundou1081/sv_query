@@ -78,14 +78,10 @@ module top(input signed [2:0] a, output [3:0] y);
 endmodule"""
     legacy = _build(monkeypatch, src, legacy=True)
     assert is_target_edge(legacy, _edge(legacy, "top.iy[7:4]"))
-    diff = target_diff(legacy)
-    assert diff.target_edges == 1
-    assert diff.ok
-    assert [m.src for m in diff.signed_extension] == ["top.ia[2]"]
-
     typed = _build(monkeypatch, src, legacy=False)
     assert typed.get_edge("top.ia[2]", "top.iy[7]") is not None
     assert typed.get_edge("1'b0", "top.iy[7]") is None
+    assert _target_bits(typed) == _target_bits(legacy)
 
 
 def test_rhs_slice_extension_is_not_target(monkeypatch):
@@ -111,8 +107,6 @@ module top(input signed [1:0] a, output [5:0] y);
   assign y = iy[7:2];
 endmodule"""
     legacy = _build(monkeypatch, src, legacy=True)
-    diff = target_diff(legacy)
-    assert diff.target_edges == 1
-    assert diff.ok
-    assert len(diff.signed_extension) == 4
-    assert {m.src for m in diff.signed_extension} == {"top.ia[1]"}
+    typed = _build(monkeypatch, src, legacy=False)
+    assert _target_bits(typed) == _target_bits(legacy)
+    assert typed.get_edge("top.ia[1]", "top.iy[7]") is not None
