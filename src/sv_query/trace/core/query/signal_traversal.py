@@ -30,7 +30,32 @@ class SignalTraversal(ExprBitMapper):
         # 不再需要"零结果时补一条 MIG"的兜底。
         self._trace_drivers_recursive(signal_id, drivers, seen_ids, current_depth=0, max_depth=max_depth,
                                       allow_cross_module=allow_cross_module, scope_prefix=scope_prefix)
-        return drivers
+        return self._dedup_child_drivers(drivers, target_id=signal_id)
+
+    def _dedup_child_drivers(
+        self, drivers: list[TraceNode], target_id: str | None = None,
+    ) -> list[TraceNode]:
+        """Drop bit/slice drivers already represented by their parent bus driver.
+
+        Only a single-bit target (scalar or bit query) can legitimately see a
+        whole-bus parent and its bit child as the same provenance path (e.g.
+        scalar truncation). Multi-bit whole-bus targets keep child drivers:
+        they may come from explicit bit overrides (``w = a; w[3] = a[4]``) and
+        dropping them would hide a real conflict.
+        """
+        if target_id is not None:
+            target = self.graph.get_node(target_id)
+            if target is not None and (node_width(target) or 0) > 1:
+                return drivers
+        ids = {d.id for d in drivers}
+        out = []
+        for d in drivers:
+            node = self.graph.get_node(d.id)
+            root = getattr(node, "parent", None) if node is not None else None
+            if root and root in ids:
+                continue
+            out.append(d)
+        return out
 
     def _trace_drivers_recursive(
         self,
@@ -297,6 +322,45 @@ class SignalTraversal(ExprBitMapper):
                     return True
         return False
 
+    def _has_bit_select_edge(self, src: str, dst: str) -> bool:
+        edge = self.graph.get_edge(src, dst)
+        return edge is not None and edge.kind == EdgeKind.BIT_SELECT
+
+    def _declared_parent_bus(self, parent: str) -> str | None:
+        if parent not in self.graph.nodes():
+            return None
+        pnode = self.graph.get_node(parent)
+        liftable = {"SIGNAL", "PORT_OUT", "PORT_IN", "REG"}
+        if pnode is None or pnode.kind.name not in liftable:
+            return None
+        return parent
+
+    def _legacy_parent_bus_target(self, signal_id: str) -> str | None:
+        liftable = {"SIGNAL", "PORT_OUT", "PORT_IN", "REG"}
+        for dst in self.graph.successors(signal_id):
+            edge = self.graph.get_edge(signal_id, dst)
+            if edge is None or edge.kind != EdgeKind.BIT_SELECT:
+                continue
+            dst_node = self.graph.get_node(dst)
+            if dst_node is not None and dst_node.kind.name in liftable:
+                return dst
+        return None
+
+    def _parent_bus_target(self, signal_id: str) -> str | None:
+        """Resolve the semantic parent bus for a leaf/bit node lift.
+
+        The node's own ``parent`` metadata is authoritative. Hierarchy/scope
+        aggregate nodes also receive BIT_SELECT edges (generate scopes contain
+        every member bit), so scanning successors can lift a leaf bit into its
+        enclosing scope and pull in sibling signals. Legacy nodes without
+        parent metadata keep the BIT_SELECT-successor fallback.
+        """
+        node = self.graph.get_node(signal_id)
+        parent = getattr(node, "parent", None) if node is not None else None
+        if parent and parent != signal_id:
+            return self._declared_parent_bus(parent)
+        return self._legacy_parent_bus_target(signal_id)
+
     def _maybe_lift_to_parent_bus(self, signal_id, has_driver_edge, drivers, seen_ids,
                                   current_depth, max_depth, allow_cross_module,
                                   bit_filter=None):
@@ -315,38 +379,29 @@ class SignalTraversal(ExprBitMapper):
         node = self.graph.get_node(signal_id)
         if node is not None and (node.extra or {}).get("packed_member"):
             parent = getattr(node, "parent", None)
-            if not parent or not self._has_real_incoming(parent):
+            if (not parent or not self._has_real_incoming(parent)
+                    or not self._has_bit_select_edge(signal_id, parent)):
                 return
 
-        # [iter_290 / P5.2 F2] 位节点死胡同：递归到这里时 drivers 已含该位节点
+        # [iter_290 / PLAN P5.2 F2] 位节点死胡同：递归到这里时 drivers 已含该位节点
         # （它只是"别人驱动列表里的一项"），但位节点本身没有 incoming 驱动
         # （典型: assign s = a & b; assign y = s[3]; 的 s[3]）。
         # 旧规则 "drivers 非空就不提升" 会停在死胡同, 丢掉 s 的真实驱动。
         # 现在: 位节点 + 父总线**本身有 incoming** 时才补追父总线（总线粒度）;
         # 父总线没有 incoming（顶层输入位）不提升, 保持原行为。
+        # 提升目标是节点声明的父总线，不是任意 BIT_SELECT 后继（generate scope
+        # 也聚合成员位；沿后继会把叶子位提升进 scope 并带出兄弟信号）。
         own_bit = self._bit_index_of(signal_id)
-        if drivers:
-            if own_bit is None:
-                return
-            parent = self._bit_select_parent(signal_id)
-            if parent is None or not self._has_any_incoming(parent):
-                return
-        _liftable = {"SIGNAL", "PORT_OUT", "PORT_IN", "REG"}
-        for dst in self.graph.successors(signal_id):
-            if dst == signal_id or dst in seen_ids:
-                continue
-            edge = self.graph.get_edge(signal_id, dst)
-            if not edge or edge.kind != EdgeKind.BIT_SELECT:
-                continue
-            dst_node = self.graph.get_node(dst)
-            if dst_node and dst_node.kind.name in _liftable:
-                # 位节点提升时把自己的位索引带下去（父总线按位过滤切片）
-                own_bit = self._bit_index_of(signal_id)
-                self._trace_drivers_recursive(dst, drivers, seen_ids, current_depth + 1,
-                                              max_depth, allow_cross_module,
-                                              bit_filter=own_bit)
-                if drivers:
-                    break
+        if drivers and own_bit is None:
+            return
+        parent = self._parent_bus_target(signal_id)
+        if parent is None or parent in seen_ids:
+            return
+        if drivers and not self._has_any_incoming(parent):
+            return
+        self._trace_drivers_recursive(parent, drivers, seen_ids, current_depth + 1,
+                                      max_depth, allow_cross_module,
+                                      bit_filter=own_bit)
 
     # [iter_294 / PLAN P6.1] 表达式运算符 → 位依赖规则
 
@@ -535,7 +590,8 @@ class SignalTraversal(ExprBitMapper):
                 continue  # part-select aggregate duplicates the precise bit edge
             # 父总线边的 dst 是总线本身；位位置用绝对索引（y[1] → 1）
             mapped = self._expr_source_bits(pedge, pedge.dst, bit)
-            if mapped is None:
+            if mapped is None or not mapped:
+                # None = no bit mapping; [] = known no dependency (e.g. fill).
                 continue
             handled = False
             missing = False
@@ -796,7 +852,8 @@ class SignalTraversal(ExprBitMapper):
                 if "[" in psrc and ":" in psrc:
                     continue  # precise bit edge already carries this part-select
                 mapped = self._expr_source_bits(pedge, pedge.dst, want_bit)
-                if mapped is None:
+                if mapped is None or not mapped:
+                    # None = no bit mapping; [] = known no dependency (e.g. fill).
                     continue
                 existing = [self.graph.get_node(m) for m in mapped
                             if m in self.graph.nodes()]

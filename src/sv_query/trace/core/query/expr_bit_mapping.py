@@ -1,6 +1,7 @@
 """Expression-level bit mapping helpers (P204.7.6)."""
 from __future__ import annotations
 
+from ..graph.endpoints import BitRef, RangeRef, SignalRef
 from ..graph.models import EdgeKind, NodeKind, TraceNode
 from .bit_algebra import (
     const_bit_id,
@@ -10,6 +11,131 @@ from .bit_algebra import (
     parse_const_token,
     physical_to_lsb_offset,
 )
+
+
+def is_whole_bus_node(node) -> bool:
+    """True for a whole signal/bus node (not a bit, slice or array element)."""
+    if node is None:
+        return False
+    extra = getattr(node, "extra", None) or {}
+    return getattr(node, "parent", None) is None and not extra.get("array_element")
+
+
+def _node_physical_bounds(node, fallback_width: int):
+    """Declared packed-index bounds of a graph node."""
+    if node is None:
+        return 0, max(0, (fallback_width or 1) - 1)
+    start = getattr(node, "parent_bit_start", None)
+    end = getattr(node, "parent_bit_end", None)
+    if start is not None and end is not None:
+        return min(int(start), int(end)), max(int(start), int(end))
+    lo = lsb_offset_to_physical(node, 0)
+    hi = lsb_offset_to_physical(node, max(0, (fallback_width or 1) - 1))
+    return min(lo, hi), max(lo, hi)
+
+
+def _selected_source_bounds(src_node, src_info, fallback_width: int):
+    """Bounds of a non-whole selected source, including bridge bit nodes.
+
+    Bridge/port bit nodes may lack ``parent_bit_start`` metadata; their
+    selection is still carried by the source node's own bit range
+    (``SignalSource.bit_start/bit_end``). Whole-bus nodes ignore that field
+    because legacy generate metadata can hold an unrelated genvar index.
+    """
+    if src_node is not None and not is_whole_bus_node(src_node):
+        start = getattr(src_info, "bit_start", None)
+        end = getattr(src_info, "bit_end", None)
+        if start is not None and end is not None:
+            return min(int(start), int(end)), max(int(start), int(end))
+    return _node_physical_bounds(src_node, fallback_width)
+
+
+def source_bit_range(edge, src_node, src_array: bool, src_w: int):
+    """Physical packed-index bounds of the source selected by ``edge.src_end``.
+
+    BitRef/RangeRef endpoints carry an explicit selection. Whole SignalRef
+    endpoints (including generate paths whose legacy ``source`` metadata holds
+    a genvar index) use the source node's declared layout.
+    """
+    if src_array:
+        return 0, max(0, (src_w or 1) - 1)
+    src_end = getattr(edge, "src_end", None)
+    if isinstance(src_end, RangeRef):
+        return min(int(src_end.msb), int(src_end.lsb)), max(
+            int(src_end.msb), int(src_end.lsb))
+    if isinstance(src_end, BitRef):
+        return int(src_end.index), int(src_end.index)
+    return _selected_source_bounds(src_node, getattr(edge, "source", None), src_w)
+
+
+def _endpoint_source_offset(edge, pos: int) -> int | None:
+    src_end = getattr(edge, "src_end", None)
+    if isinstance(src_end, RangeRef):
+        first, last = int(src_end.msb), int(src_end.lsb)
+        return last + pos if first >= last else last - pos
+    if isinstance(src_end, BitRef):
+        return int(src_end.index) + pos
+    return None
+
+
+def _node_source_offset(src_node, src_info, pos: int) -> int:
+    start = getattr(src_node, "parent_bit_start", None)
+    end = getattr(src_node, "parent_bit_end", None)
+    if start is not None and end is not None:
+        if start == end:
+            return int(start) + pos
+        return lsb_offset_to_physical(src_node, pos)
+    if not is_whole_bus_node(src_node):
+        first = getattr(src_info, "bit_start", None)
+        last = getattr(src_info, "bit_end", None)
+        if first is not None and last is not None:
+            first, last = int(first), int(last)
+            return last + pos if first >= last else last - pos
+    return lsb_offset_to_physical(src_node, pos)
+
+
+def source_physical_bit(edge, src_node, src_array: bool, pos: int) -> int:
+    """Map an LSB-based offset on the selected source to its declared index."""
+    if src_array:
+        return pos
+    offset = _endpoint_source_offset(edge, pos)
+    if offset is not None:
+        return offset
+    if src_node is None:
+        return pos
+    return _node_source_offset(
+        src_node, getattr(edge, "source", None), pos)
+
+
+def _endpoint_sign_bit(edge) -> int | None:
+    src_end = getattr(edge, "src_end", None)
+    if isinstance(src_end, RangeRef):
+        return int(src_end.msb)
+    if isinstance(src_end, BitRef):
+        return int(src_end.index)
+    return None
+
+
+def _node_sign_bit(src_node) -> int | None:
+    start = getattr(src_node, "parent_bit_start", None)
+    end = getattr(src_node, "parent_bit_end", None)
+    if start is not None and end is not None and start == end:
+        return int(start)
+    width = getattr(src_node, "width", None)
+    if (isinstance(width, (tuple, list)) and len(width) >= 2
+            and int(width[0]) != int(width[1])):
+        return int(width[0])
+    return None
+
+
+def source_sign_bit(edge, src_node, src_w: int) -> int:
+    """Declared packed index of the selected source's sign bit (MSB)."""
+    index = _endpoint_sign_bit(edge)
+    if index is None and src_node is not None:
+        index = _node_sign_bit(src_node)
+    return max(0, (src_w or 1) - 1) if index is None else index
+
+
 
 
 class ExprBitMapper:
@@ -56,7 +182,7 @@ class ExprBitMapper:
 
     def _dst_ir_bit(self, dst_node, dst_id: str, want_bit: int, ir) -> int:
         """Map a destination query bit onto the IR root's LSB-based offset."""
-        if "[" not in dst_id:
+        if is_whole_bus_node(dst_node):
             return physical_to_lsb_offset(dst_node, want_bit)
         if ir.width == 1:
             return 0
@@ -70,6 +196,20 @@ class ExprBitMapper:
             return (width or ir.width or 1) - 1 - want_bit
         return want_bit
 
+    def _target_lsb_offset(self, node_id: str, bit: int) -> int:
+        """Destination-relative LSB offset for a target bit query."""
+        node = self.graph.get_node(node_id)
+        if node is None:
+            return bit
+        if is_whole_bus_node(node):
+            return physical_to_lsb_offset(node, bit)
+        parent = self.graph.get_node(getattr(node, "parent", "") or "")
+        if parent is not None and is_whole_bus_node(parent):
+            start = getattr(node, "parent_bit_start", None)
+            return physical_to_lsb_offset(
+                parent, int(start) if start is not None else bit)
+        return self._rel_bit(node_id, bit)
+
     def _literal_bits_at(self, node_id: str, bit: int) -> list[str]:
         """[iter_296 / PLAN P8.1] 目标位依赖的**字面量位**（常量没有源边）。
 
@@ -82,6 +222,7 @@ class ExprBitMapper:
         node = self.graph.get_node(node_id)
         if node is None:
             return []
+        target = self._target_lsb_offset(node_id, bit)
         out = []
         for src in self.graph.predecessors(node_id):
             edge = self.graph.get_edge(src, node_id)
@@ -94,17 +235,18 @@ class ExprBitMapper:
                     continue
                 for item in items:
                     if (item.get("literal")
-                            and item["start"] <= bit < item["start"] + item["width"]):
+                            and item["start"] <= target < item["start"] + item["width"]):
                         # 拼接内字面量自决定宽度：不做符号扩展（SV 语义）
                         out.append(const_bit_id(
-                            item["value"], item["width"], bit - item["start"]))
+                            item["value"], item["width"], target - item["start"]))
                 continue
             if _re.search(r"[&|^]", expr) and not _re.search(r"&&|\|\|", expr):
                 toks = _re.findall(r"-?\d+'[sS]?[bdhoBDHO][0-9a-fA-F_]+", expr)
                 if len(toks) == 1:
                     parsed = parse_const_token(toks[0])
                     if parsed is not None:
-                        out.append(const_bit_id(parsed[0], parsed[1], bit, parsed[2]))
+                        out.append(const_bit_id(
+                            parsed[0], parsed[1], target, parsed[2]))
         return out
 
     def _node_any(self, node_id: str):
@@ -203,12 +345,84 @@ class ExprBitMapper:
         short = edge.src.rsplit(".", 1)[-1]
         return "DirectCopy" if expr == short else None
 
+    @staticmethod
+    def _copy_source_bounds(edge, src_info, src_node, src_w, src_array):
+        """Bounds for a direct/slice whole-source copy, else None.
+
+        Uses the same endpoint-keyed layout resolver as bit mapping; the
+        legacy ``source`` metadata is consulted only to tell a direct copy
+        apart from an expression with a whole SignalRef endpoint.
+        """
+        if src_array:
+            return source_bit_range(edge, src_node, src_array, src_w)
+        src_end = getattr(edge, "src_end", None)
+        if isinstance(src_end, (RangeRef, BitRef)):
+            return source_bit_range(edge, src_node, src_array, src_w)
+        if not isinstance(src_end, SignalRef):
+            return None
+        if getattr(src_info, "bit_start", None) is None:
+            if ExprBitMapper._direct_copy_op(edge) is None:
+                return None
+        if src_node is None:
+            return None
+        return source_bit_range(edge, src_node, src_array, src_w)
+
+    @staticmethod
+    def _copy_source_participates(edge, src_node, dst_node, src_w, src_array,
+                                  bounds, dst_physical_bit) -> bool:
+        lo, hi = bounds
+        rel = physical_to_lsb_offset(dst_node, dst_physical_bit)
+        signed = (is_whole_bus_node(src_node) or src_array) and bool(
+            getattr(src_node, "is_signed", False))
+        if src_w == 1:
+            return rel == 0 or signed
+        phys = source_physical_bit(edge, src_node, src_array, rel)
+        return lo <= phys <= hi or signed
+
+    @staticmethod
+    def copy_source_covers_bit(edge, src_node, dst_node,
+                               dst_physical_bit: int):
+        """Whether a direct/slice copy source semantically participates in a bit.
+
+        None for operators that are not whole/slice copies (callers stay
+        conservative). Mapped bits and signed fills depend on the source;
+        unsigned zero fill past the source MSB does not.
+        """
+        src_info = getattr(edge, "source", None)
+        if src_info is None or src_node is None or dst_node is None:
+            return None
+        src_w = node_width(src_node)
+        if src_w is None:
+            return None
+        src_array = bool((src_node.extra or {}).get("array_element"))
+        bounds = ExprBitMapper._copy_source_bounds(
+            edge, src_info, src_node, src_w, src_array)
+        if bounds is None:
+            return None
+        return ExprBitMapper._copy_source_participates(
+            edge, src_node, dst_node, src_w, src_array, bounds,
+            dst_physical_bit)
+
     def _has_array_endpoint(self, edge) -> bool:
         for endpoint in (getattr(edge, "src", ""), getattr(edge, "dst", "")):
             node = self.graph.get_node(endpoint)
             if node is not None and (node.extra or {}).get("array_element"):
                 return True
         return False
+
+    @staticmethod
+    def _edge_has_provenance(edge) -> bool:
+        """True when the edge carries its own expression/source/endpoint data.
+
+        Assignment IR is attached to every DRIVER edge entering the LHS
+        target. A bit-expanded edge synthesized by a different assignment can
+        inherit that expr_id while carrying no provenance of its own; applying
+        the other assignment's IR would replace its real source bit with the
+        IR operand.
+        """
+        return (getattr(edge, "source", None) is not None
+                or getattr(edge, "src_end", None) is not None
+                or bool(getattr(edge, "expression", "") or ""))
 
     def _edge_expression_ir(self, edge):
         eid = getattr(edge, "expr_id", "")
@@ -220,6 +434,8 @@ class ExprBitMapper:
         try:
             expr = store.get(eid)
         except KeyError:
+            return None
+        if not self._edge_has_provenance(edge):
             return None
         # Constant-only expressions still need the legacy constant/sign
         # extension path; IR bit mapping does not encode constant bits yet.
@@ -235,6 +451,32 @@ class ExprBitMapper:
                            "Concat"):
             return None
         return expr
+
+    @staticmethod
+    def _source_bit_range(edge, src_node, src_array, src_w):
+        return source_bit_range(edge, src_node, src_array, src_w)
+
+    @staticmethod
+    def _source_physical_bit(edge, src_node, src_array, pos):
+        return source_physical_bit(edge, src_node, src_array, pos)
+
+    def _same_index_source_bit(self, edge, src_node, src_array, src_is_bus,
+                               src_w, lo, hi, pos):
+        """Direct/same-index operand bit: zero/sign extension past source MSB."""
+        base = self._bit_base(edge.src)
+        signed = src_is_bus and bool(getattr(src_node, "is_signed", False))
+        if src_w == 0:
+            return []
+        if src_w == 1:
+            if pos == 0:
+                return [f"{base}[{lo}]"]
+            sign = source_sign_bit(edge, src_node, src_w)
+            return [f"{base}[{sign}]"] if signed else ["1'b0"]
+        bit = source_physical_bit(edge, src_node, src_array, pos)
+        if bit < lo or bit > hi:
+            sign = source_sign_bit(edge, src_node, src_w)
+            return [f"{base}[{sign}]"] if signed else ["1'b0"]
+        return [f"{base}[{bit}]"]
 
     def _expr_source_bits(self, edge, dst_id: str, want_bit: int) -> list[str] | None:
         """[iter_294 / PLAN P6.1] `s[i]` 依赖的**操作数位节点 id** 列表。
@@ -254,6 +496,9 @@ class ExprBitMapper:
             return None
         dst_w = node_width(dst_node) or 1
         src_w = node_width(src_node) or dst_w
+        src_array = bool(src_node is not None
+                         and (src_node.extra or {}).get("array_element"))
+        src_is_bus = is_whole_bus_node(src_node) or src_array
 
         ir = self._edge_expression_ir(edge)
         if ir is not None:
@@ -263,26 +508,28 @@ class ExprBitMapper:
             if mapped is None:
                 return None  # IR exists: unknown must not fall back to legacy
             base = self._bit_base(edge.src)
-            if "[" in edge.src:
-                return [f"{base}[{b.bit}]" for b in mapped]
-            return [f"{base}[{lsb_offset_to_physical(src_node, b.bit)}]"
-                    for b in mapped]
+            if src_is_bus:
+                # Whole-bus IR offsets are relative to the declared LSB.
+                return [f"{base}[{lsb_offset_to_physical(src_node, b.bit)}]"
+                        for b in mapped]
+            # Bit/slice source: SourceBit.bit is already the declared index
+            # relative to the base signal (e.g. a[1] → 1, a[7:4] → 4..7).
+            return [f"{base}[{b.bit}]" for b in mapped]
 
         abs_pos = want_bit
         rel_pos = self._rel_bit(dst_id, want_bit)
+        dst_is_whole = is_whole_bus_node(dst_node)
+        dst_lsb_pos = (physical_to_lsb_offset(dst_node, abs_pos) if dst_is_whole
+                       else rel_pos)
         base = self._bit_base(edge.src)
 
-        # 常量源：按位返回值位（常量边可能没有 source 元数据）
+        # 常量源：目标位统一用声明布局的 LSB 相对偏移
         const = self._const_node_bits(edge.src, getattr(edge, "expression", "") or "")
         if const is not None:
             value, cwidth, csigned = const
             if cwidth <= 0:
                 cwidth = max(1, src_w or dst_w)
-            # 目标是位/切片节点时用节点内相对位（y[3] ← 1'b1 的位索引是 0）
-            pos = abs_pos
-            if dst_w == 1 or ("[" in dst_id and dst_w > 1):
-                pos = self._rel_bit(dst_id, abs_pos)
-            return [const_bit_id(value, cwidth, pos, csigned)]
+            return [const_bit_id(value, cwidth, dst_lsb_pos, csigned)]
 
         if src_info is None:
             return None
@@ -295,26 +542,17 @@ class ExprBitMapper:
                 else:
                     return None
 
-        src_array = bool(src_node is not None
-                         and (src_node.extra or {}).get("array_element"))
-        src_is_bus = ("[" not in edge.src) or src_array
         # [iter_297 / PLAN P9.2] 目标是位/切片节点时用节点内相对位（1 位源的广播：
         # clk → out[i] 的位索引是 0，而不是 i；否则会被误判成"加宽零扩展"）
-        pos = rel_pos if "[" in dst_id else abs_pos
-
-        if (not src_array and src_info.bit_start is not None
-                and src_info.bit_end is not None):
-            lo = min(int(src_info.bit_start), int(src_info.bit_end))
-            hi = max(int(src_info.bit_start), int(src_info.bit_end))
-        else:
-            lo, hi = 0, max(0, (src_w or 1) - 1)
+        pos = dst_lsb_pos
+        lo, hi = self._source_bit_range(edge, src_node, src_array, src_w)
 
         # 拼接表达式优先（操作数边可能是 op=Slice/Concat，expr 以 '{' 开头）
         items = self._concat_items(edge, dst_id)
         if items is not None:
             src_name = getattr(src_info, "signal", "") or ""
-            dst_is_slice = "[" in dst_id and dst_w > 1
-            pos = self._rel_bit(dst_id, abs_pos) if dst_is_slice else abs_pos
+            dst_is_slice = (not dst_is_whole and dst_w > 1)
+            pos = self._rel_bit(dst_id, abs_pos) if dst_is_slice else dst_lsb_pos
             for item in items:
                 if item.get("literal"):
                     if item["start"] <= pos < item["start"] + item["width"]:
@@ -346,16 +584,8 @@ class ExprBitMapper:
                     # 只有**无符号**常量的零扩展才是恒 0；有符号常量符号扩展后仍依赖信号
                     if parsed is not None and not parsed[2] and parsed[1] <= pos:
                         return []
-            if src_w == 1:
-                return [f"{base}[{lo}]"]
-            bit = lo + pos
-            if bit > hi:
-                # [iter_297 / PLAN P9.2] 加宽：signed 源 → 符号位；unsigned → 恒 0
-                signed = src_is_bus and bool(getattr(src_node, "is_signed", False))
-                if signed and hi >= 0:
-                    return [f"{base}[{hi}]"]
-                return ["1'b0"]
-            return [f"{base}[{bit}]"]
+            return self._same_index_source_bit(
+                edge, src_node, src_array, src_is_bus, src_w, lo, hi, pos)
 
         if op in self._EXPR_PREFIX:
             if src_w == 1:
@@ -374,8 +604,8 @@ class ExprBitMapper:
             return [f"{base}[{bit}]"]
 
         if op == "Slice":
-            bit = lo + rel_pos
-            if bit > hi:
+            bit = self._source_physical_bit(edge, src_node, src_array, pos)
+            if bit < lo or bit > hi:
                 return []
             return [f"{base}[{bit}]"]
 
@@ -387,9 +617,9 @@ class ExprBitMapper:
             for item in items:
                 if item["name"] != src_name:
                     continue
-                if not (item["start"] <= abs_pos < item["start"] + item["width"]):
+                if not (item["start"] <= dst_lsb_pos < item["start"] + item["width"]):
                     return []  # 该位属于别的操作数（无依赖）
-                r = abs_pos - item["start"]
+                r = dst_lsb_pos - item["start"]
                 return [f"{item['base']}[{item['lo'] + r}]"]
             return None
 

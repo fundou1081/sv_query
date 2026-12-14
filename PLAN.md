@@ -26,26 +26,27 @@ current item : P215.3.2d class 3: constants/replication endpoints (目的: 统�
 
 ## 🎯 当前主任务（每次开工先读）
 
-**主任务：P215.3.2d — class 3 constants/replication 端点统一。**
+**P215.4a 已完成（待提交）；下一步 P215.3.2d — constants/replication endpoints。**
 
 ```text
-目的     P215.3.2c 已让整信号 BUS 截断/零扩展/符号扩展进入 typed producer；下一步
-         收口 literal/replication 端点，使常量与整信号复制也走同一 EndpointCompiler，
-         而不是继续依赖 legacy 分支。
-本步只做 盘点 P214.4 literal/replication 端点与当前 target 路径的差异；把能被
-         EndpointCompiler 表达的 literal/repeat 纳入同一 plan/producer；补正反例
-         parity；不碰 always/function/struct，不改 query typed-first。
-完成判据 literal/replication 的 typed/legacy parity 为空或 delta 逐条解释；
-         既有 P214.4 行为不回退；四类 fixture 指纹按契约更新；全量 gate 绿；
-         独立只读审查无 P0/P1。
-禁止     用名称/宽度字符串启发式判定常量或复制；一次接管 all expressions；
-         刷新 golden 掩盖差异；提前删除 target_cutover/bit_expansion（P215.3.2f/g）。
-下一步   P215.3.2e class 4 handoff；随后 P215.3.2f/g 删除 whitelist 与 legacy producer。
+已完成   P215.4a query provenance 根因修复：
+         父 BUS/源声明 LSB 相对位统一 resolver（含多实例 generate/非零 LSB 源/
+         桥接位节点）；1-bit 源按 signedness fill；driver_stats 只计覆盖该位的
+         语义源；generate scope 提升只走声明父总线；assignment IR 需自身来源
+         证据（保留同根冲突）；whole-bus 子驱动去重仅限单 bit 目标（保留
+         override 冲突与 transitive claim）；nonzero-LSB 常量/字面量目标映射。
+         gate 4023/0；独立复审 READY WITH CAVEATS P0/P1=0 + delta addendum READY；P2-2 已修并验证，
+         残余登记 P2-1/P2-3/P2-4/P2-5/P2-6（P215.4b/P215.3.2d/e/P215.4）。
+下一步   P215.3.2d constants/replication endpoints；同时按 P215.4b 关闭
+         关闭 P215.4a 复审 P2 残余（字面量目标 claim/resolution、bit-chain conflict、
+         read-member struct concat、bridge chain metadata、slice/1-bit 边界、残余测试）。
+禁止     用 signal 名称/宽度字符串特判；在调用点补 prefix/特判；改 graph 来迎合
+         query；刷新 golden 掩盖差异；把 P2 残余写成已验证；重排 plan。
 ```
 
-> P215.3.2c 已完成并提交（gate 3998/0；独立审查 READY WITH CAVEATS P0/P1=0；
-> P2-1/P2-2 query provenance 登记 P215.4）；review artifact:
-> docs/validation/reviews/2026-12-14_c0ff3ae.md。
+> P215.4a 复审 artifacts: docs/validation/reviews/2026-12-14_p215_4a_review_v2.md
+> + docs/validation/reviews/2026-12-15_p215_4a_review_v2_addendum.md；
+> P215.3.2c 已提交（`39d6fbf6`，gate 3998/0）。
 
 > P214 是“可修复性证明”，不是最终架构；P215 才做唯一 producer 收口。
 
@@ -828,7 +829,9 @@ P215 root typed graph replacement (2026-12-13) (目的: 让 typed endpoint compi
 -- P215.3.3a shared layout resolver across assign/wire_init/net node creation incl. hier/interface scope (目的: 关闭 P2-2 重复实现、flat width of multidim packed 与 P2-5 残余) <待做>
 -- P215.3.3b explicit unknown when declaration layout cannot be resolved (目的: 关闭 P2-1 silent fallback) <待做>
 -- P215.3.3c call-assign dst layout authority (目的: 关闭 P2-4 路径缺口) <待做>
--- P215.4 typed-first query: remove legacy fallback paths; explicit unknown only (目的: 查询不再依赖旧图兜底；含 scalar/nonzero-LSB 父 BUS 相对位映射与 zero-fill driver_count/multi_driver 修正) <待做>
+-- P215.4a query provenance root fix: relative parent-BUS bit mapping + scalar extension + semantic driver_stats (目的: 关闭 P215.3.2c 复审 P2-1/P2-2 query 残差) <已完成>
+-- P215.4b P215.4a review P2 closure: literal-target claim/resolution, bit-chain conflict dedup, read-member struct concat, bridge chain metadata, slice-override/1-bit-target boundary, residual tests (目的: 系统性关闭 P215.4a 复审 P2 残余) <待做>
+-- P215.4 typed-first query: remove legacy fallback paths; explicit unknown only (目的: 查询不再依赖旧图兜底) <待做>
 -- P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync (目的: 版本与契约跟随唯一 producer) <待做>
 -- P215.6 end-to-end acceptance + independent review (目的: 用 GPGPU/scope/CLI 证明 issue 真修好) <待做>
 

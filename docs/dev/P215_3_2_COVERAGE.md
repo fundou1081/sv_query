@@ -324,7 +324,8 @@ logic signed [3:0] s4; logic [7:0] s8; top.s4 (bus, coarse)        top.s4[3] exa
 whole BUS query b4                     top.a8 (bus)                top.a8 (bus) unchanged
 ```
 
-Query provenance residuals (independent review P2-1/P2-2, owner P215.4):
+Query provenance residuals (independent review P2-1/P2-2, owner P215.4) —
+**fixed by P215.4a**; the snapshot below records the `39d6fbf6` state:
 
 ```text
 input                                  issue in query layer (graph is correct)
@@ -366,8 +367,8 @@ golden_mini fingerprint             unchanged 77e74ff548ed
 scheduler_minimal baseline          unchanged; reviewer independently recomputed
                                     HEAD/FIXED (153 nodes, 2 BUS targets)
 cache schema                        5.9 (graph semantics 66)
-full gate                           3998 passed / 0 failed / 126 deselected /
-                                    35 subtests; exit 0
+full gate                           3998 (historical; 0 failed / 126 deselected /
+                                    35 subtests); current baseline in INDEX
 independent review                  READY WITH CAVEATS; P0/P1=0; 43 fixtures +
                                     Verilator 5.048 ground truth; P2 batch fixed
                                     or registered (artifact below)
@@ -408,6 +409,25 @@ P2-6 C-241 query assertion too broad             fixed: claim scoped to LSB-0
 ```
 
 P215.3.2c is merged only after the P2 fixes above; no P0/P1 re-audit required.
+
+### P215.4a follow-up (query provenance root fix)
+
+P215.4a addresses the query-layer residuals P2-1/P2-2 above without changing
+the graph producer or cache/golden. Scalar and nonzero-LSB whole-signal
+copies, zero-fill `driver_count`/`multi_driver`, scalar-target whole queries,
+multi-instance generate parents (including signed fill and no sibling leak),
+nonzero-LSB constant/literal targets, whole-bus same-root overrides and
+duplicate slice aggregates now report semantic drivers; bit-query conflicts
+remain reported, including same-root overlap (`w=a[3:0]; w[0]=a[1]`).
+Independent re-review of P215.4a: READY WITH CAVEATS, P0/P1=0, P2=6; delta
+addendum: READY, new P0/P1/P2=0; P2-2 (whole-bus override dedup) was fixed
+and delta-verified, the remaining P2 residuals
+(literal-target claim/resolution, bit-chain conflict noise, read-member struct
+concat false parent-lift, bridge chain metadata, residual tests) are narrowed
+and registered in [P215_4_QUERY_PROVENANCE.md](P215_4_QUERY_PROVENANCE.md),
+C-242 and P215.4b/P215.3.2d/e/P215.4. Whole-BUS wire/constant-chain provenance,
+legacy explicit-slice fill, missing-source-bit-node coarse fallback and 4 `"["`
+checks in fanout mapping remain outside this step.
 
 
 ## Round-2 independent review disposition

@@ -3,13 +3,13 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-14（P215.3.2c 完成：READY WITH CAVEATS P0/P1=0；gate 3998/0；P2-1/P2-2 query provenance 登记 P215.4）
+> **最后更新**: 2026-12-14（P215.4a 完成：P2-1/P2-2 query provenance 根因修复；gate 4023/0；独立复审 READY WITH CAVEATS P0/P1=0 + delta addendum READY；P2-2 已修，其余 5 项 P2 登记 P215.4b/后续）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.3.2d class 3: constants/replication endpoints** `<待做>`
+- **当前 item**: **P215.3.2d class 3: constants/replication endpoints (目的: 统一 literal/repeat 端点)** `<待做>`（下一步；P215.4a 已完成，P215.4b 登记复审 P2 残余）
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。
@@ -27,7 +27,8 @@
   - P215.2 统一 expression→endpoint producer
   - P215.3.3 width/signed layout authoritative（完成）
   - P215.3.2b 第一类 BUS typed producer 接管 ✅（P1 多维 packed 根因已修复；独立复审 READY WITH CAVEATS P0/P1=0；gate 3987/0）
-  - P215.3.2c 整信号 BUS 截断/零扩展/符号扩展 typed ✅（独立复审 READY WITH CAVEATS P0/P1=0；gate 3998/0；scalar/nonzero-LSB query 残差登记 P215.4）
+  - P215.3.2c 整信号 BUS 截断/零扩展/符号扩展 typed ✅（独立复审 READY WITH CAVEATS P0/P1=0；gate 3998/0）
+  - P215.4a query provenance 根因修复（父 BUS 相对位、scalar fill、语义 driver_stats、slice 聚合去重、多实例 generate/scope lift、同根冲突、whole-bus override）✅（gate 4023/0；独立复审 READY WITH CAVEATS P0/P1=0 + delta addendum READY；P2-2 已修，P2-1/P2-3/P2-4/P2-5/P2-6 登记 P215.4b/P215.3.2d/e/P215.4）
 - P215.3 单一 bit producer，删除 legacy/whitelist
   - P215.4 typed-first query
   - P215.5 snapshot v2/cache/golden
@@ -42,7 +43,7 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3998 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  4023 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 

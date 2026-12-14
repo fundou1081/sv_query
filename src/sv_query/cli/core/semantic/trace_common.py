@@ -13,6 +13,7 @@ import logging
 import re
 
 from sv_query.cli.core.semantic.condition_analysis import analyze_condition
+from sv_query.trace.core.query.expr_bit_mapping import ExprBitMapper
 from sv_query.trace.unified_tracer import UnifiedTracer
 
 logger = logging.getLogger(__name__)
@@ -385,32 +386,112 @@ def _stats_nodes(graph, node_id: str) -> set[str]:
     return nodes
 
 
+def _target_physical_bit(node_id: str, node) -> int | None:
+    """Physical packed index of a bit node (parent_bit_start or id suffix)."""
+    start = getattr(node, "parent_bit_start", None) if node is not None else None
+    if start is not None:
+        return int(start)
+    match = _BIT_SUFFIX_RE.search(node_id)
+    if match:
+        return int(match.group(0)[1:-1])
+    return None
+
+
+def _parent_edge_counts(graph, edge, parent: str, bit: int | None) -> bool:
+    """Parent BUS source participates only if it covers the queried bit.
+
+    Direct whole/slice copies past an unsigned source's MSB are zero fill
+    (constant 1'b0), so the parent source is not a semantic driver of that bit.
+    Expression operators, signed fills and unknown layouts stay conservative.
+    """
+    if bit is None:
+        return True
+    src_node = graph.get_node(edge.src)
+    dst_node = graph.get_node(parent)
+    covered = ExprBitMapper.copy_source_covers_bit(
+        edge, src_node, dst_node, bit)
+    return covered is not False
+
+
+def _slice_aggregate_range(node):
+    """(root, lo, hi) for a multi-bit slice node, else None."""
+    if node is None:
+        return None
+    root = getattr(node, "parent", None)
+    start = getattr(node, "parent_bit_start", None)
+    end = getattr(node, "parent_bit_end", None)
+    if not root or start is None or end is None or start == end:
+        return None
+    return root, min(int(start), int(end)), max(int(start), int(end))
+
+
+def _bit_in_aggregate(graph, other: str, root: str, lo: int, hi: int) -> bool:
+    onode = graph.get_node(other)
+    if onode is None or getattr(onode, "parent", None) != root:
+        return False
+    if (onode.extra or {}).get("array_element"):
+        return False
+    bit = _target_physical_bit(other, onode)
+    return bit is not None and lo <= bit <= hi
+
+
+def _aggregate_covered(graph, value: str, values: set[str]) -> bool:
+    """A slice aggregate duplicates a bit child from the same root."""
+    info = _slice_aggregate_range(graph.get_node(value))
+    if info is None:
+        return False
+    root, lo, hi = info
+    return any(other != value and _bit_in_aggregate(graph, other, root, lo, hi)
+               for other in values)
+
+
+def _without_covered_bits(graph, values: set[str]) -> set[str]:
+    """Drop bit children covered by a parent bus or slice aggregate."""
+    out = set()
+    for value in values:
+        node = graph.get_node(value)
+        root = getattr(node, "parent", None) if node is not None else None
+        if root and root in values:
+            continue
+        if _aggregate_covered(graph, value, values):
+            continue
+        out.add(value)
+    return out
+
+
+def _driver_edge_state(graph, edge, dst: str, node_id: str, parent: str | None,
+                       target_bit: int | None) -> bool | None:
+    """True/False = unconditional/conditional driver edge; None = ignore."""
+    if getattr(edge.kind, "name", "") != "DRIVER":
+        return None
+    if parent is None or dst != parent or node_id == parent:
+        return bool(getattr(edge, "condition", ""))
+    if not _parent_edge_counts(graph, edge, parent, target_bit):
+        return None
+    return bool(getattr(edge, "condition", ""))
+
+
 def _driver_sets(graph, stats_nodes: set[str], node_id: str,
                  parent: str | None) -> tuple[set[str], set[str], bool]:
     srcs: set[str] = set()
     unconditional: set[str] = set()
     conditional = False
+    node = graph.get_node(node_id)
+    target_bit = _target_physical_bit(node_id, node) if parent is not None else None
     for src, dst in graph.edges():
         if dst not in stats_nodes or src in (node_id, parent):
             continue  # skip P71 self/port artifact
-        for e in graph.get_edges(src, dst):
-            if getattr(e.kind, "name", "") != "DRIVER":
+        for edge in graph.get_edges(src, dst):
+            state = _driver_edge_state(graph, edge, dst, node_id, parent, target_bit)
+            if state is None:
                 continue
             srcs.add(src)
-            if getattr(e, "condition", ""):
+            if state:
                 conditional = True
             else:
                 unconditional.add(src)
-
-    def _without_covered_bits(values: set[str]) -> set[str]:
-        def covered(value: str) -> bool:
-            node = graph.get_node(value)
-            root = getattr(node, "parent", None) if node is not None else None
-            return bool(root and root in values)
-        return {v for v in values if not covered(v)}
-
-    return (_without_covered_bits(srcs),
-            _without_covered_bits(unconditional), conditional)
+    return (_without_covered_bits(graph, srcs),
+            _without_covered_bits(graph, unconditional), conditional)
 
 
 def driver_stats(graph, node_id: str | None) -> tuple[int, bool, bool]:

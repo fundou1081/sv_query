@@ -12,7 +12,7 @@
 |---|---|---|
 | 源码规模 | 181 文件 / 56,520 行 | `find src -name "*.py"`（2026-12-06 实测） |
 | 测试规模 | 574 测试文件 / 80,717 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
-| 全量 (canonical) | **3998 passed / 0 xfailed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-14 P215.3.2c whole-BUS truncation/zero/sign extension policies（3998 pass + 0 xfail）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 全量 (canonical) | **4023 passed / 0 xfailed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-14 P215.4a query provenance root fix（4023 pass + 0 xfail）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -61,6 +61,7 @@
 | [dev/P215_1_CONTRACT_RESET.md](dev/P215_1_CONTRACT_RESET.md) | **P215.1**: snapshot v2 / endpoint unknown / coarse / version contract reset |
 | [dev/P215_2_UNIFIED_PRODUCER.md](dev/P215_2_UNIFIED_PRODUCER.md) | **P215.2**: unified expression→endpoint producer ADR |
 | [dev/P215_3_2_COVERAGE.md](dev/P215_3_2_COVERAGE.md) | **P215.3.2**: bit producer coverage inventory and staged class plan |
+| [dev/P215_4_QUERY_PROVENANCE.md](dev/P215_4_QUERY_PROVENANCE.md) | **P215.4a**: query provenance root fix (relative BUS offsets, scalar fill, semantic driver stats; re-review READY WITH CAVEATS + delta READY, P2-2 fixed, 5 P2 residuals tracked in P215.4b) |
 | [dev/SNAPSHOT_SURFACE.md](dev/SNAPSHOT_SURFACE.md) | **快照能力面矩阵 (P158.9.2)**: 字段级保真 / 命令级支持面 / 显式不保证清单 |
 | [dev/CLAIMS.md](dev/CLAIMS.md) | **claim 台账**: 公开能力的证据与状态 |
 | [dev/CI_PINS.md](dev/CI_PINS.md) | CI action/tool pin policy |
@@ -230,6 +231,8 @@
 | [validation/reviews/2026-12-14_p215_3_3_final.md](validation/reviews/2026-12-14_p215_3_3_final.md) | **P215.3.3 final review**: READY WITH CAVEATS; P1-1/P1-2 closed, P2 tracked |
 | [validation/reviews/2026-12-14_p215_3_2b_final.md](validation/reviews/2026-12-14_p215_3_2b_final.md) | **P215.3.2b Round-2 review**: READY WITH CAVEATS; P0/P1=0, multidim P1 closed; P2 tracked (sha256 6ec63729…) |
 | [validation/reviews/2026-12-14_c0ff3ae.md](validation/reviews/2026-12-14_c0ff3ae.md) | **P215.3.2c review**: READY WITH CAVEATS; P0/P1=0, 43 fixtures + Verilator; P2 query provenance tracked to P215.4 (sha256 5491e217…) |
+| [validation/reviews/2026-12-14_p215_4a_review_v2.md](validation/reviews/2026-12-14_p215_4a_review_v2.md) | **P215.4a re-review**: READY WITH CAVEATS; P0/P1=0, P2=6; F1–F4 closed, P2-2 fixed in delta, P2-1/P2-3/P2-4/P2-5/P2-6 registered for P215.4b/P215.3.2d/e/P215.4 (sha256 06cbe49d…) |
+| [validation/reviews/2026-12-15_p215_4a_review_v2_addendum.md](validation/reviews/2026-12-15_p215_4a_review_v2_addendum.md) | **P215.4a delta addendum**: READY; new P0/P1/P2=0; P2-2 closed/verified; 5 P2 residuals retained under P215.4b/P215.3.2d/e/P215.4 (sha256 f844b935…) |
 | [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |
