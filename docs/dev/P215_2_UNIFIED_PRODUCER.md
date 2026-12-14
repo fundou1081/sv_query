@@ -235,5 +235,6 @@ fingerprint is unchanged (46017e4a). Review: initial NOT READY (tautological
 parity) -> READY WITH CAVEATS after true legacy/typed independence. No P0/P1.
 
 P215.3.2 (all-edge EndpointCompiler, delete `target_cutover`/`bit_expansion`)
-is not started: a blunt all-edge replacement produced 65 regressions and was
-reverted. It needs a class-by-class coverage inventory and parity matrix first.
+is staged. A blunt all-edge replacement produced 65 regressions and was
+reverted; a class-by-class inventory and plan is in
+[P215_3_2_COVERAGE.md](P215_3_2_COVERAGE.md).

@@ -60,6 +60,7 @@
 | [dev/P215_ROOT_TYPED_REPLACEMENT.md](dev/P215_ROOT_TYPED_REPLACEMENT.md) | **P215**: root typed replacement; sole producer, no whitelist/legacy |
 | [dev/P215_1_CONTRACT_RESET.md](dev/P215_1_CONTRACT_RESET.md) | **P215.1**: snapshot v2 / endpoint unknown / coarse / version contract reset |
 | [dev/P215_2_UNIFIED_PRODUCER.md](dev/P215_2_UNIFIED_PRODUCER.md) | **P215.2**: unified expression→endpoint producer ADR |
+| [dev/P215_3_2_COVERAGE.md](dev/P215_3_2_COVERAGE.md) | **P215.3.2**: bit producer coverage inventory and staged class plan |
 | [dev/SNAPSHOT_SURFACE.md](dev/SNAPSHOT_SURFACE.md) | **快照能力面矩阵 (P158.9.2)**: 字段级保真 / 命令级支持面 / 显式不保证清单 |
 | [dev/CLAIMS.md](dev/CLAIMS.md) | **claim 台账**: 公开能力的证据与状态 |
 | [dev/CI_PINS.md](dev/CI_PINS.md) | CI action/tool pin policy |
