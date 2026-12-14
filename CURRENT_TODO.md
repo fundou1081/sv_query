@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.3.2b class 1: direct non-port equal-width BUS copies take over** `<待做>`
+- **当前 item**: **P215.3.3 width/signed layout authoritative before bit producer** `<待做>`
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。

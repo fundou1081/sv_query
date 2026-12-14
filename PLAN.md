@@ -22,7 +22,7 @@
 
 ## 当前项
 
-current item : P215.3.2b class 1: direct non-port equal-width BUS copies take over (目的: 第一个可验收的 typed 类) <待做>
+current item : P215.3.3 width/signed layout authoritative before bit producer (目的: 修复 BUS probe 暴露的 stale width) <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
@@ -810,6 +810,7 @@ P215 root typed graph replacement (2026-12-13) (目的: 让 typed endpoint compi
 -- P215.3.2 single producer: endpoint compiler owns all compilable edges; remove target_cutover stage (目的: 让 typed producer 进默认流水线) <进行中>
 -- P215.3.2a bit producer coverage inventory + class matrix (目的: 证明每类归属, 禁止一次性替换) <已完成>
 -- P215.3.2b class 1: direct non-port equal-width BUS copies take over (目的: 第一个可验收的 typed 类) <待做>
+-- P215.3.3 width/signed layout authoritative before bit producer (目的: 修复 BUS probe 暴露的 stale width) <待做>
 -- P215.4 typed-first query: remove legacy fallback paths; explicit unknown only (目的: 查询不再依赖旧图兜底) <待做>
 -- P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync (目的: 版本与契约跟随唯一 producer) <待做>
 -- P215.6 end-to-end acceptance + independent review (目的: 用 GPGPU/scope/CLI 证明 issue 真修好) <待做>

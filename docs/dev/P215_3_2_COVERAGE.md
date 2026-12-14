@@ -95,3 +95,40 @@ Entry/exit criteria for every class:
 
 No class is allowed to silently widen `is_target_edge`; each addition gets
 its own fixture and parity assertion.
+
+## Observed blocker for P215.3.2b (BUS takeover probe)
+
+A narrow probe allowing only direct, non-port equal-width `BUS` copies
+(`is_target_edge` precision `{BIT, BUS}`) produced just 3 suite failures, but
+revealed a hard prerequisite: at the `target_cutover` stage the destination
+node width is still stale.
+
+```systemverilog
+module top();
+  logic [7:0] a, b;
+  assign b = a;
+endmodule
+```
+
+At the cutover stage `top.b.width == (1, 0)`; only after later width
+normalization does it become `(7, 0)`. The compiler therefore emits a 2-bit
+plan, not 8, and the graph ends with only `a[0..1] -> b[0..1]`. The final
+binder/query then sees a truncated typed layout.
+
+Root cause: node width normalization currently runs in `packed_member_layout`
+at the end of the pipeline, after `bit_nodes`/`target_cutover`. The typed
+producer cannot own BUS classes until width/signed layout is authoritative
+at the producer stage.
+
+Required prerequisite:
+
+```text
+P215.3.3  move width/signed layout normalization before the bit producer
+            (or provide a producer-local authoritative layout reader);
+            then re-run the BUS takeover probe.
+```
+
+The same truncated-width condition explains why the blunt all-edge takeover
+regressed 65 tests: the compiler was planning against placeholder widths.
+No production change was kept from these probes; the mainline remains at
+`46017e4a` / 3967 passed.
