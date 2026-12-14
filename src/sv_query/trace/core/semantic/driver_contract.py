@@ -20,6 +20,7 @@ class DriverRef:
     array_element: bool = False
     dynamic: bool = False
     select: tuple[str, int | None, int | None] | None = None
+    packed_dims: int = 1
 
     @classmethod
     def from_meta(cls, meta: RefMeta) -> DriverRef:
@@ -28,10 +29,11 @@ class DriverRef:
             select = (meta.select.kind, meta.select.msb, meta.select.lsb)
         return cls(id=meta.id, base_id=meta.base_id, width=meta.width,
                    signed=meta.signed, array_element=meta.array_element,
-                   dynamic=meta.dynamic, select=select)
+                   dynamic=meta.dynamic, select=select,
+                   packed_dims=meta.packed_dims)
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data = {
             "id": self.id,
             "base_id": self.base_id,
             "width": list(self.width) if self.width else None,
@@ -40,6 +42,9 @@ class DriverRef:
             "dynamic": self.dynamic,
             "select": list(self.select) if self.select else None,
         }
+        if self.packed_dims > 1:
+            data["packed_dims"] = self.packed_dims
+        return data
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> DriverRef:
@@ -53,6 +58,7 @@ class DriverRef:
             array_element=bool(data.get("array_element", False)),
             dynamic=bool(data.get("dynamic", False)),
             select=(str(select[0]), select[1], select[2]) if select else None,
+            packed_dims=int(data.get("packed_dims", 1)),
         )
 
 

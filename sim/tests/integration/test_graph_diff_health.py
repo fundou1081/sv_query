@@ -47,7 +47,7 @@ class TestStableCore(unittest.TestCase):
         金标准:
         旧图: top.a → top.b
         新图: top.a → top.b (完全相同)
-        预期稳定核心: ['top.a', 'top.b'] (clk 不影响核心稳定度判断)
+        预期稳定核心: 与 G1 节点集完全一致（包含 typed BUS 位节点）
         """
         # 使用 continuous assign 避免 clk 节点干扰
         src = '''module top();
@@ -64,7 +64,8 @@ endmodule'''
 
         self.assertIn('top.a', stable)
         self.assertIn('top.b', stable)
-        self.assertEqual(len(stable), 2, "完全相同的图，稳定核心应包含全部节点")
+        self.assertEqual(set(stable), set(G1.nodes()),
+                         "完全相同的图，稳定核心应包含全部节点")
 
     def test_stable_core_added_node(self):
         """[Golden] 新增节点不属于稳定核心

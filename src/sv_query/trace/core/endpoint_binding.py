@@ -39,6 +39,10 @@ def binding_for_ref(ref: DriverRef, *, allow_collapsed: bool = False) -> Endpoin
         return None
     if ref.array_element or ref.dynamic:
         return EndpointBinding(SignalRef(ref.id), True)
+    if ref.select is not None and ref.packed_dims > 1:
+        # An index on a multidimensional packed value selects an element,
+        # not a bit; element-aware identity is P215.3.2e, so stay coarse.
+        return EndpointBinding(SignalRef(ref.id), True)
     if ref.select is None:
         # A direct bare ref must have a resolved base matching its id.
         # Non-direct expressions may have a collapsed layout (e.g. concat);
@@ -55,6 +59,8 @@ def _binding_for_select(
 ) -> EndpointBinding | None:
     kind, msb, lsb = select
     if kind == "dynamic":
+        return EndpointBinding(SignalRef(ref.id), True)
+    if kind == "element":
         return EndpointBinding(SignalRef(ref.id), True)
     if not ref.base_id:
         return None

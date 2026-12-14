@@ -130,18 +130,34 @@ def _zero_extension_parity(edge: TraceEdge, plan: list[BitMapping]) -> bool:
     return ref.select is None and ref.signed is False
 
 
-def is_target_edge(graph, edge: TraceEdge) -> bool:
-    """The first vertical slice: continuous, direct, packed, equal-width."""
+def _equal_width_bus(graph, edge: TraceEdge) -> bool:
+    """Class 1 owns only equal-width BUS copies; fills are later classes."""
+    if edge.precision is not Precision.BUS:
+        return True
+    src_bits = endpoint_bits(graph, edge.src_end)
+    dst_bits = endpoint_bits(graph, edge.dst_end)
+    return bool(src_bits and dst_bits and len(src_bits) == len(dst_bits))
+
+
+def _class_one_candidate(graph, edge: TraceEdge) -> bool:
+    """Shape gate for class 1: continuous, direct, non-port, equal-width."""
     if edge.kind != EdgeKind.DRIVER or edge.assign_type != "continuous":
         return False
-    # First slice is explicit bit/range; whole-bus copies remain legacy
-    # until the bridge/port parity phase.
-    if edge.precision is not Precision.BIT:
+    # P215.3.2b class 1: explicit bit/range plus non-port equal-width BUS
+    # copies. Port/coarse connections stay legacy by contract.
+    if edge.precision not in (Precision.BIT, Precision.BUS):
         return False
     if not _target_endpoints(graph, edge):
         return False
     driver = get_resolved_driver(edge)
     if driver is None or not driver.direct_copy:
+        return False
+    return _equal_width_bus(graph, edge)
+
+
+def is_target_edge(graph, edge: TraceEdge) -> bool:
+    """The first vertical slice: continuous, direct, packed, equal-width."""
+    if not _class_one_candidate(graph, edge):
         return False
     plan = compile_edge(graph, edge)
     if not plan:

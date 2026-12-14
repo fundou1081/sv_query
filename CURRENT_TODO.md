@@ -3,13 +3,13 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-13（P215.3.1 oracle removed; next P215.3.2 single producer）
+> **最后更新**: 2026-12-14（P215.3.2b P1 closed by independent re-review; P2 batch fixed; final gate 3987/0）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.3.2b class 1: direct non-port equal-width BUS copies take over** `<待做>`
+- **当前 item**: **P215.3.2b class 1: direct non-port equal-width BUS copies take over (P1 multidim packed closed; independent review READY WITH CAVEATS)** `<已完成>`
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。
@@ -26,7 +26,7 @@
   - P211 scope 全部完成 ✅；P215.2.1 ADR ✅；P215.2.2 resolved drivers ✅（READY WITH CAVEATS，无 P0/P1）。下一步 P215.2.3 唯一 EndpointBinder。
   - P215.2 统一 expression→endpoint producer
   - P215.3.3 width/signed layout authoritative（完成）
-  - P215.3.2b 第一类 BUS typed producer 接管（下一步）
+  - P215.3.2b 第一类 BUS typed producer 接管 ✅（P1 多维 packed 根因已修复；独立复审 READY WITH CAVEATS P0/P1=0；gate 3987/0）
 - P215.3 单一 bit producer，删除 legacy/whitelist
   - P215.4 typed-first query
   - P215.5 snapshot v2/cache/golden
@@ -41,7 +41,7 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3974 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  3987 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 

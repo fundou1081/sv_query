@@ -82,6 +82,7 @@ class RefMeta:
     base_id: str = ""
     array_element: bool = False
     select: SelectInfo | None = None
+    packed_dims: int = 1
 
 
 @dataclass(frozen=True)
@@ -130,6 +131,57 @@ _OP_TEXT = {
     "BinaryAnd": "&", "BinaryOr": "|", "BinaryXor": "^",
     "LogicalShiftLeft": "<<", "LogicalShiftRight": ">>",
 }
+
+
+def _layout_named_value(r: _AstResolver, expr: object) -> RefMeta:
+    sym = getattr(expr, "symbol", None)
+    width, signed, is_array, dims = _symbol_layout(sym)
+    ref = r._atom(expr, True, r.ctx)
+    return RefMeta(id=ref, width=width, signed=signed,
+                   base_id=ref, array_element=is_array,
+                   dynamic=False, packed_dims=dims)
+
+
+def _layout_element_select(r: _AstResolver, expr: object) -> RefMeta:
+    base = r._ref_path(getattr(expr, "value", None))
+    base_expr = getattr(expr, "value", None)
+    base_sym = getattr(base_expr, "symbol", None)
+    width, signed, is_array, dims = _symbol_layout(base_sym)
+    sel = r._select_info(getattr(expr, "selector", None))
+    select_text = r._select_text(getattr(expr, "selector", None))
+    if dims > 1 and sel.msb is not None:
+        elem_ty = getattr(_canonical_type(_symbol_type(base_sym)),
+                          "elementType", None)
+        elem_width, elem_signed = _type_layout(elem_ty)
+        return RefMeta(
+            id=f"{base}[{select_text}]",
+            width=elem_width if elem_width is not None else width,
+            signed=elem_signed if elem_signed is not None else signed,
+            base_id=base, array_element=False,
+            select=SelectInfo("element", sel.msb, None),
+            dynamic=False, packed_dims=dims)
+    return RefMeta(id=f"{base}[{select_text}]",
+                   width=width if is_array else (0, 0),
+                   signed=signed, base_id=base,
+                   array_element=is_array, select=sel,
+                   dynamic=r.is_dynamic(expr), packed_dims=dims)
+
+
+def _layout_range_select(r: _AstResolver, expr: object) -> RefMeta:
+    base = r._ref_path(getattr(expr, "value", None))
+    base_sym = getattr(getattr(expr, "value", None), "symbol", None)
+    width, signed, is_array, dims = _symbol_layout(base_sym)
+    left = r._const_value(getattr(expr, "left", None))
+    right = r._const_value(getattr(expr, "right", None))
+    sel = SelectInfo("range", left, right)
+    w = (abs(left - right) + 1 if left is not None and right is not None
+         else None)
+    return RefMeta(id=f"{base}[{r._select_text(getattr(expr, 'left', None))}:"
+                      f"{r._select_text(getattr(expr, 'right', None))}]",
+                   width=(w - 1, 0) if w else width,
+                   signed=signed, base_id=base, array_element=is_array,
+                   select=sel, dynamic=r.is_dynamic(expr),
+                   packed_dims=dims)
 
 
 class _AstResolver:
@@ -192,37 +244,11 @@ class _AstResolver:
     def layout(self, expr: object) -> RefMeta:
         kind = self._kind(expr)
         if "NamedValue" in kind or "IdentifierName" in kind:
-            sym = getattr(expr, "symbol", None)
-            width, signed, is_array = _symbol_layout(sym)
-            ref = self._atom(expr, True, self.ctx)
-            return RefMeta(id=ref, width=width, signed=signed,
-                           base_id=ref, array_element=is_array,
-                           dynamic=False)
+            return _layout_named_value(self, expr)
         if "ElementSelect" in kind:
-            base = self._ref_path(getattr(expr, "value", None))
-            base_expr = getattr(expr, "value", None)
-            base_sym = getattr(base_expr, "symbol", None)
-            width, signed, is_array = _symbol_layout(base_sym)
-            sel = self._select_info(getattr(expr, "selector", None))
-            return RefMeta(id=f"{base}[{self._select_text(getattr(expr, 'selector', None))}]",
-                           width=width if is_array else (0, 0),
-                           signed=signed, base_id=base,
-                           array_element=is_array, select=sel,
-                           dynamic=self.is_dynamic(expr))
+            return _layout_element_select(self, expr)
         if "RangeSelect" in kind:
-            base = self._ref_path(getattr(expr, "value", None))
-            base_sym = getattr(getattr(expr, "value", None), "symbol", None)
-            width, signed, is_array = _symbol_layout(base_sym)
-            left = self._const_value(getattr(expr, "left", None))
-            right = self._const_value(getattr(expr, "right", None))
-            sel = SelectInfo("range", left, right)
-            w = (abs(left - right) + 1 if left is not None and right is not None
-                 else None)
-            return RefMeta(id=f"{base}[{self._select_text(getattr(expr, 'left', None))}:"
-                              f"{self._select_text(getattr(expr, 'right', None))}]",
-                           width=(w - 1, 0) if w else width,
-                           signed=signed, base_id=base, array_element=is_array,
-                           select=sel, dynamic=self.is_dynamic(expr))
+            return _layout_range_select(self, expr)
         return RefMeta(id="")
 
     def _select_info(self, sel: object) -> SelectInfo:
@@ -590,6 +616,32 @@ def _alias_target(ty: object) -> object | None:
     return None
 
 
+def _canonical_type(ty: object) -> object:
+    canonical = getattr(ty, "canonicalType", None)
+    return canonical if canonical is not None else ty
+
+
+def _packed_dimensions(ty: object) -> int:
+    """Count packed dimensions (logic [7:0] -> 1; logic [1:0][7:0] -> 2)."""
+    count = 0
+    current = _canonical_type(ty)
+    while current is not None and bool(getattr(current, "isPackedArray", False)):
+        count += 1
+        current = _canonical_type(getattr(current, "elementType", None))
+    return count
+
+
+def _flat_width_layout(ty: object) -> tuple[int, int] | None:
+    """Flattened packed bit range, independent of the outermost declaration."""
+    try:
+        width = int(getattr(ty, "bitWidth", None))
+    except (TypeError, ValueError):
+        return None
+    if width < 1:
+        return None
+    return (0, 0) if width == 1 else (width - 1, 0)
+
+
 def _range_layout(ty: object,
                   signed: bool | None) -> tuple[tuple[int, int] | None, bool | None]:
     getter = getattr(ty, "getBitVectorRange", None)
@@ -630,11 +682,20 @@ def type_layout(ty: object):
     return _type_layout(ty)
 
 
-def _symbol_layout(sym: object) -> tuple[tuple[int, int] | None, bool | None, bool]:
+def _symbol_layout(
+        sym: object) -> tuple[tuple[int, int] | None, bool | None, bool, int]:
     ty = getattr(getattr(sym, "declaredType", None), "type", None)
     is_array = bool(getattr(ty, "isUnpackedArray", False))
     width, signed = _type_layout(ty)
-    return width, signed, is_array
+    return width, signed, is_array, _packed_dimensions(ty)
+
+
+def _symbol_type(sym: object) -> object:
+    """Declared type object for a semantic symbol, if available."""
+    if sym is None:
+        return None
+    return (getattr(getattr(sym, "declaredType", None), "type", None)
+            or getattr(sym, "type", None))
 
 
 _RUNTIME_CALLS = {"$random", "$urandom", "$urandom_range", "$time"}
@@ -738,6 +799,24 @@ def _is_direct_ref(expr: object) -> bool:
                         "RangeSelect", "ElementSelect")
 
 
+def _resolved_ref_meta(r: _AstResolver, expr: object,
+                       refs: tuple[str, ...],
+                       layout: RefMeta | None) -> tuple[RefMeta, ...]:
+    width = getattr(layout, "width", None)
+    signed = getattr(layout, "signed", None)
+    base_id = getattr(layout, "base_id", "") or ""
+    array_element = getattr(layout, "array_element", False)
+    select = getattr(layout, "select", None)
+    packed_dims = getattr(layout, "packed_dims", 1)
+    dynamic = r.is_dynamic(expr)
+    return tuple(
+        RefMeta(ref, dynamic=dynamic, width=width, signed=signed,
+                base_id=base_id if layout is not None else ref,
+                array_element=array_element,
+                select=select, packed_dims=packed_dims)
+        for ref in refs)
+
+
 def resolve_expr(expr: object, ctx: ScopeContext) -> ResolvedExpr:
     """Resolve one semantic expression; the only AST traversal entry point."""
     r = _AstResolver(ctx)
@@ -747,14 +826,7 @@ def resolve_expr(expr: object, ctx: ScopeContext) -> ResolvedExpr:
     _collect_constants(r, expr, consts)
     runtime = _call_name(core) if "Call" in r._kind(core) or "Invocation" in r._kind(core) else ""
     layout = r.layout(core) if len(refs) == 1 else None
-    meta = tuple(
-        RefMeta(ref, dynamic=r.is_dynamic(expr),
-                width=layout.width if layout else None,
-                signed=layout.signed if layout else None,
-                base_id=layout.base_id if layout else ref,
-                array_element=layout.array_element if layout else False,
-                select=layout.select if layout else None)
-        for ref in refs)
+    meta = _resolved_ref_meta(r, expr, refs, layout)
     return ResolvedExpr(refs=refs, condition=r.condition(core),
                         condition_refs=r.condition_refs(core),
                         branches=r.branches(core), leaves=_leaves(r, core),

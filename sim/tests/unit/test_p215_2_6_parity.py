@@ -65,7 +65,9 @@ def test_struct_driver_dispositions():
     _assert_dispositioned(graph)
     tags = Counter(get_resolved_driver(edge).unsupported
                    for edge in _driver_edges(graph))
-    assert tags == {"": 4, "binding_unavailable": 2}
+    # The class-1 typed BUS copy (p2 = p1) contributes 16 bit edges without a
+    # semantic driver; the binder marks them explicitly, like legacy bits.
+    assert tags == {"": 4, "binding_unavailable": 2, "missing_driver": 16}
 
 
 def test_dynamic_driver_dispositions():

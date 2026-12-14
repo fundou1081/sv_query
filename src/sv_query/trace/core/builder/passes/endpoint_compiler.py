@@ -249,6 +249,15 @@ def _compile_repeat(graph, edge: TraceEdge) -> list[BitMapping] | None:
     return mappings
 
 
+def _has_unexpandable_packed_ref(driver) -> bool:
+    """A whole multidimensional packed value has no flat bit identity yet."""
+    if driver is None:
+        return False
+    refs = (*((driver.dst_ref,) if driver.dst_ref is not None else ()),
+            *driver.refs)
+    return any(ref.packed_dims > 1 and ref.select is None for ref in refs)
+
+
 def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
     if edge.kind != EdgeKind.DRIVER:
         return None
@@ -260,6 +269,8 @@ def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
         return None
     if edge.src_end is None or edge.dst_end is None:
         return None
+    if _has_unexpandable_packed_ref(get_resolved_driver(edge)):
+        return []
     return _compile_pair(graph, edge)
 
 

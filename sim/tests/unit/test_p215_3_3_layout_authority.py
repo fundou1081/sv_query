@@ -36,13 +36,12 @@ def test_assign_destination_width_is_declared_at_producer(monkeypatch):
 endmodule"""
     graph, seen = _capture_producer_view(monkeypatch, src)
     assert graph.get_node("top.b").width == (7, 0)
-    # The BUS edge is not yet a target, but the width seen by the stage wrapper
-    # is the authoritative declared width; a future BUS class takeover must
-    # compile 8 bits from this starting point.
+    # The BUS edge is class 1 target as of P215.3.2b, and the stage wrapper
+    # sees the authoritative declared width, so the plan is 8 bits.
     bus = graph.get_edge("top.a", "top.b")
     assert bus.precision.name == "BUS"
     assert graph.get_node("top.b").is_signed is False
-    assert ("top.a", "top.b", (7, 0), 0) in seen
+    assert ("top.a", "top.b", (7, 0), 8) in seen
 
 
 def test_signed_declaration_is_authoritative_on_assign_destination():

@@ -12,7 +12,7 @@ from importlib import metadata
 
 from sv_query.session import PACKAGE_VERSION
 
-GRAPH_SEMANTICS_VERSION = "63"  # P215.3.3: authoritative width/signed layout
+GRAPH_SEMANTICS_VERSION = "65"  # P215.3.2b: multidim refusal + typed BUS class edges
 GRAPH_CAPABILITY = "graph"
 
 

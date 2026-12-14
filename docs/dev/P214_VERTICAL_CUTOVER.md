@@ -213,3 +213,20 @@ P214 proved the typed model can produce parity on the target path, but the
 integration remained a whitelist/dual producer (`is_target_edge` + legacy skip).
 It is not the final architecture. P214.5–P214.7 are abandoned; the root
 replacement is [P215_ROOT_TYPED_REPLACEMENT.md](P215_ROOT_TYPED_REPLACEMENT.md).
+
+## 14. P215.3.2b addendum (current status)
+
+The P214 “whole-bus copy deferred” statement is historical. P215.3.2b now
+accepts class 1 direct non-port equal-width `BUS` copies in the same
+`is_target_edge` vertical slice; port/coarse copies remain legacy by contract.
+Evidence lives in [P215_3_2_COVERAGE.md](P215_3_2_COVERAGE.md) and
+`test_p215_3_2b_bus_takeover.py` (10 tests). This addendum does not rewrite the
+P214 phase records above.
+
+Class 1 is equal-width only: a truncated/unequal BUS copy stays with the legacy
+producer. Whole multidimensional packed variables are refused by the endpoint
+compiler until element-aware identity exists; their refs carry `packed_dims`
+from the shared semantic resolver, and an element select on such a base is
+explicitly coarse. This closes the P1 review finding where
+`logic [1:0][7:0] p; assign p=a;` produced a fabricated `top.a[0] -> top.p[0]`
+exact driver instead of the coarse parent BUS.

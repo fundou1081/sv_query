@@ -56,7 +56,9 @@ module top(input [3:0] a, output [3:0] y, output [7:0] r, output [3:0] q);
   assign q = iq;
 endmodule""", legacy=True)
     diff = target_diff(graph)
-    assert diff.target_edges == 2
+    # P215.3.2b: the internal direct equal-width BUS copy (iy = ia) is now
+    # class 1 target in addition to the two explicit BIT edges.
+    assert diff.target_edges == 3
     assert diff.ok, diff
 
 
