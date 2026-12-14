@@ -74,31 +74,13 @@ endmodule"""
     assert _bit_edges(graph) == set()
 
 
-def test_noncontinuous_extension_and_truncation_stay_legacy(monkeypatch):
-    """Class 1 is continuous, direct, equal-width only."""
+def test_noncontinuous_whole_bus_stays_legacy(monkeypatch):
+    """Class 1 is continuous only; always_comb whole copies stay legacy."""
     always_src = """module top();
   logic [7:0] a, b;
   always_comb b = a;
 endmodule"""
     graph = _build(monkeypatch, always_src)
-    assert not is_target_edge(graph, _bus_edge(graph, "top.a", "top.b"))
-    assert _bit_edges(graph) == set()
-
-    ext_src = """module top();
-  logic [3:0] a;
-  logic [7:0] b;
-  assign b = a;
-endmodule"""
-    graph = _build(monkeypatch, ext_src)
-    assert not is_target_edge(graph, _bus_edge(graph, "top.a", "top.b"))
-    assert _bit_edges(graph) == set()
-
-    trunc_src = """module top();
-  logic [7:0] a;
-  logic [3:0] b;
-  assign b = a;
-endmodule"""
-    graph = _build(monkeypatch, trunc_src)
     assert not is_target_edge(graph, _bus_edge(graph, "top.a", "top.b"))
     assert _bit_edges(graph) == set()
 

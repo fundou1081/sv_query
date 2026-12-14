@@ -22,28 +22,30 @@
 
 ## 当前项
 
-current item : P215.3.2c class 2: BIT/Range direct copies + one fill/extension policy at a time (目的: 逐策略接管剩余可编译边) <待做>
+current item : P215.3.2d class 3: constants/replication endpoints (目的: 统一 literal/repeat 端点) <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**主任务：P215.3.2c — class 2 BIT/Range 接管，fill/extension 逐策略推进。**
+**主任务：P215.3.2d — class 3 constants/replication 端点统一。**
 
 ```text
-目的     P215.3.2b 已让 direct 非端口等宽 BUS 进入 typed producer，并关闭多维
-         packed P1；下一步把已在 target_cutover 中的 BIT/Range 边逐策略收口，
-         每次只接管一种 fill/extension 语义并保留双 producer 对照。
-本步只做 盘点 BIT/Range direct copy 与 fill/extension 的 legacy/typed 差异；
-         一次只接管一种策略，补 parity fixture；不碰 always/function/struct/
-         literal/replication，不改 query typed-first。
-完成判据 该策略 parity 为空或 delta 逐条解释；四类 fixture 指纹按契约更新；
-         全量 gate 绿；独立只读审查无 P0/P1。
-禁止     一次性接管全部 fill/extension；用信号名/宽度启发式；刷新 golden 掩盖差异；
-         把 P215.3.2b 已关闭的多维残余重新引入。
-下一步   P215.3.2d constants/replication；随后 P215.3.2e class 4 handoff。
+目的     P215.3.2c 已让整信号 BUS 截断/零扩展/符号扩展进入 typed producer；下一步
+         收口 literal/replication 端点，使常量与整信号复制也走同一 EndpointCompiler，
+         而不是继续依赖 legacy 分支。
+本步只做 盘点 P214.4 literal/replication 端点与当前 target 路径的差异；把能被
+         EndpointCompiler 表达的 literal/repeat 纳入同一 plan/producer；补正反例
+         parity；不碰 always/function/struct，不改 query typed-first。
+完成判据 literal/replication 的 typed/legacy parity 为空或 delta 逐条解释；
+         既有 P214.4 行为不回退；四类 fixture 指纹按契约更新；全量 gate 绿；
+         独立只读审查无 P0/P1。
+禁止     用名称/宽度字符串启发式判定常量或复制；一次接管 all expressions；
+         刷新 golden 掩盖差异；提前删除 target_cutover/bit_expansion（P215.3.2f/g）。
+下一步   P215.3.2e class 4 handoff；随后 P215.3.2f/g 删除 whitelist 与 legacy producer。
 ```
 
-> P215.3.2b 已完成并提交（gate 3987/0，P1 独立复审 READY WITH CAVEATS）；
-> review artifact: docs/validation/reviews/2026-12-14_p215_3_2b_final.md。
+> P215.3.2c 已完成并提交（gate 3998/0；独立审查 READY WITH CAVEATS P0/P1=0；
+> P2-1/P2-2 query provenance 登记 P215.4）；review artifact:
+> docs/validation/reviews/2026-12-14_c0ff3ae.md。
 
 > P214 是“可修复性证明”，不是最终架构；P215 才做唯一 producer 收口。
 
@@ -816,7 +818,7 @@ P215 root typed graph replacement (2026-12-13) (目的: 让 typed endpoint compi
 -- P215.3.2 single producer: endpoint compiler owns all compilable edges; remove target_cutover stage (目的: 让 typed producer 进默认流水线) <待做>
 -- P215.3.2a bit producer coverage inventory + class matrix (目的: 证明每类归属, 禁止一次性替换) <已完成>
 -- P215.3.2b class 1: direct non-port equal-width BUS copies take over (目的: 第一个可验收的 typed 类) <已完成>
--- P215.3.2c class 2: BIT/Range direct copies + one fill/extension policy at a time (目的: 逐策略接管剩余可编译边) <待做>
+-- P215.3.2c class 2: BIT/Range direct copies + one fill/extension policy at a time (目的: 逐策略接管剩余可编译边) <已完成>
 -- P215.3.2d class 3: constants/replication endpoints (目的: 统一 literal/repeat 端点) <待做>
 -- P215.3.2e class 4: always/function/struct/element-aware bit layout handoff (目的: 关闭元素身份与成员布局残余；含多维 packed 元素) <待做>
    deferred inputs: 3D q[0][0] and unpacked m[0][1] report width-2 bit instead of 8-bit element; manual DriverRef paths eventually use from_meta
@@ -826,7 +828,7 @@ P215 root typed graph replacement (2026-12-13) (目的: 让 typed endpoint compi
 -- P215.3.3a shared layout resolver across assign/wire_init/net node creation incl. hier/interface scope (目的: 关闭 P2-2 重复实现、flat width of multidim packed 与 P2-5 残余) <待做>
 -- P215.3.3b explicit unknown when declaration layout cannot be resolved (目的: 关闭 P2-1 silent fallback) <待做>
 -- P215.3.3c call-assign dst layout authority (目的: 关闭 P2-4 路径缺口) <待做>
--- P215.4 typed-first query: remove legacy fallback paths; explicit unknown only (目的: 查询不再依赖旧图兜底) <待做>
+-- P215.4 typed-first query: remove legacy fallback paths; explicit unknown only (目的: 查询不再依赖旧图兜底；含 scalar/nonzero-LSB 父 BUS 相对位映射与 zero-fill driver_count/multi_driver 修正) <待做>
 -- P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync (目的: 版本与契约跟随唯一 producer) <待做>
 -- P215.6 end-to-end acceptance + independent review (目的: 用 GPGPU/scope/CLI 证明 issue 真修好) <待做>
 

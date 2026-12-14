@@ -87,9 +87,9 @@ BUS/BIT/Range copies. Other classes have different legacy semantics:
 P215.3.2a  inventory + class matrix (this document)              done
 P215.3.2b  class 1: direct, non-port, equal-width BUS copies
            dual-produce parity on scope/golden/selected corpus,
-           explicit graph/query delta, independent review          in progress
+           explicit graph/query delta, independent review          done
 P215.3.2c  class 2: BIT/Range direct copies already owned by target_cutover
-           append fills/extension one policy at a time
+           append fills/extension one policy at a time            done
 P215.3.2d  class 3: constants/replication endpoints
 P215.3.2e  class 4: always/function/struct bit layout handoff
 P215.3.2f  delete target_cutover whitelist when every class is owned
@@ -168,7 +168,8 @@ direct_copy resolved driver
 non-port endpoints (port/whole-bus CONNECTION stays coarse)
 descending ranges
 non-empty compiled plan
-BUS: equal-width endpoints (truncation/extension stay legacy)
+BUS: equal-width, or whole-signal truncation, or whole-signal zero/sign
+     extension under the P215.3.2c policies below
 BIT/Range: existing P214 fill parity
 no whole multidimensional packed variable (explicit compiler refusal)
 ```
@@ -246,8 +247,7 @@ Evidence:
 test_p215_3_2b_bus_takeover.py  13 tests
   internal BUS copy             typed 8 bit edges; legacy build emits 0
   port BUS copy                 not target, no bits
-  always_comb / extension       not target, no bits
-  truncation BUS                not target, no bits (equal-width guard)
+  always_comb whole copy        not target, no bits
   generate case whole bus       active branch typed (5 bits)
   multidim whole / cross-shape  plan empty, no bit edges (P1 regression)
   multidim reverse/same-shape   plan empty, no bit edges
@@ -265,9 +265,9 @@ GPGPU corpus (pinned)           HEAD-equivalent 10165 nodes / 6865 DRIVER;
                                 final has 86 predicate hits (69 BUS + 17 BIT)
                                 but that is post-bridge overcount, not takeover
 golden_mini fingerprint         unchanged 77e74ff548ed (no non-port BUS target)
-cache schema                    5.8 (graph semantics 65; 5.7 was the
-                                intermediate first class-1 shape, corrected by
-                                the multidim refusal before merge)
+cache schema                    5.9 (graph semantics 66; 5.8/65 was the
+                                P215.3.2b class-1 shape, invalidated when
+                                whole-BUS fill policies added typed bits)
 query delta                     whole-bus query unchanged; LSB-aligned
                                 bit-select becomes exact; nonzero-LSB
                                 equal-width copy currently returns a
@@ -281,11 +281,133 @@ independent reviewer machine; the reviewer verified the frozen gate log and
 reproduced `scheduler_minimal` (HEAD 89/234 -> 153/290, +64/+56, cutover 2 BUS)
 but did not independently recompute the GPGPU 10165/6865 -> 10175/6870 delta.
 
+## P215.3.2c class 2 implementation — whole-BUS truncation + fill policies
+
+P215.3.2b stopped at equal-width BUS copies because unequal widths change the
+legacy graph. P215.3.2c takes over the three whole-signal policies one at a
+time, while keeping explicit-range fill behavior from P214.3 unchanged:
+
+```text
+truncation          source 8-bit -> destination 4-bit, no fills
+zero extension      unsigned source 4-bit -> destination 8-bit, fills 1'b0
+signed extension    signed source 4-bit -> destination 8-bit, fills sign bit
+```
+
+The gate still requires continuous assign, a direct non-port copy, descending
+ranges and a non-empty compiled plan. A BUS edge must have whole `SignalRef`
+endpoints. Fills never pass by accident: no-fill plans cover equal-width and
+truncation; the only fill plans accepted are zero extension of an unsigned
+whole source and signed extension of a signed whole source, both with
+`select is None`. The explicit-range policies are the same functions as P214.3,
+now also accepting a whole destination.
+
+The result is one producer per accepted driver group: the typed producer adds
+the bit nodes/edges and `bit_expansion` skips that group. The legacy producer
+emitted no bit edges at all for these whole-signal cases, so the typed graph
+delta is intentional and query-visible.
+
+### Query delta (baseline `c0ff3ae8` -> P215.3.2c)
+
+The table below is scoped to **LSB-0 whole-signal vector** copies. Scalar and
+nonzero-LSB cases have correct graph mappings but still expose parent-BUS
+provenance debt in query metadata (see the P2-1/P2-2 residual below).
+
+```text
+input                                 before                      after
+logic [7:0] a8; logic [3:0] b4;        top.a8 (bus, coarse)        top.a8[0] exact
+  assign b4 = a8; trace fanin b4[0]
+logic [3:0] z4; logic [7:0] z8;        top.z4 (bus, coarse)        top.z4[0] exact
+  assign z8 = z4; trace fanin z8[0]
+same, trace fanin z8[4]                1'b0 (fallback)             1'b0 exact
+logic signed [3:0] s4; logic [7:0] s8; top.s4 (bus, coarse)        top.s4[3] exact
+  assign s8 = s4; trace fanin s8[6]
+whole BUS query b4                     top.a8 (bus)                top.a8 (bus) unchanged
+```
+
+Query provenance residuals (independent review P2-1/P2-2, owner P215.4):
+
+```text
+input                                  issue in query layer (graph is correct)
+logic a; logic [7:0] b; assign b = a;  b[4] is exact 1'b0, but parent BUS top.a
+                                       is also mapped as driver -> pseudo
+                                       multi_driver / driver_conflict=possible
+logic [3:0] c; logic [15:8] d;         d[8] gets exact top.c[0] plus a pseudo
+  assign d = c;                        1'b0; d[12] has only 1'b0 but
+                                       driver_count=2, multi_driver=true
+whole BUS / scalar destinations        scalar whole query gains a bit driver
+                                       alongside the BUS driver
+```
+
+Root cause is unchanged query code: `signal_traversal` maps whole-BUS parents
+by absolute bit index and `trace_common` `driver_stats` merges the parent BUS
+into the bit driver set. P215.4 must use relative bit offsets and count only
+semantic drivers. C-241 therefore claims exact bit fanin only for LSB-0 vector
+whole-signal copies; scalar/nonzero-LSB/generate-parent metadata stays P215.4.
+
+Evidence:
+
+```text
+test_p215_3_2c_bus_fill_policy.py  11 tests
+  whole-BUS truncation              typed; 4 identity bits; whole query unchanged
+  whole-BUS zero extension          typed; 4 identity + 4 zero fills
+  whole-BUS signed extension        typed; fills use source sign bit
+  legacy non-tautology              truncation/zero/signed emit no bits
+  port / always_comb                not target, no bits
+  mixed signedness                  fill follows source signedness, not LHS
+  scalar extension                  a -> b[0] + 7 fills (graph exact)
+  nonzero-LSB extension             c[0..3] -> d[8..11] + fills (graph exact)
+  explicit-range zero extension     P214.3 plan unchanged
+  explicit slice source             not class 2; legacy bits remain
+  zero no-fill plan                 rejected by fill policy (hardening)
+GPGPU corpus (pinned)               target_cutover still 20 (17 BIT + 3 BUS);
+                                    no new class-2 candidates; not independently
+                                    recomputed by the reviewer
+golden_mini fingerprint             unchanged 77e74ff548ed
+scheduler_minimal baseline          unchanged; reviewer independently recomputed
+                                    HEAD/FIXED (153 nodes, 2 BUS targets)
+cache schema                        5.9 (graph semantics 66)
+full gate                           3998 passed / 0 failed / 126 deselected /
+                                    35 subtests; exit 0
+independent review                  READY WITH CAVEATS; P0/P1=0; 43 fixtures +
+                                    Verilator 5.048 ground truth; P2 batch fixed
+                                    or registered (artifact below)
+```
+
+Policies deliberately not taken over here: explicit slice/concat sources with
+a wider destination (legacy bits remain), literal/replication sources
+(P215.3.2d), and always/function/struct producers (P215.3.2e).
+
 Residual by design: typed BUS bit edges are marked `missing_driver` by the
 endpoint binder, exactly like legacy slice bits. P215.4 typed-first query must
 not read those as semantic driver provenance; use the parent BUS edge until the
 typed provenance phase. P215.4 must carry provenance (source driver, plan,
-element state) on synthesized bit edges instead of re-deriving it from ids.
+element state) on synthesized bit edges instead of re-deriving it from ids,
+and must fix scalar / nonzero-LSB parent mapping and zero-fill `driver_count` /
+`multi_driver` metadata.
+
+### P215.3.2c independent review disposition
+
+Artifact: [2026-12-14_c0ff3ae.md](../validation/reviews/2026-12-14_c0ff3ae.md)
+(sha256 `5491e217860cac2118f61aba38a7eb46f43868fc54b0dca254b9e01bbfbb8c0c`,
+saved verbatim). Verdict: **READY WITH CAVEATS**, P0=0 / P1=0; independent
+43-fixture invariant matrix plus Verilator 5.048 ground truth agree with the
+graph/fill policies; P215.3.2b multidim P1 remains closed.
+
+```text
+P2-1 scalar + nonzero-LSB query pseudo drivers   registered P215.4 (query layer)
+P2-2 zero-fill driver_count=2 / multi_driver     registered P215.4
+P2-3 test gaps / empty assertion                 fixed: 11 tests (legacy for
+                                                 truncation, whole queries,
+                                                 mixed/scalar/nonzero-LSB)
+P2-4 zero parity accepted no-fill plans          fixed: returns False; test added
+P2-5 doc counts / evidence scope                 fixed: P214 7 tests, TESTING/
+                                                 INDEX describe 2c, GPGPU caveat,
+                                                 scheduler reviewer recompute
+P2-6 C-241 query assertion too broad             fixed: claim scoped to LSB-0
+                                                 vector; residuals registered
+```
+
+P215.3.2c is merged only after the P2 fixes above; no P0/P1 re-audit required.
 
 
 ## Round-2 independent review disposition

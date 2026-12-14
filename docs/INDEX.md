@@ -12,7 +12,7 @@
 |---|---|---|
 | 源码规模 | 181 文件 / 56,520 行 | `find src -name "*.py"`（2026-12-06 实测） |
 | 测试规模 | 574 测试文件 / 80,717 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
-| 全量 (canonical) | **3987 passed / 0 xfailed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-14 P215.3.2b class-1 typed BUS + multidim P1 fix（3987 pass + 0 xfail）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 全量 (canonical) | **3998 passed / 0 xfailed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-14 P215.3.2c whole-BUS truncation/zero/sign extension policies（3998 pass + 0 xfail）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -229,6 +229,7 @@
 | [validation/reviews/2026-12-14_p215_3_1_readdendum2.md](validation/reviews/2026-12-14_p215_3_1_readdendum2.md) | **P215.3.1 final review**: READY WITH CAVEATS; R-01 closed |
 | [validation/reviews/2026-12-14_p215_3_3_final.md](validation/reviews/2026-12-14_p215_3_3_final.md) | **P215.3.3 final review**: READY WITH CAVEATS; P1-1/P1-2 closed, P2 tracked |
 | [validation/reviews/2026-12-14_p215_3_2b_final.md](validation/reviews/2026-12-14_p215_3_2b_final.md) | **P215.3.2b Round-2 review**: READY WITH CAVEATS; P0/P1=0, multidim P1 closed; P2 tracked (sha256 6ec63729…) |
+| [validation/reviews/2026-12-14_c0ff3ae.md](validation/reviews/2026-12-14_c0ff3ae.md) | **P215.3.2c review**: READY WITH CAVEATS; P0/P1=0, 43 fixtures + Verilator; P2 query provenance tracked to P215.4 (sha256 5491e217…) |
 | [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |

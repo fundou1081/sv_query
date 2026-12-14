@@ -230,3 +230,16 @@ from the shared semantic resolver, and an element select on such a base is
 explicitly coarse. This closes the P1 review finding where
 `logic [1:0][7:0] p; assign p=a;` produced a fabricated `top.a[0] -> top.p[0]`
 exact driver instead of the coarse parent BUS.
+
+## 15. P215.3.2c addendum (whole-BUS truncation/fill)
+
+Class 1's equal-width limitation is historical. P215.3.2c extends the same
+vertical slice to whole-`SignalRef` BUS truncation and to unsigned zero /
+signed sign extension, with fills admitted only when the resolved driver is a
+single whole signed/unsigned source (`select is None`). The P214.3
+explicit-range fill parity is unchanged; it now shares the destination check
+with whole-signal fills. The legacy producer emitted no bit edges for these
+whole-signal cases, so the typed graph/query delta is intentional. Evidence:
+[P215_3_2_COVERAGE.md](P215_3_2_COVERAGE.md), `test_p215_3_2c_bus_fill_policy.py`
+(11 tests), cache schema 5.9 / graph semantics 66. This does not rewrite the P214
+records above.

@@ -12,7 +12,7 @@ from importlib import metadata
 
 from sv_query.session import PACKAGE_VERSION
 
-GRAPH_SEMANTICS_VERSION = "65"  # P215.3.2b: multidim refusal + typed BUS class edges
+GRAPH_SEMANTICS_VERSION = "66"  # P215.3.2c: whole-BUS truncation/extension typed bits
 GRAPH_CAPABILITY = "graph"
 
 

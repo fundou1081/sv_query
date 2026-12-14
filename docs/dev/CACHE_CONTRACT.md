@@ -55,8 +55,8 @@ Every entry self-describes:
 ```json
 {
   "capabilities": ["graph", "mig"],
-  "graph_semantics": "65",
-  "cache_schema": "5.8",
+  "graph_semantics": "66",
+  "cache_schema": "5.9",
   "build_identity": {...}
 }
 ```
@@ -64,13 +64,13 @@ Every entry self-describes:
 Version axes are independent: `CACHE_VERSION` (graph/build schema),
 `SNAPSHOT_VERSION` (snapshot payload), `IR_VERSION` (expression IR). A graph-shape
 or endpoint-producer change bumps `CACHE_VERSION`; a snapshot endpoint-kind change
-bumps `SNAPSHOT_VERSION`. Current cache schema is 5.8 (P215.3.2b: class-1 non-port BUS copies enter the typed producer, and the multidim refusal corrects the intermediate 5.7 graph shape; the 5.8 bump prevents hydrating a graph built between the first class-1 implementation and the P1 fix). Graph semantics is 65 for the same reason.
+bumps `SNAPSHOT_VERSION`. Current cache schema is 5.9 (P215.3.2c: whole-BUS truncation and zero/sign extension policies add typed bit nodes/edges that the 5.8 graph did not have). Graph semantics is 66 for the same reason. The 5.8/65 schema is the P215.3.2b class-1 shape; the earlier 5.7/64 shape was invalidated by the multidim refusal.
 
 `ResolvedDriver`/`DriverRef` JSON gains an optional `packed_dims` field
 (P215.3.2b multidim root fix). It is emitted only when the shared semantic
 resolver reports more than one packed dimension and defaults to `1` on read, so
 the `SNAPSHOT_VERSION` payload axis is unchanged; older cache entries are
-already rejected by the 5.8 bump.
+already rejected by the 5.9 bump.
 
 Current graph cache stores **graph + MIG + path-resolver state**. The manifest
 declares the actual capabilities (`graph`, and `mig` when

@@ -102,7 +102,7 @@ def _signed_extension_parity(graph, edge: TraceEdge,
         return False
     if not isinstance(edge.src_end, SignalRef):
         return False
-    if not isinstance(edge.dst_end, RangeRef):
+    if not isinstance(edge.dst_end, (RangeRef, SignalRef)):
         return False
     if not all(m.src == _signed_fill_source(graph, edge)
                for m in plan if m.fill):
@@ -115,13 +115,14 @@ def _signed_extension_parity(graph, edge: TraceEdge,
 
 
 def _zero_extension_parity(edge: TraceEdge, plan: list[BitMapping]) -> bool:
+    # No-fill plans are owned by _plan_is_target; a fill policy must see a fill.
     if not any(m.fill for m in plan):
-        return True
+        return False
     if not all(m.fill and m.src == "1'b0" for m in plan if m.fill):
         return False
     if not isinstance(edge.src_end, SignalRef):
         return False
-    if not isinstance(edge.dst_end, RangeRef):
+    if not isinstance(edge.dst_end, (RangeRef, SignalRef)):
         return False
     driver = get_resolved_driver(edge)
     if driver is None or len(driver.refs) != 1:
@@ -130,41 +131,34 @@ def _zero_extension_parity(edge: TraceEdge, plan: list[BitMapping]) -> bool:
     return ref.select is None and ref.signed is False
 
 
-def _equal_width_bus(graph, edge: TraceEdge) -> bool:
-    """Class 1 owns only equal-width BUS copies; fills are later classes."""
-    if edge.precision is not Precision.BUS:
-        return True
-    src_bits = endpoint_bits(graph, edge.src_end)
-    dst_bits = endpoint_bits(graph, edge.dst_end)
-    return bool(src_bits and dst_bits and len(src_bits) == len(dst_bits))
-
-
-def _class_one_candidate(graph, edge: TraceEdge) -> bool:
-    """Shape gate for class 1: continuous, direct, non-port, equal-width."""
+def _target_candidate(graph, edge: TraceEdge) -> bool:
+    """Shape gate: continuous, direct, non-port, compilable whole/select copy."""
     if edge.kind != EdgeKind.DRIVER or edge.assign_type != "continuous":
         return False
-    # P215.3.2b class 1: explicit bit/range plus non-port equal-width BUS
-    # copies. Port/coarse connections stay legacy by contract.
     if edge.precision not in (Precision.BIT, Precision.BUS):
+        return False
+    # Whole-bus copies stay whole SignalRef endpoints; a BUS edge with a
+    # select endpoint would mean the endpoint binder disagrees with the plan.
+    if edge.precision is Precision.BUS and not (
+            isinstance(edge.src_end, SignalRef)
+            and isinstance(edge.dst_end, SignalRef)):
         return False
     if not _target_endpoints(graph, edge):
         return False
     driver = get_resolved_driver(edge)
-    if driver is None or not driver.direct_copy:
-        return False
-    return _equal_width_bus(graph, edge)
+    return driver is not None and driver.direct_copy
 
 
 def is_target_edge(graph, edge: TraceEdge) -> bool:
-    """The first vertical slice: continuous, direct, packed, equal-width."""
-    if not _class_one_candidate(graph, edge):
+    """Continuous direct non-port BIT/Range plus whole-BUS policy classes."""
+    if not _target_candidate(graph, edge):
         return False
     plan = compile_edge(graph, edge)
     if not plan:
         return False
-    # Equal width / truncation only. Zero extension is parity-safe only for an
-    # unsigned whole-bus source into an explicit range; signed extension is
-    # deferred to P214.3.2.
+    # Equal-width and truncating copies have no fills. Narrow source -> wider
+    # destination is accepted only through the explicit zero/sign extension
+    # policy below (P215.3.2c); fills never pass by accident.
     if _plan_is_target(plan):
         return True
     if _zero_extension_parity(edge, plan):
