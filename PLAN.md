@@ -22,21 +22,23 @@
 
 ## 当前项
 
-current item : P215.3.3 width/signed layout authoritative before bit producer (目的: 修复 BUS probe 暴露的 stale width) <待做>
+current item : P215.3.2b class 1: direct non-port equal-width BUS copies take over (目的: 第一个可验收的 typed 类) <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**主任务：P215.1 — 重置 typed graph 契约与验收面，为唯一 producer 做准备。**
+**主任务：P215.3.2b — 第一类 typed bit producer 接管（direct non-port equal-width BUS）。**
 
 ```text
-目的     停止在 legacy 上继续加白名单；先把“唯一 producer”的契约写清楚。
-本步只做 重写 snapshot v2 / endpoint unknown / target 语义 / cache 版本规则；
-         定义 P215 验收矩阵；不改 runtime 行为。
-完成判据 契约不再声称 literal/repeat 未写出；unknown/COARSE 有唯一定义；
-         snapshot 1.0/2.0 兼容矩阵明确；P211 13-row 验收目标明确。
-禁止     新增 is_target_edge 形状、新增 _attach_special_endpoint 分支、
-         用 env/legacy fallback 掩盖未覆盖路径、先刷 golden 再补语义。
-下一步   P211.4e（always scope）-> P211.5（dynamic/call）-> P215.2。
+目的     P215.3.3 已让 producer 前 width/signed 权威；现在验证第一类 BUS 边
+         可由 EndpointCompiler 接管，而不是继续让 bit_expansion 全量拥有。
+本步只做 先 dual-produce 对比 direct 非端口等宽 BUS 的 plan 与 legacy bits；
+         通过后按类切换 owner，并补 generate case 整 bus fixture；
+         不改其它类、不动 query typed-first。
+完成判据 第一类 parity 为空（或 delta 有意且逐条解释）；scope/golden 指纹按契约更新；
+         generate case 整 bus 有 CI 测试；全量 gate 绿；独立只读审查无 P0/P1。
+禁止     先扩 is_target_edge 再看结果；一次性替换全部类；用 whitelist 补丁；
+         把 generate/hier 残余算作已覆盖。
+下一步   P215.3.2c fills/extension；随后 P215.4 typed-first query。
 ```
 
 > P214 是“可修复性证明”，不是最终架构；P215 才做唯一 producer 收口。
@@ -807,10 +809,13 @@ P215 root typed graph replacement (2026-12-13) (目的: 让 typed endpoint compi
 -- P215.2.6 parity: every DRIVER edge bound, scope 19/19 + GPGPU + gate (目的: 验收统一 producer) <已完成>
 -- P215.3 single bit producer: EndpointCompiler applies all edges; delete bit_expansion/target_cutover/oracle (目的: 一份语义只留一份实现) <进行中>
 -- P215.3.1 delete SVQ_P214_LEGACY_ORACLE switch from producers (目的: 单一行为, 无环境特调) <已完成>
--- P215.3.2 single producer: endpoint compiler owns all compilable edges; remove target_cutover stage (目的: 让 typed producer 进默认流水线) <进行中>
+-- P215.3.2 single producer: endpoint compiler owns all compilable edges; remove target_cutover stage (目的: 让 typed producer 进默认流水线) <待做>
 -- P215.3.2a bit producer coverage inventory + class matrix (目的: 证明每类归属, 禁止一次性替换) <已完成>
 -- P215.3.2b class 1: direct non-port equal-width BUS copies take over (目的: 第一个可验收的 typed 类) <待做>
--- P215.3.3 width/signed layout authoritative before bit producer (目的: 修复 BUS probe 暴露的 stale width) <待做>
+-- P215.3.3 width/signed layout authoritative before bit producer (目的: 修复 BUS probe 暴露的 stale width) <已完成>
+-- P215.3.3a shared layout resolver across assign/wire_init/net node creation incl. hier/interface scope (目的: 关闭 P2-2 重复实现与 P2-5 残余) <待做>
+-- P215.3.3b explicit unknown when declaration layout cannot be resolved (目的: 关闭 P2-1 silent fallback) <待做>
+-- P215.3.3c call-assign dst layout authority (目的: 关闭 P2-4 路径缺口) <待做>
 -- P215.4 typed-first query: remove legacy fallback paths; explicit unknown only (目的: 查询不再依赖旧图兜底) <待做>
 -- P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync (目的: 版本与契约跟随唯一 producer) <待做>
 -- P215.6 end-to-end acceptance + independent review (目的: 用 GPGPU/scope/CLI 证明 issue 真修好) <待做>

@@ -77,6 +77,7 @@ FROZEN_METHODS = {
     'get_port_name': '(self, port_decl) -> str',
     'get_port_name_and_direction': '(self, port_decl) -> tuple',
     'get_port_names': '(self, module) -> list[str]',
+    'get_signal_symbols': '(self, module) -> dict',
     'get_primitive_genvar_context': '(self, primitive) -> dict',
     'get_primitive_instances': '(self, module) -> list',
     'get_signal_name': '(self, signal) -> str',

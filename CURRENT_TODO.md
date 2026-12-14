@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.3.3 width/signed layout authoritative before bit producer** `<待做>`
+- **当前 item**: **P215.3.2b class 1: direct non-port equal-width BUS copies take over** `<待做>`
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。
@@ -25,7 +25,9 @@
   - P215.1 契约重置 ✅
   - P211 scope 全部完成 ✅；P215.2.1 ADR ✅；P215.2.2 resolved drivers ✅（READY WITH CAVEATS，无 P0/P1）。下一步 P215.2.3 唯一 EndpointBinder。
   - P215.2 统一 expression→endpoint producer
-  - P215.3 单一 bit producer，删除 legacy/whitelist
+  - P215.3.3 width/signed layout authoritative（完成）
+  - P215.3.2b 第一类 BUS typed producer 接管（下一步）
+- P215.3 单一 bit producer，删除 legacy/whitelist
   - P215.4 typed-first query
   - P215.5 snapshot v2/cache/golden
   - P215.6 E2E acceptance + review
@@ -39,7 +41,7 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  3967 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  3974 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 

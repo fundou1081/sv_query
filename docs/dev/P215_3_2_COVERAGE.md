@@ -96,7 +96,7 @@ Entry/exit criteria for every class:
 No class is allowed to silently widen `is_target_edge`; each addition gets
 its own fixture and parity assertion.
 
-## Observed blocker for P215.3.2b (BUS takeover probe)
+## Resolved blocker for P215.3.2b (BUS takeover probe)
 
 A narrow probe allowing only direct, non-port equal-width `BUS` copies
 (`is_target_edge` precision `{BIT, BUS}`) produced just 3 suite failures, but
@@ -115,20 +115,36 @@ normalization does it become `(7, 0)`. The compiler therefore emits a 2-bit
 plan, not 8, and the graph ends with only `a[0..1] -> b[0..1]`. The final
 binder/query then sees a truncated typed layout.
 
-Root cause: node width normalization currently runs in `packed_member_layout`
-at the end of the pipeline, after `bit_nodes`/`target_cutover`. The typed
-producer cannot own BUS classes until width/signed layout is authoritative
-at the producer stage.
+Root cause: node width normalization runs in `BitSelectHandler` at the end
+of the pipeline (ordinary variables; `packed_member_layout` only covers
+struct/union members), after `bit_nodes`/`target_cutover`.
 
-Required prerequisite:
+Resolved by P215.3.3: a scope-aware semantic declaration map now covers
+module body, nets and generate blocks; short-name keys are limited to
+module-body declarations so a generate-local shadow cannot override a
+module binding. Assign extraction uses it when creating nodes, so at
+`target_cutover` the example node is `(7, 0)` and a generated scalar net is
+`(0, 0)`. A BUS takeover can now be re-probed on
+authoritative widths; it is still gated by dual-producer parity.
+
+Prerequisite:
 
 ```text
-P215.3.3  move width/signed layout normalization before the bit producer
-            (or provide a producer-local authoritative layout reader);
-            then re-run the BUS takeover probe.
+P215.3.3  authoritative width/signed at extraction (incl. generate) done
 ```
 
 The same truncated-width condition explains why the blunt all-edge takeover
 regressed 65 tests: the compiler was planning against placeholder widths.
-No production change was kept from these probes; the mainline remains at
-`46017e4a` / 3967 passed.
+The width prerequisite is now a production change (P215.3.3); the bit
+producer ownership itself is unchanged and remains gated by the staged plan.
+
+P215.3.3 scope is assign node creation in the module body and generate
+blocks (including generate for/if/case). Pre-existing gaps outside that
+scope (hierarchical-name folding, interface member refs from a parent
+module, call-assign destinations) remain tracked in P215.3.3a/b/c.
+
+Known CI coverage gap: generate `case` whole-bus copy is verified manually
+(`logic [4:0] a,b; assign b=a` under an active case branch gives
+`(4,0)/False` at cutover and final graph) but is not locked by a dedicated
+test; `generate_forms` only locks its scalar net. P215.3.2b must add the
+case whole-bus fixture before claiming that class is gate-covered.

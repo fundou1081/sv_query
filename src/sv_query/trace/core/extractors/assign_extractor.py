@@ -35,7 +35,7 @@
 # 难以归因回归。已单独记录, 建议 Step 4b 处理。
 # ==============================================================================
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from ..ast_utils import kind_matches, unwrap
@@ -70,6 +70,7 @@ class AssignHelpers:
     filter_signal_conditions_by_module: Callable
     signal_visitor: Any = None
     edge_factory: Any = None
+    layout_cache: dict = field(default_factory=dict)
 
 
 def _assignment_location(assign, h):
@@ -529,6 +530,33 @@ def _handle_normal_assign(assign, module, result, module_name, genvar_ctx: dict 
         h.store_expr_tree(lhs, rhs_expr, module_name, result, genvar_ctx=genvar_ctx)
 
 
+def _declared_layout(h, module, name):
+    """Authoritative semantic width/signedness for a node, if available."""
+    if not name:
+        return None, None
+    cache = getattr(h, "layout_cache", None)
+    cache_key = id(module)
+    if cache is not None and cache_key not in cache:
+        resolver = getattr(h.adapter, "get_signal_symbols", None)
+        cache[cache_key] = (resolver(module) if resolver is not None
+                            else getattr(h.adapter, "get_variable_symbols",
+                                         lambda _m: {})(module))
+    symbols = (cache[cache_key] if cache is not None and cache_key in cache
+               else getattr(h.adapter, "get_variable_symbols", lambda _m: {})(module))
+    symbol = symbols.get(name)
+    if symbol is None:
+        return None, None
+    try:
+        width = h.adapter.extract_data_width(symbol)
+    except Exception:
+        width = None
+    try:
+        signed = h.adapter.extract_data_signed(symbol)
+    except Exception:
+        signed = None
+    return width, signed
+
+
 def _prepare_lhs_and_dst(assign, module, result, module_name, genvar_ctx, *, h: 'AssignHelpers'):
     """[Step 4b 2026-08-28] 解构 assign + 准备 dst 节点.
 
@@ -578,7 +606,10 @@ def _prepare_lhs_and_dst(assign, module, result, module_name, genvar_ctx, *, h: 
 
     dst_node_id = f"{module_name}.{lhs}"
     if dst_node_id not in [n.id for n in result.nodes]:
-        result.nodes.append(TraceNode(id=dst_node_id, name=lhs, module=module_name, kind=NodeKind.SIGNAL, width=(1, 0)))
+        width, signed = _declared_layout(h, module, lhs)
+        result.nodes.append(TraceNode(
+            id=dst_node_id, name=lhs, module=module_name,
+            kind=NodeKind.SIGNAL, width=width or (1, 0), is_signed=signed))
     return lhs, rhs, rhs_expr, dst_node_id
 
 
@@ -856,13 +887,15 @@ def _build_ternary_edge_signals(
         else:
             src_node_id = f"{module_name}.{rhs_name}"
             if src_node_id not in [n.id for n in result.nodes]:
+                width, signed = _declared_layout(h, module, rhs_name)
                 result.nodes.append(
                     TraceNode(
                         id=src_node_id,
                         name=rhs_name,
                         module=module_name,
                         kind=NodeKind.SIGNAL,
-                        width=(1, 0),
+                        width=width or (1, 0),
+                        is_signed=signed,
                     )
                 )
             # [V6.5] 结构化驱动源 — 用保留下来的子表达式 AST 检测 source_op
@@ -918,13 +951,15 @@ def _build_simple_edge_signals(
         else:
             src_node_id = f"{module_name}.{rhs_name}"
             if src_node_id not in [n.id for n in result.nodes]:
+                width, signed = _declared_layout(h, module, rhs_name)
                 result.nodes.append(
                     TraceNode(
                         id=src_node_id,
                         name=rhs_name,
                         module=module_name,
                         kind=NodeKind.SIGNAL,
-                        width=(1, 0),
+                        width=width or (1, 0),
+                        is_signed=signed,
                     )
                 )
             # [V6.5] 结构化驱动源

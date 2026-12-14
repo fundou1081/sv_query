@@ -55,8 +55,8 @@ Every entry self-describes:
 ```json
 {
   "capabilities": ["graph", "mig"],
-  "graph_semantics": "62",
-  "cache_schema": "4.0",
+  "graph_semantics": "63",
+  "cache_schema": "5.6",
   "build_identity": {...}
 }
 ```
@@ -64,7 +64,7 @@ Every entry self-describes:
 Version axes are independent: `CACHE_VERSION` (graph/build schema),
 `SNAPSHOT_VERSION` (snapshot payload), `IR_VERSION` (expression IR). A graph-shape
 or endpoint-producer change bumps `CACHE_VERSION`; a snapshot endpoint-kind change
-bumps `SNAPSHOT_VERSION`. Current cache schema is 5.5.
+bumps `SNAPSHOT_VERSION`. Current cache schema is 5.6 (P215.3.3: authoritative width/signed layout at extraction).
 
 Current graph cache stores **graph + MIG + path-resolver state**. The manifest
 declares the actual capabilities (`graph`, and `mig` when

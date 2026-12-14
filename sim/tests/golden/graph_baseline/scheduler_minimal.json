@@ -4292,7 +4292,7 @@
       "is_enable": false,
       "is_port": false,
       "is_reset": false,
-      "is_signed": null,
+      "is_signed": false,
       "kind": "REG",
       "modport_dir": null,
       "module": "Scheduler_minimal",

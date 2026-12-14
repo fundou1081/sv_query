@@ -12,7 +12,7 @@ from importlib import metadata
 
 from sv_query.session import PACKAGE_VERSION
 
-GRAPH_SEMANTICS_VERSION = "62"
+GRAPH_SEMANTICS_VERSION = "63"  # P215.3.3: authoritative width/signed layout
 GRAPH_CAPABILITY = "graph"
 
 

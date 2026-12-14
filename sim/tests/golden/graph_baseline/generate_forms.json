@@ -618,13 +618,13 @@
       "is_enable": false,
       "is_port": false,
       "is_reset": false,
-      "is_signed": null,
+      "is_signed": false,
       "kind": "SIGNAL",
       "modport_dir": null,
       "module": "top",
       "parent": null,
       "width": [
-        1,
+        0,
         0
       ]
     },
@@ -652,13 +652,13 @@
       "is_enable": false,
       "is_port": false,
       "is_reset": false,
-      "is_signed": null,
+      "is_signed": false,
       "kind": "SIGNAL",
       "modport_dir": null,
       "module": "top",
       "parent": null,
       "width": [
-        1,
+        0,
         0
       ]
     },
@@ -686,13 +686,13 @@
       "is_enable": false,
       "is_port": false,
       "is_reset": false,
-      "is_signed": null,
+      "is_signed": false,
       "kind": "SIGNAL",
       "modport_dir": null,
       "module": "top",
       "parent": null,
       "width": [
-        1,
+        0,
         0
       ]
     },
@@ -771,13 +771,13 @@
       "is_enable": false,
       "is_port": false,
       "is_reset": false,
-      "is_signed": null,
+      "is_signed": false,
       "kind": "SIGNAL",
       "modport_dir": null,
       "module": "top",
       "parent": null,
       "width": [
-        1,
+        0,
         0
       ]
     },
@@ -856,13 +856,13 @@
       "is_enable": false,
       "is_port": false,
       "is_reset": false,
-      "is_signed": null,
+      "is_signed": false,
       "kind": "SIGNAL",
       "modport_dir": null,
       "module": "top",
       "parent": null,
       "width": [
-        1,
+        0,
         0
       ]
     },
@@ -941,13 +941,13 @@
       "is_enable": false,
       "is_port": false,
       "is_reset": false,
-      "is_signed": null,
+      "is_signed": false,
       "kind": "SIGNAL",
       "modport_dir": null,
       "module": "top",
       "parent": null,
       "width": [
-        1,
+        0,
         0
       ]
     },

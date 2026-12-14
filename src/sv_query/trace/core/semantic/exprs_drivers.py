@@ -7,6 +7,7 @@
 import logging
 
 from ..._safe import _safe_attr, safe_attr
+from ..ast_utils import kind_matches
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +30,40 @@ from ._expr_helpers import (  # noqa: E402
     _expr_unary,
 )
 from .scope_resolver import type_layout  # noqa: E402
+
+
+def _collect_signal_symbols(adapter, module, children, out, *, top_level):
+    module_path = str(getattr(module, "hierarchicalPath", "") or "")
+    for child in children:
+        if kind_matches(child, "Variable", "Net"):
+            _add_signal_symbol(adapter, child, module_path, out,
+                               top_level=top_level)
+        elif kind_matches(child, "GenerateBlock", "GenerateBlockArray"):
+            _collect_signal_symbols(adapter, module, adapter._iter_children(child),
+                                    out, top_level=False)
+
+
+def _signal_lookup_keys(adapter, symbol, module_path, *, top_level):
+    name = adapter.clean_name(str(getattr(symbol, "name", "") or ""))
+    if not name:
+        return ()
+    path = str(getattr(symbol, "hierarchicalPath", "") or "")
+    keys = [name] if top_level else []
+    if not path:
+        return keys
+    keys.append(path)
+    prefix = module_path + "."
+    if module_path and path[:len(prefix)] == prefix:
+        keys.append(path[len(prefix):])
+    return keys
+
+
+def _add_signal_symbol(adapter, symbol, module_path, out, *, top_level):
+    keys = _signal_lookup_keys(adapter, symbol, module_path,
+                               top_level=top_level)
+    for key in keys:
+        if key not in out:
+            out[key] = symbol
 
 
 class ExprsDriversMixin:
@@ -1085,6 +1120,21 @@ class ExprsDriversMixin:
                 if name:
                     out[name] = member
         return out
+
+    def get_signal_symbols(self, module) -> dict:
+        """Scope-aware declaration map: variables/nets incl. generate blocks.
+
+        Short-name keys are only emitted for module-body declarations; a
+        generate-local symbol can never shadow a module-level one. Generate
+        symbols are reachable by full and module-relative hierarchical path,
+        e.g. ``g[0].b``. Ambiguous names resolve to the module-body binding.
+        """
+        out = {}
+        _collect_signal_symbols(self, module,
+                                safe_attr(module, "body", []) or [],
+                                out, top_level=True)
+        return out
+
 
     def extract_data_signed(self, data_decl) -> bool | None:
         """[iter_297 / PLAN P9.1] 声明是否 signed（None = 无法判定）。
