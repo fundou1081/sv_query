@@ -22,41 +22,33 @@
 
 ## 当前项
 
-current item : P215.4b P215.4a review P2 closure: literal-target claim/resolution, bit-chain conflict dedup, read-member struct concat, bridge chain metadata, slice-override/1-bit-target boundary, residual tests (目的: 系统性关闭 P215.4a 复审 P2 残余) <待做>
+current item : P215.4 typed-first query: remove legacy fallback paths; explicit unknown only (目的: 查询不再依赖旧图兜底) <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P215.3.2d class 3: constants/replication endpoints（已完成；C-243 verified）。下一步 P215.4b（待做）。**
+**P215.4 typed-first query（待做；下一项）。**
 
 ```text
-已完成   P215.3.2d class 3：连续、非端口、降序目标的 literal/repeat typed bit takeover
-         （LiteralRef/RepeatRef；字面量位/符号/填充与 repeat 身份/零填充双向校验；
-         Conversion unwrap；整多维 packed repeat 拒绝；compiler 守卫前置；保留 override
-         冲突；`typed_parent` 主身份 + `typed_parent_extra` 合并父身份列表；
-         legacy slice dedupe 只比较非 typed 驱动；驱动计数按父身份/legacy 源身份；
-         `apply_target_edges` 元数据幂等；元素独立目标 layout gate；
-         cache 5.12 / graph semantics 69（5.11/68 与 rejected 5.10/67
-         失效）；scope 19/19；GPGPU 10175 nodes / 6870 DRIVER 不变；
-         golden 77e74ff548ed 不变；gate 4058/0；测试 35 个；初轮 FAIL
-         （R-1 P0 / R-2 P1 / P2×5）、第二轮 FAIL（R-8 P0 / R-9 P1 /
-         R-10..R-12 P2）、第三轮 FAIL（R-13 P0 / R-14 P2）、第四轮
-         FAIL（R-13/R-15/R-16 P0、R-17/R-18 P2）与第五轮 FAIL
-         （R-13 P0 mixed 信号臂回归、R-17/R-18 P2；R-15/R-16 关闭）与
-         第六轮 READY WITH CAVEATS（P0=0/P1=0、P2 R-19 always 转换/位选臂
-         条件归因；R-13/R-15/R-16/R-17/R-18 关闭）修复已应用；第七轮 FAIL
-         （P0=0、P1 R-20 system-cast 包裹 conditional）修复已应用；第八轮
-         READY WITH CAVEATS（P0=0/P1=0/P2=0 open；R-20 关闭、R-19 保持关闭、
-         R-1..R-18 关闭；C-243 可离开 scoped）并收口；C-243 verified）
-下一步   P215.4b 关闭 P215.4a 复审 P2 残余
-         （concat literal claim、bit-chain conflict、read-member struct concat、
-         bridge chain metadata、slice/1-bit 边界、残余测试）
-禁止     用 signal 名称/宽度字符串特判；在调用点补 prefix/特判；改 graph 来迎合
-         query；刷新 golden 掩盖差异；把 P2 残余写成已验证；重排 plan；静默扩大
-         class-3 白名单（端口/always/纯多维 packed/显式 cast 仍属 legacy/boundary）。
+目的    查询不再依赖 legacy fallback，只保留显式 unknown；消费 P215.4a/P215.4b
+        已登记的 concat/struct/bridge/whole-target/depth-1 残余
+本步只做 尚未开始：按 REPAIR_PLAYBOOK 写 task card / 变体矩阵 / consumer inventory，
+         先读 P215_4B_RESIDUALS 与 P215_4_QUERY_PROVENANCE 的残余归属；
+         不重复已经收口的 builder per-assignment IR fix
+完成判据 每个残余有可执行测试或明确归属；P0/P1 独立复审关闭；最终 full gate
+禁止     直接改 repro 单点、复制 resolver、用 golden/refresh/skip 掩盖差异、
+         把 boundary 写成 verified、每次小改动都重跑 full gate
+下一步   P215.4 task card + 变体矩阵 → 只读根因 → 共享机制 → 定向测试
+详细卡   待建；输入：[P215_4B_RESIDUALS.md](docs/dev/P215_4B_RESIDUALS.md)
 ```
+
+> P215.4b 已收口：full gate 4078/0、35 subtests；第五轮独立复审 READY WITH
+> CAVEATS P0=0/P1=0、P2=2 已关闭；C-244 verified；cache 5.13 / graph semantics 70。
+> P215.4b 复审 artifacts: docs/validation/reviews/2026-12-15_p215_4b_review1.md … review5.md。
 
 > P215.4a 复审 artifacts: docs/validation/reviews/2026-12-14_p215_4a_review_v2.md
 > + docs/validation/reviews/2026-12-15_p215_4a_review_v2_addendum.md；
+> P215.4b 复审 artifacts: docs/validation/reviews/2026-12-15_p215_4b_review1.md … review5.md
+> （round 1-4 修复后复审，round 5 READY WITH CAVEATS P0=0/P1=0；P2 已关闭）；
 > P215.3.2d 初轮复审 artifact `docs/validation/reviews/2026-12-15_p215_3_2d_review.md`（FAIL，已归档）；
 > 第二轮复审 artifact `docs/validation/reviews/2026-12-15_p215_3_2d_rereview.md`
 > （FAIL，R-8 P0 / R-9 P1 / R-10..R-12 P2，已归档）；
@@ -856,9 +848,9 @@ P215 root typed graph replacement (2026-12-13) (目的: 让 typed endpoint compi
 -- P215.3.3b explicit unknown when declaration layout cannot be resolved (目的: 关闭 P2-1 silent fallback) <待做>
 -- P215.3.3c call-assign dst layout authority (目的: 关闭 P2-4 路径缺口) <待做>
 -- P215.4a query provenance root fix: relative parent-BUS bit mapping + scalar extension + semantic driver_stats (目的: 关闭 P215.3.2c 复审 P2-1/P2-2 query 残差) <已完成>
--- P215.4b P215.4a review P2 closure: literal-target claim/resolution, bit-chain conflict dedup, read-member struct concat, bridge chain metadata, slice-override/1-bit-target boundary, residual tests (目的: 系统性关闭 P215.4a 复审 P2 残余) <待做>
+-- P215.4b P215.4a review P2 closure: literal-target claim/resolution, bit-chain conflict dedup, read-member struct concat, bridge chain metadata, slice-override/1-bit-target boundary, residual tests (目的: 系统性关闭 P215.4a 复审 P2 残余) <已完成>
 -- P215.4 typed-first query: remove legacy fallback paths; explicit unknown only (目的: 查询不再依赖旧图兜底) <待做>
--- P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync (目的: 版本与契约跟随唯一 producer) <待做>
+-- P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync, including invalidation/re-save of pre-5.13 expression-IR snapshots (目的: 版本与契约跟随唯一 producer) <待做>
 -- P215.6 end-to-end acceptance + independent review (目的: 用 GPGPU/scope/CLI 证明 issue 真修好) <待做>
 
 P212 typed edge/layout contract (2026-12-11) (superseded by P215) <放弃>

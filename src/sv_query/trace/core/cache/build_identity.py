@@ -12,7 +12,7 @@ from importlib import metadata
 
 from sv_query.session import PACKAGE_VERSION
 
-GRAPH_SEMANTICS_VERSION = "69"  # P215.3.2d: conditional branch bit markers and element bit metadata
+GRAPH_SEMANTICS_VERSION = "70"  # P215.4b: per-assignment expression IR attachment
 GRAPH_CAPABILITY = "graph"
 
 

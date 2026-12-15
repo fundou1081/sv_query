@@ -13,7 +13,11 @@ from .bit_drivers import (
     direct_driver_candidates,
     direct_edge_superseded,
 )
-from .expr_bit_mapping import ExprBitMapper, has_typed_child_from
+from .expr_bit_mapping import (
+    ExprBitMapper,
+    has_typed_child_from,
+    packed_member_source_participates,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +40,16 @@ class SignalTraversal(ExprBitMapper):
         # 不再需要"零结果时补一条 MIG"的兜底。
         self._trace_drivers_recursive(signal_id, drivers, seen_ids, current_depth=0, max_depth=max_depth,
                                       allow_cross_module=allow_cross_module, scope_prefix=scope_prefix)
-        return self._dedup_child_drivers(drivers, target_id=signal_id)
+        drivers = self._dedup_child_drivers(drivers, target_id=signal_id)
+        unique = []
+        id_seen = set()
+        for node in drivers:
+            node_id = getattr(node, "id", None)
+            if node_id in id_seen:
+                continue
+            id_seen.add(node_id)
+            unique.append(node)
+        return unique
 
     def _dedup_child_drivers(
         self, drivers: list[TraceNode], target_id: str | None = None,
@@ -378,6 +391,19 @@ class SignalTraversal(ExprBitMapper):
             return self._declared_parent_bus(parent)
         return self._legacy_parent_bus_target(signal_id)
 
+    def _packed_parent_participates(self, member_id: str, parent: str):
+        """True/False: proven participation; unknown is conservatively True."""
+        member = self.graph.get_node(member_id)
+        if member is None or not (member.extra or {}).get("packed_member"):
+            return True
+        results = []
+        for candidate in direct_driver_candidates(self.graph, parent):
+            results.append(packed_member_source_participates(
+                self.graph, candidate.edge, member))
+        if not results:
+            return True
+        return any(result is not False for result in results)
+
     def _maybe_lift_to_parent_bus(self, signal_id, has_driver_edge, drivers, seen_ids,
                                   current_depth, max_depth, allow_cross_module,
                                   bit_filter=None):
@@ -394,11 +420,23 @@ class SignalTraversal(ExprBitMapper):
         if self._has_incoming_connection(signal_id):
             return
         node = self.graph.get_node(signal_id)
-        if node is not None and (node.extra or {}).get("packed_member"):
+        packed_member = (node is not None
+                         and bool((node.extra or {}).get("packed_member")))
+        if packed_member:
             parent = getattr(node, "parent", None)
             if (not parent or not self._has_real_incoming(parent)
                     or not self._has_bit_select_edge(signal_id, parent)):
                 return
+            if bit_filter is not None and not drivers:
+                step = self._packed_parent_step(signal_id, bit_filter)
+                if step is not None:
+                    parent_id, parent_bit = step
+                    if parent_id not in seen_ids:
+                        self._trace_drivers_recursive(
+                            parent_id, drivers, seen_ids, current_depth + 1,
+                            max_depth, allow_cross_module,
+                            bit_filter=parent_bit)
+                    return
 
         # [iter_290 / PLAN P5.2 F2] 位节点死胡同：递归到这里时 drivers 已含该位节点
         # （它只是"别人驱动列表里的一项"），但位节点本身没有 incoming 驱动
@@ -409,10 +447,13 @@ class SignalTraversal(ExprBitMapper):
         # 提升目标是节点声明的父总线，不是任意 BIT_SELECT 后继（generate scope
         # 也聚合成员位；沿后继会把叶子位提升进 scope 并带出兄弟信号）。
         own_bit = self._bit_index_of(signal_id)
-        if drivers and own_bit is None:
+        if drivers and own_bit is None and not packed_member:
             return
         parent = self._parent_bus_target(signal_id)
         if parent is None or parent in seen_ids:
+            return
+        if (packed_member
+                and self._packed_parent_participates(signal_id, parent) is not True):
             return
         if drivers and not self._has_any_incoming(parent):
             return

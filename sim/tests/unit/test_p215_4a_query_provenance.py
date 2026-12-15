@@ -401,8 +401,12 @@ endmodule
     assert row["precision"] == "bus"
 
 
-def test_whole_bus_same_root_override_keeps_conflict(tmp_path):
-    """A whole-bus target must keep a bit override's driver and conflict signal."""
+def test_whole_bus_override_boundary_keeps_conflict(tmp_path):
+    """P215.4b correction: whole w keeps base-derived a[3], not explicit a[4].
+
+    The bit query retains both override sources; whole-target override exposure
+    remains a registered P215.4 boundary.
+    """
     sv = _fixture(tmp_path, "whole_conflict.sv", """module top();
   logic [7:0] a;
   logic [7:0] w;
@@ -418,6 +422,7 @@ endmodule
     assert row["driver_conflict"] == "possible"
     assert _claim(sv, type="driver", signal="top.w",
                   driver="top.a[3]", transitive=True)["status"] == "verified"
+    # Known boundary: explicit a[4] is missing from the whole-target fact set.
     assert _claim(sv, type="driver", signal="top.w",
                   driver="top.a[4]", transitive=True)["status"] == "contradicted"
 
@@ -450,8 +455,12 @@ endmodule
                       driver=expected)["status"] == "unknown"
 
 
-def test_read_member_struct_concat_residual(tmp_path):
-    """Pre-existing residual: read members of a whole-concat struct lift to parent."""
+def test_read_member_struct_concat_parent_lift_blocked(tmp_path):
+    """P215.4b: nonparticipating member parent lift is blocked.
+
+    Positive typed member layout (p.b is literal zero, member stats/claims)
+    remains a P215.3.2e/P215.4 residual.
+    """
     sv = _fixture(tmp_path, "struct_read_concat.sv", """typedef struct packed { logic [7:0] a; logic [7:0] b; } t_t;
 module top(input logic [7:0] x, output logic [7:0] ya, output logic [7:0] yb);
   t_t p;
@@ -461,14 +470,15 @@ module top(input logic [7:0] x, output logic [7:0] ya, output logic [7:0] yb);
 endmodule
 """)
     row = _fanin(sv, "top.p.b")
-    assert [d["id"] for d in row["drivers"]] == ["top.x"]
+    assert row["drivers"] == []
+    assert row["driver_count"] == 0
     assert row["precision"] == "bus"
     assert _claim(sv, type="driver", signal="top.p.b",
-                  driver="top.x", transitive=True)["status"] == "verified"
+                  driver="top.x", transitive=True)["status"] == "contradicted"
 
 
-def test_bit_chain_conflict_metadata_residual(tmp_path):
-    """Pre-existing chain heuristic: intermediate + constant facts read as conflict."""
+def test_bit_chain_conflict_uses_direct_facts(tmp_path):
+    """P215.4b: upstream provenance is not a second target driver."""
     sv = _fixture(tmp_path, "bit_chain_conflict.sv", """module top();
   logic [3:0] m;
   logic [3:0] x;
@@ -482,4 +492,4 @@ endmodule
     assert {d["id"] for d in row["drivers"]} == {"1'b0", "top.m[0]"}
     assert row["driver_count"] == 1
     assert row["multi_driver"] is False
-    assert row["driver_conflict"] == "possible"
+    assert row["driver_conflict"] == "none"

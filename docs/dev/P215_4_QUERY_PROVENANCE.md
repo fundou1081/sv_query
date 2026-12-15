@@ -6,12 +6,12 @@ while verifying them on multi-instance generate, nonzero-LSB constants,
 same-root overlaps and packed struct members. No graph producer, cache schema
 or golden changed.
 
-Status: implementation, tests and independent review complete. Re-review v2
-verdict: **READY WITH CAVEATS — P0=0, P1=0, P2=6**; the P2-2 regression found
-in that review was fixed in a small delta and re-checked: addendum verdict
-**READY**, new P0=0, P1=0, P2=0; P2-2 closed/verified, 5 P2 residuals remain
-narrowed and registered for P215.4b / P215.3.2d/e / P215.4 (see "Review and P2
-dispositions").
+Status: P215.4a implementation, tests and independent review complete;
+re-review v2 verdict **READY WITH CAVEATS — P0=0, P1=0, P2=6**; the P2-2
+regression was fixed in a delta with addendum verdict **READY**, new
+P0=0/P1=0/P2=0. P215.4b subsequently narrowed P2-2 to a whole-target override
+boundary, fixed the query-layer parts of P2-3/P2-4, and re-homed concat literals
+and outer bridge metadata to P215.4/P215.3.2e; see the dispositions below.
 
 ## Problems fixed
 
@@ -104,7 +104,10 @@ and overlapping slices (`top.y[0]` → `[top.a[0], top.b[0]]`).
    arbitrary `BIT_SELECT` successors such as an enclosing generate scope (which
    aggregates unrelated siblings). Packed struct members **without** a
    `BIT_SELECT` relation to the parent do not lift (unequal-partition, widening
-   and whole-struct-concat non-lift tests); read-member concat remains P2-4.
+   and whole-struct-concat non-lift tests); P215.4b blocks nonparticipating
+   read-member parent lift; unknown mapping keeps conservative drivers but
+   propagates precision/claims `unknown`; positive typed member layout remains
+   P215.3.2e/P215.4.
 6. **Assignment IR requires its own provenance.** An edge may inherit an
    assignment `expr_id` from the target while carrying no source/expression/
    endpoint of its own (a bit-expanded edge from another assignment). The IR
@@ -115,8 +118,9 @@ and overlapping slices (`top.y[0]` → `[top.a[0], top.b[0]]`).
    both a whole-bus parent driver and its bit child as the same provenance path
    (scalar projection); multi-bit whole-bus targets keep child drivers because
    they may be explicit bit overrides (`w = a; w[3] = a[4]`) and carry a real
-   conflict. This preserves the P2-2 whole-bus override signal and its
-   transitive claim.
+   conflict. P215.4b narrows this: whole `top.w` keeps base-derived `a[3]`,
+   while explicit `a[4]` is exposed only at `top.w[3]`; whole-target override
+   exposure is a P215.4 boundary.
 
 ## Review and P2 dispositions
 
@@ -126,12 +130,12 @@ addendum: **READY**, new P0=0, P1=0, P2=0 (both reports archived verbatim under
 
 | P2 | Finding | Disposition |
 |---|---|---|
-| P2-1 | Nonzero-LSB literal targets: IDs exact, but resolution `bit_base_fallback` and `verify claim` `unknown`; doc overstated "exact" | Doc narrowed; residual guard test added. **Direct literal targets closed by P215.3.2d** (exact/verified, C-243); concatenation literal targets (`top.h[8]/[11]`) remain fallback/unknown for P215.4b |
-| P2-2 | Whole-bus same-root override hidden by root dedup; transitive claim flipped verified→contradicted | **Fixed in delta**: dedup scoped to single-bit targets; `top.w` keeps `[top.a, top.a[3]]`, conflict `possible`, claim `a[3]` transitive verified; regression test added |
-| P2-3 | New `conflict=possible` noise for bit queries through a constant-driven bus (`m=4'hA; x=m`) | Driver IDs/values correct; heuristic chain conflict noise narrowed and registered (residual guard test); chain-fact dedup tracked for P215.4b |
-| P2-4 | Packed-struct read member over whole concat still lifts to parent (`p.b` → `[top.x]`, transitive claim verified; Verilator `yb=00`); pre-existing, claim wording too broad | Claim narrowed to members without `BIT_SELECT`; residual guard test added; false verify registered for P215.3.2e/P215.4b (typed struct/concat layout) |
-| P2-5 | Bridge/hierarchy chain duplicates, `dc=0`, false `possible`; residual family enumeration not exhaustive | Registered as pre-existing P215.4 residuals (below); no wrong new IDs |
-| P2-6 | Test gaps: literal claim/resolution, whole-bus override, read-member concat, bit-chain conflict, bridge metadata | Added whole-bus override, literal claim/resolution, read-member struct, bit-chain conflict guards (25 tests total); bridge chain IDs remain covered by A2 regression tests |
+| P2-1 | Nonzero-LSB literal targets: IDs exact, but resolution `bit_base_fallback` and `verify claim` `unknown`; doc overstated "exact" | Doc narrowed; residual guard test added. **Direct literal targets closed by P215.3.2d** (exact/verified, C-243); P215.4b showed concatenation literal targets (`top.h[8]/[11]`) need typed producer nodes, so they are re-homed to P215.4/P215.3.2e |
+| P2-2 | Whole-bus same-root override hidden by root dedup; transitive claim flipped verified→contradicted | P215.4a delta scoped dedup to single-bit targets; P215.4b re-audit narrows it: `top.w` keeps base-derived `[top.a, top.a[3]]`, conflict `possible`, but the explicit override `a[4]` appears only at `top.w[3]`; whole-target override exposure remains a P215.4 boundary |
+| P2-3 | New `conflict=possible` noise for bit queries through a constant-driven bus (`m=4'hA; x=m`) | Driver IDs/values correct; P215.4b uses nearest-hop target facts gated by semantic bit precision, so bit-query chain noise is closed; whole-bus chains and depth-1 missing bits remain explicit boundaries |
+| P2-4 | Packed-struct read member over whole concat still lifts to parent (`p.b` → `[top.x]`, transitive claim verified; Verilator `yb=00`); pre-existing, claim wording too broad | P215.4b applies packed-member range participation: known nonparticipation blocks (false `p.b ← top.x` contradicted), unknown function/operator mapping retains conservative drivers with `precision=unknown` and claim `unknown` for one-level packed members; nested packed-member layouts and known-mapping bit-child parent projection remain P215.3.2e/P215.4 |
+| P2-5 | Bridge/hierarchy chain duplicates, `dc=0`, false `possible`; residual family enumeration not exhaustive | P215.4b fixes the typed local bridge conflict via nearest-hop facts; outer `top.y[4]/[7]` alias metadata remains P215.4 |
+| P2-6 | Test gaps: literal claim/resolution, whole-bus override, read-member concat, bit-chain conflict, bridge metadata | P215.4a added 25-test guards; P215.4b adds 20 regression tests for IR attribution, fanout/drivers, multi-source and unknown function/operator mapping, array elements, packed-multidim IDs, struct participation, conflict facts and bridge/whole-target boundaries |
 
 ## Scope and residuals
 
@@ -154,27 +158,33 @@ addendum: **READY**, new P0=0, P1=0, P2=0 (both reports archived verbatim under
   `resolution=exact`, `driver_count=1`, conflict `none`, and `verify claim`
   `verified` (C-243). Concatenation literal targets (`top.h[8]`, `top.h[11]`)
   still return the right literal ID with `resolution=bit_base_fallback` and
-  `verify claim` `unknown`, because the signal-segment bit node is absent
-  (P2-1 narrowed to P215.4b).
-- Packed-struct read member over a whole-concat parent: `assign p = {x, 8'h00};
-  assign ya = p.a; assign yb = p.b;` still returns `[top.x]` for **both** members
-  and can falsely verify `p.b ← top.x` transitively; unread members stay `[]`.
-  This is pre-existing (identical at `39d6fbf6`) and is P2-4, not fixed by this
-  query-layer patch; needs typed concat/struct layout (P215.3.2e/P215.4b).
-- Bit-chain conflict metadata: `m = 4'hA; x = m;` yields `top.x[0]` drivers
-  `[1'b0, top.m[0]]` with `dc=1`, `multi=false`, conflict `possible`; IDs/values
-  are correct, but the heuristic counts a chain's intermediate and constant
-  facts as conflict (P2-3; P215.4b).
-- Pre-existing boundary notes (identical at HEAD/v2/delta; P215.4b): slice
-  override on a whole bus (`u = a; u[1:0] = a[7:6]`) still hides the override in
-  whole `top.u` (`[top.a]`/none) while `top.u[0]` reports `[a0, a6]`/possible;
-  a single-bit target with same-root bit override (`b = a; b = a[1]`) is still
-  deduped to `[top.a]`/none at whole `top.b` while `top.b[0]` reports
-  `[a0, a1]`/possible. This is the deliberate single-bit-target dedup boundary,
-  registered for P215.4b.
-- Bridge/hierarchy chains (`slice_bridge`) can still return duplicate chain
-  drivers with `dc=0` / conflict `possible`; A2 tests assert bit-index inclusion,
-  not clean metadata (P2-5; P215.4).
+  `verify claim` `unknown`; P215.4b established that exact claims require
+  typed concat/literal producer nodes, so this is owned by P215.4 typed-first
+  with P215.3.2e, not a query-only P215.4b patch.
+- Packed-struct read member over a whole-concat parent: P215.4b adds packed
+  member range participation, so `p.b` no longer lifts the nonparticipating
+  `top.x` and the false `p.b ← top.x` transitive claim is contradicted; `p.a`
+  keeps its true parent source and `p.b[0]` maps to `1'b0` through the packed
+  parent step. Positive typed member layout (literal source node, member
+  stats/claims) remains P215.3.2e/P215.4.
+- Bit-chain conflict metadata: P215.4b classifies conflict from the nearest-hop
+  target driver facts, so `m = 4'hA; x = m;` keeps `top.x[0]` drivers
+  `[1'b0, top.m[0]]` with `dc=1`, `multi=false` but conflict `none`; real
+  target conflicts (`x=m` plus `x[0]=m[1]`) stay `possible`. Whole-bus chains
+  and depth-1 missing-bit fallback remain explicit boundaries.
+- Whole-bus override boundary (P215.4b narrowing): slice override
+  (`u = a; u[1:0] = a[7:6]`) still hides the override in whole `top.u`
+  (`[top.a]`/none) while `top.u[0]` reports `[a0, a6]`/possible; a
+  same-root whole-bus override (`w = a; w[3] = a[4]`) keeps base-derived
+  `a[3]` rather than the explicit `a[4]` at whole `top.w`; explicit `a[4]`
+  is present at `top.w[3]`. Whole-target override exposure is registered for
+  P215.4. P215.4b fixes the distinct 1-bit target loss (`b=a[0]; b=a[1]`:
+  bit query now keeps both assignments) and the bit-chain conflict facts.
+- Bridge/hierarchy chains (`slice_bridge`): P215.4b removes the false conflict
+  at the typed local `top.u_sub.y[0]` by the same nearest-hop rule; the outer
+  `top.y[4]`/`top.y[7]` still return the two A2 alias facts with `dc=0` and
+  conflict `possible` because synthetic bridge nodes lack semantic bit
+  metadata. Do not dedup those alias IDs; outer bridge metadata stays P215.4.
 - Nonzero-LSB expression/generate-slice/always_ff queries remain coarse/unknown
   as at HEAD; the residual list above is representative, not exhaustive.
 - Four `"["` checks remain in the fanout mapping path (`_expr_dst_bits` and its
@@ -251,8 +261,10 @@ now descends `$signed`/`$unsigned` around whole conditionals and nested arms
 for both extractors, and branch-leaf traversal excludes those condition
 signals. The eighth independent re-audit returned READY WITH CAVEATS
 (P0=0/P1=0/P2=0 open; R-20 closed) and allowed C-243 to leave `scoped`;
-C-243 is now `verified`. The document's P2-3/P2-5/P2-6 and concatenation/struct residuals
-remain P215.4b/P215.4.
+C-243 is now `verified`. P215.4b closes the query-layer P2-3/P2-4 parts,
+re-homes concatenation/whole-target/bridge residuals to P215.4/P215.3.2e,
+and adds per-assignment expression IR attribution (cache 5.13 / graph
+semantics 70).
 
 Independent review artifacts (archived verbatim):
 - v2 frozen target report: `docs/validation/reviews/2026-12-14_p215_4a_review_v2.md`

@@ -24,7 +24,11 @@ from sv_query.trace.core.query.bit_drivers import (
     conditional_branch_key,
     slice_assignment_key,
 )
-from sv_query.trace.core.query.expr_bit_mapping import ExprBitMapper, has_typed_child_from
+from sv_query.trace.core.query.expr_bit_mapping import (
+    ExprBitMapper,
+    has_typed_child_from,
+    packed_member_source_participates,
+)
 from sv_query.trace.unified_tracer import UnifiedTracer
 
 logger = logging.getLogger(__name__)
@@ -408,15 +412,24 @@ def _target_physical_bit(node_id: str, node) -> int | None:
     return None
 
 
-def _parent_edge_counts(graph, edge, parent: str, bit: int | None) -> bool:
-    """Parent BUS source participates only if it covers the queried bit.
+def _parent_edge_counts(graph, edge, parent: str, bit: int | None,
+                        member_id: str | None = None) -> bool:
+    """Parent BUS source participates only if it covers the queried member/bit.
 
     Direct whole/slice copies past an unsigned source's MSB are zero fill
     (constant 1'b0), so the parent source is not a semantic driver of that bit.
-    Expression operators, signed fills and unknown layouts stay conservative.
+    Packed members use the same per-bit mapping across their whole range;
+    expression operators, signed fills and unknown layouts stay conservative.
     """
     if bit is None:
         return True
+    member = graph.get_node(member_id) if member_id else None
+    if member is not None and (member.extra or {}).get("packed_member"):
+        participated = packed_member_source_participates(graph, edge, member)
+        if participated is False:
+            return False
+        if participated is True:
+            return True
     src_node = graph.get_node(edge.src)
     dst_node = graph.get_node(parent)
     covered = ExprBitMapper.copy_source_covers_bit(
@@ -471,13 +484,14 @@ def _without_covered_bits(graph, values: set[str]) -> set[str]:
 
 
 def _driver_edge_state(graph, edge, dst: str, node_id: str, parent: str | None,
-                       target_bit: int | None) -> bool | None:
+                       target_bit: int | None,
+                       member_id: str | None = None) -> bool | None:
     """True/False = unconditional/conditional driver edge; None = ignore."""
     if getattr(edge.kind, "name", "") != "DRIVER":
         return None
     if parent is None or dst != parent or node_id == parent:
         return bool(getattr(edge, "condition", ""))
-    if not _parent_edge_counts(graph, edge, parent, target_bit):
+    if not _parent_edge_counts(graph, edge, parent, target_bit, member_id):
         return None
     return bool(getattr(edge, "condition", ""))
 
@@ -554,7 +568,7 @@ def _bit_driver_sets(graph, node_id: str,
         if src in (node_id, parent):
             continue  # skip P71 self/port artifact
         state = _driver_edge_state(graph, candidate.edge, candidate.dst,
-                                   node_id, parent, bit)
+                                   node_id, parent, bit, node_id)
         if state is None:
             continue
         keys = _typed_driver_keys(graph, candidate.edge, node_id, parent)
@@ -596,7 +610,7 @@ def _legacy_driver_sets(graph, stats_nodes: set[str], node_id: str,
             continue  # skip P71 self/port artifact
         for edge in graph.get_edges(src, dst):
             state = _driver_edge_state(graph, edge, dst, node_id, parent,
-                                       target_bit)
+                                       target_bit, node_id)
             if state is None:
                 continue
             keys = _typed_driver_keys(graph, edge, node_id, parent)

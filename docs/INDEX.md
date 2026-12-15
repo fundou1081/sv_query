@@ -10,9 +10,9 @@
 
 | 项 | 值 | 说明 |
 |---|---|---|
-| 源码规模 | 194 文件 / 61,476 行 | `find src -name "*.py"`（2026-12-15 实测） |
-| 测试规模 | 592 测试文件 / 84,813 行 + 193 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-12-15 实测） |
-| 全量 (canonical) | **4058 passed / 0 xfailed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-15 P215.3.2d class 3 literal/repeat takeover（corrected identity accounting; 4058 pass + 0 xfail; eighth review READY WITH CAVEATS: P0=0/P1=0/P2=0 open; R-20 closed, R-1..R-18 closed; C-243 verified; cache 5.12 / graph semantics 69）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 源码规模 | 194 文件 / 61,836 行 | `find src -name "*.py"`（2026-12-15 实测） |
+| 测试规模 | 593 测试文件 / 85,280 行 + 193 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-12-15 实测） |
+| 全量 (canonical) | **4078 passed / 0 xfailed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-15 P215.4b query-layer + per-assignment IR attribution（20 tests; 4078 pass + 0 xfail; fifth independent review READY WITH CAVEATS P0=0/P1=0, P2=2 closed; C-244 verified; cache 5.13 / graph semantics 70）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -59,6 +59,7 @@
 | [dev/P213_5_DEFAULT_SWITCH_EXPERIMENT.md](dev/P213_5_DEFAULT_SWITCH_EXPERIMENT.md) | **P213.5**: producer flag-on experiment, type-layout root cause, remaining switch work |
 | [dev/P214_VERTICAL_CUTOVER.md](dev/P214_VERTICAL_CUTOVER.md) | **P214**: vertical-slice legacy cutover plan (target path, diff harness, phases) |
 | [dev/P215_ROOT_TYPED_REPLACEMENT.md](dev/P215_ROOT_TYPED_REPLACEMENT.md) | **P215**: root typed replacement; sole producer, no whitelist/legacy |
+| [dev/P215_4B_RESIDUALS.md](dev/P215_4B_RESIDUALS.md) | **P215.4b**: P215.4a residual task card, variant matrix, consumer inventory |
 | [dev/P215_1_CONTRACT_RESET.md](dev/P215_1_CONTRACT_RESET.md) | **P215.1**: snapshot v2 / endpoint unknown / coarse / version contract reset |
 | [dev/P215_2_UNIFIED_PRODUCER.md](dev/P215_2_UNIFIED_PRODUCER.md) | **P215.2**: unified expression→endpoint producer ADR |
 | [dev/P215_3_2_COVERAGE.md](dev/P215_3_2_COVERAGE.md) | **P215.3.2**: bit producer coverage inventory and staged class plan; class 3 literal/repeat takeover |
@@ -245,6 +246,12 @@
 | [validation/reviews/2026-12-15_p215_3_2d_rereview8_addendum.md](validation/reviews/2026-12-15_p215_3_2d_rereview8_addendum.md) | **P215.3.2d eighth addendum**: READY WITH CAVEATS; P0=0/P1=0; P2 docs/process F1/F2 corrected; final gate hash and v9→v10 code/test delta verified; C-243 verified; safe-to-commit Yes with docs-only caveat (sha256 1ecdac00…) |
 | [validation/reviews/2026-12-15_p215_3_2d_rereview8_final.md](validation/reviews/2026-12-15_p215_3_2d_rereview8_final.md) | **P215.3.2d eighth final docs check**: NOT CONFIRMED; P0=0/P1=0; F2 resolved, F1 stale evidence line still open at that check; no blocking code/test finding (sha256 e179fb9e…) |
 | [validation/reviews/2026-12-15_p215_3_2d_rereview8_final2.md](validation/reviews/2026-12-15_p215_3_2d_rereview8_final2.md) | **P215.3.2d eighth final confirmation**: PASS; P0=0/P1=0/P2=0 open; F1 closed, F2 resolved; final tree safe-to-commit Yes; 44-file patch/gate hashes verified (sha256 c6592aa2…) |
+| [validation/reviews/2026-12-15_p215_4b_review1.md](validation/reviews/2026-12-15_p215_4b_review1.md) | **P215.4b round-1 review**: CHANGES REQUIRED; P0=0, P1=2 (multi-source target-wide IR, unknown-mapping false verify), P2=4; mechanisms/tests otherwise valid; fixes applied, re-review pending (sha256 e9192481…) |
+| [validation/reviews/2026-12-15_p215_4b_review2.md](validation/reviews/2026-12-15_p215_4b_review2.md) | **P215.4b round-2 review**: CHANGES REQUIRED; P0=0, P1=2 (unknown mapping false-contradicted/dropped driver, multi-bit bracket-ID `_rel_bit` regression), P2=3; multi-source IR and fanout closed; fixes applied, re-review pending (sha256 27dca96f…) |
+| [validation/reviews/2026-12-15_p215_4b_review3.md](validation/reviews/2026-12-15_p215_4b_review3.md) | **P215.4b round-3 review**: CHANGES REQUIRED; P0=0, P1=1 (non-function unsupported-operator member layouts still false-verify), P2=1 (stale docs); round-2 P1s closed; fixes applied, re-review pending (sha256 265f7b94…) |
+| [validation/reviews/2026-12-15_p215_4b_review4.md](validation/reviews/2026-12-15_p215_4b_review4.md) | **P215.4b round-4 review**: CHANGES REQUIRED; P0=0, P1=1 (existing bit child bypasses packed-parent unknown guard), P2=1 (doc cleanup); whole-member unsupported-operator fix closed; fixes applied, re-review pending (sha256 959383e8…) |
+| [validation/reviews/2026-12-15_p215_4b_review5.md](validation/reviews/2026-12-15_p215_4b_review5.md) | **P215.4b round-5 review**: READY WITH CAVEATS; P0=0, P1=0, P2=2 (test-count doc, nested/known bit-child layout residual scope); rectified pending final frozen gate/addendum (sha256 dbd0a436…) |
+| [validation/reviews/2026-12-15_p215_4b_final_addendum.md](validation/reviews/2026-12-15_p215_4b_final_addendum.md) | **P215.4b final addendum**: SAFE TO COMMIT; P0=0/P1=0/P2=1 (administrative pre-addendum file-count record, corrected); final gate 4078, code/test/tool hash `23cf7244…`, gate log sha256 `3b3813d9…` (sha256 d97e8698…) |
 | [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |

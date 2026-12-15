@@ -3,13 +3,14 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-15（P215.3.2d class 3：literal/repeat typed bit takeover；cache 5.12 / graph semantics 69；gate 4058/0；测试 35；第八轮独立复审 READY WITH CAVEATS（P0=0/P1=0/P2=0 open；R-20 关闭），C-243 verified；下一项 P215.4b）
+> **最后更新**: 2026-12-15（P215.4b 收口：20 tests、full gate 4078/0、第五轮独立复审 P0=0/P1=0；C-244 verified；cache 5.13/graph 70；下一项 P215.4 typed-first）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.4b P215.4a review P2 closure: literal-target claim/resolution, bit-chain conflict dedup, read-member struct concat, bridge chain metadata, slice-override/1-bit-target boundary, residual tests (目的: 系统性关闭 P215.4a 复审 P2 残余)** `<待做>`（P215.3.2d 已完成八轮独立复审，C-243 verified，gate 4058/0）
+- **当前 item**: **P215.4 typed-first query: remove legacy fallback paths; explicit unknown only** `<待做>`（先按 [REPAIR_PLAYBOOK.md](docs/dev/REPAIR_PLAYBOOK.md) 写 task card/矩阵/consumer inventory；输入为 P215.4a/P215.4b 已登记残余）
+- **刚完成**: **P215.4b P215.4a review P2 closure** `<已完成>`（20 个回归、full gate 4078/0、35 subtests；第五轮独立复审 READY WITH CAVEATS P0=0/P1=0、P2 已关闭；C-244 verified；cache 5.13/graph 70；矩阵与根因分析见 [P215_4B_RESIDUALS.md](docs/dev/P215_4B_RESIDUALS.md)）
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。
@@ -44,7 +45,7 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  4058 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  4078 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 
 from ..graph import contracts
+from .expr_bit_mapping import packed_member_has_unknown_parent_mapping
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +74,29 @@ def validate_claim(claim: object) -> str:
     return typ
 
 
+def _node_has_function_call(node) -> bool:
+    return bool((getattr(node, "extra", None) or {}).get("function_call"))
+
+
+def _claim_unknown_layout_reason(graph, sid: str, did: str,
+                                 drivers: set[str]) -> str:
+    if packed_member_has_unknown_parent_mapping(graph, sid):
+        return "packed member parent mapping is unresolved"
+    if _claim_has_function_call_layout(graph, sid, did, drivers):
+        return "function call layout/value is unresolved"
+    return ""
+
+
+def _claim_has_function_call_layout(graph, sid: str, did: str,
+                                      drivers: set[str]) -> bool:
+    return (
+        _node_has_function_call(graph.get_node(sid))
+        or _node_has_function_call(graph.get_node(did))
+        or any(_node_has_function_call(graph.get_node(item))
+               for item in drivers)
+    )
+
+
 def verify_driver(tracer, graph, claim: dict, resolve) -> dict:
     sig, drv = claim.get("signal"), claim.get("driver")
     if not sig or not drv:
@@ -95,6 +119,10 @@ def verify_driver(tracer, graph, claim: dict, resolve) -> dict:
                             unknown_kind="unverifiable")
     depth = None if claim.get("transitive") else 1
     drivers = {x.id for x in tracer.trace_fanin(sid, depth=depth)}
+    unknown_reason = _claim_unknown_layout_reason(graph, sid, did, drivers)
+    if unknown_reason:
+        return claim_result(claim, "unknown", reason=unknown_reason,
+                            unknown_kind="unverifiable")
     if did in drivers:
         return claim_result(claim, "verified", evidence=[
             {"kind": "fanin", "signal": sid, "driver": did,

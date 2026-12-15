@@ -259,6 +259,46 @@ def conditions_mutex(a: str, b: str) -> dict:
             "confidence": "unknown", "four_state_safe": False}
 
 
+def _nearest_driver_distance(drivers: list[dict]) -> int | None:
+    distances = [item.get("distance") for item in drivers
+                 if isinstance(item.get("distance"), int)]
+    return min(distances) if distances else None
+
+
+def _dedup_conflict_items(items: list[dict]) -> list[dict]:
+    seen = set()
+    selected = []
+    for item in items:
+        key = (item.get("id"), item.get("condition") or "",
+               tuple(item.get("conditions") or ()))
+        if key in seen:
+            continue
+        seen.add(key)
+        selected.append(item)
+    return selected
+
+
+def driver_conflict_facts(drivers: list[dict], driver_count: int) -> list[dict]:
+    """Select target-level driver facts for conflict analysis.
+
+    The returned driver list is transitive 2-hop/3-hop provenance (for example
+    ``1'b0`` upstream of ``m[0]`` upstream of ``x[0]``).  Conflict is a
+    target multi-driver property, so only the nearest-hop facts represent
+    assignments at the queried target; upstream provenance must not turn one
+    assignment into two.  Direct driver statistics with zero sources (bridge
+    alias nodes without DRIVER edges) are left untouched: their metadata is a
+    registered residual, not silently called clean.
+    """
+    if driver_count == 0 or len(drivers) <= 1:
+        return drivers
+    nearest = _nearest_driver_distance(drivers)
+    if nearest is None:
+        return drivers
+    selected = _dedup_conflict_items(
+        [item for item in drivers if item.get("distance") == nearest])
+    return selected or drivers
+
+
 def driver_conflict_analysis(drivers: list[dict]) -> dict:
     """多 driver 互斥状态（保守：只证明两两语法互补）。"""
     if len(drivers) <= 1:

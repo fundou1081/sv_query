@@ -41,7 +41,10 @@ logger = logging.getLogger(__name__)
 # JSON 输出格式化函数
 from sv_query.cli.core.semantic._bit_args import normalize_endpoint, parse_bits  # [iter_309 P15]
 from sv_query.cli.core.semantic._bit_hints import bit_hint_payload
-from sv_query.cli.core.semantic.condition_analysis import driver_conflict_analysis  # [iter_349 P48]
+from sv_query.cli.core.semantic.condition_analysis import (
+    driver_conflict_analysis,
+    driver_conflict_facts,
+)
 from sv_query.cli.core.semantic.trace_common import (
     SignalResolutionError,
     _apply_filters,
@@ -512,6 +515,11 @@ def _trace_signal_facts(tracer, direction, sig, query_sig, depth,
     if (meta["dynamic_index"] or meta["function_call"]
             or meta["runtime_system_call"]):
         precision = "unknown"
+    from sv_query.trace.core.query.expr_bit_mapping import (
+        packed_member_has_unknown_parent_mapping,
+    )
+    if packed_member_has_unknown_parent_mapping(graph, meta["root"]):
+        precision = "unknown"
     return _TraceFacts(
         items=items, count=len(items), pre_filter_count=pre_filter_count,
         precision=precision, coarse_fallback=coarse_fallback,
@@ -542,7 +550,10 @@ def _success_row(direction, sig, index, res, facts, truncated,
     }
     if direction == "fanin":
         driver_count, multi_driver, conditional = facts.driver_stats
-        conflict = driver_conflict_analysis(facts.items)
+        conflict_items = facts.items
+        if facts.precision == "bit":
+            conflict_items = driver_conflict_facts(facts.items, driver_count)
+        conflict = driver_conflict_analysis(conflict_items)
         base.update({
             "driver_count": driver_count, "multi_driver": multi_driver,
             "driver_conflict": conflict["status"],

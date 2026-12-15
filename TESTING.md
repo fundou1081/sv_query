@@ -1,6 +1,6 @@
 # TESTING.md — 测试指南
 
-> 最后更新: 2026-12-15 (P215.3.2d 门禁分层收口)
+> 最后更新: 2026-12-15 (P215.4b 收口)
 
 ## 📌 当前基线（**引用** [docs/INDEX.md 当前基线](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)）
 
@@ -9,7 +9,7 @@
 
 | 项 | 值（引自 INDEX） | 说明 |
 |---|---|---|
-| 全量 (canonical) | **4058 passed / 0 xfailed / 0 failed** | `sim/tests/`, `-m "not opensource"`；0 skipped / 0 unexecuted / 126 deferred；35 subtests（2026-12-15 P215.3.2d class 3 literal/repeat takeover（corrected identity accounting; 4058 pass + 0 xfail; eighth review READY WITH CAVEATS, C-243 verified; cache 5.12 / graph semantics 69））。**0 skipped 不代表测试健康**，见 §语义测试 |
+| 全量 (canonical) | **4078 passed / 0 xfailed / 0 failed** | `sim/tests/`, `-m "not opensource"`；0 skipped / 0 unexecuted / 126 deferred；35 subtests（2026-12-15 P215.4b query-layer + per-assignment IR attribution（20 tests; 4078 pass + 0 xfail; fifth review READY WITH CAVEATS P0=0/P1=0, P2=2 closed; C-244 verified; cache 5.13 / graph semantics 70））。**0 skipped 不代表测试健康**，见 §语义测试 |
 | 回归基线 (unit + regression) | 见 INDEX | `-m "not opensource"` |
 | CLI / integration | 见 INDEX | `sim/tests/cli sim/tests/integration` |
 

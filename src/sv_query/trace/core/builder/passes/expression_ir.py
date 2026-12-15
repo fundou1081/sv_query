@@ -67,6 +67,28 @@ def _assignment_ir(ctx: GraphBuildContext, assign, module, module_name, store, a
     return aid, store.add(rhs_expr), targets
 
 
+def _assignment_location(ctx: GraphBuildContext, assign):
+    """Assignment source location normalized to disk line/column."""
+    adapter = getattr(ctx, "adapter", None)
+    if adapter is None:
+        return None
+    from ...assignment_source import assignment_source_location
+    return assignment_source_location(adapter, assign)
+
+
+def _edge_matches_assignment(edge, location) -> bool:
+    if location is None:
+        return False  # without location evidence, do not guess attribution
+    edge_loc = getattr(edge, "source_location", None)
+    if edge_loc is None:
+        return False
+    if edge_loc.file != location.file or edge_loc.line_start != location.line_start:
+        return False
+    if location.column is not None and edge_loc.column != location.column:
+        return False
+    return True
+
+
 def attach_expression_ir(ctx: GraphBuildContext) -> None:
     """Attach semantic expression IR for continuous assignments (P198.3)."""
     from ...expression_ir import ExpressionStore
@@ -84,9 +106,12 @@ def attach_expression_ir(ctx: GraphBuildContext) -> None:
             if built is None:
                 continue
             aid, root_id, targets = built
+            location = _assignment_location(ctx, assign)
             for target in targets:
                 for edge in ctx.graph._edge_data_for_dst(target):
                     if edge.kind.name != "DRIVER":
+                        continue
+                    if not _edge_matches_assignment(edge, location):
                         continue
                     edge.expr_id = root_id
                     edge.assignment_id = aid

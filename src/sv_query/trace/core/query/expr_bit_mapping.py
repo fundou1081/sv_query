@@ -493,6 +493,105 @@ class ExprBitMapper:
             return [f"{base}[{sign}]"] if signed else ["1'b0"]
         return [f"{base}[{bit}]"]
 
+    @staticmethod
+    def _ir_root(ir):
+        node = ir
+        while node.op == "Cast" and node.children:
+            node = node.children[0]
+        return node
+
+    @staticmethod
+    def _same_source_signal(left: str, right: str) -> bool:
+        from ..bit_mapping import _matches
+        return bool(_matches(left, right))
+
+    @staticmethod
+    def _is_single_source_op(op: str) -> bool:
+        return op == "SignalRef" or op == "Slice"
+
+    @staticmethod
+    def _ir_source_name(root) -> str:
+        if root.op == "SignalRef":
+            return root.signal
+        if (root.op == "Slice" and root.children
+                and root.children[0].op == "SignalRef"):
+            return root.children[0].signal
+        return ""
+
+    def _edge_source_bounds(self, edge):
+        src_end = getattr(edge, "src_end", None)
+        if isinstance(src_end, BitRef):
+            return int(src_end.index), int(src_end.index)
+        if isinstance(src_end, RangeRef):
+            return (min(int(src_end.msb), int(src_end.lsb)),
+                    max(int(src_end.msb), int(src_end.lsb)))
+        src_info = getattr(edge, "source", None)
+        src_node = self.graph.get_node(edge.src)
+        if (src_info is not None and src_node is not None
+                and not is_whole_bus_node(src_node)):
+            start = getattr(src_info, "bit_start", None)
+            end = getattr(src_info, "bit_end", None)
+            if start is not None and end is not None:
+                return min(int(start), int(end)), max(int(start), int(end))
+        return None
+
+    def _ir_source_matches_edge(self, edge, root) -> bool:
+        src_info = getattr(edge, "source", None)
+        if src_info is None:
+            return True
+        source_name = getattr(src_info, "signal", "") or ""
+        ir_name = self._ir_source_name(root)
+        if (source_name and ir_name
+                and not self._same_source_signal(ir_name, source_name)):
+            return False
+        return True
+
+    def _ir_input_in_range(self, root, pos: int, bounds) -> bool:
+        if root.op == "Slice":
+            if root.bit_range is None:
+                return True
+            lo, hi = sorted(root.bit_range)
+            if not lo <= pos <= hi:
+                return False
+        elif bounds is not None:
+            return False
+        if bounds is not None:
+            return bounds[0] <= pos <= bounds[1]
+        return True
+
+    def _ir_matches_edge_source(self, edge, ir, mapped) -> bool:
+        """Single-source IR must describe this edge's own operand selection.
+
+        A target-wide expr_id can belong to a different assignment on the same
+        target.  For unambiguous single-source IR forms, compare the operand
+        identity and the mapped source bits with the edge's own provenance.
+        Multi-source IR (Ternary/Concat/shift) is intentionally left to its
+        existing matrix.
+        """
+        root = self._ir_root(ir)
+        if not self._is_single_source_op(root.op):
+            return True
+        if not self._ir_source_matches_edge(edge, root):
+            return False
+        bounds = self._edge_source_bounds(edge)
+        if bounds is not None:
+            lo, hi = bounds
+            for bit in mapped:
+                if not lo <= int(bit.bit) <= hi:
+                    return False
+        return True
+
+    def _ir_matches_edge_input(self, edge, ir, src_is_bus: bool,
+                               src_bit: int) -> bool:
+        """Single-source IR must contain the queried input bit of this edge."""
+        root = self._ir_root(ir)
+        if not self._is_single_source_op(root.op):
+            return True
+        if not self._ir_source_matches_edge(edge, root):
+            return False
+        pos = src_bit if src_is_bus else self._rel_bit(edge.src, src_bit)
+        return self._ir_input_in_range(root, pos, self._edge_source_bounds(edge))
+
     def _expr_source_bits(self, edge, dst_id: str, want_bit: int) -> list[str] | None:
         """[iter_294 / PLAN P6.1] `s[i]` 依赖的**操作数位节点 id** 列表。
 
@@ -522,14 +621,15 @@ class ExprBitMapper:
             mapped = output_source_bits(ir, ir_bit, edge.src)
             if mapped is None:
                 return None  # IR exists: unknown must not fall back to legacy
-            base = self._bit_base(edge.src)
-            if src_is_bus:
-                # Whole-bus IR offsets are relative to the declared LSB.
-                return [f"{base}[{lsb_offset_to_physical(src_node, b.bit)}]"
-                        for b in mapped]
-            # Bit/slice source: SourceBit.bit is already the declared index
-            # relative to the base signal (e.g. a[1] → 1, a[7:4] → 4..7).
-            return [f"{base}[{b.bit}]" for b in mapped]
+            if self._ir_matches_edge_source(edge, ir, mapped):
+                base = self._bit_base(edge.src)
+                if src_is_bus:
+                    # Whole-bus IR offsets are relative to the declared LSB.
+                    return [f"{base}[{lsb_offset_to_physical(src_node, b.bit)}]"
+                            for b in mapped]
+                # Bit/slice source: SourceBit.bit is already the declared index
+                # relative to the base signal (e.g. a[1] → 1, a[7:4] → 4..7).
+                return [f"{base}[{b.bit}]" for b in mapped]
 
         abs_pos = want_bit
         rel_pos = self._rel_bit(dst_id, want_bit)
@@ -655,10 +755,16 @@ class ExprBitMapper:
         if dst_node is None:
             return None
         dst_w = node_width(dst_node) or 0
+        src_node = self.graph.get_node(edge.src)
+        src_array = bool(src_node is not None
+                         and (src_node.extra or {}).get("array_element"))
+        src_is_bus = is_whole_bus_node(src_node) or src_array
         ir = None if is_conditional_branch(edge) else self._edge_expression_ir(edge)
+        if ir is not None and not self._ir_matches_edge_input(
+                edge, ir, src_is_bus, src_bit):
+            ir = None
         if ir is not None:
             from ..bit_mapping import input_output_bits
-            src_node = self.graph.get_node(edge.src)
             if src_node is not None and "[" not in edge.src:
                 ir_bit = physical_to_lsb_offset(src_node, src_bit)
             else:
@@ -765,3 +871,93 @@ class ExprBitMapper:
             return None
 
         return None
+
+
+class _GraphBitMapper(ExprBitMapper):
+    """Bind ExprBitMapper helpers to a graph without a SignalTracer."""
+
+    def __init__(self, graph):
+        self.graph = graph
+
+    def _rel_bit(self, node_id: str, bit: int) -> int:
+        from .signal_traversal import SignalTraversal
+        return SignalTraversal._rel_bit(self, node_id, bit)
+
+
+def _mapped_source_is_member_source(graph, edge_src: str, source_base: str,
+                                     sid: str, mapper) -> bool:
+    if mapper._bit_base(sid) == source_base:
+        return True
+    node = graph.get_node(sid)
+    seen = set()
+    while node is not None:
+        if node.id == edge_src:
+            return True
+        parent = getattr(node, "parent", None)
+        if not parent or parent in seen:
+            return False
+        seen.add(parent)
+        node = graph.get_node(parent)
+    return False
+
+
+def _member_source_scan(graph, mapper, edge, source_base: str,
+                        lo: int, hi: int) -> bool | None:
+    unknown = False
+    for bit in range(lo, hi + 1):
+        mapped = mapper._expr_source_bits(edge, edge.dst, bit)
+        if mapped is None:
+            unknown = True
+            continue
+        if any(_mapped_source_is_member_source(
+                graph, edge.src, source_base, sid, mapper) for sid in mapped):
+            return True
+    return None if unknown else False
+
+
+def packed_member_source_participates(graph, edge, member_node) -> bool | None:
+    """Whether one parent DRIVER source participates in a packed member range.
+
+    True/False is a proven per-bit mapping; None keeps the legacy conservative
+    behavior for unknown expression layouts.  A literal parent source is kept
+    because its member value is a real whole-literal driver; precise member
+    slicing still belongs to typed layout.
+    """
+    if member_node is None or not (member_node.extra or {}).get("packed_member"):
+        return None
+    start = getattr(member_node, "parent_bit_start", None)
+    end = getattr(member_node, "parent_bit_end", None)
+    if start is None or end is None:
+        return None
+    src_node = graph.get_node(edge.src)
+    if src_node is not None and src_node.kind == NodeKind.CONST:
+        return True
+    mapper = _GraphBitMapper(graph)
+    source_base = mapper._bit_base(edge.src)
+    lo, hi = sorted((int(start), int(end)))
+    return _member_source_scan(graph, mapper, edge, source_base, lo, hi)
+
+
+def _packed_member_parent_mapping_unknown(graph, member) -> bool:
+    parent = getattr(member, "parent", None)
+    if not parent or parent not in graph:
+        return False
+    for src in graph.predecessors(parent):
+        for edge in graph.get_edges(src, parent):
+            if (edge.kind == EdgeKind.DRIVER
+                    and packed_member_source_participates(
+                        graph, edge, member) is None):
+                return True
+    return False
+
+
+def packed_member_has_unknown_parent_mapping(graph, node_id: str) -> bool:
+    """True when a node or its packed-member ancestor has an unknown mapping."""
+    node = graph.get_node(node_id)
+    seen = set()
+    while node is not None and node.id not in seen:
+        seen.add(node.id)
+        if (node.extra or {}).get("packed_member"):
+            return _packed_member_parent_mapping_unknown(graph, node)
+        node = graph.get_node(getattr(node, "parent", None) or "")
+    return False

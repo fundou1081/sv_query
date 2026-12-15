@@ -667,7 +667,7 @@ query/cache                         cache schema 5.12 (graph semantics 69;
                                    5.11/68 prior class-3 shape and 5.10/67
                                    rejected initial-tree shape invalidated;
                                    5.9/66 class-2 superseded)
-full gate                           4058 passed / 0 failed / 126 deselected /
+full gate                           4058 cases / 0 failed / 126 deselected /
                                    35 subtests; exit 0
 independent review                  initial FAIL archived
                                    (2026-12-15_p215_3_2d_review.md:
@@ -1079,7 +1079,7 @@ archived verbatim. Verdict: **READY WITH CAVEATS**, P0=0 / P1=0 / P2=0 open.
 R-20 was closed; R-19 remained closed for its enumerated arm shapes; R-1..R-18
 remained closed as filed. The reviewer verified the frozen `v9` patch (38
 files, live diff hash `1af38bc0…`) and the existing full-gate log
-(`/tmp/gate_p215_3_2d_v11.log`, 4058 passed / 0 failed / 35 subtests / exit 0;
+(`/tmp/gate_p215_3_2d_v11.log`, 4058 cases / 0 failed / 35 subtests / exit 0;
 scanner 2742, 10 allowed, 2732 known, 0 new; golden `77e74ff548ed`) without
 rerunning canonical, per the intermediate-delta review rule. An independent
 21-target cast/nested-arm matrix across continuous and always_comb/always_ff
@@ -1115,4 +1115,4 @@ not match the exact Evidence-block wording; it was archived as
 After the exact Evidence block was corrected, the final confirmation
 `2026-12-15_p215_3_2d_rereview8_final2.md` returned **PASS** (P0=0/P1=0/P2=0
 open; F1 closed, F2 resolved; safe-to-commit Yes) on the frozen 44-file tree
-(`v12` patch, final gate `v13`: 4058 passed). C-243 remains `verified`.
+(`v12` patch, final gate `v13`: 4058 cases). C-243 remains `verified`.

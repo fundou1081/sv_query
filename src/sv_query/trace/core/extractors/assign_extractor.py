@@ -82,17 +82,8 @@ class AssignHelpers:
 
 
 def _assignment_location(assign, h):
-    try:
-        loc = h.adapter.get_source_location(assign)
-    except Exception:
-        return None
-    if not loc or not loc[0]:
-        return None
-    from ..assignment_source import disk_line
-    from ..graph.models import SourceLocation
-    line = disk_line(h.adapter, loc[0], loc[1])
-    return SourceLocation(file=loc[0], line_start=line, line_end=line,
-                          column=loc[2])
+    from ..assignment_source import assignment_source_location
+    return assignment_source_location(h.adapter, assign)
 
 
 def _single_lhs_ref(lhs, ctx) -> DriverRef | None:
