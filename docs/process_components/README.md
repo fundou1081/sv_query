@@ -78,6 +78,7 @@
 - [MINIMUM_COMPONENTS.md](MINIMUM_COMPONENTS.md)：必要组件清单、优先级、最小实现与“何时需要”。
 - [NEW_PROJECT_CHECKLIST.md](NEW_PROJECT_CHECKLIST.md)：新项目按阶段的落地顺序和 starter tree。
 - [PROCESS_LEDGER_SCOPE.md](PROCESS_LEDGER_SCOPE.md)：process ledger 当前是 SVQ 专用 adapter 还是可复用组件；泛化边界与配置建议。
+- [iter-debug-all-in-one.md](iter-debug-all-in-one.md)：用户提供的 iter-debug all-in-one 参考文档；用于以后复刻通用 iter-debug skill（本仓库实际使用 svq-iteration）。
 - 本目录是**参考目录**；本仓库的流程契约仍是
   [REPAIR_PLAYBOOK.md](../dev/REPAIR_PLAYBOOK.md)、[dev_loop.md](../dev/dev_loop.md)、
   [CODE_REVIEW_PROTOCOL.md](../dev/CODE_REVIEW_PROTOCOL.md) 和 [AGENTS.md](../../AGENTS.md)。
