@@ -55,6 +55,7 @@
 | [process_components/README.md](process_components/README.md) | **新项目流程组件参考**: DSH 之外的纪律/loop/记录/gate 导航（以本仓库为例） |
 | [process_components/MINIMUM_COMPONENTS.md](process_components/MINIMUM_COMPONENTS.md) | **新项目必要组件清单**: M0/M1/M2 分层、每类组件最小实现与示例链接 |
 | [process_components/NEW_PROJECT_CHECKLIST.md](process_components/NEW_PROJECT_CHECKLIST.md) | **新项目流程落地清单**: starter tree、阶段 checklist、不可照搬项 |
+| [process_components/PROCESS_LEDGER_SCOPE.md](process_components/PROCESS_LEDGER_SCOPE.md) | **process ledger 适用范围**: SVQ 专用 adapter / 通用核心边界 / 配置化与独立包方案 |
 | [dev/loop_profiles/issue_fix.md](dev/loop_profiles/issue_fix.md) | **issue_fix profile**: reproducer + regression + 删除旧实现；max 3 |
 | [dev/loop_profiles/new_feature.md](dev/loop_profiles/new_feature.md) | **new_feature profile**: capability gap + vertical slice + 验收；max 5 |
 | [dev/loop_profiles/arch_update.md](dev/loop_profiles/arch_update.md) | **arch_update profile**: ADR + migration + rollback + 人工确认；max 8 |
