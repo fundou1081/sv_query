@@ -10,9 +10,9 @@
 
 | 项 | 值 | 说明 |
 |---|---|---|
-| 源码规模 | 194 文件 / 61,836 行 | `find src -name "*.py"`（2026-12-15 实测） |
-| 测试规模 | 595 测试文件 / 85,644 行 + 193 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-12-15 实测） |
-| 全量 (canonical) | **4102 passed / 0 xfailed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-15 plan revision/audit-stamp guard + deadlock/cycle checks（35 plan tooling tests / 4 ledger tooling tests; 4102 pass + 0 xfail; C-244 verified; cache 5.14 / graph semantics 71; process version process-2026-12-15.9）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 源码规模 | 195 文件 / 62,008 行 | `find src -name "*.py"`（2026-12-16 实测） |
+| 测试规模 | 596 测试文件 / 85,821 行 + 193 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-12-16 实测） |
+| 全量 (canonical) | **4111 passed / 0 xfailed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-16 P215.3.3a shared layout resolver / hierarchy / interface-port / flat multidim layout（9 new tests; C-245 scoped; cache 5.14 / graph semantics 71; process version process-2026-12-15.9）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -259,6 +259,9 @@
 | [validation/reviews/2026-12-15_p215_4b_review4.md](validation/reviews/2026-12-15_p215_4b_review4.md) | **P215.4b round-4 review**: CHANGES REQUIRED; P0=0, P1=1 (existing bit child bypasses packed-parent unknown guard), P2=1 (doc cleanup); whole-member unsupported-operator fix closed; fixes applied, re-review pending (sha256 959383e8…) |
 | [validation/reviews/2026-12-15_p215_4b_review5.md](validation/reviews/2026-12-15_p215_4b_review5.md) | **P215.4b round-5 review**: READY WITH CAVEATS; P0=0, P1=0, P2=2 (test-count doc, nested/known bit-child layout residual scope); rectified pending final frozen gate/addendum (sha256 dbd0a436…) |
 | [validation/reviews/2026-12-15_p215_4b_final_addendum.md](validation/reviews/2026-12-15_p215_4b_final_addendum.md) | **P215.4b final addendum**: SAFE TO COMMIT; P0=0/P1=0/P2=1 (administrative pre-addendum file-count record, corrected); final gate 4078, code/test/tool hash `23cf7244…`, gate log sha256 `3b3813d9…` (sha256 d97e8698…) |
+| [validation/reviews/2026-12-16_bf45ab9b.md](validation/reviews/2026-12-16_bf45ab9b.md) | **P215.3.3a initial WIP review**: NOT READY; P0=0/P1=1/P2=9 (default-mode net-init whole-multidim flat-bit fabrication; guard missed contractless driver refs); P1 fixed and re-audited (sha256 482f2a9d…) |
+| [validation/reviews/2026-12-16_1415e286_design.md](validation/reviews/2026-12-16_1415e286_design.md) | **P215.3.3a retrospective design review**: READY WITH CAVEATS; P0=0/P1=0/P2=6; Rule Card/closure dependency now present; explicitly retrospective, not pre-implementation design evidence (sha256 ec75a1fc…) |
+| [validation/reviews/2026-12-16_1415e286_wip_rereview.md](validation/reviews/2026-12-16_1415e286_wip_rereview.md) | **P215.3.3a WIP re-audit**: READY WITH CAVEATS; P0=0/P1=0; P1-1 closed at 1415e286; resolver consumer proof and default net-init regression verified; P2 residuals registered (sha256 92dae436…) |
 | [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |

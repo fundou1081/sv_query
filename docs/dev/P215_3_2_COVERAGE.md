@@ -172,6 +172,13 @@ The former generate-`case` whole-bus coverage gap is closed by P215.3.2b's
 `test_p215_3_2b_bus_takeover.py::test_generate_case_whole_bus_is_typed`
 (active branch `c2`, five typed bit edges; inactive branches absent).
 
+P215.3.3a subsequently closed the layout/hierarchy/interface-member portion:
+shared layout resolver for assign/wire_init/net, canonical hierarchical node
+ids, interface-port member layouts, and flattened multidimensional packed
+whole widths; explicit unknown (P215.3.3b) and call-assign destinations
+(P215.3.3c) remain tracked. See
+[P215_3_3A_LAYOUT_RESOLVER.md](P215_3_3A_LAYOUT_RESOLVER.md).
+
 ## P215.3.2b class 1 implementation
 
 `is_target_edge` now accepts `Precision.BUS` in addition to `BIT`, while still
@@ -240,8 +247,8 @@ test_packed_struct_whole_copy_is_class_one            identity bits + member off
 Known residuals, explicitly not hidden:
 
 ```text
-node width of a multidim variable still uses the outer range (p == (1,0)),
-  not the flattened 16 bits; flat layout belongs to P215.3.3a
+node width of a multidim variable still used the outer range (p == (1,0)),
+  not the flattened 16 bits; P215.3.3a closed the whole-node flat width
 element-aware identity (p[0] as an 8-bit element with member offset) belongs
   to P215.3.2e; until then it stays coarse, never a fabricated bit
 second-level element select is still a pre-existing class-2 bug (HEAD and

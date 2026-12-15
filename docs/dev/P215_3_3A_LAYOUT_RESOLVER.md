@@ -1,9 +1,13 @@
 # P215.3.3a — shared layout resolver
 
-> **Status**: WIP — implementation + P1 fix present; final full gate and closure
-> review pending. The initial independent WIP review was NOT READY with P1-1
-> (net-initializer whole-multidim flat-bit fabrication); the fix guard now uses
-> the shared layout map for contractless net-init edges. P2 residuals below.
+> **Status**: implementation frozen; final canonical full gate PASS
+> (4111/0, 126 deselected, 35 subtests; log `/tmp/gate_p215_3_3a_final1.log`,
+> sha256 `2d408cd4…`); final closure review pending. Initial independent WIP
+> review at bf45ab9b was NOT READY with P1-1 (net-initializer whole-multidim
+> flat-bit fabrication); WIP re-audit at 1415e286 is READY WITH CAVEATS
+> P0/P1=0 (P1-1 closed). Retrospective design review of the Rule Card is
+> READY WITH CAVEATS P0/P1=0/P2=6. Remaining P2 items below are registered,
+> not silently waived.
 > **Profile**: arch_update.
 > **Precondition**: `[前置: 无]`; pre-change gate 4102 / cache 5.13 / graph
 > semantics 70. This slice moves to cache 5.14 / graph semantics 71.
@@ -41,14 +45,17 @@ expected / target:   one shared layout resolver used by assign/wire_init/net;
 acceptance fixture:  H-LHS / H-RHS / I-PORT / M-WHOLE / W-VAR / N-NET / U-GEN /
                      S-SIGNED / D-DUP rows below; targeted regression +
                      independent review.
-baseline gate:       pre-change 4102 passed / 0 failed (process-2026-12-15.9).
+baseline gate:       pre-change canonical gate (counts in docs/INDEX) / 0 failed
+                     (process-2026-12-15.9).
 variant matrix:      below.
 consumer inventory:  below.
 shared mechanism:    `layout_resolver` helper over the cached scope-aware
                      declaration map; canonical module-relative hierarchical name
                      from semantic symbol path; flattened packed width helper;
                      packed-dimension query for the legacy bridge guard.
-review artifact:     pending (initial WIP review at bf45ab9b: NOT READY P1=1).
+review artifact:     initial WIP bf45ab9b NOT READY P1=1; WIP re-audit
+                     1415e286 READY WITH CAVEATS P0/P1=0; design retrospective
+                     READY WITH CAVEATS; final closure review pending.
 ```
 
 ## Semantic Rule Card
@@ -61,10 +68,33 @@ State axes:
   packed shape   = scalar/vector | whole multidim packed | element/select
   producer       = resolved DriverRef | contractless net-initializer DRIVER
 
-Unique fact source:
-  declaration width/signed/packed_dims and module-relative hierarchical name
-  come only from `semantic/exprs_drivers.get_signal_symbols` through
+Unique declaration facts:
+  declaration width/signed/packed_dims come from the scope-aware
+  `semantic/exprs_drivers.get_signal_symbols` map through
   `semantic/layout_resolver` (one cached map per adapter/module).
+
+Node identity:
+  `get_signal` keeps the semantic symbol `hierarchicalPath` relative to the
+  current module; it does not derive identity from a basename. Interface-port
+  member keys come from the interface connection instance body.
+
+State rows covered:
+  module-body variable/net; active generate block/array; uninstantiated
+  generate (explicitly skipped); interface instance (separate module); direct
+  interface-port member (scope map); packed multidim whole signal (flat width);
+  selected/element identity (legacy coarse until P215.3.2e).
+State rows not claimed:
+  ports (existing port nodes keep their port layout); unpacked-array elements,
+  interface-port arrays/generate/nested members, and always/function/struct
+  element layout remain P215.3.2e/P215.3.3b.
+
+Unknown/missing propagation:
+  `signal_layout` returns `(None, None)` when the declaration is unknown; assign
+  still uses its historical `(1,0)` fallback and wire_init/net still use the
+  explicit syntax-declaration fallback until P215.3.3b. The whole-multidim
+  bridge guard is fail-open only for endpoints the shared map cannot resolve
+  (registered residual, element/array state); it must not be treated as proof
+  for unresolved declarations.
 
 Shape rules:
   whole declared signal -> declared layout; multidim packed -> flattened width
@@ -165,6 +195,18 @@ contracts:                CACHE_CONTRACT, PLAN, CURRENT_TODO, CLAIMS,
 - P215.4/P215.5: query fallback removal and snapshot v2; P2 residuals below.
 
 ## Registered residuals (not silently fixed here)
+
+- R-P2-1 (WIP re-audit): unpacked-array-element net-init fallback still
+  fabricates flat bit nodes in default mode (`wire [15:0] w = arr[0]` for
+  `arr[0]` an unpacked-array element) because the endpoint is outside the whole
+  declared-signal map and the guard fails open. Element/select identity is
+  explicitly P215.3.2e; registered, not treated as proof.
+- R-P2-2 (WIP re-audit): resolved-driver guard branch/full-mode coverage and
+  duplicated whole-multidim predicate across drivers/endpoint compiler/cutover
+  remain for P215.3.2e.
+- The design review's retrospective state/producer gaps are recorded by the
+  Rule Card and consumer inventory above; the design review was not
+  pre-implementation and cannot be retroactively counted as such.
 
 - Query confidence still treats any `[` in a node id as a bit select, so a
   canonical generate node such as `top.g[0].b` can report low confidence for a
