@@ -21,9 +21,10 @@ bit_select_handler.py - Bit Select 节点处理模块
 
 import logging
 
-from .._safe import safe_attr, safe_str  # [iter_184]
-
 from sv_query.trace.core.semantic_adapter import SemanticAdapter
+
+from .._safe import safe_attr, safe_str  # [iter_184]
+from .graph.bit_metadata import apply_element_bit_metadata
 
 logger = logging.getLogger(__name__)
 
@@ -415,12 +416,19 @@ class BitSelectHandler:
 
         # 收集 (child_id, parent_id, msb, lsb) —— 语义遍历替代 regex
         found: list[tuple[str, str, int, int]] = []
+        found_single: list[tuple[str, str, int]] = []
         for i in range(len(pyslang_root.topInstances)):
             mod = pyslang_root.topInstances[i]
             # [iter_184 加, iter_185 定性] safe_attr 兜住 name getter 异常。真因
             # 是 SourceManager 生命周期 (iter_185) 已修, 此处保留为廉价防御。
             instance_path = safe_str(safe_attr(mod, "name", "")) or ''
             for hit in iter_bit_selects(mod, instance_path=instance_path):
+                if (hit.select_kind == 'ElementSelect'
+                        and hit.element_width == 1 and hit.index is not None
+                        and hit.base_chain):
+                    parent_id = (hit.base_chain[-2] if len(hit.base_chain) >= 2
+                                 else hit.base_chain[0])
+                    found_single.append((hit.full_id, parent_id, hit.index))
                 if hit.select_kind != 'RangeSelect':
                     continue
                 # msb/lsb 无法折叠成常量 (如 `data[i]` 符号下标) 时跳过:
@@ -472,6 +480,15 @@ class BitSelectHandler:
                 kind=EdgeKind.BIT_SELECT,
             )
             self.graph.add_trace_edge(agg_edge)
+
+        # Single-bit packed selects also need authoritative range metadata.
+        # Path A historically only repaired RangeSelect nodes; without this,
+        # pre-existing d[i] nodes had parent but no bit position, making a
+        # shared bit-coverage decision impossible.
+        for child_id, parent_id, index in found_single:
+            apply_element_bit_metadata(
+                self.graph.get_node(child_id), parent_id, index,
+                parent_node=self.graph.get_node(parent_id))
 
     def _get_pyslang_root(self):
         """取 pyslang semantic root。

@@ -126,7 +126,7 @@ addendum: **READY**, new P0=0, P1=0, P2=0 (both reports archived verbatim under
 
 | P2 | Finding | Disposition |
 |---|---|---|
-| P2-1 | Nonzero-LSB literal targets: IDs exact, but resolution `bit_base_fallback` and `verify claim` `unknown`; doc overstated "exact" | Doc narrowed; residual guard test added; claim/resolution extension tracked for P215.3.2d + P215.4b |
+| P2-1 | Nonzero-LSB literal targets: IDs exact, but resolution `bit_base_fallback` and `verify claim` `unknown`; doc overstated "exact" | Doc narrowed; residual guard test added. **Direct literal targets closed by P215.3.2d** (exact/verified, C-243); concatenation literal targets (`top.h[8]/[11]`) remain fallback/unknown for P215.4b |
 | P2-2 | Whole-bus same-root override hidden by root dedup; transitive claim flipped verified→contradicted | **Fixed in delta**: dedup scoped to single-bit targets; `top.w` keeps `[top.a, top.a[3]]`, conflict `possible`, claim `a[3]` transitive verified; regression test added |
 | P2-3 | New `conflict=possible` noise for bit queries through a constant-driven bus (`m=4'hA; x=m`) | Driver IDs/values correct; heuristic chain conflict noise narrowed and registered (residual guard test); chain-fact dedup tracked for P215.4b |
 | P2-4 | Packed-struct read member over whole concat still lifts to parent (`p.b` → `[top.x]`, transitive claim verified; Verilator `yb=00`); pre-existing, claim wording too broad | Claim narrowed to members without `BIT_SELECT`; residual guard test added; false verify registered for P215.3.2e/P215.4b (typed struct/concat layout) |
@@ -144,14 +144,18 @@ addendum: **READY**, new P0=0, P1=0, P2=0 (both reports archived verbatim under
   `39d6fbf6`, outside the fixed bit-query scope.
 - Legacy explicit-slice extension (`assign b = a[3:0]`) remains legacy:
   `top.b[4]` still returns `[]` with `precision=unknown`; it does not become a
-  typed fill policy (P215.3.2d/e).
+  typed fill policy (P215.3.2e/P215.4).
 - Missing source bit nodes still fall back to the coarse source bus: for
   `assign h = {c, 4'hA}` with `c` 4 bits, `top.h[12]` / `top.h[15]` return
   `[top.c]` (`precision=bus`). Literal driver IDs are exact; exact signal-segment
   mapping requires source bit nodes (P215.4 typed-first).
-- Literal-target resolution/claim: `top.d[11]`, `top.e[8]`, `top.h[11]` return
-  the right literal ID with `resolution=bit_base_fallback`; `verify claim` is
-  `unknown` because the target bit node is absent (P2-1; P215.3.2d/P215.4b).
+- Literal-target resolution/claim: direct literal targets (`top.d[11]`,
+  `top.e[8]`) were closed by P215.3.2d: they now return the correct ID with
+  `resolution=exact`, `driver_count=1`, conflict `none`, and `verify claim`
+  `verified` (C-243). Concatenation literal targets (`top.h[8]`, `top.h[11]`)
+  still return the right literal ID with `resolution=bit_base_fallback` and
+  `verify claim` `unknown`, because the signal-segment bit node is absent
+  (P2-1 narrowed to P215.4b).
 - Packed-struct read member over a whole-concat parent: `assign p = {x, 8'h00};
   assign ya = p.a; assign yb = p.b;` still returns `[top.x]` for **both** members
   and can falsely verify `p.b ← top.x` transitively; unread members stay `[]`.
@@ -211,7 +215,7 @@ reviewer-4a fixtures                  gen2_unsigned, gen5, generate_gen,
   agg_min, agg_overlap, overlap, nz_const, slice_bridge rerun with expected
   IDs/precision (known conflict-metadata residual); Verilator 5.048 oracle for
   gen2, nz_const, struct_c8
-full gate                           4023 passed / 0 failed / 126 deselected /
+full gate (P215.4a frozen)          4023 total / 0 failed / 126 deselected /
                                      35 subtests in 616.46s; exit 0
                                      log /tmp/gate_p215_4a_v4.log
                                      sha256 0bc492cdf30dc0ba2b274e33c95e3e4f
@@ -223,6 +227,32 @@ mypy / schema / docs / plan / CRAP   PASS (docs counts 4023; line budget 2691;
                                      no new >10 CC)
 cache / golden                       unchanged 5.9 / 66; 77e74ff548ed
 ```
+
+Historical note: the evidence block above records the P215.4a frozen tree
+(cache 5.9 / graph semantics 66, gate 4023). P215.3.2d subsequently added the
+class-3 literal/replication typed producer (cache 5.12 / graph semantics 69;
+gate 4058 after the seventh-review corrections; the 5.11/68 class-3 identity
+shape and rejected initial 5.10/67 shape are invalidated) and closed the direct
+literal-target part of P2-1. Its fourth-review corrections materialize
+constant/mixed/nested/always/bit-target ternary branches, retain `$unsigned`
+slice dependencies, centralize direct-candidate enumeration across depth-1 and
+recursive traversal, fail closed on unknown element coverage, and make scalar
+projection assignment-identity aware. The fifth review found that a
+materialized constant arm could suppress a sibling mixed signal arm; the
+resolver is now branch-condition/path aware, `$signed`/`$unsigned` cast slices
+are covered, whole-target ternaries keep their legacy graph shape, and
+pre-existing single-bit range metadata goes through one idempotent fill helper.
+The sixth re-audit returned READY WITH CAVEATS (P0=0/P1=0, R-19): always-block
+condition attribution was lost for conversions/casts, element/bit selects and
+nested arms. Continuous and always extraction now share one semantic
+ternary-arm traversal, so those arms retain conditions/chains. The seventh
+re-audit then found cast-wrapped conditionals (R-20 P1): shared normalization
+now descends `$signed`/`$unsigned` around whole conditionals and nested arms
+for both extractors, and branch-leaf traversal excludes those condition
+signals. The eighth independent re-audit returned READY WITH CAVEATS
+(P0=0/P1=0/P2=0 open; R-20 closed) and allowed C-243 to leave `scoped`;
+C-243 is now `verified`. The document's P2-3/P2-5/P2-6 and concatenation/struct residuals
+remain P215.4b/P215.4.
 
 Independent review artifacts (archived verbatim):
 - v2 frozen target report: `docs/validation/reviews/2026-12-14_p215_4a_review_v2.md`

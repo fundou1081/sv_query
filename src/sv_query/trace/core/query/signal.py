@@ -235,8 +235,10 @@ class SignalTracer(SignalTraversal):
         allow_cross = (module is None) if allow_cross_module is None else allow_cross_module
         scope_prefix = self._scope_prefix_for(signal_id, allow_cross)
         if depth == 1:
-            result = self._find_drivers(signal_id, allow_cross_module=allow_cross,
-                                        scope_prefix=scope_prefix)
+            result = self._dedup_child_drivers(
+                self._find_drivers(signal_id, allow_cross_module=allow_cross,
+                                   scope_prefix=scope_prefix),
+                target_id=signal_id)
         else:
             result = self._collect_all_drivers(signal_id, max_depth=depth,
                                                allow_cross_module=allow_cross,

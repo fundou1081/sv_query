@@ -128,6 +128,24 @@ worker audit -> P0/P1 finding -> implementer rework
 The re-audit must reproduce the original failure and show the new behavior; a
 green unrelated test is not evidence.
 
+### 6.1 中间 delta 复审与最终评审
+
+中间 delta 复审（单条 P1 修复后的再次审计）可以引用冻结树的 full
+canonical gate 日志，但必须：
+
+1. 核对 frozen patch/tree hash 与 full-gate 日志 hash 一致；
+2. 独立运行目标/受影响测试与 static gates；
+3. 复现原失败，并验证修复后的新行为。
+
+中间 delta 复审**不要求每轮独立重跑完整 canonical**。最终收口/发布评审必须覆盖
+最终冻结树，并在最终树上执行完整 canonical gate；最终 SHA 改变时，旧日志和旧
+评审不能直接充当最终证据（需要重新冻结并补最终 SHA 的 review/addendum）。
+代码/测试/工具不变、仅做 review artifact/bookkeeping 收口时，遵循
+[RELEASE_DISCIPLINE](RELEASE_DISCIPLINE.md)：不重跑全量，但最终 addendum 必须
+覆盖该 docs-only delta。
+
+此分层不豁免 P0/P1 的复现、独立复审和关闭条件。
+
 ## 7. Release gate
 
 A release candidate is blocked unless:

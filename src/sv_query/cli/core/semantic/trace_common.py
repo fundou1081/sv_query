@@ -13,7 +13,18 @@ import logging
 import re
 
 from sv_query.cli.core.semantic.condition_analysis import analyze_condition
-from sv_query.trace.core.query.expr_bit_mapping import ExprBitMapper
+from sv_query.trace.core.graph.endpoints import LiteralRef, RepeatRef
+from sv_query.trace.core.graph.typed_parent import (
+    identity_key,
+    typed_parent_identities,
+    typed_parent_identity,
+)
+from sv_query.trace.core.query.bit_drivers import (
+    bit_driver_candidates,
+    conditional_branch_key,
+    slice_assignment_key,
+)
+from sv_query.trace.core.query.expr_bit_mapping import ExprBitMapper, has_typed_child_from
 from sv_query.trace.unified_tracer import UnifiedTracer
 
 logger = logging.getLogger(__name__)
@@ -471,27 +482,141 @@ def _driver_edge_state(graph, edge, dst: str, node_id: str, parent: str | None,
     return bool(getattr(edge, "condition", ""))
 
 
+def _typed_driver_keys(graph, edge, node_id: str,
+                       parent: str | None) -> set[tuple]:
+    """Driver identity keys for class-3 children and their coarse parents."""
+    identities = typed_parent_identities(edge.extra)
+    if identities:
+        return {identity_key(identity) for identity in identities}
+    if not isinstance(getattr(edge, "src_end", None), (LiteralRef, RepeatRef)):
+        return set()
+    if not has_typed_child_from(graph, node_id, edge, parent=parent):
+        return set()
+    return {identity_key(typed_parent_identity(edge))}
+
+
 def _driver_sets(graph, stats_nodes: set[str], node_id: str,
-                 parent: str | None) -> tuple[set[str], set[str], bool]:
-    srcs: set[str] = set()
-    unconditional: set[str] = set()
-    conditional = False
+                 parent: str | None) -> tuple[int, int, bool]:
     node = graph.get_node(node_id)
     target_bit = _target_physical_bit(node_id, node) if parent is not None else None
+    if (target_bit is not None and parent in graph.nodes()
+            and _is_single_bit_target(node)):
+        return _bit_driver_sets(graph, node_id, parent)
+    return _legacy_driver_sets(graph, stats_nodes, node_id, parent, target_bit)
+
+
+def _is_single_bit_target(node) -> bool:
+    if node is None:
+        return False
+    extra = getattr(node, "extra", None) or {}
+    if extra.get("array_element") or extra.get("is_array"):
+        return False
+    start = getattr(node, "parent_bit_start", None)
+    end = getattr(node, "parent_bit_end", None)
+    if start is not None and end is not None:
+        return int(start) == int(end)
+    width = getattr(node, "width", None)
+    return (isinstance(width, (tuple, list)) and len(width) >= 2
+            and int(width[0]) == int(width[1]))
+
+
+def _conditional_candidate_key(candidate) -> tuple | None:
+    """Identity for conditional-branch and overlapping-slice candidates.
+
+    Branch and slice groups share one counting set; the leading tag keeps
+    their identities disjoint so each group is still counted exactly once.
+    Parent-bus candidates keep source-id accounting.
+    """
+    if candidate.owner == "parent":
+        return None
+    branch = conditional_branch_key(candidate)
+    if branch is not None:
+        return ("conditional_branch", branch)
+    if candidate.owner == "slice":
+        overlap = slice_assignment_key(candidate)
+        if overlap is not None:
+            return ("slice_assignment", overlap)
+    return None
+
+
+def _bit_driver_sets(graph, node_id: str,
+                     parent: str) -> tuple[int, int, bool]:
+    legacy_srcs: set[str] = set()
+    legacy_unconditional: set[str] = set()
+    typed_keys: set[tuple] = set()
+    typed_unconditional: set[tuple] = set()
+    grouped_keys: set[tuple] = set()
+    grouped_unconditional: set[tuple] = set()
+    conditional = False
+    bit = _target_physical_bit(node_id, graph.get_node(node_id))
+    for candidate in bit_driver_candidates(graph, node_id, bit):
+        src = candidate.src
+        if src in (node_id, parent):
+            continue  # skip P71 self/port artifact
+        state = _driver_edge_state(graph, candidate.edge, candidate.dst,
+                                   node_id, parent, bit)
+        if state is None:
+            continue
+        keys = _typed_driver_keys(graph, candidate.edge, node_id, parent)
+        if keys:
+            typed_keys.update(keys)
+            if state:
+                conditional = True
+            else:
+                typed_unconditional.update(keys)
+            continue
+        grouped = _conditional_candidate_key(candidate)
+        if grouped is not None:
+            grouped_keys.add(grouped)
+            if state:
+                conditional = True
+            else:
+                grouped_unconditional.add(grouped)
+            continue
+        legacy_srcs.add(src)
+        if state:
+            conditional = True
+        else:
+            legacy_unconditional.add(src)
+    legacy_srcs = _without_covered_bits(graph, legacy_srcs)
+    legacy_unconditional = _without_covered_bits(graph, legacy_unconditional)
+    return (len(legacy_srcs) + len(typed_keys) + len(grouped_keys),
+            len(legacy_unconditional) + len(typed_unconditional)
+            + len(grouped_unconditional), conditional)
+
+def _legacy_driver_sets(graph, stats_nodes: set[str], node_id: str,
+                        parent: str | None, target_bit: int | None) -> tuple[int, int, bool]:
+    legacy_srcs: set[str] = set()
+    legacy_unconditional: set[str] = set()
+    typed_keys: set[tuple] = set()
+    typed_unconditional: set[tuple] = set()
+    conditional = False
     for src, dst in graph.edges():
         if dst not in stats_nodes or src in (node_id, parent):
             continue  # skip P71 self/port artifact
         for edge in graph.get_edges(src, dst):
-            state = _driver_edge_state(graph, edge, dst, node_id, parent, target_bit)
+            state = _driver_edge_state(graph, edge, dst, node_id, parent,
+                                       target_bit)
             if state is None:
                 continue
-            srcs.add(src)
+            keys = _typed_driver_keys(graph, edge, node_id, parent)
+            if keys:
+                typed_keys.update(keys)
+                if state:
+                    conditional = True
+                else:
+                    typed_unconditional.update(keys)
+                continue
+            legacy_srcs.add(src)
             if state:
                 conditional = True
             else:
-                unconditional.add(src)
-    return (_without_covered_bits(graph, srcs),
-            _without_covered_bits(graph, unconditional), conditional)
+                legacy_unconditional.add(src)
+    legacy_srcs = _without_covered_bits(graph, legacy_srcs)
+    legacy_unconditional = _without_covered_bits(graph, legacy_unconditional)
+    return (len(legacy_srcs) + len(typed_keys),
+            len(legacy_unconditional) + len(typed_unconditional),
+            conditional)
 
 
 def driver_stats(graph, node_id: str | None) -> tuple[int, bool, bool]:
@@ -505,7 +630,7 @@ def driver_stats(graph, node_id: str | None) -> tuple[int, bool, bool]:
     parent = getattr(node, "parent", None) if node is not None else None
     srcs, unconditional, conditional = _driver_sets(
         graph, _stats_nodes(graph, node_id), node_id, parent)
-    return len(srcs), len(unconditional) >= 2, conditional
+    return srcs, unconditional >= 2, conditional
 
 def detect_cycles(graph, root: str | None, reverse: bool,
                   max_nodes: int = 20000, max_edges: int = 100000) -> bool | None:

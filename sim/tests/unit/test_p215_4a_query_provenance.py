@@ -423,7 +423,7 @@ endmodule
 
 
 def test_literal_target_resolution_and_claim_residual(tmp_path):
-    """Literal target IDs are exact, but resolution/verify claim stay fallback."""
+    """Direct literal targets are exact; concat literal coverage stays fallback."""
     sv = _fixture(tmp_path, "nz_literal_claim.sv", """module top();
   logic [15:8] d;
   assign d = 8'hAB;
@@ -434,15 +434,20 @@ def test_literal_target_resolution_and_claim_residual(tmp_path):
   assign h = {c, 4'hA};
 endmodule
 """)
-    for signal, expected in (("top.d[11]", "1'b1"), ("top.e[12]", "1'b0"),
-                             ("top.h[8]", "1'b0"), ("top.h[11]", "1'b1")):
+    for signal, expected in (("top.d[11]", "1'b1"), ("top.e[12]", "1'b0")):
+        row = _fanin(sv, signal)
+        assert [d["id"] for d in row["drivers"]] == [expected]
+        assert row["resolution"] == "exact"
+        assert row["driver_count"] == 1
+        assert row["driver_conflict"] == "none"
+        assert _claim(sv, type="driver", signal=signal,
+                      driver=expected)["status"] == "verified"
+    for signal, expected in (("top.h[8]", "1'b0"), ("top.h[11]", "1'b1")):
         row = _fanin(sv, signal)
         assert [d["id"] for d in row["drivers"]] == [expected]
         assert row["resolution"] == "bit_base_fallback"
-    assert _claim(sv, type="driver", signal="top.d[11]",
-                  driver="1'b1")["status"] == "unknown"
-    assert _claim(sv, type="driver", signal="top.h[11]",
-                  driver="1'b1")["status"] == "unknown"
+        assert _claim(sv, type="driver", signal=signal,
+                      driver=expected)["status"] == "unknown"
 
 
 def test_read_member_struct_concat_residual(tmp_path):

@@ -4,7 +4,10 @@ import logging
 import re
 
 from ...._safe import safe_attr, safe_str
+from ...graph.bit_metadata import apply_element_bit_metadata
+from ...graph.conditional_branch import is_conditional_branch
 from ...graph.models import EdgeKind, NodeKind, TraceEdge, TraceNode
+from ...graph.typed_parent import has_typed_parent_marker
 from ..context import GraphBuildContext
 from .cutover_contract import is_target_edge
 
@@ -96,16 +99,33 @@ def expand_slice_bit_nodes(ctx: GraphBuildContext) -> None:
     def _add_driver(src_bit: str, dst_bit: str, *, edge=None) -> None:
         if src_bit is None or dst_bit is None:
             return
-        existing = ctx.graph._edge_data.get((src_bit, dst_bit), [])
-        if any(e.kind == EdgeKind.DRIVER for e in existing):
-            return
         edge = edge or {}
+        existing = ctx.graph._edge_data.get((src_bit, dst_bit), [])
+        same_identity = [e for e in existing
+                         if e.kind == EdgeKind.DRIVER
+                         and not has_typed_parent_marker(e)]
+        conditional = is_conditional_branch(edge)
+        if same_identity:
+            if not conditional:
+                return
+            # Conditional branches can share a source literal but differ by
+            # condition.  Keep each branch edge, skip only an identical one.
+            if any(
+                is_conditional_branch(e)
+                and e.assign_type == (getattr(edge, "assign_type", "continuous") or "continuous")
+                and e.condition == (getattr(edge, "condition", "") or "")
+                and e.condition_chain == list(getattr(edge, "condition_chain", ()) or ())
+                for e in same_identity
+            ):
+                return
+        extra = {"conditional_branch": True} if conditional else {}
         ctx.graph.add_trace_edge(TraceEdge(
             src=src_bit, dst=dst_bit, kind=EdgeKind.DRIVER,
             assign_type=getattr(edge, "assign_type", "continuous") or "continuous",
             condition=getattr(edge, "condition", "") or "",
             condition_chain=list(getattr(edge, "condition_chain", ()) or ()),
-            source_location=getattr(edge, "source_location", None)))
+            source_location=getattr(edge, "source_location", None),
+            extra=extra))
 
     for (src, dst), edges in list(ctx.graph._edge_data.items()):
         if not any(e.kind == EdgeKind.DRIVER for e in edges):
@@ -518,6 +538,12 @@ def create_hierarchical_bit_nodes(ctx: GraphBuildContext):
                 if (j == len(chain) - 1 and hit.select_kind == 'ElementSelect'
                         and hit.element_width == 1):
                     child_node.width = (0, 0)
+                    # A single-bit packed select is a real parent bit; arrays
+                    # of scalars keep their unpacked element semantics.
+                    if hit.index is not None:
+                        apply_element_bit_metadata(
+                            child_node, parent_id, hit.index,
+                            parent_node=ctx.graph.get_node(parent_id))
 
                 # [G3 Option 3] RangeSelect 4 属性 (只在最末位 child, 即 hit.full_id 对应节点)
                 if j == len(chain) - 1 and hit.select_kind == 'RangeSelect' and hit.msb is not None and hit.lsb is not None:

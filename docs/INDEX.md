@@ -10,9 +10,9 @@
 
 | 项 | 值 | 说明 |
 |---|---|---|
-| 源码规模 | 181 文件 / 56,520 行 | `find src -name "*.py"`（2026-12-06 实测） |
-| 测试规模 | 574 测试文件 / 80,717 行 + 192 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-11-16 实测） |
-| 全量 (canonical) | **4023 passed / 0 xfailed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-14 P215.4a query provenance root fix（4023 pass + 0 xfail）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 源码规模 | 194 文件 / 61,476 行 | `find src -name "*.py"`（2026-12-15 实测） |
+| 测试规模 | 592 测试文件 / 84,813 行 + 193 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-12-15 实测） |
+| 全量 (canonical) | **4058 passed / 0 xfailed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-15 P215.3.2d class 3 literal/repeat takeover（corrected identity accounting; 4058 pass + 0 xfail; eighth review READY WITH CAVEATS: P0=0/P1=0/P2=0 open; R-20 closed, R-1..R-18 closed; C-243 verified; cache 5.12 / graph semantics 69）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -60,8 +60,8 @@
 | [dev/P215_ROOT_TYPED_REPLACEMENT.md](dev/P215_ROOT_TYPED_REPLACEMENT.md) | **P215**: root typed replacement; sole producer, no whitelist/legacy |
 | [dev/P215_1_CONTRACT_RESET.md](dev/P215_1_CONTRACT_RESET.md) | **P215.1**: snapshot v2 / endpoint unknown / coarse / version contract reset |
 | [dev/P215_2_UNIFIED_PRODUCER.md](dev/P215_2_UNIFIED_PRODUCER.md) | **P215.2**: unified expression→endpoint producer ADR |
-| [dev/P215_3_2_COVERAGE.md](dev/P215_3_2_COVERAGE.md) | **P215.3.2**: bit producer coverage inventory and staged class plan |
-| [dev/P215_4_QUERY_PROVENANCE.md](dev/P215_4_QUERY_PROVENANCE.md) | **P215.4a**: query provenance root fix (relative BUS offsets, scalar fill, semantic driver stats; re-review READY WITH CAVEATS + delta READY, P2-2 fixed, 5 P2 residuals tracked in P215.4b) |
+| [dev/P215_3_2_COVERAGE.md](dev/P215_3_2_COVERAGE.md) | **P215.3.2**: bit producer coverage inventory and staged class plan; class 3 literal/repeat takeover |
+| [dev/P215_4_QUERY_PROVENANCE.md](dev/P215_4_QUERY_PROVENANCE.md) | **P215.4a**: query provenance root fix (relative BUS offsets, scalar fill, semantic driver stats; re-review READY WITH CAVEATS + delta READY, P2-2 fixed; direct literal claim closed by P215.3.2d, concat/chain/struct/bridge residuals in P215.4b/P215.4) |
 | [dev/SNAPSHOT_SURFACE.md](dev/SNAPSHOT_SURFACE.md) | **快照能力面矩阵 (P158.9.2)**: 字段级保真 / 命令级支持面 / 显式不保证清单 |
 | [dev/CLAIMS.md](dev/CLAIMS.md) | **claim 台账**: 公开能力的证据与状态 |
 | [dev/CI_PINS.md](dev/CI_PINS.md) | CI action/tool pin policy |
@@ -233,6 +233,17 @@
 | [validation/reviews/2026-12-14_c0ff3ae.md](validation/reviews/2026-12-14_c0ff3ae.md) | **P215.3.2c review**: READY WITH CAVEATS; P0/P1=0, 43 fixtures + Verilator; P2 query provenance tracked to P215.4 (sha256 5491e217…) |
 | [validation/reviews/2026-12-14_p215_4a_review_v2.md](validation/reviews/2026-12-14_p215_4a_review_v2.md) | **P215.4a re-review**: READY WITH CAVEATS; P0/P1=0, P2=6; F1–F4 closed, P2-2 fixed in delta, P2-1/P2-3/P2-4/P2-5/P2-6 registered for P215.4b/P215.3.2d/e/P215.4 (sha256 06cbe49d…) |
 | [validation/reviews/2026-12-15_p215_4a_review_v2_addendum.md](validation/reviews/2026-12-15_p215_4a_review_v2_addendum.md) | **P215.4a delta addendum**: READY; new P0/P1/P2=0; P2-2 closed/verified; 5 P2 residuals retained under P215.4b/P215.3.2d/e/P215.4 (sha256 f844b935…) |
+| [validation/reviews/2026-12-15_p215_3_2d_review.md](validation/reviews/2026-12-15_p215_3_2d_review.md) | **P215.3.2d initial review**: FAIL; P0 R-1 marker not edge-unique/slice override hidden; P1 R-2 element-only destinations; P2 R-3..R-7; fixes applied, superseded by second review (sha256 95ddfa80…) |
+| [validation/reviews/2026-12-15_p215_3_2d_rereview.md](validation/reviews/2026-12-15_p215_3_2d_rereview.md) | **P215.3.2d second re-audit**: FAIL; P0 R-8 explicit-range non-continuous driver hidden; P1 R-9 duplicate-whole overcount; P2 R-10..R-12; R-1/R-2 closed, R-3..R-7 closed/addressed; corrections applied (sha256 30bd0517…) |
+| [validation/reviews/2026-12-15_p215_3_2d_rereview3.md](validation/reviews/2026-12-15_p215_3_2d_rereview3.md) | **P215.3.2d third re-audit**: FAIL; P0 R-13 expression-RHS explicit-range override hidden by class-3 typed bits; P2 R-14 overlap multiplicity coverage; R-1..R-12 closed as filed; fixes applied, fourth re-audit pending (sha256 3620c15f…) |
+| [validation/reviews/2026-12-15_p215_3_2d_rereview4.md](validation/reviews/2026-12-15_p215_3_2d_rereview4.md) | **P215.3.2d fourth re-audit**: FAIL; P0 R-13 partial (constant/mixed/nested/always ternary, $unsigned); P0 R-15 default-depth direct driver hidden; P0 R-16 range-less sibling leak/false claim; P2 R-17/R-18; R-1..R-12 and R-14 closed as filed; fixes applied, fifth re-audit pending (sha256 a17236da…) |
+| [validation/reviews/2026-12-15_p215_3_2d_rereview5.md](validation/reviews/2026-12-15_p215_3_2d_rereview5.md) | **P215.3.2d fifth re-audit**: FAIL; P0 R-13 mixed ternary signal arm suppressed by sibling materialization; P2 R-17/R-18; R-15/R-16 closed as filed; R-1..R-14 closed from prior passes; fixes applied, sixth re-audit pending (sha256 a47fcfad…) |
+| [validation/reviews/2026-12-15_p215_3_2d_rereview6.md](validation/reviews/2026-12-15_p215_3_2d_rereview6.md) | **P215.3.2d sixth re-audit**: READY WITH CAVEATS; P0=0/P1=0; P2 R-19 always-block condition attribution for signed/cast/select/nested arms; R-13/R-15/R-16/R-17/R-18 closed as filed; R-1..R-12, R-14 closed from prior passes; R-19 fix applied, seventh re-audit pending (sha256 1ed90c51…) |
+| [validation/reviews/2026-12-15_p215_3_2d_rereview7.md](validation/reviews/2026-12-15_p215_3_2d_rereview7.md) | **P215.3.2d seventh re-audit**: FAIL; P0=0/P1 R-20 system-cast-wrapped conditionals hidden (whole-RHS and nested arm); R-19 closed for listed arm shapes; R-1..R-18 remain closed; R-20 fix applied; eighth re-audit followed (sha256 5e7f5fd6…) |
+| [validation/reviews/2026-12-15_p215_3_2d_rereview8.md](validation/reviews/2026-12-15_p215_3_2d_rereview8.md) | **P215.3.2d eighth re-audit**: READY WITH CAVEATS; P0=0/P1=0/P2=0 open; R-20 closed, R-19 closed for listed arm shapes; R-1..R-18 remain closed; safe-to-commit Yes, C-243 may leave scoped Yes (sha256 f7f7914b…); C-243 promoted verified |
+| [validation/reviews/2026-12-15_p215_3_2d_rereview8_addendum.md](validation/reviews/2026-12-15_p215_3_2d_rereview8_addendum.md) | **P215.3.2d eighth addendum**: READY WITH CAVEATS; P0=0/P1=0; P2 docs/process F1/F2 corrected; final gate hash and v9→v10 code/test delta verified; C-243 verified; safe-to-commit Yes with docs-only caveat (sha256 1ecdac00…) |
+| [validation/reviews/2026-12-15_p215_3_2d_rereview8_final.md](validation/reviews/2026-12-15_p215_3_2d_rereview8_final.md) | **P215.3.2d eighth final docs check**: NOT CONFIRMED; P0=0/P1=0; F2 resolved, F1 stale evidence line still open at that check; no blocking code/test finding (sha256 e179fb9e…) |
+| [validation/reviews/2026-12-15_p215_3_2d_rereview8_final2.md](validation/reviews/2026-12-15_p215_3_2d_rereview8_final2.md) | **P215.3.2d eighth final confirmation**: PASS; P0=0/P1=0/P2=0 open; F1 closed, F2 resolved; final tree safe-to-commit Yes; 44-file patch/gate hashes verified (sha256 c6592aa2…) |
 | [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |

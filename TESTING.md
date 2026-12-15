@@ -1,6 +1,6 @@
 # TESTING.md — 测试指南
 
-> 最后更新: 2026-11-23 (P196.5 reconciliation)
+> 最后更新: 2026-12-15 (P215.3.2d 门禁分层收口)
 
 ## 📌 当前基线（**引用** [docs/INDEX.md 当前基线](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)）
 
@@ -9,7 +9,7 @@
 
 | 项 | 值（引自 INDEX） | 说明 |
 |---|---|---|
-| 全量 (canonical) | **4023 passed / 0 xfailed / 0 failed** | `sim/tests/`, `-m "not opensource"`；0 skipped / 0 unexecuted / 126 deferred；35 subtests（2026-12-14 P215.4a query provenance root fix（4023 pass + 0 xfail））。**0 skipped 不代表测试健康**，见 §语义测试 |
+| 全量 (canonical) | **4058 passed / 0 xfailed / 0 failed** | `sim/tests/`, `-m "not opensource"`；0 skipped / 0 unexecuted / 126 deferred；35 subtests（2026-12-15 P215.3.2d class 3 literal/repeat takeover（corrected identity accounting; 4058 pass + 0 xfail; eighth review READY WITH CAVEATS, C-243 verified; cache 5.12 / graph semantics 69））。**0 skipped 不代表测试健康**，见 §语义测试 |
 | 回归基线 (unit + regression) | 见 INDEX | `-m "not opensource"` |
 | CLI / integration | 见 INDEX | `sim/tests/cli sim/tests/integration` |
 
@@ -26,6 +26,26 @@ python3 -m pytest sim/tests/ -m "not opensource" -q -p no:randomly
 # 提交前全量门禁（Node tool，独立于 Python 基线）
 cd tools/agent/svq-query-tool && npm test
 ```
+
+## 门禁分层（修复迭代 vs 最终收口）
+
+> 2026-12-15 P215.3.2d 收口约定。全量 canonical 是**冻结/收口门禁**，不是每一轮局部修复的迭代门禁。
+> 这套分层节省重复的全量运行，**不改变** P0/P1 必须独立复审、必须复现原失败、必须验证新行为的要求。
+
+| 阶段 | 必跑 | 不必跑 |
+|---|---|---|
+| 中间修复轮（单条 finding 修复） | 目标测试 + 受影响回归 + static gates（`check_semantic_regex.py`、`check_crap.py`、`check_docs.py --strict`、`check_plan.py`、`check_graph_fingerprint.py --check`、按改动面的 mypy/ruff） | 不重复跑完整 canonical |
+| 中间 delta 独立复审 | 核对冻结 patch/tree hash 与 full-gate 日志 hash；独立跑目标/受影响测试和 static gates，复现原失败并验证新行为 | 不要求每轮独立重跑完整 canonical |
+| 最终收口/发布前 | 对**最终冻结树**跑一次完整 `bash tools/run_gates.sh` | 跑完后不得再改代码/测试/工具；docs/claims/review artifact 收口修订按 [RELEASE_DISCIPLINE](docs/dev/RELEASE_DISCIPLINE.md) 例外处理，不重跑全量，但须 docs/static 与最终 addendum review；代码/测试/工具若修改则重新冻结并重跑 |
+| 最终评审 | 最终冻结树（含 docs/claims 收口）的独立 review artifact；必要时补最终 SHA 的 addendum | 不能用中间 delta 的日志替代最终结论 |
+
+规则：
+
+1. 中间轮可以在 finding 之间批处理修复；只有最终收口需要完整 canonical。
+2. 最终提交前，全量日志必须与最终冻结代码/测试树匹配：待提交 patch/diff 的 code/test/tool 内容与日志对应冻结树一致，日志时间晚于已纳入该冻结树的改动；允许在提交前冻结工作区运行，无需先 commit 再跑。
+3. 中间 delta 复审可以引用冻结树的 full-gate 日志，但必须独立核对 hash 并跑定向/静态验证；不能只凭实现者摘要关闭 P0/P1。
+4. 最终收口或发布评审必须覆盖最终冻结树；HEAD/SHA 移动后，旧日志不能直接当作最终证据。代码/测试/工具不变、仅做 review artifact/bookkeeping 收口时，按 RELEASE_DISCIPLINE 规则允许 docs-only 后续提交，不重跑全量，最终 addendum 必须覆盖该 delta。
+5. 本分层不适用于“省掉复审”：P0/P1 未独立关闭、或 final SHA 未有评审结论时，不得宣称完成。
 
 ## 快速启动
 

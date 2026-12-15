@@ -12,7 +12,7 @@ from importlib import metadata
 
 from sv_query.session import PACKAGE_VERSION
 
-GRAPH_SEMANTICS_VERSION = "66"  # P215.3.2c: whole-BUS truncation/extension typed bits
+GRAPH_SEMANTICS_VERSION = "69"  # P215.3.2d: conditional branch bit markers and element bit metadata
 GRAPH_CAPABILITY = "graph"
 
 

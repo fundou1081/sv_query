@@ -39,10 +39,18 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from ..ast_utils import kind_matches, unwrap
+from ..graph.conditional_branch import destination_is_selected, mark_conditional_branch
 from ..graph.endpoints import RepeatRef
 from ..graph.models import EdgeKind, NodeKind, TraceNode
 from ..semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver
 from ..semantic.scope_resolver import ScopeContext, resolve_expr
+from ._common import (
+    conditional_core,
+    system_cast_name,
+    ternary_arm_conditions,
+    ternary_branch_signals,
+    ternary_constant_branches,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -98,6 +106,11 @@ def _single_lhs_ref(lhs, ctx) -> DriverRef | None:
 
 
 def _replication_ref(rhs_expr, ctx):
+    # Assignment context may wrap a width-mismatched replication in an
+    # implicit Conversion (wider/truncated destination).  The conversion is
+    # transparent for identity; explicit signed/unsigned casts stay Calls and
+    # are refused here until they get their own policy.
+    rhs_expr = unwrap(rhs_expr)
     if not kind_matches(rhs_expr, "Replication"):
         return None
     concat = getattr(rhs_expr, "concat", None)
@@ -113,6 +126,12 @@ def _replication_ref(rhs_expr, ctx):
         return None
     ref = resolved.ref_meta[0]
     if ref.dynamic or ref.array_element:
+        return None
+    # A whole multidimensional packed value has no flat bit identity yet; its
+    # RefMeta width is only the outer dimension, so binding a repeat would
+    # silently build the wrong number of bits.  Explicit element/range selects
+    # (select is not None) keep their declared selection.
+    if getattr(ref, "packed_dims", 1) > 1 and ref.select is None:
         return None
     return ref
 
@@ -132,6 +151,7 @@ def _repeat_bounds(ref, result):
 
 
 def _repeat_count(rhs_expr):
+    rhs_expr = unwrap(rhs_expr)
     count = getattr(getattr(rhs_expr, "count", None), "value", None)
     try:
         repeat = int(count)
@@ -444,6 +464,8 @@ def _handle_call_assign(assign, raw_lhs, raw_rhs, module, result, module_name, g
     """[REFACTOR 2026-06-26] 5b: 处理 RHS 是 CallExpression (函数调用)."""
     if not (raw_rhs and hasattr(raw_rhs, "kind") and "Call" in str(raw_rhs.kind)):
         return False
+    if system_cast_name(raw_rhs) is not None:
+        return False  # value conversion, not a user function invocation
     # 先创建 LHS 节点(函数调用的目标)
     lhs_name = None
     if raw_lhs:
@@ -515,9 +537,12 @@ def _handle_normal_assign(assign, module, result, module_name, genvar_ctx: dict 
         rhs_expr, rhs, module, genvar_ctx, h=h,
     )
     if has_conditional:
+        raw_lhs, _raw_rhs = _extract_assign_lr(assign)
+        queue_selected = destination_is_selected(raw_lhs)
         _build_ternary_edge_signals(
             check_expr, rhs_signals, ternary_condition, expr_str,
-            dst_node_id, module_name, module, result, genvar_ctx, h=h,
+            dst_node_id, module_name, module, result, genvar_ctx,
+            destination_selected=queue_selected, h=h,
         )
     else:
         _build_simple_edge_signals(
@@ -637,31 +662,9 @@ def _resolve_rhs_signals(rhs_expr, rhs, module, genvar_ctx, *, h: 'AssignHelpers
 
     # [V6.3+3 2026-07-27] Use ast_utils for wrapper unwrap and kind
     # matching. Replaces 4 duplicated unwrap blocks across this file.
-    has_conditional = False
-    check_expr = rhs_expr
-    for _ in range(10):  # 解包多层包装 (最多 10 层, $signed(Conditional) 需要 <10)
-        if check_expr is None:
-            break
-        if kind_matches(check_expr, "ConditionalOp", "ConditionalExpression"):
-            has_conditional = True
-            break
-        # [V6.9] Also unwrap Call (system function) — e.g. $signed(g ? x0 : x1)
-        # where the ternary is an argument to the system function call
-        ck = str(getattr(check_expr, "kind", ""))
-        if "Call" in ck:
-            args = getattr(check_expr, "arguments", None)
-            if args and hasattr(args, "__iter__") and not isinstance(args, str):
-                for arg in args:
-                    if kind_matches(arg, "ConditionalOp", "ConditionalExpression"):
-                        check_expr = arg
-                        has_conditional = True
-                        break
-            if has_conditional:
-                break
-        inner = unwrap(check_expr)
-        if inner is None or inner is check_expr:
-            break
-        check_expr = inner
+    conditional = conditional_core(rhs_expr)
+    has_conditional = conditional is not None
+    check_expr = conditional if conditional is not None else rhs_expr
 
     if not rhs_signals:
         # [Phase 8 / Fix F 2026-7-14] If rhs_expr is a compile-time symbol (parameter,
@@ -694,7 +697,8 @@ def _resolve_rhs_signals(rhs_expr, rhs, module, genvar_ctx, *, h: 'AssignHelpers
 
 def _build_ternary_edge_signals(
     check_expr, rhs_signals, ternary_condition, expr_str,
-    dst_node_id, module_name, module, result, genvar_ctx=None, *, h: 'AssignHelpers',
+    dst_node_id, module_name, module, result, genvar_ctx=None,
+    destination_selected: bool = False, *, h: 'AssignHelpers',
 ):
     """[Step 4b 2026-08-28] 为 ternary RHS 生成 DRIVER 边.
 
@@ -718,53 +722,13 @@ def _build_ternary_edge_signals(
     all_signals = h.signal_visitor._extract_signals_from_expr(
         check_expr, genvar_ctx) or []
 
-    # [V6.9] 递归收集所有层的条件信号名
-    # g ? (h ? x0 : x1) : x2 → 条件信号 = {g, h}
-    def _collect_cond_signals(cond_op, acc_set):
-        if cond_op is None:
-            return
-        ck = str(getattr(cond_op, "kind", ""))
-        if "ConditionalOp" not in ck and "ConditionalExpression" not in ck:
-            return
-        rc = getattr(cond_op, "conditions", None)
-        if rc:
-            for c in rc:
-                ce = getattr(c, "expr", None) or getattr(c, "expression", None)
-                if ce:
-                    for s in (h.signal_visitor._extract_signals_from_expr(
-                            ce, genvar_ctx) or []):
-                        acc_set.add(s)
-        _collect_cond_signals(getattr(cond_op, "left", None), acc_set)
-        _collect_cond_signals(getattr(cond_op, "right", None), acc_set)
-    cond_sig_names = set()
-    _collect_cond_signals(check_expr, cond_sig_names)
-
-    # [FIX 2026-08-09 A方案] 用分支信号作为 leaf_signals, 而不是从 all_signals 排除条件信号.
-    # 原逻辑 'leaf_signals = [s for s in all_signals if s not in cond_sig_names]' 在
-    # 'z = (a > b) ? (a - b) : 8'd0' 这类嵌套表达式 cond 场景下丢边:
-    #   all_signals = {a, b}, cond_sig_names = {a, b} (a、b 同时出现在 cond 和 branch)
-    #   leaf_signals = {} → 0 条边生成 → z 在 viz.edges 里消失 → viz_to_elk 不会为 z
-    #   生成 case 框 → port_out 'z' 在 SVG 里孤儿.
-    # 修复: 递归收集 ternary 分支 (left/right) 里出现的所有信号, 这才是真正的
-    # 'driver 来源信号'. 'cond_sig_names' 仅用于去重/参考, 不作为排除集.
-    branch_sigs = set()
-    def _collect_branch_signals(cond_op):
-        if cond_op is None:
-            return
-        ck = str(getattr(cond_op, "kind", ""))
-        if "ConditionalOp" not in ck and "ConditionalExpression" not in ck:
-            return
-        for arm in [getattr(cond_op, "left", None), getattr(cond_op, "right", None)]:
-            if arm is None:
-                continue
-            ak = str(getattr(arm, "kind", ""))
-            if "ConditionalOp" in ak or "ConditionalExpression" in ak:
-                _collect_branch_signals(arm)
-            else:
-                for s in (h.signal_visitor._extract_signals_from_expr(
-                        arm, genvar_ctx) or []):
-                    branch_sigs.add(s)
-    _collect_branch_signals(check_expr)
+    # Branch leaves exclude every nested ternary's condition, including a
+    # conditional hidden under a recognized system cast.
+    branch_sigs = ternary_branch_signals(
+        check_expr,
+        lambda arm: h.signal_visitor._extract_signals_from_expr(
+            arm, genvar_ctx) or [],
+    )
 
     # [iter_101] 缺陷 D: localparam/parameter 引用 → 常量值 (如 'ZERO' → '8'd0').
     # 提取到函数级, 供 _extract_arm_signals (arm key) 与 leaf 过滤共用.
@@ -791,77 +755,34 @@ def _build_ternary_edge_signals(
     # [iter_101] 缺陷 D: leaf 里的编译期常量名解析为常量值, 才能与 cond_map key 对齐
     leaf_signals = [(_resolve_const_value(s) or s) for s in all_signals if s in branch_sigs]
 
-    # [V6.9] 递归遍历 ConditionalOp 为每个 leaf 构建条件文本
-    # g ? (h ? x0 : x1) : x2 → x0:"g && h", x1:"g && !h", x2:"!g"
-    def _build_ternary_cond_map(cond_op, path=None):
-        result_map = {}
-        if path is None:
-            path = []
-        if cond_op is None:
-            return result_map
-        ck = str(getattr(cond_op, "kind", ""))
-        if "ConditionalOp" not in ck and "ConditionalExpression" not in ck:
-            return result_map
-
-        # 提取条件文本
-        cond_texts = []
-        raw_c = getattr(cond_op, "conditions", None)
-        if raw_c:
-            for c in raw_c:
-                ce = getattr(c, "expr", None)
-                if ce:
-                    ct = h.get_signal(ce, genvar_ctx) or str(ce).strip()
-                    if ct:
-                        cond_texts.append(ct)
-        cond_str = " && ".join(cond_texts) if cond_texts else ""
-
-        left = getattr(cond_op, "left", None)
-        right = getattr(cond_op, "right", None)
-
-        def _extract_arm_signals(arm_expr, cond_path):
-            """Extract all leaf signal names from a ternary arm.
-
-            Returns dict of {signal_name: (cond_list, arm_ast)} where cond_list
-            is the condition path and arm_ast is the original sub-expression AST
-            (preserved for source_op detection).
-
-            [iter_101] 缺陷 D: 分支是 localparam/parameter 引用时 (如
-            `? ZERO : ...`), 名字会被 compile-time 过滤 → 常量驱动边丢失.
-            解析为常量值 (ZERO → '8'd0'), 走常量边分支.
-            """
-            if arm_expr is None:
-                return {}
-            ak = str(getattr(arm_expr, "kind", ""))
-            if "ConditionalOp" in ak or "ConditionalExpression" in ak:
-                return _build_ternary_cond_map(arm_expr, cond_path)
-            # Preserve sub-expression AST for source_op extraction later
-            names = h.signal_visitor._extract_signals_from_expr(
-                arm_expr, genvar_ctx) or []
-            resolved = {}
-            for n in names:
-                if not n:
-                    continue
-                # [iter_101] 缺陷 D: 分支 localparam/parameter → 常量值 key
-                cv = _resolve_const_value(n)
-                key = cv if cv is not None else n
-                if key not in resolved:
-                    resolved[key] = (list(cond_path), arm_expr)
-            return resolved
-
-        # 递归 left (true 分支) / right (false 分支)
-        result_map.update(_extract_arm_signals(left, path + [cond_str]))
-        neg_cond = f"!({cond_str})" if cond_str else ""
-        result_map.update(_extract_arm_signals(right, path + [neg_cond]))
-
-        return result_map
-
-    cond_map = _build_ternary_cond_map(check_expr)
+    # One semantic traversal owns leaf extraction for all arm shapes
+    # (named values, conversions/casts, selects, nested ternaries).
+    cond_map = ternary_arm_conditions(
+        check_expr,
+        lambda ce: (h.get_signal(ce, genvar_ctx)
+                    or h.signal_visitor.get_source_text(ce) or ""),
+        lambda arm: h.signal_visitor._extract_signals_from_expr(
+            arm, genvar_ctx) or [],
+        _resolve_const_value,
+    )
     # cond_map: {signal_name: (cond_path_list, arm_ast)}
     signal_conditions = [(s, cond_map[s][0], cond_map[s][1]) for s in leaf_signals if s in cond_map]
 
     signal_conditions = h.filter_signal_conditions_by_module(
         signal_conditions, module=module
     )
+    existing = {(s, tuple(c for c in conds if c))
+                for s, conds, _arm in signal_conditions}
+    if destination_selected:
+        for literal, path in ternary_constant_branches(
+                check_expr,
+                lambda ce: h.get_signal(ce, genvar_ctx) or str(ce)):
+            clean_path = [c for c in path if c]
+            key = (literal, tuple(clean_path))
+            if key in existing:
+                continue
+            existing.add(key)
+            signal_conditions.append((literal, clean_path, None))
     for rhs_name, sig_cond_list, arm_ast in signal_conditions:
         if not rhs_name:
             continue
@@ -871,19 +792,20 @@ def _build_ternary_edge_signals(
             start = rhs_name.index("[")
             bit_slice = rhs_name[start:]
         if rhs_name and not rhs_name[0].isalpha() and not rhs_name.startswith("_"):
-            result.edges.append(
-                h.edge_factory.make_edge(
-                    src=rhs_name,
-                    dst=dst_node_id,
-                    kind=EdgeKind.DRIVER,
-                    assign_type="continuous",
-                    expression=rhs_name,
-                    bit_slice=bit_slice,
-                    sig_cond=sig_cond_str,
-                    condition=sig_cond_str,
-                    condition_chain=sig_cond_list if sig_cond_list else [],
-                )
+            edge = h.edge_factory.make_edge(
+                src=rhs_name,
+                dst=dst_node_id,
+                kind=EdgeKind.DRIVER,
+                assign_type="continuous",
+                expression=rhs_name,
+                bit_slice=bit_slice,
+                sig_cond=sig_cond_str,
+                condition=sig_cond_str,
+                condition_chain=sig_cond_list if sig_cond_list else [],
             )
+            if destination_selected:
+                mark_conditional_branch(edge)
+            result.edges.append(edge)
         else:
             src_node_id = f"{module_name}.{rhs_name}"
             if src_node_id not in [n.id for n in result.nodes]:
@@ -900,20 +822,21 @@ def _build_ternary_edge_signals(
                 )
             # [V6.5] 结构化驱动源 — 用保留下来的子表达式 AST 检测 source_op
             ds = h.build_signal_source(rhs_name, arm_ast, expr_str)
-            result.edges.append(
-                h.edge_factory.make_edge(
-                    src=src_node_id,
-                    dst=dst_node_id,
-                    kind=EdgeKind.DRIVER,
-                    assign_type="continuous",
-                    expression=expr_str,
-                    bit_slice=bit_slice,
-                    sig_cond=sig_cond_str,
-                    condition=sig_cond_str,
-                    condition_chain=sig_cond_list if sig_cond_list else [],
-                    source=ds,
-                )
+            edge = h.edge_factory.make_edge(
+                src=src_node_id,
+                dst=dst_node_id,
+                kind=EdgeKind.DRIVER,
+                assign_type="continuous",
+                expression=expr_str,
+                bit_slice=bit_slice,
+                sig_cond=sig_cond_str,
+                condition=sig_cond_str,
+                condition_chain=sig_cond_list if sig_cond_list else [],
+                source=ds,
             )
+            if destination_selected:
+                mark_conditional_branch(edge)
+            result.edges.append(edge)
 
 
 def _build_simple_edge_signals(

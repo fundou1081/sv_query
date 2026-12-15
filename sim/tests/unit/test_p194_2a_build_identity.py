@@ -19,7 +19,7 @@ BASE = {
     "top_modules": ("top",),
     "target_module": "top",
     "bit_bridge": "one",
-    "cache_schema": "5.9",
+    "cache_schema": "5.12",
     "pyslang_version": "11",
     "sv_query_version": "0.3.13",
 }
@@ -40,7 +40,7 @@ def test_key_changes_when_any_graph_input_changes():
         _identity(target_module="other"),
         _identity(bit_bridge="full"),
         _identity(cache_schema="6.0"),
-        _identity(graph_semantics="67"),
+        _identity(graph_semantics="70"),
         _identity(pyslang_version="12"),
         _identity(sv_query_version="0.3.14"),
     ]
@@ -52,10 +52,10 @@ def test_manifest_declares_graph_capability_only():
     manifest = _identity().manifest()
     assert manifest["capabilities"] == ["graph"]
     assert _identity().manifest({"graph", "mig"})["capabilities"] == ["graph", "mig"]
-    assert manifest["graph_semantics"] == "66"
-    assert manifest["cache_schema"] == "5.9"
+    assert manifest["graph_semantics"] == "69"
+    assert manifest["cache_schema"] == "5.12"
     from sv_query.trace.core.cache.ast_cache import CACHE_VERSION
-    assert CACHE_VERSION == "5.9"
+    assert CACHE_VERSION == "5.12"
     assert manifest["build_identity"]["preprocess_macros"] is True
 
 
@@ -82,10 +82,10 @@ def test_cache_entry_without_manifest_is_not_hydrated(tmp_path, monkeypatch):
 
 
 def test_graph_semantics_bump_invalidates_old_assignment_cache():
-    for previous in (str(n) for n in range(2, 66)):
+    for previous in (str(n) for n in range(2, 69)):
         old = _identity(graph_semantics=previous)
         assert old.key() != _identity().key()
-    assert _identity().manifest()["graph_semantics"] == "66"
+    assert _identity().manifest()["graph_semantics"] == "69"
 
 
 def test_old_semantics_entry_cannot_hydrate_new_cache(tmp_path):
@@ -104,5 +104,7 @@ def test_manifest_graph_semantics_is_enforced_at_hydration():
     base = {"graph_data": {"nodes": []}, "module_graph_data": None,
             "manifest": {"capabilities": ["graph"], "graph_semantics": "3"}}
     assert UnifiedTracer._cache_entry_usable(base, frozenset({"graph"})) is False
-    base["manifest"]["graph_semantics"] = "66"
+    base["manifest"]["graph_semantics"] = "67"
+    assert UnifiedTracer._cache_entry_usable(base, frozenset({"graph"})) is False
+    base["manifest"]["graph_semantics"] = "69"
     assert UnifiedTracer._cache_entry_usable(base, frozenset({"graph"})) is True

@@ -55,8 +55,8 @@ Every entry self-describes:
 ```json
 {
   "capabilities": ["graph", "mig"],
-  "graph_semantics": "66",
-  "cache_schema": "5.9",
+  "graph_semantics": "69",
+  "cache_schema": "5.12",
   "build_identity": {...}
 }
 ```
@@ -64,13 +64,41 @@ Every entry self-describes:
 Version axes are independent: `CACHE_VERSION` (graph/build schema),
 `SNAPSHOT_VERSION` (snapshot payload), `IR_VERSION` (expression IR). A graph-shape
 or endpoint-producer change bumps `CACHE_VERSION`; a snapshot endpoint-kind change
-bumps `SNAPSHOT_VERSION`. Current cache schema is 5.9 (P215.3.2c: whole-BUS truncation and zero/sign extension policies add typed bit nodes/edges that the 5.8 graph did not have). Graph semantics is 66 for the same reason. The 5.8/65 schema is the P215.3.2b class-1 shape; the earlier 5.7/64 shape was invalidated by the multidim refusal.
+bumps `SNAPSHOT_VERSION`. Current cache schema is 5.12 (P215.3.2d: continuous
+literal and replication endpoints produce typed bit nodes/edges with an
+edge-unique `typed_parent` identity (src+dst+assign_type+condition+
+source_location), a `typed_parent_extra` identity list for coalesced class-3
+parents, and identity-based query driver accounting; conditional ternary
+branches on bit/slice destinations carry a `conditional_branch` marker and
+their branch sets are grouped by assignment identity; continuous and always
+extractors share one semantic conditional normalization and ternary-arm
+condition traversal for named values, conversions/casts, selects, nested
+ternaries and system-cast-wrapped conditionals; materialization
+suppression is branch-condition/path aware, so materializing one arm of a
+ternary cannot suppress another arm of the same assignment; single-bit
+element nodes carry parent/range metadata; pre-existing nodes are filled or
+repaired through one idempotent shared helper (bit-expansion, legacy BIT_SELECT
+repair and endpoint compiler callers) while creation sites set metadata at
+construction, and the shared per-bit resolver enumerates all direct edges per
+`(src,dst)`, suppresses only coarse edges superseded by typed children or the
+same matched conditional arm, and fails closed when coverage is unknown;
+legacy slice dedupe does not hide typed children. The snapshot payload schema is unchanged because
+these ride the existing `extra`/node metadata field). Graph semantics is 69
+for the same reason. The 5.11/68 schema is the prior class-3 identity shape
+invalidated by the conditional-branch/range-metadata change; the 5.10/67
+schema was the rejected initial-tree class-3 shape; the 5.9/66 schema is the
+P215.3.2c class-2 shape; the 5.8/65 schema is the P215.3.2b class-1 shape; the
+earlier 5.7/64 shape was invalidated by the multidim refusal.
 
 `ResolvedDriver`/`DriverRef` JSON gains an optional `packed_dims` field
 (P215.3.2b multidim root fix). It is emitted only when the shared semantic
 resolver reports more than one packed dimension and defaults to `1` on read, so
 the `SNAPSHOT_VERSION` payload axis is unchanged; older cache entries are
-already rejected by the 5.9 bump.
+already rejected by the 5.12 bump. Snapshot payloads are not keyed by graph
+semantics (SNAPSHOT_VERSION stays 1.0 because the payload field set did not
+change); any local graph snapshot written from the rejected initial-draft
+5.10/67 tree must be regenerated. No committed or released snapshot has that
+intermediate marker shape.
 
 Current graph cache stores **graph + MIG + path-resolver state**. The manifest
 declares the actual capabilities (`graph`, and `mig` when

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ...graph.endpoints import BitRef, Precision, RangeRef, SignalRef
+from ...graph.endpoints import BitRef, LiteralRef, Precision, RangeRef, RepeatRef, SignalRef
 from ...graph.models import EdgeKind, TraceEdge
 from ...semantic.driver_contract import get_resolved_driver
 from .endpoint_compiler import (
@@ -19,6 +19,7 @@ from .endpoint_compiler import (
     endpoint_bit_specs,
     endpoint_bits,
     is_ascending_endpoint,
+    parse_literal,
 )
 
 _ENDPOINT_TYPES = (SignalRef, BitRef, RangeRef)
@@ -149,8 +150,140 @@ def _target_candidate(graph, edge: TraceEdge) -> bool:
     return driver is not None and driver.direct_copy
 
 
+def _specs_writable(graph, specs) -> bool:
+    """Every bit specification can be created from an existing parent node."""
+    for spec in specs:
+        if spec.id in graph.nodes():
+            continue
+        if spec.parent is not None and spec.index is not None \
+                and spec.parent in graph.nodes():
+            continue
+        return False
+    return True
+
+
+def _destination_plan(graph, edge: TraceEdge):
+    """Destination specs plus a compiled plan that covers them in order."""
+    specs = endpoint_bit_specs(graph, edge.dst_end) or []
+    if not specs or not _specs_writable(graph, specs):
+        return None
+    plan = compile_edge(graph, edge)
+    if not plan or len(plan) != len(specs):
+        return None
+    if [mapping.dst for mapping in plan] != [spec.id for spec in specs]:
+        return None
+    return specs, plan
+
+
+def _mapping_spec_ok(spec, mapping: BitMapping, *, literal: bool,
+                     replication: bool) -> bool:
+    if mapping.precision is not Precision.COARSE:
+        return False
+    if mapping.literal is not literal or mapping.replication is not replication:
+        return False
+    return (mapping.dst_parent, mapping.dst_index) == (spec.parent, spec.index)
+
+
+def _literal_mapping_ok(spec, mapping: BitMapping, offset: int,
+                        parsed: tuple[int, int, bool]) -> bool:
+    width, value, signed = parsed
+    if not _mapping_spec_ok(spec, mapping, literal=True, replication=False):
+        return False
+    if offset < width:
+        return (not mapping.fill
+                and mapping.src == f"1'b{(value >> offset) & 1}")
+    expected = (f"1'b{(value >> (width - 1)) & 1}" if signed else "1'b0")
+    return mapping.fill and mapping.src == expected
+
+
+def _literal_plan_parity(graph, edge: TraceEdge) -> bool:
+    """Validate a compiled literal plan against the literal's own bits/fill."""
+    if not isinstance(edge.src_end, LiteralRef):
+        return False
+    parsed = parse_literal(edge.src_end.text)
+    if parsed is None:
+        return False
+    found = _destination_plan(graph, edge)
+    if found is None:
+        return False
+    specs, plan = found
+    return all(_literal_mapping_ok(spec, mapping, offset, parsed)
+               for offset, (spec, mapping) in enumerate(zip(specs, plan, strict=True)))
+
+
+def _repeat_base_specs(graph, end: RepeatRef):
+    return endpoint_bit_specs(
+        graph, RangeRef(end.signal_id, end.msb, end.lsb)) or []
+
+
+def _repeat_mapping_ok(spec, mapping: BitMapping, offset: int,
+                       repeated) -> bool:
+    if not _mapping_spec_ok(spec, mapping, literal=False, replication=True):
+        return False
+    if offset < len(repeated):
+        return not mapping.fill and mapping.src == repeated[offset].id
+    return mapping.fill and mapping.src == "1'b0"
+
+
+def _repeat_plan_parity(graph, edge: TraceEdge) -> bool:
+    """Validate replication identity and zero fill against the typed plan."""
+    if not isinstance(edge.src_end, RepeatRef):
+        return False
+    base = _repeat_base_specs(graph, edge.src_end)
+    repeated = base * edge.src_end.count
+    if not repeated or not _specs_writable(graph, repeated):
+        return False
+    found = _destination_plan(graph, edge)
+    if found is None:
+        return False
+    specs, plan = found
+    return all(_repeat_mapping_ok(spec, mapping, offset, repeated)
+               for offset, (spec, mapping) in enumerate(zip(specs, plan, strict=True)))
+
+
+def _destination_layout_ready(edge: TraceEdge) -> bool:
+    """Element-only/whole-multidim layouts are not final until P215.3.2e."""
+    driver = get_resolved_driver(edge)
+    if driver is None or driver.dst_ref is None:
+        return False
+    dst_ref = driver.dst_ref
+    return not dst_ref.array_element and dst_ref.packed_dims <= 1
+
+
+def _constant_target_candidate(graph, edge: TraceEdge) -> bool:
+    """Continuous, unconditional, non-port literal/repeat destination."""
+    if edge.kind != EdgeKind.DRIVER or edge.assign_type != "continuous":
+        return False
+    if edge.condition:
+        return False
+    if not isinstance(edge.src_end, (LiteralRef, RepeatRef)):
+        return False
+    if edge.precision is not Precision.COARSE:
+        return False
+    if not _destination_layout_ready(edge):
+        return False
+    if not isinstance(edge.dst_end, _ENDPOINT_TYPES):
+        return False
+    if _is_port_endpoint(graph, edge.dst_end):
+        return False
+    if is_ascending_endpoint(graph, edge.dst_end):
+        return False
+    return True
+
+
+def _constant_plan_is_target(graph, edge: TraceEdge) -> bool:
+    if isinstance(edge.src_end, LiteralRef):
+        return _literal_plan_parity(graph, edge)
+    if isinstance(edge.src_end, RepeatRef):
+        return _repeat_plan_parity(graph, edge)
+    return False
+
+
 def is_target_edge(graph, edge: TraceEdge) -> bool:
-    """Continuous direct non-port BIT/Range plus whole-BUS policy classes."""
+    """Continuous direct non-port BIT/Range plus literal/repeat policy classes."""
+    if isinstance(edge.src_end, (LiteralRef, RepeatRef)):
+        return (_constant_target_candidate(graph, edge)
+                and _constant_plan_is_target(graph, edge))
     if not _target_candidate(graph, edge):
         return False
     plan = compile_edge(graph, edge)

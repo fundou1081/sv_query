@@ -1,8 +1,10 @@
 """Expression-level bit mapping helpers (P204.7.6)."""
 from __future__ import annotations
 
+from ..graph.conditional_branch import is_conditional_branch
 from ..graph.endpoints import BitRef, RangeRef, SignalRef
 from ..graph.models import EdgeKind, NodeKind, TraceNode
+from ..graph.typed_parent import marker_matches_parent
 from .bit_algebra import (
     const_bit_id,
     is_ternary_branch_edge,
@@ -11,6 +13,19 @@ from .bit_algebra import (
     parse_const_token,
     physical_to_lsb_offset,
 )
+
+
+def has_typed_child_from(graph, node_id: str, parent_edge, *,
+                         parent: str | None = None) -> bool:
+    """A typed bit child represents this exact coarse parent edge."""
+    for src in graph.predecessors(node_id):
+        if src in (node_id, parent):
+            continue
+        for edge in graph.get_edges(src, node_id):
+            if (edge.kind == EdgeKind.DRIVER
+                    and marker_matches_parent(edge.extra, parent_edge)):
+                return True
+    return False
 
 
 def is_whole_bus_node(node) -> bool:
@@ -500,7 +515,7 @@ class ExprBitMapper:
                          and (src_node.extra or {}).get("array_element"))
         src_is_bus = is_whole_bus_node(src_node) or src_array
 
-        ir = self._edge_expression_ir(edge)
+        ir = None if is_conditional_branch(edge) else self._edge_expression_ir(edge)
         if ir is not None:
             from ..bit_mapping import output_source_bits
             ir_bit = self._dst_ir_bit(dst_node, dst_id, want_bit, ir)
@@ -640,7 +655,7 @@ class ExprBitMapper:
         if dst_node is None:
             return None
         dst_w = node_width(dst_node) or 0
-        ir = self._edge_expression_ir(edge)
+        ir = None if is_conditional_branch(edge) else self._edge_expression_ir(edge)
         if ir is not None:
             from ..bit_mapping import input_output_bits
             src_node = self.graph.get_node(edge.src)

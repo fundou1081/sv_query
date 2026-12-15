@@ -62,7 +62,7 @@ IDENTIFY  识别任务类型 + 固定目标/范围/验收
 CONTEXT   收集代码、契约、baseline、历史证据
 PLAN      写计划：根因/设计/架构方案，删除项，验收
 EXECUTE   做最小可验证改动
-VERIFY    跑验收 + 兼容 + full gate
+VERIFY    跑验收 + 兼容 + gate（中间轮定向/静态；最终冻结树 full gate）
   |-- pass -> RECORD
   |-- fail -> RETRY（未超预算）
   |-- fail -> ROLLBACK/STOP（超预算或高风险）
@@ -160,7 +160,7 @@ if 这个 edge/表达式/模块/信号形状 -> 走新路径，否则走 legacy
 已有测试是兼容性护栏：
 
 ```text
-默认 full canonical gate 绿
+最终冻结树 full canonical gate 绿（中间修复轮按 Stage 6 门禁分层跑定向/静态验证）
 行为有意改变 -> 先更新契约，再更新测试/golden，并留 diff 证据
 禁止 skip/xfail/删测试/降低断言来“通过”
 临时 xfail 必须登记 PLAN，并在根本修复完成时清零
@@ -316,7 +316,7 @@ arch_update  old/new parity 或 ablation：新架构可承载旧能力
 ```text
 A. task card 的 acceptance fixture 通过
 B. 同类扩展 fixture 通过（不只一个特例）
-C. full canonical gate 绿
+C. 最终冻结树 full canonical gate 绿（中间修复轮按 Stage 6.1 门禁分层跑定向/静态；最终收口必须全量）
 D. opensource suite 按既定口径绿
 E. 临时 xfail/skip 清零或有明确 PLAN 例外
 F. 契约文档与实现一致
@@ -334,6 +334,30 @@ H. cache/snapshot 兼容矩阵有测试
 ```
 
 不能只写“测试通过”。
+
+### Stage 6.1 — 门禁分层（2026-12-15）
+
+```text
+中间修复轮（finding 修复/批处理）：
+  目标测试 + 受影响回归 + static gates
+  （scanner/CRAP/docs/plan/fingerprint，按改动面另跑 mypy/ruff）
+  不重复跑完整 canonical
+
+中间 delta 独立复审：
+  核对冻结 patch/tree hash 与 full-gate 日志；
+  独立跑目标/受影响测试与 static gates；
+  复现原失败、验证新行为。
+  可以引用冻结树的 full-gate 日志，不要求每轮重复全量。
+
+最终收口/发布前：
+  对最终冻结树跑一次完整 `bash tools/run_gates.sh`；
+  此后不得再改代码/测试/工具；docs/claims/review artifact 收口修订
+  按 RELEASE_DISCIPLINE 例外处理（不重跑全量，须 docs/static + addendum）；
+  代码/测试/工具若修改则重新冻结并重跑。
+```
+
+P0/P1 的根因修复仍必须独立复审并关闭；分层只减少重复全量，不减少复审或复现责任。
+细则见 [TESTING.md](../../TESTING.md) 的「门禁分层」与 [CODE_REVIEW_PROTOCOL](CODE_REVIEW_PROTOCOL.md) §6.1。
 
 ### Stage 7 — RECORD / CLOSE
 
@@ -469,13 +493,19 @@ Profile 专属模板见 [loop_profiles/](loop_profiles/)。
 [ ] 临时物清理或登记
 ```
 
-基线命令：
+基线命令（中间修复轮：定向/静态；最终收口：全量）：
 
 ```bash
-python3 -m pytest sim/tests/ -m "not opensource" -q -p no:randomly
-bash tools/run_gates.sh
-python3 tools/check_plan.py
+# 中间修复轮：目标/受影响测试 + static gates
+python3 -m pytest <targeted tests> -q -p no:randomly
+python3 tools/check_semantic_regex.py
+python3 tools/check_crap.py
 python3 tools/check_docs.py --strict
+python3 tools/check_plan.py
+python3 tools/check_graph_fingerprint.py --check
+
+# 最终收口/发布前：对最终冻结树只跑一次完整 canonical
+bash tools/run_gates.sh
 ```
 
 外部验收（GPGPU）：

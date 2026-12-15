@@ -22,30 +22,56 @@
 
 ## 当前项
 
-current item : P215.3.2d class 3: constants/replication endpoints (目的: 统一 literal/repeat 端点) <待做>
+current item : P215.4b P215.4a review P2 closure: literal-target claim/resolution, bit-chain conflict dedup, read-member struct concat, bridge chain metadata, slice-override/1-bit-target boundary, residual tests (目的: 系统性关闭 P215.4a 复审 P2 残余) <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P215.4a 已完成（待提交）；下一步 P215.3.2d — constants/replication endpoints。**
+**P215.3.2d class 3: constants/replication endpoints（已完成；C-243 verified）。下一步 P215.4b（待做）。**
 
 ```text
-已完成   P215.4a query provenance 根因修复：
-         父 BUS/源声明 LSB 相对位统一 resolver（含多实例 generate/非零 LSB 源/
-         桥接位节点）；1-bit 源按 signedness fill；driver_stats 只计覆盖该位的
-         语义源；generate scope 提升只走声明父总线；assignment IR 需自身来源
-         证据（保留同根冲突）；whole-bus 子驱动去重仅限单 bit 目标（保留
-         override 冲突与 transitive claim）；nonzero-LSB 常量/字面量目标映射。
-         gate 4023/0；独立复审 READY WITH CAVEATS P0/P1=0 + delta addendum READY；P2-2 已修并验证，
-         残余登记 P2-1/P2-3/P2-4/P2-5/P2-6（P215.4b/P215.3.2d/e/P215.4）。
-下一步   P215.3.2d constants/replication endpoints；同时按 P215.4b 关闭
-         关闭 P215.4a 复审 P2 残余（字面量目标 claim/resolution、bit-chain conflict、
-         read-member struct concat、bridge chain metadata、slice/1-bit 边界、残余测试）。
+已完成   P215.3.2d class 3：连续、非端口、降序目标的 literal/repeat typed bit takeover
+         （LiteralRef/RepeatRef；字面量位/符号/填充与 repeat 身份/零填充双向校验；
+         Conversion unwrap；整多维 packed repeat 拒绝；compiler 守卫前置；保留 override
+         冲突；`typed_parent` 主身份 + `typed_parent_extra` 合并父身份列表；
+         legacy slice dedupe 只比较非 typed 驱动；驱动计数按父身份/legacy 源身份；
+         `apply_target_edges` 元数据幂等；元素独立目标 layout gate；
+         cache 5.12 / graph semantics 69（5.11/68 与 rejected 5.10/67
+         失效）；scope 19/19；GPGPU 10175 nodes / 6870 DRIVER 不变；
+         golden 77e74ff548ed 不变；gate 4058/0；测试 35 个；初轮 FAIL
+         （R-1 P0 / R-2 P1 / P2×5）、第二轮 FAIL（R-8 P0 / R-9 P1 /
+         R-10..R-12 P2）、第三轮 FAIL（R-13 P0 / R-14 P2）、第四轮
+         FAIL（R-13/R-15/R-16 P0、R-17/R-18 P2）与第五轮 FAIL
+         （R-13 P0 mixed 信号臂回归、R-17/R-18 P2；R-15/R-16 关闭）与
+         第六轮 READY WITH CAVEATS（P0=0/P1=0、P2 R-19 always 转换/位选臂
+         条件归因；R-13/R-15/R-16/R-17/R-18 关闭）修复已应用；第七轮 FAIL
+         （P0=0、P1 R-20 system-cast 包裹 conditional）修复已应用；第八轮
+         READY WITH CAVEATS（P0=0/P1=0/P2=0 open；R-20 关闭、R-19 保持关闭、
+         R-1..R-18 关闭；C-243 可离开 scoped）并收口；C-243 verified）
+下一步   P215.4b 关闭 P215.4a 复审 P2 残余
+         （concat literal claim、bit-chain conflict、read-member struct concat、
+         bridge chain metadata、slice/1-bit 边界、残余测试）
 禁止     用 signal 名称/宽度字符串特判；在调用点补 prefix/特判；改 graph 来迎合
-         query；刷新 golden 掩盖差异；把 P2 残余写成已验证；重排 plan。
+         query；刷新 golden 掩盖差异；把 P2 残余写成已验证；重排 plan；静默扩大
+         class-3 白名单（端口/always/纯多维 packed/显式 cast 仍属 legacy/boundary）。
 ```
 
 > P215.4a 复审 artifacts: docs/validation/reviews/2026-12-14_p215_4a_review_v2.md
 > + docs/validation/reviews/2026-12-15_p215_4a_review_v2_addendum.md；
+> P215.3.2d 初轮复审 artifact `docs/validation/reviews/2026-12-15_p215_3_2d_review.md`（FAIL，已归档）；
+> 第二轮复审 artifact `docs/validation/reviews/2026-12-15_p215_3_2d_rereview.md`
+> （FAIL，R-8 P0 / R-9 P1 / R-10..R-12 P2，已归档）；
+> 第三轮复审 artifact `docs/validation/reviews/2026-12-15_p215_3_2d_rereview3.md`
+> （FAIL，R-13 P0 / R-14 P2，已归档）；
+> 第四轮复审 artifact `docs/validation/reviews/2026-12-15_p215_3_2d_rereview4.md`
+> （FAIL，R-13/R-15/R-16 P0、R-17/R-18 P2，已归档）；
+> 第五轮复审 artifact `docs/validation/reviews/2026-12-15_p215_3_2d_rereview5.md`
+> （FAIL，R-13 P0 mixed 信号臂回归、R-17/R-18 P2，R-15/R-16 关闭；已归档）；
+> 第六轮复审 artifact `docs/validation/reviews/2026-12-15_p215_3_2d_rereview6.md`
+> （READY WITH CAVEATS，P0=0/P1=0、P2 R-19，R-13/R-15/R-16/R-17/R-18 关闭；已归档）；
+> 第七轮复审 artifact `docs/validation/reviews/2026-12-15_p215_3_2d_rereview7.md`
+> （FAIL，P0=0/P1 R-20 system-cast 包裹 conditional；R-19 关闭、R-1..R-18 保持关闭；已归档）；
+> 第八轮复审 artifact `docs/validation/reviews/2026-12-15_p215_3_2d_rereview8.md`
+> （READY WITH CAVEATS，P0=0/P1=0/P2=0 open；R-20 关闭、R-1..R-18 保持关闭；C-243 可离开 scoped；已归档；P215.3.2d 收口）；
 > P215.3.2c 已提交（`39d6fbf6`，gate 3998/0）。
 
 > P214 是“可修复性证明”，不是最终架构；P215 才做唯一 producer 收口。
@@ -820,7 +846,7 @@ P215 root typed graph replacement (2026-12-13) (目的: 让 typed endpoint compi
 -- P215.3.2a bit producer coverage inventory + class matrix (目的: 证明每类归属, 禁止一次性替换) <已完成>
 -- P215.3.2b class 1: direct non-port equal-width BUS copies take over (目的: 第一个可验收的 typed 类) <已完成>
 -- P215.3.2c class 2: BIT/Range direct copies + one fill/extension policy at a time (目的: 逐策略接管剩余可编译边) <已完成>
--- P215.3.2d class 3: constants/replication endpoints (目的: 统一 literal/repeat 端点) <待做>
+-- P215.3.2d class 3: constants/replication endpoints (目的: 统一 literal/repeat 端点) <已完成>
 -- P215.3.2e class 4: always/function/struct/element-aware bit layout handoff (目的: 关闭元素身份与成员布局残余；含多维 packed 元素) <待做>
    deferred inputs: 3D q[0][0] and unpacked m[0][1] report width-2 bit instead of 8-bit element; manual DriverRef paths eventually use from_meta
 -- P215.3.2f delete target_cutover whitelist after all classes owned (目的: 删除双 producer) <待做>

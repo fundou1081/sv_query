@@ -89,12 +89,10 @@ tag 前必须通过 `tools/release_preflight.py --tag <tag> --review <artifact> 
    规则见 [PLANNING_DISCIPLINE](docs/dev/PLANNING_DISCIPLINE.md)；
 2. 做窄的可观察改动；
 3. 补测试与文档；
-4. 跑：
-   ```bash
-   bash tools/run_gates.sh
-   python3 tools/check_plan.py
-   python3 tools/check_docs.py --strict
-   ```
+4. 按门禁分层跑（细则见 [TESTING.md](TESTING.md)「门禁分层」）：
+   - **中间修复轮**：目标测试 + 受影响回归 + static gates（scanner/CRAP/docs/plan/fingerprint，按改动面另跑 mypy/ruff）；**不重复跑完整 canonical**。
+   - **最终收口/发布前**：对最终冻结树跑一次完整 `bash tools/run_gates.sh`；此后若再改代码/测试/工具，必须重新冻结并重跑；仅做 docs/claims/review artifact 收口时按 [RELEASE_DISCIPLINE](docs/dev/RELEASE_DISCIPLINE.md) 例外处理，不重跑全量但需最终 addendum review。
+   - **中间 delta 独立复审**：可核对冻结树的 full-gate 日志并跑定向/静态检查，不要求重复全量；**P0/P1 的独立复审不可省略**。最终提交/发布必须覆盖最终冻结树。
 5. P0/P1 或语义/缓存/session/verification 改动，必须由**独立 worker 只读审查**
    （[CODE_REVIEW_PROTOCOL](docs/dev/CODE_REVIEW_PROTOCOL.md)）。审查发现 P0/P1
    必须重改并复审；未关闭不得提交发布。

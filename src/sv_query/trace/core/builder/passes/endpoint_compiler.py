@@ -12,8 +12,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ...graph.bit_metadata import apply_element_bit_metadata
 from ...graph.endpoints import BitRef, LiteralRef, Precision, RangeRef, RepeatRef, SignalRef
 from ...graph.models import EdgeKind, NodeKind, TraceEdge, TraceNode
+from ...graph.typed_parent import (
+    has_typed_parent_marker,
+    marker_matches_parent,
+    typed_parent_identity,
+)
 from ...semantic.driver_contract import get_resolved_driver
 from ..context import GraphBuildContext
 
@@ -261,6 +267,10 @@ def _has_unexpandable_packed_ref(driver) -> bool:
 def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
     if edge.kind != EdgeKind.DRIVER:
         return None
+    # Refuse a whole multidimensional packed value before every endpoint shape
+    # (literal/repeat included): it has no flat bit identity yet.
+    if _has_unexpandable_packed_ref(get_resolved_driver(edge)):
+        return []
     if isinstance(edge.src_end, LiteralRef):
         return _compile_literal(graph, edge)
     if isinstance(edge.src_end, RepeatRef):
@@ -269,14 +279,17 @@ def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
         return None
     if edge.src_end is None or edge.dst_end is None:
         return None
-    if _has_unexpandable_packed_ref(get_resolved_driver(edge)):
-        return []
     return _compile_pair(graph, edge)
 
 
 def compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
     """Public per-edge compiler entry used by the P214 cutover contract."""
     return _compile_edge(graph, edge)
+
+
+def parse_literal(text: str) -> tuple[int, int, bool] | None:
+    """Public literal parser for the class-3 cutover policy."""
+    return _parse_literal(text)
 
 
 def is_ascending_endpoint(graph, end) -> bool:
@@ -286,6 +299,12 @@ def is_ascending_endpoint(graph, end) -> bool:
 
 def _ensure_bit_node(graph, spec: BitSpec, *, literal: bool = False) -> bool:
     if spec.id in graph.nodes():
+        node = graph.get_node(spec.id)
+        if node is not None:
+            apply_element_bit_metadata(
+                node, spec.parent, spec.index,
+                parent_node=(graph.get_node(spec.parent)
+                             if spec.parent is not None else None))
         return True
     if spec.parent is not None and spec.index is not None:
         parent = graph.get_node(spec.parent)
@@ -306,10 +325,60 @@ def _ensure_bit_node(graph, spec: BitSpec, *, literal: bool = False) -> bool:
         return True
     return spec.id in graph.nodes()
 
-
 def _has_driver(graph, src: str, dst: str) -> bool:
     return any(edge.kind == EdgeKind.DRIVER
                for edge in graph.get_edges(src, dst))
+
+
+def _typed_parent_extra(edge: TraceEdge) -> dict:
+    """Transitional class-3 bit-edge provenance for query dedup."""
+    if isinstance(edge.src_end, LiteralRef):
+        kind = "literal"
+    elif isinstance(edge.src_end, RepeatRef):
+        kind = "replication"
+    else:
+        return {}
+    marker = typed_parent_identity(edge)
+    marker["typed_kind"] = kind
+    return marker
+
+
+def _record_typed_parent(existing: TraceEdge, parent_edge: TraceEdge) -> None:
+    """Record another class-3 parent coalesced into one typed bit child.
+
+    Idempotent: re-applying a target edge must not add metadata or change
+    driver stats.
+    """
+    extra = existing.extra
+    if marker_matches_parent(extra, parent_edge):
+        return
+    identity = typed_parent_identity(parent_edge)
+    extras = extra.setdefault("typed_parent_extra", [])
+    if identity not in extras:
+        extras.append(identity)
+
+
+def _same_parent_assignment(existing: TraceEdge, edge: TraceEdge) -> bool:
+    return (existing is edge
+            or (existing.assign_type == edge.assign_type
+                and existing.condition == edge.condition
+                and existing.source_location == edge.source_location))
+
+
+def _driver_edges(graph, src: str, dst: str) -> list[TraceEdge]:
+    return [e for e in graph.get_edges(src, dst)
+            if e.kind == EdgeKind.DRIVER]
+
+
+def _record_existing_typed(existing: list[TraceEdge],
+                           edge: TraceEdge) -> bool:
+    typed_existing = [e for e in existing if has_typed_parent_marker(e)]
+    if not typed_existing:
+        return False
+    if isinstance(edge.src_end, (LiteralRef, RepeatRef)):
+        for child in typed_existing:
+            _record_typed_parent(child, edge)
+    return True
 
 
 def apply_endpoint_edge(graph, edge: TraceEdge) -> int:
@@ -326,14 +395,19 @@ def apply_endpoint_edge(graph, edge: TraceEdge) -> int:
             continue
         if not _ensure_bit_node(graph, dst):
             continue
-        if _has_driver(graph, mapping.src, mapping.dst):
+        existing = _driver_edges(graph, mapping.src, mapping.dst)
+        if _record_existing_typed(existing, edge):
             continue
+        if any(_same_parent_assignment(e, edge) for e in existing):
+            continue
+        extra = _typed_parent_extra(edge)
         graph.add_trace_edge(TraceEdge(
             src=mapping.src, dst=mapping.dst, kind=EdgeKind.DRIVER,
             assign_type=edge.assign_type or "continuous",
             condition=edge.condition,
             condition_chain=list(edge.condition_chain),
-            source_location=edge.source_location))
+            source_location=edge.source_location,
+            extra=extra))
         added += 1
     return added
 
