@@ -52,6 +52,9 @@
 | [dev/PLANNING_DISCIPLINE.md](dev/PLANNING_DISCIPLINE.md) | **计划纪律**: 目的字段 / 当前主任务 / replan / 垂直切片 |
 | [dev/dev_loop.md](dev/dev_loop.md) | **通用变更循环**: 识别→上下文→计划→执行→验证→回退；所有修复/功能/架构变更的引擎 |
 | [dev/REPAIR_PLAYBOOK.md](dev/REPAIR_PLAYBOOK.md) | **语义修复流程**: 变体矩阵 / consumer inventory / 批量复审 / 预审与收口 |
+| [process_components/README.md](process_components/README.md) | **新项目流程组件参考**: DSH 之外的纪律/loop/记录/gate 导航（以本仓库为例） |
+| [process_components/MINIMUM_COMPONENTS.md](process_components/MINIMUM_COMPONENTS.md) | **新项目必要组件清单**: M0/M1/M2 分层、每类组件最小实现与示例链接 |
+| [process_components/NEW_PROJECT_CHECKLIST.md](process_components/NEW_PROJECT_CHECKLIST.md) | **新项目流程落地清单**: starter tree、阶段 checklist、不可照搬项 |
 | [dev/loop_profiles/issue_fix.md](dev/loop_profiles/issue_fix.md) | **issue_fix profile**: reproducer + regression + 删除旧实现；max 3 |
 | [dev/loop_profiles/new_feature.md](dev/loop_profiles/new_feature.md) | **new_feature profile**: capability gap + vertical slice + 验收；max 5 |
 | [dev/loop_profiles/arch_update.md](dev/loop_profiles/arch_update.md) | **arch_update profile**: ADR + migration + rollback + 人工确认；max 8 |

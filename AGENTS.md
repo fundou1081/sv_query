@@ -46,6 +46,7 @@ RTL/filelist/snapshot
 | 命令面 | [COMMAND_SURFACE_RATCHET](docs/dev/COMMAND_SURFACE_RATCHET.md) |
 | bit-select hints | [BIT_SELECT_HINTS](docs/dev/BIT_SELECT_HINTS.md) |
 | 用户查询 | [USER_GUIDE](docs/USER_GUIDE.md) / [query-protocol](.agents/skills/query-protocol/SKILL.md) |
+| 新项目流程组件参考 | [docs/process_components/README.md](docs/process_components/README.md) |
 
 ## 3. 铁律
 
