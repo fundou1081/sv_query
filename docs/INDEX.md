@@ -70,6 +70,7 @@
 | [dev/P215_2_UNIFIED_PRODUCER.md](dev/P215_2_UNIFIED_PRODUCER.md) | **P215.2**: unified expression→endpoint producer ADR |
 | [dev/P215_3_2_COVERAGE.md](dev/P215_3_2_COVERAGE.md) | **P215.3.2**: bit producer coverage inventory and staged class plan; class 3 literal/repeat takeover |
 | [dev/P215_3_3A_LAYOUT_RESOLVER.md](dev/P215_3_3A_LAYOUT_RESOLVER.md) | **P215.3.3a**: shared semantic layout resolver; closed C-245 verified (final closure READY WITH CAVEATS) |
+| [dev/P215_3_3B_EXPLICIT_UNKNOWN.md](dev/P215_3_3B_EXPLICIT_UNKNOWN.md) | **P215.3.3b**: explicit unknown for unresolved declaration layout — design card, variant matrix, consumer inventory (design review pending; no code) |
 | [dev/P215_4_QUERY_PROVENANCE.md](dev/P215_4_QUERY_PROVENANCE.md) | **P215.4a**: query provenance root fix (relative BUS offsets, scalar fill, semantic driver stats; re-review READY WITH CAVEATS + delta READY, P2-2 fixed; direct literal claim closed by P215.3.2d, concat/chain/struct/bridge residuals in P215.4b/P215.4) |
 | [dev/SNAPSHOT_SURFACE.md](dev/SNAPSHOT_SURFACE.md) | **快照能力面矩阵 (P158.9.2)**: 字段级保真 / 命令级支持面 / 显式不保证清单 |
 | [dev/CLAIMS.md](dev/CLAIMS.md) | **claim 台账**: 公开能力的证据与状态 |
