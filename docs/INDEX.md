@@ -51,6 +51,7 @@
 | [dev/GRAPH_ENDPOINT_ARCHITECTURE.md](dev/GRAPH_ENDPOINT_ARCHITECTURE.md) | **P213**: typed graph endpoints (SignalRef/BitRef/RangeRef + Precision) |
 | [dev/PLANNING_DISCIPLINE.md](dev/PLANNING_DISCIPLINE.md) | **计划纪律**: 目的字段 / 当前主任务 / replan / 垂直切片 |
 | [dev/dev_loop.md](dev/dev_loop.md) | **通用变更循环**: 识别→上下文→计划→执行→验证→回退；所有修复/功能/架构变更的引擎 |
+| [dev/REPAIR_PLAYBOOK.md](dev/REPAIR_PLAYBOOK.md) | **语义修复流程**: 变体矩阵 / consumer inventory / 批量复审 / 预审与收口 |
 | [dev/loop_profiles/issue_fix.md](dev/loop_profiles/issue_fix.md) | **issue_fix profile**: reproducer + regression + 删除旧实现；max 3 |
 | [dev/loop_profiles/new_feature.md](dev/loop_profiles/new_feature.md) | **new_feature profile**: capability gap + vertical slice + 验收；max 5 |
 | [dev/loop_profiles/arch_update.md](dev/loop_profiles/arch_update.md) | **arch_update profile**: ADR + migration + rollback + 人工确认；max 8 |

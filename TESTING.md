@@ -30,6 +30,8 @@ cd tools/agent/svq-query-tool && npm test
 ## 门禁分层（修复迭代 vs 最终收口）
 
 > 2026-12-15 P215.3.2d 收口约定。全量 canonical 是**冻结/收口门禁**，不是每一轮局部修复的迭代门禁。
+> 修复流程、变体矩阵和 consumer inventory 见
+> [REPAIR_PLAYBOOK](docs/dev/REPAIR_PLAYBOOK.md)。
 > 这套分层节省重复的全量运行，**不改变** P0/P1 必须独立复审、必须复现原失败、必须验证新行为的要求。
 
 | 阶段 | 必跑 | 不必跑 |

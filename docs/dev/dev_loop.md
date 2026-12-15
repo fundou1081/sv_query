@@ -8,7 +8,8 @@ Profiles: [issue_fix](loop_profiles/issue_fix.md),
 [arch_update](loop_profiles/arch_update.md)
 Companions: [PLANNING_DISCIPLINE](PLANNING_DISCIPLINE.md),
 [CODE_REVIEW_PROTOCOL](CODE_REVIEW_PROTOCOL.md),
-[SEMANTIC_CONTRACTS](SEMANTIC_CONTRACTS.md)
+[SEMANTIC_CONTRACTS](SEMANTIC_CONTRACTS.md),
+[REPAIR_PLAYBOOK](REPAIR_PLAYBOOK.md)
 
 ## 0. 结论
 
@@ -206,6 +207,9 @@ arch_update 必须有当前/目标架构 + ADR 草案
 外部项目记录 pinned commit、filelist、命令、关键 JSON。
 
 ### Stage 2 — ANALYSIS
+
+多变量语义修复先按 [REPAIR_PLAYBOOK](REPAIR_PLAYBOOK.md) 写变体矩阵和
+consumer inventory，再进入实现。
 
 必须写出四段：
 

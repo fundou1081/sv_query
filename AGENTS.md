@@ -41,6 +41,7 @@ RTL/filelist/snapshot
 |---|---|
 | Python 实现 | [CODING_STYLE](docs/dev/CODING_STYLE.md) |
 | 语义/路径/证据 | [SEMANTIC_CONTRACTS](docs/dev/SEMANTIC_CONTRACTS.md) |
+| 大规模语义修复 | [REPAIR_PLAYBOOK](docs/dev/REPAIR_PLAYBOOK.md)（矩阵先行 / consumer inventory / 批量复审） |
 | 测试 | [TESTING.md](TESTING.md) |
 | 命令面 | [COMMAND_SURFACE_RATCHET](docs/dev/COMMAND_SURFACE_RATCHET.md) |
 | bit-select hints | [BIT_SELECT_HINTS](docs/dev/BIT_SELECT_HINTS.md) |
@@ -83,7 +84,9 @@ tag 前必须通过 `tools/release_preflight.py --tag <tag> --review <artifact> 
 ## 4. 工作流程
 
 0. 任何变更先走 [dev loop](docs/dev/dev_loop.md)，并选择 profile：issue_fix /
-   new_feature / arch_update；先定 profile，再按对应门禁执行。
+   new_feature / arch_update；先定 profile，再按对应门禁执行。多变量语义修复
+   还必须先按 [REPAIR_PLAYBOOK](docs/dev/REPAIR_PLAYBOOK.md) 写变体矩阵和
+   consumer inventory。
 1. 更新 `PLAN.md`：当前阶段每个计划项写 `(目的: ...)`，并在 `current item`
    下写“当前主任务”块（目的/本步只做/完成判据/禁止/下一步）；
    规则见 [PLANNING_DISCIPLINE](docs/dev/PLANNING_DISCIPLINE.md)；

@@ -47,7 +47,10 @@ At minimum check:
 4. **Verification** — consistency/claim checks do not pass vacuously; zero
    executed checks are `unknown`, not `verified`; CLI and session agree.
 5. **Test validity** — new tests fail if the fix is reverted; fixtures actually
-   exercise the claimed path (no vacuous alias/empty-graph assertions).
+   exercise the claimed path (no vacuous alias/empty-graph assertions). For
+   multi-variant semantic repairs, check the variant matrix and consumer
+   inventory required by [REPAIR_PLAYBOOK](REPAIR_PLAYBOOK.md); one repro is
+   not coverage of the class.
 6. **DEV LOOP compliance** — profile, task card, feasibility proof, and root-fix decision
    are present; no symptom-shape whitelist, special-attach producer, duplicate
    resolver, or temporary flag left as the final implementation
