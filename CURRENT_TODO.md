@@ -3,13 +3,14 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-15（P215.4b 收口：20 tests、full gate 4078/0、第五轮独立复审 P0=0/P1=0；C-244 verified；cache 5.13/graph 70；下一项 P215.4 typed-first）
+> **最后更新**: 2026-12-15（计划树语义修正：当前项改为 P215.3.3a；P215.4 fallback deletion 标为阻塞；补前置条件和任务选择理由；详见 [PLAN.md](PLAN.md) 变更记录）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.4 typed-first query: remove legacy fallback paths; explicit unknown only** `<待做>`（先按 [REPAIR_PLAYBOOK.md](docs/dev/REPAIR_PLAYBOOK.md) 写 task card/矩阵/consumer inventory；输入为 P215.4a/P215.4b 已登记残余）
+- **当前 item**: **P215.3.3a shared layout resolver across assign/wire_init/net node creation incl. hier/interface scope** `[前置: 无]` `<待做>`（先建 task card/变体矩阵/consumer inventory；读 [P215_3_2_COVERAGE.md](docs/dev/P215_3_2_COVERAGE.md)、[P215_4_QUERY_PROVENANCE.md](docs/dev/P215_4_QUERY_PROVENANCE.md)、[P215_4B_RESIDUALS.md](docs/dev/P215_4B_RESIDUALS.md)）
+- **前置与选择**: 当前无前置。3.3a 是 3.3b/3.3c 与 3.2e 的 layout 前置；P215.4 final fallback deletion 被 3.2e/f/g 阻塞，所以当前按依赖顺序取 3.3a，不从 P215.4 开始。
 - **刚完成**: **P215.4b P215.4a review P2 closure** `<已完成>`（20 个回归、full gate 4078/0、35 subtests；第五轮独立复审 READY WITH CAVEATS P0=0/P1=0、P2 已关闭；C-244 verified；cache 5.13/graph 70；矩阵与根因分析见 [P215_4B_RESIDUALS.md](docs/dev/P215_4B_RESIDUALS.md)）
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
@@ -22,19 +23,11 @@
   - GPGPU pinned corpus smoke：PASS（cta bus/control、l1d ev unknown/data）。
   - bit layout CLI：signed/zero/truncation 目标路径 PASS。
   - P211 scope matrix：**19 pass / 0 xfail**；root scope 行已收口，P211.6/P211.7 未完成前仍不宣称 issue 完成。
-- **执行顺序**:
-  - P215.1 契约重置 ✅
-  - P211 scope 全部完成 ✅；P215.2.1 ADR ✅；P215.2.2 resolved drivers ✅（READY WITH CAVEATS，无 P0/P1）。下一步 P215.2.3 唯一 EndpointBinder。
-  - P215.2 统一 expression→endpoint producer
-  - P215.3.3 width/signed layout authoritative（完成）
-  - P215.3.2b 第一类 BUS typed producer 接管 ✅（P1 多维 packed 根因已修复；独立复审 READY WITH CAVEATS P0/P1=0；gate 3987/0）
-  - P215.3.2c 整信号 BUS 截断/零扩展/符号扩展 typed ✅（独立复审 READY WITH CAVEATS P0/P1=0；gate 3998/0）
-  - P215.3.2d 连续非端口 literal/repeat typed bit takeover（cache 5.12 / graph semantics 69）：已完成；gate 4058/0，测试 35；第八轮 READY WITH CAVEATS（P0=0/P1=0/P2=0 open；R-20 关闭）；C-243 `verified`
-  - P215.4a query provenance 根因修复（父 BUS 相对位、scalar fill、语义 driver_stats、slice 聚合去重、多实例 generate/scope lift、同根冲突、whole-bus override）✅（gate 4023/0；独立复审 READY WITH CAVEATS P0/P1=0 + delta addendum READY；P2-2 已修，P2-1/P2-3/P2-4/P2-5/P2-6 登记 P215.4b/P215.3.2d/e/P215.4）
-- P215.3 单一 bit producer，删除 legacy/whitelist
-  - P215.4 typed-first query
-  - P215.5 snapshot v2/cache/golden
-  - P215.6 E2E acceptance + review
+- **执行顺序（按前置）**:
+  - **P215.3.3a**（当前，前置无）→ P215.3.3b/3.3c → P215.3.2e → P215.3.2f → P215.3.2g → P215.4 → P215.5 → P215.6
+  - P215.3.2e 前置：P215.3.3a/b/c；P215.3.2f 前置：P215.3.2e；P215.3.2g 前置：P215.3.2f
+  - P215.4 现标 **阻塞**；`stash@{0}`（c359d7fe…）中的 WIP query slice 不在 main，不算当前计划进展，也不能算闭环
+  - 已做：P215.1、P215.2、P215.3.1、P215.3.2a-d、P215.4a、P215.4b（详见 [PLAN.md](PLAN.md)）
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
@@ -45,7 +38,7 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  4082 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  4089 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 

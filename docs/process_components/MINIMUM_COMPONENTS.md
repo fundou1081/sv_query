@@ -50,7 +50,10 @@
 - 一个 `CURRENT_TODO.md` 只记当前上下文；
 - 每个当前项有 `(目的: ...)`；
 - 当前主任务块有：目的/本步只做/完成判据/禁止/下一步；
-- replan 留痕；slice 有 exit criteria。
+- replan 留痕；slice 有 exit criteria；
+- 当前项和活跃叶子写 `[前置: 无]` 或 `[前置: P...]`，current 的前置必须已完成；
+- 每次选 current 时写“选择理由”；发现父/子状态或依赖矛盾时修正历史项并登记修正记录
+  （机械守卫：[check_plan.py](../../tools/check_plan.py) P10-P13）。
 
 本仓库示例：
 

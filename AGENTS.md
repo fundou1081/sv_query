@@ -89,9 +89,10 @@ tag 前必须通过 `tools/release_preflight.py --tag <tag> --review <artifact> 
    new_feature / arch_update；先定 profile，再按对应门禁执行。多变量语义修复
    还必须先按 [REPAIR_PLAYBOOK](docs/dev/REPAIR_PLAYBOOK.md) 写变体矩阵和
    consumer inventory。
-1. 更新 `PLAN.md`：当前阶段每个计划项写 `(目的: ...)`，并在 `current item`
-   下写“当前主任务”块（目的/本步只做/完成判据/禁止/下一步）；
-   规则见 [PLANNING_DISCIPLINE](docs/dev/PLANNING_DISCIPLINE.md)；
+1. 更新 `PLAN.md`：当前阶段每个计划项写 `(目的: ...)`；当前项/活跃叶子写
+   `[前置: 无]` 或 `[前置: P...]`，并在 `current item` 下写“当前主任务”块
+   （前置/选择理由/目的/本步只做/完成判据/禁止/下一步）；发现矛盾先按
+   [PLANNING_DISCIPLINE](docs/dev/PLANNING_DISCIPLINE.md) 做历史调整；
 2. 做窄的可观察改动；
 3. 补测试与文档；
 4. 按门禁分层跑（细则见 [TESTING.md](TESTING.md)「门禁分层」）：

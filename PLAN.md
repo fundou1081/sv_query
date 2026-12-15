@@ -8,39 +8,55 @@
 >
 > 格式（每行一项，子项用 `-- ` 前缀，id 全局唯一）：
 > ```
-> current item : P56.2 测试与文档 <已完成>
+> current item : P56.2 测试与文档 [前置: 无] <已完成>
 >
 > P0 建图层与查询层的结构化拆分 <已完成>
-> -- P0.1 图快照基线工具 <待做>
+> -- P0.1 图快照基线工具 [前置: 无] <待做>
 > ```
 > 状态词表：`待做` / `进行中` / `已完成` / `阻塞` / `放弃`（只能这五个）。
 > **目的字段**：当前阶段（P214、P211 未完成项）每项末尾必须写 `(目的: ...)`；
 > 新增计划项同样必须写目的，历史项不追溯。目的写“为什么做/做到什么程度”，不写步骤。
+> **前置条件**：当前项及所有活跃叶子（待做/进行中/阻塞）末尾必须带
+> `[前置: 无]` 或 `[前置: P..., ...]`；当前项前置必须全部 `已完成`。当前项必须是叶子。
+> 机械校验：`python3 tools/check_plan.py`。
+> 执行顺序：先满足前置，再按 PLAN 顺序选择当前项；不得跳跃执行未完成前置的后继项。
 > 父项可整体标 `进行中`（表示该组在做）；**叶子项**最多一项 `进行中`，
 > 且当 `current item` 标为 `进行中` 时，它必须是那个叶子项。
 > **全部完成时**：`current item` 可指向最后完成项并标 `已完成`（无 `待做/进行中/阻塞` 时才允许）。
 
 ## 当前项
 
-current item : P215.4 typed-first query: remove legacy fallback paths; explicit unknown only (目的: 查询不再依赖旧图兜底) <待做>
+current item : P215.3.3a shared layout resolver across assign/wire_init/net node creation incl. hier/interface scope (目的: 关闭 P2-2 重复实现、flat width of multidim packed 与 P2-5 残余) [前置: 无] <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P215.4 typed-first query（待做；下一项）。**
+**P215.3.3a shared layout resolver（待做；布局前置）。**
 
 ```text
-目的    查询不再依赖 legacy fallback，只保留显式 unknown；消费 P215.4a/P215.4b
-        已登记的 concat/struct/bridge/whole-target/depth-1 残余
-本步只做 尚未开始：按 REPAIR_PLAYBOOK 写 task card / 变体矩阵 / consumer inventory，
-         先读 P215_4B_RESIDUALS 与 P215_4_QUERY_PROVENANCE 的残余归属；
-         不重复已经收口的 builder per-assignment IR fix
-完成判据 每个残余有可执行测试或明确归属；P0/P1 独立复审关闭；最终 full gate
-禁止     直接改 repro 单点、复制 resolver、用 golden/refresh/skip 掩盖差异、
-         把 boundary 写成 verified、每次小改动都重跑 full gate
-下一步   P215.4 task card + 变体矩阵 → 只读根因 → 共享机制 → 定向测试
-详细卡   待建；输入：[P215_4B_RESIDUALS.md](docs/dev/P215_4B_RESIDUALS.md)
+前置     无
+目的     统一 assign/wire_init/net 节点创建的 layout resolver，覆盖 hier/interface scope，
+         关闭 P2-2 duplicate、flat width of multidim packed 与 P2-5 残余；为 3.3b/3.3c、
+         3.2e 提供唯一 layout 入口
+本步只做 先建 P215.3.3a task card / 变体矩阵 / consumer inventory；读
+         [P215_3_2_COVERAGE.md](docs/dev/P215_3_2_COVERAGE.md)、
+         [P215_4_QUERY_PROVENANCE.md](docs/dev/P215_4_QUERY_PROVENANCE.md)、
+         [P215_4B_RESIDUALS.md](docs/dev/P215_4B_RESIDUALS.md)；先处理 shared layout
+         resolver 的唯一调用点，不扩大成 P215.4 fallback removal
+完成判据 P2-2 duplicate 移除；hier/interface 与 flat multidim packed 有可执行 fixture；
+         相关回归/静态检查通过；P0/P1 独立复审关闭；最终冻结树 full gate
+禁止     调用点补丁、复制一份 layout 逻辑、只修 flat width 单例、把缺失 layout 静默当已知、
+         提前删除 query fallback、每次小改动都重跑 full gate
+下一步   P215.3.3b / 3.3c → P215.3.2e → P215.3.2f → 3.2g → P215.4
+选择理由 3.3a 是 3.3b/3.3c 与 3.2e 的 layout 前置；P215.4 final fallback deletion 被
+         3.2e/f/g 阻塞。当前未完成叶中，3.3a 是依赖链起点且 `[前置: 无]`
+详细卡   待建；输入：[P215_3_2_COVERAGE.md](docs/dev/P215_3_2_COVERAGE.md)、
+         [P215_4_QUERY_PROVENANCE.md](docs/dev/P215_4_QUERY_PROVENANCE.md)、
+         [P215_4B_RESIDUALS.md](docs/dev/P215_4B_RESIDUALS.md)
 ```
 
+> **计划修正（2026-12-15）**：P215.4 目标依赖 P215.3.2e/f/g；在它们完成前删除 fallback
+> 会把 typed 覆盖缺口伪装成空结果。`stash@{0}`（`c359d7fe…`）中的 P215.4 WIP query slice
+> 不在 main，不能算计划进展或闭环；P215.4 现标 `阻塞`，当前按依赖顺序取 P215.3.3a。
 > P215.4b 已收口：full gate 4078/0、35 subtests；第五轮独立复审 READY WITH
 > CAVEATS P0=0/P1=0、P2=2 已关闭；C-244 verified；cache 5.13 / graph semantics 70。
 > P215.4b 复审 artifacts: docs/validation/reviews/2026-12-15_p215_4b_review1.md … review5.md。
@@ -630,7 +646,7 @@ P192 blind external value validation (P2) <已完成>
 -- P192.1 issue #3404 symptom-only protocol（不给 fix diff） <已完成>
 -- P192.2 source-only vs sv_query blind comparison <已完成>
 
-P194 external review follow-up (2026-11-21) <待做>
+P194 external review follow-up (2026-11-21) <进行中>
 -- P194.1 remove sys.path bootstrap + personal pyslang path + duplicate imports <已完成>
 P194.2 cold-start cache contract and session reuse <已完成>
 -- P194.2a BuildIdentity + payload capability manifest + mutation tests <已完成>
@@ -641,11 +657,11 @@ P194.2c local session/server reuse + snapshot persistence <已完成>
 -- P194.2f session coverage for verify/scope/instances <已完成>
 -- P194.3 API facade + deprecation policy <已完成>
 -- P194.4 split 500+ line extractor functions <已完成>
--- P194.5 external benchmark + token cost validation <待做>
+-- P194.5 external benchmark + token cost validation <阻塞>
 -- P194.5a compact capabilities + compact result/evidence surface <已完成>
 -- P194.5b controlflow semantic labeling + claim schema discoverability <已完成>
 -- P194.5c session/CLI paths parity + JSON-mode quiet default <已完成>
--- P194.5d defensible external benchmark harness + real token measurement (blocked by external benchmark + charter acceptance gates) <阻塞>
+-- P194.5d defensible external benchmark harness + real token measurement (blocked by external benchmark + charter acceptance gates) [前置: 无] <阻塞>
 -- P194.5e compact trace must preserve uncertainty/truncation markers <已完成>
 -- P194.5f controlflow mixed-driver labeling + semantic inline classification <已完成>
 -- P194.5g session paths endpoint validation + failure parity <已完成>
@@ -825,7 +841,7 @@ P214 vertical-slice legacy cutover (2026-12-12) (目的: 证明 typed 路径可�
 
 P215 root typed graph replacement (2026-12-13) (目的: 让 typed endpoint compiler 成为唯一位布局 producer，删除白名单/双轨) <进行中>
 -- P215.1 contract reset: snapshot v2 + endpoint/unknown semantics + acceptance matrix (目的: 先定义唯一 producer 的契约与验收面) <已完成>
--- P215.2 unified expression-to-endpoint producer for assign/always/struct/ports (目的: 删除形状特调与 _attach_special_endpoint) <进行中>
+-- P215.2 unified expression-to-endpoint producer for assign/always/struct/ports (目的: 删除形状特调与 _attach_special_endpoint) <已完成>
 -- P215.2.1 ADR + endpoint binder acceptance matrix (目的: 定义唯一 writer 与迁移顺序) <已完成>
 -- P215.2.2 always/function extraction attaches ResolvedDriver (目的: 让统一 binder 有完整输入) <已完成>
 -- P215.2.3 EndpointBinder.bind_graph; assign stops writing endpoints (目的: 建立唯一 endpoint writer) <已完成>
@@ -834,24 +850,24 @@ P215 root typed graph replacement (2026-12-13) (目的: 让 typed endpoint compi
 -- P215.2.6 parity: every DRIVER edge bound, scope 19/19 + GPGPU + gate (目的: 验收统一 producer) <已完成>
 -- P215.3 single bit producer: EndpointCompiler applies all edges; delete bit_expansion/target_cutover/oracle (目的: 一份语义只留一份实现) <进行中>
 -- P215.3.1 delete SVQ_P214_LEGACY_ORACLE switch from producers (目的: 单一行为, 无环境特调) <已完成>
--- P215.3.2 single producer: endpoint compiler owns all compilable edges; remove target_cutover stage (目的: 让 typed producer 进默认流水线) <待做>
+-- P215.3.2 single producer: endpoint compiler owns all compilable edges; remove target_cutover stage (目的: 让 typed producer 进默认流水线) <进行中>
 -- P215.3.2a bit producer coverage inventory + class matrix (目的: 证明每类归属, 禁止一次性替换) <已完成>
 -- P215.3.2b class 1: direct non-port equal-width BUS copies take over (目的: 第一个可验收的 typed 类) <已完成>
 -- P215.3.2c class 2: BIT/Range direct copies + one fill/extension policy at a time (目的: 逐策略接管剩余可编译边) <已完成>
 -- P215.3.2d class 3: constants/replication endpoints (目的: 统一 literal/repeat 端点) <已完成>
--- P215.3.2e class 4: always/function/struct/element-aware bit layout handoff (目的: 关闭元素身份与成员布局残余；含多维 packed 元素) <待做>
+-- P215.3.2e class 4: always/function/struct/element-aware bit layout handoff (目的: 关闭元素身份与成员布局残余；含多维 packed 元素) [前置: P215.3.3a, P215.3.3b, P215.3.3c] <待做>
    deferred inputs: 3D q[0][0] and unpacked m[0][1] report width-2 bit instead of 8-bit element; manual DriverRef paths eventually use from_meta
--- P215.3.2f delete target_cutover whitelist after all classes owned (目的: 删除双 producer) <待做>
--- P215.3.2g delete bit_expansion legacy producer; bump snapshot/cache (目的: 唯一 producer 收口) <待做>
--- P215.3.3 width/signed layout authoritative before bit producer (目的: 修复 BUS probe 暴露的 stale width) <已完成>
--- P215.3.3a shared layout resolver across assign/wire_init/net node creation incl. hier/interface scope (目的: 关闭 P2-2 重复实现、flat width of multidim packed 与 P2-5 残余) <待做>
--- P215.3.3b explicit unknown when declaration layout cannot be resolved (目的: 关闭 P2-1 silent fallback) <待做>
--- P215.3.3c call-assign dst layout authority (目的: 关闭 P2-4 路径缺口) <待做>
+-- P215.3.2f delete target_cutover whitelist after all classes owned (目的: 删除双 producer) [前置: P215.3.2e] <待做>
+-- P215.3.2g delete bit_expansion legacy producer; bump snapshot/cache (目的: 唯一 producer 收口) [前置: P215.3.2f] <待做>
+-- P215.3.3 width/signed layout authoritative before bit producer (目的: 修复 BUS probe 暴露的 stale width) <进行中>
+-- P215.3.3a shared layout resolver across assign/wire_init/net node creation incl. hier/interface scope (目的: 关闭 P2-2 重复实现、flat width of multidim packed 与 P2-5 残余) [前置: 无] <待做>
+-- P215.3.3b explicit unknown when declaration layout cannot be resolved (目的: 关闭 P2-1 silent fallback) [前置: P215.3.3a] <待做>
+-- P215.3.3c call-assign dst layout authority (目的: 关闭 P2-4 路径缺口) [前置: P215.3.3a] <待做>
 -- P215.4a query provenance root fix: relative parent-BUS bit mapping + scalar extension + semantic driver_stats (目的: 关闭 P215.3.2c 复审 P2-1/P2-2 query 残差) <已完成>
 -- P215.4b P215.4a review P2 closure: literal-target claim/resolution, bit-chain conflict dedup, read-member struct concat, bridge chain metadata, slice-override/1-bit-target boundary, residual tests (目的: 系统性关闭 P215.4a 复审 P2 残余) <已完成>
--- P215.4 typed-first query: remove legacy fallback paths; explicit unknown only (目的: 查询不再依赖旧图兜底) <待做>
--- P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync, including invalidation/re-save of pre-5.13 expression-IR snapshots (目的: 版本与契约跟随唯一 producer) <待做>
--- P215.6 end-to-end acceptance + independent review (目的: 用 GPGPU/scope/CLI 证明 issue 真修好) <待做>
+-- P215.4 typed-first query: remove legacy fallback paths; explicit unknown only (目的: 查询不再依赖旧图兜底) [前置: P215.3.2e, P215.3.2f, P215.3.2g] <阻塞>
+-- P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync, including invalidation/re-save of pre-5.13 expression-IR snapshots (目的: 版本与契约跟随唯一 producer) [前置: P215.3.2g, P215.4] <待做>
+-- P215.6 end-to-end acceptance + independent review (目的: 用 GPGPU/scope/CLI 证明 issue 真修好) [前置: P215.5] <待做>
 
 P212 typed edge/layout contract (2026-12-11) (superseded by P215) <放弃>
 -- P212.1 RefMeta semantic layout: width/signed/select/array/dynamic <已完成>
@@ -880,12 +896,12 @@ P211 root-cause scoped-signal resolver (2026-12-09) <已完成>
 -- P211.7 independent review + full gate + CLAIMS/INDEX closure (目的: 独立 review 收口 scope issue) <已完成>
 
 P210 opensource deferred-suite triage (2026-12-08) <进行中>
--- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) <阻塞>
+-- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) [前置: 无] <阻塞>
 -- P210.2 triage strict_uart/prim_arbiter goldens and pico/serv ground truth <已完成>
 -- P210.3 rerun 126 and update opensource counts/claims <已完成>
 -- P210.4 generate-block RHS scoping for prim_fifo reachability <已完成>
 
-P193 external trial readiness (2026-11-21 review) <待做>
+P193 external trial readiness (2026-11-21 review) <进行中>
 -- P193.1 fix sim/tests/config absolute symlink + clone hygiene <已完成>
 -- P193.2 strip private development assets + privacy scan <已完成>
 -- P193.3 migrate bare cli package to sv_query.cli（独立 PR） <已完成>
@@ -895,7 +911,7 @@ P193 external trial readiness (2026-11-21 review) <待做>
 -- P193.7 desensitized miss-report template + local redaction guide <已完成>
 -- P193.8 local-only logs + no-telemetry statement <已完成>
 -- P193.9 external beta contract page（稳定/不承诺/冷启动预期） <已完成>
--- P193.10 first 2–3 heterogeneous trial users + feedback loop <待做>
+-- P193.10 first 2–3 heterogeneous trial users + feedback loop [前置: 无] <待做>
 
 P190 diagnose timescale trigger investigation (2026-11-18 review) <已完成>
 -- P190.1 reproduce MissingTimeScale conditions + fix or retire claim <已完成>
@@ -1356,3 +1372,4 @@ P4 已完成归档 <已完成>
 | 2026-12-07 | P205.6 完成：v0.3.15 tag ea03e328；release workflow 全绿；PyPI 0.3.15 clean-venv demo/doctor smoke 通过 |
 | 2026-12-07 | P207.1/P207.2 完成：release_preflight + freeze/单次 gate/批量 P2/CI 证据纪律；gate 3710 |
 | 2026-12-07 | P207.3 dry-run：0.3.16 发布，实测 2h26m（超 60m 目标）；发现并修复 preflight bookkeeping P1 |
+| 2026-12-15 | 计划树语义修正：P215.2 进行中→已完成；P215.3.2 待做→进行中；P215.3.3 已完成→进行中；P215.4 待做→阻塞；P194/P194.5/P193 父项状态随子项修正；current P215.4→P215.3.3a；引入 [前置:] 与任务选择理由；P215.4 WIP stash 不计为计划进展 |

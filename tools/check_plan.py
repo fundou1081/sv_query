@@ -14,6 +14,11 @@
   P7 最多一项 `进行中`，且必须是 current item（current 可为 `待做` = 即将开始）
   P8 至少 1 个计划项
   P9 不允许 `--- ` 及更深的缩进前缀（会被静默跳过 = 计划项不可见）
+  P10 当前项和活跃叶子（待做/进行中/阻塞）必须声明 `[前置: 无]` 或 `[前置: P...]`
+  P11 前置 ID 必须存在；当前项前置必须全部已完成
+  P12 父项/子项状态矛盾（已完成父项有活跃子项、待做父项有非放弃子项、
+      进行中父项的子项全部已完成/放弃）
+  P13 current item 必须是叶子，不能是父项组
 
 用法:
     python3 tools/check_plan.py            # 校验 PLAN.md
@@ -39,6 +44,10 @@ ITEM_RE = re.compile(
 CURRENT_RE = re.compile(
     rf"^current item : (?P<id>P\d+(?:\.\d+)*[a-z]?) (?P<content>\S.*?) <(?P<status>{STATUS_ALT})>$"
 )
+PREREQ_RE = re.compile(r"\s*\[前置:\s*([^\]]*)\]\s*$")
+PREREQ_PREFIX = "[前置:"
+ITEM_ID_RE = re.compile(r"^P\d+(?:\.\d+)*[a-z]?$")
+ACTIVE_STATUSES = ("待做", "进行中", "阻塞")
 
 
 def _items(text: str) -> list[dict]:
@@ -57,8 +66,28 @@ def _items(text: str) -> list[dict]:
     return items
 
 
-def _parent_of(item_id: str) -> str | None:
+def _parent_of(item_id: str, ids: set[str] | None = None) -> str | None:
+    """Return the semantic parent.
+
+    Letter suffix items (P215.3.2e) belong to their base item when that base
+    exists. Historical plans have suffix items without a base item; for those
+    keep the older numeric-parent fallback so history remains readable.
+    """
+    if item_id[-1].islower():
+        base = item_id[:-1]
+        if ids is None or base in ids:
+            return base
     return item_id.rsplit(".", 1)[0] if "." in item_id else None
+
+
+def _split_prereq(content: str) -> tuple[str, list[str] | None]:
+    """Split a trailing `[前置: ...]` declaration from content."""
+    match = PREREQ_RE.search(content)
+    if not match:
+        return content, None
+    raw = match.group(1).strip()
+    refs = [] if raw == "无" else [part.strip() for part in raw.split(",") if part.strip()]
+    return content[: match.start()].rstrip(), refs
 
 
 def check(text: str) -> list[str]:
@@ -112,6 +141,17 @@ def check(text: str) -> list[str]:
 
     bye = {it["id"]: it for it in items}
     current_id = cm.group("id")
+    ids_set = set(ids)
+    parent_ids = {_parent_of(it["id"], ids_set) for it in items if it["dash"]}
+    leaves = [it for it in items if it["id"] not in parent_ids]
+    item_prereqs: dict[str, list[str] | None] = {}
+    for it in items:
+        _base, refs = _split_prereq(it["content"])
+        item_prereqs[it["id"]] = refs
+        if refs is None and PREREQ_PREFIX in it["content"]:
+            errors.append(
+                f"P10: {it['id']} 前置条件格式错误（应位于内容末尾: [前置: 无] 或 [前置: P...]）"
+            )
 
     # P2
     if current_id not in bye:
@@ -127,9 +167,7 @@ def check(text: str) -> list[str]:
 
     # P7: 父项可以整体标"进行中"(表示该组在做)，但**叶子项**最多一项 进行中，
     # 且当 current 标为 进行中 时，它必须是那个叶子项。
-    parent_ids = {_parent_of(it["id"]) for it in items if it["dash"]}
-    leaf_doing = [it["id"] for it in items
-                  if it["status"] == "进行中" and it["id"] not in parent_ids]
+    leaf_doing = [it["id"] for it in leaves if it["status"] == "进行中"]
     if len(leaf_doing) > 1:
         errors.append(f"P7: 叶子项最多一项 进行中，实际: {leaf_doing}")
     if cm.group("status") == "进行中" and current_id not in leaf_doing:
@@ -145,11 +183,74 @@ def check(text: str) -> list[str]:
     # P5: 父项必须存在（任意层级），层级深度上限 3 层（P1 / P1.1 / P1.1.1）
     for it in items:
         if it["dash"]:
-            parent = _parent_of(it["id"])
+            parent = _parent_of(it["id"], ids_set)
             if not parent or parent not in ids:
                 errors.append(f"P5: 子项 {it['id']} 缺少父项 {parent}")
             elif it["id"].count(".") > 2:
                 errors.append(f"P5: 子项 {it['id']} 层级过深（上限 3 层）")
+
+    # P10: current item + active leaves must declare prerequisites.
+    current_prereq = item_prereqs.get(current_id)
+    if current_id in bye and current_prereq is None:
+        errors.append(
+            "P10: current item 必须在内容末尾声明 [前置: 无] 或 [前置: P...]"
+        )
+    for it in leaves:
+        if it["id"] == current_id:
+            continue
+        if it["status"] in ACTIVE_STATUSES and item_prereqs[it["id"]] is None:
+            errors.append(
+                f"P10: 活跃叶子 {it['id']} 缺少 [前置: 无] 或 [前置: P...]"
+            )
+
+    # P11: prerequisite references must exist and be acyclic-ish/self-free.
+    for it in items:
+        refs = item_prereqs[it["id"]]
+        if refs is None:
+            continue
+        for ref in refs:
+            if not ITEM_ID_RE.match(ref):
+                errors.append(f"P11: {it['id']} 前置 ID 格式非法: {ref!r}")
+            elif ref == it["id"]:
+                errors.append(f"P11: {it['id']} 不能以前置引用自己")
+            elif ref not in bye:
+                errors.append(f"P11: {it['id']} 的前置 {ref} 不在计划树中")
+    if current_id in bye and current_prereq is not None:
+        for ref in current_prereq:
+            if ref in bye and bye[ref]["status"] != "已完成":
+                errors.append(
+                    f"P11: current item 的前置 {ref} 状态为 {bye[ref]['status']}，必须已完成"
+                )
+
+    # P12: parent/child status consistency.
+    children: dict[str, list[dict]] = {}
+    for it in items:
+        if not it["dash"]:
+            continue
+        parent = _parent_of(it["id"], ids_set)
+        if parent:
+            children.setdefault(parent, []).append(it)
+    for parent, child_items in children.items():
+        if parent not in bye:
+            continue
+        pstatus = bye[parent]["status"]
+        active_children = [c["id"] for c in child_items if c["status"] in ACTIVE_STATUSES]
+        if pstatus == "已完成" and active_children:
+            errors.append(
+                f"P12: 父项 {parent} 已完成但有活跃子项 {active_children}"
+            )
+        if pstatus == "待做" and any(c["status"] != "放弃" for c in child_items):
+            errors.append(
+                f"P12: 父项 {parent} 待做但有非放弃子项；应更新父项状态或更正子项"
+            )
+        if pstatus == "进行中" and all(c["status"] in ("已完成", "放弃") for c in child_items):
+            errors.append(
+                f"P12: 父项 {parent} 进行中但所有子项均已完成/放弃"
+            )
+
+    # P13: current item must be a leaf task, not a parent group.
+    if current_id in bye and current_id in parent_ids:
+        errors.append(f"P13: current item {current_id} 是父项，必须选择叶子任务")
 
     return errors
 

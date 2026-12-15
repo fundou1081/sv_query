@@ -7,6 +7,7 @@
 - [ ] `bash tools/run_gates.sh` passes locally.
 - [ ] New/modified review artifacts have matching `./svq-ledger record-review` events; `./svq-ledger check --base process-2026-12-15.3` passes.
 - [ ] If process docs changed, `process-2026-12-15.*` baseline tag/update event exists; reflection/process-update markers are closed.
+- [ ] `PLAN.md` current/active leaves have `[前置: ...]`; current prerequisites are completed; no parent/child status contradiction; `check_plan.py` passes.
 - [ ] Added/updated tests for behavior changes.
 - [ ] Updated docs/CLAIMS/PLAN/INDEX when public behavior or counts changed.
 - [ ] No user RTL/filelist/project files modified.
