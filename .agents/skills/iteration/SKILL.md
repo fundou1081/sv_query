@@ -1,41 +1,137 @@
 ---
 name: svq-iteration
-description: Project-local iteration and retry control for sv_query. Use when a task fails a gate, a review P1 recurs, a semantic axis is newly discovered, an attempt budget may be exhausted, or a process reflection/update decision is needed. Enforces stop/replan/reflect instead of silent retries; do not use it to bypass reviews, gates, or branch protection.
+description: Project-local iteration and debug control for sv_query. Use for repeated fix-and-verify cycles, failed gates, repeated review P1s, new semantic axes, parameter sweeps, or when an attempt budget is near exhaustion. Requires per-iteration records and run scripts, preserves negative evidence, and stops on budget, no-progress, review, or dependency conditions. Does not authorize runs or bypass project gates.
 ---
 
-# svq-iteration — iteration budget, failure record, and stop/reflect protocol
+# svq-iteration — project-local iteration debug protocol
 
-This is the **project-local iteration skill**. It is the agent-side companion to:
+This is the single-file project version of the iteration-debug protocol. It owns
+**iteration discipline**; the task/profile still chooses the command, test,
+verification criteria, and authorization boundary. Follow project launchers,
+rules, and stricter stop conditions over this procedure.
+
+Use it for more than one materially different implementation, compile, test,
+query, or parameter-sweep attempt. For normal first attempts or the RTL query
+facts themselves, use the task profile / [query-protocol](../query-protocol/SKILL.md).
+
+## Project references
 
 - [AGENTS.md](../../../AGENTS.md) — hard rules and entry;
 - [PLAN.md](../../../PLAN.md) — current item and current-task block;
 - [dev_loop.md](../../../docs/dev/dev_loop.md) — generic loop and `max_iterations`;
-- [loop_profiles/](../../../docs/dev/loop_profiles/) — profile budgets
-  (`issue_fix=3`, `new_feature=5`, `arch_update=8`);
-- [REPAIR_PLAYBOOK.md](../../../docs/dev/REPAIR_PLAYBOOK.md) — semantic rule card,
+- [loop_profiles/](../../../docs/dev/loop_profiles/) — `issue_fix=3`,
+  `new_feature=5`, `arch_update=8`;
+- [REPAIR_PLAYBOOK.md](../../../docs/dev/REPAIR_PLAYBOOK.md) — semantic Rule Card,
   two-strike redesign, process reflection;
-- [PROCESS_LEDGER.jsonl](../../../docs/dev/PROCESS_LEDGER.jsonl) — review /
-  reflection / process-update markers.
+- [PROCESS_LEDGER.jsonl](../../../docs/dev/PROCESS_LEDGER.jsonl) — review/reflection/
+  process-update markers.
 
-## 0. When to load this skill
+## Tracking root and startup
 
-Load it when any of these is true:
+Resolve the task tracking root before the first new run. In this repository the
+default is:
 
-- the current task has already failed a gate (test, static, review, or targeted check);
-- the same root cause was not fixed on the last attempt;
-- a review reports P1/MUST-FIX or a repeated semantic axis;
-- you are about to say "try again" without changing the plan/evidence;
-- an attempt count may reach the profile's `max_iterations`;
-- you need to decide whether to **fix, redesign, block/rehome, or reflect on the process**.
+```text
+sim/iter_track/<task-name>/
+```
 
-Do **not** use it for:
+Other projects may define another root; keep it outside the skill directory.
+For a task, create before the first new attempt:
 
-- a normal first attempt with no failure yet;
-- answering RTL/query facts (use the query-protocol skill);
-- bypassing a failed gate or making a claim pass by wording;
-- replacing process-ledger/reflection artifacts or independent review.
+```text
+summary.md
+iter00_record.md
+run_iter00.sh
+```
 
-## 1. Stop state before retrying
+Zero-pad iteration numbers (`iter00`, `iter01`). If a trustworthy baseline
+already exists, cite and record it rather than spending resources to reproduce it.
+
+Before submitting a run, state:
+
+1. one primary hypothesis or decision;
+2. the controlled change;
+3. the observable pass/fail criteria.
+
+Use the project-local launcher or command named by the task/profile. Do not
+replace it with a generic command or silently switch shell/interpreter. For this
+repository that usually means pytest, `run_cli.py`, or a named `tools/` gate;
+follow the current task card.
+
+## Required iteration record
+
+Every `iterNN_record.md` contains exactly these five evidence roles:
+
+```markdown
+# Iteration NN
+
+## Purpose
+
+State one primary hypothesis or decision.
+
+## Conditions
+
+- Project/PRD:
+- HEAD/build/C-model:
+- Simulator and dependency versions:
+- Testlist/case/seed:
+- Source changes:
+- Compile options:
+- Run options:
+
+## Check Method
+
+- Evidence command or observation:
+- Pass criteria:
+- Failure criteria:
+
+## Result
+
+PASS / FAIL / CRASH / TIMEOUT / NOT RUN
+
+Include the job/hash ID, log or waveform path, and the smallest decisive excerpt.
+
+## Findings
+
+Record confirmed and disproved hypotheses, side effects, and the evidence-based
+next step or stopping reason.
+```
+
+The result vocabulary is exactly `PASS`, `FAIL`, `CRASH`, `TIMEOUT`, `NOT RUN`.
+
+## Summary
+
+Keep `summary.md` beside the records and update it after every attempt. Negative
+evidence is evidence and must not be discarded:
+
+```markdown
+# Iteration Summary
+
+| Iteration | Purpose | Controlled change | Result | Key evidence | Decision |
+|---|---|---|---|---|---|
+| 00 | Baseline | None | | | |
+```
+
+Use the summary to select the next hypothesis; do not design the next run only
+from memory.
+
+## Run script requirements
+
+Each `run_iterNN.sh` must:
+
+1. identify the task, iteration, and purpose;
+2. source or verify the intended project environment;
+3. print or record the live versions and controlled inputs;
+4. run the exact project-local compile/test/query/simulation command;
+5. extract the decisive post-run evidence or point to the status command;
+6. fail clearly when a precondition is absent.
+
+Choose the shell required by the project; do not silently translate between
+shells. A placeholder where a project command belongs is better than inventing a
+command that bypasses the task card. Generated logs and bulk simulation data
+belong outside the skill directory.
+
+## Iteration state before retrying
 
 Before any retry, read and write down:
 
@@ -49,54 +145,52 @@ root cause changed?          # yes / no / new semantic axis
 next decision:               # fix / redesign / block / reflect
 ```
 
-Find the authoritative state in:
+Authoritative sources: `PLAN.md` current item/current-task block, the task card,
+the current profile, and the previous `iterNN_record.md` + `summary.md`. If no
+iteration line exists, add `iteration: 0/<max_iterations>` to the task card or
+current-task block. Do not use source-history comments such as `[iter_123]` as
+the attempt counter; they are archaeology and are ratcheted by
+[check_iter_markers.py](../../../tools/check_iter_markers.py).
 
-- `PLAN.md` current item/current-task block and task card;
-- current task doc (for P215 examples: `docs/dev/P215_*_RESIDUALS.md` when present);
-- profile config: `docs/dev/loop_profiles/<profile>.md`.
-
-If no iteration line exists in the task card/current-task block, add:
-
-```text
-iteration: 0/<max_iterations>
-```
-
-Do not use code comments such as `[iter_123]` as the attempt counter. Those are
-historical archaeology and are ratcheted by [check_iter_markers.py](../../../tools/check_iter_markers.py).
-
-## 2. Decision table
+## Decision table
 
 | Situation | Required action |
 |---|---|
-| First attempt, no failure | Implement the smallest change; no iteration escalation yet. |
-| Same root cause, budget remaining, no new axis | Record failure evidence; fix that root cause; increment `iteration`. |
+| First attempt, no failure | Implement the smallest change; record it; do not escalate yet. |
+| Same root cause, budget remaining, no new axis | Record failure evidence in the next record/script; fix that root cause; increment `iteration`. |
 | Two attempts with no measurable progress | Stop; re-evaluate root cause or narrow scope; do not silently retry. |
-| Same predicate gets P1 in two consecutive reviews | Apply the two-strike rule: stop patching the helper; rewrite Semantic Rule Card / design; if producer/class is missing, block/split/rehome. |
-| Review finds a **new semantic axis** | Stop code; update Rule Card and negative-space controls; design review; then rework. |
+| Same predicate gets P1 in two consecutive reviews | Two-strike rule: stop patching the helper; rewrite Semantic Rule Card/design; if producer/class is missing, block/split/rehome. |
+| Review finds a new semantic axis | Stop code; update Rule Card and negative-space controls; design review; then rework. |
 | Missing producer/class/metadata fact | Block/split/rehome to the dependency; do not fake it in query code. |
-| `iteration == max_iterations` | Stop; re-evaluate root cause/architecture. If repeated failure pattern or no progress, write Process Reflection Card and consider process update. |
-| Gate/tool bug | Fix or record the tool defect; never retry against a known-wrong baseline silently. |
+| `iteration == max_iterations` | Stop; re-evaluate root cause/architecture. If repeated/no-progress, write a Process Reflection Card and consider a process update. |
+| Gate/tool bug | Fix or record the tool defect; never silently retry against a known-wrong baseline. |
 
-Review rounds are **not** task iterations:
+### Stop conditions (all five)
+
+Stop when any of these is true:
+
+1. the defined completion evidence passes;
+2. the next action needs user authority or expands the requested scope;
+3. required artifacts, licenses, or external dependencies are unavailable;
+4. the same blocking condition repeats without a new evidence-producing action;
+5. the next run cannot distinguish between the remaining hypotheses.
+
+Also stop when the owning project's stricter condition fires (`max_iterations`
+exhausted, P0/P1 open, artifact parity/process-ledger marker open, two-strike
+rule, or full-gate/release freeze violation). Do not retry an identical failing
+command merely to create another iteration.
+
+## Review and process records
+
+Task iteration, review round, process iteration, and source-history markers are
+different counters:
+
 - task iteration: implementation/verification attempts within one task;
-- review round: independent review events recorded in `PROCESS_LEDGER` with
-  `round`, trigger consecutive-P1/reflection markers;
+- review round: independent review events in `PROCESS_LEDGER.round`;
 - process iteration: process version tag (`process-YYYY-MM-DD.N`);
-- source-history iteration markers: code comments for archaeology only.
+- source-history marker: code comments for archaeology only, not RTL semantics.
 
-## 3. Record the failure
-
-For every failed attempt, record in the task card or current-task block:
-
-```text
-attempt N:
-  changed: <what actually changed>
-  failed: <gate/command + failing assertion>
-  root cause: <unchanged | changed | new axis>
-  next: <fix | redesign | block | reflect>
-```
-
-For an independent review, after archiving its verbatim artifact, record the event:
+After archiving an independent review artifact verbatim, record it:
 
 ```bash
 ./svq-ledger record-review \
@@ -107,17 +201,9 @@ For an independent review, after archiving its verbatim artifact, record the eve
   [--new-axis] [--no-progress]
 ```
 
-Do not edit old ledger lines or alter the review artifact to remove a marker.
-
-## 4. Decide and record stop/reflect
-
-Use the same shared definitions as [REPAIR_PLAYBOOK.md](../../../docs/dev/REPAIR_PLAYBOOK.md):
-
-- `REFLECTION_REQUIRED` — consecutive P1 on the same predicate, new axis, or no progress;
-- `PROCESS_UPDATE_REQUIRED` — reflection chose `update_process` but no process update recorded;
-- two-strike rule — stop adding helper conditions; redesign or rehome.
-
-If reflection/process change is chosen, record a reflection:
+`REFLECTION_REQUIRED` means consecutive P1 on the same predicate, a new axis,
+or no progress. `PROCESS_UPDATE_REQUIRED` means reflection chose `update_process`
+and no process update is recorded. If reflection/process change is chosen:
 
 ```bash
 ./svq-ledger record-reflection \
@@ -128,36 +214,64 @@ If reflection/process change is chosen, record a reflection:
   [--baseline-tag <tag> --rollback "<command>" --expected-metric "<metric>"]
 ```
 
-If process change is made, create a process baseline tag and record its update;
-then verify:
+Then verify with:
 
 ```bash
 ./svq-ledger status
 ./svq-ledger check --base process-2026-12-15.3
 ```
 
-Do not claim closure or mark a P0/P1 fixed from a WIP review; WIP review is
-advisory and is not a closure/full-gate review.
+Do not edit old ledger lines or alter a review artifact to remove a marker. WIP
+review is advisory and is not a closure/full-gate review.
 
-## 5. Hard rules
+## Working method
+
+1. Record an existing baseline or run `iter00`.
+2. Read the evidence before editing.
+3. Select the smallest change that distinguishes the leading hypothesis.
+4. Write the next record and run script before submitting.
+5. Run, collect evidence, complete the record, and update `summary.md`.
+6. Stop, or choose the next hypothesis from accumulated evidence.
+7. When the target passes, clean debug instrumentation and run final proof.
+
+Prefer one primary hypothesis per iteration. When coupled changes cannot be
+separated, record the coupling and do not claim which individual change caused
+the result.
+
+## Finish cleanly
+
+Before final verification, disable, remove, or gate debug instrumentation added
+by the investigation:
+
+- investigation-only debug prints/logging (`print`, `logging`, HDL `$display`/
+  `$write` in allowed fixtures);
+- temporary per-cycle/per-sample dump loops or high-volume output;
+- temporary test filters, skips, xfails, or altered evidence commands;
+- temporary debug binaries/elaborations or generated data committed by mistake.
+
+Rebuild the clean artifact or re-elaborate, record its identity, and run a final
+smoke/target proof. Keep logs and generated data outside the skill directory.
+
+## Hard rules and boundaries
 
 1. Never retry more than the profile's `max_iterations` without a new decision.
 2. Never hide a failed gate, weaken tests, refresh golden, or skip/xfail to
    "try again".
-3. Never treat a new semantic axis as another similar repro; it is a Rule Card
-   redesign trigger.
-4. Never use process reflection as a substitute for fixing a known P1 or
-   running the eventual full gate.
+3. Never treat a new semantic axis as another similar repro.
+4. Never use process reflection as a substitute for fixing a known P1 or running
+   the eventual full gate.
 5. Never make the same failed attempt twice with only a wording change.
-6. At the snapshot boundary: `PLAN`/task card, failed command, root cause,
-   decision, and (when relevant) ledger marker state must be readable by the
-   next agent.
+6. At a snapshot boundary, `PLAN`/task card, failed command, root cause, decision,
+   and (when relevant) ledger marker state must be readable by the next agent.
+7. This procedure is not approval: it authorizes no run and outranks no project
+   launcher, rule, or stop condition. When the project defines a stricter stop
+   condition, the stricter one wins.
 
-## 6. Project lesson
+## Project lesson
 
-The P215.4 nested packed-member WIP showed this exact failure pattern: multiple
-WIP review rounds successively discovered DRIVER successor, directly-driven
-nested member, reverse parent source, parent/ancestor bit-select source and
-packed-union overlap. Each was a new semantic axis, not a new minimal repro.
-That is the trigger for Rule Card redesign + design review, not for adding a
-sixth call-site condition. Use the ledger markers to stop that loop earlier.
+The P215.4 nested packed-member WIP showed this exact pattern: successive WIP
+review rounds found DRIVER successor, directly-driven nested member, reverse
+parent source, parent/ancestor bit-select source, and packed-union overlap. Each
+was a new semantic axis, not a new minimal repro. That is the trigger for Rule
+Card redesign + design review, not for a sixth call-site condition. Use the
+ledger markers to stop that loop earlier.

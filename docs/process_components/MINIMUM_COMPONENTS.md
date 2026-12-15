@@ -123,7 +123,9 @@
 - [REPAIR_PLAYBOOK.md](../dev/REPAIR_PLAYBOOK.md) §0.2/§0.4；
 - [tools/check_iter_markers.py](../../tools/check_iter_markers.py)；
 - 项目-local skill：[.agents/skills/iteration/SKILL.md](../../.agents/skills/iteration/SKILL.md)
-  （把上述规则变成 agent 的操作流程）。
+  （把上述规则变成 agent 的操作流程，含五段式记录模板、`summary.md`、
+  `run_iterNN.sh`、五条停止条件和 cleanup checklist；tracking root 为
+  `sim/iter_track/<task-name>/`）。
 
 ### D. 验证与 Gate（must）
 
