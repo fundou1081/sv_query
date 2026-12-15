@@ -6,8 +6,11 @@
 > from this repository. The referenced `../CONTEXT.md`, `../summary.md`,
 > `scripts/loop_tracker.py`, receipts and artifacts belong to the external
 > project and are not included here.
-> **Completeness note**: the supplied copy ends mid-sentence at
-> `· Do not repeat`; the remainder is not present in this local copy.
+> **Completeness/source note**: the full text was supplied in two parts. The
+> first screenshot clipped a few characters at the right edge of the
+> `Exit proof` column (for example `nonzero...`); the supplied copy says the
+> recognizable parts were supplemented from context. This local copy preserves
+> that reconstructed text.
 
 # Cardinal RU Generator Control Loop
 
@@ -96,4 +99,33 @@ Recovery adds correction: { "role": "spec", "before_sha256": "...", "reason": "c
 Evidence And Stops
 
 · A packet PASS without intended decoded axes/target hit is a miss.
-· Do not repeat
+· Do not repeat a run unless prior evidence changes its hypothesis or condition.
+· Missing Cardinal calibration/census is an explicit missing input, not a permission to fall back silently to V54 data.
+· A failed checker self-test blocks its corresponding gate.
+· Preserve rule statuses: V54 verified evidence is carried in Cardinal until revalidated. Static citation integrity does not prove behavioral validity.
+· Whole-task closure still requires current PRD-scoped census/calibration and 100% in-scope reachable bins with passing named generator witnesses, reviewed exclusions and visible unsupported targets. A coordinate PASS is not sign-off.
+· Follow launcher/Perforce/ownership/submission rules. Never broaden scope, reset state, widen limits or stop others' workers. The user's December-03 freeze lift remains effective.
+
+Failed Experience
+
+Beginner Pitfalls
+
+· Importing historical rollback state as current state, or using init to clear a halt; initialization now refuses an existing state.
+· record --stage used to allow an unproved stage jump.
+
+Blind Spots for Experts
+
+· Generic document gates cannot observe an INI hitting coverage.
+· Clearing debt at soft rollback makes fifth-miss hard rollback unreachable.
+· Pinning future mutable artifacts in stage 1 overconstrains later recovery.
+
+Non-Negotiables
+
+· Gate A precedes Gate B; target coordinates and witnesses must agree.
+· Never manually widen tracker thresholds or clear a stopped state.
+· New upstream artifact, evidence receipt, then ordered redelivery.
+
+Improvement Suggestions
+
+· Add source-specific comparators before qualifying remaining cross axes.
+· Extend scheduler/report adapters only against real project fixtures; synthetic loop tests do not qualify a simulator or coverage reader.
