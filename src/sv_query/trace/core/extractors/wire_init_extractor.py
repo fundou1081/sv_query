@@ -30,6 +30,8 @@
 # ==============================================================================
 from typing import Any
 
+from ..semantic.layout_resolver import signal_symbol
+
 
 def create_var_nodes(
     adapter: Any,
@@ -56,7 +58,6 @@ def create_var_nodes(
     from ..graph.models import NodeKind, TraceNode
 
     count = 0
-    symbols = adapter.get_variable_symbols(module)
     for var_decl in adapter.get_variable_declarations(module):
         var_name = adapter.get_signal_name(var_decl)
         if not var_name or var_name in port_names:
@@ -65,7 +66,7 @@ def create_var_nodes(
         var_id = f"{module_name}.{var_name}"
         # [iter_299 / PLAN P11.1] typedef（packed struct/union）在 syntax 层没有
         # 宽度/signedness；优先用语义符号的 .type.bitWidth / .type.isSigned
-        sym = symbols.get(var_name)
+        sym = signal_symbol(adapter, module, var_name)
         var_width = (adapter.extract_data_width(sym) if sym is not None
                      else adapter.extract_data_width(var_decl))
         var_signed = (adapter.extract_data_signed(sym) if sym is not None

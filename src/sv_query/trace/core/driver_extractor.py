@@ -26,7 +26,7 @@ from .ast_utils import unwrap  # [V6.3+3 2026-07-27] (kind_matches 已随 Step 6
 from .builder.subroutine_expander import SubroutineExpander  # [Step 7] CallSiteInfo 已随 function_extractor 拆走
 from .edge_factory import TraceEdgeFactory
 from .extractor_models import ExtractorResult  # [P1 cycle 9] 共享
-from .extractors._common import get_signal
+from .extractors._common import get_signal, trailing_bit_slice
 from .graph.models import EdgeKind, NodeKind, SignalSource, TraceNode
 from .semantic.scope_resolver import ScopeContext
 from .semantic_adapter import SemanticAdapter
@@ -785,10 +785,10 @@ class DriverExtractor:
         signal = rhs_name
         bit_start = None
         bit_end = None
-
-        if "[" in rhs_name and "]" in rhs_name:
-            signal = rhs_name.split("[", 1)[0]
-            bit_part = rhs_name[rhs_name.index("["):]
+        bit_suffix = trailing_bit_slice(rhs_name)
+        if bit_suffix:
+            signal = rhs_name[:-len(bit_suffix)]
+            bit_part = bit_suffix
             import re
 
             m = re.match(r"\[(\d+):(\d+)\]", bit_part)
@@ -1005,7 +1005,8 @@ class DriverExtractor:
         signal = rhs_name
         bit_start = None
         bit_end = None
-        if "[" in rhs_name and "]" in rhs_name:
+        bit_suffix = trailing_bit_slice(rhs_name)
+        if bit_suffix:
             signal, bit_start, bit_end = self._parse_bit_range(rhs_name)
             if signal is None:
                 return None
@@ -1030,7 +1031,7 @@ class DriverExtractor:
         if not op and rhs_expr is not None and signal:
             rhs_kind = str(getattr(rhs_expr, "kind", ""))
             # 位选择: sum[7:0], a[15:8] 等
-            if "[" in rhs_name and "]" in rhs_name:
+            if bit_suffix:
                 op = "Slice"
                 is_binary = True
             # 拼接: {a, b} → Concat

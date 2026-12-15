@@ -12,7 +12,7 @@ from importlib import metadata
 
 from sv_query.session import PACKAGE_VERSION
 
-GRAPH_SEMANTICS_VERSION = "70"  # P215.4b: per-assignment expression IR attachment
+GRAPH_SEMANTICS_VERSION = "71"  # P215.3.3a: shared layout resolver / hierarchical identity
 GRAPH_CAPABILITY = "graph"
 
 

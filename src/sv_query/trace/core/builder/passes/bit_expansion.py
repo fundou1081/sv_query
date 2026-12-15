@@ -8,6 +8,7 @@ from ...graph.bit_metadata import apply_element_bit_metadata
 from ...graph.conditional_branch import is_conditional_branch
 from ...graph.models import EdgeKind, NodeKind, TraceEdge, TraceNode
 from ...graph.typed_parent import has_typed_parent_marker
+from ...semantic.driver_contract import get_resolved_driver
 from ..context import GraphBuildContext
 from .cutover_contract import is_target_edge
 
@@ -263,6 +264,16 @@ def expand_slice_bit_nodes(ctx: GraphBuildContext) -> None:
 
     logger.debug("_expand_slice_bit_nodes: 新增 %d 个位节点", new_nodes)
 
+
+
+def _whole_multidim_packed_driver(edge) -> bool:
+    """True when a driver carries a whole multidim packed ref (P215.3.2e pending)."""
+    driver = get_resolved_driver(edge)
+    if driver is None:
+        return False
+    refs = (*((driver.dst_ref,) if driver.dst_ref is not None else ()), *driver.refs)
+    return any(getattr(ref, "packed_dims", 1) > 1
+               and getattr(ref, "select", None) is None for ref in refs)
 
 def expand_bus_conn_bit_bridges(ctx: GraphBuildContext):
     """[iter_137 A2 位对位] 同宽同构 bus↔bus CONNECTION 的位级桥边.
@@ -687,6 +698,11 @@ def synthesize_missing_bit_bridges(ctx: GraphBuildContext) -> None:
                 src_short = src.rsplit(".", 1)[-1]
                 drv_edges = [e for e in edges if e.kind == EdgeKind.DRIVER]
                 if not drv_edges or any((e.expression or "") != src_short for e in drv_edges):
+                    continue
+                # Whole multidim packed layout is authoritative now, but element
+                # identity/bit expansion waits for P215.3.2e.  Expanding it here
+                # would make element p[0] collide with bit p[0].
+                if any(_whole_multidim_packed_driver(e) for e in drv_edges):
                     continue
                 # dst 已有位级驱动（多驱动/部分赋值）→ 不做，避免把总线拷贝
                 # 混进已有位驱动（语义是多驱动解析，不是同索引覆盖）

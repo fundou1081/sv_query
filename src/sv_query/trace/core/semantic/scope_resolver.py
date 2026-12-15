@@ -672,6 +672,10 @@ def _type_layout(ty: object) -> tuple[tuple[int, int] | None, bool | None]:
     alias = _alias_target(ty)
     if alias is not None:
         return _type_layout(alias)
+    if _packed_dimensions(ty) > 1:
+        flat = _flat_width_layout(ty)
+        if flat is not None:
+            return flat, signed
     if not getattr(ty, "hasFixedRange", False):
         return None, signed
     return _range_layout(ty, signed)

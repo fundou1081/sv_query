@@ -35,7 +35,7 @@
 # 难以归因回归。已单独记录, 建议 Step 4b 处理。
 # ==============================================================================
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Callable
 
 from ..ast_utils import kind_matches, unwrap
@@ -43,6 +43,7 @@ from ..graph.conditional_branch import destination_is_selected, mark_conditional
 from ..graph.endpoints import RepeatRef
 from ..graph.models import EdgeKind, NodeKind, TraceNode
 from ..semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver
+from ..semantic.layout_resolver import signal_layout
 from ..semantic.scope_resolver import ScopeContext, resolve_expr
 from ._common import (
     conditional_core,
@@ -50,6 +51,7 @@ from ._common import (
     ternary_arm_conditions,
     ternary_branch_signals,
     ternary_constant_branches,
+    trailing_bit_slice,
 )
 
 logger = logging.getLogger(__name__)
@@ -78,7 +80,6 @@ class AssignHelpers:
     filter_signal_conditions_by_module: Callable
     signal_visitor: Any = None
     edge_factory: Any = None
-    layout_cache: dict = field(default_factory=dict)
 
 
 def _assignment_location(assign, h):
@@ -547,30 +548,8 @@ def _handle_normal_assign(assign, module, result, module_name, genvar_ctx: dict 
 
 
 def _declared_layout(h, module, name):
-    """Authoritative semantic width/signedness for a node, if available."""
-    if not name:
-        return None, None
-    cache = getattr(h, "layout_cache", None)
-    cache_key = id(module)
-    if cache is not None and cache_key not in cache:
-        resolver = getattr(h.adapter, "get_signal_symbols", None)
-        cache[cache_key] = (resolver(module) if resolver is not None
-                            else getattr(h.adapter, "get_variable_symbols",
-                                         lambda _m: {})(module))
-    symbols = (cache[cache_key] if cache is not None and cache_key in cache
-               else getattr(h.adapter, "get_variable_symbols", lambda _m: {})(module))
-    symbol = symbols.get(name)
-    if symbol is None:
-        return None, None
-    try:
-        width = h.adapter.extract_data_width(symbol)
-    except Exception:
-        width = None
-    try:
-        signed = h.adapter.extract_data_signed(symbol)
-    except Exception:
-        signed = None
-    return width, signed
+    """Authoritative semantic width/signedness from the shared layout resolver."""
+    return signal_layout(h.adapter, module, name)
 
 
 def _prepare_lhs_and_dst(assign, module, result, module_name, genvar_ctx, *, h: 'AssignHelpers'):
@@ -778,10 +757,7 @@ def _build_ternary_edge_signals(
         if not rhs_name:
             continue
         sig_cond_str = " && ".join(sig_cond_list) if sig_cond_list else ""
-        bit_slice = ""
-        if "[" in rhs_name and "]" in rhs_name:
-            start = rhs_name.index("[")
-            bit_slice = rhs_name[start:]
+        bit_slice = trailing_bit_slice(rhs_name)
         if rhs_name and not rhs_name[0].isalpha() and not rhs_name.startswith("_"):
             edge = h.edge_factory.make_edge(
                 src=rhs_name,
@@ -844,10 +820,7 @@ def _build_simple_edge_signals(
     for rhs_name in rhs_signals:
         if not rhs_name:
             continue
-        bit_slice = ""
-        if "[" in rhs_name and "]" in rhs_name:
-            start = rhs_name.index("[")
-            bit_slice = rhs_name[start:]
+        bit_slice = trailing_bit_slice(rhs_name)
         if rhs_name and not rhs_name[0].isalpha() and not rhs_name.startswith("_"):
             # [V4] factory 统一入口
             chain = [ternary_condition] if ternary_condition else []

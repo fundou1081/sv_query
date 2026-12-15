@@ -12,7 +12,7 @@
 |---|---|---|
 | 源码规模 | 194 文件 / 61,836 行 | `find src -name "*.py"`（2026-12-15 实测） |
 | 测试规模 | 595 测试文件 / 85,644 行 + 193 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"`（2026-12-15 实测） |
-| 全量 (canonical) | **4102 passed / 0 xfailed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-15 plan revision/audit-stamp guard + deadlock/cycle checks（35 plan tooling tests / 4 ledger tooling tests; 4102 pass + 0 xfail; C-244 verified; cache 5.13 / graph semantics 70; process version process-2026-12-15.9）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 全量 (canonical) | **4102 passed / 0 xfailed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-15 plan revision/audit-stamp guard + deadlock/cycle checks（35 plan tooling tests / 4 ledger tooling tests; 4102 pass + 0 xfail; C-244 verified; cache 5.14 / graph semantics 71; process version process-2026-12-15.9）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -69,6 +69,7 @@
 | [dev/P215_1_CONTRACT_RESET.md](dev/P215_1_CONTRACT_RESET.md) | **P215.1**: snapshot v2 / endpoint unknown / coarse / version contract reset |
 | [dev/P215_2_UNIFIED_PRODUCER.md](dev/P215_2_UNIFIED_PRODUCER.md) | **P215.2**: unified expression→endpoint producer ADR |
 | [dev/P215_3_2_COVERAGE.md](dev/P215_3_2_COVERAGE.md) | **P215.3.2**: bit producer coverage inventory and staged class plan; class 3 literal/repeat takeover |
+| [dev/P215_3_3A_LAYOUT_RESOLVER.md](dev/P215_3_3A_LAYOUT_RESOLVER.md) | **P215.3.3a**: shared semantic layout resolver task card, matrix, consumer inventory (WIP) |
 | [dev/P215_4_QUERY_PROVENANCE.md](dev/P215_4_QUERY_PROVENANCE.md) | **P215.4a**: query provenance root fix (relative BUS offsets, scalar fill, semantic driver stats; re-review READY WITH CAVEATS + delta READY, P2-2 fixed; direct literal claim closed by P215.3.2d, concat/chain/struct/bridge residuals in P215.4b/P215.4) |
 | [dev/SNAPSHOT_SURFACE.md](dev/SNAPSHOT_SURFACE.md) | **快照能力面矩阵 (P158.9.2)**: 字段级保真 / 命令级支持面 / 显式不保证清单 |
 | [dev/CLAIMS.md](dev/CLAIMS.md) | **claim 台账**: 公开能力的证据与状态 |

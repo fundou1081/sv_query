@@ -55,8 +55,8 @@ Every entry self-describes:
 ```json
 {
   "capabilities": ["graph", "mig"],
-  "graph_semantics": "70",
-  "cache_schema": "5.13",
+  "graph_semantics": "71",
+  "cache_schema": "5.14",
   "build_identity": {...}
 }
 ```
@@ -64,11 +64,13 @@ Every entry self-describes:
 Version axes are independent: `CACHE_VERSION` (graph/build schema),
 `SNAPSHOT_VERSION` (snapshot payload), `IR_VERSION` (expression IR). A graph-shape
 or endpoint-producer change bumps `CACHE_VERSION`; a snapshot endpoint-kind change
-bumps `SNAPSHOT_VERSION`. Current cache schema is 5.13 (P215.4b: continuous
-assignment expression IR is attached only to edges whose source location
-matches the assignment, so a target with multiple assignments retains
-edge-specific IR; graph semantics 70, golden fingerprint unchanged). The 5.12
-schema (graph semantics 69) introduced: continuous literal and replication
+bumps `SNAPSHOT_VERSION`. Current cache schema is 5.14 (P215.3.3a: one shared
+declared-layout lookup for assign/wire_init/net node creation, canonical
+module-relative hierarchical ids, interface-port member layout entries, and
+flattened multidimensional packed widths; graph semantics 71). The 5.13 schema
+(P215.4b: continuous assignment expression IR attached only to the matching
+assignment location; graph semantics 70, golden fingerprint unchanged) is
+superseded; the 5.12 schema (graph semantics 69) introduced: continuous literal and replication
 endpoints produce typed bit nodes/edges with an
 edge-unique `typed_parent` identity (src+dst+assign_type+condition+
 source_location), a `typed_parent_extra` identity list for coalesced class-3
@@ -88,7 +90,8 @@ construction, and the shared per-bit resolver enumerates all direct edges per
 same matched conditional arm, and fails closed when coverage is unknown;
 legacy slice dedupe does not hide typed children. The snapshot payload schema is unchanged because
 these ride the existing `extra`/node metadata field). Graph semantics was 69
-for that change; P215.4b bumps it to 70 for per-assignment IR. The 5.11/68
+for that change; P215.4b bumped it to 70 for per-assignment IR; P215.3.3a bumps
+it to 71 for canonical hierarchy/interface/flat-layout semantics. The 5.11/68
 schema is the prior class-3 identity shape
 invalidated by the conditional-branch/range-metadata change; the 5.10/67
 schema was the rejected initial-tree class-3 shape; the 5.9/66 schema is the
@@ -99,7 +102,7 @@ earlier 5.7/64 shape was invalidated by the multidim refusal.
 (P215.3.2b multidim root fix). It is emitted only when the shared semantic
 resolver reports more than one packed dimension and defaults to `1` on read, so
 the `SNAPSHOT_VERSION` payload axis is unchanged; older cache entries are
-already rejected by the 5.13 bump. Snapshot payloads are not keyed by graph
+already rejected by the 5.14 bump. Snapshot payloads are not keyed by graph
 semantics (SNAPSHOT_VERSION stays 1.0 because the payload field set did not
 change); any local graph snapshot written from the rejected initial-draft
 5.10/67 tree must be regenerated. No committed or released snapshot has that

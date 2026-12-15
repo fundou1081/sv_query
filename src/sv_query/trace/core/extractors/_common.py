@@ -20,6 +20,53 @@ from ..ast_utils import kind_matches, unwrap
 
 logger = logging.getLogger(__name__)
 
+def trailing_bit_slice(name: str) -> str:
+    """Return trailing signal selects, ignoring generate/path indices.
+
+    ``g0[0].a`` has no bit slice; ``g0[0].a[3:0]`` has ``[3:0]``.  The scanner
+    keeps this name parsing regex-free in trace/core; only bracket groups at
+    the very end (after the final identifier) are selects.
+    """
+    if not name:
+        return ""
+    pos = len(name)
+    start = None
+    while pos > 0 and name[pos - 1] == "]":
+        depth = 0
+        j = pos - 1
+        while j >= 0:
+            ch = name[j]
+            if ch == "]":
+                depth += 1
+            elif ch == "[":
+                depth -= 1
+                if depth == 0:
+                    start = j
+                    break
+            j -= 1
+        if j < 0:
+            return ""
+        pos = start
+    return name[start:] if start is not None else ""
+
+
+def _relative_hierarchy_path(symbol: Any, current_module: Any) -> str | None:
+    """Strip current-module prefix from a semantic symbol path, if it belongs
+    to this module's elaborate hierarchy."""
+    try:
+        path = safe_str(safe_attr(symbol, "hierarchicalPath", None))
+        module_path = (safe_str(safe_attr(current_module, "hierarchicalPath", None))
+                       if current_module is not None else "")
+    except (UnicodeDecodeError, TypeError, AttributeError):
+        return None
+    if not path or not module_path:
+        return None
+    prefix = module_path + "."
+    if path[:len(prefix)] == prefix:
+        return path[len(prefix):]
+    return None
+
+
 # [Step 3] BinaryOperator -> 可读符号映射表
 # 从 driver_extractor.py line 78-109 搬过来. 跟 pyslang AST BinaryOperator enum 对齐.
 # 之前作为类属性 _BINOP_SYMBOL, 现在变成模块级常量, 所有 extractor 可共享.
@@ -410,6 +457,9 @@ def get_signal(
     if "HierarchicalValue" in sk:
         sym = getattr(signal, "symbol", None)
         if sym:
+            relative = _relative_hierarchy_path(sym, current_module)
+            if relative:
+                return relative
             sname = safe_str(safe_attr(sym, "name")).strip()
             if sname:
                 dd = getattr(sym, "declaringDefinition", None)

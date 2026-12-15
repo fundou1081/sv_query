@@ -139,7 +139,7 @@ def test_signal_symbol_resolution_is_cached_per_module(monkeypatch):
     monkeypatch.setattr(SemanticAdapter, "get_signal_symbols", counted)
     tracer = UnifiedTracer(sources={"t.sv": src}, log_level="ERROR")
     tracer.build_graph(use_cache=False)
-    assert calls["n"] == 2  # extract_nodes + extract_edges, once per module each
+    assert calls["n"] == 1  # P215.3.3a: one shared declaration map per module
 
 
 def test_generate_local_shadow_does_not_leak_to_module_binding(monkeypatch):

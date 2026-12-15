@@ -35,12 +35,50 @@ from .scope_resolver import type_layout  # noqa: E402
 def _collect_signal_symbols(adapter, module, children, out, *, top_level):
     module_path = str(getattr(module, "hierarchicalPath", "") or "")
     for child in children:
+        if getattr(child, "isUninstantiated", False):
+            continue
         if kind_matches(child, "Variable", "Net"):
             _add_signal_symbol(adapter, child, module_path, out,
                                top_level=top_level)
+        elif kind_matches(child, "InterfacePort"):
+            _add_interface_port_symbols(adapter, child, module_path, out)
         elif kind_matches(child, "GenerateBlock", "GenerateBlockArray"):
             _collect_signal_symbols(adapter, module, adapter._iter_children(child),
                                     out, top_level=False)
+
+
+def _interface_port_member_symbols(adapter, port) -> list[tuple[str, object]]:
+    connection = getattr(port, "connection", None)
+    if not connection:
+        return []
+    body = getattr(connection[0], "body", None)
+    if body is None:
+        return []
+    members = []
+    for member in adapter._iter_children(body) or []:
+        if not kind_matches(member, "Variable", "Net"):
+            continue
+        name = adapter.clean_name(str(getattr(member, "name", "") or ""))
+        if name:
+            members.append((name, member))
+    return members
+
+
+def _add_interface_port_symbols(adapter, port, module_path: str, out: dict) -> None:
+    """Expose interface-port members under ``<port>.<member>`` keys.
+
+    Interface ports have no separate InstanceSymbol module in adapter.get_modules();
+    the connection instance body carries the member Variable/Net symbols.
+    """
+    port_name = adapter.clean_name(str(getattr(port, "name", "") or ""))
+    if not port_name:
+        return
+    for name, member in _interface_port_member_symbols(adapter, port):
+        keys = [f"{port_name}.{name}"]
+        if module_path:
+            keys.append(f"{module_path}.{port_name}.{name}")
+        for key in keys:
+            out.setdefault(key, member)
 
 
 def _signal_lookup_keys(adapter, symbol, module_path, *, top_level):

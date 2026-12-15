@@ -46,6 +46,7 @@ from ._common import (  # [iter_141] symbol 名安全提取 (非 utf8 防护)
     ternary_arm_conditions,
     ternary_branch_signals,
     ternary_constant_branches,
+    trailing_bit_slice,
 )
 
 logger = logging.getLogger(__name__)
@@ -415,10 +416,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                                 module=module_name, kind=NodeKind.SIGNAL, width=(1, 0)
                             )
                         )
-                    bit_slice = ""
-                    if "[" in leaf_from_ctx and "]" in leaf_from_ctx:
-                        start = leaf_from_ctx.index("[")
-                        bit_slice = leaf_from_ctx[start:]
+                    bit_slice = trailing_bit_slice(leaf_from_ctx)
                     result.edges.append(
                         h.edge_factory.make_edge(
                             src=src_node_id, dst=dst_node_id,
@@ -589,10 +587,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                             if combined_cond:
                                 edge_ctx["condition"] = combined_cond
                                 edge_ctx.pop("effective_condition", None)
-                        bit_slice = ""
-                        if "[" in sig_rhs_name and "]" in sig_rhs_name:
-                            start = sig_rhs_name.index("[")
-                            bit_slice = sig_rhs_name[start:]
+                        bit_slice = trailing_bit_slice(sig_rhs_name)
                         if sig_rhs_name and not sig_rhs_name[0].isalpha() and not sig_rhs_name.startswith("_"):
                             edge = h.edge_factory.make_edge(
                                 src=sig_rhs_name,
@@ -643,10 +638,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                     for rhs_name in rhs_signals:
                         if not rhs_name:
                             continue
-                        bit_slice = ""
-                        if "[" in rhs_name and "]" in rhs_name:
-                            start = rhs_name.index("[")
-                            bit_slice = rhs_name[start:]
+                        bit_slice = trailing_bit_slice(rhs_name)
                         if rhs_name and not rhs_name[0].isalpha() and not rhs_name.startswith("_"):
                             sig_cond = ctx.get("condition", "")
                             result.edges.append(

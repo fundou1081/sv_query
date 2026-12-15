@@ -31,6 +31,7 @@
 from typing import Any, Callable
 
 from ..graph.models import EdgeKind, NodeKind, SignalSource, SourceLocation, TraceNode
+from ..semantic.layout_resolver import signal_layout
 
 
 def create_net_decl_edges(
@@ -84,9 +85,12 @@ def create_net_decl_edges(
         # [iter_105] 所有 net 都建节点/补宽度 (含无 init 的 `wire [N:M] x;`) —
         # 之前只有带 init 的建节点, 无 init 的惰性由 ensure_signal_node 建 (1,0) 假宽度.
         lhs_id = f"{module_name}.{lhs_name}"
+        net_width, net_signed = signal_layout(adapter, module, lhs_name)
+        if net_width is None and net_signed is None:
+            net_width = adapter.extract_data_width(net_decl)
+            net_signed = adapter.extract_data_signed(net_decl)
         _ensure_net_node(result, lhs_id, lhs_name, module_name,
-                         adapter.extract_data_width(net_decl),
-                         adapter.extract_data_signed(net_decl))
+                         net_width, net_signed)
 
         try:
             init = getattr(net_decl, "initializer", None)
@@ -150,8 +154,11 @@ def create_net_decl_edges(
             g_short = g_name
 
         # [iter_101] 缺陷 B: generate 内 wire 也用声明位宽建节点 (ensure_signal_node 硬编码 1 位)
-        _ensure_net_node(result, g_lhs_id, g_short, module_name, g_decl.get("width"),
-                         g_decl.get("signed"))
+        g_width, g_signed = signal_layout(adapter, module, g_hp or g_lhs_id)
+        if g_width is None and g_signed is None:
+            g_width = g_decl.get("width")
+            g_signed = g_decl.get("signed")
+        _ensure_net_node(result, g_lhs_id, g_short, module_name, g_width, g_signed)
         # expr tree (换入 entry ctx, weights[i] → 数值), 用 g_lhs_id 当 tree_key 区分
         store_expr_tree(g_lhs_id, g_init, "", result, genvar_ctx=g_ctx)
         g_rhs_str = get_signal(g_init) or ""
