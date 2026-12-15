@@ -48,9 +48,10 @@ At minimum check:
    executed checks are `unknown`, not `verified`; CLI and session agree.
 5. **Test validity** — new tests fail if the fix is reverted; fixtures actually
    exercise the claimed path (no vacuous alias/empty-graph assertions). For
-   multi-variant semantic repairs, check the variant matrix and consumer
-   inventory required by [REPAIR_PLAYBOOK](REPAIR_PLAYBOOK.md); one repro is
-   not coverage of the class.
+   multi-variant semantic repairs, check the variant matrix, Semantic Rule Card
+   and consumer inventory required by [REPAIR_PLAYBOOK](REPAIR_PLAYBOOK.md);
+   one repro is not coverage of the class. Verify positive, negative, complement,
+   non-overlap, missing-metadata and edge-kind controls derived from the Rule Card.
 6. **DEV LOOP compliance** — profile, task card, feasibility proof, and root-fix decision
    are present; no symptom-shape whitelist, special-attach producer, duplicate
    resolver, or temporary flag left as the final implementation
@@ -76,6 +77,17 @@ list searched, and the contract-matrix rows added. The finding is not closed
 until the same class has one implementation and the parent commit fails the
 new regression test. See [SEMANTIC_SCOPE_RESOLVER](SEMANTIC_SCOPE_RESOLVER.md).
 
+### 3.2 Semantic Rule Card design review
+
+For multi-state / tri-state / multi-consumer / new-semantic-axis slices, a
+separate read-only worker must review the task card, Semantic Rule Card and
+closure dependency **before implementation**. The design review looks for
+missing state rows, unknown propagation gaps, producer metadata gaps and
+negative-space controls; it is not a style review and does not replace the
+final P0/P1 code review or the full gate. Missing design review blocks
+implementation; a new semantic axis found at design time returns to the table
+instead of becoming an extra call-site condition.
+
 ## 4. Finding severity and blocking
 
 | Severity | Meaning | Merge/release |
@@ -93,6 +105,15 @@ For any P0/P1:
 
 A reviewer must not waive a P0/P1 without a recorded, reproducible justification.
 
+### 4.1 Repeated P1 / new semantic axis stops the patch loop
+
+If the same semantic predicate receives P1 findings in two consecutive review
+rounds (WIP or formal), or a review reveals a new state axis, stop adding
+conditions to the current helper. Rewrite the Semantic Rule Card and closure
+dependency, redo the design review, and then rework or rehome. If the missing
+state requires a producer/typed-layout fact outside the slice, the item must be
+blocked/split/rehomed; additional query guards cannot substitute for that fact.
+
 ## 5. Required artifact
 
 The worker writes a report under `/tmp/` (read-only during review). The
@@ -109,6 +130,8 @@ Reviewer: worker/session id, model
 HEAD: <sha>
 Scope: files/behavior
 Verdict: ready | ready with caveats | not ready
+Review class: design | WIP | closure
+Semantic Rule Card / decision table reviewed: yes/no/not applicable
 Findings: ID, severity, file:line, repro, fix, test gap
 What is correct (to avoid false positives)
 Commands used
@@ -148,6 +171,15 @@ canonical gate 日志，但必须：
 覆盖该 docs-only delta。
 
 此分层不豁免 P0/P1 的复现、独立复审和关闭条件。
+
+### 6.2 WIP reviews versus closure reviews
+
+A WIP review is advisory and must be labeled `WIP`; a verdict such as
+"WIP acceptable" does not close the P215 item, does not satisfy the final
+frozen-tree review, and cannot be used as release evidence. Final closure still
+requires the independent review of the frozen code/test tree and the full
+canonical gate. WIP review findings may still trigger the two-strike rule and
+must be archived verbatim.
 
 ## 7. Release gate
 

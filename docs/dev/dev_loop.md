@@ -230,6 +230,24 @@ arch_update 架构耦合：为什么旧结构无法承载
 
 没有机制/缺口结论，不能进入 Stage 3。
 
+### Stage 2.1 — SEMANTIC RULE CARD / DEPENDENCY GATE (2026-12-15)
+
+多变量、tri-state/unknown、跨节点/边/ownership 或跨 consumer 的语义 slice，
+进入 Stage 3 前必须先产出：
+
+```text
+Semantic Rule Card（[REPAIR_PLAYBOOK] §1.1）:
+  输入事实 / 状态轴 / 判定表 / unknown 传播 / producer preconditions
+closure dependency（§1.2）:
+  依赖的 producer/class/metadata/cache，以及缺依赖时能关闭的 slice
+negative-space controls:
+  补集、非重叠、缺 metadata、edge-kind、top-level/nested 边界
+```
+
+设计复审（[REPAIR_PLAYBOOK] §4.1 / [CODE_REVIEW_PROTOCOL] §3.2）先审这张表，
+再进入实现。没有状态表或 closure 依赖未满足，不能进入 Stage 3，也不能
+开始一个无法收口的 slice。
+
 ### Stage 3 — FEASIBILITY
 
 目的：证明方案**可以成立**，不是证明“这个 case 能过”。
@@ -271,6 +289,7 @@ arch_update  old/new parity 或 ablation：新架构可承载旧能力
 契约变化（schema/version/unknown/兼容矩阵）
 迁移顺序
 验收矩阵（E2E，不只单测）
+Rule Card / design review artifact
 回滚/兼容策略
 ```
 
@@ -326,6 +345,7 @@ E. 临时 xfail/skip 清零或有明确 PLAN 例外
 F. 契约文档与实现一致
 G. 独立 review 无 P0/P1
 H. cache/snapshot 兼容矩阵有测试
+I. Semantic Rule Card 的每个状态行都有测试/control 或明确 residual
 ```
 
 验收证据必须包含：
@@ -361,7 +381,11 @@ H. cache/snapshot 兼容矩阵有测试
 ```
 
 P0/P1 的根因修复仍必须独立复审并关闭；分层只减少重复全量，不减少复审或复现责任。
-细则见 [TESTING.md](../../TESTING.md) 的「门禁分层」与 [CODE_REVIEW_PROTOCOL](CODE_REVIEW_PROTOCOL.md) §6.1。
+WIP review 必须显式标 `WIP`，不能当 closure/full-gate 证据。同一判定连续两轮
+出现 P1 或出现新语义轴时，按 [REPAIR_PLAYBOOK](REPAIR_PLAYBOOK.md) §4.3
+停止补丁、重写 Rule Card/依赖并重新设计复审。细则见
+[TESTING.md](../../TESTING.md) 的「门禁分层」与
+[CODE_REVIEW_PROTOCOL](CODE_REVIEW_PROTOCOL.md) §6.1。
 
 ### Stage 7 — RECORD / CLOSE
 
@@ -385,6 +409,8 @@ INDEX/review artifact 归档
 
 ```text
 G0 没有 baseline/reproducer/capability gap，不许改代码
+G0.5 没有 Semantic Rule Card / closure dependency 结论，或 slice 依赖的
+     producer/class 未就绪，不许进入实现；只能 split/block/rehome
 G1 没有共同机制/设计缺口/架构耦合结论，不许进入 feasibility
 G2 feasibility 不成立，不许进入根实现
 G3 方案仍依赖白名单/特调/双 producer，不许实施
@@ -489,7 +515,10 @@ Profile 专属模板见 [loop_profiles/](loop_profiles/)。
 [ ] 选了 profile，不混用
 [ ] 写了 task card
 [ ] 建立 baseline/复现/能力缺口
+[ ] 写 Semantic Rule Card（tri-state/多 consumer/新轴时）
+[ ] 写 closure dependency 并确认 slice 可收口
 [ ] 找到共同机制/设计缺口/架构耦合
+[ ] 做 design review（如适用）
 [ ] 做 feasibility，不直接改默认路径
 [ ] PLAN 写根修复项，包含删除项
 [ ] 验收包含 E2E

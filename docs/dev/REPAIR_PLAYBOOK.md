@@ -1,6 +1,6 @@
-# REPAIR PLAYBOOK — 矩阵先行的语义修复流程
+# REPAIR PLAYBOOK — 状态表与矩阵先行的语义修复流程
 
-> **Status**: active process contract (2026-12-15, P215.3.2d retrospective)
+> **Status**: active process contract (2026-12-15, expanded after P215.4 nested-slice WIP review: matrix-first + semantic rule card + closure dependency + design review)
 > **Applies to**: semantic/graph/query/verification/cache repairs with multiple
 > variants, especially P0/P1-class fixes. Use it for every P215 remaining item.
 > **Companions**: [dev_loop](dev_loop.md),
@@ -23,7 +23,18 @@ P215.3.2d 的经验：R-13（mixed ternary）、R-19（always 转换/位选臂�
 R-20（cast 包裹 conditional）不是三类孤立 bug，而是同一个 conditional
 语义空间的三个变体。它们应该在第一次冻结前就进入同一张矩阵。
 
-## 1. 先矩阵，后代码
+## 0.1 2026-12-15 增补：从症状矩阵到判定状态表
+
+P215.4 nested packed-member WIP slice 的五轮 WIP 复审说明：同一个三值判定
+反复出现新反例——DRIVER successor、自身直接驱动、反向父子驱动、parent/
+ancestor 整信号源、bit-select 范围重叠、packed-union 重叠、missing range
+metadata。它们不是七个独立 bug，而是同一个判定函数没有写全状态空间。
+
+结论：**feature matrix 只描述残余类别，不能替代判定函数的真值表。**
+新增语义轴必须在冻结前进入 Semantic Rule Card；复审应验证表的实现，
+不应替实现补表。
+
+## 1. 先状态表与矩阵，后代码
 
 在改任何实现前，先写 task card 与变体矩阵（可以放在
 `docs/dev/<ITEM>_RESIDUALS.md` / 验收文档，或在 PLAN 当前主任务块中链接）。
@@ -57,6 +68,70 @@ contract:         graph shape / condition chain / cache / golden / docs claim
 4. 若某个变体故意留给后续阶段，写入 PLAN/CLAIMS 的 residual，不得在
    当前 item 中宣称 closed/verified。
 
+### 1.1 Semantic Rule Card（多状态修复的强制前置）
+
+凡涉及以下任一情况，先写 Semantic Rule Card（与 task card 同文档或单独链接）：
+
+- tri-state / unknown / partial 语义，或 `None` 传播；
+- 节点、边、ownership 组合（self / parent / ancestor、DRIVER / BIT_SELECT、
+  whole / bit / slice、overlap / non-overlap、top-level / nested）；
+- 多个 consumer 共享的分类或 guard。
+
+模板：
+
+```text
+Semantic Rule Card
+输入事实:
+  nodes: ...
+  edges: ...
+  metadata: ...
+状态轴:
+  ...
+判定表:
+| 状态 | 结果 | 依据 | 正向测试 | 负例/控制 |
+unknown/缺失传播:
+  required fact missing -> ...
+producer preconditions:
+  fact -> producer -> missing 时处理
+negative-space controls:
+  complement / non-overlap / missing metadata / edge-kind negative /
+  top-level-nested boundary
+```
+
+强制规则：
+
+1. feature matrix 的每行必须映射到 Rule Card 状态；没有状态行，就没有
+   closed/verified 的资格。
+2. 每条 guard 至少覆盖正向、反向、补集状态；组合爆炸时可用 pairwise
+   covering，但每个 tri-state 的每个值都必须出现。
+3. `None`/缺失 metadata 的处理必须由表驱动；禁止隐式布尔回退或把未知
+   折叠成空/覆盖/确定结果。
+4. 某个状态依赖尚未产出的 producer fact 时，标为 unknown 或 residual，
+   并建立 producer 依赖；不得在 query/consumer 层伪造事实。
+5. tri-state 分类器是唯一共享实现；消费者读取同一个结果，不能在各调用点
+   各写一份 guard。
+
+### 1.2 Closure dependency gate
+
+改代码前，task card 必须列出 closure dependency：
+
+```text
+依赖的 producer/class:
+依赖的 typed metadata/edge:
+依赖的 cache/snapshot/version:
+缺依赖时本 slice 能关闭什么、不能关闭什么:
+residual 的 owner:
+```
+
+如果本 slice 的 exit criteria 依赖尚未完成的 producer/class，只能：
+
+- 把它拆成不依赖该 producer 的 slice；或
+- 标为 blocked 并转去完成依赖项。
+
+不要开始一个“永远无法收口”的 slice，再用 query 层特判假装它已经成立。
+例如删除 legacy fallback 前，必须先完成 typed class 覆盖；class 未覆盖时
+最多只能登记 unknown/residual，不能宣称 fallback 已删除。
+
 ## 2. 先收敛共享机制，再适配消费者
 
 改代码前写 consumer inventory。至少检查：
@@ -76,6 +151,8 @@ extractor → graph builder → endpoint/binder → bit expansion
 实现规则：
 
 - 同类语义只允许一个共享实现；禁止在调用点补 prefix/suffix 或复制 resolver。
+- tri-state/unknown 分类器必须是共享 resolver；消费者不得各自维护一套
+  “是否覆盖”的条件。
 - 如果共享机制还不存在，先建立它，再更新消费者；评审必须检查 consumer list。
 - 不允许用 golden refresh、skip、xfail、policy table 掩盖变体差异。
 - 新增/修改的 consumer 要同步进入测试矩阵，而不是只改主路径。
@@ -84,13 +161,43 @@ extractor → graph builder → endpoint/binder → bit expansion
 
 在自己跑完目标测试后、正式 freeze 前，增加一次“找反例”的只读检查：
 
-- 按矩阵故意构造 cast、select、nested、mixed、negative、depth 变体；
+- 按矩阵和 Semantic Rule Card 故意构造 cast、select、nested、mixed、negative、depth 变体；
+- 从 Rule Card 直接生成 negative-space 控制：补集状态、非重叠兄弟、缺失
+  metadata、错误 edge kind、top-level/nested 边界；
+- 新反例若揭示一个**新的语义轴**，先停代码、改 Rule Card/依赖表，不要
+  只新增一个特判；
 - 回退修复后的 mutation/反事实检查：新回归应失败；
 - 有独立 oracle 的地方（例如 Verilator/控制组）做差分；
 - 可以请另一个只读 worker 做预审，但它不是正式 review 结论，
   仍然不能替代 P0/P1 的独立复审。
 
-## 4. 批量修复、批量复审
+## 4. 设计复审、WIP 复审与批量复审
+
+### 4.1 设计复审先于实现
+
+多状态 / tri-state / 多 consumer / 新语义轴的 slice，在实现前由独立只读
+worker 审 task card、Semantic Rule Card 和 closure dependency。它找缺状态，
+不审代码风格；不是 final code review，不替代 P0/P1 独立复审，也不需要
+full gate。设计表未通过，不进入实现。
+
+### 4.2 WIP 复审不是收口
+
+WIP review artifact 必须在标题/正文显式标 `WIP`。`WIP acceptable` 只表示
+slice 可作为未冻结工作进行，不是 P215 item closure，也不是最终 full-gate
+review。可以据此继续迭代，但不能拿它关闭最终 P0/P1 或支持发布；最终冻结
+代码/测试树上的 closure review 仍然必需。
+
+### 4.3 两击重设计
+
+同一判定函数连续两轮（WIP 或正式）出现 P1，或复审发现一个新的语义轴，
+必须停止在该 helper 上补条件：
+
+1. 重写 Rule Card 和 closure dependency；
+2. 重新做设计复审；
+3. 若缺口需要未准备的 producer/typed layout，标 blocked、split 或 rehome；
+4. 不得用第 N 个特判继续“续命”。
+
+### 4.4 批量修复、批量复审
 
 - 一次 review 返回的 P0/P1/P2 应在一个修复批次内全部处理，再进入下一次
   freeze/review；不要为同一批里的每个小改动各开一轮正式复审。
@@ -126,12 +233,16 @@ review artifact 收口按 `RELEASE_DISCIPLINE` 允许 bookkeeping 提交。
 - 当前状态段落不能残留 `pending`；历史 disposition 可以保留历史措辞，
   但必须有更晚的 closed disposition 覆盖。
 - 每个 item 收口后记录：复审轮数、full gate 次数、每轮 finding 类型、
-  “哪一行矩阵能提前抓到它”，据此更新矩阵/playbook。
+  “哪一条 Rule Card 状态能提前抓到它”，据此更新 Rule Card/矩阵/playbook。
+- design review、WIP review、closure review 分开归档并明确标签；WIP 复审
+  不能当收口证据。每个 P1 都必须归因到一条状态轴或 producer 依赖。
 
 ## 7. 计划编排
 
 - 先解依赖再做垂直切片：例如 class 4 layout 前先确认/完成共享 layout resolver，
   所有 class 接管完成后再删除旧 producer；不要靠删除旧 producer 来逼出 layout。
+- 开始 slice 前先过 §1.2 closure dependency gate；依赖未完成时，PLAN 当前
+  item 应转去依赖项，或明确标 blocked/split，不能把“不能收口”留给复审阶段。
 - 每个 slice 有明确 exit criteria 和 residual；slice 之间可以只跑定向测试，
   最终冻结代码树再跑一次全量。
 - 当前大任务在 PLAN 的当前主任务块只写：本步只做、完成判据、禁止、下一步；
@@ -150,6 +261,9 @@ expected / target:
 scope / non-goals:
 acceptance fixture(s):
 baseline gate:
+closure dependencies:       （producer/class/metadata/cache 依赖；缺依赖时的 boundary）
+semantic rule card:         （状态轴、判定表、unknown 传播、negative controls）
+design review artifact:     （设计复审路径；无则说明不需要的理由）
 variant matrix:             （引用具体表格）
 consumer inventory:         （逐消费者列出）
 shared mechanism:           （输入→错误→共同机制→消费者）
@@ -164,10 +278,29 @@ residual risks:
 |---|---|---|---|---|---|
 |  |  |  |  |  | fix / boundary / residual |
 
+### Semantic Rule Card
+
+```text
+输入事实: nodes / edges / metadata
+状态轴: ...
+判定表: 状态 -> 结果 -> 依据 -> 正向测试 -> 负例/控制
+unknown/缺失传播: ...
+producer preconditions: fact -> producer -> missing 处理
+negative-space controls: ...
+```
+
+矩阵行只负责残余变体；Rule Card 负责判定函数本身。两者必须交叉引用。
+
 ## 9. 反模式
 
 ```text
 只修 reviewer 的最小复现，不做同类变体矩阵
+把“症状矩阵”当成“判定状态表”，靠复审轮次补语义轴
+在同一个 tri-state guard 被连续打回后继续加特判，不做两击重设计
+slice 的 closure 依赖 producer 未完成，却先写 query 层补丁并宣称可收口
+删除 legacy fallback 早于对应 typed class/producer 覆盖
+把 WIP review 的 WIP acceptable 当成 closure/full-gate 证据
+design review 缺失却直接进入实现
 在多个调用点分别补条件，不收敛共享机制
 为了快速通过而 skip/xfail/刷新 golden
 每个小改动都跑一遍 full gate 或每个 P2 文档 typo 都开一轮 review

@@ -71,6 +71,14 @@ graph/snapshot 基线
 迁移顺序
 ```
 
+## 4.1 Stage 2.1 Rule Card / closure dependency (2026-12-15)
+
+多变量或 tri-state 语义架构切片，必须在 Stage 3 前按
+[REPAIR_PLAYBOOK](../REPAIR_PLAYBOOK.md) §1.1/§1.2 写 Semantic Rule Card 和
+closure dependency，并在实现前完成 design review（[REPAIR_PLAYBOOK](../REPAIR_PLAYBOOK.md) §4.1）。依赖的 producer/
+class 未完成时，先转去依赖项或明确标 blocked/split；不得先写 query 侧补丁，
+再在复审阶段解释为什么不能收口。
+
 ## 5. Stage 3 feasibility
 
 ```text
@@ -93,6 +101,7 @@ old/new parity 或 ablation
 兼容矩阵
 迁移阶段
 回滚策略
+Semantic Rule Card / design review artifact
 human approval
 ```
 
