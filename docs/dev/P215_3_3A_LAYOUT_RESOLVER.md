@@ -2,7 +2,9 @@
 
 > **Status**: implementation frozen; final canonical full gate PASS
 > (4111/0, 126 deselected, 35 subtests; log `/tmp/gate_p215_3_3a_final1.log`,
-> sha256 `2d408cd4…`); final closure review pending. Initial independent WIP
+> sha256 `2d408cd4…`); final closure review READY WITH CAVEATS P0=0/P1=0/P2=5
+> (artifact [2026-12-16_f98df3f3_closure.md](../validation/reviews/2026-12-16_f98df3f3_closure.md),
+> sha256 `c1a59ff1…`). Initial independent WIP
 > review at bf45ab9b was NOT READY with P1-1 (net-initializer whole-multidim
 > flat-bit fabrication); WIP re-audit at 1415e286 is READY WITH CAVEATS
 > P0/P1=0 (P1-1 closed). Retrospective design review of the Rule Card is
@@ -42,8 +44,8 @@ expected / target:   one shared layout resolver used by assign/wire_init/net;
                      no silent width/signedness regression and no flat-bit
                      fabrication for whole multidim packed nodes until
                      element-aware identity (P215.3.2e).
-acceptance fixture:  H-LHS / H-RHS / I-PORT / M-WHOLE / W-VAR / N-NET / U-GEN /
-                     S-SIGNED / D-DUP rows below; targeted regression +
+acceptance fixture:  H-LHS / H-RHS / I-PORT / M-WHOLE / W-VAR / N-NET / N-INIT /
+                     U-GEN / S-SIGNED / D-DUP rows below; targeted regression +
                      independent review.
 baseline gate:       pre-change canonical gate (counts in docs/INDEX) / 0 failed
                      (process-2026-12-15.9).
@@ -54,8 +56,9 @@ shared mechanism:    `layout_resolver` helper over the cached scope-aware
                      from semantic symbol path; flattened packed width helper;
                      packed-dimension query for the legacy bridge guard.
 review artifact:     initial WIP bf45ab9b NOT READY P1=1; WIP re-audit
-                     1415e286 READY WITH CAVEATS P0/P1=0; design retrospective
-                     READY WITH CAVEATS; final closure review pending.
+                     1415e286 READY WITH CAVEATS P0/P1=0/P2=5; design retrospective
+                     READY WITH CAVEATS P0/P1=0/P2=6; final closure f98df3f3
+                     READY WITH CAVEATS P0/P1=0/P2=5.
 ```
 
 ## Semantic Rule Card
