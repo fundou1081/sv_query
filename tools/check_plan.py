@@ -19,6 +19,8 @@
   P12 父项/子项状态矛盾（已完成父项有活跃子项、待做父项有非放弃子项、
       进行中父项的子项全部已完成/放弃）
   P13 current item 必须是叶子，不能是父项组
+  P14 计划依赖图不能有环
+  P15 有未完成计划但没有任何可执行叶子时视为计划死锁（全部阻塞外部等待除外）
   P16 计划修订元数据必须存在（plan revision / last update / last changed item）
   P17 活跃叶子必须有当前计划修订号的 [复核: rN]；不得引用未来修订号
 
@@ -32,6 +34,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from collections import deque
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -303,6 +306,47 @@ def check(text: str) -> list[str]:
     # P13: current item must be a leaf task, not a parent group.
     if current_id in bye and current_id in parent_ids:
         errors.append(f"P13: current item {current_id} 是父项，必须选择叶子任务")
+
+    # P14: dependency graph must be acyclic.
+    graph: dict[str, set[str]] = {
+        it["id"]: set(item_prereqs.get(it["id"]) or []) for it in items
+    }
+    indegree = {node: 0 for node in graph}
+    reverse: dict[str, list[str]] = {node: [] for node in graph}
+    for node, refs in graph.items():
+        for ref in refs:
+            if ref in graph:
+                indegree[node] += 1
+                reverse[ref].append(node)
+    queue = deque(sorted(node for node, degree in indegree.items() if degree == 0))
+    order: list[str] = []
+    while queue:
+        node = queue.popleft()
+        order.append(node)
+        for child in reverse[node]:
+            indegree[child] -= 1
+            if indegree[child] == 0:
+                queue.append(child)
+    if len(order) != len(graph):
+        cyclic = sorted(set(graph) - set(order))
+        errors.append(f"P14: 计划依赖图存在环/被环阻塞: {cyclic}")
+
+    # P15: no executable leaf while unfinished work remains.
+    unfinished = [it for it in leaves if it["status"] in ACTIVE_STATUSES]
+    if unfinished:
+        ready = [
+            it["id"] for it in unfinished
+            if it["status"] in ("待做", "进行中")
+            and all(
+                ref in bye and bye[ref]["status"] == "已完成"
+                for ref in (item_prereqs.get(it["id"]) or [])
+            )
+        ]
+        if not ready and any(it["status"] != "阻塞" for it in unfinished):
+            errors.append(
+                "P15: 有未完成计划但无可执行叶子（计划死锁）: "
+                + ", ".join(f"{it['id']}({it['status']})" for it in unfinished)
+            )
 
     # P17: active leaves must be audited at the current plan revision.
     if plan_revision is not None:

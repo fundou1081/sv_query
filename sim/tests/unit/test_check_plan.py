@@ -305,3 +305,33 @@ def test_future_audit_revision_fails():
     )
     errs = check(text)
     assert any(e.startswith("P17") for e in errs), errs
+
+
+def test_dependency_cycle_fails():
+    text = f"""# PLAN
+
+{meta('P0.1')}## 当前项
+
+current item : P0.1 A [前置: P0.2] {STAMP} <待做>
+
+P0 父项 <进行中>
+-- P0.1 A [前置: P0.2] {STAMP} <待做>
+-- P0.2 B [前置: P0.1] {STAMP} <待做>
+"""
+    errs = check(text)
+    assert any(e.startswith("P14") for e in errs), errs
+
+
+def test_no_ready_leaf_deadlock_fails():
+    text = f"""# PLAN
+
+{meta('P0.1')}## 当前项
+
+current item : P0.1 A [前置: P0.2] {STAMP} <待做>
+
+P0 父项 <进行中>
+-- P0.1 A [前置: P0.2] {STAMP} <待做>
+-- P0.2 B [前置: 无] [复核: r1] <阻塞>
+"""
+    errs = check(text)
+    assert any(e.startswith("P15") for e in errs), errs

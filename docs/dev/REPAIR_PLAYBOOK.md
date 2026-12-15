@@ -1,7 +1,7 @@
 # REPAIR PLAYBOOK — 状态表与矩阵先行的语义修复流程
 
 > **Status**: active process contract (2026-12-15, expanded after P215.4 nested-slice WIP review: matrix-first + semantic rule card + closure dependency + design review)
-> **Process version**: `process-2026-12-15.8` (previous: `process-2026-12-15.7` @ `df31105f`)
+> **Process version**: `process-2026-12-15.9` (previous: `process-2026-12-15.8` @ `a5c581aa`)
 > **Applies to**: semantic/graph/query/verification/cache repairs with multiple
 > variants, especially P0/P1-class fixes. Use it for every P215 remaining item.
 > **Companions**: [dev_loop](dev_loop.md),
@@ -62,8 +62,8 @@ metadata。它们不是七个独立 bug，而是同一个判定函数没有写�
 - **Git tag/commit 是备份的唯一事实源**。不要把复制一份 Markdown 当主备份；
   副本会漂移。需要查看旧流程用 `git show <tag>:docs/dev/...`，需要回退用
   `git restore --source=<tag> -- <process docs>`。
-- 当前版本 `process-2026-12-15.8`；上一版 `process-2026-12-15.7`（`df31105f`）。
-  本次变更的基线 tag 为 `process-2026-12-15.7`。
+- 当前版本 `process-2026-12-15.9`；上一版 `process-2026-12-15.8`（`a5c581aa`）。
+  本次变更的基线 tag 为 `process-2026-12-15.8`。
 
 | 版本 | 基线/标签 | 变更摘要 | 对比/回退 |
 |---|---|---|---|
@@ -74,7 +74,8 @@ metadata。它们不是七个独立 bug，而是同一个判定函数没有写�
 | `process-2026-12-15.5` | `d57ccd3e` / `process-2026-12-15.5` | GitHub main 分支保护/required CI；PR 模板记录 ledger/reflection 检查 | `git restore --source=process-2026-12-15.4 -- docs/dev/REPAIR_PLAYBOOK.md .github/PULL_REQUEST_TEMPLATE.md` |
 | `process-2026-12-15.6` | `dbe25502` / `process-2026-12-15.6` | PLAN 前置条件/任务选择/历史矛盾修整；`check_plan.py` P10-P13 机械门禁；PR 模板检查计划依赖与状态一致 | `git restore --source=process-2026-12-15.5 -- AGENTS.md docs/dev/PLANNING_DISCIPLINE.md docs/dev/REPAIR_PLAYBOOK.md tools/check_plan.py sim/tests/unit/test_check_plan.py .github/PULL_REQUEST_TEMPLATE.md` |
 | `process-2026-12-15.7` | `df31105f` / `process-2026-12-15.7` | 每次计划更新后重扫未完成叶子的前置条件；P194.5d/P193.10 补齐显式前置；变更记录留痕 | `git restore --source=process-2026-12-15.6 -- AGENTS.md docs/dev/PLANNING_DISCIPLINE.md docs/dev/REPAIR_PLAYBOOK.md .github/PULL_REQUEST_TEMPLATE.md` |
-| `process-2026-12-15.8` | 本提交 / `process-2026-12-15.8` | `svq-plan` 计划维护工具：plan revision、活跃叶子复核戳、begin-update/audit/stamp/check、P16/P17、门禁接入 | `git restore --source=process-2026-12-15.7 -- svq-plan tools/plan_guard.py tools/check_plan.py tools/run_gates.sh sim/tests/unit/test_check_plan.py sim/tests/unit/test_plan_guard.py AGENTS.md docs/dev/PLANNING_DISCIPLINE.md docs/dev/REPAIR_PLAYBOOK.md .github/PULL_REQUEST_TEMPLATE.md` |
+| `process-2026-12-15.8` | `a5c581aa` / `process-2026-12-15.8` | `svq-plan` 计划维护工具：plan revision、活跃叶子复核戳、begin-update/audit/stamp/check、P16/P17、门禁接入 | `git restore --source=process-2026-12-15.7 -- svq-plan tools/plan_guard.py tools/check_plan.py tools/run_gates.sh sim/tests/unit/test_check_plan.py sim/tests/unit/test_plan_guard.py AGENTS.md docs/dev/PLANNING_DISCIPLINE.md docs/dev/REPAIR_PLAYBOOK.md .github/PULL_REQUEST_TEMPLATE.md` |
+| `process-2026-12-15.9` | 本提交 / `process-2026-12-15.9` | 计划依赖环检查 P14 + 计划死锁检查 P15；审计/状态仍由 svq-plan 统一输出 | `git restore --source=process-2026-12-15.8 -- tools/check_plan.py sim/tests/unit/test_check_plan.py docs/dev/PLANNING_DISCIPLINE.md docs/dev/REPAIR_PLAYBOOK.md` |
 
 流程变更若超过两轮仍无预期改善，按 §0.2 回退到上一版 tag，并记录失败原因。
 
