@@ -87,7 +87,8 @@ State rows covered:
   interface-port member (scope map); packed multidim whole signal (flat width);
   selected/element identity (legacy coarse until P215.3.2e).
 State rows not claimed:
-  ports (existing port nodes keep their port layout); unpacked-array elements,
+  ports (existing port nodes keep their port layout; port declaration layout
+  owner is P215.3.3d, added 2026-12-16); unpacked-array elements,
   interface-port arrays/generate/nested members, and always/function/struct
   element layout remain P215.3.2e/P215.3.3b.
 
