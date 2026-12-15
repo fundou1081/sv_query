@@ -1,7 +1,7 @@
 # 项目流程组件目录（DSH 之外）
 
 > **用途**：给新项目、以及未来接手的新 agent 一份可复制、可链接的流程组件地图。
-> **范围**：纪律、loop、计划、验证、gate、记录、复审、流程反思、版本与回退。
+> **范围**：纪律、loop、计划、iteration、验证、gate、记录、复审、流程反思、版本与回退。
 > **不包含**：DSH/agent runtime、产品功能代码、RTL 语义实现本身；这些是执行环境
 > 或产品领域，不是这里的流程组件。
 > **原则**：复制**结构与约束**，不要复制本仓库的产品特例或全部检查器；链接指向
@@ -13,7 +13,7 @@
 
 1. **规则入口**：`AGENTS.md` + 硬约束 + 文档地图；
 2. **唯一计划**：`PLAN.md` + 当前主任务块 + task card；
-3. **变更 loop**：`dev_loop.md` + 至少要有一个 issue_fix profile；
+3. **变更 loop**：`dev_loop.md` + 至少要有一个 issue_fix profile + iteration 预算/停止条件；
 4. **验证分层**：目标测试/静态门禁 + 最终 full gate；
 5. **独立复审**：review 协议 + 不可篡改的 review artifact；
 6. **机械记录**：baseline/claims + 追加式 process ledger + 流程版本 tag；
@@ -39,6 +39,7 @@
 | 规则/纪律 | agent 入口、根因修复、禁止补丁、显式 unknown、单一实现 | [AGENTS.md](../../AGENTS.md)、[CODING_STYLE.md](../dev/CODING_STYLE.md)、[SEMANTIC_CONTRACTS.md](../dev/SEMANTIC_CONTRACTS.md) |
 | 计划 | 唯一计划树、当前主任务、replan 留痕 | [PLAN.md](../../PLAN.md)、[PLANNING_DISCIPLINE.md](../dev/PLANNING_DISCIPLINE.md)、[CURRENT_TODO.md](../../CURRENT_TODO.md) |
 | Loop | 通用识别→上下文→计划→执行→验证→回退；profile；语义修复矩阵 | [dev_loop.md](../dev/dev_loop.md)、[loop_profiles/](../dev/loop_profiles/)、[REPAIR_PLAYBOOK.md](../dev/REPAIR_PLAYBOOK.md) |
+| Iteration | 每个 profile 的 `max_iterations`、逐次失败记录、超预算停止/反思；与 review round 区分 | [dev_loop.md](../dev/dev_loop.md) profile 配置、[issue_fix.md](../dev/loop_profiles/issue_fix.md) §8、[REPAIR_PLAYBOOK.md](../dev/REPAIR_PLAYBOOK.md) §0.2 |
 | 验证 | 测试分层、full canonical gate、release preflight | [TESTING.md](../../TESTING.md)、[tools/run_gates.sh](../../tools/run_gates.sh)、[tools/release_preflight.py](../../tools/release_preflight.py) |
 | Gate | 静态/语义/契约/计数/注册/指纹检查 | `tools/check_*.py`，例如 [check_docs.py](../../tools/check_docs.py)、[check_plan.py](../../tools/check_plan.py)、[check_semantic_regex.py](../../tools/check_semantic_regex.py) |
 | 复审 | 独立 worker、P0/P1 阻塞、复审/最终 addendum、设计/WIP/closure 区分 | [CODE_REVIEW_PROTOCOL.md](../dev/CODE_REVIEW_PROTOCOL.md)、[reviews/README.md](../validation/reviews/README.md) |
@@ -65,6 +66,7 @@
 关键点：
 
 - **计划是意图载体**，不是步骤清单；必须有目的和完成判据。
+- **Iteration 有预算**：每次失败留原因，超过 `max_iterations` 停止/重规划/反思，不是“再试一次”。
 - **复审是独立角色**，不是实现者的自检。
 - **记录不是说明文档**，而是可校验的状态机：baseline、claims、gate 日志、
   review artifact、process ledger 必须能互相对上。

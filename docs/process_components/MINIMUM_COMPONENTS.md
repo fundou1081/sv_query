@@ -7,7 +7,7 @@
 
 | 层级 | 何时需要 | 必要组件 |
 |---|---|---|
-| **M0 第一天** | 任何会持续修改代码的项目 | 规则入口、唯一计划+当前任务、dev loop、测试+定向 gate、baseline |
+| **M0 第一天** | 任何会持续修改代码的项目 | 规则入口、唯一计划+当前任务、dev loop（含 iteration 预算/重试记录）、测试+定向 gate、baseline |
 | **M1 多 agent/长期** | 第二个 agent 接手、或工作跨天/多人 | claims+索引计数、独立复审+artifact、语义/反补丁纪律、process ledger+流程版本 tag、CI+branch protection |
 | **M2 发布/规模** | 对外发布、改 cache/snapshot/version、长期兼容 | release discipline、full gate 冻结、release preflight、cache/snapshot 契约、版本/回退 |
 | **M3 按需加强** | 有对应风险 | mutation gate、benchmark、覆盖率、跨平台矩阵、额外 ratchet、评估/研究 harness |
@@ -88,6 +88,40 @@
 1. **复审失败环**：P0/P1 → 重改 → 独立复审 → 关闭；
 2. **流程反思环**：重复 P1/新语义轴/无进展 → Process Reflection Card →
    必要时改流程、打 baseline tag、比较指标、无改善回滚。
+
+### C2. Iteration 预算与尝试记录（must）
+
+**作用**：防止“再试一次”的无限循环；把每次失败变成可审计的尝试，并知道
+何时停止、重规划或进入流程反思。
+
+必要内容：
+
+- 每个 profile 有 `max_iterations` 预算；本仓库为
+  [issue_fix](../dev/loop_profiles/issue_fix.md) `max_iterations=3`、
+  [new_feature](../dev/loop_profiles/new_feature.md) `max_iterations=5`、
+  [arch_update](../dev/loop_profiles/arch_update.md) `max_iterations=8`；
+- 每次失败记录：哪个 gate/state 失败、根因判断是否被推翻、下一步是改实现、
+  回 Stage 2、缩小范围还是停止；
+- 预算耗尽必须停止重规划/反思，不能靠“再试一次”绕过根因；
+- **不同 iteration 概念要区分**：
+  - task iteration：同一个 task 的实现/验证尝试（`max_iterations`）；
+  - review round：独立 review 的轮次（process ledger 的 review event 有
+    `round`，可触发 reflection）；
+  - process iteration：流程版本（`process-YYYY-MM-DD.N` tag）；
+  - source history marker：代码注释里的历史 `[iter_...]` 只做考古，不参与
+    RTL 语义；本仓库用 [check_iter_markers.py](../../tools/check_iter_markers.py)
+    限制新增这类标记；
+- 超预算/无进展的触发进入 [REPAIR_PLAYBOOK.md](../dev/REPAIR_PLAYBOOK.md) §0.2，
+  不是继续在当前 helper 上追加特判。
+
+本仓库示例：
+
+- [dev_loop.md](../dev/dev_loop.md) — profile 表 `max_iterations` 与 `iteration count`；
+- [issue_fix.md](../dev/loop_profiles/issue_fix.md) §8 — 失败记录和 >3 次停止；
+- [new_feature.md](../dev/loop_profiles/new_feature.md)、
+  [arch_update.md](../dev/loop_profiles/arch_update.md)；
+- [REPAIR_PLAYBOOK.md](../dev/REPAIR_PLAYBOOK.md) §0.2/§0.4；
+- [tools/check_iter_markers.py](../../tools/check_iter_markers.py)。
 
 ### D. 验证与 Gate（must）
 

@@ -8,6 +8,8 @@
 - [ ] 写 `PLAN.md`：唯一计划树；当前项带目的、完成判据、当前主任务块。
 - [ ] 写 `CURRENT_TODO.md`：只记录此刻；不复制整个计划树。
 - [ ] 选一个 dev loop profile（至少 issue_fix）并写清验收/失败停止条件。
+- [ ] 给每个 profile 设 `max_iterations`，要求每次失败记录 gate、根因是否变化、
+      下一步；超预算停止/重规划，不无限重试。
      参考：[dev_loop.md](../dev/dev_loop.md)、[issue_fix.md](../dev/loop_profiles/issue_fix.md)。
 - [ ] 建立一个可重复的测试命令和最小静态检查；
      中间轮可以定向，冻结前必须有 full gate。
@@ -31,7 +33,10 @@
      参考：[REPAIR_PLAYBOOK.md](../dev/REPAIR_PLAYBOOK.md)。
 - [ ] 建 process ledger（追加式哈希链）：review/reflection/process-update；
      参考：[tools/process_ledger.py](../../tools/process_ledger.py) 与
-     [PROCESS_LEDGER.jsonl](../dev/PROCESS_LEDGER.jsonl)。
+     [PROCESS_LEDGER.jsonl](../dev/PROCESS_LEDGER.jsonl)；
+     review event 记录 `round`，不要把 review round 与 task `max_iterations` 混用。
+- [ ] 定义 process version tag 与 baseline；task iteration、review round、process
+     version 三类计数分开记录。
 - [ ] 建便利入口（本仓库是 `./svq-ledger`），并把 `check` 接入 gate；
 - [ ] 建 CI：运行与本地相同的 gate；设 required checks；开启 branch protection；
 - [ ] PR 模板要求 review 事件/ledger 检查；
