@@ -555,7 +555,7 @@ python3 -m pytest <targeted tests> -q -p no:randomly
 python3 tools/check_semantic_regex.py
 python3 tools/check_crap.py
 python3 tools/check_docs.py --strict
-python3 tools/check_plan.py
+./svq-plan check
 ./svq-ledger check --base process-2026-12-15.3
 python3 tools/check_graph_fingerprint.py --check
 

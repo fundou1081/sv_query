@@ -94,6 +94,7 @@ tag 前必须通过 `tools/release_preflight.py --tag <tag> --review <artifact> 
    （前置/选择理由/目的/本步只做/完成判据/禁止/下一步）；发现矛盾先按
    [PLANNING_DISCIPLINE](docs/dev/PLANNING_DISCIPLINE.md) 做历史调整；更新后
    重新扫描全部未完成叶子，判断是否需要新增前置条件，并写回 `[前置:]`；
+   计划更新用 `./svq-plan begin-update` → 复核 → `stamp --all` → `check`，不得手改复核号；
 2. 做窄的可观察改动；
 3. 补测试与文档；
 4. 按门禁分层跑（细则见 [TESTING.md](TESTING.md)「门禁分层」）：
@@ -112,6 +113,8 @@ tag 前必须通过 `tools/release_preflight.py --tag <tag> --review <artifact> 
 python3 -m pytest sim/tests/ -m "not opensource" -q -p no:randomly
 python3 run_cli.py capabilities --json
 python3 run_cli.py stats --filelist <filelist> --json
+./svq-plan status --json
+./svq-plan audit --json
 ```
 
 ## 6. 汇报

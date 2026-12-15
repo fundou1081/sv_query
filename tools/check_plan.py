@@ -19,6 +19,8 @@
   P12 父项/子项状态矛盾（已完成父项有活跃子项、待做父项有非放弃子项、
       进行中父项的子项全部已完成/放弃）
   P13 current item 必须是叶子，不能是父项组
+  P16 计划修订元数据必须存在（plan revision / last update / last changed item）
+  P17 活跃叶子必须有当前计划修订号的 [复核: rN]；不得引用未来修订号
 
 用法:
     python3 tools/check_plan.py            # 校验 PLAN.md
@@ -48,6 +50,10 @@ PREREQ_RE = re.compile(r"\s*\[前置:\s*([^\]]*)\]\s*$")
 PREREQ_PREFIX = "[前置:"
 ITEM_ID_RE = re.compile(r"^P\d+(?:\.\d+)*[a-z]?$")
 ACTIVE_STATUSES = ("待做", "进行中", "阻塞")
+AUDIT_RE = re.compile(r"\s*\[复核:\s*r(\d+)\]\s*$")
+PLAN_REVISION_RE = re.compile(r"^plan revision\s*:\s*(\d+)\s*$")
+LAST_UPDATE_RE = re.compile(r"^last update\s*:\s*(\d{4}-\d{2}-\d{2})\s*$")
+LAST_CHANGED_RE = re.compile(r"^last changed item\s*:\s*(P\d+(?:\.\d+)*[a-z]?)\s*$")
 
 
 def _items(text: str) -> list[dict]:
@@ -88,6 +94,35 @@ def _split_prereq(content: str) -> tuple[str, list[str] | None]:
     raw = match.group(1).strip()
     refs = [] if raw == "无" else [part.strip() for part in raw.split(",") if part.strip()]
     return content[: match.start()].rstrip(), refs
+
+
+def _split_audit(content: str) -> tuple[str, int | None]:
+    """Split a trailing `[复核: rN]` declaration from content."""
+    match = AUDIT_RE.search(content)
+    if not match:
+        return content, None
+    return content[: match.start()].rstrip(), int(match.group(1))
+
+
+def _plan_meta(text: str) -> dict:
+    """Parse the plan revision metadata lines (plain text, not Markdown table)."""
+    revisions: list[int] = []
+    updates: list[str] = []
+    changed: list[str] = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        m = PLAN_REVISION_RE.match(line)
+        if m:
+            revisions.append(int(m.group(1)))
+            continue
+        m = LAST_UPDATE_RE.match(line)
+        if m:
+            updates.append(m.group(1))
+            continue
+        m = LAST_CHANGED_RE.match(line)
+        if m:
+            changed.append(m.group(1))
+    return {"revisions": revisions, "updates": updates, "changed": changed}
 
 
 def check(text: str) -> list[str]:
@@ -145,13 +180,30 @@ def check(text: str) -> list[str]:
     parent_ids = {_parent_of(it["id"], ids_set) for it in items if it["dash"]}
     leaves = [it for it in items if it["id"] not in parent_ids]
     item_prereqs: dict[str, list[str] | None] = {}
+    item_audit: dict[str, int | None] = {}
+    meta = _plan_meta(text)
+    plan_revision: int | None = None
     for it in items:
-        _base, refs = _split_prereq(it["content"])
+        without_audit, audit_rev = _split_audit(it["content"])
+        _base, refs = _split_prereq(without_audit)
         item_prereqs[it["id"]] = refs
-        if refs is None and PREREQ_PREFIX in it["content"]:
+        item_audit[it["id"]] = audit_rev
+        if audit_rev is None and "[复核:" in it["content"]:
+            errors.append(
+                f"P17: {it['id']} 复核标记格式错误（应为末尾 [复核: rN]）"
+            )
+        if refs is None and PREREQ_PREFIX in without_audit:
             errors.append(
                 f"P10: {it['id']} 前置条件格式错误（应位于内容末尾: [前置: 无] 或 [前置: P...]）"
             )
+    if len(meta["revisions"]) != 1 or len(meta["updates"]) != 1 or len(meta["changed"]) != 1:
+        errors.append(
+            "P16: 需要恰好 1 条 plan revision / last update / last changed item 元数据"
+        )
+    else:
+        plan_revision = meta["revisions"][0]
+        if meta["changed"][0] not in bye:
+            errors.append(f"P16: last changed item {meta['changed'][0]} 不在计划树中")
 
     # P2
     if current_id not in bye:
@@ -251,6 +303,27 @@ def check(text: str) -> list[str]:
     # P13: current item must be a leaf task, not a parent group.
     if current_id in bye and current_id in parent_ids:
         errors.append(f"P13: current item {current_id} 是父项，必须选择叶子任务")
+
+    # P17: active leaves must be audited at the current plan revision.
+    if plan_revision is not None:
+        for it in leaves:
+            if it["status"] not in ACTIVE_STATUSES:
+                continue
+            rev = item_audit.get(it["id"])
+            if rev is None:
+                errors.append(
+                    f"P17: 活跃叶子 {it['id']} 缺少 [复核: r{plan_revision}]"
+                )
+            elif rev != plan_revision:
+                errors.append(
+                    f"P17: 活跃叶子 {it['id']} 的复核版本 r{rev} != current r{plan_revision}"
+                )
+        for it in items:
+            rev = item_audit.get(it["id"])
+            if rev is not None and rev > plan_revision:
+                errors.append(
+                    f"P17: {it['id']} 的复核版本 r{rev} 超过 current r{plan_revision}"
+                )
 
     return errors
 

@@ -40,7 +40,7 @@ else
   python3 tools/check_line_budget.py --check
 python3 tools/check_crap.py
 fi
-python3 tools/check_plan.py
+./svq-plan check
 ./svq-ledger check --base process-2026-12-15.3
 # P181.6: lint the cumulative diff, not a clean-worktree no-op.
 if [[ -n "${SVQ_GATE_BASE:-}" ]]; then

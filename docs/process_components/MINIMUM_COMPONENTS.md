@@ -53,7 +53,9 @@
 - replan 留痕；slice 有 exit criteria；
 - 当前项和活跃叶子写 `[前置: 无]` 或 `[前置: P...]`，current 的前置必须已完成；
 - 每次选 current 时写“选择理由”；发现父/子状态或依赖矛盾时修正历史项并登记修正记录
-  （机械守卫：[check_plan.py](../../tools/check_plan.py) P10-P13）。
+  （机械守卫：[check_plan.py](../../tools/check_plan.py) P10-P13）；
+- 计划修订号 + 活跃叶子复核戳，使用 `./svq-plan` 的 begin-update/audit/stamp/check；
+  机械守卫 P16/P17。
 
 本仓库示例：
 

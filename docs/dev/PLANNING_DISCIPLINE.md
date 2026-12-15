@@ -236,3 +236,42 @@ current item 的前置全部已完成
 PLAN 变更记录包含本次前置复查结果
 python3 tools/check_plan.py 通过
 ```
+
+
+## 13. 计划修订号与复核戳（svq-plan 基础设施）
+
+`PLAN.md` 维护一个全局修订号，活跃叶子必须带同修订号的复核戳：
+
+```text
+## 计划修订
+
+plan revision : 1
+last update : 2026-12-15
+last changed item : P215.3.3a
+```
+
+```text
+-- P215.3.3a ... [前置: 无] [复核: r1] <待做>
+```
+
+- `plan revision`：每次计划树结构、状态、前置或 current item 改变时递增；
+- `last changed item`：人类追溯项，不用于新旧比较；计划编号本身没有时间顺序；
+- `[复核: rN]`：该活跃叶子最后一次完成前置复核时的计划修订号；
+- `N` 必须等于 `plan revision`，否则 `check_plan.py`/`svq-plan check` 报 P17。
+
+更新流程（不能手改状态文件）：
+
+```bash
+./svq-plan begin-update --changed <P-id> --date YYYY-MM-DD
+# 复核所有活跃叶子；按需修改 [前置:]
+./svq-plan audit
+./svq-plan stamp --all        # 全部活跃叶子复核后
+./svq-plan check
+```
+
+- `begin-update` 只有在当前计划树检查通过时才允许，防止在上一次更新未收口时重复 bump；
+- bump 后所有活跃叶子立即变成 stale；必须完成复核并 stamp；
+- `stamp --item` 可用于分批复核；提交前必须 `stamp --all`；
+- 不直接编辑 `plan revision` / `[复核:]`；使用 `./svq-plan` 的原子写入；
+- `last changed item` 是 trace；比较只使用 `plan revision`；
+- 计划更新完成后，再运行完整门禁（`run_gates.sh` 已包含 `./svq-plan check`）。
