@@ -1,6 +1,6 @@
 # TESTING.md — 测试指南
 
-> 最后更新: 2026-12-15 (P215.4b 收口)
+> 最后更新: 2026-12-15 (process ledger tooling)
 
 ## 📌 当前基线（**引用** [docs/INDEX.md 当前基线](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)）
 
@@ -9,7 +9,7 @@
 
 | 项 | 值（引自 INDEX） | 说明 |
 |---|---|---|
-| 全量 (canonical) | **4078 passed / 0 xfailed / 0 failed** | `sim/tests/`, `-m "not opensource"`；0 skipped / 0 unexecuted / 126 deferred；35 subtests（2026-12-15 P215.4b query-layer + per-assignment IR attribution（20 tests; 4078 pass + 0 xfail; fifth review READY WITH CAVEATS P0=0/P1=0, P2=2 closed; C-244 verified; cache 5.13 / graph semantics 70））。**0 skipped 不代表测试健康**，见 §语义测试 |
+| 全量 (canonical) | **4081 passed / 0 xfailed / 0 failed** | `sim/tests/`, `-m "not opensource"`；0 skipped / 0 unexecuted / 126 deferred；35 subtests（2026-12-15 process ledger tooling + P215.4b baseline（3 ledger tooling tests; 4081 pass + 0 xfail; C-244 verified; cache 5.13 / graph semantics 70; process version process-2026-12-15.3））。**0 skipped 不代表测试健康**，见 §语义测试 |
 | 回归基线 (unit + regression) | 见 INDEX | `-m "not opensource"` |
 | CLI / integration | 见 INDEX | `sim/tests/cli sim/tests/integration` |
 
@@ -36,7 +36,7 @@ cd tools/agent/svq-query-tool && npm test
 
 | 阶段 | 必跑 | 不必跑 |
 |---|---|---|
-| 中间修复轮（单条 finding 修复） | 目标测试 + 受影响回归 + static gates（`check_semantic_regex.py`、`check_crap.py`、`check_docs.py --strict`、`check_plan.py`、`check_graph_fingerprint.py --check`、按改动面的 mypy/ruff） | 不重复跑完整 canonical |
+| 中间修复轮（单条 finding 修复） | 目标测试 + 受影响回归 + static gates（`check_semantic_regex.py`、`check_crap.py`、`check_docs.py --strict`、`check_plan.py`、`process_ledger.py check`、`check_graph_fingerprint.py --check`、按改动面的 mypy/ruff） | 不重复跑完整 canonical |
 | 中间 delta 独立复审 | 核对冻结 patch/tree hash 与 full-gate 日志 hash；独立跑目标/受影响测试和 static gates，复现原失败并验证新行为 | 不要求每轮独立重跑完整 canonical |
 | 最终收口/发布前 | 对**最终冻结树**跑一次完整 `bash tools/run_gates.sh` | 跑完后不得再改代码/测试/工具；docs/claims/review artifact 收口修订按 [RELEASE_DISCIPLINE](docs/dev/RELEASE_DISCIPLINE.md) 例外处理，不重跑全量，但须 docs/static 与最终 addendum review；代码/测试/工具若修改则重新冻结并重跑 |
 | 最终评审 | 最终冻结树（含 docs/claims 收口）的独立 review artifact；必要时补最终 SHA 的 addendum | 不能用中间 delta 的日志替代最终结论 |

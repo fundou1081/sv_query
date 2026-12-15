@@ -158,6 +158,13 @@ Re-audit: for each P0/P1, fixed? test? re-audited?
 Do not paraphrase or delete a worker's finding. If the report is large, keep the
 full artifact and a short index entry.
 
+After archiving, append the review event to `docs/dev/PROCESS_LEDGER.jsonl` with
+`tools/process_ledger.py record-review` (item, slice, review class, round,
+verdict, P0/P1/P2 counts, predicate, artifact). The ledger's hash chain and
+computed `REFLECTION_REQUIRED` / `PROCESS_UPDATE_REQUIRED` markers are the
+mechanical handoff to the process-reflection loop. Never edit old ledger events
+to clear a marker; append a reflection or process-update event instead.
+
 ## 6. Re-audit loop
 
 After a P0/P1 fix:

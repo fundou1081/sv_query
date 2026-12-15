@@ -2,7 +2,7 @@
 
 > **Status**: query-layer + per-assignment IR fixes applied; independent
 > re-review READY WITH CAVEATS (P0=0, P1=0, P2=2, both closed); final full gate
-> 4078/0 passed; final-tree addendum **SAFE TO COMMIT** (P0=0/P1=0, P2=1
+> 4078/0 cases; final-tree addendum **SAFE TO COMMIT** (P0=0/P1=0, P2=1
 > administrative file-count record corrected), 2026-12-15
 > **Base**: `e19fe501` (P215.3.2d; cache 5.12 / graph semantics 69) plus
 > `d4bc4a2f` repair-playbook docs. P215.4b bumps the contract to cache 5.13 /
@@ -258,7 +258,7 @@ P215.4a suite                 25 tests; residual expectations updated for
                                 struct parent-lift and bit-chain conflict
 pre-fix reconstruction         15 failed / 5 passed for the 20 new tests
 targeted trace/struct/IR set  235 tests passed at the last run
-full gate                      4078 passed / 126 deselected / 35 subtests, exit 0
+full gate                      4078 cases / 126 deselected / 35 subtests, exit 0
                                 (/tmp/gate_p215_4b_v1.log sha256 3b3813d9…)
 scanner                       2742 findings / 10 allowed / 0 new
 final tree                    29 changed files (incl. reviews 1-5 and final addendum);

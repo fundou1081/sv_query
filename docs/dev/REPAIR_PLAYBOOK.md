@@ -1,7 +1,7 @@
 # REPAIR PLAYBOOK — 状态表与矩阵先行的语义修复流程
 
 > **Status**: active process contract (2026-12-15, expanded after P215.4 nested-slice WIP review: matrix-first + semantic rule card + closure dependency + design review)
-> **Process version**: `process-2026-12-15.2` (previous: `process-2026-12-15.1` @ `8d9c54dd`)
+> **Process version**: `process-2026-12-15.3` (previous: `process-2026-12-15.2` @ `f30b8a1e`)
 > **Applies to**: semantic/graph/query/verification/cache repairs with multiple
 > variants, especially P0/P1-class fixes. Use it for every P215 remaining item.
 > **Companions**: [dev_loop](dev_loop.md),
@@ -62,15 +62,54 @@ metadata。它们不是七个独立 bug，而是同一个判定函数没有写�
 - **Git tag/commit 是备份的唯一事实源**。不要把复制一份 Markdown 当主备份；
   副本会漂移。需要查看旧流程用 `git show <tag>:docs/dev/...`，需要回退用
   `git restore --source=<tag> -- <process docs>`。
-- 当前版本 `process-2026-12-15.2`；上一版 `process-2026-12-15.1`（`8d9c54dd`）。
-  本增补的基线 tag 为 `process-2026-12-15.1`。
+- 当前版本 `process-2026-12-15.3`；上一版 `process-2026-12-15.2`（`f30b8a1e`）。
+  本次变更的基线 tag 为 `process-2026-12-15.2`。
 
 | 版本 | 基线/标签 | 变更摘要 | 对比/回退 |
 |---|---|---|---|
 | `process-2026-12-15.1` | `8d9c54dd` / `process-2026-12-15.1` | Semantic Rule Card、closure dependency、design review、WIP/two-strike | `git diff process-2026-12-15.1..process-2026-12-15.2 -- docs/dev/` |
-| `process-2026-12-15.2` | 本提交 / `process-2026-12-15.2` | 多次失败后的流程反思、流程版本/备份/回退 | `git restore --source=process-2026-12-15.1 -- docs/dev/REPAIR_PLAYBOOK.md docs/dev/dev_loop.md docs/dev/CODE_REVIEW_PROTOCOL.md docs/dev/loop_profiles/arch_update.md` |
+| `process-2026-12-15.2` | `f30b8a1e` / `process-2026-12-15.2` | 多次失败后的流程反思、流程版本/备份/回退 | `git restore --source=process-2026-12-15.1 -- docs/dev/REPAIR_PLAYBOOK.md docs/dev/dev_loop.md docs/dev/CODE_REVIEW_PROTOCOL.md docs/dev/loop_profiles/arch_update.md` |
+| `process-2026-12-15.3` | 本提交 / `process-2026-12-15.3` | 追加式哈希链 process ledger、review/reflection/process-update 记号、门禁检查 | `git restore --source=process-2026-12-15.2 -- docs/dev/REPAIR_PLAYBOOK.md docs/dev/dev_loop.md docs/dev/CODE_REVIEW_PROTOCOL.md tools/process_ledger.py tools/run_gates.sh` |
 
 流程变更若超过两轮仍无预期改善，按 §0.2 回退到上一版 tag，并记录失败原因。
+
+### 0.3.1 Process ledger（机械记录与不可磨灭记号）
+
+`docs/dev/PROCESS_LEDGER.jsonl` 是追加式事件账本；每项含 `seq`、时间、
+`prev_hash`、`event_hash`。事件不能静默改写：`check` 会重算哈希链，改动任意
+历史行都会失败。Git commit/tag 是版本锚点，用于对比和回退。
+
+记录命令：
+
+```bash
+# 一次 review（WIP/design/closure/process）
+python3 tools/process_ledger.py record-review   --item P215.4 --slice nested --review-class WIP --round 1   --verdict changes_required --p0 0 --p1 2 --p2 1   --predicate packed_member_unknown   --artifact docs/validation/reviews/....md --new-axis
+
+# 流程反思（反思结论为 update_process 时产生 PROCESS_UPDATE_REQUIRED）
+python3 tools/process_ledger.py record-reflection   --item P215.4 --predicate packed_member_unknown   --trigger new_axis --decision update_process --summary "..."
+
+# 流程更新（清除对应的 PROCESS_UPDATE_REQUIRED）
+python3 tools/process_ledger.py record-process-update   --version process-2026-12-15.4   --baseline-tag process-2026-12-15.3   --rollback "git restore --source=process-2026-12-15.3 -- docs/dev/..."   --expected-metric "next review rounds" --summary "..."
+
+# 当前 open markers / 完整性检查（full gate 会运行 check）
+python3 tools/process_ledger.py status
+python3 tools/process_ledger.py check
+```
+
+记号：
+
+- `REFLECTION_REQUIRED`：同一 `(item, predicate)` 连续两轮 P1、`new_axis` 或
+  `no_progress` 后产生；由后续 `reflection` 记录清除。
+- `PROCESS_UPDATE_REQUIRED`：reflection 的 `decision=update_process` 后产生；
+  由对应 `process_update` 记录清除，或由全局 process_update 清除。
+- `check` 在哈希链损坏或仍有 open marker 时非 0 退出；因此“反思/更新流程”
+  不是口头承诺，而是全量门禁的机械条件。WIP review 也会进入触发器；WIP
+  review 本身仍不是 closure review。
+
+**不可磨灭的边界**：文件系统本身可写；不可磨灭性来自追加式哈希链 +
+Git 提交/tag。不要编辑旧行来清除 marker；只能追加 reflection/process_update。
+如需保留更强外部证据，推送对应 process tag。
+
 
 ## 1. 先状态表与矩阵，后代码
 
@@ -328,6 +367,22 @@ negative-space controls: ...
 ```
 
 矩阵行只负责残余变体；Rule Card 负责判定函数本身。两者必须交叉引用。
+
+### Process Reflection Card
+
+```text
+item / slice / predicate:
+trigger: consecutive_p1 | new_axis | no_progress | attempts_exhausted
+attempts（轮次/证据路径）:
+failed gate / artifact / state row:
+process root cause（流程而非代码）:
+proposed change（只改一个 gate/artifact）:
+expected improvement metric:
+baseline tag / rollback command:
+decision: fix_code | update_process | dependency | rehome
+owner / deadline:
+ledger reflection event: seq / hash
+```
 
 ## 9. 反模式
 
