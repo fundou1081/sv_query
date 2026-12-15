@@ -39,7 +39,7 @@
 | 规则/纪律 | agent 入口、根因修复、禁止补丁、显式 unknown、单一实现 | [AGENTS.md](../../AGENTS.md)、[CODING_STYLE.md](../dev/CODING_STYLE.md)、[SEMANTIC_CONTRACTS.md](../dev/SEMANTIC_CONTRACTS.md) |
 | 计划 | 唯一计划树、当前主任务、replan 留痕 | [PLAN.md](../../PLAN.md)、[PLANNING_DISCIPLINE.md](../dev/PLANNING_DISCIPLINE.md)、[CURRENT_TODO.md](../../CURRENT_TODO.md) |
 | Loop | 通用识别→上下文→计划→执行→验证→回退；profile；语义修复矩阵 | [dev_loop.md](../dev/dev_loop.md)、[loop_profiles/](../dev/loop_profiles/)、[REPAIR_PLAYBOOK.md](../dev/REPAIR_PLAYBOOK.md) |
-| Iteration | 每个 profile 的 `max_iterations`、逐次失败记录、超预算停止/反思；与 review round 区分 | [dev_loop.md](../dev/dev_loop.md) profile 配置、[issue_fix.md](../dev/loop_profiles/issue_fix.md) §8、[REPAIR_PLAYBOOK.md](../dev/REPAIR_PLAYBOOK.md) §0.2 |
+| Iteration | 每个 profile 的 `max_iterations`、逐次失败记录、超预算停止/反思；与 review round 区分 | [dev_loop.md](../dev/dev_loop.md) profile 配置、[issue_fix.md](../dev/loop_profiles/issue_fix.md) §8、[REPAIR_PLAYBOOK.md](../dev/REPAIR_PLAYBOOK.md) §0.2；项目-local skill：[svq-iteration](../../.agents/skills/iteration/SKILL.md) |
 | 验证 | 测试分层、full canonical gate、release preflight | [TESTING.md](../../TESTING.md)、[tools/run_gates.sh](../../tools/run_gates.sh)、[tools/release_preflight.py](../../tools/release_preflight.py) |
 | Gate | 静态/语义/契约/计数/注册/指纹检查 | `tools/check_*.py`，例如 [check_docs.py](../../tools/check_docs.py)、[check_plan.py](../../tools/check_plan.py)、[check_semantic_regex.py](../../tools/check_semantic_regex.py) |
 | 复审 | 独立 worker、P0/P1 阻塞、复审/最终 addendum、设计/WIP/closure 区分 | [CODE_REVIEW_PROTOCOL.md](../dev/CODE_REVIEW_PROTOCOL.md)、[reviews/README.md](../validation/reviews/README.md) |

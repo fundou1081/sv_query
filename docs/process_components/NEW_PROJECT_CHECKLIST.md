@@ -10,6 +10,9 @@
 - [ ] 选一个 dev loop profile（至少 issue_fix）并写清验收/失败停止条件。
 - [ ] 给每个 profile 设 `max_iterations`，要求每次失败记录 gate、根因是否变化、
       下一步；超预算停止/重规划，不无限重试。
+- [ ] 可选但推荐：提供项目-local iteration skill，把上述规则变成 agent 的
+      统一操作流程；本仓库示例：
+      [.agents/skills/iteration/SKILL.md](../../.agents/skills/iteration/SKILL.md)。
      参考：[dev_loop.md](../dev/dev_loop.md)、[issue_fix.md](../dev/loop_profiles/issue_fix.md)。
 - [ ] 建立一个可重复的测试命令和最小静态检查；
      中间轮可以定向，冻结前必须有 full gate。

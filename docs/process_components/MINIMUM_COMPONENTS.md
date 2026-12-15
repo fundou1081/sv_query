@@ -121,7 +121,9 @@
 - [new_feature.md](../dev/loop_profiles/new_feature.md)、
   [arch_update.md](../dev/loop_profiles/arch_update.md)；
 - [REPAIR_PLAYBOOK.md](../dev/REPAIR_PLAYBOOK.md) §0.2/§0.4；
-- [tools/check_iter_markers.py](../../tools/check_iter_markers.py)。
+- [tools/check_iter_markers.py](../../tools/check_iter_markers.py)；
+- 项目-local skill：[.agents/skills/iteration/SKILL.md](../../.agents/skills/iteration/SKILL.md)
+  （把上述规则变成 agent 的操作流程）。
 
 ### D. 验证与 Gate（must）
 
