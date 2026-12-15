@@ -1,8 +1,11 @@
 # P215.3.3b — explicit unknown for unresolved declaration layout
 
-> **Status**: design revision after the independent pre-implementation review
-> (artifact `docs/validation/reviews/2026-12-16_e507720f_design.md`, NOT READY,
-> P0=0/P1=4/P2=5); **design re-review pending; no code has started**.
+> **Status**: design re-review READY WITH CAVEATS P0=0/P1=0/P2=4 at
+> `dc8a69a0` (artifact
+> `docs/validation/reviews/2026-12-16_dc8a69a0_design_rereview.md`); initial
+> design review NOT READY P1=4 archived at
+> `docs/validation/reviews/2026-12-16_e507720f_design.md`. Implementation may
+> start after the bookkeeping fixes in this revision; no P215.3.3b code yet.
 > **Profile**: arch_update.
 > **Precondition**: P215.3.3a (completed); current cache 5.14 / graph semantics 71.
 > **Scope**: strict declaration layout from the shared resolver; explicit
@@ -50,8 +53,8 @@ shared mechanism:    `layout_resolver` strict `_symbol_layout`/`_type_layout`
                      with one symbol-type helper; width/signed None sentinel
                      (P215.1); shared repair helper for known declarations;
                      minimal query claim guard.
-review artifact:     design review pending re-review; initial design NOT READY
-                     P0=0/P1=4/P2=5; no code yet.
+review artifact:     initial design NOT READY P0=0/P1=4/P2=5; design re-review
+                     READY WITH CAVEATS P0=0/P1=0/P2=4 at dc8a69a0; no code yet.
 ```
 
 ## Semantic Rule Card
@@ -99,7 +102,13 @@ Existing-node precedence (one shared repair helper):
   resolved None width + any existing         -> do not write width
   resolved signed known + existing signed None -> fill signed
   resolved signed None + existing known      -> preserve existing signed
+  both known signed values differ            -> preserve existing known
+  existing (0,0) is canonical scalar known, not a placeholder -> preserve
+  existing (1,0) is the legacy placeholder -> known resolver may repair it
   node with width None: its signedness is None for this contract
+  shared helper location: `layout_resolver.repair_known_layout`; the generic
+  `_ensure_signal_node` keeps its early-return (no repair authority) and
+  declaration/reference owners perform the repair
 
 Unknown propagation:
   width=None is the explicit unknown sentinel from P215.1, not COARSE and not
@@ -114,7 +123,10 @@ Unique fact source:
   declaration width/signed/packed dimensions come only from the scope-aware
   `get_signal_symbols` map through one `_symbol_type` helper and
   `layout_resolver`; node identity remains the `get_signal` semantic hierarchy
-  path. `get_generate_net_declarations` stops producing a duplicate width/signed
+  path. Normalization lives in `_type_layout`/`_symbol_layout` (width None
+  implies signed None) and every named node/RefMeta/DriverRef path uses that
+  normalized source, not raw `extract_data_signed` or a raw type helper.
+  `get_generate_net_declarations` stops producing a duplicate width/signed
   source; remaining `extract_data_width` consumers are either migrated here
   (internal declarations) or explicitly owned by P215.3.3d/P215.3.2e.
 
@@ -190,7 +202,15 @@ bit-select backfill:      bit_select_handler._extract_all_widths and
 edge contract:            ResolvedDriver/DriverRef width/signed None assertions;
                           no new unsupported marker; no endpoint/precision rewrite
 query claims:             query/verification.py driver/bit width-None guard;
-                          path/connection structural claims unchanged
+                          driver checks target/source and direct/transitive
+                          driver nodes; bit checks endpoints plus parent chains;
+                          DriverRef width/signed also counts; path/connection
+                          structural claims unchanged
+alias consumer:           extractors/alias_extractor.py creates via the generic
+                          helper before net-declaration authority; known net
+                          width repairs None in a later declaration pass
+submodule consumer:       instance-qualified module maps and shared per-module
+                          cache; tests cover nested instance paths
 graph repair site:        GraphBuilder._fix_array_element_widths remains
                           element-aware P215.3.2e; no declaration claim here
 port owner:               P215.3.3d (extract_port_width, port nodes,
@@ -219,12 +239,13 @@ contracts:                CACHE_CONTRACT (target 5.15/72), SNAPSHOT_SURFACE,
 - Add tests for: real/string variables and DriverRefs (width/signed None);
   known vector/scalar/signed/multidim/generate/interface/packed-struct/array
   controls; interface-array members; alias and net-init creation order;
-  declaration-known/unknown precedence both orders; bit-select internal
-  backfill not fabricating; driver/bit claim unknown for width-None and
-  unchanged verified for known; contractless net-init; nested submodule
-  instance; port boundary not claimed. Run targeted tests, static gates,
-  independent review, and the final frozen full gate; no skip/xfail and no
-  golden refresh without an explanation.
+  declaration-known/unknown precedence both orders; existing (0,0) scalar
+  preservation and legacy (1,0) repair; bit-select internal backfill not
+  fabricating; driver/bit claim unknown for width-None and unchanged verified
+  for known; contractless net-init; nested submodule instance; port boundary
+  not claimed. Run targeted tests, static gates, independent review, and the
+  final frozen full gate; no skip/xfail and no golden refresh without an
+  explanation.
 
 ## P1/P2 findings from the initial design review and resolution
 
