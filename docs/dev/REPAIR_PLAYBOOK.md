@@ -1,6 +1,7 @@
 # REPAIR PLAYBOOK — 状态表与矩阵先行的语义修复流程
 
 > **Status**: active process contract (2026-12-15, expanded after P215.4 nested-slice WIP review: matrix-first + semantic rule card + closure dependency + design review)
+> **Process version**: `process-2026-12-15.2` (previous: `process-2026-12-15.1` @ `8d9c54dd`)
 > **Applies to**: semantic/graph/query/verification/cache repairs with multiple
 > variants, especially P0/P1-class fixes. Use it for every P215 remaining item.
 > **Companions**: [dev_loop](dev_loop.md),
@@ -33,6 +34,43 @@ metadata。它们不是七个独立 bug，而是同一个判定函数没有写�
 结论：**feature matrix 只描述残余类别，不能替代判定函数的真值表。**
 新增语义轴必须在冻结前进入 Semantic Rule Card；复审应验证表的实现，
 不应替实现补表。
+
+## 0.2 多次尝试失败后的流程反思
+
+满足以下任一条件，停止继续加代码/加特判，进入流程反思：
+
+- 同一 item/slice 连续两轮（WIP 或正式）出现 P1，且命中同一判定或同一语义轴；
+- 两次重写 Semantic Rule Card / design review 后仍不能收敛；
+- 修复批次没有可量化进展：finding 未减少、共享机制未收敛、关键依赖未明确；
+- profile 的 `max_iterations` 耗尽，或同一失败在修复后回归。
+
+处理顺序：
+
+1. 写 Process Reflection Card：症状、尝试记录、失败所在的 gate/artifact、流程
+   根因、拟修改的流程、预期改善指标、回退基线、owner/deadline；
+2. 先区分“执行问题”和“流程问题”：一次性实现错误修代码，不把流程当逃生门；
+   重复出现的模式才改流程；
+3. 一次流程修改只改一个 gate/artifact；先做 design/process review，再小范围
+   应用；与基线比较，无改善就回退；
+4. 流程反思不替代 P0/P1 修复、独立复审或 full gate；不得用“流程需要优化”
+   跳过当前失败的验证。
+
+## 0.3 流程版本、备份与回退
+
+- 流程文档每次修改前，先把当前版本固定为 Git baseline（tag/commit）；修改
+  提交后再给新版本打 tag，并在下表登记版本、基线、摘要、预期效果和回退方式。
+- **Git tag/commit 是备份的唯一事实源**。不要把复制一份 Markdown 当主备份；
+  副本会漂移。需要查看旧流程用 `git show <tag>:docs/dev/...`，需要回退用
+  `git restore --source=<tag> -- <process docs>`。
+- 当前版本 `process-2026-12-15.2`；上一版 `process-2026-12-15.1`（`8d9c54dd`）。
+  本增补的基线 tag 为 `process-2026-12-15.1`。
+
+| 版本 | 基线/标签 | 变更摘要 | 对比/回退 |
+|---|---|---|---|
+| `process-2026-12-15.1` | `8d9c54dd` / `process-2026-12-15.1` | Semantic Rule Card、closure dependency、design review、WIP/two-strike | `git diff process-2026-12-15.1..process-2026-12-15.2 -- docs/dev/` |
+| `process-2026-12-15.2` | 本提交 / `process-2026-12-15.2` | 多次失败后的流程反思、流程版本/备份/回退 | `git restore --source=process-2026-12-15.1 -- docs/dev/REPAIR_PLAYBOOK.md docs/dev/dev_loop.md docs/dev/CODE_REVIEW_PROTOCOL.md docs/dev/loop_profiles/arch_update.md` |
+
+流程变更若超过两轮仍无预期改善，按 §0.2 回退到上一版 tag，并记录失败原因。
 
 ## 1. 先状态表与矩阵，后代码
 

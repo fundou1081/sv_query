@@ -66,7 +66,10 @@ EXECUTE   做最小可验证改动
 VERIFY    跑验收 + 兼容 + gate（中间轮定向/静态；最终冻结树 full gate）
   |-- pass -> RECORD
   |-- fail -> RETRY（未超预算）
-  |-- fail -> ROLLBACK/STOP（超预算或高风险）
+  |-- fail -> REFLECT/STOP（超预算、两轮同 P1、无进展或高风险）
+REFLECT   流程反思；必要时用 baseline tag 备份流程、只改一个 gate、复审/测量
+  |-- 改善 -> RETRY
+  |-- 无改善 -> ROLLBACK/STOP
 RECORD    归档证据、清理临时物、更新 PLAN/CLAIMS
 ```
 
@@ -387,6 +390,20 @@ WIP review 必须显式标 `WIP`，不能当 closure/full-gate 证据。同一�
 [TESTING.md](../../TESTING.md) 的「门禁分层」与
 [CODE_REVIEW_PROTOCOL](CODE_REVIEW_PROTOCOL.md) §6.1。
 
+### Stage 6.2 — REFLECT (process-level, 2026-12-15)
+
+出现 §0.2 的反射触发条件时，停止继续加代码/特判，按
+[REPAIR_PLAYBOOK](REPAIR_PLAYBOOK.md) §0.2 写 Process Reflection Card，并选择：
+
+- 执行问题：回到当前 item 修代码，不改流程；
+- 流程问题：建立流程 baseline tag，只改一个 gate/artifact，做 design/process
+  review，应用后对比预期指标；
+- 依赖问题：blocked/split/rehome，转去补 producer/typed layout；
+- 无改善或超过两轮：回退到 baseline tag，保留失败记录。
+
+流程文档改动必须记录在 [REPAIR_PLAYBOOK](REPAIR_PLAYBOOK.md) §0.3 的版本表，
+并保留可比较的 Git tag；不以 Markdown 副本作为唯一备份。
+
 ### Stage 7 — RECORD / CLOSE
 
 ```text
@@ -416,6 +433,7 @@ G2 feasibility 不成立，不许进入根实现
 G3 方案仍依赖白名单/特调/双 producer，不许实施
 G4 验收只覆盖特例，不许关闭
 G5 arch_update 没有 ADR/迁移/回滚/人工确认，不许实施
+G6 多次失败后没有流程反思记录，或改了流程却没有 baseline/回退方案，不许继续扩大范围
 ```
 
 ## 7. 反模式清单（review 必查）
@@ -524,6 +542,7 @@ Profile 专属模板见 [loop_profiles/](loop_profiles/)。
 [ ] 验收包含 E2E
 [ ] 独立 review
 [ ] 临时物清理或登记
+[ ] 多次失败时已做流程反思；流程改动有 baseline tag/回退与改善指标
 ```
 
 基线命令（中间修复轮：定向/静态；最终收口：全量）：

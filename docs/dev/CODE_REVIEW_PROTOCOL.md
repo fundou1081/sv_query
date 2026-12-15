@@ -88,6 +88,23 @@ final P0/P1 code review or the full gate. Missing design review blocks
 implementation; a new semantic axis found at design time returns to the table
 instead of becoming an extra call-site condition.
 
+### 3.3 Process-change review
+
+When repeated failed attempts trigger a process change, review the process delta
+separately from the code fix:
+
+- old baseline tag/commit and rollback command;
+- exact process artifact/gate changed (one per attempt);
+- evidence that the failure is a repeated pattern, not a one-off execution
+  mistake;
+- expected improvement metric and how it will be compared;
+- whether the change adds another gate or removes one.
+
+A process review is a design/process review, not a full code gate; it still must
+be read-only and independent of the implementer. If the process change does not
+improve the measured failure after the agreed window, revert to the baseline tag
+and record the result.
+
 ## 4. Finding severity and blocking
 
 | Severity | Meaning | Merge/release |
@@ -130,7 +147,7 @@ Reviewer: worker/session id, model
 HEAD: <sha>
 Scope: files/behavior
 Verdict: ready | ready with caveats | not ready
-Review class: design | WIP | closure
+Review class: design | WIP | closure | process
 Semantic Rule Card / decision table reviewed: yes/no/not applicable
 Findings: ID, severity, file:line, repro, fix, test gap
 What is correct (to avoid false positives)
