@@ -1,49 +1,57 @@
 # P215.3.3b — explicit unknown for unresolved declaration layout
 
-> **Status**: design card only — code not started; independent pre-implementation
-> design review pending.
+> **Status**: design revision after the independent pre-implementation review
+> (artifact `docs/validation/reviews/2026-12-16_e507720f_design.md`, NOT READY,
+> P0=0/P1=4/P2=5); **design re-review pending; no code has started**.
 > **Profile**: arch_update.
 > **Precondition**: P215.3.3a (completed); current cache 5.14 / graph semantics 71.
-> **Scope**: remove silent declaration-layout fallbacks from the shared
-> `layout_resolver` and its assign / wire_init / net node-creation consumers.
-> Unknown layout becomes width/signedness `None`; node/edge creation must never
-> invent `(1,0)`/syntax/default widths for an unresolved declaration.
-> **Non-goals**: query fallback removal (P215.4), actual call-assign destination
-> resolution (P215.3.3c), always/function/struct/element-aware layout and the
-> legacy whole-multidim guard (P215.3.2e), ports, snapshot v2 (P215.5), cache
-> fallback removal (P215.3.2f/g).
+> **Scope**: strict declaration layout from the shared resolver; explicit
+> unknown (width/signed None) and repaired precedence in assign / wire_init /
+> net node creation; internal-declaration width backfill; minimal width-None
+> claim guard for driver/bit claims.
+> **Non-goals**: port declaration layout (new concrete owner P215.3.3d), query
+> fallback removal (P215.4), actual call-assign destination resolution
+> (P215.3.3c), always/function/struct/element-aware layout and the legacy
+> whole-multidim guard (P215.3.2e), snapshot v2 (P215.5), legacy producer
+> deletion (P215.3.2f/g).
 
 ## Task card
 
 ```text
 id / profile:        P215.3.3b / arch_update
 input / requirement: when a declaration's semantic width/signed layout cannot
-                     be resolved, node/edge layout must be explicit unknown
-                     instead of a fabricated (1,0), syntax fallback, or default.
-observed / current:  layout_resolver returns (None,None) for a missing symbol,
-                     but signal_layout calls extract_data_width (whose
-                     unresolved default is (0,0)); assign callers use
-                     `width or (1,0)`; wire_init/net fall back to syntax or
-                     generated-declaration widths; the generic signal-node
-                     helper creates (1,0) unless the name contains '?'.
-expected / target:   strict semantic type layout from the one shared resolver;
-                     missing/unresolved layout -> width=None, signed=None;
-                     assign / wire_init / net use that result verbatim; no
-                     syntax/default fallback in those consumers; edge driver
-                     refs carry width=None (explicit unknown) and no fabricated
-                     node width remains.
-acceptance fixture:  U-TYPE / U-IFACE-ARRAY / U-ASSIGN / U-WIREINIT / U-NET /
-                     U-GENNET / U-HELPER / U-CALL / U-EDGE rows below, plus
-                     known-layout negative controls.
+                     be resolved, node/edge layout must be explicit unknown,
+                     never a fabricated (1,0), syntax fallback, or default.
+observed / current:  signal_layout calls extract_data_width (which defaults
+                     unresolved symbols to (0,0)); assign callers use
+                     `width or (1,0)`; wire_init/net use syntax/generated-
+                     declaration fallbacks; the generic signal-node helper
+                     uses (1,0); bit-select backfill overwrites internal
+                     declaration widths with extract_data_width defaults;
+                     driver/bit claims can verify width-None sources.
+expected / target:   one strict semantic symbol-type source (width, signed,
+                     packed dims) shared by resolver, RefMeta and DriverRef;
+                     unresolved/non-integral layout -> width=None, signed=None;
+                     known layout repairs None/(1,0) placeholders; unknown never
+                     overwrites a known width; resolved DriverRefs carry the
+                     same None sentinel without a new unsupported marker;
+                     contractless net-init edges stay missing_driver; driver/
+                     bit claims return unknown when the deciding node/ref
+                     layout is None.
+acceptance fixture:  U-TYPE / U-IFACE-ARRAY / U-ASSIGN / U-PARENT / U-CALL /
+                     U-WIREINIT / U-NET / U-GENNET / U-HELPER / U-REPAIR /
+                     U-ALIAS / U-NETINIT / U-SUBMODULE / U-BIT-BACKFILL /
+                     U-CLAIM / U-EDGE / U-ELEMENT / U-PORT-BOUNDARY rows.
 baseline gate:       pre-change canonical gate (counts in docs/INDEX) / 0 failed
                      (process-2026-12-15.9).
 variant matrix:      below.
 consumer inventory:  below.
-shared mechanism:    `layout_resolver.signal_layout` from strict semantic
-                     `type_layout`/`_symbol_layout`; width None is the explicit
-                     unknown sentinel (P215.1); consumer node creation uses the
-                     resolver result directly.
-review artifact:     design review pending (required before implementation).
+shared mechanism:    `layout_resolver` strict `_symbol_layout`/`_type_layout`
+                     with one symbol-type helper; width/signed None sentinel
+                     (P215.1); shared repair helper for known declarations;
+                     minimal query claim guard.
+review artifact:     design review pending re-review; initial design NOT READY
+                     P0=0/P1=4/P2=5; no code yet.
 ```
 
 ## Semantic Rule Card
@@ -51,143 +59,234 @@ review artifact:     design review pending (required before implementation).
 ```text
 State axes:
   scope          = module body | generate block/array | interface instance |
-                   interface port member
+                   interface port member | submodule/nested instance
   declaration    = variable | net | interface member
-  type layout    = packed/known layout | non-packed/unknown layout | missing symbol
+  type layout    = known packed/vector/scalar layout | unresolved/non-integral
+                   layout (real/string/unsupported) | missing symbol
+  declaration state = new node | existing placeholder (None) | existing
+                   placeholder ((1,0)) | existing known width
   producer       = resolved DriverRef | contractless net-initializer DRIVER
-  node creation  = declaration node | reference node | structural path node
+  node creation  = declaration authority | reference node | structural path
 
 Decision table:
   symbol found, type layout resolves:
       width = type_layout.width; signed = type_layout.signed; packed_dims known
-      -> node uses that width/signed; edge ref width/signed known
+      -> new node uses that width/signed; RefMeta/DriverRef use same
   symbol found, type layout unresolved (e.g. real/string):
-      width = None; signed = None; packed_dims may be non-packed but width is
-      unknown -> node width/signed None; edge ref width/signed None
+      width = None; signed = None; packed_dims still reported separately if
+      known -> new node/RefMeta/DriverRef use width None and signed None
   symbol absent:
-      width = None; signed = None -> node width/signed None; edge ref width None
-  known declaration, but selected/element reference:
-      this slice does not resolve select layout; P215.3.2e owns element identity
+      width = None; signed = None -> new node width/signed None; DriverRef None
+  known declaration, select/element reference:
+      select layout not resolved here; P215.3.2e owns element identity; no
+      fabricated select width from this slice
   structural hierarchy path node (no declaration):
-      no layout is claimed -> width/signed None (never (1,0))
+      no layout is claimed -> width/signed None
   contractless net-initializer edge:
-      node layout follows the same resolver result; edge remains contractless
-      and is marked missing_driver by the binder (P215.3.2e/3.3c own contract)
+      declaration layout follows the same resolver; edge has no DriverRef and
+      remains missing_driver (P215.3.2e/P215.3.3c own the contract)
+  unresolved/unknown declaration:
+      never substitutes (1,0), syntax width, generated-declaration width or
+      query fallback; known existing width is preserved (unknown never
+      overwrites known)
+  query width-None:
+      driver/bit claim whose deciding node or parent chain has width None
+      returns explicit unknown; known claims keep their prior result
+
+Existing-node precedence (one shared repair helper):
+  resolved known width + existing None/(1,0) -> write known width and signed
+  resolved known width + existing known      -> preserve existing known
+  resolved None width + any existing         -> do not write width
+  resolved signed known + existing signed None -> fill signed
+  resolved signed None + existing known      -> preserve existing signed
+  node with width None: its signedness is None for this contract
 
 Unknown propagation:
-  width=None is the explicit unknown sentinel from P215.1, not COARSE and not a
-  1-bit value. The shared resolver must not default to (0,0)/(1,0), and the
-  assign/wire_init/net consumers must not substitute a syntax width. DriverRef
-  width/signed already carry None when semantic resolution cannot establish
-  them; tests assert node and edge agree. Query-claim handling for width-None
-  nodes remains P215.4 (registered residual below), not silently claimed here.
+  width=None is the explicit unknown sentinel from P215.1, not COARSE and not
+  a 1-bit value. The strict resolver must not default to (0,0)/(1,0); assign,
+  wire_init, net and internal-declaration backfill consumers must not replace
+  it with a syntax/default width. Resolved DriverRef width/signed use the same
+  sentinel; no new endpoint/precision rewrite is added. Query driver/bit claims
+  reject width-None deciding nodes; path/connection claims remain structural
+  reachability claims and are not changed by this slice.
 
 Unique fact source:
   declaration width/signed/packed dimensions come only from the scope-aware
-  `get_signal_symbols` map through `layout_resolver`; node identity remains the
-  `get_signal` semantic hierarchical path.
+  `get_signal_symbols` map through one `_symbol_type` helper and
+  `layout_resolver`; node identity remains the `get_signal` semantic hierarchy
+  path. `get_generate_net_declarations` stops producing a duplicate width/signed
+  source; remaining `extract_data_width` consumers are either migrated here
+  (internal declarations) or explicitly owned by P215.3.3d/P215.3.2e.
 
 Forbidden:
-  no `width or (1,0)`, no `extract_data_width` default masking, no wire_init/net
-  syntax-declaration fallback, no generated-declaration width fallback, no
-  `get_variable_symbols` duplicate, no caller-specific guessing, no query
-  fallback deletion in this slice.
+  no `width or (1,0)`, no default `extract_data_width` masking in the named
+  consumers, no wire_init/net syntax or generated-declaration fallback, no
+  duplicate symbol-type helper, no unknown overwriting a known node width, no
+  caller-specific guessing, no query fallback deletion or path/connection
+  rewrite in this slice.
 ```
 
 ## Variant matrix
 
 | # | Input / probe | Current at baseline | Target |
 |---|---|---|---|
-| U-TYPE | `real r;` / `string s;` declarations | resolver via `extract_data_width` returns `(0,0)/False` (fabricated 1-bit) | node width `None`, signed `None`; no default |
-| U-MISSING | resolver key absent, e.g. interface-port array member | caller materializes `(1,0)/None` | node width `None`, signed `None` |
-| U-IFACE-ARRAY | `ifc u_if[2]; assign u_if[0].q = u_if[0].p;` | member nodes `(1,0)`, index/name folding residual | width/signed `None`; name identity still P215.3.2e |
+| U-TYPE | `real r;` / `string s;` declarations | resolver via `extract_data_width` returns `(0,0)/False`; node fabricated 1-bit | width/signed `None`; one normalized symbol-type source |
+| U-MISSING | resolver key absent | caller materializes `(1,0)/None` | width `None`, signed `None` |
+| U-IFACE-ARRAY | `ifc u_if[2]; assign u_if[0].q = u_if[0].p;` | member nodes `(1,0)`, name index folding residual | width/signed `None`; name identity still P215.3.2e |
 | U-ASSIGN | assign LHS/RHS node with unresolved resolver result | `_declared_layout` result then `width or (1,0)` | use resolver result verbatim; `None` stays `None` |
-| U-PARENT | assign hierarchy path parent `top.g[0]` (no declaration) | structural `(1,0)` placeholder | structural unknown width `None` |
-| U-CALL | call-assign LHS not pre-created | `(1,0)` placeholder | placeholder `None`; actual layout authority P215.3.3c |
+| U-PARENT | hierarchy path parent `top.g[0]` (no declaration) | structural `(1,0)` placeholder | structural unknown `None` |
+| U-CALL | call-assign LHS not pre-created | `(1,0)` placeholder | placeholder `None`; actual resolution P215.3.3c |
 | U-WIREINIT | variable declaration whose shared lookup misses | falls back to `extract_data_width(var_decl)` | no syntax fallback; width/signed `None` |
 | U-NET | top net declaration whose shared lookup misses | falls back to `extract_data_width(net_decl)` | no syntax fallback; width/signed `None` |
-| U-GENNET | generate net whose shared lookup misses | falls back to `g_decl.width/signed` | no generated-declaration fallback; `None` |
-| U-HELPER | generic new signal node from assign/net/alias path with unknown layout | `(1,0)` unless `'?'` in name | width/signed `None`; declaration authority may repair known layouts |
-| U-EDGE | real source `top.r -> top.y` / interface array member edge | node `(0,0)`/`(1,0)`, DriverRef width `None`, edge precision BUS/COARSE | node and DriverRef both explicit unknown; query claim residual P215.4 |
-| U-BRIDGE | whole-multidim guard on unknown packed dimensions | guard can fail open | remains P215.3.2e residual (R-P2-1); not claimed here |
-| K-KNOWN | vector, scalar, signed, multidim packed, generate hierarchy, interface scalar, known net/variable widths | known widths | unchanged value-for-value (negative controls) |
+| U-GENNET | generate net whose shared lookup misses | falls back to `g_decl.width/signed` | no generated-declaration fallback; `None`; remove duplicate producer fields |
+| U-HELPER | generic signal node from assign/net/alias path with unknown layout | `(1,0)` unless `'?'` in name | width/signed `None` |
+| U-REPAIR | existing node None/(1,0), then known declaration; existing known then unknown | known cannot repair None; precedence undefined | known repairs None/(1,0); unknown never overwrites known |
+| U-ALIAS | alias node created before net declaration | generic `(1,0)` then possible repair only from `(1,0)` | generic `None`, known net declaration repairs to known |
+| U-NETINIT | contractless `wire w = expr;` edge | node fallback/edge missing_driver | node follows same resolver; edge remains contractless/missing_driver |
+| U-SUBMODULE | per-instance module nodes + shared cache | cache keyed by module id; no cross-instance leak | same known/unknown result per instance; tests cover nested instance |
+| U-BIT-BACKFILL | BitSelectHandler internal-declaration width backfill | `extract_data_width` can overwrite to `(0,0)` | strict layout; known repairs, unknown does not overwrite |
+| U-CLAIM | `top.r -> top.y` driver claim / bit claim under width-None node | `verified` even with width None | explicit `unknown` with reason; known claims unchanged |
+| U-EDGE | resolved DriverRef with unknown layout | DriverRef width None, signed may be False | width/signed None both for node and DriverRef; no new unsupported marker |
+| U-ELEMENT | packed element/select or unpacked array element | existing legacy width patterns | not resolved here; P215.3.2e owns element identity; no fabricated declaration width |
+| U-PORT-BOUNDARY | port node/connection/extract_port_width | `(1,0,0)` default for unresolved ports | explicitly owned by P215.3.3d; not claimed as non-port agreement |
+| K-KNOWN | vectors, scalars, signed, multidim packed, generate hierarchy, interface scalar, known net/variable, packed struct, unpacked array | known widths | unchanged value-for-value (negative controls) |
 
 Structural parent nodes and call-assign placeholders carry no declaration fact;
 their target is `None`, not a fabricated width. They do not acquire layout
-authority in this slice.
+authority in this slice. Existing-node repair follows the precedence table
+above; tests cover declaration-before-reference and reference-before-declaration
+order (including alias and net-init paths).
 
 ## Consumer inventory
 
 ```text
 shared resolver:          semantic/layout_resolver.py
-                          signal_layout -> strict semantic type layout
-                          signal_packed_dims -> strict unknown when type missing
-semantic traversal:       semantic/exprs_drivers.py (get_signal_symbols)
+                          signal_layout -> strict semantic symbol layout
+                          signal_packed_dims -> same symbol-type helper
+                          one pack/width/signed helper; signed None when width None
+semantic layout source:   semantic/scope_resolver.py
+                          _symbol_layout uses _symbol_type + _type_layout and
+                          normalizes width/signed; RefMeta consumes it
+semantic declarations:    semantic/exprs_drivers.py
+                          get_signal_symbols; get_generate_net_declarations
+                          stops emitting duplicate width/signed fields
 assign:                   extractors/assign_extractor.py
-                          _declared_layout call sites; LHS/RHS node creation;
-                          ternary RHS; call-assign placeholder; parent path nodes
+                          LHS/RHS/ternary creation, parent path nodes, call-assign
+                          placeholder; known-layout repair of existing nodes
 wire_init:                extractors/wire_init_extractor.py create_var_nodes
-                          remove syntax declaration fallback; use shared layout
+                          remove syntax declaration fallback; shared repair
 net:                      extractors/net_decl_extractor.py create_net_decl_edges
-                          top nets, generate nets, initializer source nodes;
-                          remove extract_data_width/g_decl fallbacks;
-                          _ensure_net_node repairs a missing/placeholder width
-generic helper:           driver_extractor._ensure_signal_node / alias/net paths
-                          unknown placeholder -> width None
-edge contract:            ResolvedDriver / DriverRef width=None assertions;
-                          no new endpoint writer; no precision rewrite here
-query boundary:           query/verification.py claim handling for width-None
-                          nodes remains P215.4 (registered residual)
+                          top/generate nets, initializer source nodes; remove
+                          extract_data_width/g_decl fallbacks; _ensure_net_node
+                          repair; contractless edge stays missing_driver
+generic helper:           driver_extractor._ensure_signal_node
+                          new unknown node width/signed None; no early-return
+                          known repair; declaration owners repair later
+bit-select backfill:      bit_select_handler._extract_all_widths and
+                          _propagate_instance_widths for internal declarations
+                          strict layout / known repair; port branch deferred to
+                          P215.3.3d; element/select parent fallback remains
+                          P215.3.2e
+edge contract:            ResolvedDriver/DriverRef width/signed None assertions;
+                          no new unsupported marker; no endpoint/precision rewrite
+query claims:             query/verification.py driver/bit width-None guard;
+                          path/connection structural claims unchanged
+graph repair site:        GraphBuilder._fix_array_element_widths remains
+                          element-aware P215.3.2e; no declaration claim here
+port owner:               P215.3.3d (extract_port_width, port nodes,
+                          connection_extractor port widths, bit-select port
+                          branch; existing `(1,0,0)` default and node/DriverRef
+                          disagreement move there)
 other layout owners:      always/function/struct/element select = P215.3.2e;
-                          ports remain on the existing port extraction contract;
                           call-assign resolution = P215.3.3c
-tests:                    new P215.3.3b regression file; P215.3.3a/P215.3.3
-                          authority tests as negative controls; cache/build
-                          identity; graph/fingerprint and claim/doc tests
-contracts:                CACHE_CONTRACT, PLAN, CURRENT_TODO, CLAIMS,
-                          P215_3_3A_LAYOUT_RESOLVER, P215_3_2_COVERAGE
+tests:                    new P215.3.3b width-None, repair, query, cache and
+                          negative-control tests; existing P215.3.3a/P215.3.3/
+                          P215.3.2b/P215.3.2c/P215.3.2d controls; build identity;
+                          docs/claims/plan; graph fingerprint only if measured
+contracts:                CACHE_CONTRACT (target 5.15/72), SNAPSHOT_SURFACE,
+                          PLAN, CURRENT_TODO, CLAIMS, P215_3_3A/P215_3_3B,
+                          P215_3_2_COVERAGE, P215_4_QUERY_PROVENANCE
 ```
 
-## Unknown propagation and query boundary
+## Version, snapshot and test plan
 
-The graph contract exposes unknown width as `None` (already serialized and
-consumed by consistency checks). A DriverRef already has width/signed `None`
-when the semantic resolver cannot establish them. This slice makes node
-creation agree with that fact and removes declaration fallback chains.
+- Bump `CACHE_VERSION` 5.14 -> **5.15** and `GRAPH_SEMANTICS_VERSION` 71 -> **72**
+  (graph node/DriverRef widths change for unresolved layouts); update
+  `CACHE_CONTRACT` and build-identity tests. `SNAPSHOT_VERSION` remains 1.0;
+  pre-3.3b snapshots retain fabricated widths and must be invalidated/re-saved
+  in P215.5. Run `check_graph_fingerprint`; recapture graph baselines only if
+  measured deltas exist, and record them.
+- Add tests for: real/string variables and DriverRefs (width/signed None);
+  known vector/scalar/signed/multidim/generate/interface/packed-struct/array
+  controls; interface-array members; alias and net-init creation order;
+  declaration-known/unknown precedence both orders; bit-select internal
+  backfill not fabricating; driver/bit claim unknown for width-None and
+  unchanged verified for known; contractless net-init; nested submodule
+  instance; port boundary not claimed. Run targeted tests, static gates,
+  independent review, and the final frozen full gate; no skip/xfail and no
+  golden refresh without an explanation.
 
-The claim surface still does not inspect general width-None nodes: for example
-a `real` source can currently verify a driver claim while its layout is
-unknown. That is a P215.4 query-contract residual, registered rather than
-silently called solved. This slice does not remove query fallback paths or
-change verified/unknown claim semantics.
+## P1/P2 findings from the initial design review and resolution
+
+```text
+P1-1 width-None claims verified
+  -> added minimal driver/bit claim guard in scope; known claims unchanged;
+     regression to fail before and pass after.
+P1-2 signedness of unresolved types
+  -> one _symbol_type/_type_layout source; width None => signed None in both
+     node layout and RefMeta/DriverRef; known signedness preserved.
+P1-3 existing-node repair precedence
+  -> explicit precedence table + shared repair helper; known repairs None/(1,0),
+     unknown never overwrites known; repair sites inventoried and tested.
+P1-4 port layout had no owner
+  -> new concrete plan item P215.3.3d owns port node/connection/bit-select
+     layout and explicit unknown; P215.3.3b bounded to non-port declarations,
+     with P215.3.2e now depending on P215.3.3d.
+P2-1 cache/snapshot/test plan -> specified above (5.15/72, snapshot 1.0,
+     P215.5 re-save, full-gate sequence, explicit test list).
+P2-2 matrix/inventory omissions -> added alias/net-init/repair/submodule/bit-
+     backfill/claim/element/port/known-struct-array rows and consumers.
+P2-3 contractless edge/unsupported marker -> resolved DriverRefs use width/
+     signed None without new marker; contractless net-init stays missing_driver.
+P2-4 duplicate fact source -> one symbol-type helper; remove generate-net
+     width/signed fields; remaining extract_data_width consumers named with
+     owners.
+P2-5 plan/card bookkeeping -> PLAN links this card, P215.3.3d added; INDEX/card
+     status updated after re-review.
+```
 
 ## Out of scope / registered residuals
 
-- Query claim/consumer semantics for width-None nodes: P215.4.
-- Port declaration layout fallback (`extract_port_width` default contract):
-  existing port contract, owner P215.3.2e/P215.4.
-- always/function/struct and element-aware layout: P215.3.2e.
+- Port declaration layout and port node/connection/bit-select propagation:
+  new plan item P215.3.3d, prerequisite of P215.3.2e. The current card does not
+  claim port node/edge agreement.
+- always/function/struct/element-aware layout and GraphBuilder array-element
+  repair: P215.3.2e.
 - Call-assign actual destination layout authority: P215.3.3c.
 - Whole-multidim legacy guard fail-open / unpacked-array element: P215.3.2e
   (R-P2-1).
+- Query fallback removal and broader query semantics beyond the minimal
+  driver/bit width-None guard: P215.4.
+- Snapshot payload/version and pre-3.3b snapshot re-save: P215.5.
 - `get_signal_symbols` traversal exceptions through `_iter_children`: still
   silently shrink the map, now producing explicit unknown; root traversal
-  cleanup remains tracked (P215.3.2e / P215.3.2f).
+  cleanup remains tracked (P215.3.2e/P215.3.2f).
 - Net-initializer `ResolvedDriver` contract absence: P215.3.2e/P215.3.3c.
-- Snapshot payload/version consumer boundary: P215.5.
 
 ## Closure dependency
 
 - P215.3.3c: call-assign destination layout authority.
-- P215.3.2e: always/function/struct/element-aware layout, net-init contract,
-  legacy whole-multidim guard.
+- P215.3.3d: port declaration layout authority incl. explicit unknown.
+- P215.3.2e: always/function/struct/element-aware layout, array-element repair,
+  net-init contract, legacy whole-multidim guard.
 - P215.3.2f/g: delete fallback/legacy producers; snapshot/cache bumps.
-- P215.4: query fallback removal and width-None claim semantics.
+- P215.4: query fallback removal and broader query semantics.
 - P215.5: snapshot v2 and expression-IR invalidation/re-save.
 
 ## Design review requirement
 
-This is a multi-consumer/new-semantic-axis slice. An independent read-only worker
-must review this task card, Semantic Rule Card, unknown propagation and closure
-dependency **before implementation**. The design review must not be replaced by
-a post-hoc WIP review.
+This is a multi-consumer/new-semantic-axis slice. The initial independent
+pre-implementation design review is archived at
+`docs/validation/reviews/2026-12-16_e507720f_design.md` (NOT READY; P0=0/P1=4/P2=5).
+Implementation must wait for a read-only design **re-review** of this revised
+card/plan; it must not be replaced by a post-hoc WIP review.

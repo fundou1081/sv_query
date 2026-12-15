@@ -70,7 +70,7 @@
 | [dev/P215_2_UNIFIED_PRODUCER.md](dev/P215_2_UNIFIED_PRODUCER.md) | **P215.2**: unified expression→endpoint producer ADR |
 | [dev/P215_3_2_COVERAGE.md](dev/P215_3_2_COVERAGE.md) | **P215.3.2**: bit producer coverage inventory and staged class plan; class 3 literal/repeat takeover |
 | [dev/P215_3_3A_LAYOUT_RESOLVER.md](dev/P215_3_3A_LAYOUT_RESOLVER.md) | **P215.3.3a**: shared semantic layout resolver; closed C-245 verified (final closure READY WITH CAVEATS) |
-| [dev/P215_3_3B_EXPLICIT_UNKNOWN.md](dev/P215_3_3B_EXPLICIT_UNKNOWN.md) | **P215.3.3b**: explicit unknown for unresolved declaration layout — design card, variant matrix, consumer inventory (design review pending; no code) |
+| [dev/P215_3_3B_EXPLICIT_UNKNOWN.md](dev/P215_3_3B_EXPLICIT_UNKNOWN.md) | **P215.3.3b**: explicit unknown for unresolved declaration layout — revised design card, matrix, consumer inventory (design re-review pending; no code) |
 | [dev/P215_4_QUERY_PROVENANCE.md](dev/P215_4_QUERY_PROVENANCE.md) | **P215.4a**: query provenance root fix (relative BUS offsets, scalar fill, semantic driver stats; re-review READY WITH CAVEATS + delta READY, P2-2 fixed; direct literal claim closed by P215.3.2d, concat/chain/struct/bridge residuals in P215.4b/P215.4) |
 | [dev/SNAPSHOT_SURFACE.md](dev/SNAPSHOT_SURFACE.md) | **快照能力面矩阵 (P158.9.2)**: 字段级保真 / 命令级支持面 / 显式不保证清单 |
 | [dev/CLAIMS.md](dev/CLAIMS.md) | **claim 台账**: 公开能力的证据与状态 |
@@ -265,6 +265,7 @@
 | [validation/reviews/2026-12-16_1415e286_wip_rereview.md](validation/reviews/2026-12-16_1415e286_wip_rereview.md) | **P215.3.3a WIP re-audit**: READY WITH CAVEATS; P0=0/P1=0; P1-1 closed at 1415e286; resolver consumer proof and default net-init regression verified; P2 residuals registered (sha256 92dae436…) |
 | [validation/reviews/2026-12-16_f98df3f3_closure.md](validation/reviews/2026-12-16_f98df3f3_closure.md) | **P215.3.3a final closure**: READY WITH CAVEATS; P0=0/P1=0/P2=5; P1-1 closed; final code/test/tool tree matches full gate 4111/0; residual backlog and retrospective design-review caveat registered (sha256 c1a59ff1…) |
 | [validation/reviews/2026-12-16_f6f3aec9_final_addendum.md](validation/reviews/2026-12-16_f6f3aec9_final_addendum.md) | **P215.3.3a final docs addendum**: SAFE TO CLOSE/COMMIT; P0=0/P1=0/P2=0 new; code/test/tool hash unchanged; C-245 verified, closure artifact archived/indexed, plan revision 3/current P215.3.3b, docs checks pass (sha256 79780fc1…) |
+| [validation/reviews/2026-12-16_e507720f_design.md](validation/reviews/2026-12-16_e507720f_design.md) | **P215.3.3b pre-implementation design review**: NOT READY; P0=0/P1=4/P2=5; width-None query false-verify, signedness normalization, repair precedence, port layout ownership; revised card + design re-review required before code (sha256 b7b1f27d…) |
 | [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |
