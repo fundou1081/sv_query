@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from .scope_resolver import _packed_dimensions, _symbol_type
+
 _SYMBOL_CACHE_ATTR = "_signal_symbol_layout_cache"
 
 
@@ -44,3 +46,11 @@ def signal_layout(adapter: Any, module: Any, name: str) -> tuple[tuple[int, int]
     if symbol is None:
         return None, None
     return adapter.extract_data_width(symbol), adapter.extract_data_signed(symbol)
+
+
+def signal_packed_dims(adapter: Any, module: Any, name: str) -> int | None:
+    """Return packed dimensions for a whole declared signal, if resolvable."""
+    symbol = signal_symbol(adapter, module, name)
+    if symbol is None:
+        return None
+    return _packed_dimensions(_symbol_type(symbol))

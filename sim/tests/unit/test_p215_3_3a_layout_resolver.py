@@ -117,6 +117,49 @@ endmodule"""
         assert node.is_signed is False
 
 
+def test_net_initializer_whole_multidim_does_not_synthesize_flat_bits():
+    src = """module top();
+  logic [15:0] p;
+  wire [1:0][7:0] w = p;
+  logic [7:0] y;
+  assign y = p[0];
+endmodule"""
+    graph = _graph(src)
+    node = graph.get_node("top.w")
+    assert node is not None
+    assert node.width == (15, 0)
+    assert graph.get_node("top.w[0]") is None
+    assert graph.get_node("top.w[15]") is None
+
+
+def test_variable_and_net_paths_call_the_shared_resolver(monkeypatch):
+    import sv_query.trace.core.extractors.net_decl_extractor as net_ext
+    import sv_query.trace.core.extractors.wire_init_extractor as wire_ext
+
+    wire_calls = []
+    net_calls = []
+    wire_original = wire_ext.signal_symbol
+    net_original = net_ext.signal_layout
+
+    def wire_counted(adapter, module, name):
+        wire_calls.append(name)
+        return wire_original(adapter, module, name)
+
+    def net_counted(adapter, module, name):
+        net_calls.append(name)
+        return net_original(adapter, module, name)
+
+    monkeypatch.setattr(wire_ext, "signal_symbol", wire_counted)
+    monkeypatch.setattr(net_ext, "signal_layout", net_counted)
+    _graph("""module top();
+  logic [1:0][7:0] v;
+  wire [1:0][7:0] w;
+  assign v = w;
+endmodule""")
+    assert "v" in wire_calls
+    assert "w" in net_calls
+
+
 def test_uninstantiated_generate_members_not_in_scope_map():
     src = """module top();
   generate if (0) begin : gone

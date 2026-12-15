@@ -9,6 +9,7 @@ from ...graph.conditional_branch import is_conditional_branch
 from ...graph.models import EdgeKind, NodeKind, TraceEdge, TraceNode
 from ...graph.typed_parent import has_typed_parent_marker
 from ...semantic.driver_contract import get_resolved_driver
+from ...semantic.layout_resolver import signal_packed_dims
 from ..context import GraphBuildContext
 from .cutover_contract import is_target_edge
 
@@ -265,6 +266,36 @@ def expand_slice_bit_nodes(ctx: GraphBuildContext) -> None:
     logger.debug("_expand_slice_bit_nodes: 新增 %d 个位节点", new_nodes)
 
 
+
+
+def _instance_module_for_node(ctx: GraphBuildContext, node_id: str):
+    """Resolve a graph node id to its instance module and relative path."""
+    best_path = ""
+    best_module = None
+    best_relative = ""
+    for path, module in ctx.instance_paths or []:
+        path = str(path)
+        if node_id == path:
+            relative = ""
+        else:
+            prefix = path + "."
+            if node_id[:len(prefix)] != prefix:
+                continue
+            relative = node_id[len(prefix):]
+        if len(path) >= len(best_path):
+            best_path, best_module, best_relative = path, module, relative
+    return best_module, best_relative
+
+
+def _whole_multidim_packed_endpoint(ctx: GraphBuildContext, node_id: str) -> bool:
+    """Same whole-multidim decision as resolved drivers, using the shared map."""
+    if not node_id or ctx is None or ctx.adapter is None or not ctx.instance_paths:
+        return False
+    module, relative = _instance_module_for_node(ctx, node_id)
+    if module is None or not relative:
+        return False
+    dims = signal_packed_dims(ctx.adapter, module, relative)
+    return bool(dims and dims > 1)
 
 def _whole_multidim_packed_driver(edge) -> bool:
     """True when a driver carries a whole multidim packed ref (P215.3.2e pending)."""
@@ -703,6 +734,9 @@ def synthesize_missing_bit_bridges(ctx: GraphBuildContext) -> None:
                 # identity/bit expansion waits for P215.3.2e.  Expanding it here
                 # would make element p[0] collide with bit p[0].
                 if any(_whole_multidim_packed_driver(e) for e in drv_edges):
+                    continue
+                if (_whole_multidim_packed_endpoint(ctx, src)
+                        or _whole_multidim_packed_endpoint(ctx, dst)):
                     continue
                 # dst 已有位级驱动（多驱动/部分赋值）→ 不做，避免把总线拷贝
                 # 混进已有位驱动（语义是多驱动解析，不是同索引覆盖）

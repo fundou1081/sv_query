@@ -1,14 +1,17 @@
 # P215.3.3a — shared layout resolver
 
-> **Status**: WIP — task card / variant matrix / consumer inventory created;
-> implementation not yet frozen or independently reviewed.
+> **Status**: WIP — implementation + P1 fix present; final full gate and closure
+> review pending. The initial independent WIP review was NOT READY with P1-1
+> (net-initializer whole-multidim flat-bit fabrication); the fix guard now uses
+> the shared layout map for contractless net-init edges. P2 residuals below.
 > **Profile**: arch_update.
-> **Precondition**: `[前置: 无]`; base gate 4102 / cache 5.13 / graph semantics 70.
+> **Precondition**: `[前置: 无]`; pre-change gate 4102 / cache 5.13 / graph
+> semantics 70. This slice moves to cache 5.14 / graph semantics 71.
 > **Scope**: one shared declared-layout resolver for assign / wire_init / net node
 > creation, including hierarchical generate names and interface-port members.
 > **Non-goals**: P215.3.3b explicit unknown semantics, P215.3.3c call-assign dst
-> layout, P215.3.2e always/function/struct layout handoff, P215.3.2f/g fallback
-> deletion, P215.4 query fallback removal.
+> layout, P215.3.2e always/function/struct/element-aware layout handoff,
+> P215.3.2f/g fallback deletion, P215.4 query fallback removal.
 
 ## Task card
 
@@ -19,29 +22,62 @@ input / requirement: assign, wire_init and net declaration paths must resolve
                      canonical hierarchical identity and interface-port members
                      must be represented, and multidimensional packed widths
                      must be flattened.
-observed / current:  assign has its own _declared_layout cache/fallback chain
+observed / current:  assign had its own _declared_layout cache/fallback chain
                      (get_signal_symbols -> get_variable_symbols);
-                     wire_init uses get_variable_symbols directly; net paths
-                     use extract_data_width separately;
-                     generate hierarchy names fold to basenames
+                     wire_init used get_variable_symbols directly; net paths
+                     used extract_data_width separately;
+                     generate hierarchy names folded to basenames
                      (`g[0].b` -> `b`; `g0[0].a` -> `a`);
-                     interface-port member layout is absent from the scope map;
-                     multidim packed whole nodes keep the outer range (e.g.
+                     interface-port member layout was absent from the scope map;
+                     multidim packed whole nodes kept the outer range (e.g.
                      (1,0) instead of (15,0)).
 expected / target:   one shared layout resolver used by assign/wire_init/net;
                      semantic hierarchical paths retained as node ids;
                      interface-port member widths/signedness resolved;
                      packed multidimensional whole-signal width is flattened;
-                     no silent width/signedness regression.
+                     no silent width/signedness regression and no flat-bit
+                     fabrication for whole multidim packed nodes until
+                     element-aware identity (P215.3.2e).
 acceptance fixture:  H-LHS / H-RHS / I-PORT / M-WHOLE / W-VAR / N-NET / U-GEN /
-                     S-SIGNED rows below; targeted regression + independent review.
-baseline gate:       4102 passed / 0 failed (process-2026-12-15.9).
+                     S-SIGNED / D-DUP rows below; targeted regression +
+                     independent review.
+baseline gate:       pre-change 4102 passed / 0 failed (process-2026-12-15.9).
 variant matrix:      below.
 consumer inventory:  below.
 shared mechanism:    `layout_resolver` helper over the cached scope-aware
                      declaration map; canonical module-relative hierarchical name
-                     from semantic symbol path; flattened packed width helper.
-review artifact:     pending.
+                     from semantic symbol path; flattened packed width helper;
+                     packed-dimension query for the legacy bridge guard.
+review artifact:     pending (initial WIP review at bf45ab9b: NOT READY P1=1).
+```
+
+## Semantic Rule Card
+
+```text
+State axes:
+  scope          = module body | generate block/array | interface instance |
+                   interface port member
+  declaration    = variable | net | interface member
+  packed shape   = scalar/vector | whole multidim packed | element/select
+  producer       = resolved DriverRef | contractless net-initializer DRIVER
+
+Unique fact source:
+  declaration width/signed/packed_dims and module-relative hierarchical name
+  come only from `semantic/exprs_drivers.get_signal_symbols` through
+  `semantic/layout_resolver` (one cached map per adapter/module).
+
+Shape rules:
+  whole declared signal -> declared layout; multidim packed -> flattened width
+  and packed_dims > 1; module-relative semantic hierarchy -> node id without
+  losing generate indices; interface-port member -> `<port>.<member>` key from
+  the interface connection instance body; element/select identity and
+  always/function/struct layout remain P215.3.2e.
+
+Forbidden:
+  no prefix/suffix repair on folded basenames; no `get_variable_symbols`
+  fallback copy in assign; no duplicate resolver per extractor; no first-`[`
+  bit-slice extraction from canonical hierarchy text (only trailing selects);
+  no expanding a whole multidim packed node into bit ids before P215.3.2e.
 ```
 
 ## Variant matrix
@@ -54,6 +90,7 @@ review artifact:     pending.
 | M-WHOLE | `logic [1:0][7:0] p, q; assign q = p;` | whole node width (1,0) | flattened width (15,0) for p and q |
 | W-VAR | `logic [1:0][7:0] p;` variable declaration path | wire_init resolves via separate variable-symbol path | wire_init uses the shared resolver |
 | N-NET | `wire [1:0][7:0] p;` net declaration path | net path resolves separately | net path uses the shared resolver |
+| N-INIT | `wire [1:0][7:0] w = p;` contractless net-init driver | guard missed missing-driver edges; flat bits fabricated | no flat-bit fabrication; shared layout fallback |
 | U-GEN | uninstantiated generate declarations | map may include uninstantiated names | skip uninstantiated generate children |
 | S-SIGNED | signed generate-local and interface-port members | signedness lost in affected hierarchy paths | declared signedness preserved |
 | D-DUP | `_declared_layout` fallback to get_variable_symbols | duplicate lookup path remains | one shared lookup path; fallback deleted |
@@ -68,33 +105,44 @@ P215.3.2e; unresolved declarations remain for P215.3.3b, not silently invented.
 semantic declarations:    semantic/exprs_drivers.py (get_signal_symbols,
                          _collect_signal_symbols, interface-port members)
                          semantic/scope_resolver.py (_type_layout/_symbol_layout)
-new shared resolver:      semantic/layout_resolver.py (planned)
-extractor node creation:  extractors/assign_extractor.py (_declared_layout and
-                         RHS/LHS node creation)
+shared resolver:          semantic/layout_resolver.py (signal_symbols,
+                         signal_symbol, signal_layout, signal_packed_dims)
+extractor node creation:  extractors/assign_extractor.py (_declared_layout,
+                         RHS/LHS nodes)
                          extractors/wire_init_extractor.py (create_var_nodes)
-                         extractors/net_decl_extractor.py (net nodes)
+                         extractors/net_decl_extractor.py (top/generate nets
+                         and initializer edges)
 name resolution:          extractors/_common.py (HierarchicalValue path)
-bit-slice parsing:        extractors/assign_extractor.py trailing select parsing
+bit-slice formatting:     extractors/_common.py trailing_bit_slice; assign,
+                         driver, and always bit-slice/source consumers
+legacy bridge guard:      builder/passes/bit_expansion.py (resolved-driver and
+                         shared-layout fallback for contractless net-init)
+                         graph_builder.py supplies instance_paths to the guard
+other h.get_signal users: always/function/net get canonical hierarchical names;
+                         their layout ownership remains P215.3.2e
+query consumer:           query/signal.py confidence still uses `[` text
+                         checks; visible as P2-3, owned by P215.4/P215.3.2e
 tests:                    test_p215_3_3_layout_authority.py,
-                         new P215.3.3a regression file, graph/query baselines
-contracts:                P215_3_2_COVERAGE.md, CACHE_CONTRACT, PLAN,
-                         CURRENT_TODO, CLAIMS, reviews
+                         test_p215_3_3a_layout_resolver.py, test_p215_3_2b,
+                         cache/build identity and scanner claims
+contracts:                CACHE_CONTRACT, PLAN, CURRENT_TODO, CLAIMS,
+                         P215_3_2_COVERAGE, review artifacts
 ```
 
-## Root-cause hypotheses (to confirm before coding)
+## Root-cause findings
 
-1. Node creation does not share one semantic layout source; assign has a
-   cache/fallback chain and wire_init uses a separate variable-symbol map.
-2. `get_signal` drops the semantic hierarchical path for `HierarchicalValue`
-   nodes, so generate names become basenames before node identity is built.
-3. `get_signal_symbols` only covers module-body variables/nets and generate
-   blocks; interface-port members need explicit scope entries.
-4. `_type_layout` returns the outer packed range for multidimensional packed
+1. Node creation did not share one semantic layout source; assign had a
+   cache/fallback chain and wire_init used a separate variable-symbol map.
+2. `get_signal` dropped the semantic hierarchical path for `HierarchicalValue`
+   nodes, so generate names became basenames before node identity was built.
+3. `get_signal_symbols` only covered module-body variables/nets and generate
+   blocks; interface-port members needed explicit scope entries.
+4. `_type_layout` returned the outer packed range for multidimensional packed
    declarations instead of the flattened bit width.
 
 ## Shared mechanism decision
 
-- Add one module-level `layout_resolver` helper with a per-module cached
+- One module-level `layout_resolver` helper with a per-module cached
   `get_signal_symbols` view; assign/wire_init/net use it.
 - Resolve `HierarchicalValue` ids by stripping the current module's
   hierarchical prefix from the semantic symbol path; do not rewrite interface
@@ -102,11 +150,37 @@ contracts:                P215_3_2_COVERAGE.md, CACHE_CONTRACT, PLAN,
 - Extend the scope-aware declaration map with interface-port members from the
   port's interface instance body.
 - Use the flattened bit-width layout for multidimensional packed types.
+- Keep element/bit identity coarse until P215.3.2e; the legacy whole-multidim
+  bridge guard uses resolved-driver metadata first and the shared layout map
+  for contractless net-init edges.
 - Preserve explicit fallback behavior until P215.3.3b; do not absorb 3.3b/c.
 
-## First slice decision
+## Closure dependency
 
-The first observable slice is **map + naming + width** for H-LHS/H-RHS/I-PORT/
-M-WHOLE with negative controls for ordinary module-body copies and signedness.
-P215.3.3b will then make unresolved layout explicit unknown; P215.3.3c handles
-call-assign destinations. No bit producer deletion or query fallback removal.
+- P215.3.3b: explicit unknown when declaration layout cannot be resolved.
+- P215.3.3c: call-assign destination layout authority.
+- P215.3.2e: always/function/struct and element-aware identity; must take over
+  the legacy whole-multidim guard and the net-initializer driver contract.
+- P215.3.2f/g: delete fallback/legacy producers; bump snapshot/cache again.
+- P215.4/P215.5: query fallback removal and snapshot v2; P2 residuals below.
+
+## Registered residuals (not silently fixed here)
+
+- Query confidence still treats any `[` in a node id as a bit select, so a
+  canonical generate node such as `top.g[0].b` can report low confidence for a
+  whole-bus driver. This is newly exposed by the naming fix; P215.4 typed-first
+  query/P215.3.2e element identity owns it.
+- Interface-port map covers direct `connection[0]` Variable/Net members;
+  interface-port arrays, interface generate members, and nested interface
+  members remain for P215.3.2e/P215.3.3b.
+- `trailing_bit_slice` is a name-format parser for already-resolved canonical
+  names (not RTL semantic inference). The scanner's current semantic-method
+  rules do not flag this character-level parser; this is registered for the
+  later typed select-provenance work (P215.3.2e/P215.3.2f).
+- Fallback/error policy still differs by consumer (assign direct lookup,
+  wire_init/net syntax fallback, legacy guard fallback); P215.3.3b/c own the
+  explicit-unknown contract.
+- Snapshot payload/node-id consumers are not re-versioned here; P215.5 owns
+  snapshot v2 and the pre-5.13 expression-IR invalidation/re-save.
+- Net-initializer driver contracts are still absent on edges; the P1 guard uses
+  the shared layout map. P215.3.2e/P215.3.3c own the typed contract handoff.

@@ -704,7 +704,7 @@ class GraphBuilder:
     def _synthesize_missing_bit_bridges(self):
         synthesize_missing_bit_bridges(GraphBuildContext(
             self.graph, self.adapter, target_module=self.target_module,
-            root=getattr(self.adapter, "_root", None)))
+            root=getattr(self.adapter, "_root", None), instance_paths=self._instance_paths))
 
     def _lower_port_ternaries(self):
         lower_port_ternaries(GraphBuildContext(self.graph, self.adapter))
