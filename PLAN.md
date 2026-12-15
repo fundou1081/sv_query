@@ -20,6 +20,8 @@
 > `[前置: 无]` 或 `[前置: P..., ...]`；当前项前置必须全部 `已完成`。当前项必须是叶子。
 > 机械校验：`python3 tools/check_plan.py`。
 > 执行顺序：先满足前置，再按 PLAN 顺序选择当前项；不得跳跃执行未完成前置的后继项。
+> 每次更新计划后，必须重新扫描所有未完成叶子，判断是否需新增前置条件；新增/修正必须写回
+> `[前置:]` 并记入变更记录。
 > 父项可整体标 `进行中`（表示该组在做）；**叶子项**最多一项 `进行中`，
 > 且当 `current item` 标为 `进行中` 时，它必须是那个叶子项。
 > **全部完成时**：`current item` 可指向最后完成项并标 `已完成`（无 `待做/进行中/阻塞` 时才允许）。
@@ -661,7 +663,7 @@ P194.2c local session/server reuse + snapshot persistence <已完成>
 -- P194.5a compact capabilities + compact result/evidence surface <已完成>
 -- P194.5b controlflow semantic labeling + claim schema discoverability <已完成>
 -- P194.5c session/CLI paths parity + JSON-mode quiet default <已完成>
--- P194.5d defensible external benchmark harness + real token measurement (blocked by external benchmark + charter acceptance gates) [前置: 无] <阻塞>
+-- P194.5d defensible external benchmark harness + real token measurement (blocked by external benchmark + charter acceptance gates) [前置: P194.5h] <阻塞>
 -- P194.5e compact trace must preserve uncertainty/truncation markers <已完成>
 -- P194.5f controlflow mixed-driver labeling + semantic inline classification <已完成>
 -- P194.5g session paths endpoint validation + failure parity <已完成>
@@ -911,7 +913,7 @@ P193 external trial readiness (2026-11-21 review) <进行中>
 -- P193.7 desensitized miss-report template + local redaction guide <已完成>
 -- P193.8 local-only logs + no-telemetry statement <已完成>
 -- P193.9 external beta contract page（稳定/不承诺/冷启动预期） <已完成>
--- P193.10 first 2–3 heterogeneous trial users + feedback loop [前置: 无] <待做>
+-- P193.10 first 2–3 heterogeneous trial users + feedback loop [前置: P193.1, P193.2, P193.3, P193.4, P193.5, P193.6, P193.7, P193.8, P193.9] <待做>
 
 P190 diagnose timescale trigger investigation (2026-11-18 review) <已完成>
 -- P190.1 reproduce MissingTimeScale conditions + fix or retire claim <已完成>
@@ -1373,3 +1375,4 @@ P4 已完成归档 <已完成>
 | 2026-12-07 | P207.1/P207.2 完成：release_preflight + freeze/单次 gate/批量 P2/CI 证据纪律；gate 3710 |
 | 2026-12-07 | P207.3 dry-run：0.3.16 发布，实测 2h26m（超 60m 目标）；发现并修复 preflight bookkeeping P1 |
 | 2026-12-15 | 计划树语义修正：P215.2 进行中→已完成；P215.3.2 待做→进行中；P215.3.3 已完成→进行中；P215.4 待做→阻塞；P194/P194.5/P193 父项状态随子项修正；current P215.4→P215.3.3a；引入 [前置:] 与任务选择理由；P215.4 WIP stash 不计为计划进展 |
+| 2026-12-15 | 未完成项前置复查：P194.5d 补前置 P194.5h；P193.10 补前置 P193.1–P193.9；确认其他活跃叶子前置无需新增；新增“每次计划更新后重扫未完成叶子”的强制规则 |

@@ -3,7 +3,7 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-15（计划树语义修正：当前项改为 P215.3.3a；P215.4 fallback deletion 标为阻塞；补前置条件和任务选择理由；详见 [PLAN.md](PLAN.md) 变更记录）
+> **最后更新**: 2026-12-15（计划树语义修正 + 未完成项前置复查：当前项改为 P215.3.3a；P215.4 fallback deletion 阻塞；P194.5d/P193.10 补显式前置；详见 [PLAN.md](PLAN.md) 变更记录）
 
 ---
 

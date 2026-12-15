@@ -92,7 +92,8 @@ tag 前必须通过 `tools/release_preflight.py --tag <tag> --review <artifact> 
 1. 更新 `PLAN.md`：当前阶段每个计划项写 `(目的: ...)`；当前项/活跃叶子写
    `[前置: 无]` 或 `[前置: P...]`，并在 `current item` 下写“当前主任务”块
    （前置/选择理由/目的/本步只做/完成判据/禁止/下一步）；发现矛盾先按
-   [PLANNING_DISCIPLINE](docs/dev/PLANNING_DISCIPLINE.md) 做历史调整；
+   [PLANNING_DISCIPLINE](docs/dev/PLANNING_DISCIPLINE.md) 做历史调整；更新后
+   重新扫描全部未完成叶子，判断是否需要新增前置条件，并写回 `[前置:]`；
 2. 做窄的可观察改动；
 3. 补测试与文档；
 4. 按门禁分层跑（细则见 [TESTING.md](TESTING.md)「门禁分层」）：
