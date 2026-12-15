@@ -57,6 +57,7 @@
 | [process_components/NEW_PROJECT_CHECKLIST.md](process_components/NEW_PROJECT_CHECKLIST.md) | **新项目流程落地清单**: starter tree、阶段 checklist、不可照搬项 |
 | [process_components/PROCESS_LEDGER_SCOPE.md](process_components/PROCESS_LEDGER_SCOPE.md) | **process ledger 适用范围**: SVQ 专用 adapter / 通用核心边界 / 配置化与独立包方案 |
 | [process_components/iter-debug-all-in-one.md](process_components/iter-debug-all-in-one.md) | **iter-debug 参考模板**: 完整 all-in-one 协议、安装命令、记录模板、停止条件、cleanup 与自检 |
+| [process_components/loop-example-cardinal-ru-ini-generator.md](process_components/loop-example-cardinal-ru-ini-generator.md) | **agent-created loop 示例**: 可执行控制契约、阶段门禁、失败/回滚策略、证据 receipt、当前活动坐标 |
 | [dev/loop_profiles/issue_fix.md](dev/loop_profiles/issue_fix.md) | **issue_fix profile**: reproducer + regression + 删除旧实现；max 3 |
 | [dev/loop_profiles/new_feature.md](dev/loop_profiles/new_feature.md) | **new_feature profile**: capability gap + vertical slice + 验收；max 5 |
 | [dev/loop_profiles/arch_update.md](dev/loop_profiles/arch_update.md) | **arch_update profile**: ADR + migration + rollback + 人工确认；max 8 |
