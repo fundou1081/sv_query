@@ -5,6 +5,7 @@ import json
 
 from tools.process_ledger import (
     append_event,
+    artifact_marker_errors,
     compute_markers,
     load_events,
 )
@@ -24,6 +25,7 @@ def _review(**over):
         "predicate": "predicate",
         "new_axis": False,
         "process_version": "test",
+        "artifact": "docs/validation/reviews/r.md",
     }
     event.update(over)
     return event
@@ -89,3 +91,13 @@ def test_tampered_event_fails_hash_chain(tmp_path):
     ledger.write_text("\n".join(lines) + "\n", encoding="utf-8")
     _, errors = load_events(ledger)
     assert any("event_hash mismatch" in error for error in errors)
+
+
+def test_review_artifact_parity_requires_event():
+    events = [{"kind": "review",
+               "artifact": "docs/validation/reviews/a.md"}]
+    errors = artifact_marker_errors(events, [
+        "docs/validation/reviews/a.md",
+        "docs/validation/reviews/b.md",
+    ])
+    assert errors == ["unrecorded review artifact: docs/validation/reviews/b.md"]

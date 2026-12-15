@@ -403,7 +403,7 @@ WIP review 必须显式标 `WIP`，不能当 closure/full-gate 证据。同一�
 
 流程文档改动必须记录在 [REPAIR_PLAYBOOK](REPAIR_PLAYBOOK.md) §0.3 的版本表，
 并保留可比较的 Git tag；不以 Markdown 副本作为唯一备份。review、reflection、
-process-update 事件通过 `tools/process_ledger.py` 追加到
+process-update 事件通过 `./svq-ledger` 追加到
 `docs/dev/PROCESS_LEDGER.jsonl`；open marker 由 `check` 机械拦截。
 
 ### Stage 7 — RECORD / CLOSE
@@ -556,7 +556,7 @@ python3 tools/check_semantic_regex.py
 python3 tools/check_crap.py
 python3 tools/check_docs.py --strict
 python3 tools/check_plan.py
-python3 tools/process_ledger.py check
+./svq-ledger check --base process-2026-12-15.3
 python3 tools/check_graph_fingerprint.py --check
 
 # 最终收口/发布前：对最终冻结树只跑一次完整 canonical

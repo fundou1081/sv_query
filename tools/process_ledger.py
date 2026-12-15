@@ -22,6 +22,7 @@ import argparse
 import hashlib
 import json
 import re
+import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -38,8 +39,8 @@ EVENT_FIELDS = {
         {"version", "tag", "summary"}, {"commit"}),
     "review": (
         {"item", "slice", "review_class", "round", "verdict", "p0", "p1",
-         "p2", "predicate", "new_axis", "process_version"},
-        {"artifact", "no_progress", "notes"}),
+         "p2", "predicate", "new_axis", "process_version", "artifact"},
+        {"no_progress", "notes"}),
     "reflection": (
         {"item", "predicate", "trigger", "decision", "summary",
          "process_version"},
@@ -175,6 +176,36 @@ def append_event(payload: dict, path: Path = LEDGER,
     return record
 
 
+def _git(args: list[str], root: Path) -> str:
+    result = subprocess.run(["git", *args], cwd=root, capture_output=True,
+                            text=True, check=False)
+    if result.returncode:
+        raise LedgerError(f"git {' '.join(args)} failed: {result.stderr.strip()}")
+    return result.stdout
+
+
+def changed_review_artifacts(base_ref: str, root: Path = ROOT) -> list[str]:
+    """Review artifacts added/modified since a baseline (working tree included)."""
+    tracked = _git(["diff", "--name-only", "--diff-filter=AMR", base_ref, "--",
+                    "docs/validation/reviews"], root)
+    untracked = _git(["ls-files", "--others", "--exclude-standard", "--",
+                      "docs/validation/reviews"], root)
+    paths = {line.strip() for line in (tracked + untracked).splitlines()
+             if line.strip().endswith(".md")}
+    paths.discard("docs/validation/reviews/README.md")
+    return sorted(paths)
+
+
+def artifact_marker_errors(events: list[dict], artifacts: list[str]) -> list[str]:
+    """Every changed review artifact needs a matching ledger review event."""
+    recorded = {
+        event.get("artifact") for event in events
+        if event.get("kind") == "review" and event.get("artifact")
+    }
+    return [f"unrecorded review artifact: {path}"
+            for path in artifacts if path not in recorded]
+
+
 def compute_markers(events: list[dict]) -> dict:
     """Return the markers still open after replaying ledger events."""
     reflection_required: dict[tuple[str, str], dict] = {}
@@ -250,7 +281,7 @@ def main(argv: list[str] | None = None) -> int:
         cmd.add_argument("--p1", type=int, required=True)
         cmd.add_argument("--p2", type=int, required=True)
         cmd.add_argument("--predicate", required=True)
-        cmd.add_argument("--artifact", default="")
+        cmd.add_argument("--artifact", required=True)
         cmd.add_argument("--process-version", default=current_process_version())
         cmd.add_argument("--new-axis", action="store_true")
         cmd.add_argument("--no-progress", action="store_true")
@@ -289,6 +320,8 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("--path", type=Path, default=LEDGER)
     check.add_argument("--json", action="store_true")
     check.add_argument("--allow-open", action="store_true")
+    check.add_argument("--base", default=None,
+                       help="require a review event for every review artifact changed since this ref")
 
     status = sub.add_parser("status")
     status.add_argument("--path", type=Path, default=LEDGER)
@@ -298,6 +331,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "check" or args.command == "status":
         events, errors = load_events(args.path)
         markers = compute_markers(events)
+        if getattr(args, "base", None):
+            try:
+                artifacts = changed_review_artifacts(args.base)
+            except LedgerError as exc:
+                errors.append(str(exc))
+            else:
+                errors.extend(artifact_marker_errors(events, artifacts))
         if args.json:
             print(json.dumps({"events": len(events), "errors": errors,
                               "markers": markers}, indent=2, ensure_ascii=False))
@@ -324,8 +364,7 @@ def main(argv: list[str] | None = None) -> int:
             "p2": args.p2, "predicate": args.predicate,
             "new_axis": args.new_axis, "process_version": args.process_version,
         })
-        if args.artifact:
-            payload["artifact"] = args.artifact
+        payload["artifact"] = args.artifact
         if args.no_progress:
             payload["no_progress"] = True
     elif args.command == "record-reflection":

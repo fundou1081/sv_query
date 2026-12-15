@@ -1,7 +1,7 @@
 # REPAIR PLAYBOOK — 状态表与矩阵先行的语义修复流程
 
 > **Status**: active process contract (2026-12-15, expanded after P215.4 nested-slice WIP review: matrix-first + semantic rule card + closure dependency + design review)
-> **Process version**: `process-2026-12-15.3` (previous: `process-2026-12-15.2` @ `f30b8a1e`)
+> **Process version**: `process-2026-12-15.4` (previous: `process-2026-12-15.3` @ `b1bbdd30`)
 > **Applies to**: semantic/graph/query/verification/cache repairs with multiple
 > variants, especially P0/P1-class fixes. Use it for every P215 remaining item.
 > **Companions**: [dev_loop](dev_loop.md),
@@ -62,18 +62,34 @@ metadata。它们不是七个独立 bug，而是同一个判定函数没有写�
 - **Git tag/commit 是备份的唯一事实源**。不要把复制一份 Markdown 当主备份；
   副本会漂移。需要查看旧流程用 `git show <tag>:docs/dev/...`，需要回退用
   `git restore --source=<tag> -- <process docs>`。
-- 当前版本 `process-2026-12-15.3`；上一版 `process-2026-12-15.2`（`f30b8a1e`）。
-  本次变更的基线 tag 为 `process-2026-12-15.2`。
+- 当前版本 `process-2026-12-15.4`；上一版 `process-2026-12-15.3`（`b1bbdd30`）。
+  本次变更的基线 tag 为 `process-2026-12-15.3`。
 
 | 版本 | 基线/标签 | 变更摘要 | 对比/回退 |
 |---|---|---|---|
 | `process-2026-12-15.1` | `8d9c54dd` / `process-2026-12-15.1` | Semantic Rule Card、closure dependency、design review、WIP/two-strike | `git diff process-2026-12-15.1..process-2026-12-15.2 -- docs/dev/` |
 | `process-2026-12-15.2` | `f30b8a1e` / `process-2026-12-15.2` | 多次失败后的流程反思、流程版本/备份/回退 | `git restore --source=process-2026-12-15.1 -- docs/dev/REPAIR_PLAYBOOK.md docs/dev/dev_loop.md docs/dev/CODE_REVIEW_PROTOCOL.md docs/dev/loop_profiles/arch_update.md` |
-| `process-2026-12-15.3` | 本提交 / `process-2026-12-15.3` | 追加式哈希链 process ledger、review/reflection/process-update 记号、门禁检查 | `git restore --source=process-2026-12-15.2 -- docs/dev/REPAIR_PLAYBOOK.md docs/dev/dev_loop.md docs/dev/CODE_REVIEW_PROTOCOL.md tools/process_ledger.py tools/run_gates.sh` |
+| `process-2026-12-15.3` | `b1bbdd30` / `process-2026-12-15.3` | 追加式哈希链 process ledger、review/reflection/process-update 记号、门禁检查 | `git restore --source=process-2026-12-15.2 -- docs/dev/REPAIR_PLAYBOOK.md docs/dev/dev_loop.md docs/dev/CODE_REVIEW_PROTOCOL.md tools/process_ledger.py tools/run_gates.sh` |
+| `process-2026-12-15.4` | 本提交 / `process-2026-12-15.4` | `./svq-ledger` 便利入口；review artifact ↔ ledger parity 检查；run_gates 以 `.3` 为 artifact 基线 | `git restore --source=process-2026-12-15.3 -- svq-ledger tools/process_ledger.py tools/run_gates.sh docs/dev/REPAIR_PLAYBOOK.md docs/dev/dev_loop.md docs/dev/CODE_REVIEW_PROTOCOL.md` |
 
 流程变更若超过两轮仍无预期改善，按 §0.2 回退到上一版 tag，并记录失败原因。
 
 ### 0.3.1 Process ledger（机械记录与不可磨灭记号）
+
+便利入口（推荐仓库内使用）：
+
+```bash
+./svq-ledger status
+./svq-ledger check --base process-2026-12-15.3
+./svq-ledger record-review ...
+./svq-ledger record-reflection ...
+./svq-ledger record-process-update ...
+```
+
+`./svq-ledger` 只是调用 `tools/process_ledger.py` 的薄封装；CI/门禁也可直接用
+`./svq-ledger check --base process-2026-12-15.3`。完整门禁通过
+`tools/run_gates.sh` 自动执行该检查。
+
 
 `docs/dev/PROCESS_LEDGER.jsonl` 是追加式事件账本；每项含 `seq`、时间、
 `prev_hash`、`event_hash`。事件不能静默改写：`check` 会重算哈希链，改动任意
@@ -83,17 +99,17 @@ metadata。它们不是七个独立 bug，而是同一个判定函数没有写�
 
 ```bash
 # 一次 review（WIP/design/closure/process）
-python3 tools/process_ledger.py record-review   --item P215.4 --slice nested --review-class WIP --round 1   --verdict changes_required --p0 0 --p1 2 --p2 1   --predicate packed_member_unknown   --artifact docs/validation/reviews/....md --new-axis
+./svq-ledger record-review   --item P215.4 --slice nested --review-class WIP --round 1   --verdict changes_required --p0 0 --p1 2 --p2 1   --predicate packed_member_unknown   --artifact docs/validation/reviews/....md --new-axis
 
 # 流程反思（反思结论为 update_process 时产生 PROCESS_UPDATE_REQUIRED）
-python3 tools/process_ledger.py record-reflection   --item P215.4 --predicate packed_member_unknown   --trigger new_axis --decision update_process --summary "..."
+./svq-ledger record-reflection   --item P215.4 --predicate packed_member_unknown   --trigger new_axis --decision update_process --summary "..."
 
 # 流程更新（清除对应的 PROCESS_UPDATE_REQUIRED）
-python3 tools/process_ledger.py record-process-update   --version process-2026-12-15.4   --baseline-tag process-2026-12-15.3   --rollback "git restore --source=process-2026-12-15.3 -- docs/dev/..."   --expected-metric "next review rounds" --summary "..."
+./svq-ledger record-process-update   --version process-2026-12-15.4   --baseline-tag process-2026-12-15.3   --rollback "git restore --source=process-2026-12-15.3 -- docs/dev/..."   --expected-metric "next review rounds" --summary "..."
 
 # 当前 open markers / 完整性检查（full gate 会运行 check）
-python3 tools/process_ledger.py status
-python3 tools/process_ledger.py check
+./svq-ledger status
+./svq-ledger check --base process-2026-12-15.3
 ```
 
 记号：
@@ -109,6 +125,12 @@ python3 tools/process_ledger.py check
 **不可磨灭的边界**：文件系统本身可写；不可磨灭性来自追加式哈希链 +
 Git 提交/tag。不要编辑旧行来清除 marker；只能追加 reflection/process_update。
 如需保留更强外部证据，推送对应 process tag。
+
+**仓库内无法单独强制的一层**：GitHub 分支保护/required checks 是远端设置。
+要让“review 未记录则不能合并”真正生效，main/develop 必须启用分支保护，
+把 `Tests` workflow（内部运行 `run_gates.sh` 和 `./svq-ledger check`）设为
+required check，并禁止直接 push/maintainers bypass；否则本地和 CI 检查都可能
+被绕过。
 
 
 ## 1. 先状态表与矩阵，后代码
