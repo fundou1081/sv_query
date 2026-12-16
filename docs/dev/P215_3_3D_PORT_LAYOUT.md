@@ -108,11 +108,10 @@ shared mechanism:    `layout_resolver.port_layout` over
                      port-derived member nodes. No second declaration map; no
                      extract_port_width/bitWidth authority; no neighbour-width
                      or select-width guess; no map-miss clear.
-review artifact:     r1 NOT READY P0=0/P1=2/P2=13 at c665a0ae
-                     (/tmp/p215_3_3d_design_review.md); r2 re-review NOT READY
-                     P0=0/P1=2/P2=6 at 851ce138
-                     (/tmp/p215_3_3d_design_rereview.md); r3 resolves P1-3 and
-                     P1-2R and dispositions P2-14..P2-19; re-review pending.
+review artifact:     design r1/r2 NOT READY, r3 READY WITH CAVEATS P0=0/P1=0/P2=4
+                     at 6cfb98ea; WIP r1/r2 READY WITH CAVEATS P0=0/P1=0/P2=12/3;
+                     final closure READY WITH CAVEATS P0=0/P1=0/P2=3 at 2504a638;
+                     docs-only final addendum READY WITH CAVEATS P2=1 wording fix.
 ```
 
 ## Semantic Rule Card
@@ -500,6 +499,10 @@ full canonical:     deferred to P215.6 per user instruction (incremental series)
 residuals:          N-MISSING-PARENT behavioural test, conditional
                     N-UNKNOWN-NO-BITS assertion, old-snapshot port_derived
                     tagging residual; P-ENDPOINT-STATS owned by P215.3.2e/P215.4
+final addendum:     READY WITH CAVEATS P0=0/P1=0/P2=1 at b64ef9c2 (stale task-card
+                    review-artifact line); fixed docs-only; code/test/tool
+                    unchanged; artifact
+                    docs/validation/reviews/2026-12-16_b64ef9c2_final_addendum.md
 ```
 
 ## WIP review P2 dispositions (d67b2df3)
