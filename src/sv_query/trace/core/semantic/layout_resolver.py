@@ -326,3 +326,82 @@ def repair_known_layout(node: Any, width: tuple[int, int] | None,
         node.is_signed = signed
     elif getattr(node, "is_signed", None) is None and signed is not None:
         node.is_signed = signed
+
+
+#: Node extra key recording which authority wrote an element/select layout.
+LAYOUT_SOURCE = "layout_source"
+LAYOUT_REF = "layout_ref"
+LAYOUT_SOURCE_SEMANTIC = "semantic"
+LAYOUT_SOURCE_UNKNOWN = "unknown"
+
+
+def _ensure_extra(node: Any) -> dict:
+    extra = getattr(node, "extra", None)
+    if not isinstance(extra, dict):
+        extra = {}
+        node.extra = extra
+    return extra
+
+
+def _write_ref_width(node: Any, width: tuple[int, int] | None,
+                     signed: bool | None) -> None:
+    """Single-writer precedence for element/select layout facts.
+
+    ``None`` is explicit unknown: it never overwrites an existing known value,
+    and an existing known/semantic ``(0,0)`` scalar is never cleared (P2-C).
+    Only a semantic fact may replace a legacy ``(1,0)`` placeholder.
+    """
+    if width is None:
+        return
+    existing = getattr(node, "width", None)
+    if existing is None or existing == (1, 0):
+        node.width = width
+        node.is_signed = signed
+    elif getattr(node, "is_signed", None) is None and signed is not None:
+        node.is_signed = signed
+
+
+def _apply_meta_to_node(node: Any, meta: Any, width: Any) -> None:
+    signed = getattr(meta, "signed", None)
+    _write_ref_width(node, width, signed)
+    base_id = getattr(meta, "base_id", "") or ""
+    if (base_id and base_id != getattr(node, "id", None)
+            and not getattr(node, "parent", None)):
+        node.parent = base_id
+    extra = _ensure_extra(node)
+    extra[LAYOUT_SOURCE] = (LAYOUT_SOURCE_SEMANTIC if width is not None
+                            else LAYOUT_SOURCE_UNKNOWN)
+    meta_id = getattr(meta, "id", "")
+    if meta_id:
+        extra[LAYOUT_REF] = meta_id
+    select = getattr(meta, "select", None)
+    if select is not None:
+        extra["ref_select"] = getattr(select, "kind", None)
+
+
+def _materialize_parents(meta: Any, ensure_node: Any) -> None:
+    for parent_meta in getattr(meta, "parents", ()) or ():
+        parent_id = getattr(parent_meta, "id", "")
+        if parent_id and ensure_node is not None:
+            parent_node = ensure_node(parent_id, parent_meta)
+            apply_ref_layout(parent_node, parent_meta, ensure_node=ensure_node)
+
+
+def apply_ref_layout(node: Any, meta: Any, *,
+                     ensure_node: Any = None) -> Any:
+    """Sole writer of element/select width/signed/parent/select facts.
+
+    ``meta`` is a ``RefMeta`` from ``resolve_expr`` (or a node-only fact from
+    the same creation point).  Intermediate element parents in
+    ``meta.parents`` are materialized recursively when ``ensure_node`` is
+    provided; each level takes its own semantic element width, never the whole
+    multidimensional value width.  The write is idempotent and never overwrites
+    an existing known value with unknown.  Ports are owned by P215.3.3d.
+    """
+    if node is None or meta is None:
+        return node
+    if getattr(node, "is_port", False):
+        return node
+    _apply_meta_to_node(node, meta, getattr(meta, "width", None))
+    _materialize_parents(meta, ensure_node)
+    return node

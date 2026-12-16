@@ -55,8 +55,8 @@ Every entry self-describes:
 ```json
 {
   "capabilities": ["graph", "mig"],
-  "graph_semantics": "74",
-  "cache_schema": "5.17",
+  "graph_semantics": "75",
+  "cache_schema": "5.18",
   "build_identity": {...}
 }
 ```
@@ -64,10 +64,13 @@ Every entry self-describes:
 Version axes are independent: `CACHE_VERSION` (graph/build schema),
 `SNAPSHOT_VERSION` (snapshot payload), `IR_VERSION` (expression IR). A graph-shape
 or endpoint-producer change bumps `CACHE_VERSION`; a snapshot endpoint-kind change
-bumps `SNAPSHOT_VERSION`. Current cache schema is 5.17 (P215.3.3d: one port
+bumps `SNAPSHOT_VERSION`. Current cache schema is 5.18 (P215.3.2e-1: select-aware
+element/select layout, per-leaf `RefMeta`/`DriverRef` expression metadata and the
+single `apply_ref_layout` writer; graph semantics 75). The 5.17 schema
+(P215.3.3d: one port
 declaration layout authority over the shared layout resolver, explicit
 port unknown, traversal-boundary map completeness and provenance-driven port
-claims; graph semantics 74). The 5.16 schema (P215.3.3c: one canonical call-assign/binary-invocation
+claims; graph semantics 74) is superseded. The 5.16 schema (P215.3.3c: one canonical call-assign/binary-invocation
 destination identity and declaration-layout authority sharing the normal-assign
 path and layout resolver; graph semantics 73) is superseded. The 5.15 schema
 (P215.3.3b: strict
@@ -107,15 +110,20 @@ P215.3.2c class-2 shape; the 5.8/65 schema is the P215.3.2b class-1 shape; the
 earlier 5.7/64 shape was invalidated by the multidim refusal.
 
 `ResolvedDriver`/`DriverRef` JSON gains an optional `packed_dims` field
-(P215.3.2b multidim root fix). It is emitted only when the shared semantic
-resolver reports more than one packed dimension and defaults to `1` on read, so
-the `SNAPSHOT_VERSION` payload axis is unchanged; older cache entries are
-already rejected by the 5.15/5.16/5.17 bump. Snapshot payloads are not keyed by graph
+(P215.3.2b multidim root fix). P215.3.2e-1 emits it whenever the remaining
+packed dimensions differ from `1` (so a bit select's `0` survives round-trip)
+and defaults to `1` only for an absent field, so the `SNAPSHOT_VERSION` payload
+axis is unchanged; older cache entries are
+already rejected by the 5.15/5.16/5.17/5.18 bump. Snapshot payloads are not keyed by graph
 semantics. P215.3.3d adds one **additive payload field**,
 `port_layout_authority: "p215.3.3d-v1"` (payload/object metadata only; not a
-`SignalGraph.to_dict` node/edge field). `SNAPSHOT_VERSION` stays 1.0 because the
-node/edge payload shape did not change; unmarked/unknown markers load as legacy
-port-claim graphs. Any local graph snapshot written from the rejected
+`SignalGraph.to_dict` node/edge field). P215.3.2e-1 adds two more additive
+payload fields, `element_layout_authority: "p215.3.2e-element-v1"` and
+`expression_layout_authority: "p215.3.2e-expr-v1"` (also payload/object
+metadata only). `SNAPSHOT_VERSION` stays 1.0 because the
+node/edge payload shape did not change; unmarked/unknown/future markers load as
+legacy for that fact family and the claim path forces the affected element/
+expression layout to explicit unknown. Any local graph snapshot written from the rejected
 initial-draft 5.10/67 tree must be regenerated. No committed or released
 snapshot has that intermediate marker shape.
 

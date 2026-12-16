@@ -83,6 +83,10 @@ class RefMeta:
     array_element: bool = False
     select: SelectInfo | None = None
     packed_dims: int = 1
+    #: P215.3.2e: immediate-parent-first chain of selected element identities.
+    #: ``q[1][1]`` carries ``(q[1], q)`` so one writer can materialize every
+    #: intermediate parent width from its own semantic result type.
+    parents: tuple[RefMeta, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -142,46 +146,79 @@ def _layout_named_value(r: _AstResolver, expr: object) -> RefMeta:
                    dynamic=False, packed_dims=dims)
 
 
+def _value_parents(value_expr: object, value_meta: RefMeta | None) -> tuple[RefMeta, ...]:
+    if value_meta is None or not value_meta.id:
+        return ()
+    return (value_meta,) + value_meta.parents
+
+
+def _element_select_kind(value_expr: object,
+                         remaining_dims: int) -> tuple[str, bool]:
+    """Classify an ElementSelect from structure, never a fabricated width.
+
+    A select directly on an unpacked array is an array element; a packed select
+    whose result still has remaining packed dimensions is an element; a select
+    that yields a scalar packed value is a bit.  ``logic [1:0][7:0] m[2]``
+    m[0] is an array element, m[0][1] a packed sub-element, q[1][1][3] a bit.
+    """
+    value_ty = getattr(value_expr, "type", None)
+    if bool(getattr(value_ty, "isUnpackedArray", False)):
+        return "element", True
+    return ("element", False) if remaining_dims > 0 else ("bit", False)
+
+
 def _layout_element_select(r: _AstResolver, expr: object) -> RefMeta:
-    base = r._ref_path(getattr(expr, "value", None))
-    base_expr = getattr(expr, "value", None)
-    base_sym = getattr(base_expr, "symbol", None)
-    width, signed, is_array, dims = _symbol_layout(base_sym)
-    sel = r._select_info(getattr(expr, "selector", None))
-    select_text = r._select_text(getattr(expr, "selector", None))
-    if dims > 1 and sel.msb is not None:
-        elem_ty = getattr(_canonical_type(_symbol_type(base_sym)),
-                          "elementType", None)
-        elem_width, elem_signed = _type_layout(elem_ty)
-        return RefMeta(
-            id=f"{base}[{select_text}]",
-            width=elem_width if elem_width is not None else width,
-            signed=elem_signed if elem_signed is not None else signed,
-            base_id=base, array_element=False,
-            select=SelectInfo("element", sel.msb, None),
-            dynamic=False, packed_dims=dims)
-    return RefMeta(id=f"{base}[{select_text}]",
-                   width=width if is_array else (0, 0),
-                   signed=signed, base_id=base,
-                   array_element=is_array, select=sel,
-                   dynamic=r.is_dynamic(expr), packed_dims=dims)
+    """Select-aware element/bit layout from the select's own result type.
+
+    The old code read ``value.symbol``; a nested ``ElementSelect`` has no
+    symbol, so ``q[1][1]`` collapsed to 1 bit.  The semantic result type is
+    authoritative for the selected value, and its ``value`` path is the immediate
+    parent identity.
+    """
+    value_expr = getattr(expr, "value", None)
+    base = r._ref_path(value_expr)
+    value_meta = r.layout(value_expr) if value_expr is not None else None
+    result_ty = getattr(expr, "type", None)
+    width, signed = _type_layout(result_ty)
+    remaining_dims = _packed_dimensions(result_ty)
+    kind, array_element = _element_select_kind(value_expr, remaining_dims)
+    selector = getattr(expr, "selector", None)
+    select_text = r._select_text(selector)
+    index = r._const_value(selector)
+    dynamic = r.is_dynamic(expr) or bool(getattr(value_meta, "dynamic", False))
+    ref_id = f"{base}[{select_text}]"
+    parents = _value_parents(value_expr, value_meta)
+    if kind == "bit":
+        select = (SelectInfo("bit", index, index) if index is not None
+                  else SelectInfo("dynamic"))
+        return RefMeta(id=ref_id, width=width, signed=signed, base_id=base,
+                       array_element=False, select=select, dynamic=dynamic,
+                       packed_dims=0, parents=parents)
+    select = SelectInfo("element", index if not dynamic else None, None)
+    return RefMeta(id=ref_id, width=width, signed=signed, base_id=base,
+                   array_element=array_element, select=select, dynamic=dynamic,
+                   packed_dims=remaining_dims, parents=parents)
 
 
 def _layout_range_select(r: _AstResolver, expr: object) -> RefMeta:
-    base = r._ref_path(getattr(expr, "value", None))
-    base_sym = getattr(getattr(expr, "value", None), "symbol", None)
-    width, signed, is_array, dims = _symbol_layout(base_sym)
+    value_expr = getattr(expr, "value", None)
+    base = r._ref_path(value_expr)
+    value_meta = r.layout(value_expr) if value_expr is not None else None
+    result_ty = getattr(expr, "type", None)
+    width, signed = _type_layout(result_ty)
     left = r._const_value(getattr(expr, "left", None))
     right = r._const_value(getattr(expr, "right", None))
     sel = SelectInfo("range", left, right)
-    w = (abs(left - right) + 1 if left is not None and right is not None
-         else None)
+    if left is not None and right is not None:
+        bits = abs(left - right) + 1
+        width = (bits - 1, 0)
     return RefMeta(id=f"{base}[{r._select_text(getattr(expr, 'left', None))}:"
                       f"{r._select_text(getattr(expr, 'right', None))}]",
-                   width=(w - 1, 0) if w else width,
-                   signed=signed, base_id=base, array_element=is_array,
-                   select=sel, dynamic=r.is_dynamic(expr),
-                   packed_dims=dims)
+                   width=width, signed=signed, base_id=base,
+                   array_element=False, select=sel,
+                   dynamic=r.is_dynamic(expr),
+                   packed_dims=_packed_dimensions(result_ty),
+                   parents=_value_parents(value_expr, value_meta))
 
 
 class _AstResolver:
@@ -236,19 +273,28 @@ class _AstResolver:
         member = str(safe_attr(sym, "name", "") or "")
         decl_name = str(safe_attr(
             getattr(sym, "declaringDefinition", None), "name", "") or "")
-        if not member or not decl_name or self.ctx.module is None:
-            return ""
-        port = self._interface_port_name(self.ctx.module, decl_name)
-        return f"{self.ctx.module_path}.{port}.{member}" if port else ""
+        if member and decl_name and self.ctx.module is not None:
+            port = self._interface_port_name(self.ctx.module, decl_name)
+            if port:
+                return f"{self.ctx.module_path}.{port}.{member}"
+        # Generate/instance-scoped hierarchical value: the semantic symbol
+        # carries the canonical path (top.g[0].q).  Interface members are
+        # resolved above because their hierarchicalPath is the type path.
+        return str(safe_attr(sym, "hierarchicalPath", "") or "")
 
     def layout(self, expr: object) -> RefMeta:
-        kind = self._kind(expr)
-        if "NamedValue" in kind or "IdentifierName" in kind:
+        if kind_matches(expr, "NamedValue", "IdentifierName"):
             return _layout_named_value(self, expr)
-        if "ElementSelect" in kind:
+        if kind_matches(expr, "ElementSelect"):
             return _layout_element_select(self, expr)
-        if "RangeSelect" in kind:
+        if kind_matches(expr, "RangeSelect"):
             return _layout_range_select(self, expr)
+        if kind_matches(expr, "HierarchicalValue", "MemberAccess", "ScopedName"):
+            ref = self.path(expr)
+            sym = getattr(expr, "symbol", None)
+            width, signed, is_array, dims = _symbol_layout(sym)
+            return RefMeta(id=ref, width=width, signed=signed, base_id=ref,
+                           array_element=is_array, packed_dims=dims)
         return RefMeta(id="")
 
     def _select_info(self, sel: object) -> SelectInfo:
@@ -805,22 +851,43 @@ def _is_direct_ref(expr: object) -> bool:
                         "RangeSelect", "ElementSelect")
 
 
+def _collect_leaf_metas(r: _AstResolver, expr: object,
+                        out: dict[str, RefMeta]) -> None:
+    """One recursive walk giving every data leaf its own RefMeta.
+
+    Selects are leaves: their parent chain is carried inside the single
+    ``RefMeta.parents`` tuple, so a nested select is not flattened into a
+    second expression-level layout.  Conditions/arguments/concat operands are
+    walked so a multi-ref concat/cast/ternary keeps per-ref metadata.
+    """
+    if expr is None:
+        return
+    if kind_matches(expr, "NamedValue", "IdentifierName"):
+        meta = _layout_named_value(r, expr)
+        if meta.id and meta.id not in out:
+            out[meta.id] = meta
+        return
+    if kind_matches(expr, "ElementSelect", "RangeSelect"):
+        meta = r.layout(expr)
+        if meta.id and meta.id not in out:
+            out[meta.id] = meta
+        return
+    for child in _child_exprs(expr):
+        _collect_leaf_metas(r, child, out)
+
+
 def _resolved_ref_meta(r: _AstResolver, expr: object,
-                       refs: tuple[str, ...],
-                       layout: RefMeta | None) -> tuple[RefMeta, ...]:
-    width = getattr(layout, "width", None)
-    signed = getattr(layout, "signed", None)
-    base_id = getattr(layout, "base_id", "") or ""
-    array_element = getattr(layout, "array_element", False)
-    select = getattr(layout, "select", None)
-    packed_dims = getattr(layout, "packed_dims", 1)
-    dynamic = r.is_dynamic(expr)
-    return tuple(
-        RefMeta(ref, dynamic=dynamic, width=width, signed=signed,
-                base_id=base_id if layout is not None else ref,
-                array_element=array_element,
-                select=select, packed_dims=packed_dims)
-        for ref in refs)
+                       refs: tuple[str, ...]) -> tuple[RefMeta, ...]:
+    leaves: dict[str, RefMeta] = {}
+    _collect_leaf_metas(r, expr, leaves)
+    metas: list[RefMeta] = []
+    for ref in refs:
+        meta = leaves.get(ref)
+        if meta is None:
+            # Unknown leaf: explicit None layout, never a fabricated width.
+            meta = RefMeta(id=ref, base_id=ref)
+        metas.append(meta)
+    return tuple(metas)
 
 
 def resolve_expr(expr: object, ctx: ScopeContext) -> ResolvedExpr:
@@ -831,8 +898,7 @@ def resolve_expr(expr: object, ctx: ScopeContext) -> ResolvedExpr:
     consts: list[str] = []
     _collect_constants(r, expr, consts)
     runtime = _call_name(core) if "Call" in r._kind(core) or "Invocation" in r._kind(core) else ""
-    layout = r.layout(core) if len(refs) == 1 else None
-    meta = _resolved_ref_meta(r, expr, refs, layout)
+    meta = _resolved_ref_meta(r, expr, refs)
     return ResolvedExpr(refs=refs, condition=r.condition(core),
                         condition_refs=r.condition_refs(core),
                         branches=r.branches(core), leaves=_leaves(r, core),

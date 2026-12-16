@@ -46,11 +46,12 @@ from ..semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolve
 from ..semantic.layout_resolver import (
     STATUS_NOT_DECLARED,
     apply_port_layout,
+    apply_ref_layout,
     port_layout,
     repair_known_layout,
     signal_layout,
 )
-from ..semantic.scope_resolver import ScopeContext, resolve_expr
+from ..semantic.scope_resolver import RefMeta, ScopeContext, resolve_expr
 from ._common import (
     conditional_core,
     system_cast_name,
@@ -544,26 +545,28 @@ def _handle_normal_assign(assign, module, result, module_name, genvar_ctx: dict 
     控制流 (~14 行)。每个 helper 自带 docstring 记录原位置与行为契约,
     行为 1:1 一致, 探针 byte-identical 验证。
     """
+    raw_lhs, raw_rhs = _extract_assign_lr(assign)
     lhs, rhs, rhs_expr, dst_node_id = _prepare_lhs_and_dst(
         assign, module, result, module_name, genvar_ctx, h=h,
+        raw_lhs=raw_lhs,
     )
     if not (lhs and (rhs or rhs_expr is not None)):
         return
     rhs_signals, has_conditional, check_expr, ternary_condition, expr_str = _resolve_rhs_signals(
         rhs_expr, rhs, module, genvar_ctx, h=h,
     )
+    ref_meta = _ref_meta_map(rhs_expr, module, module_name, genvar_ctx)
     if has_conditional:
-        raw_lhs, _raw_rhs = _extract_assign_lr(assign)
         queue_selected = destination_is_selected(raw_lhs)
         _build_ternary_edge_signals(
             check_expr, rhs_signals, ternary_condition, expr_str,
             dst_node_id, module_name, module, result, genvar_ctx,
-            destination_selected=queue_selected, h=h,
+            destination_selected=queue_selected, h=h, ref_meta=ref_meta,
         )
     else:
         _build_simple_edge_signals(
             rhs_signals, ternary_condition, expr_str, rhs_expr,
-            dst_node_id, module_name, module, result, h=h,
+            dst_node_id, module_name, module, result, h=h, ref_meta=ref_meta,
         )
     # [REFACTOR 2026-08-07 A计划] 从完整 rhs 构建表达式树 (assign y = rhs)
     # rhs_expr 是完整 semantic 表达式，.syntax 建整棵树（含三元/嵌套运算）
@@ -574,14 +577,126 @@ def _handle_normal_assign(assign, module, result, module_name, genvar_ctx: dict 
 def _declared_layout(h, module, name):
     """Authoritative semantic width/signedness from the shared layout resolver.
 
-    A trailing select/element reference is not a whole declaration key; its
-    legacy placeholder remains until the P215.3.2e element-aware producer. This
-    avoids treating a selected value as an unresolved declaration layout.
+    A trailing select/element reference is not a whole declaration key; selected
+    refs get their own ``RefMeta`` from the per-leaf walk (P215.3.2e) and this
+    helper is whole-declaration-only.  The trailing parser stays display-only.
     """
-    width, signed = signal_layout(h.adapter, module, name)
-    if width is None and trailing_bit_slice(name):
-        return (1, 0), None
-    return width, signed
+    return signal_layout(h.adapter, module, name)
+
+
+def _relative_id(node_id: str, module_name: str) -> str:
+    """Strip a leading ``module_name.`` using a structural slice compare."""
+    prefix = module_name + "."
+    return node_id[len(prefix):] if node_id[:len(prefix)] == prefix else node_id
+
+
+def _ref_meta_map(rhs_expr, module, module_name, genvar_ctx) -> dict[str, RefMeta]:
+    """Per-leaf ``RefMeta`` keyed by module-relative ref id."""
+    if rhs_expr is None:
+        return {}
+    ctx = ScopeContext.from_legacy_ctx(module_name, genvar_ctx, module)
+    resolved = resolve_expr(rhs_expr, ctx)
+    out: dict[str, RefMeta] = {}
+    for meta in resolved.ref_meta:
+        out.setdefault(_relative_id(meta.id, module_name), meta)
+    return out
+
+
+def _ensure_node_for(result, module_name: str):
+    """Node factory used by ``apply_ref_layout`` to materialize parents."""
+    def ensure(node_id: str, _meta: RefMeta):
+        node = _existing_node(result, node_id)
+        if node is None:
+            node = TraceNode(id=node_id,
+                             name=_relative_id(node_id, module_name),
+                             module=module_name, kind=NodeKind.SIGNAL,
+                             width=None)
+            result.nodes.append(node)
+        return node
+    return ensure
+
+
+def _source_select_meta(meta: RefMeta | None) -> RefMeta | None:
+    """Only selected refs use the per-leaf fact for node creation.
+
+    Whole declarations keep the single declaration-layout path so the P215.3.3b
+    explicit-unknown contract (adapter map miss -> None) is preserved.
+    """
+    if meta is None:
+        return None
+    if meta.select is not None or meta.parents:
+        return meta
+    return None
+
+
+def _apply_source_layout(result, module_name: str, src_node_id: str,
+                         meta: RefMeta | None) -> None:
+    """Apply a per-leaf semantic fact through the sole writer."""
+    if meta is None:
+        return
+    node = _existing_node(result, src_node_id)
+    if node is None:
+        node = TraceNode(id=src_node_id,
+                         name=_relative_id(src_node_id, module_name),
+                         module=module_name, kind=NodeKind.SIGNAL, width=None)
+        result.nodes.append(node)
+    apply_ref_layout(node, meta, ensure_node=_ensure_node_for(result, module_name))
+
+
+def _ensure_source_node(result, module_name, rhs_name, ref_meta, h, module) -> str:
+    """Create/repair one RHS source node; selected refs use the sole writer."""
+    src_node_id = f"{module_name}.{rhs_name}"
+    meta = _source_select_meta((ref_meta or {}).get(rhs_name))
+    if meta is not None:
+        _apply_source_layout(result, module_name, src_node_id, meta)
+        return src_node_id
+    width, signed = _declared_layout(h, module, rhs_name)
+    existing = _existing_node(result, src_node_id)
+    if existing is None:
+        result.nodes.append(TraceNode(
+            id=src_node_id, name=rhs_name, module=module_name,
+            kind=NodeKind.SIGNAL, width=width, is_signed=signed))
+    else:
+        repair_known_layout(existing, width, signed)
+    return src_node_id
+
+
+def _selected_destination_meta(raw_lhs, h, module, module_name, genvar_ctx):
+    """Return the semantic fact for a selected 5d LHS, or None.
+
+    Whole declarations keep the declaration-layout path; a declared-port base
+    keeps the P215.3.3d authority (no element repair).
+    """
+    if raw_lhs is None:
+        return None
+    ctx = ScopeContext.from_legacy_ctx(module_name, genvar_ctx, module)
+    resolved = resolve_expr(raw_lhs, ctx)
+    if len(resolved.ref_meta) != 1:
+        return None
+    meta = resolved.ref_meta[0]
+    if meta.select is None:
+        return None
+    base = meta.base_id or ""
+    rel_base = _relative_id(base, module_name) if base else ""
+    if rel_base:
+        status = port_layout(h.adapter, module, rel_base).status
+        if status != STATUS_NOT_DECLARED:
+            return None
+    return meta
+
+
+def _maybe_apply_selected_destination(result, module_name, dst_node_id,
+                                      raw_lhs, h, module, genvar_ctx,
+                                      call_destination) -> bool:
+    """Apply the selected 5d destination fact; True when it was handled."""
+    if call_destination:
+        return False
+    meta = _selected_destination_meta(
+        raw_lhs, h, module, module_name, genvar_ctx)
+    if meta is None:
+        return False
+    _apply_source_layout(result, module_name, dst_node_id, meta)
+    return True
 
 
 def _existing_node(result, node_id: str):
@@ -697,6 +812,10 @@ def _prepare_lhs_and_dst(assign, module, result, module_name, genvar_ctx, *,
         # - checker E1 filter 不再需要 filter 这类误报
     dst_node_id = f"{module_name}.{lhs}"
     port_result = port_layout(h.adapter, module, lhs)
+    if _maybe_apply_selected_destination(
+            result, module_name, dst_node_id, raw_lhs, h, module,
+            genvar_ctx, call_destination):
+        return lhs, rhs, rhs_expr, dst_node_id
     if call_destination:
         if not _is_whole_declaration_destination(raw_lhs, lhs, result, module_name):
             # Non-claimed 5b/5c shape (selected/element/port/concat): explicit
@@ -777,6 +896,7 @@ def _build_ternary_edge_signals(
     check_expr, rhs_signals, ternary_condition, expr_str,
     dst_node_id, module_name, module, result, genvar_ctx=None,
     destination_selected: bool = False, *, h: 'AssignHelpers',
+    ref_meta: dict[str, RefMeta] | None = None,
 ):
     """[Step 4b 2026-08-28] 为 ternary RHS 生成 DRIVER 边.
 
@@ -882,22 +1002,8 @@ def _build_ternary_edge_signals(
                 mark_conditional_branch(edge)
             result.edges.append(edge)
         else:
-            src_node_id = f"{module_name}.{rhs_name}"
-            width, signed = _declared_layout(h, module, rhs_name)
-            existing = _existing_node(result, src_node_id)
-            if existing is None:
-                result.nodes.append(
-                    TraceNode(
-                        id=src_node_id,
-                        name=rhs_name,
-                        module=module_name,
-                        kind=NodeKind.SIGNAL,
-                        width=width,
-                        is_signed=signed,
-                    )
-                )
-            else:
-                repair_known_layout(existing, width, signed)
+            src_node_id = _ensure_source_node(
+                result, module_name, rhs_name, ref_meta, h, module)
             # [V6.5] 结构化驱动源 — 用保留下来的子表达式 AST 检测 source_op
             ds = h.build_signal_source(rhs_name, arm_ast, expr_str)
             edge = h.edge_factory.make_edge(
@@ -920,6 +1026,7 @@ def _build_ternary_edge_signals(
 def _build_simple_edge_signals(
     rhs_signals, ternary_condition, expr_str, rhs_expr,
     dst_node_id, module_name, module, result, *, h: 'AssignHelpers',
+    ref_meta: dict[str, RefMeta] | None = None,
 ):
     """[Step 4b 2026-08-28] 为非 ternary RHS 生成 DRIVER 边.
 
@@ -947,22 +1054,8 @@ def _build_simple_edge_signals(
                 condition_chain=chain,
             )
         else:
-            src_node_id = f"{module_name}.{rhs_name}"
-            width, signed = _declared_layout(h, module, rhs_name)
-            existing = _existing_node(result, src_node_id)
-            if existing is None:
-                result.nodes.append(
-                    TraceNode(
-                        id=src_node_id,
-                        name=rhs_name,
-                        module=module_name,
-                        kind=NodeKind.SIGNAL,
-                        width=width,
-                        is_signed=signed,
-                    )
-                )
-            else:
-                repair_known_layout(existing, width, signed)
+            src_node_id = _ensure_source_node(
+                result, module_name, rhs_name, ref_meta, h, module)
             # [V6.5] 结构化驱动源
             ds = h.build_signal_source(rhs_name, rhs_expr, expr_str)
             # [V4] factory 统一入口

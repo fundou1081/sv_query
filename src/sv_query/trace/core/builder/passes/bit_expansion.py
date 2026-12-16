@@ -560,8 +560,11 @@ def create_hierarchical_bit_nodes(ctx: GraphBuildContext):
                     parent_node = ctx.graph.get_node(parent_id)
                     # P215.3.3d: a select never widens a port parent; the port
                     # declaration authority owns its layout (P-BITSEL-PARENT).
+                    # P215.3.2e: an apply_ref_layout-tagged parent is a no-op.
                     if (parent_node is not None
                             and not getattr(parent_node, "is_port", False)
+                            and (parent_node.extra or {}).get("layout_source")
+                            != "semantic"
                             and parent_node.width):
                         want = max(hit.msb, hit.lsb)
                         have = abs(int(parent_node.width[0])
@@ -584,16 +587,20 @@ def create_hierarchical_bit_nodes(ctx: GraphBuildContext):
                     ctx.graph.add_trace_node(child_node)
 
                 # 设 child.parent
-                child_node.parent = parent_id
+                if not child_node.parent:
+                    child_node.parent = parent_id
 
                 # ElementSelect result type is authoritative: a packed
                 # bit select / scalar unpacked element is exactly one bit. Legacy
                 # extractor fallback (1,0) means two bits; only overwrite when the
                 # semantic result width is 1. Arrays-of-vectors stay at element
                 # width; multi-dimensional packed selects keep their real width.
+                semantic_layout = (child_node.extra or {}).get(
+                    "layout_source") == "semantic"
                 if (j == len(chain) - 1 and hit.select_kind == 'ElementSelect'
                         and hit.element_width == 1):
-                    child_node.width = (0, 0)
+                    if not semantic_layout:
+                        child_node.width = (0, 0)
                     # A single-bit packed select is a real parent bit; arrays
                     # of scalars keep their unpacked element semantics.
                     if hit.index is not None:
@@ -607,7 +614,8 @@ def create_hierarchical_bit_nodes(ctx: GraphBuildContext):
                     child_node.bit_range = f"[{msb}:{lsb}]"
                     child_node.parent_bit_start = min(msb, lsb)
                     child_node.parent_bit_end = max(msb, lsb)
-                    child_node.width = (max(msb, lsb), min(msb, lsb))
+                    if not semantic_layout:
+                        child_node.width = (max(msb, lsb), min(msb, lsb))
 
                 if child_node.kind is None:
                     child_node.kind = NodeKind.SIGNAL
@@ -787,5 +795,3 @@ def synthesize_missing_bit_bridges(ctx: GraphBuildContext) -> None:
             "_synthesize_missing_bit_bridges (%s): +%d 位节点 / +%d 位边",
             mode, new_nodes, new_edges,
         )
-
-

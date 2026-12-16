@@ -67,6 +67,12 @@ def resolve_snapshot_dir(explicit: str | os.PathLike | None = None) -> Path:
     return resolve_cache_dir() / "snapshots"
 
 
+def _set_marker(data: dict, key: str, value: str | None) -> None:
+    """Add a provenance marker only when absent and a producer supplied one."""
+    if data.get(key) is None and value is not None:
+        data[key] = value
+
+
 class SnapshotManager:
     """[Golden] 快照管理器 - CRUD 操作
 
@@ -153,7 +159,9 @@ class SnapshotManager:
         return snapshots
 
     def save(self, tag: str, graph_data: dict, git_commit: str = "", files: list[str] = None,
-             port_layout_authority: str | None = None) -> str:
+             port_layout_authority: str | None = None,
+             element_layout_authority: str | None = None,
+             expression_layout_authority: str | None = None) -> str:
         """[Golden] 保存快照
 
         Args:
@@ -183,6 +191,8 @@ class SnapshotManager:
         data["created_at"] = datetime.now(UTC).isoformat()
         if data.get("port_layout_authority") is None and port_layout_authority is not None:
             data["port_layout_authority"] = port_layout_authority
+        _set_marker(data, "element_layout_authority", element_layout_authority)
+        _set_marker(data, "expression_layout_authority", expression_layout_authority)
 
         payload = json.dumps(data, indent=2, ensure_ascii=False)
         size_bytes = len(payload.encode("utf-8"))

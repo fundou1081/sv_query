@@ -27,6 +27,10 @@ from .endpoints import (
 #: It is intentionally NOT part of ``SignalGraph.to_dict``: the six graph
 #: baselines and ``check_graph_fingerprint`` stay byte-compatible (P215.3.3d).
 PORT_LAYOUT_AUTHORITY = "p215.3.3d-v1"
+#: P215.3.2e milestone 3.2e-1 fact-family markers (additive snapshot metadata,
+#: never a ``SignalGraph.to_dict`` schema field).
+ELEMENT_LAYOUT_AUTHORITY = "p215.3.2e-element-v1"
+EXPRESSION_LAYOUT_AUTHORITY = "p215.3.2e-expr-v1"
 
 
 def apply_snapshot_provenance(graph: "SignalGraph", data: dict) -> None:
@@ -43,6 +47,14 @@ def apply_snapshot_provenance(graph: "SignalGraph", data: dict) -> None:
     else:
         graph.port_layout_authority = None
         graph.legacy_port_layout = True
+    element = data.get("element_layout_authority") if isinstance(data, dict) else None
+    graph.element_layout_authority = (ELEMENT_LAYOUT_AUTHORITY
+                                      if element == ELEMENT_LAYOUT_AUTHORITY else None)
+    graph.legacy_element_layout = element != ELEMENT_LAYOUT_AUTHORITY
+    expression = data.get("expression_layout_authority") if isinstance(data, dict) else None
+    graph.expression_layout_authority = (EXPRESSION_LAYOUT_AUTHORITY
+                                         if expression == EXPRESSION_LAYOUT_AUTHORITY else None)
+    graph.legacy_expression_layout = expression != EXPRESSION_LAYOUT_AUTHORITY
 
 
 def _filter_json_safe(d: dict | None) -> dict:
@@ -447,6 +459,11 @@ class SignalGraph(nx.DiGraph):
         # legacy (conservative port-claim policy).  Never serialized here.
         self.port_layout_authority: str | None = PORT_LAYOUT_AUTHORITY
         self.legacy_port_layout: bool = False
+        # P215.3.2e-1 fact families: element + expression layout authority.
+        self.element_layout_authority: str | None = ELEMENT_LAYOUT_AUTHORITY
+        self.legacy_element_layout: bool = False
+        self.expression_layout_authority: str | None = EXPRESSION_LAYOUT_AUTHORITY
+        self.legacy_expression_layout: bool = False
 
     def add_unknown(self, unknown: dict) -> None:
         self._unknowns.append(dict(unknown))
@@ -1019,6 +1036,10 @@ class SignalGraph(nx.DiGraph):
         # graph re-save must not be promoted to fresh (P2-20).
         if self.port_layout_authority:
             data["port_layout_authority"] = self.port_layout_authority
+        if self.element_layout_authority:
+            data["element_layout_authority"] = self.element_layout_authority
+        if self.expression_layout_authority:
+            data["expression_layout_authority"] = self.expression_layout_authority
 
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)

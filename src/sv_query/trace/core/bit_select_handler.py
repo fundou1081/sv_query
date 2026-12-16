@@ -492,7 +492,7 @@ class BitSelectHandler:
                         "declared port parent %s absent; skipping bit-select "
                         "parent synthesis (port census failure)", parent_id)
                     continue
-                parent_width = self.signal_widths.get(parent_id, (1, 0))
+                parent_width = None
                 module = parent_id.rsplit(".", 1)[0] if "." in parent_id else ""
                 name = parent_id.rsplit(".", 1)[-1] if "." in parent_id else parent_id
 
@@ -509,11 +509,15 @@ class BitSelectHandler:
             child_node = self.graph.get_node(child_id)
             if child_node:
                 child_node.bit_range = f"[{msb}:{lsb}]"
-                child_node.parent = parent_id
+                if not child_node.parent:
+                    child_node.parent = parent_id
                 # parent_bit_start 是 LSB 侧 (值小的), parent_bit_end 是 MSB 侧 (值大的)
                 child_node.parent_bit_start = min(msb, lsb)
                 child_node.parent_bit_end = max(msb, lsb)
-                child_node.width = (max(msb, lsb), min(msb, lsb))
+                # P215.3.2e: apply_ref_layout owns element/select width; this
+                # later pass stays read-only on a semantic-tagged node.
+                if (child_node.extra or {}).get("layout_source") != "semantic":
+                    child_node.width = (max(msb, lsb), min(msb, lsb))
 
                 if child_node.kind is None:
                     child_node.kind = NodeKind.SIGNAL

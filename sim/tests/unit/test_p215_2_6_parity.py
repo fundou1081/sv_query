@@ -67,7 +67,11 @@ def test_struct_driver_dispositions():
                    for edge in _driver_edges(graph))
     # The class-1 typed BUS copy (p2 = p1) contributes 16 bit edges without a
     # semantic driver; the binder marks them explicitly, like legacy bits.
-    assert tags == {"": 4, "binding_unavailable": 2, "missing_driver": 16}
+    # P215.3.2e-1 adaptation: per-leaf DriverRef metadata now carries the whole
+    # member source width/base id, so the two struct-member copies bind
+    # (binding_unavailable 2 -> 0, bound 4 -> 6); the missing_driver count is
+    # unchanged.
+    assert tags == {"": 6, "missing_driver": 16}
 
 
 def test_dynamic_driver_dispositions():

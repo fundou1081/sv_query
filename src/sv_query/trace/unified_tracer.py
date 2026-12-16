@@ -588,9 +588,17 @@ class UnifiedTracer:
         self._graph = SignalGraph.from_dict(payload["graph_data"])
         # The cache entry was accepted only because its manifest graph_semantics
         # matches the current build identity, so a cache hit is fresh (P215.3.3d).
-        from sv_query.trace.core.graph.models import PORT_LAYOUT_AUTHORITY
+        from sv_query.trace.core.graph.models import (
+            ELEMENT_LAYOUT_AUTHORITY,
+            EXPRESSION_LAYOUT_AUTHORITY,
+            PORT_LAYOUT_AUTHORITY,
+        )
         self._graph.port_layout_authority = PORT_LAYOUT_AUTHORITY
         self._graph.legacy_port_layout = False
+        self._graph.element_layout_authority = ELEMENT_LAYOUT_AUTHORITY
+        self._graph.legacy_element_layout = False
+        self._graph.expression_layout_authority = EXPRESSION_LAYOUT_AUTHORITY
+        self._graph.legacy_expression_layout = False
         self._module_graph = (
             ModuleInstanceGraph.from_dict(mig_data)
             if mig_data is not None else None)

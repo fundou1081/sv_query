@@ -8,6 +8,20 @@
 > 3.2e-1/3.2e-2 milestones; P215.3.2f/g and P215.4 remain blocked on the
 > parent item.
 >
+> **P2 dispositions for 3.2e-1** (closed in the first implementation batch, see
+> §12): **P2-A** intermediate element parents are recursively materialized by
+> `apply_ref_layout` from `RefMeta.parents` (width from each level's own
+> semantic result type), so E-PACKED3-BIT's `q[1]`/`q[1][1]` widths are reachable
+> without a later writer. **P2-B** `parent` has one owner: `apply_ref_layout`
+> writes it; later passes only fill-if-absent. **P2-C** the
+> "absent provenance `(0,0)` may become None" rule is scoped to
+> element/select/class facts; `apply_ref_layout` never writes `None` over an
+> existing `(0,0)`, so a known whole scalar is preserved on a map-incomplete
+> build. **P2-F** the 3.2e-1 marker guard is scoped to the claim path
+> (`query/verification.py`); projection/stats ownership stays P215.4. **P2-D**
+> is scheduler bookkeeping (this card does not edit PLAN). **P2-E** stays
+> 3.2e-2.
+>
 > **Profile**: arch_update.
 > **Baseline**: worktree design baseline `69aba6d9`; review target `04934c21`;
 > cache `5.17` / graph semantics `74` (`cache/ast_cache.py:64`,
@@ -284,13 +298,20 @@ Unique fact sources:
     metadata. It is called once at the authoritative node creation point from
     the canonical `RefMeta` produced by `resolve_expr` (assign/always paths) or
     from the node-only fact produced at the same creation point (function/
-    struct/class paths). The transport is the node itself (`width/signed` plus
+    struct/class paths). **P2-A**: it recursively materializes every level in
+    `RefMeta.parents` (immediate parent first) through the node factory, each
+    level taking its own semantic result width (`q[1]` 16b, `q[1][1]` 8b); the
+    intermediate parent widths are therefore produced by the single writer, not
+    by `bit_select_handler`/`bit_expansion`. **P2-B**: it is the only owner of
+    `parent`; later passes fill `parent` only when absent. The transport is the
+    node itself (`width/signed` plus
     `extra["layout_source"] = "semantic" | "legacy_placeholder" | "unknown"`
     and `extra["layout_ref"]` when available); there is no second global map.
     `bit_select_handler`, `bit_expansion` element child handling and
     `graph_builder._fix_array_element_widths` may set only structural facts
-    (parent, BIT_SELECT edge, `is_array`, `array_element`) and must not write
-    width/signed for an element/select node.
+    (fill-if-absent parent, BIT_SELECT edge, `is_array`, `array_element`) and
+    must not write width/signed for an element/select node already tagged
+    `layout_source="semantic"`.
   port layout:
     layout_resolver.port_layout / apply_port_layout (P215.3.3d) — unchanged;
     select/element layout must not repair port nodes.
@@ -357,6 +378,14 @@ Existing-node precedence (non-port data nodes):
                                         known scalar; class-property semantic
                                         helper must delete the syntax writer so
                                         a real property reaches None
+  (P2-C scope)                        -> the "absent provenance may become
+                                        None" branch is scoped to element/select/
+                                        class facts. A whole-declaration scalar
+                                        created as `(0,0)` is a known value;
+                                        `apply_ref_layout` writes `None` only as
+                                        a no-op (it never overwrites), so a
+                                        map-incomplete build cannot inflate a
+                                        known whole scalar to unknown.
 
 Negative-space controls:
   - p[0]/q[0][0]/m[0][1] must not be 1-bit/(1,0)/BitRef; they are element
@@ -381,6 +410,8 @@ Negative-space controls:
     class-3 literal/repeat results stay value-for-value unchanged.
   - a class-property `(0,0)` from the syntax/default writer must not be treated
     as a semantic scalar after that writer is deleted.
+  - a known whole scalar `(0,0)` (declaration authority) must not be rewritten
+    to `None` by a map-incomplete resolver (P2-C control).
 
 Forbidden:
   no `value.symbol`-only select layout; no `width or (1,0)`; no syntax/default
@@ -405,7 +436,7 @@ pre-change tree when they claim a fix.
 |---|---|---|---|---|
 | E-PACKED2 | `logic [1:0][7:0] p; logic [7:0] y; assign y=p[0];` | node `top.p[0]` (1,0); DriverRef width (7,0); coarse edge | node `(7,0)`; DriverRef width/signed agree; element select; coarse edge; no `top.p[0][i]` fabricated | `_bit_edges` unchanged; fanin still `top.p`, not a fabricated bit |
 | E-PACKED3 | `logic [1:0][1:0][7:0] q; assign y=q[1][1];` | node (1,0), BIT `BitRef(top.q[1],1)` *(fails)* | node `(7,0)`, select element, precision COARSE, parent `top.q[1]` | no `top.q[1][1][i]`; no parent widening |
-| E-PACKED3-BIT | `assign y = q[1][1][3];` | already `BitRef(top.q[1][1],3)` (verified), but parent chain `q[1]`/`q[1][1]` widths are `None` and the element chain is not authoritative *(fails on parent chain)* | bit node `(0,0)`, parent `top.q[1][1]`; parent element `(7,0)`, grandparent `(15,0)`; identity unchanged | not an 8-bit element; no fabricated parent width |
+| E-PACKED3-BIT | `assign y = q[1][1][3];` | already `BitRef(top.q[1][1],3)` (verified), but parent chain `q[1]`/`q[1][1]` widths are `None` and the element chain is not authoritative *(fails on parent chain)* | bit node `(0,0)`, parent `top.q[1][1]`; parent element `(7,0)`, grandparent `(15,0)` via recursive `apply_ref_layout` materialization (P2-A); identity unchanged | not an 8-bit element; no fabricated parent width |
 | E-RANGE3 | `logic [7:0] r; assign r={2{a[1][3:0]}};` | existing exact RepeatRef(range) | unchanged exact plan/fanin (K-KNOWN) | must not regress to coarse |
 | E-UNPACKED-ELEM | `logic [1:0][7:0] m[2]; assign w=m[0];` | node (15,0), array_element | unchanged `(15,0)`, array_element, coarse | do not adopt array count `(1,0)` |
 | E-UNPACKED-SUBELEM | `assign z=m[0][1];` | node (1,0), BIT `BitRef(top.m[0],1)` *(fails)* | node `(7,0)`, select element, COARSE, parent `top.m[0]` | not BitRef; no array count |
@@ -708,22 +739,27 @@ Use **one select-aware semantic layout path** and **one per-leaf metadata walk**
    unit round-trip; migrate the always/function/struct manual producers in
    3.2e-2 (their placeholder nodes have no slice-1 layout fact). Do not add a
    second contract type.
-4. **Single writer and transport (P1-1).** `apply_ref_layout` is the only
-   writer of element/select width/signed/parent/select/packed_dims/array
-   facts. It is called at the authoritative node creation point from the
+4. **Single writer and transport (P1-1 / P2-A / P2-B).** `apply_ref_layout` is
+   the only writer of element/select width/signed/parent/select/packed_dims/
+   array facts. It is called at the authoritative node creation point from the
    `RefMeta` produced by `resolve_expr` (assign/always) or from the node-only
-   fact created at that same point (function/struct/class). The fact is stored
-   on the node (`width/signed`, `extra["layout_source"]`,
-   `extra["layout_ref"]`); no second global canonical-id map. The writer is
-   idempotent: a second known call is a no-op, an unknown call never overwrites
-   known, and the later passes below cannot change the value.
+   fact created at that same point (function/struct/class). **P2-A** it walks
+   `RefMeta.parents` and materializes every intermediate element level from its
+   own semantic result width. **P2-B** it owns `parent`; later passes only fill
+   it when absent. The fact is stored on the node (`width/signed`,
+   `extra["layout_source"]`, `extra["layout_ref"]`); no second global canonical-
+   id map. The writer is idempotent: a second known call is a no-op, an unknown
+   call never overwrites known, and the later passes below cannot change the
+   value. **P2-C** it never writes `None` over an existing `(0,0)`, so a known
+   whole scalar is not inflated to unknown.
 5. **Later passes are read-only/no-op on element width (P1-1).**
    `bit_select_handler`, `bit_expansion` element child handling and
    `graph_builder._fix_array_element_widths` may keep structural duties
-   (parent, BIT_SELECT, `is_array`, `array_element`) but must not write
-   element/select width or signed. Their old width assignments are deleted, not
-   reordered. `iter_bit_selects.element_width` is a read-only cross-check, not
-   a second writer.
+   (fill-if-absent parent, BIT_SELECT, `is_array`, `array_element`) but must not
+   write element/select width or signed on a `layout_source="semantic"` node.
+   Their old width assignments are guarded/deleted, not reordered.
+   `iter_bit_selects.element_width` is a read-only cross-check, not a second
+   writer.
 6. Make assign source/destination node creation use the per-leaf `RefMeta` map
    (by canonical ref id) instead of `_declared_layout(name)` /
    `trailing_bit_slice(name)` for selected refs. `_declared_layout` may remain
@@ -781,6 +817,11 @@ as `(1,0)` are not `None` (`query/verification.py:96-134` currently decides
 unknown from `width is None`). A stale 1.0 snapshot with an element node
 `(1,0)` and no marker must not verify a 1-bit element claim. This minimal
 guard is not P215.4 fallback removal; P215.4 still owns the broader redesign.
+**P2-F (scoped)**: the 3.2e-1 guard (`_legacy_element_claim_unknown` /
+`_legacy_expression_claim_unknown`) is deliberately consumed only by the claim
+path in `query/verification.py`. Projection/stats (`driver_stats` in
+`cli/core/semantic/trace_common.py`) keep reading the loaded width and are
+registered to P215.4; 3.2e-1 does not add a second stats-side classifier.
 
 If the re-review rejects the three markers, the contained alternative is one
 `class4_layout_authority = "p215.3.2e-v1"` plus the same per-fact consuming
@@ -1022,3 +1063,25 @@ P2-10 incorporated: LIVE-COARSE regression; coarse known width is not a
       bit-exact verified claim.
 ```
 
+## 13. Implementation-batch P2 closure (3.2e-1)
+
+```text
+review target: 1cb6d426 (READY WITH CAVEATS; P0=0 / P1=0 / P2=6)
+report:        docs/validation/reviews/2026-12-17_1cb6d426_design_rereview.md
+
+P2-A  closed by mechanism: apply_ref_layout recursively materializes every
+      RefMeta.parents level from its own semantic result width (q[1]=16b,
+      q[1][1]=8b); E-PACKED3-BIT asserts the parent/grandparent widths and
+      IDEMPOTENCE-WIDTH covers the writer. No residual needed.
+P2-B  closed: parent is owned by apply_ref_layout; bit_select_handler /
+      bit_expansion only fill parent when absent. N-ELEMENT-PARENT control plus
+      IDEMPOTENCE-WIDTH.
+P2-C  closed: the "(0,0) may become None" rule is scoped to element/select/
+      class facts; apply_ref_layout never writes None over an existing (0,0);
+      a known whole scalar is preserved on a map-incomplete build. K-KNOWN
+      whole-scalar control.
+P2-D  scheduler bookkeeping only; this card does not edit PLAN/TODO/INDEX.
+P2-E  stays 3.2e-2 (STALE-SNAPSHOT-PROC to be added there).
+P2-F  scoped: the element/expression marker guard is consumed by the claim path
+      only; stats/projection redesign stays P215.4.
+```
