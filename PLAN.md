@@ -28,41 +28,38 @@
 
 ## 计划修订
 
-plan revision : 7
+plan revision : 8
 last update : 2026-12-16
 last changed item : P215.3.3b
 
 ## 当前项
 
-current item : P215.3.3b explicit unknown when declaration layout cannot be resolved (目的: 关闭 P2-1 silent fallback) [前置: P215.3.3a] [复核: r7] <进行中>
+current item : P215.3.3c call-assign dst layout authority (目的: 关闭 P2-4 路径缺口) [前置: P215.3.3a, P215.3.3b] [复核: r8] <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P215.3.3b explicit unknown when declaration layout cannot be resolved（进行中；布局未知语义）。**
+**P215.3.3c call-assign dst layout authority（待做；P2-4 路径缺口）。**
 
 ```text
-前置     P215.3.3a（已完成）
-目的     关闭 P2-1 silent fallback：声明的 width/signed/packed layout 无法解析时，
-         显式未知，不用 (1,0)/None 伪装已知；为 3.3c 与 3.2e 提供统一未知语义
-本步只做 按 [P215_3_3B_EXPLICIT_UNKNOWN.md](docs/dev/P215_3_3B_EXPLICIT_UNKNOWN.md)
-         实现 strict layout / explicit unknown / known-repair 优先级 / internal
-         declaration backfill / 最小 driver+bit width-None claim guard；设计复审
-         READY WITH CAVEATS P0/P1=0；WIP round 1 / design addendum 已复核并收窄
-         DriverRef guard 到 declaration-authority endpoints；不做 port（P215.3.3d）、
-         always/function/struct（P215.3.2e）或 query fallback deletion（P215.4）
-完成判据 不可解析 layout 的节点/边显式 unknown；相关回归/静态检查通过；
+前置     P215.3.3a、P215.3.3b（均已完成）
+目的     关闭 P2-4 call-assign 路径缺口：函数调用赋值的目标布局使用共享声明
+         layout resolver；不可解析时显式 unknown，不复用 (1,0) 或名字猜测
+本步只做 先建 P215.3.3c task card / 变体矩阵 / consumer inventory；读
+         [P215_3_3B_EXPLICIT_UNKNOWN.md](docs/dev/P215_3_3B_EXPLICIT_UNKNOWN.md) 的 U-CALL、
+         [P215_3_3A_LAYOUT_RESOLVER.md](docs/dev/P215_3_3A_LAYOUT_RESOLVER.md)、
+         [P215_3_2_COVERAGE.md](docs/dev/P215_3_2_COVERAGE.md)；实现 call-assign
+         LHS/dst layout authority；不做端口（P215.3.3d）、always/function/struct
+         （P215.3.2e）或 query fallback deletion（P215.4）
+完成判据 known/unknown call-assign 目标有可执行回归；相关回归/静态检查通过；
          独立复审 P0/P1 关闭；最终冻结树 full gate
-禁止     用 (1,0) 或猜测名补未知、调用点特判、复制 layout 逻辑、提前删除 query fallback、
-         每次小改动都重跑 full gate
-下一步   P215.3.3c / P215.3.3d → P215.3.2e → P215.3.2f → 3.2g → P215.4
-选择理由 3.3b 是 3.3c/3.2e 的前置；3.3a 已收口，按依赖顺序取 3.3b，不从 P215.4 开始
-详细卡   [P215_3_3B_EXPLICIT_UNKNOWN.md](docs/dev/P215_3_3B_EXPLICIT_UNKNOWN.md)；设计复审
-         [2026-12-16_dc8a69a0_design_rereview.md](docs/validation/reviews/2026-12-16_dc8a69a0_design_rereview.md)
-         READY WITH CAVEATS P0/P1=0；初始设计复审 e507720f NOT READY P1=4 已修正；
-         WIP round 1 [2026-12-16_94e364d4_wip.md](docs/validation/reviews/2026-12-16_94e364d4_wip.md)
-         NOT READY P1=2 已修复；design addendum
-         [2026-12-16_46b0d9f8_design_addendum.md](docs/validation/reviews/2026-12-16_46b0d9f8_design_addendum.md)
-         NOT READY P1=2，narrowed DriverRef guard 已应用，design re-review pending
+禁止     用 (1,0)/名字猜测补未知、调用点特判、复制 layout 逻辑、提前删除 query
+         fallback、每次小改动都重跑 full gate
+下一步   P215.3.3d → P215.3.2e → P215.3.2f → P215.3.2g → P215.4 → P215.5 → P215.6
+选择理由 3.3b 已收口；未完成叶中 P215.3.3c 的 P215.3.3a/b 前置均已完成，按
+         计划顺序先取 call-assign 路径缺口；3.3d 同为可执行但 port 范围更大
+详细卡   待建；输入：[P215_3_3B_EXPLICIT_UNKNOWN.md](docs/dev/P215_3_3B_EXPLICIT_UNKNOWN.md)、
+         [P215_3_3A_LAYOUT_RESOLVER.md](docs/dev/P215_3_3A_LAYOUT_RESOLVER.md)、
+         [P215_3_2_COVERAGE.md](docs/dev/P215_3_2_COVERAGE.md)
 ```
 
 > **计划修正（2026-12-16）**：P215.3.3a 已完成（shared layout resolver、
@@ -89,6 +86,20 @@ current item : P215.3.3b explicit unknown when declaration layout cannot be reso
 > 不变。P215.3.2e 增加 expression/per-ref metadata、class-property width 回退与
 > generate-parent trailing-parser residual；P215.3.3d / 3.2e / 3.2f / 3.2g /
 > P215.5 / P215.6 前置链保持。
+
+> **计划修正（2026-12-16，P215.3.3b closure）**：P215.3.3b 已收口（24 个 P215.3.3b
+> 回归；final frozen full gate 4135/0、126 deselected、35 subtests；C-246 verified；
+> final gate log sha256 `7a03baa6…`；final-tree diff sha256 `2ea35714…`；
+> code/test/tool diff sha256 `4dbaae78…`；closure review READY WITH CAVEATS
+> P0=0/P1=0/P2=1 at `12f369ec`；closure artifact
+> `docs/validation/reviews/2026-12-16_12f369ec_closure.md`）。设计复审、WIP round 1、
+> design addendum 与 re-review 的 P0/P1 均已关闭；P215.4a/P215.4b/P215.3.2d/SPI
+> known-node 声明保持原结果。重新扫描未完成叶：P215.3.3b 完成后按顺序取
+> P215.3.3c；P215.3.3d 前置 P215.3.3b 已完成但留待下一步；P215.3.2e 仍等待
+> 3.3c/3.3d，3.2f/3.2g/P215.4/P215.5/P215.6 依赖链不变，无新死锁或前置冲突。
+> 表达式 per-ref metadata、class-property 宽度回退、generate-parent parser、
+> `(1,0)` sentinel 与 missing_driver contract 继续由 P215.3.2e/P215.3.2f/P215.3.3c
+> 登记。
 
 ## 计划树
 
@@ -667,7 +678,7 @@ P194.2c local session/server reuse + snapshot persistence <已完成>
 -- P194.5a compact capabilities + compact result/evidence surface <已完成>
 -- P194.5b controlflow semantic labeling + claim schema discoverability <已完成>
 -- P194.5c session/CLI paths parity + JSON-mode quiet default <已完成>
--- P194.5d defensible external benchmark harness + real token measurement (blocked by external benchmark + charter acceptance gates) [前置: P194.5h] [复核: r7] <阻塞>
+-- P194.5d defensible external benchmark harness + real token measurement (blocked by external benchmark + charter acceptance gates) [前置: P194.5h] [复核: r8] <阻塞>
 -- P194.5e compact trace must preserve uncertainty/truncation markers <已完成>
 -- P194.5f controlflow mixed-driver labeling + semantic inline classification <已完成>
 -- P194.5g session paths endpoint validation + failure parity <已完成>
@@ -861,20 +872,20 @@ P215 root typed graph replacement (2026-12-13) (目的: 让 typed endpoint compi
 -- P215.3.2b class 1: direct non-port equal-width BUS copies take over (目的: 第一个可验收的 typed 类) <已完成>
 -- P215.3.2c class 2: BIT/Range direct copies + one fill/extension policy at a time (目的: 逐策略接管剩余可编译边) <已完成>
 -- P215.3.2d class 3: constants/replication endpoints (目的: 统一 literal/repeat 端点) <已完成>
--- P215.3.2e class 4: always/function/struct/element-aware bit layout handoff (目的: 关闭元素身份、expression/per-ref metadata、成员布局与 class-property 宽度回退残余；含多维 packed 元素) [前置: P215.3.3a, P215.3.3b, P215.3.3c, P215.3.3d] [复核: r7] <待做>
+-- P215.3.2e class 4: always/function/struct/element-aware bit layout handoff (目的: 关闭元素身份、expression/per-ref metadata、成员布局与 class-property 宽度回退残余；含多维 packed 元素) [前置: P215.3.3a, P215.3.3b, P215.3.3c, P215.3.3d] [复核: r8] <待做>
    deferred inputs: 3D q[0][0] and unpacked m[0][1] report width-2 bit instead of 8-bit element; manual DriverRef paths eventually use from_meta; expression/per-ref metadata for multi-ref concat/casts/selects/ternary; class-property width syntax fallback; generate-parent trailing name-parser boundary
--- P215.3.2f delete target_cutover whitelist after all classes owned (目的: 删除双 producer) [前置: P215.3.2e] [复核: r7] <待做>
--- P215.3.2g delete bit_expansion legacy producer; bump snapshot/cache (目的: 唯一 producer 收口) [前置: P215.3.2f] [复核: r7] <待做>
+-- P215.3.2f delete target_cutover whitelist after all classes owned (目的: 删除双 producer) [前置: P215.3.2e] [复核: r8] <待做>
+-- P215.3.2g delete bit_expansion legacy producer; bump snapshot/cache (目的: 唯一 producer 收口) [前置: P215.3.2f] [复核: r8] <待做>
 -- P215.3.3 width/signed layout authoritative before bit producer (目的: 修复 BUS probe 暴露的 stale width) <进行中>
 -- P215.3.3a shared layout resolver across assign/wire_init/net node creation incl. hier/interface scope (目的: 关闭 P2-2 重复实现、flat width of multidim packed 与 P2-5 残余) [前置: 无] [复核: r2] <已完成>
--- P215.3.3b explicit unknown when declaration layout cannot be resolved (目的: 关闭 P2-1 silent fallback) [前置: P215.3.3a] [复核: r7] <进行中>
--- P215.3.3c call-assign dst layout authority (目的: 关闭 P2-4 路径缺口) [前置: P215.3.3a, P215.3.3b] [复核: r7] <待做>
--- P215.3.3d port declaration layout authority incl. explicit unknown (目的: 关闭 port node/connection/bit-select 的 (1,0,0) 默认与 node/DriverRef 不一致) [前置: P215.3.3b] [复核: r7] <待做>
+-- P215.3.3b explicit unknown when declaration layout cannot be resolved (目的: 关闭 P2-1 silent fallback) [前置: P215.3.3a] [复核: r7] <已完成>
+-- P215.3.3c call-assign dst layout authority (目的: 关闭 P2-4 路径缺口) [前置: P215.3.3a, P215.3.3b] [复核: r8] <待做>
+-- P215.3.3d port declaration layout authority incl. explicit unknown (目的: 关闭 port node/connection/bit-select 的 (1,0,0) 默认与 node/DriverRef 不一致) [前置: P215.3.3b] [复核: r8] <待做>
 -- P215.4a query provenance root fix: relative parent-BUS bit mapping + scalar extension + semantic driver_stats (目的: 关闭 P215.3.2c 复审 P2-1/P2-2 query 残差) <已完成>
 -- P215.4b P215.4a review P2 closure: literal-target claim/resolution, bit-chain conflict dedup, read-member struct concat, bridge chain metadata, slice-override/1-bit-target boundary, residual tests (目的: 系统性关闭 P215.4a 复审 P2 残余) <已完成>
 -- P215.4 typed-first query: remove legacy fallback paths; explicit unknown only (目的: 查询不再依赖旧图兜底) [前置: P215.3.2e, P215.3.2f, P215.3.2g] <阻塞>
--- P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync, including invalidation/re-save of pre-5.13 expression-IR snapshots (目的: 版本与契约跟随唯一 producer) [前置: P215.3.2g, P215.4] [复核: r7] <待做>
--- P215.6 end-to-end acceptance + independent review (目的: 用 GPGPU/scope/CLI 证明 issue 真修好) [前置: P215.5] [复核: r7] <待做>
+-- P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync, including invalidation/re-save of pre-5.13 expression-IR snapshots (目的: 版本与契约跟随唯一 producer) [前置: P215.3.2g, P215.4] [复核: r8] <待做>
+-- P215.6 end-to-end acceptance + independent review (目的: 用 GPGPU/scope/CLI 证明 issue 真修好) [前置: P215.5] [复核: r8] <待做>
 
 P212 typed edge/layout contract (2026-12-11) (superseded by P215) <放弃>
 -- P212.1 RefMeta semantic layout: width/signed/select/array/dynamic <已完成>
@@ -903,7 +914,7 @@ P211 root-cause scoped-signal resolver (2026-12-09) <已完成>
 -- P211.7 independent review + full gate + CLAIMS/INDEX closure (目的: 独立 review 收口 scope issue) <已完成>
 
 P210 opensource deferred-suite triage (2026-12-08) <进行中>
--- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) [前置: 无] [复核: r7] <阻塞>
+-- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) [前置: 无] [复核: r8] <阻塞>
 -- P210.2 triage strict_uart/prim_arbiter goldens and pico/serv ground truth <已完成>
 -- P210.3 rerun 126 and update opensource counts/claims <已完成>
 -- P210.4 generate-block RHS scoping for prim_fifo reachability <已完成>
@@ -918,7 +929,7 @@ P193 external trial readiness (2026-11-21 review) <进行中>
 -- P193.7 desensitized miss-report template + local redaction guide <已完成>
 -- P193.8 local-only logs + no-telemetry statement <已完成>
 -- P193.9 external beta contract page（稳定/不承诺/冷启动预期） <已完成>
--- P193.10 first 2–3 heterogeneous trial users + feedback loop [前置: P193.1, P193.2, P193.3, P193.4, P193.5, P193.6, P193.7, P193.8, P193.9] [复核: r7] <待做>
+-- P193.10 first 2–3 heterogeneous trial users + feedback loop [前置: P193.1, P193.2, P193.3, P193.4, P193.5, P193.6, P193.7, P193.8, P193.9] [复核: r8] <待做>
 
 P190 diagnose timescale trigger investigation (2026-11-18 review) <已完成>
 -- P190.1 reproduce MissingTimeScale conditions + fix or retire claim <已完成>

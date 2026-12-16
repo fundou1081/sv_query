@@ -1,15 +1,16 @@
 # P215.3.3b — explicit unknown for unresolved declaration layout
 
-> **Status**: implementation WIP after design-addendum re-review (not closed).
-> Design re-review READY WITH CAVEATS P0=0/P1=0/P2=4 at `dc8a69a0`; initial
-> design review NOT READY P1=4; WIP review round 1 NOT READY P0=0/P1=2/P2=5 at
-> `94e364d4`; design addendum NOT READY P0=0/P1=2/P2=4 at `46b0d9f8`;
-> design-addendum re-review READY WITH CAVEATS P0=0/P1=0/P2=5 at `50a72f1f`
-> (artifact `docs/validation/reviews/2026-12-16_50a72f1f_design_rereview.md`).
-> The narrowed declaration-authority guard is design-approved; P2 finalization
-> fixes (complexity split, frozen counts, contractless/unrelated-port controls,
-> generate-parent wording) are applied. Current test file has 24 regression
-> tests; independent closure and the final frozen full gate remain pending.
+> **Status**: closed; final frozen full gate passed and final closure review
+> READY WITH CAVEATS P0=0/P1=0/P2=1 at `12f369ec`; docs-only addendum review
+> pending. Design re-review READY WITH CAVEATS P0=0/P1=0/P2=4 at `dc8a69a0`;
+> initial design review NOT READY P1=4; WIP review round 1 NOT READY
+> P0=0/P1=2/P2=5 at `94e364d4`; design addendum NOT READY P0=0/P1=2/P2=4 at
+> `46b0d9f8`; design-addendum re-review READY WITH CAVEATS P0=0/P1=0/P2=5 at
+> `50a72f1f`; final closure review READY WITH CAVEATS P0=0/P1=0/P2=1 at
+> `12f369ec` (artifact
+> `docs/validation/reviews/2026-12-16_12f369ec_closure.md`, sha256 159e04e9…).
+> Current test file has 24 regression tests; final frozen full gate 4135/0
+> (126 deselected, 35 subtests; log sha256 7a03baa6…).
 > **Profile**: arch_update.
 > **Precondition**: P215.3.3a (completed); baseline cache 5.14 / graph semantics
 > 71. Implemented cache 5.15 / graph semantics 72.
@@ -64,8 +65,11 @@ shared mechanism:    `layout_resolver` strict `_symbol_layout`/`_type_layout`
                      minimal query claim guard.
 review artifact:     initial design NOT READY P0=0/P1=4/P2=5; design re-review
                      READY WITH CAVEATS P0=0/P1=0/P2=4 at dc8a69a0; WIP round 1
-                     NOT READY P0=0/P1=2/P2=5 at 94e364d4; design addendum,
-                     re-audit and closure pending.
+                     NOT READY P0=0/P1=2/P2=5 at 94e364d4; design addendum
+                     NOT READY P0=0/P1=2/P2=4 at 46b0d9f8; design-addendum
+                     re-review READY P0=0/P1=0/P2=5 at 50a72f1f; final closure
+                     READY WITH CAVEATS P0=0/P1=0/P2=1 at 12f369ec; docs-only
+                     addendum pending.
 ```
 
 ## Semantic Rule Card
@@ -272,11 +276,10 @@ contracts:                CACHE_CONTRACT (target 5.15/72), SNAPSHOT_SURFACE,
   the two generate-block structural parents became actual width `None` (the v1
   snapshot serializer renders that as `[0,0]`), and 15 known register
   placeholders gained `is_signed=False` when their `(1,0)` width was repaired.
-  The current canonical suite is **4135 passed / 0 failed / 126 deselected /
-  35 subtests** (log `/tmp/p215_3_3b_pytest5.log`) with 24 P215.3.3b tests. The
-  final frozen full gate and independent closure review remain. Semantic
-  scanner is **2717 findings / 10 allowed / 0 new** (two legacy `"?"` base-chain
-  checks removed from `_ensure_signal_node`).
+  The final frozen full gate is **4135 passed / 0 failed / 126 deselected /
+  35 subtests** (log `/tmp/gate_p215_3_3b_final1.log`) with 24 P215.3.3b tests.
+  Semantic scanner is **2717 findings / 10 allowed / 0 new** (two legacy `"?"`
+  base-chain checks removed from `_ensure_signal_node`).
 - Add tests for: real/string variables and DriverRefs (width/signed None);
   known vector/scalar/signed/multidim/generate/interface/packed-struct/array
   controls; interface-array members; alias and net-init creation order;
@@ -320,6 +323,17 @@ P2-5 plan/card bookkeeping -> PLAN links this card, P215.3.3d added; INDEX/card
      status updated after re-review.
 ```
 
+## Final closure evidence (code/test/tool frozen at 12f369ec)
+
+- Final frozen full gate: 4135 passed / 0 failed / 126 deselected / 35 subtests;
+  log `/tmp/gate_p215_3_3b_final1.log`, sha256
+  `7a03baa6f6b0512cafd3bfa2a7f7ea86bea6cc859580ce434c8e5637a9763b40`.
+- Final-tree diff `3c3a0d8c..12f369ec` sha256 `2ea35714…`; code/test/tool diff
+  sha256 `4dbaae78…`.
+- Final closure review READY WITH CAVEATS P0=0/P1=0/P2=1 at `12f369ec`; all
+  WIP/design P1s closed; P2-1 is the planned docs-only C-246/PLAN/card/index
+  closure. Independent final docs-only addendum remains pending.
+
 ## Design addendum findings and current resolution
 
 - The design addendum accepted the selected/element boundary, the `is_port`
@@ -332,8 +346,9 @@ P2-5 plan/card bookkeeping -> PLAN links this card, P215.3.3d added; INDEX/card
 - P1-2 (guard scope): narrowed to claim-relevant refs; unrelated outgoing
   targets and the known-node intermediate per-ref metadata no longer affect
   the claim. The residual is registered for P215.3.2e.
-- P2-1 (C-246/PLAN): C-246 is registered as `scoped`; PLAN revision 7 records
-  the narrowed policy, P215.3.2e residual scope and P215.3.3c prerequisite.
+- P2-1 (C-246/PLAN): C-246 was registered as `scoped` at that review (now
+  promoted to `verified` at closure); PLAN revision 7 recorded the narrowed
+  policy, P215.3.2e residual scope and P215.3.3c prerequisite.
 - P2-2 (live counts): updated after the final frozen gate; current worktree is
   not claimed green before that gate.
 - P2-3 (residual scope): P215.3.2e now owns expression/per-ref metadata,
