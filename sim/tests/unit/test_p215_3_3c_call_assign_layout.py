@@ -7,13 +7,17 @@ policy (5b/5c None, 5d legacy (1,0), concat synthetic None).
 """
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 from sv_query.trace.core.compiler import SVCompiler
 from sv_query.trace.core.extractors.assign_extractor import (
+    _extract_assign_lr,
     _is_whole_declaration_destination,
 )
 from sv_query.trace.core.graph.models import EdgeKind
 from sv_query.trace.core.graph_builder import GraphBuilder
 from sv_query.trace.core.semantic.driver_contract import get_resolved_driver
+from sv_query.trace.core.semantic.layout_resolver import signal_layout
 from sv_query.trace.core.semantic_adapter import SemanticAdapter
 from sv_query.trace.unified_tracer import UnifiedTracer
 
@@ -24,6 +28,15 @@ def _extract(src: str):
     builder = GraphBuilder(adapter)
     builder._configure_instance_paths()
     return builder.get_extractor("driver").extract()
+
+
+def _adapter_and_module(src: str):
+    compiler = SVCompiler(sources={"t.sv": src})
+    adapter = SemanticAdapter(compiler.get_root())
+    module = next(
+        m for m in adapter.get_modules()
+        if str(getattr(m, "name", "")) == "top")
+    return adapter, module
 
 
 def _graph(src: str):
@@ -75,26 +88,51 @@ endmodule"""
     assert _driver_edge(result, "top.f", "top.u_if.q") is not None
 
 
-def test_c_hier_known_member_keeps_canonical_id_and_parent():
+def test_c_hier_authority_is_explicit_unknown_before_instance_repair():
+    # 3.3c authority fact: the shared declaration map has no `u.b` entry, so the
+    # destination is explicit unknown.  A later per-instance declaration/var
+    # pass may repair the node; that repair is NOT a 3.3c claim.
+    src = """module sub(); logic [7:0] b; endmodule
+module top();
+""" + FUNC + """  sub u();
+  assign u.b = f(8'h1);
+endmodule"""
+    adapter, module = _adapter_and_module(src)
+    assert signal_layout(adapter, module, "u.b") == (None, None)
+    assert _is_whole_declaration_destination(
+        SimpleNamespace(kind="NamedValue"), "u.b",
+        SimpleNamespace(nodes=[]), "top") is True
+    result = _extract(src)
+    assert _node(result, "top.u") is not None
+    assert _node(result, "top.b") is None
+
+
+def test_c_hier_post_instance_repair_is_downstream_not_3_3c():
+    # The final `(7,0)` comes from the per-instance declaration/var pass after
+    # extraction; it is a downstream owner, not the 3.3c destination authority.
     src = """module sub(); logic [7:0] b; endmodule
 module top();
 """ + FUNC + """  sub u();
   assign u.b = f(8'h1);
 endmodule"""
     result = _extract(src)
-    assert _node(result, "top.u") is not None
     leaf = _node(result, "top.u.b")
     assert leaf is not None
     assert leaf.width == (7, 0)
-    assert _node(result, "top.b") is None
 
 
-def test_c_missing_absent_parent_map_member_is_explicit_unknown():
+def test_c_missing_cross_instance_port_member_is_explicit_unknown():
+    # C-MISSING is the cross-instance PORT-member boundary: `b` is a port, so it
+    # is excluded from the shared declaration map and the 3.3c authority stays
+    # None/None. Port layout/agreement is P215.3.3d; the final repair is not a
+    # 3.3c claim.
     src = """module sub(output logic [7:0] b); endmodule
 module top();
 """ + FUNC + """  sub u();
   assign u.b = f(8'h1);
 endmodule"""
+    adapter, module = _adapter_and_module(src)
+    assert signal_layout(adapter, module, "u.b") == (None, None)
     result = _extract(src)
     assert _node(result, "top.u") is not None
     leaf = _node(result, "top.u.b")
@@ -247,6 +285,47 @@ endmodule"""
     assert legacy.width == (1, 0)
 
 
+def test_c_selected_5b_generate_placeholder_not_upgraded():
+    # Load-bearing 5b selected case: the canonical generate-local selected node
+    # does not exist on the pre-change tree (which folds to top.y[7:0]); the
+    # new 5b pre-creates it as None, and the function-side creator (which does
+    # run, producing top.f) must not upgrade it to the legacy (1,0).
+    src = """module top();
+""" + FUNC + """  generate for (genvar i=0;i<1;i++) begin : g
+    logic [7:0] y;
+    assign y[7:0] = f(8'h1);
+  end endgenerate
+endmodule"""
+    result = _extract(src)
+    selected = _node(result, "top.g[0].y[7:0]")
+    assert selected is not None
+    assert selected.width is None
+    assert selected.is_signed is None
+    assert _node(result, "top.y[7:0]") is None
+    assert _node(result, "top.f").width == (1, 0)
+
+
+def test_c_binary_invocation_module_body_signed_parity():
+    # 5c parity reference on a module-body whole signed destination.
+    src = """module top();
+  function logic signed [7:0] f(input logic [7:0] a); f=a; endfunction
+  logic signed [7:0] q;
+  assign q = 8'h1 & f(8'h2);
+endmodule"""
+    result = _extract(src)
+    leaf = _node(result, "top.q")
+    assert leaf is not None
+    assert leaf.width == (7, 0)
+    assert leaf.is_signed is True
+    edges = [edge for edge in result.edges
+             if edge.dst == "top.q" and edge.kind is EdgeKind.DRIVER]
+    assert edges
+    driver = get_resolved_driver(edges[0])
+    assert driver is not None and driver.dst_ref is not None
+    assert driver.dst_ref.id == "top.q"
+    assert "top.q" in result.expr_trees
+
+
 def test_c_element_destination_is_not_claimed_as_whole():
     src = """module top();
 """ + FUNC + """  logic [7:0] mem [0:3];
@@ -327,8 +406,6 @@ def test_c_cache_and_graph_semantics_identity_is_bumped():
 
 
 def test_whole_declaration_claim_contract():
-    from types import SimpleNamespace
-
     empty = SimpleNamespace(nodes=[])
     allowed = SimpleNamespace(kind="NamedValue")
     assert _is_whole_declaration_destination(allowed, "y", empty, "top") is True
@@ -340,3 +417,39 @@ def test_whole_declaration_claim_contract():
         nodes=[SimpleNamespace(id="top.y", is_port=True)])
     assert _is_whole_declaration_destination(
         allowed, "y", port_result, "top") is False
+    # Canonical-string trailing select is rejected via the shared helper even
+    # when the raw kind is a plain NamedValue.
+    for selected in ("y[3:0]", "y[0]", "g[0].y[7:0]", "mem[0]"):
+        assert _is_whole_declaration_destination(
+            allowed, selected, empty, "top") is False
+    # Generate/path indices are not trailing selects: whole destinations pass.
+    for whole in ("g[0].y", "u.b", "u_if.q"):
+        assert _is_whole_declaration_destination(
+            allowed, whole, empty, "top") is True
+
+
+def test_whole_declaration_predicate_rejects_real_semantic_select():
+    # Real semantic-kind check: a RangeSelect LHS is not a whole declaration,
+    # while a NamedValue LHS is.
+    src = """module top();
+""" + FUNC + """  logic [7:0] y;
+  assign y[3:0] = f(8'h1);
+  assign y = f(8'h1);
+endmodule"""
+    adapter, module = _adapter_and_module(src)
+    whole_seen = False
+    select_seen = False
+    for assign in adapter.get_assignments(module):
+        raw_lhs, _raw_rhs = _extract_assign_lr(assign)
+        if raw_lhs is None:
+            continue
+        if "RangeSelect" in str(getattr(raw_lhs, "kind", "")):
+            assert _is_whole_declaration_destination(
+                raw_lhs, "y[3:0]", SimpleNamespace(nodes=[]), "top") is False
+            select_seen = True
+        elif "ElementSelect" not in str(getattr(raw_lhs, "kind", "")):
+            assert _is_whole_declaration_destination(
+                raw_lhs, "y", SimpleNamespace(nodes=[]), "top") is True
+            whole_seen = True
+    assert select_seen
+    assert whole_seen

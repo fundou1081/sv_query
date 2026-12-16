@@ -321,14 +321,14 @@ and `UnifiedTracer`.
 | C-SIGNED | `logic signed [7:0] y; assign y = f(a);` | same as C-WHOLE; call handler has no signed authority of its own | `(7,0)`, signed `True` from resolver |
 | C-NET | `wire [7:0] y; assign y = f(a);` | net path pre-creates `top.y` `(7,0)`, signed False | unchanged known value; helper idempotent; no syntax width |
 | C-IFACE | `interface ifc; logic [7:0] p,q; ... assign u_if.q = f(a);` | extraction `top.u_if.q` `None`; parent `top.u_if` port node exists; DriverRef `dst_ref` None | claimed whole interface member `u_if.q` `(7,0)`, signed False; parent/edge assertions; no port-node repair |
-| C-HIER | nested instance `assign u.b = f(a);` where `u.b` is not in the parent module map | extraction `top.u.b` `None`; final graph `top.u.b` `(7,0)` via instance/connection repair; DriverRef `None` | extraction `None/None` (concrete C-MISSING); parent `top.u` structural; final repair is not a 3.3c claim |
+| C-HIER | nested instance `assign u.b = f(a);` where `u.b` is not in the parent module map | extraction authority `signal_layout(u.b)` `None/None`; the node `top.u.b` may already exist and a later per-instance declaration/var pass repairs it to `(7,0)`; DriverRef `None` | 3.3c authority creates/retains canonical `top.u.b` with `None/None`; parent `top.u` structural; any later per-instance repair is **not** a 3.3c claim and may make the final node known |
 | C-GENERATE-MODFUNC | generate-local `logic [7:0] y; assign y = f(a);` with module-level `f` | unsigned fixture: node `top.y` `None`; DriverRef `dst_ref` `top.g[0].y` `(7,0)`; edges target `top.y` | destination `top.g[0].y` `(7,0)`; parent `top.g[0]`; no folded `top.y`; DriverRef/node agree; invocation-side folded argument identities are a P215.3.2e residual |
 | C-GENERATE-GENFUNC | same, but `f` declared inside the generate block | node `top.y` `None`; no invocation edges because function lookup is module-only | destination `top.g[0].y` `(7,0)`; absent invocation edge is a P215.3.2e residual (not desired behavior) |
 | C-SIGNED-GEN | generate-local `logic signed [7:0] y; assign y=f(a);` | probe produced canonical `top.g[0].y` `(7,0)` signed True | parity control: preserve canonical id and signed True; no regression to folded/None |
 | C-STRUCT-MULTIDIM | whole packed struct (`pkt_t y`) or `logic [1:0][7:0] y` call destination | var/net creation already resolves `(11,0)` / `(15,0)` | unchanged known flattened width; helper preserves; no element claim |
 | C-BININV | generate-local `assign y = a & f(a);` | 5c creates no destination; function-side creators yield folded `(1,0)`/None | same shared destination helper as 5b; canonical `top.g[0].y` known layout; parent/edge assertions |
 | C-UNKNOWN | `real y; assign y = f(a);` | `top.y` `None/None` | unchanged `None/None`; never `(1,0)` |
-| C-MISSING | concrete cross-instance `assign u.b = f(a);` (`u.b` absent from parent map) | extraction `top.u.b` `None/None`; final graph repaired by instance/connection pass | extraction remains `None/None`; no `(1,0)`; final repair is not verified as 3.3c |
+| C-MISSING | cross-instance **port** member `sub(output logic [7:0] b); ... assign u.b = f(a);` (`u.b` is a port, excluded from the shared declaration map) | extraction `top.u.b` `None/None`; final graph repaired by instance/connection pass | 3.3c authority remains `None/None`; no `(1,0)`; port layout/node/edge agreement is P215.3.3d and the later repair is not a 3.3c claim |
 | C-SELECTED | `logic [7:0] y; assign y[3:0] = f(a);` | call handler does not own a whole layout; extraction selected node may be `(1,0)` via function-side fallback or `None` if pre-created; final graph `top.y[3:0]` `(3,0)` via post-hoc repair | 5b/5c extraction-time selected placeholder is `None`; 5d remains `(1,0)`; final graph is a negative control unchanged by 3.3c, not a new claim |
 | C-ELEMENT | unpacked/packed element or dynamic select destination | existing P215.3.2e placeholder/coarse behavior | not resolved here; 5b/5c None, 5d legacy; no new declaration-width claim |
 | C-PORT | `output logic [7:0] out; assign out = f(a);` | port node `top.out` `(7,0)`, `is_port=True` pre-created | port node preserved; generic repair refuses `is_port`; P215.3.3d owns agreement |
@@ -345,8 +345,17 @@ Executable fixture requirements:
   widths, not only the final graph after `BitSelectHandler`.
 - C-IFACE: assert the member node and parent `top.u_if`; assert no port-node
   repair.
-- C-HIER/C-MISSING: assert extraction `top.u.b` `None/None`, parent `top.u`,
-  and explicitly do not assert the final instance repair as 3.3c.
+- C-HIER/C-MISSING: split the two facts. Assert the 3.3c **authority**
+  (`signal_layout` -> `None/None`; predicate claims the whole shape) and the
+  canonical `top.u.b` node creation plus parent `top.u`. Treat any later
+  per-instance declaration/var repair (e.g. `top.u.b` -> `(7,0)`) as a
+  downstream owner, never as a 3.3c claim. C-MISSING is the cross-instance
+  **port-member** boundary (`sub(output logic [7:0] b)`): the member is
+  excluded from the shared map, so the authority stays `None/None`; port
+  layout/agreement is P215.3.3d. There is no separate "absent data member"
+  fixture: an internal data member resolves to `None/None` at authority time
+  and is then repaired by the same per-instance pass, so it is not a
+  distinct 3.3c outcome.
 - C-GENERATE-MODFUNC: assert `top.g[0].y` exists, `top.g[0]` parent exists,
   edges target the canonical leaf, `top.y` does not exist, and `expr_trees`
   has key `top.g[0].y` (no `top.top.*`). This row fails on the current tree.

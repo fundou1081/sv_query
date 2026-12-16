@@ -457,8 +457,17 @@ def _handle_concat_assign(assign, raw_lhs, raw_rhs, module, result, module_name,
 
 
 def _is_whole_declaration_destination(raw_lhs, lhs: str, result, module_name: str) -> bool:
-    """True when ``lhs`` is one whole non-port declaration (P215.3.3c claim)."""
+    """True when ``lhs`` is one whole non-port declaration (P215.3.3c claim).
+
+    Bool-only by design: the caller keeps its existing per-handler placeholder
+    policy for the non-claimed shapes (selected/element/port/concat), so no
+    distinct reason enum is threaded. A ``lhs`` with a trailing select is
+    rejected via the shared ``trailing_bit_slice`` helper (same boundary 5d
+    uses) as a defense against a select-shaped canonical name.
+    """
     if not lhs or raw_lhs is None:
+        return False
+    if trailing_bit_slice(lhs):
         return False
     if kind_matches(raw_lhs, "Concatenation", "AssignmentPattern"):
         return False
