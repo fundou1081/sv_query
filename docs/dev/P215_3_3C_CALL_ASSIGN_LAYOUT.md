@@ -63,7 +63,10 @@ closure review:          READY WITH CAVEATS P0=0/P1=0/P2=1 (planned docs-only)
 claim:                   C-247 verified
 post-closure:            C-247 promoted, plan revision 12/current P215.3.3d,
                          index/testing/current-todo/card closure bookkeeping;
-                         final docs-only addendum review pending
+                         final docs-only addendum review READY WITH CAVEATS
+                         P0=0/P1=0/P2=1 at 5d8d03a0 (artifact
+                         docs/validation/reviews/2026-12-16_5d8d03a0_final_addendum.md),
+                         stale CURRENT_TODO cache baseline label fixed docs-only
 ```
 
 ## Design review outcome

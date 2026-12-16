@@ -40,7 +40,7 @@
 
 ```text
 canonical:  4158 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
-cache:      5.16 / graph semantics 73 (P215.3.3c implementation WIP)
+cache:      5.16 / graph semantics 73 (P215.3.3c closed)
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 
