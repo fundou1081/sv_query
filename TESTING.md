@@ -1,6 +1,6 @@
 # TESTING.md — 测试指南
 
-> 最后更新: 2026-12-16 (P215.3.3c call-assign layout: closed)
+> 最后更新: 2026-12-16 (P215.3.3d port layout: closed via required gate; full canonical deferred)
 
 ## 📌 当前基线（**引用** [docs/INDEX.md 当前基线](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)）
 
@@ -9,7 +9,7 @@
 
 | 项 | 值（引自 INDEX） | 说明 |
 |---|---|---|
-| 全量 (canonical) | **4158 passed / 0 xfailed / 0 failed** | `sim/tests/`, `-m "not opensource"`；0 skipped / 0 unexecuted / 126 deferred；35 subtests（2026-12-16 P215.3.3c call-assign destination layout authority（22 new tests; final frozen full gate 4158/0; C-247 verified; closure review READY WITH CAVEATS P0=0/P1=0/P2=1 at 8b4a1056; cache 5.16 / graph semantics 73; process version process-2026-12-15.9））。**0 skipped 不代表测试健康**，见 §语义测试 |
+| 全量 (canonical) | **4158 passed / 0 xfailed / 0 failed** | `sim/tests/`, `-m "not opensource"`；0 skipped / 0 unexecuted / 126 deferred；35 subtests（2026-12-16 P215.3.3c call-assign destination layout authority（22 new tests; final frozen full gate 4158/0; C-247 verified; closure review READY WITH CAVEATS P0=0/P1=0/P2=1 at 8b4a1056; cache 5.16 / graph semantics 73; process version process-2026-12-15.9）；P215.3.3d port layout（required gate 105 tests + static pass; C-248 verified; closure review P0=0/P1=0/P2=3 at 2504a638; full canonical deferred to series end/P215.6 per user; cache 5.17 / graph 74））。**0 skipped 不代表测试健康**，见 §语义测试 |
 | 回归基线 (unit + regression) | 见 INDEX | `-m "not opensource"` |
 | CLI / integration | 见 INDEX | `sim/tests/cli sim/tests/integration` |
 

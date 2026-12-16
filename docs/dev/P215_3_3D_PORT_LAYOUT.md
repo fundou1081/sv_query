@@ -1,13 +1,14 @@
 # P215.3.3d — port declaration layout authority incl. explicit unknown
 
-> **Status**: implementation WIP; design r3 was approved READY WITH CAVEATS
-> (P0=0/P1=0/P2=4 at `6cfb98ea`), implementation worker commits `d67b2df3` and
-> `e4493068` are merged, plus post-WIP static/array fixes in `1637f5bd`. WIP
-> review round 1 READY WITH CAVEATS P0=0/P1=0/P2=12 at `d67b2df3`; WIP delta
-> re-review READY WITH CAVEATS P0=0/P1=0/P2=3 at `e4493068`. The array bridge
-> regression was found after WIP review and is fixed in `1637f5bd` (element
-> identity remains P215.3.2e). Required tests and static gates pass; final
-> independent closure review and docs closure are pending.
+> **Status**: closed. Design r3 was approved READY WITH CAVEATS
+> (P0=0/P1=0/P2=4 at `6cfb98ea`); implementation worker commits `d67b2df3` and
+> `e4493068` were merged, plus post-WIP static/array fixes in `1637f5bd`.
+> WIP round 1 READY WITH CAVEATS P0=0/P1=0/P2=12 at `d67b2df3`; WIP delta
+> re-review READY WITH CAVEATS P0=0/P1=0/P2=3 at `e4493068`; final closure
+> READY WITH CAVEATS P0=0/P1=0/P2=3 at `2504a638`. Required gate 105 tests
+> passed and static gate passed; C-248 verified. P2 test-coverage/legacy
+> residuals are registered in the card; array-bridge regression fixed at
+> `1637f5bd` (element identity remains P215.3.2e).
 > Per user instruction (2026-12-16), the full canonical suite may remain red
 > until this incremental series completes; the required item test subset and
 > static gates are the stage gate, and the series-end full gate remains P215.6.
@@ -481,6 +482,24 @@ tests:            test_p215_3_3d_port_layout.py (28 tests) plus adapted
                   build-identity/3.3b/3.3c/3.3a control expectations;
                   98 focused tests passed; array regression files (p197_22/
                   p197_24) 7 passed after 1637f5bd; static gate passes
+```
+
+## Final closure outcome
+
+```text
+required gate:      /tmp/gate_p215_3_3d_required_final.log
+                    sha256 9d06973a8607da9c75eea545ee5fef2b5ed3219a4ec00ccae1d9899943591f68
+                    105 passed (98 focused + 7 array) + static no-pytest gate all pass
+code/test/tool:     db51a8ca..2504a638 sha256 f417447f… (P215.3.3d implementation)
+versions:           cache 5.17 / graph semantics 74 / snapshot 1.0
+baseline/fingerprint: six baselines signed-only None->False; 2ed313513764 unchanged
+closure review:     READY WITH CAVEATS P0=0/P1=0/P2=3 at 2504a638; artifact
+                    docs/validation/reviews/2026-12-16_2504a638_closure.md
+                    sha256 3f34dbd4…; C-248 verified
+full canonical:     deferred to P215.6 per user instruction (incremental series)
+residuals:          N-MISSING-PARENT behavioural test, conditional
+                    N-UNKNOWN-NO-BITS assertion, old-snapshot port_derived
+                    tagging residual; P-ENDPOINT-STATS owned by P215.3.2e/P215.4
 ```
 
 ## WIP review P2 dispositions (d67b2df3)
