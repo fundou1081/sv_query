@@ -3,14 +3,14 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-16（P215.3.3a 完成：shared layout resolver / canonical hierarchy / interface-port / flat multidim layout；当前项按依赖顺序改为 P215.3.3b；P215.4 仍阻塞）
+> **最后更新**: 2026-12-16（P215.3.3b implementation WIP：strict declaration layout / explicit unknown / known repair / width-None claim guard；11 new tests；canonical 4122/0；独立 WIP/closure review 待做；cache 5.15 / graph semantics 72）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.3.3b explicit unknown when declaration layout cannot be resolved** `[前置: P215.3.3a]` `<待做>`（先建 task card/变体矩阵/consumer inventory；读 [P215_3_3A_LAYOUT_RESOLVER.md](docs/dev/P215_3_3A_LAYOUT_RESOLVER.md)、[P215_3_2_COVERAGE.md](docs/dev/P215_3_2_COVERAGE.md)、[P215_4_QUERY_PROVENANCE.md](docs/dev/P215_4_QUERY_PROVENANCE.md)）
-- **前置与选择**: P215.3.3a 已完成，3.3b 的前置满足；3.3b 是 3.3c/3.2e 的前置，P215.4 final fallback deletion 仍被 3.2e/f/g 阻塞，所以当前按依赖顺序取 3.3b，不从 P215.4 开始。
+- **当前 item**: **P215.3.3b explicit unknown when declaration layout cannot be resolved** `[前置: P215.3.3a]` `<进行中>`（实现完成，独立 WIP/closure review 与最终冻结 full gate 待做；任务卡/变体矩阵/consumer inventory 见 [P215_3_3B_EXPLICIT_UNKNOWN.md](docs/dev/P215_3_3B_EXPLICIT_UNKNOWN.md)）
+- **前置与选择**: P215.3.3a 已完成，3.3b 的前置满足；3.3b 是 3.3c/3.2e 的前置，P215.4 final fallback deletion 仍被 3.2e/f/g 阻塞，所以当前按依赖顺序取 3.3b，不从 P215.4 开始。3.3d 的 port layout owner 已登记并成为 3.2e 的前置。
 - **刚完成**: **P215.3.3a shared layout resolver** `<已完成>`（9 个回归；WIP 复审 READY WITH CAVEATS P0=0/P1=0，P1-1 closed at 1415e286；设计复审为 retrospective READY WITH CAVEATS；C-245 verified；cache 5.14/graph 71；矩阵、规则卡、残余与复审见 [P215_3_3A_LAYOUT_RESOLVER.md](docs/dev/P215_3_3A_LAYOUT_RESOLVER.md)；上一项 P215.4b 保留在 [P215_4B_RESIDUALS.md](docs/dev/P215_4B_RESIDUALS.md)）
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
@@ -24,8 +24,9 @@
   - bit layout CLI：signed/zero/truncation 目标路径 PASS。
   - P211 scope matrix：**19 pass / 0 xfail**；root scope 行已收口，P211.6/P211.7 未完成前仍不宣称 issue 完成。
 - **执行顺序（按前置）**:
-  - **P215.3.3b**（当前，前置 P215.3.3a 已完成）→ P215.3.3c → P215.3.2e → P215.3.2f → P215.3.2g → P215.4 → P215.5 → P215.6
-  - P215.3.2e 前置：P215.3.3a/b/c；P215.3.2f 前置：P215.3.2e；P215.3.2g 前置：P215.3.2f
+  - **P215.3.3b**（当前，前置 P215.3.3a 已完成）→ P215.3.3c → P215.3.3d → P215.3.2e → P215.3.2f → P215.3.2g → P215.4 → P215.5 → P215.6
+  - P215.3.2e 前置：P215.3.3a/b/c/d；P215.3.2f 前置：P215.3.2e；P215.3.2g 前置：P215.3.2f
+  - P215.3.3d 前置：P215.3.3b；port declaration layout 不再算作 3.3b 的闭环范围
   - P215.4 现标 **阻塞**；`stash@{0}`（c359d7fe…）中的 WIP query slice 不在 main，不算当前计划进展，也不能算闭环
   - 已做：P215.1、P215.2、P215.3.1、P215.3.2a-d、P215.3.3a、P215.4a、P215.4b（详见 [PLAN.md](PLAN.md)）
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
@@ -38,7 +39,8 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  4111 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
+canonical:  4122 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
+cache:      5.15 / graph semantics 72 (P215.3.3b implementation WIP)
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 

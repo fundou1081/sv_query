@@ -25,6 +25,7 @@ from sv_query.trace.core.semantic_adapter import SemanticAdapter
 
 from .._safe import safe_attr, safe_str  # [iter_184]
 from .graph.bit_metadata import apply_element_bit_metadata
+from .semantic.layout_resolver import repair_known_layout, signal_layout
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +41,7 @@ class BitSelectHandler:
         """
         self.adapter = adapter
         self.graph = graph
-        self.signal_widths: dict[str, tuple[int, int]] = {}  # 信号名 → (msb, lsb)
+        self.signal_widths: dict[str, tuple[int, int] | None] = {}  # 信号名 → (msb, lsb)
 
     def process(self) -> None:
         """处理所有模块的位选节点"""
@@ -65,19 +66,28 @@ class BitSelectHandler:
             module_name = self.adapter.get_module_name(module)
 
             # 提取 Port 位宽
+            port_names = set()
             for port_decl in self.adapter.get_port_declarations(module):
                 port_name = self.adapter.get_port_name(port_decl)
                 if port_name:
                     port_name = self.adapter.clean_name(port_name)
+                    port_names.add(port_name)
                     width = self.adapter.extract_port_width(port_decl)
                     self.signal_widths[f"{module_name}.{port_name}"] = width
 
-            # 提取 Internal Signal 位宽
+            # 提取 Internal Signal 位宽 (port declaration layout is owned by
+            # P215.3.3d; preserve its existing width backfill here).
             for data_decl in self.adapter.get_data_declarations(module):
-                decl_names = self._get_data_decl_names(data_decl)
-                width = self.adapter.extract_data_width(data_decl)
-                for name in decl_names:
+                for name in self._get_data_decl_names(data_decl):
                     full_name = f"{module_name}.{name}"
+                    if name in port_names:
+                        width = self.adapter.extract_data_width(data_decl)
+                        self.signal_widths[full_name] = width
+                        node = self.graph.get_node(full_name)
+                        if node is not None:
+                            node.width = width
+                        continue
+                    width, signed = signal_layout(self.adapter, module, name)
                     self.signal_widths[full_name] = width
 
                     # [iter_353 / PLAN P52.1] 只更新已有节点，不在 module
@@ -85,7 +95,7 @@ class BitSelectHandler:
                     # 在实例路径下（旧 names 为空时这条创建路径未触发）。
                     node = self.graph.get_node(full_name)
                     if node is not None:
-                        node.width = width
+                        repair_known_layout(node, width, signed)
 
         # === 处理 Class 中的属性 ===
         # [FIX 2026-06-26] pyslang binary garbage in cls.name
@@ -336,6 +346,15 @@ class BitSelectHandler:
                 continue
 
             applied: set[str] = set()
+            try:
+                ports = self.adapter.get_port_declarations(sym)
+            except Exception as e:
+                ports = []
+                logger.debug("实例 %s port declarations 失败: %s", hp, e)
+            port_names = {
+                self.adapter.clean_name(self.adapter.get_port_name(port))
+                for port in ports
+            }
             # 1) 实例 body 的变量/线网声明（parameter 已解析）
             try:
                 decls = self.adapter.get_data_declarations(sym)
@@ -343,21 +362,20 @@ class BitSelectHandler:
                 decls = []
                 logger.debug("实例 %s data declarations 失败: %s", hp, e)
             for decl in decls:
-                w = self.adapter.extract_data_width(decl)
-                if not _usable(w):
-                    continue
                 for name in self._get_data_decl_names(decl):
                     node_id = f"{hp}.{name}"
                     node = self.graph.get_node(node_id)
+                    if name in port_names:
+                        width = self.adapter.extract_data_width(decl)
+                        if node is not None and _usable(width):
+                            node.width = width
+                            applied.add(node_id)
+                        continue
+                    width, signed = signal_layout(self.adapter, sym, name)
                     if node is not None:
-                        node.width = w
+                        repair_known_layout(node, width, signed)
                         applied.add(node_id)
             # 2) 实例端口声明（parameter 已解析）
-            try:
-                ports = self.adapter.get_port_declarations(sym)
-            except Exception as e:
-                ports = []
-                logger.debug("实例 %s port declarations 失败: %s", hp, e)
             for port in ports:
                 name = self.adapter.get_port_name(port)
                 if not name:

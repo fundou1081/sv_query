@@ -78,8 +78,35 @@ def _node_has_function_call(node) -> bool:
     return bool((getattr(node, "extra", None) or {}).get("function_call"))
 
 
+def _node_layout_unknown(graph, node_id: str | None) -> bool:
+    """True when a node or its parent chain has explicit-unknown width."""
+    current = node_id
+    seen = set()
+    while current and current not in seen:
+        seen.add(current)
+        node = graph.get_node(current)
+        if node is None:
+            return False
+        if getattr(node, "width", None) is None:
+            return True
+        parent = getattr(node, "parent", None)
+        if not parent or parent == current:
+            return False
+        current = parent
+    return False
+
+
+def _claim_has_unknown_layout(graph, sid: str, did: str,
+                              drivers: set[str]) -> bool:
+    return (_node_layout_unknown(graph, sid)
+            or _node_layout_unknown(graph, did)
+            or any(_node_layout_unknown(graph, item) for item in drivers))
+
+
 def _claim_unknown_layout_reason(graph, sid: str, did: str,
                                  drivers: set[str]) -> str:
+    if _claim_has_unknown_layout(graph, sid, did, drivers):
+        return "declaration layout is unknown"
     if packed_member_has_unknown_parent_mapping(graph, sid):
         return "packed member parent mapping is unresolved"
     if _claim_has_function_call_layout(graph, sid, did, drivers):
@@ -272,6 +299,10 @@ def verify_bit(tracer, graph, claim: dict, resolve) -> dict:
     sid, tid, error = _bit_endpoints(claim, graph, resolve)
     if error is not None:
         return error
+    if _node_layout_unknown(graph, sid) or _node_layout_unknown(graph, tid):
+        return claim_result(claim, "unknown",
+                            reason="declaration layout is unknown",
+                            unknown_kind="unverifiable")
     return _bit_edge_result(claim, graph, sid, tid)
 
 def verify_claim(tracer, claim: object, resolve) -> dict:

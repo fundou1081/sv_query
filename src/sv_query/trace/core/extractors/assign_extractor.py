@@ -43,7 +43,7 @@ from ..graph.conditional_branch import destination_is_selected, mark_conditional
 from ..graph.endpoints import RepeatRef
 from ..graph.models import EdgeKind, NodeKind, TraceNode
 from ..semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver
-from ..semantic.layout_resolver import signal_layout
+from ..semantic.layout_resolver import repair_known_layout, signal_layout
 from ..semantic.scope_resolver import ScopeContext, resolve_expr
 from ._common import (
     conditional_core,
@@ -193,10 +193,14 @@ def _edge_resolved_ref(edge, meta, resolved, result):
         return None
     ref = candidates[0]
     edge.src = ref.id
-    if ref.id not in [n.id for n in result.nodes]:
+    existing = _existing_node(result, ref.id)
+    if existing is None:
         result.nodes.append(TraceNode(
             id=ref.id, name=ref.id, module=result.nodes[0].module
-            if result.nodes else "", kind=NodeKind.SIGNAL, width=ref.width))
+            if result.nodes else "", kind=NodeKind.SIGNAL, width=ref.width,
+            is_signed=ref.signed))
+    else:
+        repair_known_layout(existing, ref.width, ref.signed)
     return ref
 
 
@@ -403,7 +407,7 @@ def _handle_concat_assign(assign, raw_lhs, raw_rhs, module, result, module_name,
                     name=lhs_name,
                     module=module_name,
                     kind=NodeKind.SIGNAL,
-                    width=(1, 0),
+                    width=None,
                 )
             )
 
@@ -431,7 +435,7 @@ def _handle_concat_assign(assign, raw_lhs, raw_rhs, module, result, module_name,
                         name=rhs_sig,
                         module=module_name,
                         kind=NodeKind.SIGNAL,
-                        width=(1, 0),
+                        width=None,
                     )
                 )
             # [V4] factory 统一入口
@@ -471,7 +475,7 @@ def _handle_call_assign(assign, raw_lhs, raw_rhs, module, result, module_name, g
                         name=lhs_name,
                         module=module_name,
                         kind=NodeKind.SIGNAL,
-                        width=(1, 0),
+                        width=None,
                     )
                 )
     # 调用 _handle_invocation,传入 lhs_name 作为目标
@@ -548,8 +552,23 @@ def _handle_normal_assign(assign, module, result, module_name, genvar_ctx: dict 
 
 
 def _declared_layout(h, module, name):
-    """Authoritative semantic width/signedness from the shared layout resolver."""
-    return signal_layout(h.adapter, module, name)
+    """Authoritative semantic width/signedness from the shared layout resolver.
+
+    A trailing select/element reference is not a whole declaration key; its
+    legacy placeholder remains until the P215.3.2e element-aware producer. This
+    avoids treating a selected value as an unresolved declaration layout.
+    """
+    width, signed = signal_layout(h.adapter, module, name)
+    if width is None and trailing_bit_slice(name):
+        return (1, 0), None
+    return width, signed
+
+
+def _existing_node(result, node_id: str):
+    for node in result.nodes:
+        if node.id == node_id:
+            return node
+    return None
 
 
 def _prepare_lhs_and_dst(assign, module, result, module_name, genvar_ctx, *, h: 'AssignHelpers'):
@@ -581,7 +600,7 @@ def _prepare_lhs_and_dst(assign, module, result, module_name, genvar_ctx, *, h: 
                         name=parent_name,
                         module=module_name,
                         kind=NodeKind.PORT_IN,
-                        width=(1, 0),
+                        width=None,
                     )
                 )
         # [Plan E1.3 2026-08-10] 删除错误的 BIT_SELECT 边生成.
@@ -600,11 +619,14 @@ def _prepare_lhs_and_dst(assign, module, result, module_name, genvar_ctx, *, h: 
         # - checker E1 filter 不再需要 filter 这类误报
 
     dst_node_id = f"{module_name}.{lhs}"
-    if dst_node_id not in [n.id for n in result.nodes]:
-        width, signed = _declared_layout(h, module, lhs)
+    width, signed = _declared_layout(h, module, lhs)
+    existing = _existing_node(result, dst_node_id)
+    if existing is None:
         result.nodes.append(TraceNode(
             id=dst_node_id, name=lhs, module=module_name,
-            kind=NodeKind.SIGNAL, width=width or (1, 0), is_signed=signed))
+            kind=NodeKind.SIGNAL, width=width, is_signed=signed))
+    else:
+        repair_known_layout(existing, width, signed)
     return lhs, rhs, rhs_expr, dst_node_id
 
 
@@ -775,18 +797,21 @@ def _build_ternary_edge_signals(
             result.edges.append(edge)
         else:
             src_node_id = f"{module_name}.{rhs_name}"
-            if src_node_id not in [n.id for n in result.nodes]:
-                width, signed = _declared_layout(h, module, rhs_name)
+            width, signed = _declared_layout(h, module, rhs_name)
+            existing = _existing_node(result, src_node_id)
+            if existing is None:
                 result.nodes.append(
                     TraceNode(
                         id=src_node_id,
                         name=rhs_name,
                         module=module_name,
                         kind=NodeKind.SIGNAL,
-                        width=width or (1, 0),
+                        width=width,
                         is_signed=signed,
                     )
                 )
+            else:
+                repair_known_layout(existing, width, signed)
             # [V6.5] 结构化驱动源 — 用保留下来的子表达式 AST 检测 source_op
             ds = h.build_signal_source(rhs_name, arm_ast, expr_str)
             edge = h.edge_factory.make_edge(
@@ -837,18 +862,21 @@ def _build_simple_edge_signals(
             )
         else:
             src_node_id = f"{module_name}.{rhs_name}"
-            if src_node_id not in [n.id for n in result.nodes]:
-                width, signed = _declared_layout(h, module, rhs_name)
+            width, signed = _declared_layout(h, module, rhs_name)
+            existing = _existing_node(result, src_node_id)
+            if existing is None:
                 result.nodes.append(
                     TraceNode(
                         id=src_node_id,
                         name=rhs_name,
                         module=module_name,
                         kind=NodeKind.SIGNAL,
-                        width=width or (1, 0),
+                        width=width,
                         is_signed=signed,
                     )
                 )
+            else:
+                repair_known_layout(existing, width, signed)
             # [V6.5] 结构化驱动源
             ds = h.build_signal_source(rhs_name, rhs_expr, expr_str)
             # [V4] factory 统一入口

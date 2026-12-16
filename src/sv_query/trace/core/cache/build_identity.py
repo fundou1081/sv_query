@@ -12,7 +12,7 @@ from importlib import metadata
 
 from sv_query.session import PACKAGE_VERSION
 
-GRAPH_SEMANTICS_VERSION = "71"  # P215.3.3a: shared layout resolver / hierarchical identity
+GRAPH_SEMANTICS_VERSION = "72"  # P215.3.3b: explicit unknown declaration layout
 GRAPH_CAPABILITY = "graph"
 
 

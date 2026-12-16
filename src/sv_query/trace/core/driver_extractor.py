@@ -575,11 +575,11 @@ class DriverExtractor:
         """
         if node_id in [n.id for n in result.nodes]:
             return
-        # '?' 是 _extract_base_chain / get_signal 对无法静态解析位选的一致占位标记
-        width = None if ("?" in node_id or "?" in name) else (1, 0)
+        # P215.3.3b: the generic helper has no declaration-layout fact; a new
+        # node is explicit unknown until a declaration owner repairs it.
         result.nodes.append(
             TraceNode(id=node_id, name=name, module=module_name, kind=NodeKind.SIGNAL,
-                      width=width, file=file, line=line)
+                      width=None, file=file, line=line)
         )
 
     # [REFACTOR 2026-06-26 B-Phase 5] 抽 assign phase: 4 sub-method + dispatch

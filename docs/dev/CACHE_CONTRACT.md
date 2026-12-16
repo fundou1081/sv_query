@@ -55,8 +55,8 @@ Every entry self-describes:
 ```json
 {
   "capabilities": ["graph", "mig"],
-  "graph_semantics": "71",
-  "cache_schema": "5.14",
+  "graph_semantics": "72",
+  "cache_schema": "5.15",
   "build_identity": {...}
 }
 ```
@@ -64,10 +64,12 @@ Every entry self-describes:
 Version axes are independent: `CACHE_VERSION` (graph/build schema),
 `SNAPSHOT_VERSION` (snapshot payload), `IR_VERSION` (expression IR). A graph-shape
 or endpoint-producer change bumps `CACHE_VERSION`; a snapshot endpoint-kind change
-bumps `SNAPSHOT_VERSION`. Current cache schema is 5.14 (P215.3.3a: one shared
-declared-layout lookup for assign/wire_init/net node creation, canonical
+bumps `SNAPSHOT_VERSION`. Current cache schema is 5.15 (P215.3.3b: strict
+declaration layout, explicit width/signed unknown, known-layout repair and
+width-None claim guard; graph semantics 72). The 5.14 schema (P215.3.3a: one
+shared declared-layout lookup for assign/wire_init/net node creation, canonical
 module-relative hierarchical ids, interface-port member layout entries, and
-flattened multidimensional packed widths; graph semantics 71). The 5.13 schema
+flattened multidimensional packed widths; graph semantics 71) is superseded. The 5.13 schema
 (P215.4b: continuous assignment expression IR attached only to the matching
 assignment location; graph semantics 70, golden fingerprint unchanged) is
 superseded; the 5.12 schema (graph semantics 69) introduced: continuous literal and replication
@@ -102,7 +104,7 @@ earlier 5.7/64 shape was invalidated by the multidim refusal.
 (P215.3.2b multidim root fix). It is emitted only when the shared semantic
 resolver reports more than one packed dimension and defaults to `1` on read, so
 the `SNAPSHOT_VERSION` payload axis is unchanged; older cache entries are
-already rejected by the 5.14 bump. Snapshot payloads are not keyed by graph
+already rejected by the 5.15 bump. Snapshot payloads are not keyed by graph
 semantics (SNAPSHOT_VERSION stays 1.0 because the payload field set did not
 change); any local graph snapshot written from the rejected initial-draft
 5.10/67 tree must be regenerated. No committed or released snapshot has that

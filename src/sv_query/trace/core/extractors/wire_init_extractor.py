@@ -30,7 +30,7 @@
 # ==============================================================================
 from typing import Any
 
-from ..semantic.layout_resolver import signal_symbol
+from ..semantic.layout_resolver import repair_known_layout, signal_layout, signal_symbol
 
 
 def create_var_nodes(
@@ -67,20 +67,12 @@ def create_var_nodes(
         # [iter_299 / PLAN P11.1] typedef（packed struct/union）在 syntax 层没有
         # 宽度/signedness；优先用语义符号的 .type.bitWidth / .type.isSigned
         sym = signal_symbol(adapter, module, var_name)
-        var_width = (adapter.extract_data_width(sym) if sym is not None
-                     else adapter.extract_data_width(var_decl))
-        var_signed = (adapter.extract_data_signed(sym) if sym is not None
-                      else adapter.extract_data_signed(var_decl))
+        var_width, var_signed = signal_layout(adapter, module, var_name)
         # [iter_307 / PLAN P13.6] 标记 unpacked array（元素节点宽度据此回填）
         is_array = bool(getattr(getattr(sym, "type", None), "isUnpackedArray", False))
         existing = next((n for n in result.nodes if n.id == var_id), None)
         if existing is not None:
-            # [iter_298 / PLAN P10.2] 懒建节点 (1,0) 回填声明宽度（integer 等）
-            if (var_width is not None and var_width != (1, 0)
-                    and existing.width == (1, 0)):
-                existing.width = var_width
-            if existing.is_signed is None and var_signed is not None:
-                existing.is_signed = var_signed
+            repair_known_layout(existing, var_width, var_signed)
             if is_array:
                 if existing.extra is None:
                     existing.extra = {}

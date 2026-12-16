@@ -561,10 +561,8 @@ class ExprsDriversMixin:
                 "array_index": arr_idx,
                 "hierarchical_path": hp_str,
                 "loop_var": loop_var,
-                # [iter_101] 缺陷 B: 带声明位宽, net_decl_extractor 建节点用
-                "width": self.extract_data_width(child),
-                # [iter_297 / PLAN P9.1] signedness（加宽扩展方向）
-                "signed": self.extract_data_signed(child),
+                # P215.3.3b: width/signed are not a second declaration source;
+                # net_decl_extractor resolves them through layout_resolver.
                 "source_location": (
                     (self.get_source_location(child)[:3])
                     if self.get_source_location(child)[0] else None

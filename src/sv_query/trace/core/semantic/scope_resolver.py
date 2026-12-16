@@ -686,20 +686,25 @@ def type_layout(ty: object):
     return _type_layout(ty)
 
 
-def _symbol_layout(
-        sym: object) -> tuple[tuple[int, int] | None, bool | None, bool, int]:
-    ty = getattr(getattr(sym, "declaredType", None), "type", None)
-    is_array = bool(getattr(ty, "isUnpackedArray", False))
-    width, signed = _type_layout(ty)
-    return width, signed, is_array, _packed_dimensions(ty)
-
-
 def _symbol_type(sym: object) -> object:
     """Declared type object for a semantic symbol, if available."""
     if sym is None:
         return None
     return (getattr(getattr(sym, "declaredType", None), "type", None)
             or getattr(sym, "type", None))
+
+
+def _symbol_layout(
+        sym: object) -> tuple[tuple[int, int] | None, bool | None, bool, int]:
+    # Preserve the historical port/declaration distinction: named RefMeta
+    # resolution uses declaredType, while type-only helpers may fall back to
+    # symbol.type. Port declaration layout is owned by P215.3.3d.
+    ty = getattr(getattr(sym, "declaredType", None), "type", None)
+    is_array = bool(getattr(ty, "isUnpackedArray", False))
+    width, signed = _type_layout(ty)
+    if width is None:
+        signed = None
+    return width, signed, is_array, _packed_dimensions(ty)
 
 
 _RUNTIME_CALLS = {"$random", "$urandom", "$urandom_range", "$time"}

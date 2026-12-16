@@ -31,7 +31,7 @@
 from typing import Any, Callable
 
 from ..graph.models import EdgeKind, NodeKind, SignalSource, SourceLocation, TraceNode
-from ..semantic.layout_resolver import signal_layout
+from ..semantic.layout_resolver import repair_known_layout, signal_layout
 
 
 def create_net_decl_edges(
@@ -86,9 +86,6 @@ def create_net_decl_edges(
         # 之前只有带 init 的建节点, 无 init 的惰性由 ensure_signal_node 建 (1,0) 假宽度.
         lhs_id = f"{module_name}.{lhs_name}"
         net_width, net_signed = signal_layout(adapter, module, lhs_name)
-        if net_width is None and net_signed is None:
-            net_width = adapter.extract_data_width(net_decl)
-            net_signed = adapter.extract_data_signed(net_decl)
         _ensure_net_node(result, lhs_id, lhs_name, module_name,
                          net_width, net_signed)
 
@@ -155,9 +152,6 @@ def create_net_decl_edges(
 
         # [iter_101] 缺陷 B: generate 内 wire 也用声明位宽建节点 (ensure_signal_node 硬编码 1 位)
         g_width, g_signed = signal_layout(adapter, module, g_hp or g_lhs_id)
-        if g_width is None and g_signed is None:
-            g_width = g_decl.get("width")
-            g_signed = g_decl.get("signed")
         _ensure_net_node(result, g_lhs_id, g_short, module_name, g_width, g_signed)
         # expr tree (换入 entry ctx, weights[i] → 数值), 用 g_lhs_id 当 tree_key 区分
         store_expr_tree(g_lhs_id, g_init, "", result, genvar_ctx=g_ctx)
@@ -210,16 +204,11 @@ def _ensure_net_node(result, node_id: str, name: str, module_name: str, width,
     """
     for n in result.nodes:
         if n.id == node_id:
-            if (width is not None and width != (1, 0)
-                    and n.width == (1, 0)):
-                n.width = width
-            # [iter_297 / PLAN P9.1] 懒建节点 signedness 未知 → 声明已知时补上
-            if n.is_signed is None and signed is not None:
-                n.is_signed = signed
+            repair_known_layout(n, width, signed)
             return
     result.nodes.append(
         TraceNode(id=node_id, name=name, module=module_name,
-                  kind=NodeKind.SIGNAL, width=width or (1, 0),
+                  kind=NodeKind.SIGNAL, width=width,
                   is_signed=signed)
     )
 
