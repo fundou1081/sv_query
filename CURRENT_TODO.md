@@ -3,14 +3,14 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-16（P215.3.3c closed：final frozen full gate 4158/0；C-247 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=1 at 8b4a1056；当前按依赖顺序改为 P215.3.3d）
+> **最后更新**: 2026-12-16（P215.3.3d 设计阶段：DevEco design worker 产出 port-layout design card；独立设计复审 pending；当前项 P215.3.3d；P215.3.3c closed / C-247 verified）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.3.3d port declaration layout authority incl. explicit unknown** `[前置: P215.3.3b]` `<待做>`（先建 task card / 变体矩阵 / consumer inventory；输入 [P215_3_3A_LAYOUT_RESOLVER.md](docs/dev/P215_3_3A_LAYOUT_RESOLVER.md)、[P215_3_3B_EXPLICIT_UNKNOWN.md](docs/dev/P215_3_3B_EXPLICIT_UNKNOWN.md)、[P215_3_3C_CALL_ASSIGN_LAYOUT.md](docs/dev/P215_3_3C_CALL_ASSIGN_LAYOUT.md)、[P215_3_2_COVERAGE.md](docs/dev/P215_3_2_COVERAGE.md)）
-- **前置与选择**: P215.3.3c 已收口；P215.3.3d 的 P215.3.3b 前置已完成，是下一 port owner 且阻塞 P215.3.2e；P215.4 final fallback deletion 仍被 3.2e/f/g 阻塞。
+- **当前 item**: **P215.3.3d port declaration layout authority incl. explicit unknown** `[前置: P215.3.3b]` `<进行中>`（设计阶段：design card [P215_3_3D_PORT_LAYOUT.md](docs/dev/P215_3_3D_PORT_LAYOUT.md) 已由 DevEco worker 产出；独立设计复审 pending；尚未实现代码/测试）
+- **前置与选择**: P215.3.3c 已收口；P215.3.3d 的 P215.3.3b 前置已完成，进入设计阶段；P215.3.2e 等待 3.3d；P215.4 final fallback deletion 仍被 3.2e/f/g 阻塞。
 - **刚完成**: **P215.3.3c call-assign destination layout authority** `<已完成>`（22 个回归；final frozen full gate 4158/0、126 deselected、35 subtests；C-247 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=1 at 8b4a1056；cache 5.16/graph 73；矩阵、规则卡、残余与复审见 [P215_3_3C_CALL_ASSIGN_LAYOUT.md](docs/dev/P215_3_3C_CALL_ASSIGN_LAYOUT.md)；P215.3.3b 保留在 [P215_3_3B_EXPLICIT_UNKNOWN.md](docs/dev/P215_3_3B_EXPLICIT_UNKNOWN.md)）
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是

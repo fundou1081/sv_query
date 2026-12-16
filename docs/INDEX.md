@@ -72,6 +72,7 @@
 | [dev/P215_3_3A_LAYOUT_RESOLVER.md](dev/P215_3_3A_LAYOUT_RESOLVER.md) | **P215.3.3a**: shared semantic layout resolver; closed C-245 verified (final closure READY WITH CAVEATS) |
 | [dev/P215_3_3B_EXPLICIT_UNKNOWN.md](dev/P215_3_3B_EXPLICIT_UNKNOWN.md) | **P215.3.3b**: explicit unknown for unresolved declaration layout — closed; final frozen full gate 4135/0; C-246 verified; port layout owned by P215.3.3d |
 | [dev/P215_3_3C_CALL_ASSIGN_LAYOUT.md](dev/P215_3_3C_CALL_ASSIGN_LAYOUT.md) | **P215.3.3c**: call-assign destination layout authority — closed; final frozen full gate 4158/0; C-247 verified; closure review READY WITH CAVEATS P0=0/P1=0/P2=1 at 8b4a1056; next P215.3.3d |
+| [dev/P215_3_3D_PORT_LAYOUT.md](dev/P215_3_3D_PORT_LAYOUT.md) | **P215.3.3d**: port declaration layout authority incl. explicit unknown — design card by DevEco worker; independent design review pending; no implementation yet |
 | [dev/P215_4_QUERY_PROVENANCE.md](dev/P215_4_QUERY_PROVENANCE.md) | **P215.4a**: query provenance root fix (relative BUS offsets, scalar fill, semantic driver stats; re-review READY WITH CAVEATS + delta READY, P2-2 fixed; direct literal claim closed by P215.3.2d, concat/chain/struct/bridge residuals in P215.4b/P215.4) |
 | [dev/SNAPSHOT_SURFACE.md](dev/SNAPSHOT_SURFACE.md) | **快照能力面矩阵 (P158.9.2)**: 字段级保真 / 命令级支持面 / 显式不保证清单 |
 | [dev/CLAIMS.md](dev/CLAIMS.md) | **claim 台账**: 公开能力的证据与状态 |
