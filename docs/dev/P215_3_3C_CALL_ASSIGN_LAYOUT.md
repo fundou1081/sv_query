@@ -197,8 +197,10 @@ Claim contract of the whole-declaration helper:
   claimed=False:
     selected/range/bit, unpacked/packed element, dynamic select, port,
     multi-ref/concat, or a destination whose identity cannot be represented as
-    one declaration. The helper writes no declaration layout and returns the
-    reason. The caller preserves its own current placeholder policy below.
+    one declaration. The helper writes no declaration layout and returns a
+    bare claimed/not-claimed boolean; the caller preserves its own current
+    placeholder policy below (the implementation deliberately does not thread
+    a reason enum).
 
 Per-handler placeholder policy (do not unify sentinels):
   5b/5c selected/element: the call handler ensures/retains a width/signed None
