@@ -360,7 +360,7 @@ def test_undeclared_call_assign_lhs_stays_none():
     assert result.nodes == []
 
 
-def test_selected_reference_keeps_legacy_placeholder():
+def test_selected_reference_has_no_declaration_placeholder():
     # P215.3.2e-1 adaptation: ``_declared_layout`` is whole-declaration-only;
     # a selected ref is no longer fabricated as a (1,0) placeholder here.  It
     # takes its own RefMeta from the per-leaf select resolver instead.

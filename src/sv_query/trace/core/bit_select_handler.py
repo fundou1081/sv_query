@@ -28,6 +28,7 @@ from .graph.bit_metadata import apply_element_bit_metadata
 from .semantic.layout_resolver import (
     apply_port_layout,
     declared_port_ids,
+    has_authoritative_layout,
     port_layout,
     repair_known_layout,
     signal_layout,
@@ -515,8 +516,8 @@ class BitSelectHandler:
                 child_node.parent_bit_start = min(msb, lsb)
                 child_node.parent_bit_end = max(msb, lsb)
                 # P215.3.2e: apply_ref_layout owns element/select width; this
-                # later pass stays read-only on a semantic-tagged node.
-                if (child_node.extra or {}).get("layout_source") != "semantic":
+                # later pass stays read-only on a semantic/unknown-tagged node.
+                if not has_authoritative_layout(child_node):
                     child_node.width = (max(msb, lsb), min(msb, lsb))
 
                 if child_node.kind is None:

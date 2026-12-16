@@ -72,6 +72,14 @@ def test_struct_driver_dispositions():
     # (binding_unavailable 2 -> 0, bound 4 -> 6); the missing_driver count is
     # unchanged.
     assert tags == {"": 6, "missing_driver": 16}
+    # Proof the newly-bound edges are port-involved BUS/COARSE copies, not
+    # class-3/target widening and not typed bit edges.
+    from sv_query.trace.core.builder.passes.cutover_contract import is_target_edge
+    for src, dst in (("top.din", "top.p1.data"), ("top.p2.data", "top.dout")):
+        edge = next(e for e in graph.get_edges(src, dst)
+                    if e.kind.name == "DRIVER")
+        assert is_target_edge(graph, edge) is False, (src, dst)
+        assert edge.precision.name in ("BUS", "COARSE"), (src, dst)
 
 
 def test_dynamic_driver_dispositions():

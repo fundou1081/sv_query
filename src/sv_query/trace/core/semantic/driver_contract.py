@@ -44,6 +44,10 @@ class DriverRef:
 
         The keyword-only, no-default shape prevents the manual-construction field
         loss (packed_dims silently defaulting to 1) tracked for 3.2e-2.
+
+        Reserved: this factory is exercised by the 3.2e-1 round-trip test but is
+        not yet a live producer.  3.2e-2 wires the always/function/struct
+        node-only facts to it; do not delete it as unused before then.
         """
         return cls(id=node_id, base_id=base_id or node_id, width=width,
                    signed=signed, array_element=array_element, dynamic=dynamic,

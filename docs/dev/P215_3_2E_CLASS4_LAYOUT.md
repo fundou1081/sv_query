@@ -538,9 +538,10 @@ assign / source-node layout:
                                    Trailing parser consumers: `_declared_layout`
                                    (layout; 3.2e-1 changes), whole-declaration/
                                    call-destination admission `_is_whole_declaration
-                                   _destination` (3.3c; unchanged), and RHS/LHS
-                                   `bit_slice` display in simple/ternary/always
-                                   paths (display-only; unchanged).
+                                   _destination` (3.3c admission; unchanged and
+                                   3.3c-owned), and RHS/LHS `bit_slice`
+                                   display in simple/ternary/always paths
+                                   (display rendering only; unchanged).
 
 element / bit select producers:
   extractors/_common.py            trailing_bit_slice (name parser);
@@ -689,7 +690,7 @@ generate-parent trailing parser                P215.3.2e milestone 3.2e-1
                                                (layout authority boundary only;
                                                `_is_whole_declaration_destination`
                                                and `_replication_ref` unchanged);
-                                               display-only parser may follow
+                                               display rendering may follow
 manual DriverRef field loss                    P215.3.2e milestone 3.2e-1
                                                (factory); manually constructed
                                                always/function/struct producers
@@ -764,8 +765,9 @@ Use **one select-aware semantic layout path** and **one per-leaf metadata walk**
    (by canonical ref id) instead of `_declared_layout(name)` /
    `trailing_bit_slice(name)` for selected refs. `_declared_layout` may remain
    only for a whole declaration path with a semantic whole-declaration key.
-   `_is_whole_declaration_destination` (3.3c) and `_replication_ref` are not
-   changed by this replacement; the parser remains display-only elsewhere.
+   `_is_whole_declaration_destination` (3.3c admission) and `_replication_ref`
+   are not changed by this replacement and remain 3.3c-owned; the parser is
+   display-rendering-only for the RHS/LHS `bit_slice` paths.
 7. Class property, function return/formal and struct member layouts use the
    same `_symbol_layout/_type_layout` helpers (no new width parser). **Delete**
    the `bit_select_handler` class-property syntax/default writer; do not merge
@@ -1012,7 +1014,8 @@ claiming the milestone closed.
    C-PROP-REAL/C-PROP-UNKNOWN reach `None` after two builds.
 8. **Trailing parser scope.** Confirm 3.2e-1 changes `_declared_layout` only;
    `_is_whole_declaration_destination` (3.3c admission) and `_replication_ref`
-   remain unchanged; the parser is display-only elsewhere.
+   remain unchanged and 3.3c-owned; the parser is display-rendering-only
+   elsewhere.
 9. **P-ENDPOINT-STATS.** Consumer-only ownership: binder/stats read layout;
    3.2e asserts known stats unchanged/unknown not fabricated; P215.4 owns
    broader stats/query semantics.
@@ -1084,4 +1087,46 @@ P2-D  scheduler bookkeeping only; this card does not edit PLAN/TODO/INDEX.
 P2-E  stays 3.2e-2 (STALE-SNAPSHOT-PROC to be added there).
 P2-F  scoped: the element/expression marker guard is consumed by the claim path
       only; stats/projection redesign stays P215.4.
+```
+
+## 14. WIP-review closure (3.2e-1)
+
+```text
+WIP target: 0df17625 (READY WITH CAVEATS; P0=0 / P1=0 / W-P2=10)
+report:     /tmp/p215_3_2e_wip_review.md (not edited here)
+
+W-P2-1 closed (adaptations recorded, not hidden):
+      (a) struct-member whole copies `din->p1.data` and `p2.data->dout` move
+          binding_unavailable -> bound because per-leaf DriverRef metadata now
+          carries the whole member source width/base id.  Proof: both edges are
+          port-involved BUS/COARSE, `is_target_edge == False`, no typed BIT
+          edge, missing_driver count unchanged (16).  No class-3/cutover
+          widening (test_p215_2_6_parity).
+      (b) 5d selected LHS `z[3:0]` moves (1,0) -> (3,0) semantic range layout;
+          5b/5c non-claimed destinations remain explicit None
+          (test_p215_3_3c_call_assign_layout).
+W-P2-2 closed: IDEMPOTENCE-WIDTH now captures the element width at the real
+      pass boundaries (extraction -> bit_expansion -> slice_expansion ->
+      graph array -> bit_select_handler), not only final builds/re-calls.
+W-P2-3 closed for the realistic case: STALE single-level `p[0]` with its
+      parent is unknown.  Registered residual: a synthetic legacy node with no
+      parent/array_element is not caught by the element-node guard, but a
+      selected DriverRef is caught by the expression fact-family guard, so
+      there is no false-verified path.
+W-P2-4 closed: `bit_select_handler`/`bit_expansion` treat
+      `layout_source in ("semantic","unknown")` as read-only on width;
+      `graph_builder._fix_array_element_widths` only backfills placeholders.
+      A test asserts an explicit-unknown select stays None at every pass.
+W-P2-5 closed: LIVE-COARSE now also asserts the bit claim verdict is not
+      `verified` (and the whole-element driver claim is verified).
+W-P2-6 closed: E-INTERFACE-ELEM pins the positive explicit-member shape
+      (`p[0]=(7,0)`, parent `u_if.p` 16b, unsupported whole port None).
+W-P2-7 closed: CLASS3-PARITY adds the explicit element-range leg
+      (`select=="range"` -> ready True) beside whole/element/multidim.
+W-P2-8 closed by doc: `DriverRef.from_node_fact` is marked reserved for 3.2e-2,
+      not a live producer yet.
+W-P2-9 closed: adapted test names now match their assertions.
+W-P2-10 closed: trailing-parser wording is "admission use unchanged and
+      3.3c-owned", not "display-only" for `_is_whole_declaration_destination` /
+      `_replication_ref`.
 ```

@@ -67,6 +67,7 @@ def _resolve_rhs(src: str):
 
 def _declared_layout_for(src: str, name: str):
     from types import SimpleNamespace
+
     import sv_query.trace.core.extractors.assign_extractor as assign_ext
 
     _resolved, module, adapter = _resolve_rhs(src)
@@ -378,6 +379,68 @@ endmodule"""
     assert node.width == (7, 0)  # unknown never overwrites known
 
 
+def _instrument_pass_widths(monkeypatch, node_id: str) -> dict:
+    """Capture ``node_id`` width at each real pass boundary."""
+    from sv_query.trace.core import bit_select_handler as bsh_mod
+    from sv_query.trace.core import graph_builder as gb_mod
+
+    records: dict[str, object] = {}
+
+    def snap(graph, label: str) -> None:
+        if graph is None:
+            return
+        node = graph.get_node(node_id)
+        if node is not None:
+            records[label] = node.width
+
+    def wrap(cls, name: str, label: str) -> None:
+        original = getattr(cls, name)
+
+        def wrapper(self):
+            snap(self.graph, label + ":before")
+            out = original(self)
+            snap(self.graph, label + ":after")
+            return out
+
+        monkeypatch.setattr(cls, name, wrapper)
+
+    wrap(gb_mod.GraphBuilder, "_extract_all_nodes", "extraction")
+    wrap(gb_mod.GraphBuilder, "_create_hierarchical_bit_nodes", "bit_expansion")
+    wrap(gb_mod.GraphBuilder, "_expand_slice_bit_nodes", "slice_expansion")
+    wrap(gb_mod.GraphBuilder, "_fix_array_element_widths", "array_pass")
+    wrap(bsh_mod.BitSelectHandler, "_create_hierarchical_bit_nodes", "bit_select")
+    return records
+
+
+def test_idempotence_width_across_actual_pass_boundaries(monkeypatch):
+    records = _instrument_pass_widths(monkeypatch, "top.q[1][1]")
+    _graph("""module top();
+  logic [1:0][1:0][7:0] q;
+  logic [7:0] y;
+  assign y = q[1][1];
+endmodule""")
+    assert records["extraction:after"] == (7, 0)
+    for label in ("extraction:after", "bit_expansion:after",
+                  "slice_expansion:after", "array_pass:after",
+                  "bit_select:after"):
+        assert records[label] == (7, 0), (label, records)
+
+
+def test_unknown_select_stays_none_through_all_passes(monkeypatch):
+    records = _instrument_pass_widths(monkeypatch, "top.rr[0]")
+    graph = _graph("""module top();
+  real rr [2];
+  logic [7:0] y;
+  assign y = rr[0];
+endmodule""")
+    assert graph.get_node("top.rr[0]").width is None
+    assert (graph.get_node("top.rr[0]").extra or {}).get(
+        "layout_source") == "unknown"
+    assert records
+    assert all(width is None for width in records.values()), records
+
+
+
 # ------------------------------------------------- PACKED-DIMS-ROUNDTRIP
 
 @pytest.mark.parametrize("dims", [2, 1, 0])
@@ -403,11 +466,18 @@ module top(ifc u_if);
   assign y = u_if.p[0];
 endmodule""")
     node = _node(graph, "top.u_if.p[0]")
-    # Either absent or explicit unknown: never a fabricated (1,0)/vector width.
-    assert node is None or node.width in (None, (7, 0))
+    # Explicit member key resolves through the shared semantic type; never a
+    # fabricated (1,0).  The parent member keeps its own 16-bit element layout.
+    assert node is not None
+    assert node.width == (7, 0)
+    assert node.parent == "top.u_if.p"
+    assert (node.extra or {}).get("ref_select") == "element"
+    member = _node(graph, "top.u_if.p")
+    assert member is not None
+    assert member.width == (15, 0)
     port = _node(graph, "top.u_if")
-    if port is not None and port.is_port:
-        assert port.width is None or port.width == (15, 0)
+    assert port is not None and port.is_port is True
+    assert port.width is None  # whole interface port is intentionally unsupported
 
 
 # ---------------------------------------------------------- E-STRUCT-ELEM
@@ -460,28 +530,41 @@ def test_class3_destination_readiness_is_unchanged():
 
     whole = DriverRef(id="top.y", base_id="top.y", width=(7, 0),
                       packed_dims=1, array_element=False)
-    element = DriverRef(id="top.y[0]", base_id="top.y", width=(7, 0),
-                        packed_dims=1, array_element=True,
-                        select=("element", 0, None))
+    unpacked_element = DriverRef(id="top.arr[0]", base_id="top.arr",
+                                 width=(7, 0), packed_dims=1,
+                                 array_element=True,
+                                 select=("element", 0, None))
+    packed_element = DriverRef(id="top.y[0]", base_id="top.y", width=(7, 0),
+                               packed_dims=1, array_element=False,
+                               select=("element", 0, None))
     multidim = DriverRef(id="top.y", base_id="top.y", width=(15, 0),
                          packed_dims=2, array_element=False)
+    element_range = DriverRef(id="top.md[1][3:0]", base_id="top.md[1]",
+                              width=(3, 0), packed_dims=1,
+                              array_element=False, select=("range", 3, 0))
     assert _destination_layout_ready(_edge(whole)) is True
-    assert _destination_layout_ready(_edge(element)) is False
+    assert _destination_layout_ready(_edge(unpacked_element)) is False
+    # packed_dims "remaining dims" makes a packed element's packed_dims==1;
+    # the explicit select-kind guard keeps the class-3 element-only refusal.
+    assert _destination_layout_ready(_edge(packed_element)) is False
     assert _destination_layout_ready(_edge(multidim)) is False
+    # Explicit element range stays accepted (guard must not over-refuse).
+    assert _destination_layout_ready(_edge(element_range)) is True
 
 
 # ------------------------------------------- STALE-SNAPSHOT / LIVE-COARSE
 
-def _stale_element_graph(src: str):
+def _stale_element_graph(src: str, node_id: str = "top.q[1][1]"):
     graph = _graph(src)
     payload = copy.deepcopy(graph.to_dict())
     for key in ("element_layout_authority", "expression_layout_authority"):
         payload.pop(key, None)
     for node in payload.get("nodes", []):
-        if node.get("id") == "top.q[1][1]":
+        if node.get("id") == node_id:
             node["width"] = [1, 0]
-            node["parent"] = "top.q[1]"
             node.get("extra", {}).pop("layout_source", None)
+            node.get("extra", {}).pop("layout_ref", None)
+            node.get("extra", {}).pop("ref_select", None)
     stale = SignalGraph.from_dict(payload)
     apply_snapshot_provenance(stale, payload)
     return stale
@@ -499,6 +582,35 @@ endmodule""")
         stale, "top.q[1][1]", "top.y", set()) != ""
 
 
+def test_stale_single_level_element_with_parent_is_unknown():
+    stale = _stale_element_graph("""module top();
+  logic [1:0][7:0] p;
+  logic [7:0] y;
+  assign y = p[0];
+endmodule""", "top.p[0]")
+    assert stale.get_node("top.p[0]").parent == "top.p"
+    assert verification._legacy_element_claim_unknown(stale, "top.p[0]") is True
+    assert verification._claim_unknown_layout_reason(
+        stale, "top.p[0]", "top.y", set()) != ""
+
+
+def test_stale_no_parent_select_is_covered_by_expression_marker():
+    # Robustness residual: a synthetic legacy node with no parent/array_element
+    # is not caught by the element-node guard, but the selected DriverRef is
+    # caught by the expression fact-family guard (no false verified path).
+    stale = _stale_element_graph("""module top();
+  logic [1:0][7:0] p;
+  logic [7:0] y;
+  assign y = p[0];
+endmodule""", "top.p[0]")
+    node = stale.get_node("top.p[0]")
+    node.parent = None
+    assert verification._legacy_element_claim_unknown(stale, "top.p[0]") is False
+    ref = DriverRef(id="top.p[0]", base_id="top.p", width=(1, 0),
+                    select=("element", 0, None), packed_dims=1)
+    assert verification._legacy_expression_claim_unknown(stale, ref) is True
+
+
 def test_fresh_snapshot_element_claim_is_marked():
     graph = _graph("""module top();
   logic [1:0][1:0][7:0] q;
@@ -510,15 +622,26 @@ endmodule""")
 
 
 def test_live_coarse_element_has_no_bit_exact_path():
-    graph = _graph("""module top();
+    from sv_query.trace.core.query import session_ops
+
+    tracer = UnifiedTracer(sources={"t.sv": """module top();
   logic [1:0][1:0][7:0] q;
   logic [7:0] y;
   assign y = q[1][1];
-endmodule""")
+endmodule"""}, log_level="ERROR")
+    graph = tracer.build_graph(use_cache=False)
     _src, edge, _driver = _single_driver(graph, "top.y")
     assert edge.precision is Precision.COARSE
     for bit in range(8):
         assert _node(graph, f"top.q[1][1][{bit}]") is None
+    # A bit-exact claim on the coarse element has no typed path: not verified.
+    bit_claim = session_ops.verify_claim(tracer, {
+        "type": "bit", "source": "top.q[1][1][0]", "target": "top.y[0]"})
+    assert bit_claim["status"] != "verified"
+    # The whole-element driver claim remains a correct verified coarse fact.
+    driver_claim = session_ops.verify_claim(tracer, {
+        "type": "driver", "signal": "top.y", "driver": "top.q[1][1]"})
+    assert driver_claim["status"] == "verified"
 
 
 # ------------------------------------------------------- N-* / K-* controls

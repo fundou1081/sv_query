@@ -9,7 +9,11 @@ from ...graph.conditional_branch import is_conditional_branch
 from ...graph.models import EdgeKind, NodeKind, TraceEdge, TraceNode
 from ...graph.typed_parent import has_typed_parent_marker
 from ...semantic.driver_contract import get_resolved_driver
-from ...semantic.layout_resolver import declared_port_ids, signal_packed_dims
+from ...semantic.layout_resolver import (
+    declared_port_ids,
+    has_authoritative_layout,
+    signal_packed_dims,
+)
 from ..context import GraphBuildContext
 from .cutover_contract import is_target_edge
 
@@ -563,8 +567,7 @@ def create_hierarchical_bit_nodes(ctx: GraphBuildContext):
                     # P215.3.2e: an apply_ref_layout-tagged parent is a no-op.
                     if (parent_node is not None
                             and not getattr(parent_node, "is_port", False)
-                            and (parent_node.extra or {}).get("layout_source")
-                            != "semantic"
+                            and not has_authoritative_layout(parent_node)
                             and parent_node.width):
                         want = max(hit.msb, hit.lsb)
                         have = abs(int(parent_node.width[0])
@@ -595,8 +598,7 @@ def create_hierarchical_bit_nodes(ctx: GraphBuildContext):
                 # extractor fallback (1,0) means two bits; only overwrite when the
                 # semantic result width is 1. Arrays-of-vectors stay at element
                 # width; multi-dimensional packed selects keep their real width.
-                semantic_layout = (child_node.extra or {}).get(
-                    "layout_source") == "semantic"
+                semantic_layout = has_authoritative_layout(child_node)
                 if (j == len(chain) - 1 and hit.select_kind == 'ElementSelect'
                         and hit.element_width == 1):
                     if not semantic_layout:

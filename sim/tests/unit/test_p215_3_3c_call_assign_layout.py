@@ -3,7 +3,8 @@
 Extraction-time assertions use the real DriverExtractor result.  The shared
 authority is the normal-assign identity path plus ``signal_layout`` /
 ``repair_known_layout``.  Non-claimed shapes keep the per-handler placeholder
-policy (5b/5c None, 5d legacy (1,0), concat synthetic None).
+policy (5b/5c None, 5d selected LHS takes its per-leaf range layout, concat
+synthetic None).
 """
 from __future__ import annotations
 
@@ -252,7 +253,7 @@ endmodule"""
     assert leaf.is_signed is None
 
 
-def test_c_selected_boundaries_5b_none_5d_legacy():
+def test_c_selected_boundaries_5b_none_5d_range_layout():
     # 5b path: selected LHS whose width matches the call RHS (no Conversion).
     call_src = """module top();
 """ + FUNC + """  logic [7:0] y;

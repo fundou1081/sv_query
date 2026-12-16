@@ -335,6 +335,16 @@ LAYOUT_SOURCE_SEMANTIC = "semantic"
 LAYOUT_SOURCE_UNKNOWN = "unknown"
 
 
+def has_authoritative_layout(node: Any) -> bool:
+    """True when apply_ref_layout owns the node's element/select width.
+
+    ``semantic`` and explicit ``unknown`` are both authoritative: later passes
+    must not backfill a width for either (explicit unknown stays unknown).
+    """
+    source = (getattr(node, "extra", None) or {}).get(LAYOUT_SOURCE)
+    return source == LAYOUT_SOURCE_SEMANTIC or source == LAYOUT_SOURCE_UNKNOWN
+
+
 def _ensure_extra(node: Any) -> dict:
     extra = getattr(node, "extra", None)
     if not isinstance(extra, dict):
