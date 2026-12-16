@@ -1,12 +1,13 @@
 # P215.3.3d — port declaration layout authority incl. explicit unknown
 
-> **Status**: design only (revision r3). No implementation, test, cache, or
-> contract change exists yet. Round-1 review was **NOT READY** (P0=0 / P1=2 /
-> P2=13 at `c665a0ae`); round-2 re-review was **NOT READY** (P0=0 / P1=2 /
-> P2=6 at `851ce138`). This revision resolves the remaining P1-3 (graph-cache
-> provenance) and P1-2R (no mechanical `map_incomplete` producer), and
-> dispositions P2-14..P2-19. It still waits for an independent design
-> **re-review** before any code is written.
+> **Status**: implementation WIP; design r3 was approved READY WITH CAVEATS
+> (P0=0/P1=0/P2=4 at `6cfb98ea`), implementation worker commits `d67b2df3` and
+> `e4493068` are merged. WIP review round 1 READY WITH CAVEATS P0=0/P1=0/P2=12
+> at `d67b2df3`; WIP delta re-review READY WITH CAVEATS P0=0/P1=0/P2=3 at
+> `e4493068`. Final independent closure review and docs closure are pending.
+> Per user instruction (2026-12-16), the full canonical suite may remain red
+> until this incremental series completes; the required item test subset and
+> static gates are the stage gate, and the series-end full gate remains P215.6.
 > **Profile**: arch_update.
 > **Precondition**: P215.3.3b completed (P215.3.3a shared resolver available;
 > P215.3.3c call-assign closed).
@@ -27,7 +28,7 @@
 
 ```text
 id / profile:        P215.3.3d / arch_update
-iteration:           design revision r3 (r2 re-review NOT READY; no code/tests)
+iteration:           design r3; implementation + WIP P2 fix (DevEco workers)
 input / requirement: a port node (module definition/top level and every instance
                      port), its connection endpoints, its bit-select children and
                      its DriverRef must take width/signed from the port's own
@@ -473,8 +474,10 @@ baseline diff:    all six graph_baseline files changed only instance-port/elemen
 per-file signed:  inst_demo 6, minimal_3module 11, minimal_arbiter 5,
                   wrapper_chain 6, generate_forms 8, scheduler_minimal 65
 fingerprint:      check_graph_fingerprint PASS (2ed313513764), unchanged
-tests:            test_p215_3_3d_port_layout.py (16 tests) plus adapted
-                  build-identity/3.3b/3.3c/3.3a control expectations
+tests:            test_p215_3_3d_port_layout.py (28 tests) plus adapted
+                  build-identity/3.3b/3.3c/3.3a control expectations;
+                  98 focused tests passed (P215.3.3d + 3.3a/b/c + build
+                  identity + graph baseline)
 ```
 
 ## WIP review P2 dispositions (d67b2df3)
@@ -509,6 +512,21 @@ P2-11 Deliberate: any non-None existing width, including (1,0), is preserved
 P2-12 SnapshotManager.save no longer stamps by default; fresh callers pass the
       marker explicitly (CLI does). Manager-default legacy test added.
 ```
+
+## WIP re-review residuals (e4493068; registered)
+
+```text
+P2-6a  missing behavioural N-MISSING-PARENT test (only declared_port_ids membership
+       is asserted); test-coverage residual for bit_expansion/bit_select negative path.
+P2-6b  N-UNKNOWN-NO-BITS assertion is conditional (if sel is not None), thus vacuous
+       when no child is created; test-coverage residual.
+P2-2r  old snapshots predating extra["port_derived"] tagging cannot distinguish
+       non-is_port member placeholders from ordinary known members; legacy residual.
+P-ENDPOINT-STATS remains owned by P215.3.2e/P215.4 (no port layout fact in 3.3d).
+```
+
+The WIP reviewer accepted merge for the incremental series with these residuals
+recorded; they must be closed or explicitly carried before final series closure.
 
 ## Design re-review P2 dispositions (round 3; P2-20..P2-23)
 

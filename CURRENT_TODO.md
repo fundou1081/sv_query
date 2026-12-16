@@ -3,13 +3,13 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-16（P215.3.3d 设计 gate 通过：r3 READY WITH CAVEATS P0=0/P1=0/P2=4；P2-20..23 待实现前补齐；实现尚未开始；当前项 P215.3.3d）
+> **最后更新**: 2026-12-16（P215.3.3d 实现 WIP 已合并；WIP review round1/2 READY WITH CAVEATS P0=0/P1=0/P2=3；98 focused tests；full canonical 按用户指示留到 series 收口；final closure pending）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.3.3d port declaration layout authority incl. explicit unknown** `[前置: P215.3.3b]` `<进行中>`（设计 gate 通过：r3 READY WITH CAVEATS P0=0/P1=0/P2=4；P2-20..23 待补齐；design card [P215_3_3D_PORT_LAYOUT.md](docs/dev/P215_3_3D_PORT_LAYOUT.md)；实现尚未开始）
+- **当前 item**: **P215.3.3d port declaration layout authority incl. explicit unknown** `[前置: P215.3.3b]` `<进行中>`（实现 WIP 已合并；WIP r1/r2 READY WITH CAVEATS P0=0/P1=0/P2=3；28 new tests / 98 focused tests；cache 5.17/74；full canonical 留到 series 收口；final closure pending；task card [P215_3_3D_PORT_LAYOUT.md](docs/dev/P215_3_3D_PORT_LAYOUT.md)）
 - **前置与选择**: P215.3.3c 已收口；P215.3.3d 的 P215.3.3b 前置已完成，进入设计阶段；P215.3.2e 等待 3.3d；P215.4 final fallback deletion 仍被 3.2e/f/g 阻塞。
 - **刚完成**: **P215.3.3c call-assign destination layout authority** `<已完成>`（22 个回归；final frozen full gate 4158/0、126 deselected、35 subtests；C-247 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=1 at 8b4a1056；cache 5.16/graph 73；矩阵、规则卡、残余与复审见 [P215_3_3C_CALL_ASSIGN_LAYOUT.md](docs/dev/P215_3_3C_CALL_ASSIGN_LAYOUT.md)；P215.3.3b 保留在 [P215_3_3B_EXPLICIT_UNKNOWN.md](docs/dev/P215_3_3B_EXPLICIT_UNKNOWN.md)）
 - **阶段结论**:
