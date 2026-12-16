@@ -279,7 +279,7 @@ contracts:                CACHE_CONTRACT (target 5.15/72), SNAPSHOT_SURFACE,
   the two generate-block structural parents became actual width `None` (the v1
   snapshot serializer renders that as `[0,0]`), and 15 known register
   placeholders gained `is_signed=False` when their `(1,0)` width was repaired.
-  The final frozen full gate is **4135 passed / 0 failed / 126 deselected /
+  The final frozen full gate is **4135/0 / 126 deselected /
   35 subtests** (log `/tmp/gate_p215_3_3b_final1.log`) with 24 P215.3.3b tests.
   Semantic scanner is **2717 findings / 10 allowed / 0 new** (two legacy `"?"`
   base-chain checks removed from `_ensure_signal_node`).
@@ -328,7 +328,7 @@ P2-5 plan/card bookkeeping -> PLAN links this card, P215.3.3d added; INDEX/card
 
 ## Final closure evidence (code/test/tool frozen at 12f369ec)
 
-- Final frozen full gate: 4135 passed / 0 failed / 126 deselected / 35 subtests;
+- Final frozen full gate: 4135/0 / 126 deselected / 35 subtests;
   log `/tmp/gate_p215_3_3b_final1.log`, sha256
   `7a03baa6f6b0512cafd3bfa2a7f7ea86bea6cc859580ce434c8e5637a9763b40`.
 - Final-tree diff `3c3a0d8c..12f369ec` sha256 `2ea35714…`; code/test/tool diff

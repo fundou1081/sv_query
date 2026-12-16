@@ -1,7 +1,11 @@
 # P215.3.3c — call-assign destination layout authority
 
-> **Status**: design revision r2; **no implementation, no tests, no plan/source
-> edits**. The independent pre-implementation design review is archived at
+> **Status**: implementation WIP, independent WIP reviews complete; final
+> frozen full gate and closure review pending. Design revision r2 was
+> implemented by a DevEco worker in isolated branch commits `452f6f96`
+> (implementation), `fd904820` (WIP P2 fixes) and `c948d3d3` (card
+> claim-contract wording), now merged to main at `c948d3d3`. The independent
+> pre-implementation design review is archived at
 > `docs/validation/reviews/2026-12-16_4015c4e1_design.md` (scheduler copy; the
 > original worker report is `/tmp/p215_3_3c_design_review.md`).
 > **Design review verdict**: READY WITH CAVEATS, P0=0 / P1=0 / P2=9 at target
@@ -10,8 +14,7 @@
 > item and does not replace WIP or frozen-tree review.
 > **Profile**: arch_update.
 > **Precondition**: P215.3.3a and P215.3.3b completed.
-> **Baseline**: cache 5.15 / graph semantics 72; canonical gate 4135 passed /
-> 0 failed / 126 deselected / 35 subtests (P215.3.3b final frozen gate).
+> **Baseline**: cache 5.15 / graph semantics 72; canonical gate 4135/0 / 126 deselected / 35 subtests (P215.3.3b final frozen gate).
 > **Scope**: the destination node (and its declaration layout) of a continuous
 > `assign` whose RHS is a user function/task call, including a call nested in a
 > binary RHS expression. One shared destination identity/layout authority built
@@ -24,6 +27,25 @@
 > (P215.3.2e); multi-target concat LHS layout (registered residual); query
 > fallback removal (P215.4); snapshot v2 (P215.5); deleting legacy producers
 > (P215.3.2f/g).
+
+## Implementation and WIP review outcome
+
+```text
+implementation commit: 452f6f96 (worker branch worker/p215-3-3c-impl)
+WIP P2 fix:            fd904820; card wording c948d3d3
+WIP review:            READY WITH CAVEATS P0=0/P1=0/P2=3 at 452f6f96
+                       artifact docs/validation/reviews/2026-12-16_452f6f96_wip.md
+WIP delta re-review:   READY WITH CAVEATS P0=0/P1=0/P2=1 at fd904820; the
+                       remaining card claim-contract wording was fixed by
+                       c948d3d3; artifact
+                       docs/validation/reviews/2026-12-16_fd904820_wip_rereview.md
+cache/graph:           cache 5.16 / graph semantics 73; snapshot 1.0 unchanged
+graph fingerprint:     PASS (2ed313513764) — call-assign shapes not in
+                       golden_mini; no baseline refresh justified
+tests:                 22 new P215.3.3c tests; existing P215.3.3b file has 25
+                       tests (adapted call-placeholder + undeclared-LHS control)
+final gate:            pending
+```
 
 ## Design review outcome
 
@@ -49,7 +71,7 @@ incorporated:     P2-1 identity path + module-relative normalization;
 
 ```text
 id / profile:        P215.3.3c / arch_update
-iteration:           design revision r2 (0 implementation attempts for this item)
+iteration:           design revision r2; implementation rounds: initial + WIP P2 fix (DevEco workers)
 input / requirement: for `assign dst = user_call(...)` and a call nested in a
                      binary RHS, the destination node must use the same
                      canonical LHS identity path and semantic declaration layout

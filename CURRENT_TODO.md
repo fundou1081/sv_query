@@ -3,14 +3,14 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-16（P215.3.3c 设计复审 READY WITH CAVEATS P0=0/P1=0/P2=9；DevEco worker 已按 P2 修订 design card；实现 gate 打开，下一步实现 worker；当前项 P215.3.3c；P215.3.3b closed / C-246 verified）
+> **最后更新**: 2026-12-16（P215.3.3c implementation WIP：DevEco worker 实现已合并；WIP review READY WITH CAVEATS P0=0/P1=0/P2=1（card wording 已修）；cache 5.16/graph 73；final gate/closure pending；当前项 P215.3.3c）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.3.3c call-assign dst layout authority** `[前置: P215.3.3a, P215.3.3b]` `<进行中>`（设计复审 READY WITH CAVEATS P0=0/P1=0/P2=9；design card [P215_3_3C_CALL_ASSIGN_LAYOUT.md](docs/dev/P215_3_3C_CALL_ASSIGN_LAYOUT.md) 已由 DevEco worker 产出并按 P2 修订；实现 gate 打开，尚未实现代码/测试）
-- **前置与选择**: P215.3.3b 已收口；P215.3.3c 的 P215.3.3a/b 前置均已完成，按计划顺序取 call-assign 路径缺口；设计复审 READY WITH CAVEATS（P0=0/P1=0/P2=9），实现 gate 已打开；P215.3.3d 前置也已满足但留作下一步；P215.4 final fallback deletion 仍被 3.2e/f/g 阻塞。
+- **当前 item**: **P215.3.3c call-assign dst layout authority** `[前置: P215.3.3a, P215.3.3b]` `<进行中>`（implementation WIP；design review READY WITH CAVEATS P0=0/P1=0/P2=9；WIP review READY WITH CAVEATS P0=0/P1=0/P2=1；cache 5.16/graph 73；final gate/closure pending；task card [P215_3_3C_CALL_ASSIGN_LAYOUT.md](docs/dev/P215_3_3C_CALL_ASSIGN_LAYOUT.md)）
+- **前置与选择**: P215.3.3b 已收口；P215.3.3c 的 P215.3.3a/b 前置均已完成，按计划顺序取 call-assign 路径缺口；实现已由 DevEco worker 完成并合并，WIP review READY WITH CAVEATS P0=0/P1=0/P2=1；final gate/closure 待做；P215.3.3d 前置也已满足但留作下一步；P215.4 final fallback deletion 仍被 3.2e/f/g 阻塞。
 - **刚完成**: **P215.3.3b explicit unknown declaration layout** `<已完成>`（24 个回归；final frozen full gate 4135/0、126 deselected、35 subtests；C-246 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=1 at 12f369ec；final docs addendum READY P0=0/P1=0/P2=0 at 47ac1ff5；cache 5.15/graph 72；矩阵、规则卡、残余与复审见 [P215_3_3B_EXPLICIT_UNKNOWN.md](docs/dev/P215_3_3B_EXPLICIT_UNKNOWN.md)；P215.3.3a 保留在 [P215_3_3A_LAYOUT_RESOLVER.md](docs/dev/P215_3_3A_LAYOUT_RESOLVER.md)）
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
@@ -39,8 +39,8 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  4135 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
-cache:      5.15 / graph semantics 72 (P215.3.3b closed)
+canonical:  4158 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
+cache:      5.16 / graph semantics 73 (P215.3.3c implementation WIP)
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 
