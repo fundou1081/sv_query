@@ -1,12 +1,19 @@
 # P215.3.3b — explicit unknown for unresolved declaration layout
 
-> **Status**: implementation WIP after WIP review round 1 (not closed). Design
-> re-review READY WITH CAVEATS P0=0/P1=0/P2=4 at `dc8a69a0`; initial design
-> review NOT READY P1=4; WIP review round 1 NOT READY P0=0/P1=2/P2=5 at
-> `94e364d4` (artifact `docs/validation/reviews/2026-12-16_94e364d4_wip.md`).
-> The WIP P1 fixes are applied in the working tree; a design addendum for the
-> post-approval owner-boundary clarifications, independent re-audit, and final
-> frozen full gate remain pending. Current test file has 19 regression tests.
+> **Status**: implementation WIP after WIP review round 1 and design addendum
+> (not closed). Design re-review READY WITH CAVEATS P0=0/P1=0/P2=4 at
+> `dc8a69a0`; initial design review NOT READY P1=4; WIP review round 1 NOT
+> READY P0=0/P1=2/P2=5 at `94e364d4`; design addendum NOT READY
+> P0=0/P1=2/P2=4 at `46b0d9f8` (artifacts
+> `docs/validation/reviews/2026-12-16_94e364d4_wip.md`,
+> `docs/validation/reviews/2026-12-16_46b0d9f8_design_addendum.md`). The
+> recommended narrowed DriverRef guard is now applied in the working tree;
+> design-addendum re-review, independent closure, and the final frozen full
+> gate remain pending. Current test file has 22 regression tests.
+> The design addendum accepted the selected/element and port boundaries, the
+> restored signed-fill precedence and the shared `_symbol_type` source; only
+> the ref-wide query guard was rejected and has been narrowed per its
+> recommendation.
 > **Profile**: arch_update.
 > **Precondition**: P215.3.3a (completed); baseline cache 5.14 / graph semantics
 > 71. Implemented cache 5.15 / graph semantics 72.
@@ -103,11 +110,14 @@ Decision table:
       overwrites known)
   query width-None:
       driver/bit claim whose deciding node or parent chain has width None
-      returns explicit unknown; the claimed driver's outgoing DriverRefs and
-      the target's incoming DriverRefs are also checked for width/signed None;
-      other fanin drivers keep the node-width policy; known claims keep their
-      prior result when the deciding refs are known; path/connection claims
-      remain structural
+      returns explicit unknown. A DriverRef width/signed None contributes only
+      when its endpoint node lacks declaration authority: node width is None,
+      or the node is an is_port legacy placeholder ((0,0)/(1,0)). Known
+      non-port/known-width nodes keep node authority; per-ref expression
+      metadata remains P215.3.2e. For the claimed driver only its own source
+      refs on outgoing edges are inspected; target incoming refs are inspected.
+      Unrelated outgoing targets do not affect the claim. Path/connection
+      claims remain structural.
 
 Existing-node precedence (one shared repair helper):
   resolved known width + existing None/(1,0) -> write known width and signed
@@ -117,7 +127,11 @@ Existing-node precedence (one shared repair helper):
   resolved signed None + existing known      -> preserve existing signed
   both known signed values differ            -> preserve existing known
   existing (0,0) is canonical scalar known, not a placeholder -> preserve
-  existing (1,0) is the legacy placeholder -> known resolver may repair it
+  existing (1,0) is the legacy placeholder -> known resolver may repair it;
+      this placeholder branch takes precedence over the both-known-signed
+      preservation row when width is (1,0)
+  both known signed values differ            -> preserve existing known,
+      except the (1,0) placeholder branch above
   node with is_port=True                    -> generic repair refuses it;
       port node/edge agreement is P215.3.3d
   node with width None: its signedness is None for this contract
@@ -257,9 +271,13 @@ contracts:                CACHE_CONTRACT (target 5.15/72), SNAPSHOT_SURFACE,
   the two generate-block structural parents became actual width `None` (the v1
   snapshot serializer renders that as `[0,0]`), and 15 known register
   placeholders gained `is_signed=False` when their `(1,0)` width was repaired.
-  The canonical suite is **4122 passed / 0 failed / 126 deselected / 35
-  subtests**; semantic scanner is **2717 findings / 10 allowed / 0 new**
-  (two legacy `"?"` base-chain checks removed from `_ensure_signal_node`).
+  The last frozen canonical run before the ref-guard design iteration was
+  **4122 passed / 0 failed / 126 deselected / 35 subtests**; the intermediate
+  ref-wide-guard full run was red on seven known-node claims, now fixed by the
+  narrowed declaration-authority guard. The current WIP tree has 22 P215.3.3b
+  tests and awaits the final frozen full gate. Semantic scanner is **2717
+  findings / 10 allowed / 0 new** (two legacy `"?"` base-chain checks removed
+  from `_ensure_signal_node`).
 - Add tests for: real/string variables and DriverRefs (width/signed None);
   known vector/scalar/signed/multidim/generate/interface/packed-struct/array
   controls; interface-array members; alias and net-init creation order;
@@ -303,11 +321,38 @@ P2-5 plan/card bookkeeping -> PLAN links this card, P215.3.3d added; INDEX/card
      status updated after re-review.
 ```
 
+## Design addendum findings and current resolution
+
+- The design addendum accepted the selected/element boundary, the `is_port`
+  generic-repair refusal, the approved signed-fill precedence and the shared
+  `_symbol_type` helper.
+- P1-1 (ref-wide DriverRef guard): replaced by the narrowed declaration-authority
+  guard. Known P215.3.2d/SPI and P215.4a/P215.4b node-authority claims keep
+  their prior results; the real-port false-verified remains closed via the
+  legacy port endpoint check.
+- P1-2 (guard scope): narrowed to claim-relevant refs; unrelated outgoing
+  targets and the known-node intermediate per-ref metadata no longer affect
+  the claim. The residual is registered for P215.3.2e.
+- P2-1 (C-246/PLAN): C-246 is registered as `scoped`; PLAN revision 7 records
+  the narrowed policy, P215.3.2e residual scope and P215.3.3c prerequisite.
+- P2-2 (live counts): updated after the final frozen gate; current worktree is
+  not claimed green before that gate.
+- P2-3 (residual scope): P215.3.2e now owns expression/per-ref metadata,
+  class-property width fallback and the generate-parent trailing parser;
+  bracketed generate-parent tests were added.
+- P2-4 (`(1,0)` precedence): the card states that the placeholder-width branch
+  takes precedence over the both-known-signed preservation row; a test covers
+  it.
+
 ## WIP review round 1 findings and current resolution
 
-- P1-1 (DriverRef guard missing): fixed in the working tree by checking the
-  claimed driver's outgoing DriverRefs and the target's incoming DriverRefs for
-  width/signed None; direct/transitive real-port and known controls added.
+- P1-1 (DriverRef guard missing): fixed by a narrowed declaration-authority
+  guard: claimed-driver outgoing source refs and target incoming refs are
+  checked only when the endpoint node has width None or is an is_port legacy
+  placeholder; known-node/expression per-ref metadata stays P215.3.2e.
+  Direct/transitive real-port and known controls added. The first ref-wide
+  version was rejected by the design addendum because it turned seven known
+  P215.3.2d/SPI claims unknown and was both over/under-inclusive.
 - P1-2 (approved signed-fill precedence narrowed after design approval):
   reverted to the approved rule; `repair_known_layout` fills known signedness
   into existing signed-None non-port nodes. The design card no longer narrows
@@ -316,7 +361,8 @@ P2-5 plan/card bookkeeping -> PLAN links this card, P215.3.3d added; INDEX/card
   `_symbol_type` accessor as `signal_packed_dims`; the card matches the code.
 - P2-2 (coverage gaps): added generic-helper, parent, call-placeholder,
   submodule, selected-boundary, direct/transitive DriverRef, path and
-  connection controls; the test file now has 19 tests.
+  connection controls, known-expression-ref controls, and bracketed generate
+  parent tests; the test file now has 22 tests.
 - P2-3 (`(1,0)` ambiguity): registered as P215.3.2e/P215.3.2f residual;
   known 2-bit preservation is tested.
 - P2-4 (class-property fallback/stale comments): class-property fallback
@@ -338,13 +384,15 @@ P2-5 plan/card bookkeeping -> PLAN links this card, P215.3.3d added; INDEX/card
   applied in `_symbol_layout` and shared node/DriverRef consumers. Both
   `_symbol_layout` and `signal_packed_dims` use the same `_symbol_type`
   accessor. Port layout remains P215.3.3d.
-- The DriverRef query guard checks the claimed driver's outgoing refs and the
-  target's incoming refs; unrelated fanin drivers keep the existing node-width
-  policy. Multi-reference concat/select expressions emit width/signed-None
-  per-ref metadata (`_resolved_ref_meta` loses per-ref layout when an expression
-  has multiple refs), so the struct parent-lift claims in P215.4a/P215.4b are now
-  explicit unknown until P215.3.2e supplies per-ref layout. This is a new
-  historical contradiction recorded in PLAN/claims, not a silent test refresh.
+- The DriverRef query guard is narrowed to declaration-authority endpoints:
+  the claimed driver's own source refs on outgoing edges and target incoming
+  refs, and only for nodes with width None or legacy is_port (0,0)/(1,0)
+  placeholders. Known non-port/known-width nodes retain node authority, so
+  P215.3.2d/SPI and P215.4a/P215.4b claims keep their prior results. Per-ref
+  expression metadata (multi-ref concat, casts, selects, ternary arms) remains
+  P215.3.2e for bit/precision queries. A transitive claim through a known-node
+  width-None intermediate DriverRef can still verify; this is a registered
+  residual, not a declaration-layout claim.
 
 ## Out of scope / registered residuals
 
@@ -363,16 +411,23 @@ P2-5 plan/card bookkeeping -> PLAN links this card, P215.3.3d added; INDEX/card
   silently shrink the map, now producing explicit unknown; root traversal
   cleanup remains tracked (P215.3.2e/P215.3.2f).
 - Net-initializer `ResolvedDriver` contract absence: P215.3.2e/P215.3.3c.
-- Multi-reference concat/select DriverRef per-ref layout (width/signed None):
-  P215.3.2e; it causes the struct parent-lift P215.4a/P215.4b claims to be
-  explicit unknown under the new guard.
+- Expression/per-ref DriverRef metadata (multi-ref concat, system casts,
+  selects, ternary arms) can be width/signed None while the node is known.
+  Bit/precision queries and P215.3.2e own that metadata; whole-driver claims use
+  node authority for known non-port/known-width nodes. A transitive claim may
+  verify through such an intermediate DriverRef; this is registered for
+  P215.3.2e/P215.4, not claimed as width-None declaration authority.
 - `(1,0)` remains both a legitimate known 2-bit layout and the legacy
   placeholder sentinel; provenance-marker cleanup is P215.3.2e/P215.3.2f.
 - Class-property width in `BitSelectHandler._extract_all_widths` still uses
   syntax/default fallback and can overwrite existing widths; assigned to
   P215.3.2e (outside the declaration-layout slice).
 - `trailing_bit_slice` is now load-bearing for the selected/element boundary;
-  the parser/scanner-invisibility residual remains P215.3.2e/P215.3.2f.
+  the parser/scanner-invisibility residual remains P215.3.2e/P215.3.2f. A bare
+  generate parent name ending in `[N]` would also classify as a select if it
+  reached `_declared_layout`; generated paths whose trailing part is a
+  declaration name resolve normally, and the bracket-only parent stays
+  structural unknown in graph nodes. Add a focused generate-parent test.
 
 ## Closure dependency
 

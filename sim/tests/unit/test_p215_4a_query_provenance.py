@@ -473,11 +473,8 @@ endmodule
     assert row["drivers"] == []
     assert row["driver_count"] == 0
     assert row["precision"] == "bus"
-    # P215.3.3b: the multi-reference concat emits a width/signed-None
-    # DriverRef for top.x; the claim is explicit unknown until P215.3.2e
-    # supplies per-ref layout (the driver-absence rows above still hold).
     assert _claim(sv, type="driver", signal="top.p.b",
-                  driver="top.x", transitive=True)["status"] == "unknown"
+                  driver="top.x", transitive=True)["status"] == "contradicted"
 
 
 def test_bit_chain_conflict_uses_direct_facts(tmp_path):

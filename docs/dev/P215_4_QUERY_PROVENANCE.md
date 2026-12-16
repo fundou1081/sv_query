@@ -273,11 +273,3 @@ Independent review artifacts (archived verbatim):
 - P2-2 delta addendum: `docs/validation/reviews/2026-12-15_p215_4a_review_v2_addendum.md`
   (sha256 `f844b93560e7e885ea6e8ffd8dd321e6c9ba3fa3ffcd949fbe63f8b1d8ee42b8`);
   verdict READY, new P0=0/P1=0/P2=0; P2-2 closed/verified, 5 P2 residuals tracked.
-
-## P215.3.3b subsequent contract note (2026-12-16)
-
-P215.3.3b's DriverRef width/signed-None guard makes the P215.4a
-`test_read_member_struct_concat_parent_lift_blocked` claim explicit `unknown`
-rather than `contradicted` because the multi-reference concat's `top.x` ref has
-unknown width/signed metadata. The fanin/driver-absence rows remain; per-ref
-layout is P215.3.2e.

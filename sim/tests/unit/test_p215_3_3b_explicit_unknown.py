@@ -185,6 +185,12 @@ def test_repair_known_layout_precedence():
     repair_known_layout(node, (1, 0), False)
     assert (node.width, node.is_signed) == ((1, 0), False)
 
+    # The placeholder-width repair branch has precedence over the
+    # both-known-signed preservation row for the legacy (1,0) sentinel.
+    node = SimpleNamespace(width=(1, 0), is_signed=True)
+    repair_known_layout(node, (1, 0), False)
+    assert (node.width, node.is_signed) == ((1, 0), False)
+
     node = SimpleNamespace(width=(7, 0), is_signed=True)
     repair_known_layout(node, None, None)
     assert (node.width, node.is_signed) == ((7, 0), True)
@@ -432,3 +438,75 @@ def test_connection_claim_is_not_width_gated():
         "type": "connection", "instance": "u", "port": "p",
         "internal": "top.r"})
     assert result["status"] == "verified"
+
+
+def test_known_node_expression_ref_does_not_trigger_driver_guard(tmp_path):
+    from sv_query.graph_session import GraphSession
+
+    sv = tmp_path / "known_expression_refs.sv"
+    sv.write_text("""module top(input logic sel);
+  logic q;
+  logic w;
+  logic z;
+  assign q = 1'b0;
+  assign w = 1'b1;
+  assign z = sel ? q : w;
+endmodule
+""")
+    session = GraphSession(file=sv, use_cache=False)
+    try:
+        for driver in ("top.q", "top.w"):
+            result = session.verify_claim({
+                "type": "driver", "signal": "top.z", "driver": driver})
+            assert result["status"] == "verified"
+    finally:
+        session.close()
+
+
+def test_unrelated_outgoing_unknown_ref_does_not_affect_known_claim(tmp_path):
+    from sv_query.graph_session import GraphSession
+
+    sv = tmp_path / "unrelated_outgoing.sv"
+    sv.write_text("""module top();
+  logic [7:0] a;
+  logic [7:0] y;
+  real r;
+  assign y = a;
+  assign r = a;
+endmodule
+""")
+    session = GraphSession(file=sv, use_cache=False)
+    try:
+        result = session.verify_claim({
+            "type": "driver", "signal": "top.y", "driver": "top.a"})
+    finally:
+        session.close()
+    assert result["status"] == "verified"
+
+
+def test_bracketed_generate_path_keeps_structural_parent_unknown():
+    src = """module top();
+  generate for (genvar i = 0; i < 1; i++) begin : G
+    wire w;
+    assign w = 1'b0;
+  end endgenerate
+endmodule"""
+    graph = _graph(src)
+    parent = graph.get_node("top.G[0]")
+    assert parent is not None
+    assert parent.width is None
+    assert parent.is_signed is None
+    leaf = graph.get_node("top.G[0].w")
+    assert leaf is not None
+    assert leaf.width == (0, 0)
+    assert leaf.is_signed is False
+
+    compiler = SVCompiler(sources={"t.sv": src})
+    adapter = SemanticAdapter(compiler.get_root())
+    module = adapter.get_modules()[0]
+    h = SimpleNamespace(adapter=adapter)
+    # A hierarchical generate path whose trailing part is a declaration name
+    # is still a whole-declaration lookup; only trailing select text uses the
+    # legacy placeholder classification.
+    assert _declared_layout(h, module, "G[0].w") == ((0, 0), False)
+    assert _declared_layout(h, module, "missing") == (None, None)

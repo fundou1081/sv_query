@@ -261,6 +261,15 @@ manual DriverRef construction paths (always_extractor, function_extractor,
   struct_layout) do not copy packed_dims; currently unreachable for class 1,
   but must move to DriverRef.from_meta when class 4 is taken over; owner
   P215.3.2e
+expression/per-ref DriverRef metadata (multi-ref concat, system casts, selects,
+  ternary arms) can be width/signed None while the declaration node is known;
+  whole-driver claims use node authority for known non-port/known-width nodes,
+  while bit/precision queries need the P215.3.2e per-ref producer
+class-property width in BitSelectHandler._extract_all_widths still uses the
+  syntax/default fallback and can overwrite existing widths; owner P215.3.2e
+trailing generate-parent names (e.g. G[0]) share the trailing-select parser
+  boundary; graph parents stay structural unknown and generated declaration
+  paths resolve normally; parser replacement remains P215.3.2e/P215.3.2f
 ```
 
 Evidence:

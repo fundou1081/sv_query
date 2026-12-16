@@ -97,29 +97,51 @@ def _node_layout_unknown(graph, node_id: str | None) -> bool:
     return False
 
 
-def _driver_ref_layout_unknown(graph, src: str, dst: str) -> bool:
-    for edge in graph.get_edges(src, dst):
-        driver = get_resolved_driver(edge)
-        if driver is None:
-            continue
-        refs = list(driver.refs)
-        if driver.dst_ref is not None:
-            refs.append(driver.dst_ref)
-        if any(getattr(ref, "width", None) is None
-               or getattr(ref, "signed", None) is None for ref in refs):
-            return True
-    return False
+def _node_layout_authority_unknown(graph, node_id: str | None) -> bool:
+    node = graph.get_node(node_id) if node_id else None
+    if node is None:
+        return False
+    width = getattr(node, "width", None)
+    if width is None:
+        return True
+    return bool(getattr(node, "is_port", False) and width in ((0, 0), (1, 0)))
+
+
+def _ref_layout_unknown(graph, ref) -> bool:
+    if ref is None:
+        return False
+    if (getattr(ref, "width", None) is not None
+            and getattr(ref, "signed", None) is not None):
+        return False
+    return _node_layout_authority_unknown(graph, getattr(ref, "id", None))
 
 
 def _claim_has_unknown_driver_ref(graph, sid: str, did: str) -> bool:
+    # Target-incoming refs are claim-relevant. Only refs whose endpoint node is
+    # declaration-authority unknown (whole-declaration None or legacy port
+    # placeholder) count; known non-port nodes keep node authority and per-ref
+    # expression metadata stays P215.3.2e.
     for src in graph.predecessors(sid):
-        if _driver_ref_layout_unknown(graph, src, sid):
-            return True
+        for edge in graph.get_edges(src, sid):
+            driver = get_resolved_driver(edge)
+            if driver is None:
+                continue
+            if any(_ref_layout_unknown(graph, ref) for ref in driver.refs):
+                return True
+            if _ref_layout_unknown(graph, driver.dst_ref):
+                return True
+    # For the claimed driver, inspect only its own source refs on outgoing
+    # edges; unrelated destinations on other edges must not affect this claim.
     for dst in graph.successors(did):
-        if _driver_ref_layout_unknown(graph, did, dst):
-            return True
+        for edge in graph.get_edges(did, dst):
+            driver = get_resolved_driver(edge)
+            if driver is None:
+                continue
+            if any(getattr(ref, "id", None) == did
+                   and _ref_layout_unknown(graph, ref)
+                   for ref in driver.refs):
+                return True
     return False
-
 
 def _claim_has_unknown_layout(graph, sid: str, did: str,
                               drivers: set[str]) -> bool:
