@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import logging
 
+import networkx as nx
+
 from ..graph import contracts
 from ..semantic.driver_contract import get_resolved_driver
 from .expr_bit_mapping import packed_member_has_unknown_parent_mapping
@@ -116,32 +118,54 @@ def _ref_layout_unknown(graph, ref) -> bool:
     return _node_layout_authority_unknown(graph, getattr(ref, "id", None))
 
 
+def _driver_edge_target_refs_unknown(graph, src: str, dst: str) -> bool:
+    for edge in graph.get_edges(src, dst):
+        driver = get_resolved_driver(edge)
+        if driver is None:
+            continue
+        if driver.unsupported == "missing_driver":
+            if _node_layout_authority_unknown(graph, src):
+                return True
+            continue
+        if any(_ref_layout_unknown(graph, ref) for ref in driver.refs):
+            return True
+        if _ref_layout_unknown(graph, driver.dst_ref):
+            return True
+    return False
+
+
+def _driver_edge_source_refs_unknown(graph, src: str, dst: str) -> bool:
+    for edge in graph.get_edges(src, dst):
+        driver = get_resolved_driver(edge)
+        if driver is None:
+            continue
+        if driver.unsupported == "missing_driver":
+            if _node_layout_authority_unknown(graph, src):
+                return True
+            continue
+        if any(getattr(ref, "id", None) == src
+               and _ref_layout_unknown(graph, ref)
+               for ref in driver.refs):
+            return True
+    return False
+
+
 def _claim_has_unknown_driver_ref(graph, sid: str, did: str) -> bool:
-    # Target-incoming refs are claim-relevant. Only refs whose endpoint node is
-    # declaration-authority unknown (whole-declaration None or legacy port
-    # placeholder) count; known non-port nodes keep node authority and per-ref
-    # expression metadata stays P215.3.2e.
+    # Target-incoming refs are claim-relevant only when their source can reach
+    # the target from the claimed driver; unrelated drivers do not taint it.
+    reachable = nx.descendants(graph, did) | {did}
     for src in graph.predecessors(sid):
-        for edge in graph.get_edges(src, sid):
-            driver = get_resolved_driver(edge)
-            if driver is None:
-                continue
-            if any(_ref_layout_unknown(graph, ref) for ref in driver.refs):
-                return True
-            if _ref_layout_unknown(graph, driver.dst_ref):
-                return True
+        if src not in reachable:
+            continue
+        if _driver_edge_target_refs_unknown(graph, src, sid):
+            return True
     # For the claimed driver, inspect only its own source refs on outgoing
     # edges; unrelated destinations on other edges must not affect this claim.
     for dst in graph.successors(did):
-        for edge in graph.get_edges(did, dst):
-            driver = get_resolved_driver(edge)
-            if driver is None:
-                continue
-            if any(getattr(ref, "id", None) == did
-                   and _ref_layout_unknown(graph, ref)
-                   for ref in driver.refs):
-                return True
+        if _driver_edge_source_refs_unknown(graph, did, dst):
+            return True
     return False
+
 
 def _claim_has_unknown_layout(graph, sid: str, did: str,
                               drivers: set[str]) -> bool:

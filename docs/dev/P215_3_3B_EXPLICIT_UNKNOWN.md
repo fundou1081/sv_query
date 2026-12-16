@@ -1,19 +1,15 @@
 # P215.3.3b — explicit unknown for unresolved declaration layout
 
-> **Status**: implementation WIP after WIP review round 1 and design addendum
-> (not closed). Design re-review READY WITH CAVEATS P0=0/P1=0/P2=4 at
-> `dc8a69a0`; initial design review NOT READY P1=4; WIP review round 1 NOT
-> READY P0=0/P1=2/P2=5 at `94e364d4`; design addendum NOT READY
-> P0=0/P1=2/P2=4 at `46b0d9f8` (artifacts
-> `docs/validation/reviews/2026-12-16_94e364d4_wip.md`,
-> `docs/validation/reviews/2026-12-16_46b0d9f8_design_addendum.md`). The
-> recommended narrowed DriverRef guard is now applied in the working tree;
-> design-addendum re-review, independent closure, and the final frozen full
-> gate remain pending. Current test file has 22 regression tests.
-> The design addendum accepted the selected/element and port boundaries, the
-> restored signed-fill precedence and the shared `_symbol_type` source; only
-> the ref-wide query guard was rejected and has been narrowed per its
-> recommendation.
+> **Status**: implementation WIP after design-addendum re-review (not closed).
+> Design re-review READY WITH CAVEATS P0=0/P1=0/P2=4 at `dc8a69a0`; initial
+> design review NOT READY P1=4; WIP review round 1 NOT READY P0=0/P1=2/P2=5 at
+> `94e364d4`; design addendum NOT READY P0=0/P1=2/P2=4 at `46b0d9f8`;
+> design-addendum re-review READY WITH CAVEATS P0=0/P1=0/P2=5 at `50a72f1f`
+> (artifact `docs/validation/reviews/2026-12-16_50a72f1f_design_rereview.md`).
+> The narrowed declaration-authority guard is design-approved; P2 finalization
+> fixes (complexity split, frozen counts, contractless/unrelated-port controls,
+> generate-parent wording) are applied. Current test file has 24 regression
+> tests; independent closure and the final frozen full gate remain pending.
 > **Profile**: arch_update.
 > **Precondition**: P215.3.3a (completed); baseline cache 5.14 / graph semantics
 > 71. Implemented cache 5.15 / graph semantics 72.
@@ -32,7 +28,7 @@
 
 ```text
 id / profile:        P215.3.3b / arch_update
-iteration:           3/8 implementation attempts (baseline iter00 = P215.3.3a gate)
+iteration:           4/8 implementation attempts (baseline iter00 = P215.3.3a gate)
 input / requirement: when a declaration's semantic width/signed layout cannot
                      be resolved, node/edge layout must be explicit unknown,
                      never a fabricated (1,0), syntax fallback, or default.
@@ -186,7 +182,7 @@ Forbidden:
 | U-HELPER | generic signal node from assign/net/alias path with unknown layout | `(1,0)` unless `'?'` in name | width/signed `None` |
 | U-REPAIR | existing node None/(1,0), then known declaration; existing known then unknown | known cannot repair None; precedence undefined | known repairs None/(1,0); unknown never overwrites known |
 | U-ALIAS | alias node created before net declaration | generic `(1,0)` then possible repair only from `(1,0)` | generic `None`, known net declaration repairs to known |
-| U-NETINIT | contractless `wire w = expr;` edge | node fallback/edge missing_driver | node follows same resolver; edge remains contractless/missing_driver |
+| U-NETINIT | contractless `wire w = expr;` edge | node fallback/edge missing_driver | node follows same resolver; edge remains contractless/missing_driver; claims with a declaration-authority-unknown source and no DriverRef are explicit unknown |
 | U-SUBMODULE | per-instance module nodes + shared cache | cache keyed by module id; no cross-instance leak | same known/unknown result per instance; tests cover nested instance |
 | U-BIT-BACKFILL | BitSelectHandler internal-declaration width backfill | `extract_data_width` can overwrite to `(0,0)` | strict layout; known repairs, unknown does not overwrite |
 | U-CLAIM | `top.r -> top.y` driver claim / bit claim under width-None node | `verified` even with width None | explicit `unknown` with reason; known claims unchanged |
@@ -234,10 +230,15 @@ bit-select backfill:      bit_select_handler._extract_all_widths and
 edge contract:            ResolvedDriver/DriverRef width/signed None assertions;
                           no new unsupported marker; no endpoint/precision rewrite
 query claims:             query/verification.py driver/bit width-None guard;
-                          driver checks target/source and direct/transitive
-                          driver nodes; bit checks endpoints plus parent chains;
-                          DriverRef width/signed also counts; path/connection
-                          structural claims unchanged
+                          driver checks target/source/fanin nodes and bit
+                          checks endpoints plus parent chains; DriverRef
+                          width/signed counts only for declaration-authority
+                          endpoints (node width None or legacy is_port
+                          (0,0)/(1,0)); claimed-driver outgoing source refs and
+                          claim-relevant target incoming refs are inspected;
+                          missing_driver edges with a declaration-authority-
+                          unknown source are unknown; unrelated target drivers
+                          are ignored; path/connection claims unchanged
 alias consumer:           extractors/alias_extractor.py creates via the generic
                           helper before net-declaration authority; known net
                           width repairs None in a later declaration pass
@@ -271,13 +272,11 @@ contracts:                CACHE_CONTRACT (target 5.15/72), SNAPSHOT_SURFACE,
   the two generate-block structural parents became actual width `None` (the v1
   snapshot serializer renders that as `[0,0]`), and 15 known register
   placeholders gained `is_signed=False` when their `(1,0)` width was repaired.
-  The last frozen canonical run before the ref-guard design iteration was
-  **4122 passed / 0 failed / 126 deselected / 35 subtests**; the intermediate
-  ref-wide-guard full run was red on seven known-node claims, now fixed by the
-  narrowed declaration-authority guard. The current WIP tree has 22 P215.3.3b
-  tests and awaits the final frozen full gate. Semantic scanner is **2717
-  findings / 10 allowed / 0 new** (two legacy `"?"` base-chain checks removed
-  from `_ensure_signal_node`).
+  The current canonical suite is **4135 passed / 0 failed / 126 deselected /
+  35 subtests** (log `/tmp/p215_3_3b_pytest5.log`) with 24 P215.3.3b tests. The
+  final frozen full gate and independent closure review remain. Semantic
+  scanner is **2717 findings / 10 allowed / 0 new** (two legacy `"?"` base-chain
+  checks removed from `_ensure_signal_node`).
 - Add tests for: real/string variables and DriverRefs (width/signed None);
   known vector/scalar/signed/multidim/generate/interface/packed-struct/array
   controls; interface-array members; alias and net-init creation order;
@@ -344,6 +343,22 @@ P2-5 plan/card bookkeeping -> PLAN links this card, P215.3.3d added; INDEX/card
   takes precedence over the both-known-signed preservation row; a test covers
   it.
 
+## Design-addendum re-review findings and current resolution
+
+- Re-review verdict READY WITH CAVEATS P0=0/P1=0/P2=5 at 50a72f1f: narrowed
+  DriverRef guard design-approved; no P0/P1 design blocker.
+- P2-1 complexity: split target-incoming and claimed-driver-source ref helpers;
+  `_claim_has_unknown_driver_ref` and helpers are under the CC threshold.
+- P2-2 freezes/counts: resolve untracked iteration-count drift, commit a clean
+  frozen tree, then update live baseline rows with the final frozen gate.
+- P2-3 contractless net-initializer real-port claim: query guard now treats a
+  declaration-authority-unknown missing_driver source as unknown; tests cover
+  direct/transitive.
+- P2-4 unrelated target legacy-port driver: target-incoming refs are filtered
+  to sources reachable from the claimed driver; test covers known claim.
+- P2-5 generate-parent wording: graph-parent/leaf test is registered; residual
+  updated to describe the bare bracket-only parser boundary.
+
 ## WIP review round 1 findings and current resolution
 
 - P1-1 (DriverRef guard missing): fixed by a narrowed declaration-authority
@@ -362,7 +377,8 @@ P2-5 plan/card bookkeeping -> PLAN links this card, P215.3.3d added; INDEX/card
 - P2-2 (coverage gaps): added generic-helper, parent, call-placeholder,
   submodule, selected-boundary, direct/transitive DriverRef, path and
   connection controls, known-expression-ref controls, and bracketed generate
-  parent tests; the test file now has 22 tests.
+  parent tests, contractless-net-init and unrelated-target-port controls; the
+  test file now has 24 tests.
 - P2-3 (`(1,0)` ambiguity): registered as P215.3.2e/P215.3.2f residual;
   known 2-bit preservation is tested.
 - P2-4 (class-property fallback/stale comments): class-property fallback
@@ -410,7 +426,10 @@ P2-5 plan/card bookkeeping -> PLAN links this card, P215.3.3d added; INDEX/card
 - `get_signal_symbols` traversal exceptions through `_iter_children`: still
   silently shrink the map, now producing explicit unknown; root traversal
   cleanup remains tracked (P215.3.2e/P215.3.2f).
-- Net-initializer `ResolvedDriver` contract absence: P215.3.2e/P215.3.3c.
+- Net-initializer `ResolvedDriver` contract absence remains P215.3.2e/P215.3.3c;
+  the query guard treats a contractless missing_driver edge as unknown when its
+  source has declaration-authority unknown, while the edge stays
+  missing_driver.
 - Expression/per-ref DriverRef metadata (multi-ref concat, system casts,
   selects, ternary arms) can be width/signed None while the node is known.
   Bit/precision queries and P215.3.2e own that metadata; whole-driver claims use
@@ -427,7 +446,9 @@ P2-5 plan/card bookkeeping -> PLAN links this card, P215.3.3d added; INDEX/card
   generate parent name ending in `[N]` would also classify as a select if it
   reached `_declared_layout`; generated paths whose trailing part is a
   declaration name resolve normally, and the bracket-only parent stays
-  structural unknown in graph nodes. Add a focused generate-parent test.
+  structural unknown in graph nodes; the graph-parent/leaf boundary is covered
+  by `test_bracketed_generate_path_keeps_structural_parent_unknown`. The bare
+  bracket-only parent parser classification remains P215.3.2e/P215.3.2f.
 
 ## Closure dependency
 

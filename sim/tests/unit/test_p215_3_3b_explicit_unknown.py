@@ -510,3 +510,46 @@ endmodule"""
     # legacy placeholder classification.
     assert _declared_layout(h, module, "G[0].w") == ((0, 0), False)
     assert _declared_layout(h, module, "missing") == (None, None)
+
+
+def test_real_port_contractless_net_init_claim_is_unknown(tmp_path):
+    from sv_query.graph_session import GraphSession
+
+    sv = tmp_path / "real_net_init.sv"
+    sv.write_text("""module top(input real r, output logic [7:0] y);
+  wire [7:0] w = r;
+  assign y = w;
+endmodule
+""")
+    session = GraphSession(file=sv, use_cache=False)
+    try:
+        direct = session.verify_claim({
+            "type": "driver", "signal": "top.w", "driver": "top.r"})
+        transitive = session.verify_claim({
+            "type": "driver", "signal": "top.y", "driver": "top.r",
+            "transitive": True})
+    finally:
+        session.close()
+    assert direct["status"] == "unknown"
+    assert direct["reason"] == "declaration layout is unknown"
+    assert transitive["status"] == "unknown"
+    assert transitive["reason"] == "declaration layout is unknown"
+
+
+def test_unrelated_target_port_does_not_taint_known_driver_claim(tmp_path):
+    from sv_query.graph_session import GraphSession
+
+    sv = tmp_path / "unrelated_target_port.sv"
+    sv.write_text("""module top(input real r, input logic [7:0] a,
+                   output logic [7:0] y);
+  assign y = a;
+  assign y = r;
+endmodule
+""")
+    session = GraphSession(file=sv, use_cache=False)
+    try:
+        result = session.verify_claim({
+            "type": "driver", "signal": "top.y", "driver": "top.a"})
+    finally:
+        session.close()
+    assert result["status"] == "verified"
