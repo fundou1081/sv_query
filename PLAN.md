@@ -92,7 +92,8 @@ current item : P215.3.3c call-assign dst layout authority (目的: 关闭 P2-4 �
 > final gate log sha256 `7a03baa6…`；final-tree diff sha256 `2ea35714…`；
 > code/test/tool diff sha256 `4dbaae78…`；closure review READY WITH CAVEATS
 > P0=0/P1=0/P2=1 at `12f369ec`；closure artifact
-> `docs/validation/reviews/2026-12-16_12f369ec_closure.md`）。设计复审、WIP round 1、
+> `docs/validation/reviews/2026-12-16_12f369ec_closure.md`；final docs-only addendum
+> READY P0=0/P1=0/P2=0 at `47ac1ff5`）。设计复审、WIP round 1、
 > design addendum 与 re-review 的 P0/P1 均已关闭；P215.4a/P215.4b/P215.3.2d/SPI
 > known-node 声明保持原结果。重新扫描未完成叶：P215.3.3b 完成后按顺序取
 > P215.3.3c；P215.3.3d 前置 P215.3.3b 已完成但留待下一步；P215.3.2e 仍等待

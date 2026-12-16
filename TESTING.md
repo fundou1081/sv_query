@@ -9,7 +9,7 @@
 
 | 项 | 值（引自 INDEX） | 说明 |
 |---|---|---|
-| 全量 (canonical) | **4135 passed / 0 xfailed / 0 failed** | `sim/tests/`, `-m "not opensource"`；0 skipped / 0 unexecuted / 126 deferred；35 subtests（2026-12-16 P215.3.3b explicit unknown declaration layout（24 new tests; final frozen full gate 4135/0; C-246 verified; closure review READY WITH CAVEATS P0=0/P1=0/P2=1 at 12f369ec; cache 5.15 / graph semantics 72; process version process-2026-12-15.9））。**0 skipped 不代表测试健康**，见 §语义测试 |
+| 全量 (canonical) | **4135 passed / 0 xfailed / 0 failed** | `sim/tests/`, `-m "not opensource"`；0 skipped / 0 unexecuted / 126 deferred；35 subtests（2026-12-16 P215.3.3b explicit unknown declaration layout（24 new tests; final frozen full gate 4135/0; C-246 verified; closure review READY WITH CAVEATS P0=0/P1=0/P2=1 at 12f369ec; final docs addendum READY P0=0/P1=0/P2=0 at 47ac1ff5; cache 5.15 / graph semantics 72; process version process-2026-12-15.9））。**0 skipped 不代表测试健康**，见 §语义测试 |
 | 回归基线 (unit + regression) | 见 INDEX | `-m "not opensource"` |
 | CLI / integration | 见 INDEX | `sim/tests/cli sim/tests/integration` |
 

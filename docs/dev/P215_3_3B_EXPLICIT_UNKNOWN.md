@@ -1,14 +1,17 @@
 # P215.3.3b — explicit unknown for unresolved declaration layout
 
-> **Status**: closed; final frozen full gate passed and final closure review
-> READY WITH CAVEATS P0=0/P1=0/P2=1 at `12f369ec`; docs-only addendum review
-> pending. Design re-review READY WITH CAVEATS P0=0/P1=0/P2=4 at `dc8a69a0`;
+> **Status**: closed; final frozen full gate passed; final closure review
+> READY WITH CAVEATS P0=0/P1=0/P2=1 at `12f369ec`; final docs-only addendum
+> READY P0=0/P1=0/P2=0 at `47ac1ff5`. Design re-review READY WITH CAVEATS P0=0/P1=0/P2=4 at `dc8a69a0`;
 > initial design review NOT READY P1=4; WIP review round 1 NOT READY
 > P0=0/P1=2/P2=5 at `94e364d4`; design addendum NOT READY P0=0/P1=2/P2=4 at
 > `46b0d9f8`; design-addendum re-review READY WITH CAVEATS P0=0/P1=0/P2=5 at
 > `50a72f1f`; final closure review READY WITH CAVEATS P0=0/P1=0/P2=1 at
 > `12f369ec` (artifact
-> `docs/validation/reviews/2026-12-16_12f369ec_closure.md`, sha256 159e04e9…).
+> `docs/validation/reviews/2026-12-16_12f369ec_closure.md`, sha256 159e04e9…);
+> final addendum READY P0=0/P1=0/P2=0 at `47ac1ff5` (artifact
+> `docs/validation/reviews/2026-12-16_47ac1ff5_final_addendum.md`, sha256
+> 5b89a458…).
 > Current test file has 24 regression tests; final frozen full gate 4135/0
 > (126 deselected, 35 subtests; log sha256 7a03baa6…).
 > **Profile**: arch_update.
@@ -68,8 +71,8 @@ review artifact:     initial design NOT READY P0=0/P1=4/P2=5; design re-review
                      NOT READY P0=0/P1=2/P2=5 at 94e364d4; design addendum
                      NOT READY P0=0/P1=2/P2=4 at 46b0d9f8; design-addendum
                      re-review READY P0=0/P1=0/P2=5 at 50a72f1f; final closure
-                     READY WITH CAVEATS P0=0/P1=0/P2=1 at 12f369ec; docs-only
-                     addendum pending.
+                     READY WITH CAVEATS P0=0/P1=0/P2=1 at 12f369ec; final docs
+                     addendum READY P0=0/P1=0/P2=0 at 47ac1ff5.
 ```
 
 ## Semantic Rule Card
@@ -331,8 +334,9 @@ P2-5 plan/card bookkeeping -> PLAN links this card, P215.3.3d added; INDEX/card
 - Final-tree diff `3c3a0d8c..12f369ec` sha256 `2ea35714…`; code/test/tool diff
   sha256 `4dbaae78…`.
 - Final closure review READY WITH CAVEATS P0=0/P1=0/P2=1 at `12f369ec`; all
-  WIP/design P1s closed; P2-1 is the planned docs-only C-246/PLAN/card/index
-  closure. Independent final docs-only addendum remains pending.
+  WIP/design P1s closed. Final docs-only addendum READY P0=0/P1=0/P2=0 at
+  `47ac1ff5`; no code/test/tool drift; the prior P2-1 docs-only closure is
+  closed.
 
 ## Design addendum findings and current resolution
 
