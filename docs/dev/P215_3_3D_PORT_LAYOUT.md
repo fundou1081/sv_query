@@ -1,9 +1,12 @@
 # P215.3.3d — port declaration layout authority incl. explicit unknown
 
-> **Status**: design only (revision r1). No implementation, test, cache, or
-> contract change exists yet. This card is the pre-implementation artifact for
-> the current PLAN item P215.3.3d; it waits for an independent read-only design
-> review before any code is written.
+> **Status**: design only (revision r2). No implementation, test, cache, or
+> contract change exists yet. Revision r1 received independent design review
+> **NOT READY** (P0=0 / P1=2 / P2=13; report
+> `/tmp/p215_3_3d_design_review.md` at target `c665a0ae`). This revision
+> resolves P1-1 (stale-snapshot false verified) and P1-2 (map-miss vs
+> intentional unknown) mechanically and dispositions every P2 below. It still
+> waits for an independent design **re-review** before any code is written.
 > **Profile**: arch_update.
 > **Precondition**: P215.3.3b completed (P215.3.3a shared resolver available;
 > P215.3.3c call-assign closed).
@@ -24,14 +27,17 @@
 
 ```text
 id / profile:        P215.3.3d / arch_update
-iteration:           design revision r1 (no implementation attempt yet)
+iteration:           design revision r2 (r1 reviewed NOT READY; no code/tests)
 input / requirement: a port node (module definition/top level and every instance
                      port), its connection endpoints, its bit-select children and
                      its DriverRef must take width/signed from the port's own
                      semantic declaration. An unresolved port declaration must be
-                     explicit unknown, never (1,0,0), (1,0), a neighbour-signal
-                     width, an elaborated bitWidth guess, or a select-derived
-                     width.
+                     explicit unknown only when the declaration is intentionally
+                     non-integral/unsupported; a declared port missing from a
+                     complete map, or any map-incomplete result, must preserve
+                     known layout and emit a structured diagnostic. Never
+                     (1,0,0), (1,0), a neighbour-signal width, an elaborated
+                     bitWidth guess, or a select-derived width.
 observed / current:  port layout has at least eight independent producers:
                      semantic adapter extract_port_width (with (1,0,0) and
                      3-tuple fallbacks), extract_data_width on the port's data
@@ -46,38 +52,58 @@ observed / current:  port layout has at least eight independent producers:
                      port leaks (1,0,0); unpacked [7:0] a[0:3] is (3,0) at
                      connection extraction; instance port signedness is None;
                      extra["width"] can disagree with node.width; a scalar port
-                     connected to [7:0] becomes (7,0).
+                     connected to [7:0] becomes (7,0); a stale 3.3b/3.3c
+                     snapshot can carry a real/string/interface port as a
+                     known-looking (0,0)/(63,0)/(1,0,0) node; an instance scalar
+                     port selected as p[3:0] is widened to (3,0).
 expected / target:   one port layout authority (a thin helper over
                      layout_resolver.signal_layout on the elaborated owning
-                     scope) used by every port producer; known shapes resolve to
-                     declared (width, signed) with flattened multidim packed,
+                     scope) with an explicit result status (known /
+                     declared_unsupported / declared_missing / map_incomplete),
+                     used by every port layout producer (P-PORT-CENSUS proves
+                     no hidden port-shaped producer remains); known shapes
+                     resolve to declared (width, signed) with flattened multidim packed,
                      preserved ascending direction, element width for unpacked
-                     arrays, and interface-member keys; unresolved whole ports
-                     (real/shortreal/string/interface/missing symbol) resolve to
-                     None/None; port nodes, extra width, DriverRefs, bit-select
-                     parents and connection endpoints agree; no other producer
-                     may invent or overwrite port layout.
-acceptance fixture:  P-SCALAR / P-VEC / P-SIGNED / P-ASC / P-MULTIDIM /
-                     P-STRUCT / P-UNPACKED / P-IFACE-WHOLE / P-IFACE-MEMBER /
-                     P-REAL / P-STRING / P-MISSING / P-SCALAR-PARENT /
-                     P-PART-CONN / P-GEN-INSTANCE / P-PARAM / P-BITSEL-PARENT /
-                     P-COARSE /
-                     P-CLAIM-KNOWN / P-CLAIM-UNKNOWN / P-EXTRA / P-DRIVERREF /
-                     N-PORT-UNCLAIMED / N-IFACE-MEMBER-PROMOTION /
-                     N-UNKNOWN-NO-BITS / N-REG-PORT / K-KNOWN rows below.
+                     arrays, and interface-member keys; whole interface/
+                     interface-array ports resolve to None; real/shortreal/
+                     string resolve to None only as declared_unsupported; a
+                     declared port missing from a complete map or a map-
+                     incomplete result preserves known layout and emits a
+                     structured diagnostic; snapshots carry a graph-semantics
+                     marker so pre-3.3d snapshots mechanically use the legacy
+                     port claim guard; port nodes, extra width, DriverRefs,
+                     bit-select parents, endpoint binder and connection
+                     endpoints agree; no other producer may invent or overwrite
+                     port layout.
+acceptance fixture:  P-SCALAR / P-VEC / P-SIGNED / P-ASC / P-ASC-CLI /
+                     P-MULTIDIM / P-STRUCT / P-UNPACKED / P-ASC-UNPACKED /
+                     P-IFACE-WHOLE / P-IFACE-MEMBER / P-IFACE-ARRAY / P-REAL /
+                     P-STRING / P-MISSING / P-MISSING-COMPLETE /
+                     P-MAP-INCOMPLETE / P-SCALAR-PARENT / P-PART-CONN /
+                     P-GEN-INSTANCE / P-PARAM / P-PARAM-RANGE / P-INOUT /
+                     P-REF / P-BITSEL-PARENT / P-COARSE / P-CLAIM-KNOWN /
+                     P-CLAIM-UNKNOWN / P-SNAPSHOT-STALE / P-PORT-CENSUS /
+                     P-BACKFILL-META / P-EXTRA / P-EXTRA-NONE / P-DRIVERREF /
+                     P-ENDPOINT-STATS / N-PORT-UNCLAIMED /
+                     N-IFACE-MEMBER-PROMOTION / N-UNKNOWN-NO-BITS / N-REG-PORT /
+                     N-MISSING-PARENT / K-KNOWN rows below.
 baseline gate:       P215.3.3c frozen full gate 4158/0 / 126 deselected /
                      35 subtests; no full gate is run for this design-only phase.
 variant matrix:      below.
 consumer inventory:  below.
-shared mechanism:    `layout_resolver.signal_layout` over the cached
-                     `semantic/exprs_drivers.get_signal_symbols` map, keyed by
-                     the elaborated scope that owns the port (top instance body,
-                     submodule instance body, or module definition symbol), plus
-                     one `apply_port_layout`-style setter that writes
-                     width/signed (and mirrors extra width) for port nodes. No
-                     second declaration map; no extract_port_width/bitWidth
-                     authority; no neighbour-width or select-width guess.
-review artifact:     pending independent design review of this card.
+shared mechanism:    `layout_resolver.port_layout` over
+                     `semantic/exprs_drivers.get_signal_symbols` keyed by the
+                     elaborated scope that owns the port (top instance body,
+                     submodule instance body, module definition symbol), with a
+                     map-completeness + declared-port status, plus one
+                     `apply_port_layout` setter that writes width/signed (and
+                     mirrors extra width) for port nodes and explicitly-keyed
+                     port-derived member nodes. No second declaration map; no
+                     extract_port_width/bitWidth authority; no neighbour-width
+                     or select-width guess; no map-miss clear.
+review artifact:     r1 NOT READY P0=0/P1=2/P2=13 at c665a0ae
+                     (/tmp/p215_3_3d_design_review.md); r2 resolves P1-1/P1-2
+                     and dispositions P2-1..P2-13; re-review pending.
 ```
 
 ## Semantic Rule Card
@@ -97,28 +123,35 @@ Input facts:
 State axes:
   port form           = scalar | packed vector (descending) | packed vector
                         (ascending) | packed multidim | packed struct/union |
-                        unpacked array | whole interface/modport port |
-                        interface-port member | real/shortreal/string |
+                        unpacked array | ascending unpacked element | whole
+                        interface/modport port | interface-port array | member |
+                        inout | ref | real/shortreal/string |
                         absent/unsupported type
   owning scope        = top-level instance body | submodule instance body
                         (incl. generate/nested instance) | module-definition
                         symbol | interface instance body
   layout state        = known width+signed | explicit unknown (None,None) |
-                        legacy placeholder (1,0) / (1,0,0) | absent symbol
+                        legacy placeholder (1,0) / (1,0,0) | absent symbol |
+                        declared port missing from a complete map | map build
+                        incomplete
   producer            = declaration port-node creator | connection port-node
-                        creator | bit-select backfill/repair | array metadata
-                        pass | interface member placeholder | DriverRef producer
+                        creator | bit-select backfill/repair | missing-parent
+                        creator | array metadata pass | interface member
+                        placeholder | DriverRef/endpoint-binder producer
   consumer            = node.width | node.extra.width | node.is_signed |
                         DriverRef ref/dst_ref | bit-select parent/child |
-                        typed coarse-copy predicate | query/CLI/profile |
+                        typed coarse-copy predicate | endpoint binder |
+                        driver_stats | query/CLI/profile width arithmetic |
                         snapshot/cache/graph baseline
   connection shape    = same width | narrower | wider | port-to-port |
                         unconnected/empty | interface | part-select connection
-  declaration key     = module-relative name | folded basename | member key
-                        <port>.<member> | absent
+  declaration key     = module-relative name | folded basename | explicit
+                        member key <port>.<member> | absent
+  snapshot provenance = fresh 3.3d graph (marker 74) | legacy/unmarked 1.0
+                        snapshot | marker mismatch/future version
 
 Unique port layout fact source:
-  `layout_resolver.signal_layout(adapter, owning_scope, port_name)` over the
+  `layout_resolver.port_layout(adapter, owning_scope, port_name)` over the
   cached `get_signal_symbols(owning_scope)` map, which already exposes ports as
   Variable/Net children (and interface-port members under `<port>.<member>`).
   `scope_resolver._symbol_layout` applies one `_symbol_type` + `_type_layout`
@@ -126,6 +159,28 @@ Unique port layout fact source:
   a semantic port-declaration fact; it is not a layout fact.
   `extract_port_width` (ports_ifaces.py:186-231) and elaborated
   `type.bitWidth` are NOT port layout authority.
+
+  `port_layout` returns `(width, signed, status)` with status:
+    known               -> symbol found; integral width/signed resolved
+    declared_unsupported-> declared port is intentionally non-integral:
+                           InterfacePort/modport kind, whole interface-port
+                           array, or a found type that is real/shortreal/
+                           string/non-fixed-range
+    declared_missing    -> the port is in `get_port_declarations(owner_scope)`
+                           but absent from a successfully built complete map
+    map_incomplete      -> the owning-scope symbol map build reported a
+                           traversal failure / incompleteness
+    not_declared        -> the caller supplied a key that is not a declared port
+                           of the owner scope (caller bug; assert/fail)
+  Declaration membership comes from `get_port_declarations(owner_scope)`, not
+  from the symbol map. Interface-member keys are recognized from the explicit
+  interface connection body/member list, not by node-id parsing. This is what
+  distinguishes an intentional unsupported type from an infrastructure miss.
+  Implementation shape: the cached symbol entry records `(symbols, complete)`;
+  `signal_symbols_state(adapter, scope)` (or equivalent) returns both while
+  `get_signal_symbols` keeps its dict contract for existing callers. A traversal
+  exception sets `complete=False` and records the existing structured
+  diagnostic; it does not shrink silently at the port authority boundary.
 
 Decision table:
 | # | port form / state | port node width/signed | evidence |
@@ -139,7 +194,7 @@ Decision table:
 | 7 | whole interface/modport port | `None` / `None` | P-IFACE-WHOLE |
 | 8 | interface-port member (`ifp.p`) | resolver member key `(7,0)`/signed; never (0,0) default | P-IFACE-MEMBER |
 | 9 | real/shortreal/string/unsupported | `None` / `None` | P-REAL / P-STRING |
-| 10 | absent symbol / missing module definition | `None` / `None` (keep existing missing-module warning) | P-MISSING |
+| 10 | module definition absent (no declared-port set) | `None` / `None` (keep existing missing-module warning); this is not the `declared_missing` row 26 case | P-MISSING |
 | 11 | port connected to wider/narrower signal | unchanged declaration layout; never copy neighbour width, including the `(0,0)` parent heuristic | P-SCALAR-PARENT |
 | 12 | port connected through a part-select | port keeps declaration layout; select child keeps select semantics (P215.3.2e), never widens port | P-PART-CONN |
 | 13 | explicit select of a port | child width from select semantics; parent port width only from authority; select msb must not widen a port | P-BITSEL-PARENT |
@@ -154,47 +209,80 @@ Decision table:
 | 22 | DriverRef on a port endpoint | width/signed equal to node authority (or both None) | P-DRIVERREF |
 | 23 | port destination of a call-assign | not claimed by P215.3.3c; port node still authority-owned here | N-PORT-UNCLAIMED |
 | 24 | unknown port in typed bit layout | no bit expansion; do not treat None==None as an equal-width port copy | N-UNKNOWN-NO-BITS |
-| 25 | scalar port claim / unknown port claim | known `(0,0)` claim stays verified; `None` port claim unknown | P-CLAIM-KNOWN / P-CLAIM-UNKNOWN |
+| 25 | scalar port claim / unknown port claim | known `(0,0)` claim stays verified; a concat-wrapped scalar port claim is unknown today; `None` port claim unknown | P-CLAIM-KNOWN / P-CLAIM-UNKNOWN |
+| 26 | declared port missing from a **complete** map | preserve existing known width/signed; if no known exists, create/keep `None` and emit structured `port_layout_missing` diagnostic; never clear known | P-MISSING-COMPLETE |
+| 27 | owning-scope map build incomplete | same as row 26: preserve known; `None` + structured `port_layout_map_incomplete` only when no known exists | P-MAP-INCOMPLETE |
+| 28 | port symbol found but declared non-integral (real/shortreal/string/whole interface) | clear to `None`/`None` (intended unsupported) | P-REAL / P-STRING / P-IFACE-WHOLE |
+| 29 | interface-port array `ifc u_if[2]` | whole array port `None`; members stay legacy `None` unless a member key resolves; no accidental rewrite | P-IFACE-ARRAY |
+| 30 | `ref` port | declaration layout if the port symbol resolves; connection/ref semantics unchanged; unresolved -> explicit unknown, never direction/name guess | P-REF |
+| 31 | `inout` port | same authority rules as input/output; direction is not a layout fact | P-INOUT |
+| 32 | parameter-expression port range (`[N-1:0]`) | resolver value on the elaborated scope; no syntax-range fallback | P-PARAM-RANGE |
+| 33 | ascending width presentation (CLI/profile) | node layout stays `(0,7)`; presentation width uses `abs(msb-lsb)+1`; no normalization to `(7,0)` | P-ASC-CLI |
+| 34 | stale 3.3b/3.3c snapshot with real/string/interface port at `(0,0)`/`(63,0)`/`(1,0,0)` | snapshot provenance marker absent/older -> any port endpoint/DriverRef claim is unknown (port-layout claims refused), regardless of the stale width; never verified | P-SNAPSHOT-STALE |
+| 35 | port-node census (declared port vs graph nodes) | every declared port in each owner scope has exactly one `is_port=True` node with authority layout; port-shaped nodes without `is_port` are a test failure | P-PORT-CENSUS |
 
 Port-specific existing-node precedence (do NOT reuse `repair_known_layout`):
   - The generic `repair_known_layout` (layout_resolver.py:72-88) refuses
-    `is_port` nodes and is correct for data declarations. It stays unchanged.
-  - Port nodes use a separate small setter: `node.width = authority_width;
-    node.is_signed = authority_signed; extra["width"] = authority_width`.
-    Known authority overwrites legacy placeholders and idempotently rewrites the
-    same value.
-  - **Documented exception to 3.3b "unknown never overwrites known":** when the
-    authority returns `None` and an existing port node carries a fabricated
-    width (`(0,0)`, `(63,0)`, `(1,0,0)`, `(3,0)` for an unpacked port, ...),
-    the port setter clears it to `None`. The existing number is not a semantic
-    declaration claim; preserving it would keep a fabricated width that no
-    producer can distinguish from a real scalar. Data/declaration nodes keep the
-    3.3b precedence unchanged.
+    `is_port` nodes and is correct for data declarations. It stays unchanged;
+    3.3b is NOT weakened for non-port nodes.
+  - Port nodes use a separate status-driven setter:
+      known                -> write width/signed (and mirror extra); a known
+                              value is idempotently rewritten to the same value
+      declared_unsupported -> clear to None/None (intended non-integral port)
+      declared_missing     -> do not clear. Preserve existing known; if no
+                              known exists, keep/create None and emit structured
+                              `port_layout_missing` diagnostic.
+      map_incomplete       -> do not clear. Preserve existing known; if no
+                              known exists, keep/create None and emit structured
+                              `port_layout_map_incomplete` diagnostic.
+      not_declared         -> assert/fail in tests; production callers must not
+                              pass a non-port key to the port setter.
+  - The only clearing case is `declared_unsupported`. A map miss or an
+    incomplete map is never evidence that a declared known port became unknown.
+  - The `get_signal_symbols` completeness flag is part of the authority result;
+    a silent traversal shrink is surfaced as `map_incomplete`, not as a
+    fabricated unknown for a known port.
   - A port node that is already known and matches the authority is a no-op; the
     idempotence test builds twice.
+  - Setter scope: `apply_port_layout` writes port nodes and explicitly-keyed
+    port-derived member nodes. Callers pass the semantic key
+    (`member_key=f"{port_name}.{member}"`) from `get_port_declarations` /
+    `interface_links`; the setter never splits a node id or derives a folded
+    basename. Module-definition member placeholders (`sub.ifp.p`) are written
+    only when the interface pass has a modport member key available.
 
 Unknown/missing propagation:
   `width=None` is the P215.1/P215.3.3b explicit-unknown sentinel. For a whole
-  port it means "the declaration has no resolvable integral layout", not a
-  1-bit value and not "not a port". Port direction/kind and `is_port=True` remain
-  known facts. The unknown port node stays a structural endpoint; its
-  `DriverRef` width/signed remain `None`; no bit children are synthesized from
-  an unknown whole width; query/CLI surface `width: null`. Connection edges keep
-  their structural identity; a legal width mismatch across a connection is not
-  an error and does not propagate widths in either direction.
+  port it means "the declaration is intentionally non-integral/unsupported", not
+  a 1-bit value, not "not a port", and not a map miss. A declared port missing
+  from a complete map or a map-incomplete result preserves existing known data
+  and emits a structured diagnostic; it never clears known. Port direction/kind
+  and `is_port=True` remain known facts. The unknown port node stays a
+  structural endpoint; its `DriverRef` width/signed remain `None`; no bit
+  children are synthesized from an unknown whole width; query/CLI surface
+  `width: null`. Connection edges keep their structural identity; a legal width
+  mismatch across a connection is not an error and does not propagate widths in
+  either direction.
+  Snapshot provenance: graphs loaded from a snapshot without a 3.3d
+  graph-semantics marker are legacy for port claims: any driver/bit claim
+  whose endpoint or DriverRef is a port is unknown (port-layout claims are
+  refused), regardless of the stale width `(0,0)`/`(63,0)`/`(1,0,0)`. Fresh
+  3.3d graphs use the authority rule (width None only).
 
 Producer preconditions:
-  - Declaration authority exists only for a port symbol that is reachable from
-    the owning scope's `get_signal_symbols` map. Missing map entry -> unknown;
-    do not fall back to bitWidth, syntax range, neighbour signal, or port name.
+  - Declaration authority exists only for a declared port of the owning scope
+    (`get_port_declarations(owner_scope)`) and requires a successfully built map
+    completeness flag. A declared port absent from a complete map is a
+    structured `port_layout_missing`, not an intentional unknown.
   - Per-instance authority uses the elaborated instance body, so parameter
     overrides are visible. Module-definition map metadata may only be used for
     module-definition-namespace nodes.
-  - Interface-port members use `<port>.<member>` keys already produced by
-    `_add_interface_port_symbols`; a whole interface port itself has no key and
-    is therefore unknown.
-  - `extra["width"]` is a mirror, not a second source. Any code that consumes
-    extra width must see the same value as node width.
+  - Interface-port members use explicit `<port>.<member>` keys already produced
+    by `_add_interface_port_symbols`; a whole interface port itself has no key
+    and is `declared_unsupported` (None). Interface-port arrays follow row 29.
+  - `extra["width"]` is a mirror, not a second source. It is serialized and
+    JSON-visible but has no direct product reader found; mirroring is a schema
+    consistency requirement, not a load-bearing layout source.
 
 Negative-space controls:
   - known scalar/vector/signed/struct/multidim/generate/interface-member pins
@@ -202,16 +290,22 @@ Negative-space controls:
   - module instance nodes (`top.u`, INSTANTIATED_MODULE) and interface instance
     nodes (`top.ifc`) are not ports and are not rewritten;
   - a whole interface port must not adopt a member width (no 8-bit ifp);
+  - an interface-port array whole node must not adopt a member/array count;
   - an unknown port must not acquire a width from its connected signal, a
     select, or bit expansion;
   - a scalar port must not adopt a wider parent signal width;
   - an ascending port must not be normalized to descending;
   - an unpacked-array port must not adopt the array count as width;
+  - a declared known port missing from a complete map must not regress to None;
+  - an incomplete map must not clear known port layout;
+  - a stale/unmarked snapshot must not make a real/string/interface port claim
+    verified;
   - `(1,0,0)` must not remain in any node/extra/JSON/snapshot width;
   - a call-assign/port destination must not be repaired by the 3.3c helper or by
     the generic data-declaration repair;
   - a known port must not regress to unknown because a secondary producer runs
-    later.
+    later;
+  - no port-shaped node without `is_port=True` may exist for a declared port.
 
 Forbidden:
   no `extract_port_width` result as graph layout authority; no
@@ -220,8 +314,99 @@ Forbidden:
   `_backfill_connection_widths`; no select-driven port widening; no interface
   placeholder `(0,0)`; no port repair by `repair_known_layout` or
   `_is_whole_declaration_destination`; no duplicate port declaration map; no
-  name/width heuristic; no golden refresh/skip to hide a wrong port width.
+  name/width heuristic; no map-miss clear; no unmarked-snapshot trust; no
+  golden refresh/skip to hide a wrong port width.
 ```
+
+## Design-review P1 resolution (r2)
+
+### P1-1 — stale snapshot false verified
+
+```text
+Problem: removing the legacy port query guard while SNAPSHOT_VERSION stays
+1.0 lets a 3.3b/3.3c snapshot hydrate a real/string/interface port as a
+known-looking node (including instance `(63,0)` and interface `(1,0,0)`, which
+the old `(0,0)/(1,0)` branch does not catch); a port claim can become verified
+falsely.
+
+Mechanical solution (chosen): additive snapshot provenance marker.
+  - Writer: every snapshot payload gains `graph_semantics` (target "74"); the
+    graph also carries the same value in memory.
+  - Loader: restores the marker on SignalGraph and sets
+    `legacy_port_layout=True` when the marker is missing, older than "74", or
+    newer than the running code.
+  - Query: provenance is checked **before** the known-width/signed shortcut,
+    in both `_node_layout_unknown` (claim endpoints) and
+    `_node_layout_authority_unknown`/`_ref_layout_unknown` (DriverRefs):
+      fresh 3.3d graph -> width None only
+      legacy/unmarked -> any port endpoint/DriverRef claim is unknown
+                        (port-layout claims refused), regardless of width or
+                        signed. A known scalar port in an old snapshot is also
+                        conservative-unknown; that is intentional legacy
+                        policy, not a new claim.
+  - Therefore an unmarked snapshot cannot produce a verified claim through a
+    real/string/interface port. "Not 3.3d evidence" is enforced by the loader
+    and query, not prose.
+  - SNAPSHOT_VERSION stays 1.0; P215.5 still owns v2/re-save. If re-review
+    rejects the additive marker, the contained alternative is a 3.3d snapshot
+    version bump, explicitly registered as a P215.5 scope expansion.
+  - Tests: synthetic 3.3b/3.3c snapshot with real/string/interface port and no
+    marker -> claim unknown; fresh graph same port -> unknown; fresh
+    known scalar port -> verified; marker round-trip test.
+```
+
+### P1-2 — map miss vs intentional unknown
+
+```text
+Problem: unconditional "port unknown clears known" cannot distinguish a
+declared known port missing from a transient get_signal_symbols map from a
+genuinely unsupported declaration.
+
+Mechanical solution (chosen): status + completeness.
+  - `port_layout` returns status: known | declared_unsupported |
+    declared_missing | map_incomplete | not_declared.
+  - Declaration membership is read from `get_port_declarations(owner_scope)`;
+    the symbol map is not the membership source.
+  - The symbol-map build exposes completeness (a traversal exception sets
+    complete=False). This closes the 3.3b "silently shrink" residual at the
+    port authority boundary.
+  - Diagnostics use the existing structured `Unknown` channel
+    (`graph.add_unknown` / extractor `result.unknowns`) with reasons
+    `port_layout_missing` and `port_layout_map_incomplete`; a bare log line is
+    not sufficient.
+  - Setter rules:
+      known                -> write authority width/signed
+      declared_unsupported -> clear to None (intended)
+      declared_missing     -> preserve existing known; if no known, None +
+                              structured `port_layout_missing`
+      map_incomplete       -> preserve existing known; if no known, None +
+                              structured `port_layout_map_incomplete`
+      not_declared         -> caller bug; assert/fail in tests
+  - Non-port nodes keep 3.3b precedence unchanged; 3.3b is not weakened.
+  - Contract language: at closure the scheduler registers the status/precedence
+    in SEMANTIC_CONTRACTS/CLAIMS (this card does not edit them).
+  - Tests: complete-map miss preserves known + warning; incomplete map
+    preserves known + warning; real/string/whole interface clears to None;
+    non-port 3.3b controls unchanged.
+```
+
+## Design-review P2 disposition (r2)
+
+| P2 | Disposition in this revision |
+|---|---|
+| P2-1 hidden producers | Added `bit_select_handler.py:461-472`, assign/always missing-node creators to the inventory; added P-PORT-CENSUS and N-MISSING-PARENT. The census is a required proof, not an assumption. |
+| P2-2 setter scope | Setter writes port nodes and explicitly-keyed port-derived member nodes; callers pass `f"{port}.{member}"`; no node-id parsing/folded basename. |
+| P2-3 iface-member fixture | P-IFACE-MEMBER now requires `modport slave` and asserts the placeholder creator. |
+| P2-4 bitsel-parent fixture | P-BITSEL-PARENT is an **instance** scalar port (`top.u.p` -> `(3,0)` pre-change); top-level fixture is explicitly called vacuous. |
+| P2-5 ascending arithmetic | Node stays `(0,7)`; presentation consumers use `abs(msb-lsb)+1`; P-ASC-CLI and WIDTH_CONVENTION update. |
+| P2-6 interface-port arrays | Added P-IFACE-ARRAY and decision row 29: whole array None; members legacy/None unless keyed. |
+| P2-7 collect_one_module | Classified the remaining width-map use at `:418-425` as non-layout membership; must move to a declared-name set or be proven redundant by `_module_declares_signal`. |
+| P2-8 bitWidth census | Removal of `_instance_port_metadata` bitWidth requires a canonical/SERV/GPGPU census; misses become explicit unknown/residual, never a fallback. |
+| P2-9 matrix completeness | Matrix rewritten with expected claim/resolution and boundary columns; added inout, ref, param-range, interface-array and ascending-unpacked-element rows. |
+| P2-10 claim accuracy | P-CLAIM-KNOWN current state distinguishes the plain scalar verified path from the concat-wrapped unknown path. |
+| P2-11 endpoint binder/stats | Added `semantic/endpoint_binder.py`, `driver_stats`/`_stats_nodes`, and P-ENDPOINT-STATS to the inventory. |
+| P2-12 backfill metadata | `_backfill_connection_widths` is deleted; if retained, mutate in place and preserve extra/is_signed/file/line; P-BACKFILL-META. |
+| P2-13 extra width | No direct product reader found; mirror is schema consistency; P-EXTRA/P-EXTRA-NONE, do not overstate it as load-bearing. |
 
 ## Baseline probe evidence (read-only, HEAD `d6003b5a`)
 
@@ -264,42 +449,67 @@ competing producers and observed disagreement (final graph unless noted):
   instance port nodes: is_signed=None while module-def port is False/True
   instance `extra["width"]` differs from node.width:
     multidim extra (15,0) vs node (1,0); unpacked extra (3,0) vs node (7,0)
+  instance scalar port selected as p[3:0]: top.u.p -> (3,0) (P-BITSEL-PARENT)
+  interface-port array: whole top.u_if -> (1,0,0); members None
+  plain scalar port driver claim verifies; concat-wrapped scalar port claim
+    is unknown (P-CLAIM-KNOWN control)
+  no map-completeness signal exists today: get_signal_symbols returns only a
+    dict; traversal exceptions can shrink it silently (3.3b residual)
+  snapshot has no graph-semantics marker today; SNAPSHOT_VERSION is 1.0
 ```
 
 ## Variant matrix
 
 `Current at baseline` is the observed state at `d6003b5a`; `Target` is the
 P215.3.3d contract. Rows marked *(fails)* must fail on the pre-change tree.
+For every row, the 3.3d driver sets/conditions/stats must be unchanged for
+known ports; an unknown port must not gain fabricated drivers (P-ENDPOINT-STATS
+is the shared control). `Expected claim / resolution` and `Boundary / test`
+columns cover the playbook's remaining per-row obligations.
 
-| # | Input / probe | Current at baseline | Target / fixture idea |
-|---|---|---|---|
-| P-SCALAR | `module top(input logic a, output logic y); assign y=a;` plus one instance | node `(0,0)`; instance port signed `None` | `(0,0)`, signed False on both; assert DriverRef agreement |
-| P-VEC | `input [7:0]`, `output [3:0]` on top and instance | widths correct; instance signed `None` | widths unchanged, signed False; idempotent |
-| P-SIGNED | `output signed [5:0] sg` top + instance | top True, instance `None` | both `(5,0)`/True |
-| P-ASC | `input [0:7] asc` top + instance | top `(0,7)`; instance `(7,0)` *(fails)* | both `(0,7)`; assert value at `[0]`/`[7]` direction |
-| P-MULTIDIM | `inout [1:0][7:0] md` top + instance | top `(15,0)`; instance `(1,0)` *(fails)*; extra (15,0) | both `(15,0)`; node==extra; no re-flatten drift |
-| P-STRUCT | packed struct typedef port (top + instance) | known width via data-decl/bitWidth paths | flattened `(10,0)` both; signed preserved |
-| P-UNPACKED | `input logic [7:0] up [0:3]` top + instance; also `up[1]` element | final base `(7,0)` but connection extraction `(3,0)` *(fails at extraction)*; extra (3,0) | extraction and final `(7,0)` element width; `is_array` True; element node `(7,0)`; no array-count width |
-| P-IFACE-WHOLE | `my_if.slave ifp` port; instance `top.u.ifp` | `(1,0,0)` 3-tuple *(fails)* | `None`/`None`; 2-tuple schema respected; no member promotion |
-| P-IFACE-MEMBER | same design; `ifp.p`, module-def `sub.ifp.p` | instance member `(7,0)`; module-def placeholder `(0,0)` *(fails)* | member `(7,0)`/False; placeholder from resolver; whole port untouched |
-| P-REAL | `input real r` / `output real rr` top + instance | top `(0,0)`; instance `(63,0)` *(fails)*; DriverRef None | both `None`/`None`; DriverRef None; no (0,0) |
-| P-STRING | `input string s` / `shortreal` | top string `(0,0)`; instance `(1,0,0)`/`(31,0)` *(fails)* | `None`/`None` on both; no fake scalar |
-| P-MISSING | unit-level authority call with absent symbol/map entry (no compilable RTL shape) | `_port_width` falls back `(1,0)` *(fails)* | authority returns `None`; missing-module warning preserved |
-| P-SCALAR-PARENT | `sub(input logic s)` connected to `[7:0] w` | `top.u.s == (7,0)` *(fails)* | `(0,0)`; connection endpoints keep own widths |
-| P-PART-CONN | port connected as `u.a(w[6:1])` or port `.b(y[0])` | port own width may be correct; select child `(5,0)` | port unchanged; select child unchanged by 3.3d; no parent widening |
-| P-GEN-INSTANCE | `generate ... sub u(.a(w))` instance `top.g[0].u.a` | width known in simple cases; signed None | resolver per instance body; canonical path; signed authority |
-| P-PARAM | parameterized submodule instantiated twice with different widths | bitWidth path may flatten/lose direction per instance | per-instance resolver values; two instances may differ correctly |
-| P-BITSEL-PARENT | port `[7:0] p` with an explicit select whose msb exceeds 7 (legal select of a wider dynamic type or a synthetic probe) | `bit_expansion` may widen parent to `(msb,0)` *(fails)* | port parent stays authority width; select child keeps its own width |
-| P-COARSE | equal-width port-to-port copy; unknown-width port-to-port copy | typed layout excludes ports; coarse copy path | known equal stays coarse; unknown ports are not "equal"; no bit expansion |
-| P-CLAIM-KNOWN | driver/bit claim through scalar/vector port | driver claim verified today; bit-claim control to be pinned | verified unchanged; no unknown inflation |
-| P-CLAIM-UNKNOWN | claim through a real port; whole-interface-port claim | real port unknown today via the legacy port guard; whole interface port has no declaration claim | real port unknown via `width=None`; interface port is never verified as a declaration-layout claim |
-| P-EXTRA | connection port nodes | extra width stale for multidim/unpacked *(fails)* | `extra["width"] == node.width`; `None` for unknown |
-| P-DRIVERREF | `assign y = port;` / `assign port = x;` | node/ref widths disagree for multidim/real | node, source ref, dst_ref agree; both None for unknown |
-| N-PORT-UNCLAIMED | `assign out = f(a);` where `out` is a port | 3.3c helper refuses port, generic repair refuses is_port | unchanged: port node still authority-owned here, never repaired by 3.3c |
-| N-IFACE-MEMBER-PROMOTION | whole interface port plus members | whole port 3-tuple | whole port stays None even though members are known |
-| N-UNKNOWN-NO-BITS | select under an unknown port (`r[0]`) | select child may exist | no synthesized bit child from the unknown whole width; explicit select semantics stay P215.3.2e |
-| N-REG-PORT | `output reg` port upgraded to REG | `is_port` preserved; signed None | `is_port` still True; authority width/signed applied |
-| K-KNOWN | P215.3.3a/b known scalar/vector/signed/multidim/generate/interface-member/struct/array controls | known | value-for-value unchanged (negative control) |
+| # | Input / probe | Current at baseline | Target / fixture idea | Expected claim / resolution | Boundary / test |
+|---|---|---|---|---|---|
+| P-SCALAR | `module top(input logic a, output logic y); assign y=a;` plus one instance | node `(0,0)`; instance port signed `None` | `(0,0)`, signed False on both; DriverRef agrees | plain scalar driver claim verified; bit claim pinned as control | positive; non-vacuous known claim |
+| P-VEC | `[7:0]` / `[3:0]` port on top and instance | widths correct; instance signed `None` | widths unchanged, signed False; idempotent | known claims unchanged | positive |
+| P-SIGNED | `output signed [5:0] sg` top + instance | top True, instance `None` | both `(5,0)`/True | known claim unchanged | positive |
+| P-ASC | `input [0:7] asc` top + instance | top `(0,7)`; instance `(7,0)` | both `(0,7)`; direction preserved | resolution/claim unchanged; no normalize | positive; *fails* |
+| P-ASC-CLI | ascending port `drivers`/profile width | `msb-lsb+1` yields 0/1 for `(0,7)` | `abs(msb-lsb)+1` = 8 in CLI/profile; node stays `(0,7)` | presentation only; claim unchanged | consumer alignment; document `WIDTH_CONVENTION` |
+| P-MULTIDIM | `inout [1:0][7:0] md` top + instance | top `(15,0)`; instance `(1,0)`; extra `(15,0)` | both `(15,0)`; node==extra | known claim unchanged | positive; *fails* |
+| P-STRUCT | packed struct typedef port top + instance | known width via data-decl/bitWidth paths | flattened `(10,0)` both; signed preserved | known | positive |
+| P-UNPACKED | `input logic [7:0] up [0:3]` top + instance; `up[1]` element | extraction `(3,0)`; final base `(7,0)`; extra `(3,0)` | extraction/final `(7,0)`, extra `(7,0)`, `is_array` retained; element `(7,0)` | known element width; no array-count claim | positive; *fails at extraction* |
+| P-ASC-UNPACKED | ascending unpacked element (`logic [7:0] a [0:3]`, element `a[1]`) | element width from selection/array pass | element `(7,0)`; base element convention; no ascending-index confusion | known element; no whole-array claim | boundary with P215.3.2e element identity |
+| P-IFACE-WHOLE | `my_if.slave ifp` port; `top.u.ifp` | `(1,0,0)` 3-tuple | `None`/`None`; 2-tuple schema; no member promotion | not a declaration-layout claim; never verified as known | positive/unknown; *fails* |
+| P-IFACE-MEMBER | interface with `modport slave(input p, output q)`; member `ifp.p` and module-def `sub.ifp.p` | instance member `(7,0)`; module-def placeholder `(0,0)` | member `(7,0)`/False; placeholder from explicit member key; whole port untouched | known member claim; placeholder has authority source | fixture must declare modport; assert creator path |
+| P-IFACE-ARRAY | `ifc u_if[2]` whole array port | whole `top.u_if` `(1,0,0)`; members `None` | whole `None`; members stay legacy `None` unless member key resolves; no accidental rewrite | whole array not verified; members only if keyed | boundary; residual for array-member naming |
+| P-REAL | `input real r` / `output real rr` top + instance | top `(0,0)`; instance `(63,0)`; DriverRef None | both `None`/`None`; DriverRef None | unknown, never verified | unknown; *fails* |
+| P-STRING | `input string s` / `shortreal sr` | top string `(0,0)`; instance `(1,0,0)`/`(31,0)` | both `None`/`None` | unknown, never verified | unknown; *fails* |
+| P-MISSING | module definition absent / no declared-port set (unit-level; no compilable RTL shape) | `_port_width` falls back `(1,0)` | explicit unknown + existing missing-module warning; not the `declared_missing` row | no layout claim; no silent default | unit-level authority test |
+| P-MISSING-COMPLETE | declared known port removed from a **complete** map | no distinction today | preserve known; structured `port_layout_missing` if no known; never clear known | known claim preserved; diagnostic emitted | P1-2 positive; map injection |
+| P-MAP-INCOMPLETE | map traversal reports incomplete for owner scope | silently shrinks; may clear known | preserve known; `port_layout_map_incomplete`; None only if no known | known preserved; diagnostic | P1-2 negative; force incomplete |
+| P-SCALAR-PARENT | `sub(input logic s)` connected to `[7:0] w` | `top.u.s == (7,0)` | `(0,0)`; endpoints keep own layouts | known scalar claim unchanged | positive; *fails* |
+| P-PART-CONN | port connected as `u.a(w[6:1])` / `.b(y[0])` | port width may be correct; select child `(5,0)` | port declaration layout; select child unchanged by 3.3d | no claim change | boundary with P215.3.2e |
+| P-GEN-INSTANCE | `generate sub u(...)` → `top.g[0].u.a` | known width; signed None | resolver per instance body; canonical path; signed known | known claim; canonical id | positive |
+| P-PARAM | parameterized submodule instantiated twice with different widths | bitWidth path may flatten/lose direction | per-instance resolver values; instances may differ | known per instance | positive; census before removing bitWidth |
+| P-PARAM-RANGE | port `[N-1:0]` with parameter `N` | extract_port_width/bitWidth may resolve | resolver value from elaborated scope; no syntax fallback | known claim | positive |
+| P-INOUT | `inout [7:0] io` port | direction/width producers disagree | authority width/signed; direction only kind/metadata | known claim; inout not special | positive |
+| P-REF | `ref logic [7:0] r` port | current extraction behavior varies | authority layout if symbol resolves; connection/ref semantics untouched; unresolved -> None | known or explicit unknown; no ref rewrite | boundary/residual if extractor lacks ref support |
+| P-BITSEL-PARENT | **instance scalar** port `top.u.p` selected as `p[3:0]` | instance port widened to `(3,0)` by `bit_expansion` | parent stays authority `(0,0)`; select child keeps select width | port claim unchanged; no parent widening | instance fixture required; top-level fixture is vacuous |
+| P-COARSE | equal-width and unknown-width port-to-port copies | ports excluded from typed layout | known equal stays coarse; None != None is not an equal-width claim; no bits | coarse resolution unchanged | boundary |
+| P-CLAIM-KNOWN | plain scalar/vector port driver/bit claim | plain scalar driver verifies; concat-wrapped scalar port claim is unknown | plain known claim unchanged; concat control documents the existing boundary | known verified; concat unknown | non-vacuous: assert both |
+| P-CLAIM-UNKNOWN | real port claim; whole-interface-port claim | real port unknown via legacy guard; interface has no declaration claim | real unknown via `None`; interface never verified | unknown/not verified | negative |
+| P-SNAPSHOT-STALE | synthetic 3.3b/3.3c 1.0 snapshot with real/string/interface port at `(0,0)`/`(63,0)`/`(1,0,0)` | guard removal would verify falsely | snapshot marker absent/old -> any port claim unknown, including `(63,0)` and `(1,0,0)` | unknown | P1-1 mechanical test |
+| P-PORT-CENSUS | every fixture: declared port vs graph nodes | missing-parent/assign/always can create port-shaped nodes without `is_port` | every declared port has one `is_port=True` authority node; no port-shaped non-port node | census passes | P2-1 proof; catches missing creators |
+| P-BACKFILL-META | non-port node touched by `_backfill_one_edge` | reconstruction drops `extra`/`is_signed`/file/line | backfill deleted (port-only); if retained, mutate in place and preserve metadata | no metadata loss | P2-12 control |
+| P-EXTRA | connection port nodes | extra width stale for multidim/unpacked | `extra["width"] == node.width` | serialization/JSON consistency; no claim | inspect actual consumers (none direct) |
+| P-EXTRA-NONE | unknown port with `extra["width"]` | stale numeric extra possible | `extra["width"] is None` | unknown preserved in JSON | P2-13 |
+| P-DRIVERREF | `assign y = port;` / `assign port = x;` | node/ref disagree for multidim/real | node, source ref, dst_ref agree; both None for unknown | claim input consistent | positive/unknown |
+| P-ENDPOINT-STATS | endpoint binder + `driver_stats` on a port | binder binds known refs; stats reads widths | binder uses same refs; stats unchanged for known; unknown not counted as known | known stats unchanged; unknown explicit | P2-11 inventory |
+| N-PORT-UNCLAIMED | `assign out = f(a);` where `out` is a port | 3.3c helper refuses; generic repair refuses is_port | unchanged: port node authority-owned here, never 3.3c-repaired | no claim change | 3.3c boundary |
+| N-IFACE-MEMBER-PROMOTION | whole interface port + members | whole port 3-tuple | whole port stays None even though members known | no whole-port claim | negative |
+| N-UNKNOWN-NO-BITS | select under an unknown port (`r[0]`) | select child may exist | no synthesized child from unknown whole width; explicit select semantics P215.3.2e | no declaration claim | negative |
+| N-REG-PORT | `output reg` port upgraded to REG | `is_port` preserved; signed None | `is_port` True; authority width/signed | known claim | positive |
+| N-MISSING-PARENT | bit-select parent node absent (`bit_select_handler:461-472`) | created from `signal_widths` with `is_port=False` | declared port parent must already exist from authority; otherwise fail census; no synthesized port parent | no hidden port producer | P2-1 negative/proof |
+| K-KNOWN | P215.3.3a/b known scalar/vector/signed/multidim/generate/interface-member/struct/array controls | known | value-for-value unchanged | claims unchanged | negative controls |
 
 Executable fixture requirements:
 
@@ -312,6 +522,16 @@ Executable fixture requirements:
   not include a folded `top.*` twin.
 - Assert no node/edge in any fixture has a width tuple of length other than 2
   or None (schema guard over the whole graph).
+- P-PORT-CENSUS: enumerate `get_port_declarations(owner_scope)` for every
+  fixture; assert exactly one `is_port=True` node per declared port with the
+  authority layout, and no port-shaped node without `is_port`. This is the
+  proof that missing-parent/assign/always creators do not hide a port producer.
+- P-SNAPSHOT-STALE: serialize/deserialize a 1.0 snapshot with
+  `graph_semantics` absent and `"73"`; assert `legacy_port_layout` is set and
+  real/string/interface port claims stay unknown, including instance `(63,0)`
+  and interface `(1,0,0)`; with `"74"` assert fresh
+  authority behavior; marker round-trips byte-for-byte through the snapshot
+  surface.
 - P-SCALAR-PARENT, P-UNPACKED, P-ASC and P-MULTIDIM must fail before the change.
 - P-CLAIM-* use `GraphSession.verify_claim` (driver and bit) with the same
   fixture; known claims must stay verified, real-port claims must stay unknown,
@@ -337,26 +557,51 @@ port node creation:        driver_extractor.py:435-459 _create_port_nodes
                            driver_extractor.py:471-483 converter to be retired
                            with the caller
 connection metadata:       connection_extractor.py:229-242 _collect_one_module
-                           (extract_port_width per module -> target authority
-                           per owning scope)
+                           (extract_port_width per module -> layout removed;
+                           the remaining all_widths membership use at
+                           :418-425 is explicitly NON-LAYOUT scope membership
+                           and moves to a declared-name set or is proven
+                           redundant by _module_declares_signal at :389-407)
                            connection_extractor.py:587-608
                            _instance_port_metadata (type.bitWidth ->
-                           target authority on the elaborated instance)
+                           target authority on the elaborated instance; removal
+                           requires a canonical/SERV/GPGPU census)
 connection node creation:  connection_extractor.py:534-568 _extract_port
                            (node width + extra["width"] -> target authority,
                            mirrored extra)
 connection width repair:   connection_extractor.py:473-486 _port_width
                            ((1,0) fallback + (0,0) parent-map heuristic ->
-                           remove; unknown stays None)
+                           delete; unknown stays None)
                            connection_extractor.py:666-687
                            _backfill_one_edge/_backfill_connection_widths
-                           (src-width copy into (1,0) port -> remove or make
-                           a no-op for ports)
+                           (port-only src-width heuristic; delete the call.
+                           Its TraceNode reconstruction also drops
+                           extra/is_signed/file/line, so if any non-port use
+                           survives it must mutate in place and preserve
+                           metadata. P2-12 control.)
 bit-select backfill:       bit_select_handler.py:61-99 _extract_all_widths
                            (port branch extract_port_width at :75; port
                            data-decl branch extract_data_width/direct
                            node.width at :78-90 -> target authority; select
                            child semantics unchanged/P215.3.2e)
+missing bit-select parent: bit_select_handler.py:461-472 creates an absent
+                           parent from signal_widths with is_port=False and
+                           width (1,0) fallback. Target: if the parent id is a
+                           declared port of the owning scope, do not create a
+                           non-port parent from signal_widths; the connection/
+                           authority port node must already exist (census
+                           failure if absent). Only non-port structural
+                           parents keep this branch (P215.3.2e).
+missing port-shaped nodes: assign_extractor.py:574-630 creates dotted parent
+                           PORT_IN nodes width None; always_extractor.py:
+                           382-388 creates a destination with (1,0) when
+                           absent. Target: before creating, check whether the
+                           id is a declared port of the owning instance
+                           scope; if so, do not create/overwrite a non-port
+                           placeholder. Use the authority-owned port node, or
+                           create an is_port node through the same setter when
+                           creation order requires a placeholder. P-PORT-CENSUS
+                           proves no declared port is left without is_port.
 per-instance repair:       bit_select_handler.py:321-408
                            _propagate_instance_widths three branches
                            (instance data decl, port declarations, module map
@@ -370,7 +615,12 @@ array metadata:            graph_builder.py:580-585 _mark_array_base and
 interface member nodes:    builder/passes/interface.py:13-78 bridge
                            (parent member width from instance member) and
                            :160-178 placeholder width (0,0) -> target resolver
-                           member key or None
+                           member key or None. The setter receives an
+                           explicit f"{port}.{member}" key from the
+                           interface pass/interface_links; it must not split
+                           `sub.ifp.p`/`top.u.ifp.p` node ids. P-IFACE-MEMBER
+                           fixture must declare a modport for the placeholder
+                           to exist.
 select parent widening:    builder/passes/bit_expansion.py:536-556
                            (select msb can widen a parent node -> skip
                            is_port parents; declaration authority only)
@@ -391,10 +641,37 @@ call-assign boundary:      extractors/assign_extractor.py:459-486 and
                            (port destinations are not claimed; 3.3c helper
                            must not repair ports)
 query/verification:        query/verification.py:80-103 _node_layout_unknown
-                           and :104-110 _node_layout_authority_unknown
-                           (legacy is_port (0,0)/(1,0) exception becomes
-                           redundant once unknown ports are None; target:
-                           width-None only, known scalar stays verified)
+                           and :104-110 _node_layout_authority_unknown.
+                           Target depends on snapshot provenance:
+                           fresh 3.3d graph -> width-None only; legacy/
+                           unmarked snapshot -> any port claim unknown
+                           (regardless of width), checked before the
+                           known-width/signed shortcut. This is the P1-1 rule.
+endpoint binder:           semantic/endpoint_binder.py binds every DRIVER
+                           edge with a destination ref; it consumes the same
+                           DriverRef width/signed, so no second port layout.
+driver stats:              cli/core/semantic/trace_common.py:636-646
+                           driver_stats and _stats_nodes/driver_sets read
+                           node/edge widths; known port stats unchanged,
+                           unknown ports contribute no fabricated known width.
+width arithmetic:          cli/core/semantic/trace_common.py:294-300,
+                           :1126-1132 and graph/analyzer/pipeline_viz.py:104
+                           use msb-lsb+1 (or treat msb<lsb as 1). For the
+                           canonical ascending `(0,7)` node they report 0/1.
+                           Target: presentation width = abs(msb-lsb)+1,
+                           node layout stays `(left,right)`; update
+                           WIDTH_CONVENTION at implementation.
+snapshot provenance:       snapshot_manager.py:31-40 SNAPSHOT_VERSION 1.0;
+                           snapshot payload must gain an additive
+                           graph-semantics marker (target "74"); loader
+                           restores it on SignalGraph. Missing/older marker
+                           -> legacy port claim policy. No version bump here;
+                           P215.5 still owns v2/re-save.
+extra width consumers:     direct product readers of extra["width"] were not
+                           found; extra is serialized/JSON-visible (models.py
+                           :702,:815; cli ports.py:94-104 uses node.width).
+                           Mirroring is schema consistency, not a load-bearing
+                           layout source. P2-13.
 CLI/profile:               cli/core/semantic/ports.py:94-104 surfaces node
                            width (null for unknown); trace_profile.py:448
                            surfaces is_port (unchanged)
@@ -405,10 +682,11 @@ tests:                     new test_p215_3_3d_port_layout.py plus the K-KNOWN
                            files above; graph baseline recapture only with an
                            explained per-field diff
 contracts:                 WIDTH_CONVENTION, CACHE_CONTRACT, SNAPSHOT_SURFACE,
-                           P215_3_3A_LAYOUT_RESOLVER,
+                           SEMANTIC_CONTRACTS, CLAIMS (status/precedence
+                           registration at closure), P215_3_3A_LAYOUT_RESOLVER,
                            P215_3_3B_EXPLICIT_UNKNOWN,
                            P215_3_3C_CALL_ASSIGN_LAYOUT, P215_3_2_COVERAGE,
-                           PLAN/CURRENT_TODO/CLAIMS (closure bookkeeping only,
+                           PLAN/CURRENT_TODO/INDEX (closure bookkeeping only,
                            not edited by this card)
 ```
 
@@ -454,49 +732,103 @@ contracts:                 WIDTH_CONVENTION, CACHE_CONTRACT, SNAPSHOT_SURFACE,
    Connection-created port nodes omit `is_signed`, while the module-def/top
    node and the `DriverRef` carry the declaration signedness; agreement fails
    for signed and unsigned ports alike.
-10. **Query's legacy port guard would outlive its cause.**
-    `_node_layout_authority_unknown` treats any `is_port` node with `(0,0)` or
-    `(1,0)` as unknown. After the producer fix, `(0,0)` is a known scalar and
-    unresolved ports are `None`; keeping the port branch would keep a
-    legitimate scalar path uncertain (or force a second sentinel). Remove it
-    in the same slice, after the producer change.
+10. **Query's legacy port guard cannot simply be deleted while old snapshots
+    exist.** `_node_layout_authority_unknown` treats any `is_port` node with
+    `(0,0)` or `(1,0)` as unknown. That rule is wrong for fresh 3.3d graphs
+    (a known scalar is `(0,0)`), but it is still protective for 3.3b/3.3c
+    snapshots that hydrate a real/string/interface port at `(0,0)`/`(63,0)`/
+    `(1,0,0)`. Removing it unconditionally produces false `verified` claims on
+    stale snapshots. The guard must be provenance-driven, not deleted globally.
+11. **The symbol map has no completeness distinction.**
+    `get_signal_symbols` returns only a dict; traversal exceptions can shrink
+    it silently (3.3b residual). A declared known port missing from that map is
+    indistinguishable from a genuinely unsupported port, so an unconditional
+    "unknown clears known" port setter can regress a known port to None for
+    infrastructure reasons.
+12. **`extra["width"]` is a stale second copy, not a proven consumer.**
+    `_extract_port` writes extra width at creation; later repairs update only
+    `node.width`, so multidim/unpacked ports can report different widths in
+    `extra` and the node. No direct product reader of extra width was found;
+    it is serialized/JSON-visible, so mirroring is schema consistency rather
+    than a load-bearing source.
+13. **Hidden port-shaped producers exist outside the main inventory.**
+    `bit_select_handler.py:461-472` can create a missing parent from
+    `signal_widths` with `is_port=False`; assign/always paths can create
+    missing dotted/always destinations without `is_port`. Unless a census
+    proves they never hit a declared port, "every producer uses the authority"
+    is not established.
+14. **Ascending width arithmetic is not universally `abs(msb-lsb)+1`.**
+    `trace_common.py:294-300,:1126-1132` and `pipeline_viz.py:104` compute
+    `msb-lsb+1` or treat `msb<lsb` as 1; a canonical ascending `(0,7)` port
+    therefore reports width 0/1 in CLI/profile. Keeping ascending canonical
+    requires fixing the presentation consumers, not normalizing the layout.
 
 ## Shared mechanism decision
 
-- **One authority, one setter.**
+- **One authority, one status, one setter.**
   - `layout_resolver.port_layout(adapter, owning_scope, port_name)` returns
-    strict `(width, signed)` via `signal_layout`. Interface-port members use
-    the `<port>.<member>` key; whole interface ports have no key and return
-    `(None,None)`.
-  - `apply_port_layout(node, width, signed)` (naming finalized in
-    implementation) is the only port layout writer: it sets `node.width`,
-    `node.is_signed`, and mirrors `node.extra["width"]`. It does not use
-    `repair_known_layout`.
-  - Every producer in the inventory calls these two helpers. No producer keeps
-    a private port fallback.
+    `(width, signed, status)` via `signal_layout` plus the map-completeness and
+    declared-port facts. Statuses: `known`, `declared_unsupported`,
+    `declared_missing`, `map_incomplete`, `not_declared`.
+  - `apply_port_layout(node, result, *, member_key=None)` is the only port
+    layout writer: it sets `node.width`, `node.is_signed`, and mirrors
+    `node.extra["width"]`. It does not use `repair_known_layout`.
+  - **Map-miss containment:** only `declared_unsupported` clears an existing
+    port width. `declared_missing` and `map_incomplete` preserve an existing
+    known width/signed; if no known exists, the node stays/keeps None and a
+    structured `port_layout_missing` / `port_layout_map_incomplete` diagnostic
+    is recorded. `not_declared` is a caller bug and fails tests.
+  - **Setter scope:** port nodes and explicitly-keyed port-derived member
+    nodes. The caller supplies `member_key=f"{port_name}.{member}"` from
+    `get_port_declarations`/`interface_links`; the setter never parses
+    `sub.ifp.p` or `top.u.ifp.p`.
 - **Owning-scope rule.**
   - Top-level port nodes use the top instance body symbol.
   - Instance port nodes use the elaborated instance body symbol (so parameters
     are resolved); never the parent module or the connected signal.
   - Module-definition-namespace nodes use the module definition symbol.
-  - A missing symbol is unknown, with the existing missing-module warning.
+  - A declared port missing from a complete map, or any map-incomplete result,
+    preserves known layout and emits a structured diagnostic; it is not a
+    silent unknown.
 - **Producer precedence.**
   - Declaration port-node creation and connection port-node creation both use
-    the authority; the later per-instance pass re-applies the same value
+    the authority; the later per-instance pass re-applies the same result
     idempotently instead of deriving a new one.
   - The bit-select backfill and array metadata pass may maintain `is_array`,
     `parent`, and element metadata, but port width/signed come from the
     authority. `_mark_array_base` must not invent a port base width when the
     authority is unknown.
   - `bit_expansion` never widens an `is_port` parent from a select.
-  - `_backfill_connection_widths` never writes a port; a legal width mismatch
-    across a connection is represented by each endpoint's own layout.
+  - `_backfill_connection_widths` is deleted: it is a port-only source-width
+    heuristic, and its node reconstruction drops `extra`/`is_signed`/file/line.
+    If any non-port use is discovered, it must mutate in place and preserve
+    metadata (P2-12).
+  - `bit_select_handler` must not create a declared port parent from
+    `signal_widths` with `is_port=False`; if the parent is a declared port and
+    the node is absent, that is a census failure, not a new layout producer.
+  - Assign/always missing-node creators must check declared-port membership of
+    the owning instance scope before creating a placeholder; a declared port
+    is authority-owned, never a non-port `(1,0)`/None shadow. P-PORT-CENSUS is
+    the proof.
 - **No second identity or map.** Port names come from the semantic port
   declaration; the authority keys the existing scope map. No prefix/suffix
   repair, no folded-basename lookup, no new declaration cache.
 - **Schema normalization.** Port width is either a 2-tuple `(msb,lsb)` or
   `None`; `(1,0,0)` and `(v,0,v-1)` never reach a node. Scalar stays `(0,0)`
   per `WIDTH_CONVENTION`; ascending stays `(left,right)`.
+- **Ascending presentation.** Keep node layout `(left,right)`; change
+  `trace_common`/`pipeline_viz` presentation width to `abs(msb-lsb)+1` and
+  record the `WIDTH_CONVENTION` clarification. No layout normalization.
+- **Snapshot provenance is mechanical.** Freshly constructed in-memory graphs
+  default to `graph_semantics="74"`; snapshots serialize the marker and the
+  loader restores it, explicitly setting `legacy_port_layout=True` when the
+  marker is missing/older. Missing/older marker -> any port claim unknown
+  (regardless of stale width). `SNAPSHOT_VERSION` stays 1.0; P215.5 still
+  owns snapshot v2/re-save. This is an additive marker, not a silent v2.
+- **3.3c boundary stays closed.** `_is_whole_declaration_destination` still
+  rejects ports, `repair_known_layout` still refuses `is_port`, and the 3.3c
+  helper still returns `claimed=False` for a port. P215.3.3d owns the port node
+  and its layout; 3.3c does not gain a port path.
 - **3.3c boundary stays closed.** `_is_whole_declaration_destination` still
   rejects ports, `repair_known_layout` still refuses `is_port`, and the 3.3c
   helper still returns `claimed=False` for a port. P215.3.3d owns the port node
@@ -514,12 +846,17 @@ contracts:                 WIDTH_CONVENTION, CACHE_CONTRACT, SNAPSHOT_SURFACE,
   destinations remain unclaimed by 3.3c; this card does not add a call-assign
   port path and does not change `_is_whole_declaration_destination`.
 - **P215.4 (blocked):** query fallback removal and broader query semantics.
-  3.3d only removes the now-redundant legacy `is_port (0,0)/(1,0)` exception so
-  known scalar ports remain verified and unknown ports stay unknown; it does
-  not remove query fallbacks or change path/connection claim semantics.
+  3.3d makes the port guard provenance-driven: fresh 3.3d graphs use width-None
+  only; legacy/unmarked snapshots treat any port claim as unknown. It does not
+  remove query fallbacks or change path/connection claim semantics.
 - **P215.5:** snapshot v2 and pre-3.3d snapshot re-save. 3.3d keeps
-  `SNAPSHOT_VERSION = 1.0`; stale 1.0 snapshots remain loadable but are not
-  3.3d evidence.
+  `SNAPSHOT_VERSION = 1.0` and adds only an additive graph-semantics marker to
+  the 1.0 payload. Unmarked/older snapshots remain loadable but mechanically
+  use the legacy port claim policy; this is enforced by the loader/query, not
+  by prose. P215.5 still owns the actual v2 payload/version and re-save.
+  If the reviewer rejects an additive marker, the contained alternative is to
+  bump `SNAPSHOT_VERSION` for 3.3d; that would be a stated P215.5 scope
+  expansion, not a silent one.
 - **P215.3.2f/g:** do not delete `extract_port_width`, `bit_expansion`,
   `target_cutover`, the module-definition shadow-node cleanup, or the
   `signal_classifier` 3-tuple tolerance. 3.3d only removes their port-layout
@@ -528,6 +865,17 @@ contracts:                 WIDTH_CONVENTION, CACHE_CONTRACT, SNAPSHOT_SURFACE,
   instance nodes (`top.ifc`), generate structural parents, and module
   definition shadow nodes that are not port/member placeholders. Only their
   port/member layout is corrected; their existence/identity is other owners.
+- **Ascending presentation is display-only:** keeping `(0,7)` and fixing
+  `trace_common`/`pipeline_viz` to `abs(msb-lsb)+1` changes CLI/profile width
+  arithmetic for ascending values (ports and non-ports), not layout or bit
+  identity. It is a contained consumer correction, not a P215.3.2e element
+  change.
+- **`_collect_one_module` width map:** the remaining `:418-425` use is
+  non-layout scope membership only. It must move to a declared-name set or be
+  proven redundant by `_module_declares_signal`; it is not a second layout
+  source.
+- **`_instance_port_metadata` bitWidth:** removal is gated on the P2-8 census;
+  until then this card does not claim bitWidth is already dead.
 - **Public API:** `extract_port_width`/`extract_port_signed` remain in the
   semantic adapter surface (API-surface tests pin them). They become raw/
   legacy accessors with no product consumer; deletion/deprecation is
@@ -540,11 +888,34 @@ contracts:                 WIDTH_CONVENTION, CACHE_CONTRACT, SNAPSHOT_SURFACE,
   `cache/build_identity.py:15`). Port node widths/signedness/extra change and
   the old 5.16 graph shape must not hydrate. Update `CACHE_CONTRACT` and
   build-identity tests in the implementation phase.
-- `SNAPSHOT_VERSION` remains **1.0** (`snapshot_manager.py:31-40`). Stale 1.0
-  snapshots are loadable by the version check and can carry 3-tuples or
-  fabricated port widths; the invalidator for a fresh build is the cache/build
-  identity bump, not the snapshot version. Re-saving stale snapshots remains
-  P215.5.
+- `SNAPSHOT_VERSION` remains **1.0** (`snapshot_manager.py:31-40`). P1-1 is
+  resolved mechanically by an additive snapshot provenance marker, not by
+  prose:
+  - Snapshot payload gains `graph_semantics` (target `"74"`) plus the existing
+    graph payload. The loader restores it on `SignalGraph` (e.g.
+    `graph.graph_semantics`).
+  - Freshly constructed in-memory graphs default to the current marker
+    ("74"); `SignalGraph.from_dict`/the snapshot loader explicitly sets
+    `legacy_port_layout=True` when the serialized marker is missing/older.
+  - Fresh 3.3d build -> `graph_semantics="74"` -> query port guard is
+    width-None only.
+  - Missing marker, `"73"` or older -> `legacy_port_layout=True` -> query
+    treats any port claim as unknown, regardless of the stale width.
+  - A marker newer than the running code is treated as legacy/refused, not
+    guessed.
+  - `SNAPSHOT_VERSION` stays 1.0; this is additive metadata, not snapshot v2.
+    P215.5 still owns the v2 payload/version and re-save. If re-review rejects
+    additive metadata, the contained alternative is a 3.3d snapshot version
+    bump, explicitly registered as a P215.5 scope expansion (not silent).
+  - Test: serialize a synthetic 3.3b/3.3c 1.0 snapshot with a `real`/`string`/
+    whole-interface port at `(0,0)`/`(63,0)`/`(1,0,0)`, `is_port=True`,
+    including a signed-known `(63,0)` variant, no/old marker; load; assert the
+    port driver/bit claim is `unknown`, never `verified`. A fresh-build control asserts the same
+    fixture is unknown via width None; a fresh known scalar port stays
+    verified. A legacy-snapshot known scalar port control is explicitly
+    conservative-unknown (port-layout claims refused for legacy graphs), so a
+    reviewer can distinguish intended legacy policy from a fresh-graph
+    regression.
 - Graph baselines: `sim/tests/golden/graph_baseline/*.json` contain instance
   ports with `is_signed: null` (e.g. `generate_forms`, `inst_demo`,
   `minimal_3module`, `minimal_arbiter`, `scheduler_minimal`,
@@ -569,7 +940,27 @@ contracts:                 WIDTH_CONVENTION, CACHE_CONTRACT, SNAPSHOT_SURFACE,
   skip/xfail and no golden refresh without a mechanism explanation.
 - New regressions must fail on the pre-change tree where they claim a fix:
   P-MULTIDIM, P-ASC, P-UNPACKED extraction-time, P-REAL, P-IFACE-WHOLE,
-  P-SCALAR-PARENT, P-EXTRA, P-BITSEL-PARENT.
+  P-SCALAR-PARENT, P-EXTRA, P-BITSEL-PARENT (instance `top.u.p` -> `(3,0)`),
+  P-MISSING-COMPLETE/P-MAP-INCOMPLETE (map-miss containment), P-SNAPSHOT-STALE
+  (legacy snapshot false-verified), P-PORT-CENSUS (hidden producers).
+- P1-2 tests: inject a complete owner-scope map missing a declared known port;
+  assert known width/signed preserved and a structured
+  `port_layout_missing` diagnostic; force `map_incomplete` and assert the same;
+  assert `declared_unsupported` (real/string/whole interface) clears to None;
+  assert non-port 3.3b precedence is unchanged. Do not accept a bare
+  "missing symbol -> unknown" test as closure of P1-2.
+- P2 tests: P-IFACE-MEMBER must declare `modport slave` and assert the
+  module-def placeholder creator; P-IFACE-ARRAY asserts whole None/member
+  legacy; P-PARAM-RANGE and P-INOUT/P-REF assert authority/no ref rewrite;
+  P-ASC-CLI asserts CLI/profile width 8 and a non-port ascending control
+  (display-only change, node stays `(0,7)`); P-BACKFILL-META asserts no
+  metadata loss if the backfill survives (prefer deletion); P-ENDPOINT-STATS
+  asserts known stats unchanged and unknown not fabricated; P-EXTRA-NONE
+  asserts `extra["width"] is None`.
+- P2-8 census gate: before deleting `_instance_port_metadata` bitWidth, run a
+  canonical + SERV + GPGPU port census showing the resolver covers all declared
+  ports; any miss is explicit unknown + registered residual, never a silent
+  bitWidth fallback.
 - C-49 (`CLAIMS.md:72`) currently allows `(1,0)` for explicitly unknown
   connection widths; its scoped wording must be reconciled by the scheduler at
   closure after the implementation proves `None`. This card does not edit it.
@@ -579,15 +970,18 @@ contracts:                 WIDTH_CONVENTION, CACHE_CONTRACT, SNAPSHOT_SURFACE,
 - **Required producers/facts:** P215.3.3a shared resolver and P215.3.3b
   explicit-unknown precedence (both complete); semantic port symbols and
   interface-member keys in `get_signal_symbols` (present); elaborated instance
-  bodies for per-instance parameter resolution (present).
+  bodies for per-instance parameter resolution (present); a symbol-map
+  completeness flag and snapshot provenance marker (new in this slice).
 - **Can close here:** whole-port declaration layout for scalar, descending/
   ascending vector, multidim packed, packed struct/union, unpacked array
   (element width), top-level and instance ports (including generate/nested),
   per-instance parameterized ports; interface-port member layout; explicit
   unknown for whole interface/real/shortreal/string/absent ports; node /
   extra / connection / bit-select-parent / DriverRef agreement; removal of the
-  port (1,0,0)/(1,0) fallbacks and neighbour/select guesses; the minimal query
-  port guard narrowing.
+  port (1,0,0)/(1,0) fallbacks and neighbour/select guesses; provenance-driven
+  query port-guard policy (fresh width-None only; legacy snapshots keep the
+  port claims); map-completeness distinction for declared ports; ascending
+  presentation width; port-node census.
 - **Cannot close here:** selected/element child identity and always/function/
   struct layout (P215.3.2e); call-assign destinations (P215.3.3c, already
   closed with ports excluded); query fallback removal (P215.4); snapshot v2
@@ -601,43 +995,57 @@ contracts:                 WIDTH_CONVENTION, CACHE_CONTRACT, SNAPSHOT_SURFACE,
 ## Design review requirement
 
 This slice changes a multi-consumer semantic axis (port declaration layout),
-new explicit-unknown states, node/extra/DriverRef agreement, query behaviour
-for port claims, and graph baselines. An independent, read-only
-pre-implementation design review of this card is **required** before any code
-or test is written (`CODE_REVIEW_PROTOCOL` §3.2, `REPAIR_PLAYBOOK` §4.1). The
-review must check state rows, producer inventory, the port-specific
-unknown-clears-fabricated-known precedence, the 3.3c boundary, baseline impact,
-and negative-space controls. Design review is not a WIP or closure review;
-WIP review and the final frozen-tree closure review with the full canonical
-gate remain mandatory after implementation.
+new explicit-unknown states, node/extra/DriverRef agreement, provenance-driven
+query behaviour, and graph baselines. Revision r1 was NOT READY at `c665a0ae`
+(P0=0/P1=2/P2=13). This r2 revision resolves P1-1 (snapshot provenance marker)
+and P1-2 (map completeness/status) and dispositions P2-1..P2-13 above.
+An independent, read-only design **re-review** is required before any code or
+test is written (`CODE_REVIEW_PROTOCOL` §3.2, `REPAIR_PLAYBOOK` §4.1). The
+review must check the status table, map-miss containment, snapshot provenance,
+producer census, the 3.3c boundary, baseline impact and negative-space
+controls. Design review is not a WIP or closure review; WIP review and the
+final frozen-tree closure review with the full canonical gate remain mandatory
+after implementation.
 
 ## Open questions for scheduler / independent reviewer
 
-1. **Port-specific unknown precedence.** Accept the documented exception that
-   `None` clears a fabricated port width, although 3.3b preserves known
-   declaration widths against unknown? The alternative (keep `(0,0)` for
-   `real`/interface) would preserve the defect.
-2. **`extract_port_width` disposition.** The card keeps the public API for
-   compatibility and removes all product consumers, deferring deletion to
-   P215.3.2f. Reviewer to confirm this does not violate the "one semantic
-   implementation" rule, or require its contract to be tightened now.
-3. **Baseline recapture scope.** Instance-port signedness changes from `None`
-   to the declaration value across multiple golden files. Scheduler must
-   accept the explained recapture and the fingerprint measurement in the
-   implementation gate.
-4. **Module-definition interface member placeholders.** The card treats
-   `sub.ifp.p` `(0,0)` placeholders as in-scope member layout. If the reviewer
-   considers module-definition shadow-node cleanup a separate owner, this row
-   becomes a registered residual instead.
-5. **`_instance_port_metadata` removal.** Replacing elaborated `type.bitWidth`
-   entirely with the per-instance resolver means a map traversal miss yields
-   unknown, not a bitWidth fallback. Reviewer to weigh this against real-project
-   baselines (SERV/GPGPU) that may rely on the bitWidth path.
-6. **Query guard narrowing.** Confirm that removing the legacy
-   `is_port (0,0)/(1,0)` branch belongs to 3.3d (minimal agreement fix) rather
-   than P215.4.
-7. **`extra["width"]` mirror.** Confirm extra width must be kept in sync (it is
-   serialized and consumed) rather than deprecated in this slice.
+1. **Snapshot provenance mechanism.** Accept the additive `graph_semantics`
+   marker on 1.0 snapshots (legacy on missing/older) as the P1-1 solution? If
+   not, approve the contained alternative: bump `SNAPSHOT_VERSION` for 3.3d
+   and register that as an explicit P215.5 scope expansion. Do not accept
+   "stale snapshots are not evidence" without one of these mechanical rules.
+2. **Port clearing scope.** Accept that only `declared_unsupported` clears a
+   port, while `declared_missing` / `map_incomplete` preserve known and emit a
+   structured diagnostic? This is the P1-2 containment; it deliberately narrows
+   the r1 "unknown clears fabricated known" rule.
+3. **Map completeness source.** Approve adding a completeness flag to the
+   `get_signal_symbols` build (cached with the map) rather than a second
+   declaration traversal. The flag is infrastructure, not a second layout map.
+4. **`extract_port_width` disposition.** Keep the public API for compatibility
+   and remove every layout consumer, deferring deletion to P215.3.2f. The
+   remaining `_collect_one_module` membership use must be removed or explicitly
+   classified as non-layout.
+5. **Baseline recapture scope.** Accept the six baseline signed-fill changes
+   and any enumerated width/extra changes, regenerated via
+   `tools/graph_snapshot.py`, plus a measured fingerprint.
+6. **Module-definition interface placeholders.** In scope only when a modport
+   produces the member key/placeholder; otherwise register shadow-node cleanup
+   with P215.3.2f/g.
+7. **`_instance_port_metadata` removal.** Approve the required census
+   (canonical + SERV + GPGPU) before deletion; any resolver miss becomes
+   explicit unknown/residual, not a bitWidth fallback.
+8. **Ascending presentation.** Approve keeping `(0,7)` canonical and fixing
+   `trace_common`/`pipeline_viz` to `abs(msb-lsb)+1`; this affects ascending
+   non-port presentation too (correctness fix, not a port-only special case).
+9. **Query guard ownership.** Keep the provenance-driven port guard policy in
+   3.3d (only the port branch) and leave general query fallback removal to
+   P215.4.
+10. **`extra["width"]` mirror.** Keep it in sync for JSON/snapshot consistency,
+    but do not describe it as a load-bearing consumer; no direct reader was
+    found. Approve P-EXTRA/P-EXTRA-NONE as the contract test.
+11. **Ref/interface-array boundaries.** Confirm `ref` ports and interface-port
+    arrays are layout-authority rows with member/ref semantics left to
+    P215.3.2e/P215.3.2f, or require a separate residual registration.
 
 ## Registered residuals (not closed here)
 
@@ -649,7 +1057,13 @@ gate remain mandatory after implementation.
   instance-array/generate namespace residual: P215.3.2e/P215.3.2f (C-133
   remains scoped).
 - `textual` query confidence for bracketed canonical names: P215.4/P215.3.2e.
-- Snapshot v2, stale 1.0 snapshot re-save and payload normalization: P215.5.
+- Snapshot v2, stale 1.0 snapshot re-save and payload normalization: P215.5;
+  the 3.3d additive provenance marker is not v2 and does not replace re-save.
+- Interface-port arrays/generate members, `ref` port connection semantics and
+  nested interface member keys: P215.3.2e; 3.3d only asserts the whole-port
+  unknown and the explicit member-key layout.
+- Ascending unpacked-array element identity/selection: P215.3.2e; 3.3d only
+  keeps the element-width convention and prevents array-count adoption.
 - Deletion of `extract_port_width`/`extract_port_signed` and the
   `signal_classifier` 3-tuple tolerance: P215.3.2f/g.
 - C-49 scoped wording reconciliation: scheduler at closure.
