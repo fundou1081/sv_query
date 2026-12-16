@@ -9,10 +9,15 @@ the port-node census.
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 from sv_query.graph_session import GraphSession
 from sv_query.trace.core.compiler import SVCompiler
+from sv_query.trace.core.connection_extractor import ConnectionExtractor
 from sv_query.trace.core.graph.models import (
     PORT_LAYOUT_AUTHORITY,
     EdgeKind,
@@ -25,7 +30,9 @@ from sv_query.trace.core.semantic.driver_contract import get_resolved_driver
 from sv_query.trace.core.semantic.layout_resolver import (
     STATUS_DECLARED_MISSING,
     STATUS_MAP_INCOMPLETE,
+    PortLayout,
     apply_port_layout,
+    declared_port_ids,
     port_layout,
     signal_symbols_state,
 )
@@ -120,6 +127,14 @@ endmodule"""
     assert asc.width == (0, 7)
     assert graph.get_node("top.up[1]").width == (7, 0)
     assert graph.get_node("top.asc_up[1]").width == (0, 7)
+
+    # P2-1: instance port extra is authoritative (pre-change: (3,0) array count).
+    inst = _graph("""module sub(input logic [7:0] up [0:3]); endmodule
+module top(); logic [7:0] w [0:3]; sub u(.up(w)); endmodule""")
+    node = inst.get_node("top.u.up")
+    assert node.width == (7, 0)
+    assert node.extra["width"] == (7, 0)
+    assert node.extra.get("is_array") is True
 
 
 def test_p_real_shortreal_string_are_explicit_unknown():
@@ -327,7 +342,7 @@ endmodule"""
     symbols, complete = signal_symbols_state(adapter, top)
     assert complete is False
     result = port_member_layout(adapter, top, "ifp.p")
-    assert result.status in (STATUS_MAP_INCOMPLETE, STATUS_DECLARED_MISSING)
+    assert result.status == STATUS_MAP_INCOMPLETE
     node = TraceNode(id="top.ifp.p", name="p", module="top", kind=None,
                      width=None)
     diag = apply_port_layout(node, result)
@@ -376,6 +391,11 @@ endmodule"""
                      if graph.get_node(i).id == nid]
             assert len(nodes) == 1, nid
             assert nodes[0].is_port, nid
+            twins = [graph.get_node(i) for i in graph.nodes()
+                     if graph.get_node(i).module == hp
+                     and graph.get_node(i).name == name
+                     and not graph.get_node(i).is_port]
+            assert not twins, f"{nid} has non-port twins: {[t.id for t in twins]}"
     assert {"top.u.s", "top.g[0].gu.s"} <= seen
 
 
@@ -400,13 +420,20 @@ def test_p_snapshot_stale_and_writer_roundtrip(tmp_path, monkeypatch):
     monkeypatch.setenv("SVQ_SNAPSHOT_DIR", str(tmp_path / "snaps"))
     manager = SnapshotManager()
 
-    # Fresh save round-trips the marker and loads fresh.
+    # Fresh save must pass provenance explicitly (P2-12); it round-trips.
     fresh = _graph("module top(input logic a, output logic y); assign y=a; endmodule")
-    path = manager.save("fresh", fresh.to_dict())
+    path = manager.save("fresh", fresh.to_dict(),
+                        port_layout_authority=PORT_LAYOUT_AUTHORITY)
     data = json.loads(open(path, encoding="utf-8").read())
     assert data["port_layout_authority"] == PORT_LAYOUT_AUTHORITY
     loaded = SignalGraph.load_snapshot(path)
     assert loaded.legacy_port_layout is False
+
+    # Manager default never promotes an unmarked payload (P2-12).
+    default_path = manager.save("default_legacy", fresh.to_dict())
+    default_data = json.loads(open(default_path, encoding="utf-8").read())
+    assert default_data.get("port_layout_authority") is None
+    assert SignalGraph.load_snapshot(default_path).legacy_port_layout is True
 
     # Legacy re-save of a stale real-port snapshot must not be promoted.
     stale = _snapshot_data(
@@ -441,6 +468,24 @@ def test_p_snapshot_stale_and_writer_roundtrip(tmp_path, monkeypatch):
     result = _verify_driver_claim(scalar_tracer, {
         "type": "driver", "signal": "top.y", "driver": "top.a"})
     assert result["status"] == "unknown"
+
+
+def test_p2_20_cli_snapshot_save_roundtrip(tmp_path, monkeypatch):
+    snaps = tmp_path / "snaps"
+    monkeypatch.setenv("SVQ_SNAPSHOT_DIR", str(snaps))
+    sv = tmp_path / "cli_fresh.sv"
+    sv.write_text("module top(input logic a, output logic y); assign y=a; endmodule")
+    repo = Path(__file__).resolve().parents[3]
+    env = {**os.environ, "SVQ_SNAPSHOT_DIR": str(snaps),
+           "PYTHONPATH": str(repo / "src")}
+    proc = subprocess.run(
+        [sys.executable, str(repo / "run_cli.py"), "snapshot", "save",
+         str(sv), "--tag", "cli_fresh", "--json"],
+        cwd=str(repo), env=env, capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stderr
+    payload = json.loads((snaps / "cli_fresh.json").read_text(encoding="utf-8"))
+    assert payload["port_layout_authority"] == PORT_LAYOUT_AUTHORITY
+    assert SignalGraph.load_snapshot(str(snaps / "cli_fresh.json")).legacy_port_layout is False
 
 
 def test_p_cache_snapshot_fresh_and_real(tmp_path, monkeypatch):
@@ -496,3 +541,184 @@ module top(my_if ifp); assign ifp.p = 8'h0; endmodule""")
     unknown = verify_driver(_Tracer(iface), iface, {
         "type": "driver", "signal": "top.ifp.p", "driver": "top.ifp"}, resolve)
     assert unknown["status"] == "unknown"
+
+# ---------------------------------------------------------------------------
+# WIP P2 matrix / negative controls
+# ---------------------------------------------------------------------------
+
+def test_p2_2_legacy_refuses_port_derived_member():
+    src = """interface my_if;
+  logic [7:0] p;
+  logic [7:0] q;
+  modport slave(input p, output q);
+endinterface
+module sub(my_if.slave ifp);
+  assign ifp.q = ifp.p;
+endmodule
+module top(my_if.slave ifp);
+  sub u(.ifp(ifp));
+endmodule"""
+    graph = _graph(src)
+    assert graph.get_node("sub.ifp.p").extra.get("port_derived") is True
+    graph.legacy_port_layout = True
+    assert _node_layout_authority_unknown(graph, "sub.ifp.p") is True
+    assert _node_layout_authority_unknown(graph, "top.ifp") is True
+
+
+def test_p2_3_interface_bridge_placeholder_uses_authority():
+    src = """interface bus_if;
+  logic [7:0] addr;
+  logic [7:0] data;
+  modport master(output addr, output data);
+endinterface
+module writer(bus_if.master b, input logic [7:0] a);
+  assign b.addr = a;
+endmodule
+module top(input logic [7:0] a);
+  bus_if bf();
+  writer u_w(.b(bf), .a(a));
+endmodule"""
+    graph = _graph(src)
+    node = graph.get_node("top.bf.addr")
+    assert node is not None
+    # Bridge/instance member width comes from the interface declaration
+    # authority, never a neighbour copy or (0,0) fallback.
+    assert node.width == (7, 0)
+    assert node.is_signed is False
+
+
+def test_p2_4_declared_port_ids_cover_instances():
+    src = """module sub(input logic s); endmodule
+module top(); logic v; sub u(.s(v)); endmodule"""
+    _adapter, _top = _adapter_and_top(src)
+    ids = declared_port_ids(_adapter)
+    assert {"top.u.s"} <= ids
+
+
+def test_p2_5_missing_port_placeholder_derives_kind():
+    from sv_query.trace.core.extractor_models import ExtractorResult
+    from sv_query.trace.core.extractors.assign_extractor import _install_destination_node
+
+    result = ExtractorResult()
+    layout = PortLayout((7, 0), False, "known", "output")
+    _install_destination_node(result, "top.out", "out", "top", None, None,
+                              preserve_existing=False, port_result=layout)
+    node = result.nodes[0]
+    assert node.is_port is True
+    assert node.kind is NodeKind.PORT_OUT
+    assert node.width == (7, 0)
+
+
+def test_p2_6_generate_part_coarse_and_reg_controls():
+    gen = _graph("""module sub(input logic [7:0] a); endmodule
+module top();
+  logic [7:0] w;
+  generate for (genvar i = 0; i < 1; i++) begin : g
+    sub u(.a(w));
+  end endgenerate
+endmodule""")
+    assert gen.get_node("top.g[0].u.a").width == (7, 0)
+    assert gen.get_node("top.g[0].u.a").is_port is True
+
+    part = _graph("""module sub(input logic [7:0] a); endmodule
+module top();
+  logic [7:0] w;
+  sub u(.a(w[6:1]));
+endmodule""")
+    assert part.get_node("top.u.a").width == (7, 0)
+    assert part.get_node("top.w[6:1]").width == (6, 1)
+
+    coarse = _graph("""module sub(input logic [7:0] a); endmodule
+module top();
+  logic [7:0] w;
+  sub u1(.a(w));
+  sub u2(.a(w));
+endmodule""")
+    assert coarse.get_node("top.u1.a").width == (7, 0)
+    assert coarse.get_node("top.u2.a").width == (7, 0)
+
+    reg = _graph("""module top(input logic a, output reg [3:0] o);
+  always_ff @(posedge a) o <= 4'h0;
+endmodule""")
+    out = reg.get_node("top.o")
+    assert out.is_port is True and out.kind is NodeKind.REG and out.width == (3, 0)
+
+
+def test_p2_6_unknown_no_bits_and_iface_no_promotion():
+    src = """module top(input real r, output logic [7:0] y);
+  assign y = r;
+endmodule"""
+    graph = _graph(src)
+    assert graph.get_node("top.r").width is None
+    sel = graph.get_node("top.r[0]")
+    if sel is not None:
+        assert sel.width is None
+
+    iface = _graph("""interface my_if; logic [7:0] p; endinterface
+module top(my_if ifp); assign ifp.p = 8'h0; endmodule""")
+    assert iface.get_node("top.ifp").width is None
+    assert iface.get_node("top.ifp.p").width == (7, 0)
+
+
+def test_p2_6_backfill_metadata_removed():
+    assert not hasattr(ConnectionExtractor, "_backfill_connection_widths")
+    graph = _graph("""module sub(input logic [7:0] a); endmodule
+module top(); logic [7:0] w; sub u(.a(w)); endmodule""")
+    node = graph.get_node("top.u.a")
+    assert node.extra["width"] == (7, 0)
+    assert node.is_signed is False
+
+
+def test_n_port_unclaimed_call_assign_stays_port():
+    src = """module top(input logic [7:0] a, output logic [7:0] out);
+  function logic [7:0] f(input logic [7:0] x); f = x; endfunction
+  assign out = f(a);
+endmodule"""
+    graph = _graph(src)
+    out = graph.get_node("top.out")
+    assert out is not None and out.is_port is True
+    assert out.width == (7, 0)
+    twins = [graph.get_node(i) for i in graph.nodes()
+             if graph.get_node(i).id == "top.out" and not graph.get_node(i).is_port]
+    assert not twins
+
+
+def test_p2_9_claimed_unknown_driver_control():
+    src = """module top(input real r, input logic [7:0] a,
+                   output logic [7:0] y);
+  assign y = a;
+  assign y = r;
+endmodule"""
+    tracer = UnifiedTracer(sources={"t.sv": src}, log_level="ERROR")
+    tracer.build_graph(use_cache=False)
+    unknown = _verify_driver_claim(tracer, {
+        "type": "driver", "signal": "top.y", "driver": "top.r"})
+    known = _verify_driver_claim(tracer, {
+        "type": "driver", "signal": "top.y", "driver": "top.a"})
+    assert unknown["status"] == "unknown"
+    assert known["status"] == "verified"
+
+
+def test_p2_11_ambiguous_width_preserved_under_map_miss():
+    # Deliberate: a non-None existing width (including legacy (1,0)) is treated
+    # as known and is never cleared by a map miss/incomplete result.
+    node = TraceNode(id="top.p", name="p", module="top", kind=NodeKind.SIGNAL,
+                     width=(1, 0), is_signed=False)
+    diag = apply_port_layout(node, PortLayout(None, None, STATUS_MAP_INCOMPLETE))
+    assert node.width == (1, 0) and node.is_signed is False
+    assert diag is None
+
+
+def test_p2_10_declaration_read_failure_is_map_incomplete():
+    class _Fake:
+        def get_port_declarations(self, _scope):
+            raise RuntimeError("declaration traversal failed")
+
+        def get_signal_symbols_state(self, _scope):
+            return {}, True
+
+        def clean_name(self, name):
+            return name
+
+    result = port_layout(_Fake(), object(), "a")
+    assert result.status == STATUS_MAP_INCOMPLETE

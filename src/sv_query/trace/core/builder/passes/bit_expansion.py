@@ -9,7 +9,7 @@ from ...graph.conditional_branch import is_conditional_branch
 from ...graph.models import EdgeKind, NodeKind, TraceEdge, TraceNode
 from ...graph.typed_parent import has_typed_parent_marker
 from ...semantic.driver_contract import get_resolved_driver
-from ...semantic.layout_resolver import signal_packed_dims
+from ...semantic.layout_resolver import declared_port_ids, signal_packed_dims
 from ..context import GraphBuildContext
 from .cutover_contract import is_target_edge
 
@@ -529,8 +529,15 @@ def create_hierarchical_bit_nodes(ctx: GraphBuildContext):
                         base_no_sel = child_id.rsplit('[', 1)[0] if '[' in child_id else child_id
                         child_id = f"{base_no_sel}{sel_text}"
 
-                # 确保 parent 节点存在
+                # 确保 parent 节点存在.  A declared port parent must already
+                # exist from the authority/connection producer; never synthesize
+                # a non-port shadow from a select hint (P215.3.3d P2-4).
                 if parent_id not in ctx.graph.nodes():
+                    if parent_id in declared_port_ids(ctx.adapter):
+                        logger.warning(
+                            "declared port parent %s absent; skipping bit-select "
+                            "parent synthesis (port census failure)", parent_id)
+                        continue
                     parent_node = TraceNode(
                         id=parent_id,
                         name=parent_id.rsplit('.', 1)[-1],

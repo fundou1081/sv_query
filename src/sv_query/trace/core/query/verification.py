@@ -86,7 +86,11 @@ def _legacy_port_claim_unknown(graph, node_id: str | None) -> bool:
     if not getattr(graph, "legacy_port_layout", False):
         return False
     node = graph.get_node(node_id) if node_id else None
-    return bool(node is not None and getattr(node, "is_port", False))
+    if node is None:
+        return False
+    if getattr(node, "is_port", False):
+        return True
+    return bool((getattr(node, "extra", None) or {}).get("port_derived"))
 
 
 def _node_layout_unknown(graph, node_id: str | None) -> bool:

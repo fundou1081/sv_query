@@ -27,6 +27,7 @@ from .._safe import safe_attr, safe_str  # [iter_184]
 from .graph.bit_metadata import apply_element_bit_metadata
 from .semantic.layout_resolver import (
     apply_port_layout,
+    declared_port_ids,
     port_layout,
     repair_known_layout,
     signal_layout,
@@ -420,32 +421,8 @@ class BitSelectHandler:
 
 
     def _declared_port_ids(self) -> set[str]:
-        """Instance-qualified ids of declared ports (lazy, per handler)."""
-        cached = getattr(self, "_declared_port_ids_cache", None)
-        if cached is not None:
-            return cached
-        ids: set[str] = set()
-        try:
-            instances = self.adapter.get_module_instances()
-        except Exception:
-            instances = []
-        for inst in instances:
-            sym = getattr(inst, "_symbol", None)
-            if sym is None:
-                continue
-            hp = safe_str(safe_attr(sym, "hierarchicalPath", "")) or ""
-            if not hp:
-                continue
-            try:
-                ports = self.adapter.get_port_declarations(sym)
-            except Exception:
-                continue
-            for port in ports:
-                name = self.adapter.get_port_name(port)
-                if name:
-                    ids.add(f"{hp}.{self.adapter.clean_name(name)}")
-        self._declared_port_ids_cache = ids
-        return ids
+        """Instance-qualified ids of declared ports (shared authority helper)."""
+        return declared_port_ids(self.adapter)
 
     def _create_hierarchical_bit_nodes(self):
         """为位选节点创建父子关系和属性

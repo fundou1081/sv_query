@@ -111,10 +111,13 @@ earlier 5.7/64 shape was invalidated by the multidim refusal.
 resolver reports more than one packed dimension and defaults to `1` on read, so
 the `SNAPSHOT_VERSION` payload axis is unchanged; older cache entries are
 already rejected by the 5.15/5.16/5.17 bump. Snapshot payloads are not keyed by graph
-semantics (SNAPSHOT_VERSION stays 1.0 because the payload field set did not
-change); any local graph snapshot written from the rejected initial-draft
-5.10/67 tree must be regenerated. No committed or released snapshot has that
-intermediate marker shape.
+semantics. P215.3.3d adds one **additive payload field**,
+`port_layout_authority: "p215.3.3d-v1"` (payload/object metadata only; not a
+`SignalGraph.to_dict` node/edge field). `SNAPSHOT_VERSION` stays 1.0 because the
+node/edge payload shape did not change; unmarked/unknown markers load as legacy
+port-claim graphs. Any local graph snapshot written from the rejected
+initial-draft 5.10/67 tree must be regenerated. No committed or released
+snapshot has that intermediate marker shape.
 
 Current graph cache stores **graph + MIG + path-resolver state**. The manifest
 declares the actual capabilities (`graph`, and `mig` when

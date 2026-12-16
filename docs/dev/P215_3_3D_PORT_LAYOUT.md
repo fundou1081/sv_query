@@ -477,11 +477,44 @@ tests:            test_p215_3_3d_port_layout.py (16 tests) plus adapted
                   build-identity/3.3b/3.3c/3.3a control expectations
 ```
 
+## WIP review P2 dispositions (d67b2df3)
+
+```text
+P2-1  P-UNPACKED strengthened: instance top.u.up node+extra == (7,0), is_array
+      retained (pre-change extra was the (3,0) array count).
+P2-2  apply_port_layout tags non-port port-derived member nodes with
+      extra["port_derived"]=True; the legacy query policy refuses tagged
+      member placeholders (stale sub.ifp.p control added). Old snapshots without
+      the tag remain a registered legacy residual.
+P2-3  bridge_interface_member_signals resolves the interface instance member
+      via signal_layout (never neighbour copy / (0,0)); bridge test added.
+      Bridge-only unresolved members stay explicit unknown.
+P2-4  shared declared_port_ids() guard in bit_expansion (same as bit_select);
+      N-MISSING-PARENT/declared-id control added.
+P2-5  PortLayout carries direction; assign/always missing-port placeholders
+      derive PORT_IN/PORT_OUT/PORT_INOUT (always_ff REG upgrade preserved).
+P2-6  Added P-GEN-INSTANCE, P-PART-CONN, P-COARSE, N-REG-PORT,
+      N-UNKNOWN-NO-BITS, N-IFACE-MEMBER-PROMOTION, P-BACKFILL-META,
+      N-MISSING-PARENT controls. P-ENDPOINT-STATS remains registered to
+      P215.3.2e/P215.4 (endpoint binder/stats unchanged; no port layout fact).
+P2-7  CLI snapshot-save round-trip test added; census asserts no same-scope
+      non-port twin; P2-23 interface variant asserts exact map_incomplete.
+P2-8  CACHE_CONTRACT + SNAPSHOT_SURFACE document the additive marker.
+P2-9  Fanin-driver narrowing is documented; claimed-unknown-driver control
+      added (known co-driver claim verified, unknown claimed driver unknown).
+P2-10 declared_ports_state reports declaration-read failure; port_layout maps
+      it to map_incomplete; fake-adapter test added.
+P2-11 Deliberate: any non-None existing width, including (1,0), is preserved
+      under map miss/incomplete; control test added.
+P2-12 SnapshotManager.save no longer stamps by default; fresh callers pass the
+      marker explicitly (CLI does). Manager-default legacy test added.
+```
+
 ## Design re-review P2 dispositions (round 3; P2-20..P2-23)
 
 | P2 | Explicit disposition |
 |---|---|
-| P2-20 snapshot writer ownership / legacy re-save | The writer is `SnapshotManager.save`; it stamps the current `port_layout_authority` by default and accepts an explicit `None` to omit it. The CLI `snapshot save` passes `None` when the source graph has `legacy_port_layout=True`, otherwise `graph.port_layout_authority`. `SignalGraph.save_snapshot` stamps only its own `port_layout_authority` (never promotes a legacy graph). Legacy re-save therefore stays legacy; fresh save round-trips the marker. Tested by a normal `snapshot save` round-trip (fresh loads fresh; legacy re-save loads legacy). |
+| P2-20 snapshot writer ownership / legacy re-save | The writer is `SnapshotManager.save`; it writes the marker only when the caller supplies `port_layout_authority` explicitly (default `None` never promotes; WIP P2-12). The CLI `snapshot save` passes `None` when the source graph has `legacy_port_layout=True`, otherwise `graph.port_layout_authority`. `SignalGraph.save_snapshot` stamps only its own `port_layout_authority` (never promotes a legacy graph). Legacy re-save therefore stays legacy; fresh save round-trips the marker. Tested by a CLI-level `snapshot save` round-trip and a manager-default legacy test. |
 | P2-21 port census universe | The census universe is **live instance bodies** (the `(instance_path, InstanceSymbol)` pairs configured for `DriverExtractor`, i.e. the top/ target instance tree). Each declared port of those scopes must have exactly one `is_port=True` node at `<instance_path>.<port>`, with no port-shaped `is_port=False` twin. Uninstantiated module-definition declarations (`sub.a` with no elaborated body) and module-definition member placeholders are excluded; interface members are not ports and are excluded from the port census. |
 | P2-22 `SignalGraph.load_snapshot` bypass | `SignalGraph.load_snapshot(path)` now reads the payload marker and calls `apply_snapshot_provenance` (exact current id = fresh; missing/unknown/future = legacy) before returning. `from_dict` still does not decide provenance. `UnifiedTracer.load_snapshot` uses the same helper. A test loads an unmarked snapshot through the classmethod and asserts `legacy_port_layout=True`. |
 | P2-23 interface-member completeness | `_interface_port_member_symbols` switches to `adapter._iter_children_checked`, returns `(members, complete)`, and `_add_interface_port_symbols` / `_collect_signal_symbols` AND that completeness into the scope state. P-MAP-INCOMPLETE includes an interface-member scope variant that forces the body traversal to report incomplete. |

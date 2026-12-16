@@ -591,6 +591,14 @@ def _existing_node(result, node_id: str):
     return None
 
 
+def _port_kind_for_direction(direction: str | None):
+    if direction == "output":
+        return NodeKind.PORT_OUT
+    if direction == "inout":
+        return NodeKind.PORT_INOUT
+    return NodeKind.PORT_IN
+
+
 def _install_destination_node(result, dst_node_id: str, lhs: str,
                               module_name: str, width, signed,
                               *, preserve_existing: bool,
@@ -610,8 +618,8 @@ def _install_destination_node(result, dst_node_id: str, lhs: str,
         if existing is None:
             node = TraceNode(
                 id=dst_node_id, name=lhs, module=module_name,
-                kind=NodeKind.PORT_IN, width=None, is_port=True,
-                is_signed=None)
+                kind=_port_kind_for_direction(port_result.direction),
+                width=None, is_port=True, is_signed=None)
             diagnostic = apply_port_layout(node, port_result)
             if diagnostic is not None:
                 result.unknowns.append(diagnostic)

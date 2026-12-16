@@ -5,10 +5,34 @@ import logging
 import pyslang
 
 from ...._safe import safe_attr, safe_str
-from ...semantic.layout_resolver import apply_port_layout, port_member_layout
+from ...semantic.layout_resolver import (
+    apply_port_layout,
+    port_member_layout,
+    signal_layout,
+)
 from ..context import GraphBuildContext
 
 logger = logging.getLogger(__name__)
+
+
+def _interface_instance_member_layout(ctx: GraphBuildContext, parent_prefix: str,
+                                     member: str):
+    """Declaration layout for an interface-instance member, if resolvable."""
+    try:
+        instances = ctx.adapter.get_module_instances()
+    except Exception:
+        return None, None
+    for inst in instances:
+        sym = getattr(inst, "_symbol", None)
+        if sym is None:
+            continue
+        try:
+            hp = str(getattr(sym, "hierarchicalPath", "") or "")
+        except (UnicodeDecodeError, TypeError):
+            continue
+        if hp == parent_prefix:
+            return signal_layout(ctx.adapter, sym, member)
+    return None, None
 
 
 def bridge_interface_member_signals(ctx: GraphBuildContext) -> None:
@@ -52,17 +76,21 @@ def bridge_interface_member_signals(ctx: GraphBuildContext) -> None:
                 # 占位: 未出现的 interface 实例成员 (顶层未引用) 也建,
                 # 让桥稳定存在 (只读方 fanin 需要目标节点)
                 from sv_query.trace.core.graph.models import NodeKind, TraceNode
-                # [iter_285 / PLAN P2.1] TraceNode.width 是必填; 这里原先漏传 →
-                # 带 interface 的设计直接 TypeError 崩溃 (P2.1 边缘回归暴露)。
-                # 位宽优先沿用实例侧成员, 退化时用 (0, 0) sentinel。
-                _inst_node = ctx.graph.get_node(inst_member_id)
-                ctx.graph.add_trace_node(TraceNode(
+                # P215.3.3d P2-3: resolve the member through the interface
+                # instance declaration authority; never copy a neighbour width
+                # or fall back to a fabricated (0,0).
+                width, signed = _interface_instance_member_layout(
+                    ctx, parent_prefix, member)
+                node = TraceNode(
                     id=parent_member_id,
                     name=member,
                     module=parent_prefix,
                     kind=NodeKind.SIGNAL,
-                    width=_inst_node.width if _inst_node is not None else (0, 0),
-                ))
+                    width=width,
+                    is_signed=signed,
+                    extra={"port_derived": True},
+                )
+                ctx.graph.add_trace_node(node)
             # 单向桥: 驱动方 → 观察方
             if inst_driven:
                 # 实例内部驱动成员 (writer 型): 实例成员 → interface 成员

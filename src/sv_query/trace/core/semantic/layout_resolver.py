@@ -40,6 +40,7 @@ class PortLayout(NamedTuple):
     width: tuple[int, int] | None
     signed: bool | None
     status: str
+    direction: str | None = None
 
 
 def signal_symbols_state(adapter: Any, module: Any) -> tuple[dict, bool]:
@@ -95,11 +96,13 @@ def signal_packed_dims(adapter: Any, module: Any, name: str) -> int | None:
     return _packed_dimensions(ty)
 
 
-def declared_ports(adapter: Any, scope: Any) -> dict[str, Any]:
-    """Cached ``{clean port name: port declaration}`` for one owning scope.
+def declared_ports_state(adapter: Any, scope: Any) -> tuple[dict[str, Any], bool]:
+    """Cached ``({clean port name: port declaration}, complete)``.
 
-    Declaration membership is a semantic port fact, not a symbol-map fact; this
-    is what distinguishes an intentionally unsupported port from a map miss.
+    A declaration-list read failure is an infrastructure incompleteness
+    (``complete=False``), never silently "no ports".  ``port_layout`` maps that
+    to ``map_incomplete`` so a caller can distinguish a real ``not_declared``
+    key from a failed declaration read (P2-10).
     """
     cache = getattr(adapter, _PORT_DECL_CACHE_ATTR, None)
     if cache is None:
@@ -108,18 +111,52 @@ def declared_ports(adapter: Any, scope: Any) -> dict[str, Any]:
     key = id(scope)
     entry = cache.get(key)
     if entry is not None:
-        return entry[1]
+        return entry[1], entry[2]
     decls: dict[str, Any] = {}
+    complete = True
     try:
         ports = adapter.get_port_declarations(scope)
     except Exception:
         ports = []
+        complete = False
     for port in ports:
         name = adapter.clean_name(str(getattr(port, "name", "") or ""))
         if name:
             decls[name] = port
-    cache[key] = (scope, decls)
-    return decls
+    cache[key] = (scope, decls, complete)
+    return decls, complete
+
+
+def declared_ports(adapter: Any, scope: Any) -> dict[str, Any]:
+    """Return the cached declared-port map for one owning scope."""
+    return declared_ports_state(adapter, scope)[0]
+
+
+def declared_port_ids(adapter: Any) -> set[str]:
+    """Instance-qualified ids of every declared port of every live instance."""
+    cache = getattr(adapter, "_declared_port_id_set", None)
+    if cache is not None:
+        return cache
+    ids: set[str] = set()
+    try:
+        instances = adapter.get_module_instances()
+    except Exception:
+        instances = []
+    for inst in instances:
+        sym = getattr(inst, "_symbol", None)
+        if sym is None:
+            continue
+        try:
+            hp = str(getattr(sym, "hierarchicalPath", "") or "")
+        except (UnicodeDecodeError, TypeError):
+            hp = ""
+        if not hp:
+            continue
+        decls, _complete = declared_ports_state(adapter, sym)
+        for name in decls:
+            ids.add(f"{hp}.{name}")
+    adapter._declared_port_id_set = ids
+    return ids
 
 
 def _is_unsupported_port_decl(port: Any) -> bool:
@@ -129,6 +166,17 @@ def _is_unsupported_port_decl(port: Any) -> bool:
     if getattr(port, "interfaceDef", None) is not None:
         return True
     return False
+
+
+def _port_direction(adapter: Any, decl: Any) -> str | None:
+    if decl is None:
+        return None
+    try:
+        _name, direction = adapter.get_port_name_and_direction(decl)
+    except Exception:
+        return None
+    # get_port_name_and_direction already returns a normalized lowercase value.
+    return direction or None
 
 
 def port_layout(adapter: Any, scope: Any, port_name: str) -> PortLayout:
@@ -141,21 +189,29 @@ def port_layout(adapter: Any, scope: Any, port_name: str) -> PortLayout:
     """
     # Declaration membership is a semantic port fact and is checked first: an
     # interface-member key (``ifp.p``) is in the symbol map but is not a port.
-    decl = declared_ports(adapter, scope).get(port_name)
-    if decl is None:
-        return PortLayout(None, None, STATUS_NOT_DECLARED)
-    symbols, complete = signal_symbols_state(adapter, scope)
+    decls, decl_complete = declared_ports_state(adapter, scope)
+    decl = decls.get(port_name)
+    symbols, map_complete = signal_symbols_state(adapter, scope)
     symbol = symbols.get(port_name)
+    if decl is None:
+        if not decl_complete:
+            return PortLayout(None, None, STATUS_MAP_INCOMPLETE)
+        return PortLayout(None, None, STATUS_NOT_DECLARED)
     if symbol is not None:
         width, signed, _is_array, _dims = _symbol_layout(symbol)
         if width is None:
-            return PortLayout(None, None, STATUS_DECLARED_UNSUPPORTED)
-        return PortLayout(width, signed, STATUS_KNOWN)
+            return PortLayout(None, None, STATUS_DECLARED_UNSUPPORTED,
+                              _port_direction(adapter, decl))
+        return PortLayout(width, signed, STATUS_KNOWN,
+                          _port_direction(adapter, decl))
     if _is_unsupported_port_decl(decl):
-        return PortLayout(None, None, STATUS_DECLARED_UNSUPPORTED)
-    if not complete:
-        return PortLayout(None, None, STATUS_MAP_INCOMPLETE)
-    return PortLayout(None, None, STATUS_DECLARED_MISSING)
+        return PortLayout(None, None, STATUS_DECLARED_UNSUPPORTED,
+                          _port_direction(adapter, decl))
+    if not map_complete:
+        return PortLayout(None, None, STATUS_MAP_INCOMPLETE,
+                          _port_direction(adapter, decl))
+    return PortLayout(None, None, STATUS_DECLARED_MISSING,
+                      _port_direction(adapter, decl))
 
 
 def port_member_layout(adapter: Any, scope: Any, member_key: str) -> PortLayout:
@@ -189,9 +245,21 @@ def apply_port_layout(node: Any, layout: PortLayout) -> dict | None:
     the authority width/signed.  ``declared_missing`` / ``map_incomplete``
     preserve an existing known layout and return a structured diagnostic when no
     known layout exists.  ``not_declared`` performs no write (preserve).
+    Deliberate: any non-None existing width is treated as known, including the
+    ambiguous legacy ``(1,0)``; map-miss/incomplete never clear an existing
+    value (P2-11 control in the test suite).
     """
     if node is None:
         return None
+    if not getattr(node, "is_port", False):
+        # Explicitly-keyed port-derived member nodes (interface placeholders)
+        # are tagged so the legacy snapshot policy can refuse their claims too
+        # (P2-2), without parsing node ids.
+        extra = getattr(node, "extra", None)
+        if not isinstance(extra, dict):
+            extra = {}
+            node.extra = extra
+        extra["port_derived"] = True
     status = layout.status
     if status == STATUS_KNOWN:
         node.width = layout.width

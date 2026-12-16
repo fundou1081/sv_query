@@ -394,9 +394,16 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                         # P215.3.3d: a declared port is authority-owned; never
                         # create a non-port (1,0) shadow (case N-REG-PORT keeps
                         # is_port=True when kind upgrades to REG).
+                        direction_kind = {
+                            "output": NodeKind.PORT_OUT,
+                            "inout": NodeKind.PORT_INOUT,
+                        }.get(port_result.direction or "", NodeKind.PORT_IN)
+                        if is_always_ff and direction_kind is NodeKind.PORT_OUT:
+                            direction_kind = NodeKind.REG
                         node = TraceNode(
                             id=dst_node_id, name=lhs, module=module_name,
-                            kind=kind, width=None, is_port=True, is_signed=None)
+                            kind=direction_kind, width=None, is_port=True,
+                            is_signed=None)
                         diagnostic = apply_port_layout(node, port_result)
                         if diagnostic is not None:
                             result.unknowns.append(diagnostic)
