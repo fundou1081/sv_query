@@ -270,6 +270,9 @@ class-property width in BitSelectHandler._extract_all_widths still uses the
 trailing generate-parent names (e.g. G[0]) share the trailing-select parser
   boundary; graph parents stay structural unknown and generated declaration
   paths resolve normally; parser replacement remains P215.3.2e/P215.3.2f
+function definitions inside generate blocks remain unexpanded in invocation
+  expansion, and call arguments/function-return sources can retain folded
+  identity; owner P215.3.2e (P215.3.3c destination-only scope)
 ```
 
 Evidence:
