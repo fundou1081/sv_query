@@ -456,28 +456,30 @@ def _handle_concat_assign(assign, raw_lhs, raw_rhs, module, result, module_name,
 
 
 
+def _is_whole_declaration_destination(raw_lhs, lhs: str, result, module_name: str) -> bool:
+    """True when ``lhs`` is one whole non-port declaration (P215.3.3c claim)."""
+    if not lhs or raw_lhs is None:
+        return False
+    if kind_matches(raw_lhs, "Concatenation", "AssignmentPattern"):
+        return False
+    if kind_matches(raw_lhs, "RangeSelect", "ElementSelect"):
+        return False
+    existing = _existing_node(result, f"{module_name}.{lhs}")
+    if existing is not None and getattr(existing, "is_port", False):
+        return False
+    return True
+
+
 def _handle_call_assign(assign, raw_lhs, raw_rhs, module, result, module_name, genvar_ctx: dict | None = None, *, h: 'AssignHelpers') -> bool:
     """[REFACTOR 2026-06-26] 5b: 处理 RHS 是 CallExpression (函数调用)."""
     if not (raw_rhs and hasattr(raw_rhs, "kind") and "Call" in str(raw_rhs.kind)):
         return False
     if system_cast_name(raw_rhs) is not None:
         return False  # value conversion, not a user function invocation
-    # 先创建 LHS 节点(函数调用的目标)
-    lhs_name = None
-    if raw_lhs:
-        lhs_name = h.get_signal(raw_lhs)
-        if lhs_name:
-            dst_node_id = f"{module_name}.{lhs_name}"
-            if dst_node_id not in [n.id for n in result.nodes]:
-                result.nodes.append(
-                    TraceNode(
-                        id=dst_node_id,
-                        name=lhs_name,
-                        module=module_name,
-                        kind=NodeKind.SIGNAL,
-                        width=None,
-                    )
-                )
+    # 5b destination identity/layout: same canonical path as normal assign 5d.
+    lhs_name, _rhs, _rhs_expr, _dst = _prepare_lhs_and_dst(
+        assign, module, result, module_name, genvar_ctx, h=h,
+        call_destination=True, raw_lhs=raw_lhs)
     # 调用 _handle_invocation,传入 lhs_name 作为目标
     h.handle_invocation(raw_rhs, {}, module, module_name, result, lhs_name)
     # [REFACTOR 2026-08-07 A计划] 函数调用赋值: assign y = func(a,b);
@@ -505,7 +507,10 @@ def _handle_binary_invocation_assign(assign, raw_lhs, raw_rhs, module, result, m
     invocations_found = h.find_invocations(raw_rhs)
     if not invocations_found:
         return False
-    lhs_name = h.get_signal(raw_lhs) if raw_lhs else None
+    # 5c destination identity/layout: same authority as 5b (P215.3.3c).
+    lhs_name, _rhs, _rhs_expr, _dst = _prepare_lhs_and_dst(
+        assign, module, result, module_name, genvar_ctx, h=h,
+        call_destination=True, raw_lhs=raw_lhs)
     for invocation in invocations_found:
         h.handle_invocation(invocation, {}, module, module_name, result, lhs_name)
     # [REFACTOR 2026-08-07 A计划] 二元+函数调用赋值: assign y = a & func(b);
@@ -571,14 +576,43 @@ def _existing_node(result, node_id: str):
     return None
 
 
-def _prepare_lhs_and_dst(assign, module, result, module_name, genvar_ctx, *, h: 'AssignHelpers'):
+def _install_destination_node(result, dst_node_id: str, lhs: str,
+                              module_name: str, width, signed,
+                              *, preserve_existing: bool) -> None:
+    """Create the destination node, or repair an existing one.
+
+    ``preserve_existing`` keeps a pre-existing node untouched (non-claimed
+    5b/5c placeholder policy); otherwise a known layout repairs None/(1,0)
+    through ``repair_known_layout`` and never overwrites known data.
+    """
+    existing = _existing_node(result, dst_node_id)
+    if existing is None:
+        result.nodes.append(TraceNode(
+            id=dst_node_id, name=lhs, module=module_name,
+            kind=NodeKind.SIGNAL, width=width, is_signed=signed))
+    elif not preserve_existing:
+        repair_known_layout(existing, width, signed)
+
+
+def _prepare_lhs_and_dst(assign, module, result, module_name, genvar_ctx, *,
+                         h: 'AssignHelpers', call_destination: bool = False,
+                         raw_lhs=None):
     """[Step 4b 2026-08-28] 解构 assign + 准备 dst 节点.
 
-    行为 1:1 跟原 _handle_normal_assign 前置块段一致 (原行号 ~251-287)。
-    - 解构 lhs / rhs / rhs_expr (h.parse_assign)
+    - 解构 lhs / rhs / rhs_expr (h.parse_assign, same canonical identity path
+      as normal assign, producing a module-relative id)
     - 早返: 若 lhs 为空且 rhs/rhs_expr 均空 → 返回 None 元组
     - 处理 ScopedName (tb.data) → 在 instance 路径上建所有缺失父节点 (kind=PORT_IN)
-    - 创建 dst TraceNode
+    - 创建/修复 dst TraceNode
+
+    ``call_destination`` selects the P215.3.3c policy for 5b/5c:
+    - claimed whole declaration: canonical module-relative id + ``signal_layout``
+      (explicit None on unresolved); create or repair via ``repair_known_layout``
+    - non-claimed shape (selected/element/port/concat): width/signed ``None``
+      placeholder only, never write declaration layout, never overwrite known.
+
+    5d (``call_destination=False``) keeps its existing ``_declared_layout``
+    placeholder policy unchanged.
 
     返回 (lhs, rhs, rhs_expr, dst_node_id); 任一为 None 时主函数早返。
     """
@@ -617,16 +651,20 @@ def _prepare_lhs_and_dst(assign, module, result, module_name, genvar_ctx, *, h: 
         # - case26 (golden_hier_top) 错 BIT_SELECT 边从 12 个 → 0
         # - viz.edges 减少 12 条无效边
         # - checker E1 filter 不再需要 filter 这类误报
-
     dst_node_id = f"{module_name}.{lhs}"
-    width, signed = _declared_layout(h, module, lhs)
-    existing = _existing_node(result, dst_node_id)
-    if existing is None:
-        result.nodes.append(TraceNode(
-            id=dst_node_id, name=lhs, module=module_name,
-            kind=NodeKind.SIGNAL, width=width, is_signed=signed))
+    if call_destination:
+        if not _is_whole_declaration_destination(raw_lhs, lhs, result, module_name):
+            # Non-claimed 5b/5c shape (selected/element/port/concat): explicit
+            # width/signed None placeholder, never declaration layout, never
+            # overwrite an existing node.
+            _install_destination_node(result, dst_node_id, lhs, module_name,
+                                      None, None, preserve_existing=True)
+            return lhs, rhs, rhs_expr, dst_node_id
+        width, signed = signal_layout(h.adapter, module, lhs)
     else:
-        repair_known_layout(existing, width, signed)
+        width, signed = _declared_layout(h, module, lhs)
+    _install_destination_node(result, dst_node_id, lhs, module_name,
+                              width, signed, preserve_existing=False)
     return lhs, rhs, rhs_expr, dst_node_id
 
 

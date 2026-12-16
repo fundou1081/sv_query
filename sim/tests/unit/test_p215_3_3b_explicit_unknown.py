@@ -315,9 +315,15 @@ endmodule"""
 
 
 def test_call_assign_placeholder_starts_explicit_unknown():
+    class _Adapter:
+        def get_signal_symbols(self, _module):
+            return {}
+
     class _Helpers:
-        def get_signal(self, _raw):
-            return "q"
+        adapter = _Adapter()
+
+        def parse_assign(self, _assign, _ctx=None):
+            return "q", None, SimpleNamespace()
 
         def handle_invocation(self, *_args, **_kwargs):
             return None
@@ -334,6 +340,24 @@ def test_call_assign_placeholder_starts_explicit_unknown():
     node = next(node for node in result.nodes if node.id == "top.q")
     assert node.width is None
     assert node.is_signed is None
+
+
+def test_undeclared_call_assign_lhs_stays_none():
+    class _Helpers:
+        def parse_assign(self, _assign, _ctx=None):
+            return None, None, None
+
+        def handle_invocation(self, *_args, **_kwargs):
+            return None
+
+        def store_expr_tree(self, *_args, **_kwargs):
+            return None
+
+    result = ExtractorResult()
+    _handle_call_assign(
+        SimpleNamespace(), SimpleNamespace(), SimpleNamespace(kind="CallExpression"),
+        SimpleNamespace(), result, "top", h=_Helpers())
+    assert result.nodes == []
 
 
 def test_selected_reference_keeps_legacy_placeholder():
