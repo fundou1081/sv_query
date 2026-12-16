@@ -10,6 +10,11 @@ import re  # [iter_117] get_path 父路径索引段检测 (去重 gen_block)
 from .._safe import _safe_str, safe_attr
 from .extractor_models import ExtractorResult
 from .graph.models import EdgeKind, NodeKind, TraceEdge, TraceNode
+from .semantic.layout_resolver import (
+    STATUS_NOT_DECLARED,
+    apply_port_layout,
+    port_layout,
+)
 from .semantic_adapter import SemanticAdapter
 
 logger = logging.getLogger(__name__)
@@ -198,22 +203,6 @@ class ConnectionExtractor:
             self.root_module_name = self.adapter.get_module_name(mod)
             return
 
-    @staticmethod
-    def _width_tuple(width):
-        if not isinstance(width, dict):
-            return width
-        msb = width.get("msb_eval", width.get("msb_raw", 0))
-        lsb = width.get("lsb_eval", width.get("lsb_raw", 0))
-        try:
-            msb = int(msb) if msb is not None else 0
-        except (ValueError, TypeError):
-            msb = 0
-        try:
-            lsb = int(lsb) if lsb is not None else 0
-        except (ValueError, TypeError):
-            lsb = 0
-        return (msb, lsb)
-
     def _interface_for_port(self, port):
         idef = getattr(port, "interfaceDef", None)
         if idef is None:
@@ -229,7 +218,6 @@ class ConnectionExtractor:
     def _collect_one_module(self, module):
         module_name = self.adapter.get_module_name(module)
         port_dirs = {}
-        port_widths = {}
         iface_ports = {}
         for port in self.adapter.get_port_declarations(module):
             name, direction = self.adapter.get_port_name_and_direction(port)
@@ -237,23 +225,21 @@ class ConnectionExtractor:
             iface = self._interface_for_port(port)
             if iface is not None:
                 iface_ports[name] = iface
-            port_widths[name] = self._width_tuple(
-                self.adapter.extract_port_width(port, scope=module))
-        return module_name, port_dirs, port_widths, iface_ports
+        # P215.3.3d: no second port width map; port layout comes from the
+        # declaration authority on the elaborated owning scope.
+        return module_name, port_dirs, iface_ports
 
     def _collect_module_metadata(self):
         all_module_ports = {}
-        all_module_widths = {}
         all_interface_ports = {}
         getter = getattr(self.adapter, "get_all_module_definitions",
                          self.adapter.get_modules)
         for module in getter():
-            name, ports, widths, ifaces = self._collect_one_module(module)
+            name, ports, ifaces = self._collect_one_module(module)
             all_module_ports[name] = ports
-            all_module_widths[name] = widths
             if ifaces:
                 all_interface_ports[name] = ifaces
-        return all_module_ports, all_module_widths, all_interface_ports
+        return all_module_ports, all_interface_ports
 
     def _module_name_for_instance(self, inst) -> str:
         typ = safe_attr(inst, "type", None)
@@ -415,7 +401,6 @@ class ConnectionExtractor:
         scope = gen_parent_path or parent_path
         index = self._generate_index()
         module_paths = getattr(self, "_module_paths", {})
-        module_widths = getattr(self, "_module_widths", {})
         while scope:
             local_names = index.get(scope, set())
             if signal_name in local_names or base_name in local_names:
@@ -423,8 +408,6 @@ class ConnectionExtractor:
             if scope in module_paths:
                 mod = module_paths[scope]
                 if self._module_declares_signal(mod, base_name):
-                    return scope
-                if base_name in module_widths.get(mod, {}):
                     return scope
             scope = scope.rsplit(".", 1)[0] if "." in scope else ""
         return parent_path
@@ -468,22 +451,6 @@ class ConnectionExtractor:
                 port_name, inst_module_name)
             return {"direction": "unknown", "fallback": "PORT_IN"}
         return {"direction": direction.lower()}
-
-    @staticmethod
-    def _port_width(all_module_widths: dict, inst_module_name: str,
-                    port_name: str, signal_name: str, inst_path: str) -> tuple:
-        width = all_module_widths.get(inst_module_name, {}).get(port_name)
-        if width is None:
-            logger.warning(
-                "[connection_extractor] port '%s' width missing for %s; "
-                "falling back to (1,0)", port_name, inst_module_name)
-            width = (1, 0)
-        if width == (0, 0) and signal_name:
-            parent_path = inst_path.rsplit(".", 1)[0] if "." in inst_path else "top"
-            parent_widths = all_module_widths.get(parent_path, {})
-            if signal_name in parent_widths:
-                width = parent_widths[signal_name]
-        return width
 
     def _connect_input(self, result, inst_path: str, inst_port_id: str,
                        port_name: str, signal_name: str, parent_path: str,
@@ -533,7 +500,7 @@ class ConnectionExtractor:
 
     def _extract_port(self, result, inst_path: str, inst_module_name: str,
                       signal_name: str, port_name: str, direction: str,
-                      module_ports: dict, all_widths: dict,
+                      module_ports: dict, owning_scope,
                       iface_info, parent_path: str, gen_parent_path: str,
                       gen_locals: set[str], sig_scope: str | None,
                       gen_block: str = "") -> None:
@@ -549,14 +516,25 @@ class ConnectionExtractor:
                  f"{iface_scope}.{signal_name}"))
         kind = self._port_kind(direction)
         extra = self._port_extra(port_name, module_ports, direction, inst_module_name)
-        width = self._port_width(all_widths, inst_module_name, port_name,
-                                 signal_name, inst_path)
         inst_port_id = f"{inst_path}.{port_name}"
-        result.nodes.append(TraceNode(
+        node = TraceNode(
             id=inst_port_id, name=port_name, module=inst_path, kind=kind,
-            width=width, is_port=True,
+            width=None, is_port=True,
             is_clock=False, is_reset=False,
-            extra={**extra, "width": width}))
+            is_signed=None,
+            extra={**extra, "width": None})
+        layout = port_layout(self.adapter, owning_scope, port_name)
+        if layout.status == STATUS_NOT_DECLARED:
+            # Missing module definition / undeclared connection target: explicit
+            # unknown, never the legacy (1,0) neighbour fallback.
+            node.width = None
+            node.is_signed = None
+            node.extra["width"] = None
+        else:
+            diagnostic = apply_port_layout(node, layout)
+            if diagnostic is not None:
+                result.unknowns.append(diagnostic)
+        result.nodes.append(node)
         if iface is not None:
             return
         direction_clean = direction.strip()
@@ -626,7 +604,7 @@ class ConnectionExtractor:
         return mapping
 
     def _extract_connections(self, instances, infos, paths, all_ports,
-                             all_widths, all_iface, result) -> None:
+                             all_iface, result) -> None:
         for idx, inst in enumerate(instances):
             info = infos[idx]
             inst_name = info["inst_name"]
@@ -634,10 +612,9 @@ class ConnectionExtractor:
             inst_path = paths[idx]
             gen_block = info.get("gen_block")
             sig_scope = self._instance_signal_scope(inst_path)
-            module_ports, instance_widths = self._instance_port_metadata(
-                inst, all_ports.get(inst_module_name, {}),
-                all_widths.get(inst_module_name, {}))
-            all_widths = {**all_widths, inst_module_name: instance_widths}
+            owning_scope = getattr(inst, "_symbol", inst)
+            module_ports, _instance_widths = self._instance_port_metadata(
+                inst, all_ports.get(inst_module_name, {}), {})
             conns = self.adapter.get_instance_connection(inst)
             if not module_ports and conns and not self._module_source_known(inst_module_name):
                 self._missing_module_warning(inst_module_name, inst_name)
@@ -649,55 +626,24 @@ class ConnectionExtractor:
                 self._add_generate_node(result, inst_path.rsplit(".", 1)[0], gen_block)
             self._add_instance_node(result, inst_path, inst_name, inst_module_name)
             self._module_paths = self._build_module_paths(paths, infos)
-            self._module_widths = dict(all_widths)
             iface_info = all_iface.get(inst_module_name, {})
             for port_name, signal_name in named_conns.items():
                 self._extract_port(
                     result, inst_path, inst_module_name, signal_name, port_name,
                     module_ports.get(port_name, "unknown"), module_ports,
-                    all_widths, iface_info, parent_path, gen_parent_path,
+                    owning_scope, iface_info, parent_path, gen_parent_path,
                     gen_locals, sig_scope, gen_block or "")
-
-    @staticmethod
-    def _find_node(nodes, node_id: str):
-        return next((node for node in nodes if node.id == node_id), None)
-
-    @classmethod
-    def _backfill_one_edge(cls, result, edge) -> None:
-        if edge.kind != EdgeKind.CONNECTION:
-            return
-        src_node = cls._find_node(result.nodes, edge.src)
-        dst_node = cls._find_node(result.nodes, edge.dst)
-        if not src_node or not dst_node:
-            return
-        parts = dst_node.id.split(".")
-        if len(parts) < 3 or not dst_node.kind.name.startswith("PORT_"):
-            return
-        if dst_node.width != (1, 0) or src_node.width == (0, 0):
-            return
-        result.nodes = [
-            TraceNode(id=n.id, name=n.name, module=n.module, kind=n.kind,
-                      width=src_node.width, is_port=n.is_port)
-            if n.id == dst_node.id else n
-            for n in result.nodes
-        ]
-
-    @classmethod
-    def _backfill_connection_widths(cls, result) -> None:
-        for edge in result.edges:
-            cls._backfill_one_edge(result, edge)
 
     def extract(self) -> ExtractorResult:
         result = ExtractorResult()
         self._warnings = []
         self._ensure_root_module()
         instances = self.adapter.get_module_instances()
-        all_ports, all_widths, all_iface = self._collect_module_metadata()
+        all_ports, all_iface = self._collect_module_metadata()
         infos = self._collect_instances_info(instances)
         paths = self._resolve_instance_paths(infos)
         self._extract_connections(instances, infos, paths, all_ports,
-                                  all_widths, all_iface, result)
-        self._backfill_connection_widths(result)
+                                  all_iface, result)
         if self._warnings:
             result.warnings = self._warnings
         return result

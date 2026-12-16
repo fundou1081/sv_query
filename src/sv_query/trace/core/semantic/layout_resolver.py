@@ -1,26 +1,49 @@
-"""Shared declared-layout lookup for extractor node creation.
+"""Shared declared-layout lookup and port-layout authority.
 
-This is the one layout lookup layer for assign, wire_init, and net declaration
-paths.  It is backed by the scope-aware ``SemanticAdapter.get_signal_symbols``
-map and keeps that map cached per adapter/module (one declaration map per
-module for the whole build, not one per node).
+The one layout lookup layer for assign, wire_init, and net declaration paths is
+backed by the scope-aware ``SemanticAdapter.get_signal_symbols`` map and keeps
+that map cached per adapter/module.  P215.3.3b makes unresolved non-port layout
+explicit: width/signed ``None`` is unknown, never a fabricated ``(0,0)/(1,0)``.
 
-P215.3.3b makes unresolved layout explicit: width/signed ``None`` is unknown,
-never a fabricated ``(0,0)``/``(1,0)``. Known declaration layouts may repair
-``None``/legacy ``(1,0)`` node placeholders; unknown results never overwrite a
-known width. Port declaration layout is a separate plan owner (P215.3.3d).
+P215.3.3d adds the single **port** declaration layout authority
+(``port_layout`` / ``apply_port_layout``).  Port nodes, connection endpoints,
+bit-select parents, array metadata and interface-member placeholders take their
+width/signed from this authority instead of syntactic/elaborated fallbacks.  A
+declared port absent from a complete map, or an incomplete map, preserves an
+existing known layout and emits a structured diagnostic; only an intentional
+non-integral declaration (whole interface, real/shortreal/string) clears to
+explicit unknown.
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, NamedTuple
 
+from ..ast_utils import kind_matches
 from .scope_resolver import _packed_dimensions, _symbol_layout, _symbol_type
 
 _SYMBOL_CACHE_ATTR = "_signal_symbol_layout_cache"
+_PORT_DECL_CACHE_ATTR = "_port_declaration_cache"
+_MIRROR_MISSING = object()
+
+#: Port-layout schema id stored as snapshot/object metadata (never in
+#: ``SignalGraph.to_dict``).  Unknown/future values are treated as legacy.
+PORT_LAYOUT_AUTHORITY = "p215.3.3d-v1"
+
+STATUS_KNOWN = "known"
+STATUS_DECLARED_UNSUPPORTED = "declared_unsupported"
+STATUS_DECLARED_MISSING = "declared_missing"
+STATUS_MAP_INCOMPLETE = "map_incomplete"
+STATUS_NOT_DECLARED = "not_declared"
 
 
-def signal_symbols(adapter: Any, module: Any) -> dict:
-    """Return the cached scope-aware signal-symbol map for one module."""
+class PortLayout(NamedTuple):
+    width: tuple[int, int] | None
+    signed: bool | None
+    status: str
+
+
+def signal_symbols_state(adapter: Any, module: Any) -> tuple[dict, bool]:
+    """Return the cached ``(symbols, complete)`` state for one owning scope."""
     cache = getattr(adapter, _SYMBOL_CACHE_ATTR, None)
     if cache is None:
         cache = {}
@@ -28,11 +51,21 @@ def signal_symbols(adapter: Any, module: Any) -> dict:
     key = id(module)
     entry = cache.get(key)
     if entry is None:
-        symbols = adapter.get_signal_symbols(module)
+        state_fn = getattr(adapter, "get_signal_symbols_state", None)
+        if callable(state_fn):
+            symbols, complete = state_fn(module)
+        else:  # legacy/mock adapter: dict-only contract, assume complete
+            symbols = adapter.get_signal_symbols(module)
+            complete = True
         # Keep the module object alive alongside id(module).
-        cache[key] = (module, symbols)
-        return symbols
-    return entry[1]
+        cache[key] = (module, symbols, complete)
+        return symbols, complete
+    return entry[1], entry[2]
+
+
+def signal_symbols(adapter: Any, module: Any) -> dict:
+    """Return the cached scope-aware signal-symbol map for one module."""
+    return signal_symbols_state(adapter, module)[0]
 
 
 def signal_symbol(adapter: Any, module: Any, name: str) -> Any | None:
@@ -60,6 +93,128 @@ def signal_packed_dims(adapter: Any, module: Any, name: str) -> int | None:
     if ty is None:
         return None
     return _packed_dimensions(ty)
+
+
+def declared_ports(adapter: Any, scope: Any) -> dict[str, Any]:
+    """Cached ``{clean port name: port declaration}`` for one owning scope.
+
+    Declaration membership is a semantic port fact, not a symbol-map fact; this
+    is what distinguishes an intentionally unsupported port from a map miss.
+    """
+    cache = getattr(adapter, _PORT_DECL_CACHE_ATTR, None)
+    if cache is None:
+        cache = {}
+        setattr(adapter, _PORT_DECL_CACHE_ATTR, cache)
+    key = id(scope)
+    entry = cache.get(key)
+    if entry is not None:
+        return entry[1]
+    decls: dict[str, Any] = {}
+    try:
+        ports = adapter.get_port_declarations(scope)
+    except Exception:
+        ports = []
+    for port in ports:
+        name = adapter.clean_name(str(getattr(port, "name", "") or ""))
+        if name:
+            decls[name] = port
+    cache[key] = (scope, decls)
+    return decls
+
+
+def _is_unsupported_port_decl(port: Any) -> bool:
+    """True for intentionally non-integral whole ports (interface/array)."""
+    if kind_matches(port, "InterfacePort"):
+        return True
+    if getattr(port, "interfaceDef", None) is not None:
+        return True
+    return False
+
+
+def port_layout(adapter: Any, scope: Any, port_name: str) -> PortLayout:
+    """Return ``(width, signed, status)`` for a declared port of ``scope``.
+
+    ``scope`` is the elaborated owning scope (top instance body, submodule
+    instance body or module definition symbol).  The caller must pass a
+    declared-port key; ``not_declared`` means the key is not a declared port of
+    that scope.
+    """
+    # Declaration membership is a semantic port fact and is checked first: an
+    # interface-member key (``ifp.p``) is in the symbol map but is not a port.
+    decl = declared_ports(adapter, scope).get(port_name)
+    if decl is None:
+        return PortLayout(None, None, STATUS_NOT_DECLARED)
+    symbols, complete = signal_symbols_state(adapter, scope)
+    symbol = symbols.get(port_name)
+    if symbol is not None:
+        width, signed, _is_array, _dims = _symbol_layout(symbol)
+        if width is None:
+            return PortLayout(None, None, STATUS_DECLARED_UNSUPPORTED)
+        return PortLayout(width, signed, STATUS_KNOWN)
+    if _is_unsupported_port_decl(decl):
+        return PortLayout(None, None, STATUS_DECLARED_UNSUPPORTED)
+    if not complete:
+        return PortLayout(None, None, STATUS_MAP_INCOMPLETE)
+    return PortLayout(None, None, STATUS_DECLARED_MISSING)
+
+
+def port_member_layout(adapter: Any, scope: Any, member_key: str) -> PortLayout:
+    """Return layout for an explicitly-keyed interface-port member node.
+
+    ``member_key`` is ``f"{port}.{member}"`` from ``get_port_declarations`` /
+    interface links; the authority never parses a node id.
+    """
+    symbols, complete = signal_symbols_state(adapter, scope)
+    symbol = symbols.get(member_key)
+    if symbol is not None:
+        width, signed, _is_array, _dims = _symbol_layout(symbol)
+        if width is None:
+            return PortLayout(None, None, STATUS_DECLARED_UNSUPPORTED)
+        return PortLayout(width, signed, STATUS_KNOWN)
+    if not complete:
+        return PortLayout(None, None, STATUS_MAP_INCOMPLETE)
+    return PortLayout(None, None, STATUS_DECLARED_MISSING)
+
+
+def _mirror_extra_width(node: Any) -> None:
+    extra = getattr(node, "extra", None)
+    if isinstance(extra, dict) and extra.get("width", _MIRROR_MISSING) is not _MIRROR_MISSING:
+        extra["width"] = getattr(node, "width", None)
+
+
+def apply_port_layout(node: Any, layout: PortLayout) -> dict | None:
+    """Apply a port-layout authority result to one port(-derived) node.
+
+    Only ``declared_unsupported`` clears to explicit unknown.  ``known`` writes
+    the authority width/signed.  ``declared_missing`` / ``map_incomplete``
+    preserve an existing known layout and return a structured diagnostic when no
+    known layout exists.  ``not_declared`` performs no write (preserve).
+    """
+    if node is None:
+        return None
+    status = layout.status
+    if status == STATUS_KNOWN:
+        node.width = layout.width
+        node.is_signed = layout.signed
+        _mirror_extra_width(node)
+        return None
+    if status == STATUS_DECLARED_UNSUPPORTED:
+        node.width = None
+        node.is_signed = None
+        _mirror_extra_width(node)
+        return None
+    if status == STATUS_NOT_DECLARED:
+        return None
+    # declared_missing / map_incomplete: never clear a known layout.
+    if getattr(node, "width", None) is None:
+        node.width = None
+        node.is_signed = None
+        _mirror_extra_width(node)
+        kind = ("port_layout_map_incomplete"
+                if status == STATUS_MAP_INCOMPLETE else "port_layout_missing")
+        return {"kind": kind, "node": getattr(node, "id", None)}
+    _mirror_extra_width(node)
+    return None
 
 
 def repair_known_layout(node: Any, width: tuple[int, int] | None,

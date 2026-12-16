@@ -5,6 +5,7 @@ import logging
 import pyslang
 
 from ...._safe import safe_attr, safe_str
+from ...semantic.layout_resolver import apply_port_layout, port_member_layout
 from ..context import GraphBuildContext
 
 logger = logging.getLogger(__name__)
@@ -166,12 +167,19 @@ def set_interface_modport_dirs(ctx: GraphBuildContext) -> None:
             if node_id in ctx.graph._node_data:
                 continue
 
-            # 创建 placeholder 节点
+            # 创建 placeholder 节点 (P215.3.3d: explicit member-key authority,
+            # never a (0,0) default).
             from sv_query.trace.core.graph.models import NodeKind, TraceNode
 
             placeholder = TraceNode(
-                id=node_id, name=signal_name, module=module_name, kind=NodeKind.SIGNAL, width=(0, 0)
+                id=node_id, name=signal_name, module=module_name,
+                kind=NodeKind.SIGNAL, width=None,
             )
+            layout = port_member_layout(
+                ctx.adapter, module, f"{port_name}.{signal_name}")
+            diagnostic = apply_port_layout(placeholder, layout)
+            if diagnostic is not None:
+                ctx.graph.add_unknown(diagnostic)
             placeholder.modport_dir = signal_dir
             ctx.graph.add_trace_node(placeholder)
 

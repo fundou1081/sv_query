@@ -55,8 +55,8 @@ Every entry self-describes:
 ```json
 {
   "capabilities": ["graph", "mig"],
-  "graph_semantics": "73",
-  "cache_schema": "5.16",
+  "graph_semantics": "74",
+  "cache_schema": "5.17",
   "build_identity": {...}
 }
 ```
@@ -64,9 +64,12 @@ Every entry self-describes:
 Version axes are independent: `CACHE_VERSION` (graph/build schema),
 `SNAPSHOT_VERSION` (snapshot payload), `IR_VERSION` (expression IR). A graph-shape
 or endpoint-producer change bumps `CACHE_VERSION`; a snapshot endpoint-kind change
-bumps `SNAPSHOT_VERSION`. Current cache schema is 5.16 (P215.3.3c: one canonical call-assign/binary-invocation
+bumps `SNAPSHOT_VERSION`. Current cache schema is 5.17 (P215.3.3d: one port
+declaration layout authority over the shared layout resolver, explicit
+port unknown, traversal-boundary map completeness and provenance-driven port
+claims; graph semantics 74). The 5.16 schema (P215.3.3c: one canonical call-assign/binary-invocation
 destination identity and declaration-layout authority sharing the normal-assign
-path and layout resolver; graph semantics 73). The 5.15 schema
+path and layout resolver; graph semantics 73) is superseded. The 5.15 schema
 (P215.3.3b: strict
 declaration layout, explicit width/signed unknown, known-layout repair and
 width-None claim guard; graph semantics 72) is superseded. The 5.14 schema (P215.3.3a: one
@@ -107,7 +110,7 @@ earlier 5.7/64 shape was invalidated by the multidim refusal.
 (P215.3.2b multidim root fix). It is emitted only when the shared semantic
 resolver reports more than one packed dimension and defaults to `1` on read, so
 the `SNAPSHOT_VERSION` payload axis is unchanged; older cache entries are
-already rejected by the 5.15/5.16 bump. Snapshot payloads are not keyed by graph
+already rejected by the 5.15/5.16/5.17 bump. Snapshot payloads are not keyed by graph
 semantics (SNAPSHOT_VERSION stays 1.0 because the payload field set did not
 change); any local graph snapshot written from the rejected initial-draft
 5.10/67 tree must be regenerated. No committed or released snapshot has that

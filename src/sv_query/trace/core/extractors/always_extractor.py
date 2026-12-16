@@ -37,6 +37,11 @@ from pyslang.pyslang.ast import ExpressionKind, StatementKind, UnaryOperator  # 
 from ..graph.conditional_branch import destination_is_selected, mark_conditional_branch
 from ..graph.models import EdgeKind, NodeKind, TraceNode
 from ..semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver, get_resolved_driver
+from ..semantic.layout_resolver import (
+    STATUS_NOT_DECLARED,
+    apply_port_layout,
+    port_layout,
+)
 from ..semantic.scope_resolver import ScopeContext, resolve_expr
 from ._common import (  # [iter_141] symbol 名安全提取 (非 utf8 防护)
     conditional_core,
@@ -384,9 +389,22 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                             existing.is_port = was_port
                 else:
                     kind = NodeKind.REG if is_always_ff else NodeKind.SIGNAL
-                    result.nodes.append(
-                        TraceNode(id=dst_node_id, name=lhs, module=module_name, kind=kind, width=(1, 0))
-                    )
+                    port_result = port_layout(h.adapter, module, lhs)
+                    if port_result.status != STATUS_NOT_DECLARED:
+                        # P215.3.3d: a declared port is authority-owned; never
+                        # create a non-port (1,0) shadow (case N-REG-PORT keeps
+                        # is_port=True when kind upgrades to REG).
+                        node = TraceNode(
+                            id=dst_node_id, name=lhs, module=module_name,
+                            kind=kind, width=None, is_port=True, is_signed=None)
+                        diagnostic = apply_port_layout(node, port_result)
+                        if diagnostic is not None:
+                            result.unknowns.append(diagnostic)
+                        result.nodes.append(node)
+                    else:
+                        result.nodes.append(
+                            TraceNode(id=dst_node_id, name=lhs, module=module_name, kind=kind, width=(1, 0))
+                        )
 
                 expr_ctx = _always_expr_ctx(module, module_name, scope, ga_ctx)
                 resolved = resolve_expr(rhs_expr, expr_ctx)

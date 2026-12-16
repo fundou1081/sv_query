@@ -28,6 +28,7 @@ from .edge_factory import TraceEdgeFactory
 from .extractor_models import ExtractorResult  # [P1 cycle 9] 共享
 from .extractors._common import get_signal, trailing_bit_slice
 from .graph.models import EdgeKind, NodeKind, SignalSource, TraceNode
+from .semantic.layout_resolver import apply_port_layout, port_layout
 from .semantic.scope_resolver import ScopeContext
 from .semantic_adapter import SemanticAdapter
 
@@ -443,21 +444,23 @@ class DriverExtractor:
             port_id = f"{module_name}.{port_name}"
             if port_id not in [n.id for n in result.nodes]:
                 kind = self._infer_port_kind(direction)
-                port_width = self._extract_port_width_as_tuple(port_decl, module)
                 port_file, port_line, _, _ = self.adapter.get_source_location(port_decl)
-                result.nodes.append(
-                    TraceNode(
-                        id=port_id,
-                        name=port_name,
-                        module=module_name,
-                        kind=kind,
-                        width=port_width,
-                        is_port=True,
-                        file=port_file,
-                        line=port_line,
-                        is_signed=self.adapter.extract_port_signed(port_decl),
-                    )
+                node = TraceNode(
+                    id=port_id,
+                    name=port_name,
+                    module=module_name,
+                    kind=kind,
+                    width=None,
+                    is_port=True,
+                    file=port_file,
+                    line=port_line,
+                    is_signed=None,
                 )
+                diagnostic = apply_port_layout(
+                    node, port_layout(self.adapter, module, port_name))
+                if diagnostic is not None:
+                    result.unknowns.append(diagnostic)
+                result.nodes.append(node)
 
     def _infer_port_kind(self, direction: str) -> NodeKind:
         """根据方向字符串推断 port kind."""
@@ -467,23 +470,6 @@ class DriverExtractor:
         if "output" in d:
             return NodeKind.PORT_OUT
         return NodeKind.PORT_IN
-
-    def _extract_port_width_as_tuple(self, port_decl, module) -> tuple:
-        """[FIX] extract_port_width 返回 dict 时转换为 (msb, lsb) tuple."""
-        port_width = self.adapter.extract_port_width(port_decl, scope=module)
-        if not isinstance(port_width, dict):
-            return port_width
-        msb = port_width.get("msb_eval", port_width.get("msb_raw", 0))
-        lsb = port_width.get("lsb_eval", port_width.get("lsb_raw", 0))
-        try:
-            msb = int(msb) if msb is not None else 0
-        except (ValueError, TypeError):
-            msb = 0
-        try:
-            lsb = int(lsb) if lsb is not None else 0
-        except (ValueError, TypeError):
-            lsb = 0
-        return (msb, lsb)
 
     def _collect_port_names(self, module) -> set:
         """[REFACTOR 2026-06-26] 收集模块的所有 port name (用于 var decl dedup)."""

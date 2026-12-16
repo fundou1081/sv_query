@@ -4,11 +4,9 @@
 # `self` 即 SemanticAdapter 实例, 无独立状态。
 """source_core 域: 源位置/文本/子节点/名字清洗"""
 import logging
-from typing import Callable, Iterator
 
-from ..._safe import _safe_attr, _safe_str, clean_name, safe_attr, safe_str
 from ..._safe import clean_name as _clean_name_fn
-from ..ast_utils import is_syntax_list, iter_syntax_list
+from ..._safe import safe_str
 
 logger = logging.getLogger(__name__)
 
@@ -114,10 +112,22 @@ class SourceCoreMixin:
 
 
     def _iter_children(self, node) -> list:
-        """安全遍历子节点"""
+        """安全遍历子节点.
+
+        The traversal-boundary completeness state is published to the innermost
+        ``_iter_children_checked`` frame (P215.3.3d); the list contract and the
+        existing exception handling are unchanged for every other caller.
+        """
         if node is None:
             return []
 
+        stack = getattr(self, "_iter_children_state_stack", None)
+        if stack is None:
+            stack = []
+            self._iter_children_state_stack = stack
+        own_frame = not stack
+        if own_frame:
+            stack.append({"complete": True})
         children = []
 
         # 处理可迭代对象
@@ -127,6 +137,7 @@ class SourceCoreMixin:
                     children.append(child)
             except TypeError as e:
                 logger.debug("子节点迭代失败: %s", e)
+                stack[-1]["complete"] = False
 
         # 处理常见属性
         for attr in [
@@ -151,6 +162,7 @@ class SourceCoreMixin:
                 # [FIX 2026-06-26] pyslang: 'mutex lock failed: Invalid argument'
                 # elaboration 不完整时, InstanceSymbol attribute access 死锁
                 # 注: 某些 native segfault 会绕过 RuntimeError 抛 BaseException
+                stack[-1]["complete"] = False
                 try:
                     if 'mutex' not in str(e).lower():
                         raise
@@ -163,7 +175,31 @@ class SourceCoreMixin:
                 elif hasattr(child, "kind"):
                     children.append(child)
 
+        if own_frame:
+            stack.pop()
         return children
+
+    def _iter_children_checked(self, node) -> tuple[list, bool]:
+        """Traverse child symbols and report traversal completeness.
+
+        Single traversal-boundary producer for the P215.3.3d port-layout
+        authority: both legacy exception paths mark the scope incomplete so a
+        silently shrunk symbol map becomes ``map_incomplete`` rather than a
+        fabricated unknown port layout.
+        """
+        if node is None:
+            return [], True
+        stack = getattr(self, "_iter_children_state_stack", None)
+        if stack is None:
+            stack = []
+            self._iter_children_state_stack = stack
+        state = {"complete": True}
+        stack.append(state)
+        try:
+            children = self._iter_children(node)
+        finally:
+            stack.pop()
+        return children, state["complete"]
 
     # =========================================================================
     # 工具方法

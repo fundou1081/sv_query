@@ -579,6 +579,10 @@ class GraphBuilder:
     @staticmethod
     def _mark_array_base(node, elem, *, set_width: bool = True) -> None:
         node.extra["is_array"] = True
+        # P215.3.3d: array metadata may mark a port element but must not invent
+        # a port base width/signed; the declaration authority owns those.
+        if getattr(node, "is_port", False):
+            return
         bw = getattr(elem, "bitWidth", None)
         if set_width and isinstance(bw, int) and bw > 0:
             node.width = (0, 0) if bw == 1 else (bw - 1, 0)

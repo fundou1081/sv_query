@@ -23,6 +23,27 @@ from .endpoints import (
     precision_to_value,
 )
 
+#: Port-layout schema id stored as snapshot payload / graph object metadata.
+#: It is intentionally NOT part of ``SignalGraph.to_dict``: the six graph
+#: baselines and ``check_graph_fingerprint`` stay byte-compatible (P215.3.3d).
+PORT_LAYOUT_AUTHORITY = "p215.3.3d-v1"
+
+
+def apply_snapshot_provenance(graph: "SignalGraph", data: dict) -> None:
+    """Set port-layout provenance on ``graph`` from a snapshot payload.
+
+    The single loader-side decision (P2-22): an exact current marker is fresh;
+    anything missing/unknown/future is legacy.  ``SignalGraph.from_dict`` never
+    decides provenance by itself.
+    """
+    marker = data.get("port_layout_authority") if isinstance(data, dict) else None
+    if marker == PORT_LAYOUT_AUTHORITY:
+        graph.port_layout_authority = PORT_LAYOUT_AUTHORITY
+        graph.legacy_port_layout = False
+    else:
+        graph.port_layout_authority = None
+        graph.legacy_port_layout = True
+
 
 def _filter_json_safe(d: dict | None) -> dict:
     """[P158.9.2] 只保留 JSON 可序列化的 extra 值。
@@ -421,6 +442,11 @@ class SignalGraph(nx.DiGraph):
         self._expression_store = ExpressionStore()
         self._assignments: dict[str, AssignmentExpr] = {}
         self._unknowns: list[dict] = []
+        # [P215.3.3d] Snapshot/cache provenance.  A freshly constructed graph is
+        # current; snapshot loaders downgrade unmarked/unknown payloads to
+        # legacy (conservative port-claim policy).  Never serialized here.
+        self.port_layout_authority: str | None = PORT_LAYOUT_AUTHORITY
+        self.legacy_port_layout: bool = False
 
     def add_unknown(self, unknown: dict) -> None:
         self._unknowns.append(dict(unknown))
@@ -989,15 +1015,21 @@ class SignalGraph(nx.DiGraph):
         data["git_commit"] = git_commit
         data["files"] = files or []
         data["created_at"] = datetime.now(UTC).isoformat()
+        # Preserve provenance: a fresh graph stamps the current marker; a legacy
+        # graph re-save must not be promoted to fresh (P2-20).
+        if self.port_layout_authority:
+            data["port_layout_authority"] = self.port_layout_authority
 
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)
 
     @classmethod
     def load_snapshot(cls, path: str) -> "SignalGraph":
-        """[Golden] 从文件加载快照"""
+        """[Golden] 从文件加载快照 (provenance-aware)."""
         import json
 
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
-        return cls.from_dict(data)
+        graph = cls.from_dict(data)
+        apply_snapshot_provenance(graph, data)
+        return graph

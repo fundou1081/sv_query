@@ -25,7 +25,12 @@ from sv_query.trace.core.semantic_adapter import SemanticAdapter
 
 from .._safe import safe_attr, safe_str  # [iter_184]
 from .graph.bit_metadata import apply_element_bit_metadata
-from .semantic.layout_resolver import repair_known_layout, signal_layout
+from .semantic.layout_resolver import (
+    apply_port_layout,
+    port_layout,
+    repair_known_layout,
+    signal_layout,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -65,27 +70,29 @@ class BitSelectHandler:
         for module in self.adapter.get_modules():
             module_name = self.adapter.get_module_name(module)
 
-            # 提取 Port 位宽
+            # 提取 Port 位宽 (P215.3.3d declaration authority)
             port_names = set()
             for port_decl in self.adapter.get_port_declarations(module):
                 port_name = self.adapter.get_port_name(port_decl)
                 if port_name:
                     port_name = self.adapter.clean_name(port_name)
                     port_names.add(port_name)
-                    width = self.adapter.extract_port_width(port_decl)
-                    self.signal_widths[f"{module_name}.{port_name}"] = width
+                    layout = port_layout(self.adapter, module, port_name)
+                    self.signal_widths[f"{module_name}.{port_name}"] = layout.width
 
             # 提取 Internal Signal 位宽 (port declaration layout is owned by
-            # P215.3.3d; preserve its existing width backfill here).
+            # P215.3.3d; the port data-decl branch also uses the authority).
             for data_decl in self.adapter.get_data_declarations(module):
                 for name in self._get_data_decl_names(data_decl):
                     full_name = f"{module_name}.{name}"
                     if name in port_names:
-                        width = self.adapter.extract_data_width(data_decl)
-                        self.signal_widths[full_name] = width
+                        layout = port_layout(self.adapter, module, name)
+                        self.signal_widths[full_name] = layout.width
                         node = self.graph.get_node(full_name)
                         if node is not None:
-                            node.width = width
+                            diagnostic = apply_port_layout(node, layout)
+                            if diagnostic is not None:
+                                self.graph.add_unknown(diagnostic)
                         continue
                     width, signed = signal_layout(self.adapter, module, name)
                     self.signal_widths[full_name] = width
@@ -368,28 +375,33 @@ class BitSelectHandler:
                     node_id = f"{hp}.{name}"
                     node = self.graph.get_node(node_id)
                     if name in port_names:
-                        width = self.adapter.extract_data_width(decl)
-                        if node is not None and _usable(width):
-                            node.width = width
+                        layout = port_layout(self.adapter, sym, name)
+                        if node is not None:
+                            diagnostic = apply_port_layout(node, layout)
+                            if diagnostic is not None:
+                                self.graph.add_unknown(diagnostic)
                             applied.add(node_id)
                         continue
                     width, signed = signal_layout(self.adapter, sym, name)
                     if node is not None:
                         repair_known_layout(node, width, signed)
                         applied.add(node_id)
-            # 2) 实例端口声明（parameter 已解析）
+            # 2) 实例端口声明（parameter 已解析; declaration authority, scalar
+            # (0,0) is a known value and must not be skipped as "unusable").
             for port in ports:
                 name = self.adapter.get_port_name(port)
                 if not name:
                     continue
-                w = self.adapter.extract_port_width(port)
-                if not _usable(w):
-                    continue
+                name = self.adapter.clean_name(name)
                 node_id = f"{hp}.{name}"
                 node = self.graph.get_node(node_id)
-                if node is not None:
-                    node.width = w
-                    applied.add(node_id)
+                if node is None:
+                    continue
+                diagnostic = apply_port_layout(
+                    node, port_layout(self.adapter, sym, name))
+                if diagnostic is not None:
+                    self.graph.add_unknown(diagnostic)
+                applied.add(node_id)
             # 3) module 定义 map fallback（只补实例 body 没覆盖的节点）
             mod_type = getattr(getattr(inst, "type", None), "value", None)
             if not mod_type:
@@ -406,6 +418,34 @@ class BitSelectHandler:
                 if node is not None and _usable(width):
                     node.width = width
 
+
+    def _declared_port_ids(self) -> set[str]:
+        """Instance-qualified ids of declared ports (lazy, per handler)."""
+        cached = getattr(self, "_declared_port_ids_cache", None)
+        if cached is not None:
+            return cached
+        ids: set[str] = set()
+        try:
+            instances = self.adapter.get_module_instances()
+        except Exception:
+            instances = []
+        for inst in instances:
+            sym = getattr(inst, "_symbol", None)
+            if sym is None:
+                continue
+            hp = safe_str(safe_attr(sym, "hierarchicalPath", "")) or ""
+            if not hp:
+                continue
+            try:
+                ports = self.adapter.get_port_declarations(sym)
+            except Exception:
+                continue
+            for port in ports:
+                name = self.adapter.get_port_name(port)
+                if name:
+                    ids.add(f"{hp}.{self.adapter.clean_name(name)}")
+        self._declared_port_ids_cache = ids
+        return ids
 
     def _create_hierarchical_bit_nodes(self):
         """为位选节点创建父子关系和属性
@@ -467,6 +507,14 @@ class BitSelectHandler:
 
             # 确保父节点存在
             if parent_id not in self.graph.nodes():
+                if parent_id in self._declared_port_ids():
+                    # A declared port parent must already exist from the
+                    # authority/connection producer.  Never synthesize a
+                    # non-port shadow from signal_widths (P215.3.3d census).
+                    logger.warning(
+                        "declared port parent %s absent; skipping bit-select "
+                        "parent synthesis (port census failure)", parent_id)
+                    continue
                 parent_width = self.signal_widths.get(parent_id, (1, 0))
                 module = parent_id.rsplit(".", 1)[0] if "." in parent_id else ""
                 name = parent_id.rsplit(".", 1)[-1] if "." in parent_id else parent_id

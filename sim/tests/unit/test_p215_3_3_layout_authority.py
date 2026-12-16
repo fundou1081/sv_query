@@ -129,14 +129,14 @@ def test_signal_symbol_resolution_is_cached_per_module(monkeypatch):
 """ + "".join(
         f"    logic [7:0] a{i}, b{i};\n    assign b{i} = a{i};\n"
         for i in range(5)) + "endmodule"
-    original = SemanticAdapter.get_signal_symbols
+    original = SemanticAdapter.get_signal_symbols_state
     calls = {"n": 0}
 
     def counted(self, module):
         calls["n"] += 1
         return original(self, module)
 
-    monkeypatch.setattr(SemanticAdapter, "get_signal_symbols", counted)
+    monkeypatch.setattr(SemanticAdapter, "get_signal_symbols_state", counted)
     tracer = UnifiedTracer(sources={"t.sv": src}, log_level="ERROR")
     tracer.build_graph(use_cache=False)
     assert calls["n"] == 1  # P215.3.3a: one shared declaration map per module

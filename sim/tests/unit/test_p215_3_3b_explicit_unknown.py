@@ -412,7 +412,8 @@ endmodule
         graph = session.tracer.get_graph()
         port = graph.get_node("top.r")
         assert port is not None and port.is_port
-        assert port.width == (0, 0)
+        # P215.3.3d: a real/shortreal/string port is explicit unknown (None).
+        assert port.width is None
         direct = session.verify_claim({
             "type": "driver", "signal": "top.a", "driver": "top.r"})
         transitive = session.verify_claim({

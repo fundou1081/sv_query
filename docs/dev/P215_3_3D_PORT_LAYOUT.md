@@ -462,6 +462,30 @@ cached symbol state:
 | P2-18 bitWidth census provability | Kept as an explicit implementation gate + residual; the design does not claim the external corpus result. |
 | P2-19 marker baseline impact | Marker is payload/object metadata only; `SignalGraph.to_dict()` unchanged, so six baselines and `graph_sha` are not changed by the marker. Baselines change only for enumerated port width/signed/extra corrections; fingerprint measured. |
 
+## Implementation evidence (P215.3.3d worktree)
+
+```text
+cache/graph:      CACHE_VERSION 5.17 / GRAPH_SEMANTICS_VERSION 74
+                  (SNAPSHOT_VERSION stays 1.0; marker is additive payload metadata)
+port marker:      p215.3.3d-v1 (SignalGraph object attr + snapshot payload; NOT to_dict)
+baseline diff:    all six graph_baseline files changed only instance-port/element
+                  is_signed None -> False; 0 node/edge add/remove, 0 width/extra diff.
+per-file signed:  inst_demo 6, minimal_3module 11, minimal_arbiter 5,
+                  wrapper_chain 6, generate_forms 8, scheduler_minimal 65
+fingerprint:      check_graph_fingerprint PASS (2ed313513764), unchanged
+tests:            test_p215_3_3d_port_layout.py (16 tests) plus adapted
+                  build-identity/3.3b/3.3c/3.3a control expectations
+```
+
+## Design re-review P2 dispositions (round 3; P2-20..P2-23)
+
+| P2 | Explicit disposition |
+|---|---|
+| P2-20 snapshot writer ownership / legacy re-save | The writer is `SnapshotManager.save`; it stamps the current `port_layout_authority` by default and accepts an explicit `None` to omit it. The CLI `snapshot save` passes `None` when the source graph has `legacy_port_layout=True`, otherwise `graph.port_layout_authority`. `SignalGraph.save_snapshot` stamps only its own `port_layout_authority` (never promotes a legacy graph). Legacy re-save therefore stays legacy; fresh save round-trips the marker. Tested by a normal `snapshot save` round-trip (fresh loads fresh; legacy re-save loads legacy). |
+| P2-21 port census universe | The census universe is **live instance bodies** (the `(instance_path, InstanceSymbol)` pairs configured for `DriverExtractor`, i.e. the top/ target instance tree). Each declared port of those scopes must have exactly one `is_port=True` node at `<instance_path>.<port>`, with no port-shaped `is_port=False` twin. Uninstantiated module-definition declarations (`sub.a` with no elaborated body) and module-definition member placeholders are excluded; interface members are not ports and are excluded from the port census. |
+| P2-22 `SignalGraph.load_snapshot` bypass | `SignalGraph.load_snapshot(path)` now reads the payload marker and calls `apply_snapshot_provenance` (exact current id = fresh; missing/unknown/future = legacy) before returning. `from_dict` still does not decide provenance. `UnifiedTracer.load_snapshot` uses the same helper. A test loads an unmarked snapshot through the classmethod and asserts `legacy_port_layout=True`. |
+| P2-23 interface-member completeness | `_interface_port_member_symbols` switches to `adapter._iter_children_checked`, returns `(members, complete)`, and `_add_interface_port_symbols` / `_collect_signal_symbols` AND that completeness into the scope state. P-MAP-INCOMPLETE includes an interface-member scope variant that forces the body traversal to report incomplete. |
+
 ## Baseline probe evidence (read-only, HEAD `d6003b5a`)
 
 Probes used the worktree source (`PYTHONPATH=/tmp/svq_p215_3_3d_design/src`)

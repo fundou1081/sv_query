@@ -295,7 +295,7 @@ def node_precision(node) -> str:
     wt = getattr(node, "width", None)
     if isinstance(wt, (tuple, list)) and len(wt) >= 2:
         try:
-            width = max(0, int(wt[0]) - int(wt[1]) + 1)
+            width = abs(int(wt[0]) - int(wt[1])) + 1
         except (TypeError, ValueError):
             width = 0
     if _BIT_SUFFIX_RE.search(nid) or width == 1:
@@ -1127,7 +1127,7 @@ def _node_to_dict(node) -> dict:
     if isinstance(width_tuple, (tuple, list)) and len(width_tuple) >= 2:
         width_msb = width_tuple[0]
         width_lsb = width_tuple[1]
-        width = max(0, width_msb - width_lsb + 1)
+        width = abs(width_msb - width_lsb) + 1
     else:
         width_msb = width_lsb = width = 0
     return {

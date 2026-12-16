@@ -12,7 +12,7 @@ from importlib import metadata
 
 from sv_query.session import PACKAGE_VERSION
 
-GRAPH_SEMANTICS_VERSION = "73"  # P215.3.3c: canonical call-assign destination identity/layout
+GRAPH_SEMANTICS_VERSION = "74"  # P215.3.3d: port declaration layout authority
 GRAPH_CAPABILITY = "graph"
 
 

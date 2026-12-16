@@ -32,8 +32,9 @@ from ._expr_helpers import (  # noqa: E402
 from .scope_resolver import type_layout  # noqa: E402
 
 
-def _collect_signal_symbols(adapter, module, children, out, *, top_level):
+def _collect_signal_symbols(adapter, module, children, out, *, top_level) -> bool:
     module_path = str(getattr(module, "hierarchicalPath", "") or "")
+    complete = True
     for child in children:
         if getattr(child, "isUninstantiated", False):
             continue
@@ -41,44 +42,54 @@ def _collect_signal_symbols(adapter, module, children, out, *, top_level):
             _add_signal_symbol(adapter, child, module_path, out,
                                top_level=top_level)
         elif kind_matches(child, "InterfacePort"):
-            _add_interface_port_symbols(adapter, child, module_path, out)
+            if not _add_interface_port_symbols(adapter, child, module_path, out):
+                complete = False
         elif kind_matches(child, "GenerateBlock", "GenerateBlockArray"):
-            _collect_signal_symbols(adapter, module, adapter._iter_children(child),
-                                    out, top_level=False)
+            sub_children, child_complete = adapter._iter_children_checked(child)
+            if not child_complete:
+                complete = False
+            if not _collect_signal_symbols(adapter, module, sub_children,
+                                           out, top_level=False):
+                complete = False
+    return complete
 
 
-def _interface_port_member_symbols(adapter, port) -> list[tuple[str, object]]:
+def _interface_port_member_symbols(adapter, port) -> tuple[list[tuple[str, object]], bool]:
     connection = getattr(port, "connection", None)
     if not connection:
-        return []
+        return [], True
     body = getattr(connection[0], "body", None)
     if body is None:
-        return []
+        return [], True
     members = []
-    for member in adapter._iter_children(body) or []:
+    children, complete = adapter._iter_children_checked(body)
+    for member in children or []:
         if not kind_matches(member, "Variable", "Net"):
             continue
         name = adapter.clean_name(str(getattr(member, "name", "") or ""))
         if name:
             members.append((name, member))
-    return members
+    return members, complete
 
 
-def _add_interface_port_symbols(adapter, port, module_path: str, out: dict) -> None:
+def _add_interface_port_symbols(adapter, port, module_path: str, out: dict) -> bool:
     """Expose interface-port members under ``<port>.<member>`` keys.
 
     Interface ports have no separate InstanceSymbol module in adapter.get_modules();
-    the connection instance body carries the member Variable/Net symbols.
+    the connection instance body carries the member Variable/Net symbols.  Returns
+    the interface-member body traversal completeness (P215.3.3d P2-23).
     """
     port_name = adapter.clean_name(str(getattr(port, "name", "") or ""))
     if not port_name:
-        return
-    for name, member in _interface_port_member_symbols(adapter, port):
+        return True
+    members, complete = _interface_port_member_symbols(adapter, port)
+    for name, member in members:
         keys = [f"{port_name}.{name}"]
         if module_path:
             keys.append(f"{module_path}.{port_name}.{name}")
         for key in keys:
             out.setdefault(key, member)
+    return complete
 
 
 def _signal_lookup_keys(adapter, symbol, module_path, *, top_level):
@@ -1165,11 +1176,24 @@ class ExprsDriversMixin:
         symbols are reachable by full and module-relative hierarchical path,
         e.g. ``g[0].b``. Ambiguous names resolve to the module-body binding.
         """
+        return self.get_signal_symbols_state(module)[0]
+
+    def get_signal_symbols_state(self, module) -> tuple[dict, bool]:
+        """Return ``(symbols, complete)`` for one owning scope.
+
+        ``complete`` is False when any child traversal reported an exception
+        (generate block, interface-member body or the owning body itself).  The
+        port-layout authority uses it to distinguish a genuine map miss from an
+        infrastructure-incomplete map; it never infers completeness from a
+        missing symbol.
+        """
         out = {}
-        _collect_signal_symbols(self, module,
-                                safe_attr(module, "body", []) or [],
-                                out, top_level=True)
-        return out
+        children, complete = self._iter_children_checked(
+            safe_attr(module, "body", []) or [])
+        if not _collect_signal_symbols(self, module, children, out,
+                                       top_level=True):
+            complete = False
+        return out, complete
 
 
     def extract_data_signed(self, data_decl) -> bool | None:

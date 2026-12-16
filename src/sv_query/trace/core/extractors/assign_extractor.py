@@ -43,7 +43,13 @@ from ..graph.conditional_branch import destination_is_selected, mark_conditional
 from ..graph.endpoints import RepeatRef
 from ..graph.models import EdgeKind, NodeKind, TraceNode
 from ..semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver
-from ..semantic.layout_resolver import repair_known_layout, signal_layout
+from ..semantic.layout_resolver import (
+    STATUS_NOT_DECLARED,
+    apply_port_layout,
+    port_layout,
+    repair_known_layout,
+    signal_layout,
+)
 from ..semantic.scope_resolver import ScopeContext, resolve_expr
 from ._common import (
     conditional_core,
@@ -587,13 +593,34 @@ def _existing_node(result, node_id: str):
 
 def _install_destination_node(result, dst_node_id: str, lhs: str,
                               module_name: str, width, signed,
-                              *, preserve_existing: bool) -> None:
+                              *, preserve_existing: bool,
+                              port_result=None) -> None:
     """Create the destination node, or repair an existing one.
 
     ``preserve_existing`` keeps a pre-existing node untouched (non-claimed
     5b/5c placeholder policy); otherwise a known layout repairs None/(1,0)
     through ``repair_known_layout`` and never overwrites known data.
+
+    When ``port_result`` is a declared-port authority result, a missing
+    destination is created as an ``is_port`` node and an existing one is
+    idempotently re-applied (P215.3.3d; port destinations are not 3.3c claims).
     """
+    if port_result is not None and port_result.status != STATUS_NOT_DECLARED:
+        existing = _existing_node(result, dst_node_id)
+        if existing is None:
+            node = TraceNode(
+                id=dst_node_id, name=lhs, module=module_name,
+                kind=NodeKind.PORT_IN, width=None, is_port=True,
+                is_signed=None)
+            diagnostic = apply_port_layout(node, port_result)
+            if diagnostic is not None:
+                result.unknowns.append(diagnostic)
+            result.nodes.append(node)
+        else:
+            diagnostic = apply_port_layout(existing, port_result)
+            if diagnostic is not None:
+                result.unknowns.append(diagnostic)
+        return
     existing = _existing_node(result, dst_node_id)
     if existing is None:
         result.nodes.append(TraceNode(
@@ -661,19 +688,23 @@ def _prepare_lhs_and_dst(assign, module, result, module_name, genvar_ctx, *,
         # - viz.edges 减少 12 条无效边
         # - checker E1 filter 不再需要 filter 这类误报
     dst_node_id = f"{module_name}.{lhs}"
+    port_result = port_layout(h.adapter, module, lhs)
     if call_destination:
         if not _is_whole_declaration_destination(raw_lhs, lhs, result, module_name):
             # Non-claimed 5b/5c shape (selected/element/port/concat): explicit
             # width/signed None placeholder, never declaration layout, never
-            # overwrite an existing node.
+            # overwrite an existing node.  A declared port still takes its
+            # authority layout (ports are not 3.3c claims).
             _install_destination_node(result, dst_node_id, lhs, module_name,
-                                      None, None, preserve_existing=True)
+                                      None, None, preserve_existing=True,
+                                      port_result=port_result)
             return lhs, rhs, rhs_expr, dst_node_id
         width, signed = signal_layout(h.adapter, module, lhs)
     else:
         width, signed = _declared_layout(h, module, lhs)
     _install_destination_node(result, dst_node_id, lhs, module_name,
-                              width, signed, preserve_existing=False)
+                              width, signed, preserve_existing=False,
+                              port_result=port_result)
     return lhs, rhs, rhs_expr, dst_node_id
 
 

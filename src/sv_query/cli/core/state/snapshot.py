@@ -142,7 +142,11 @@ def save(
         graph_data["strict_mode"] = True  # [iter_224] strict 已彻底移除, 语义恒为 True
         if files is None:
             files = []
-        saved_path = manager.save(tag, graph_data, git_commit=git_commit, files=files)
+        authority = (None if getattr(graph, "legacy_port_layout", False)
+                     else getattr(graph, "port_layout_authority", None))
+        saved_path = manager.save(
+            tag, graph_data, git_commit=git_commit, files=files,
+            port_layout_authority=authority)
         snapshot_bytes = Path(saved_path).stat().st_size
 
         if json_output:

@@ -81,8 +81,18 @@ def _node_has_function_call(node) -> bool:
     return bool((getattr(node, "extra", None) or {}).get("function_call"))
 
 
+def _legacy_port_claim_unknown(graph, node_id: str | None) -> bool:
+    """Legacy/unmarked snapshot: any port-endpoint layout claim is refused."""
+    if not getattr(graph, "legacy_port_layout", False):
+        return False
+    node = graph.get_node(node_id) if node_id else None
+    return bool(node is not None and getattr(node, "is_port", False))
+
+
 def _node_layout_unknown(graph, node_id: str | None) -> bool:
     """True when a node or its parent chain has explicit-unknown width."""
+    if _legacy_port_claim_unknown(graph, node_id):
+        return True
     current = node_id
     seen = set()
     while current and current not in seen:
@@ -103,15 +113,17 @@ def _node_layout_authority_unknown(graph, node_id: str | None) -> bool:
     node = graph.get_node(node_id) if node_id else None
     if node is None:
         return False
-    width = getattr(node, "width", None)
-    if width is None:
+    if _legacy_port_claim_unknown(graph, node_id):
         return True
-    return bool(getattr(node, "is_port", False) and width in ((0, 0), (1, 0)))
+    width = getattr(node, "width", None)
+    return width is None
 
 
 def _ref_layout_unknown(graph, ref) -> bool:
     if ref is None:
         return False
+    if _legacy_port_claim_unknown(graph, getattr(ref, "id", None)):
+        return True
     if (getattr(ref, "width", None) is not None
             and getattr(ref, "signed", None) is not None):
         return False
@@ -169,9 +181,11 @@ def _claim_has_unknown_driver_ref(graph, sid: str, did: str) -> bool:
 
 def _claim_has_unknown_layout(graph, sid: str, did: str,
                               drivers: set[str]) -> bool:
+    # Only the claim endpoints and claim-relevant DriverRefs decide the layout
+    # verdict.  An unrelated sibling driver with unknown layout (e.g. a real
+    # port co-driving the target) must not taint a known driver claim.
     return (_node_layout_unknown(graph, sid)
             or _node_layout_unknown(graph, did)
-            or any(_node_layout_unknown(graph, item) for item in drivers)
             or _claim_has_unknown_driver_ref(graph, sid, did))
 
 

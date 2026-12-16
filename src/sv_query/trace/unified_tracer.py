@@ -586,6 +586,11 @@ class UnifiedTracer:
         _main_logger.info(f"Loading graph from cache (key={cache_key[:8]}...)")
         from .core.module_instance_graph import ModuleInstanceGraph, PathResolver
         self._graph = SignalGraph.from_dict(payload["graph_data"])
+        # The cache entry was accepted only because its manifest graph_semantics
+        # matches the current build identity, so a cache hit is fresh (P215.3.3d).
+        from sv_query.trace.core.graph.models import PORT_LAYOUT_AUTHORITY
+        self._graph.port_layout_authority = PORT_LAYOUT_AUTHORITY
+        self._graph.legacy_port_layout = False
         self._module_graph = (
             ModuleInstanceGraph.from_dict(mig_data)
             if mig_data is not None else None)
@@ -785,7 +790,10 @@ class UnifiedTracer:
         private attributes ad hoc. Snapshot does not contain class/covergroup
         semantic state; those are explicitly None/empty, not silently stale.
         """
-        from sv_query.trace.core.graph.models import SignalGraph
+        from sv_query.trace.core.graph.models import (
+            SignalGraph,
+            apply_snapshot_provenance,
+        )
         from sv_query.trace.core.module_instance_graph import ModuleInstanceGraph, PathResolver
 
         if not isinstance(snapshot, dict):
@@ -793,6 +801,7 @@ class UnifiedTracer:
         from .core.snapshot_manager import validate_snapshot_version
         validate_snapshot_version(snapshot)
         graph = SignalGraph.from_dict(snapshot)
+        apply_snapshot_provenance(graph, snapshot)
         mig_data = snapshot.get("module_graph")
         if mig_data is not None and not isinstance(mig_data, dict):
             raise ValueError("snapshot module_graph is not an object")

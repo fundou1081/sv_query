@@ -152,7 +152,8 @@ class SnapshotManager:
                 })
         return snapshots
 
-    def save(self, tag: str, graph_data: dict, git_commit: str = "", files: list[str] = None) -> str:
+    def save(self, tag: str, graph_data: dict, git_commit: str = "", files: list[str] = None,
+             port_layout_authority: str | None = "__default__") -> str:
         """[Golden] 保存快照
 
         Args:
@@ -160,6 +161,9 @@ class SnapshotManager:
             graph_data: SignalGraph.to_dict() 的结果
             git_commit: Git commit hash
             files: 相关的源文件列表
+            port_layout_authority: port-layout provenance marker to embed.
+                Defaults to the current schema id for a fresh save; pass ``None``
+                for a legacy re-save so stale port widths are not promoted.
 
         Returns:
             快照文件路径
@@ -176,6 +180,11 @@ class SnapshotManager:
         data["git_commit"] = git_commit
         data["files"] = files or []
         data["created_at"] = datetime.now(UTC).isoformat()
+        if port_layout_authority == "__default__":
+            from .graph.models import PORT_LAYOUT_AUTHORITY
+            port_layout_authority = PORT_LAYOUT_AUTHORITY
+        if data.get("port_layout_authority") is None and port_layout_authority is not None:
+            data["port_layout_authority"] = port_layout_authority
 
         payload = json.dumps(data, indent=2, ensure_ascii=False)
         size_bytes = len(payload.encode("utf-8"))
