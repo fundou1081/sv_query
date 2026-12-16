@@ -1,14 +1,17 @@
 # P215.3.2e — class 4: element/function/struct/always-aware layout handoff
 
-> **Status**: design draft only (pre-implementation). No source, test, PLAN,
-> CLAIMS, INDEX, cache-version, tool, or user-RTL change is included in this
-> card. This document proposes a shared mechanism, a variant matrix and a
-> bounded decomposition; implementation must wait for an independent,
-> read-only design review (and, if split, a review of the first slice).
+> **Status**: design revision r2 (design only; pre-implementation). The
+> independent design review at target `04934c21` returned **NOT READY**
+> (P0=0 / P1=3 / P2=10; report `/tmp/p215_3_2e_design_review.md`). This
+> revision resolves P1-1/P1-2/P1-3 and incorporates or explicitly registers
+> P2-1..P2-10; implementation must wait for a bounded design **re-review** of
+> those deltas. No source, test, PLAN, CLAIMS, INDEX, cache-version, review
+> artifact, tool, or user-RTL change is included in this card.
 >
 > **Profile**: arch_update.
-> **Baseline**: worktree `69aba6d9`; cache `5.17` / graph semantics `74`
-> (`cache/ast_cache.py:64`, `cache/build_identity.py:15`); snapshot `1.0`
+> **Baseline**: worktree design baseline `69aba6d9`; review target `04934c21`;
+> cache `5.17` / graph semantics `74` (`cache/ast_cache.py:64`,
+> `cache/build_identity.py:15`); snapshot `1.0`
 > (`snapshot_manager.py:31-32`). P215.3.3a/b/c/d are closed. Required stage
 > gate baseline is the P215.3.3d closure gate (105 focused/array tests plus the
 > static no-pytest gate); full canonical is deferred to the series
@@ -25,12 +28,16 @@
 > or port node/edge agreement (P215.3.3d); re-open call-assign destination
 > identity (P215.3.3c).
 >
-> **Recommendation**: the item is too broad for one implementation round. Split
-> into **3.2e-1 element/select layout + per-leaf metadata plumbing** (bounded
-> first slice) and **3.2e-2 function/always/struct/class-property layout
-> handoff**. P215.3.2e stays open until both slices close; P215.3.2f/g and
-> P215.4 stay blocked on the parent item, not on the first slice. See
-> [Recommended decomposition](#9-recommended-decomposition-and-bounded-first-slice).
+> **Split representation (r2, explicit)**: the scheduler keeps **one leaf
+> `P215.3.2e`** with explicit milestones **3.2e-1 element/select + per-leaf
+> metadata** and **3.2e-2 function/always/struct/class-property**, not child
+> plan leaves. `P215.3.2e` is `进行中` until both milestones close; a WIP review
+> gates the transition after 3.2e-1. `P215.3.2f/g` and `P215.4` remain blocked
+> on the **parent** `P215.3.2e`, never on the first milestone alone. This card
+> records that representation so the re-review sees it; the scheduler owns the
+> actual PLAN edit and `./svq-plan` re-stamp. See
+> [Recommended decomposition](#9-recommended-decomposition-and-bounded-first-slice)
+> and [Review disposition](#12-review-disposition-r2).
 
 ## 1. Task card
 
@@ -64,16 +71,25 @@ expected / target:   one select-aware semantic layout source (RefMeta /
                      struct layout and per-ref expression metadata. Element
                      selects are element endpoints with the semantic result
                      width (flattened for subarrays), never fabricated bits.
-                     Unknown remains explicit `None`; no (1,0), syntax default,
-                     neighbour width or name heuristic. Port layout remains
-                     P215.3.3d. Class-3 element/repeat/destination policy is not
-                     widened by this item.
+                     A single `apply_ref_layout` writer/materialization point
+                     owns element width/signed/parent/select facts; later
+                     bit-select/bit-expansion/graph-array passes are
+                     read-only/no-op on width. Unknown remains explicit `None`;
+                     no (1,0), syntax default, neighbour width or name
+                     heuristic. `(0,0)` carries provenance: semantic scalar is
+                     distinct from the syntax/default placeholder. Port layout
+                     remains P215.3.3d. Class-3 element/repeat/destination
+                     policy is not widened by this item.
 acceptance fixture:  E-PACKED2 / E-PACKED3 / E-PACKED3-BIT / E-RANGE3 /
                      E-UNPACKED-ELEM / E-UNPACKED-SUBELEM / E-ARRAY-SCALAR /
                      E-DYNAMIC / E-UNKNOWN / E-PORT / E-GEN / E-PARENT /
                      E-CONCAT / E-CAST / E-TERNARY / E-DRIVERREF /
-                     F-RETURN / F-ARGS / F-GEN-FUNC / F-TASK-OUT /
-                     A-WHOLE / A-SELECTED / S-MEMBER / C-PROP /
+                     IDEMPOTENCE-WIDTH / PACKED-DIMS-ROUNDTRIP /
+                     E-INTERFACE-ELEM / E-STRUCT-ELEM / E-UNPACKED3 /
+                     CLASS3-PARITY / STALE-SNAPSHOT / LIVE-COARSE /
+                     F-RETURN / F-RETURN-SIGNED / F-ARGS / F-GEN-FUNC /
+                     F-TASK-OUT / A-WHOLE / A-SELECTED / S-MEMBER /
+                     C-PROP / C-PROP-REAL / C-PROP-UNKNOWN /
                      N-* negative controls / K-KNOWN rows (below).
 baseline gate:       P215.3.3d required gate (105 tests + static no-pytest);
                      full canonical deferred to series end/P215.6.
@@ -81,17 +97,23 @@ variant matrix:      section 4.
 consumer inventory:  section 5.
 shared mechanism:    one select-aware RefMeta/layout resolver
                      (`scope_resolver` + `layout_resolver`) with per-leaf
-                     metadata maps; one `DriverRef` factory family; one
-                     class-property/function/member layout lookup over semantic
-                     symbols. No second declaration map, no name/width guess,
-                     no per-caller layout special case.
-version/snapshot:    see section 8 (recommended 5.18/75 for slice 1;
-                     5.19/76 for slice 2; snapshot 1.0 + additive markers, no v2).
-closure dependency:  slice 1 depends only on 3.3a-d; slice 2 depends on
-                     slice 1. P215.3.2f/g and P215.4 depend on the whole
-                     P215.3.2e item, not on slice 1 alone.
-design-review:       independent read-only design review required before code;
-                     split/slice-1 approval is the first review question.
+                     metadata maps; one `apply_ref_layout` writer; one
+                     `DriverRef` factory family; one class-property/function/
+                     member layout lookup over semantic symbols. No second
+                     declaration map, no name/width guess, no per-caller layout
+                     special case.
+version/snapshot:    see section 8 (recommended 5.18/75 for milestone 3.2e-1;
+                     5.19/76 for milestone 3.2e-2; snapshot 1.0 + named
+                     fact-family markers with consuming query rules, no v2).
+closure dependency:  3.2e-1 depends only on 3.3a-d; 3.2e-2 depends on 3.2e-1.
+                     P215.3.2f/g and P215.4 depend on the whole P215.3.2e item,
+                     not on milestone 3.2e-1 alone.
+representation:      one leaf `P215.3.2e` with explicit 3.2e-1/3.2e-2
+                     milestones (no child plan leaves); parent remains open
+                     until both milestones close; scheduler owns the PLAN edit.
+design-review:       independent read-only design re-review required for the
+                     r2 deltas before code; milestone 3.2e-1 approval is the
+                     first implementation gate.
 ```
 
 ## 2. Observed evidence and root causes
@@ -154,13 +176,19 @@ not consume the select's own result type and do not share one per-leaf map.
    does the same for summaries (`:798-808`), and `struct_layout` constructs
    both source and destination refs (`:311-326`). None of these copies
    `packed_dims`; future fields will be dropped the same way.
-4. **Element width has several independent writers.** `bit_select_handler`
-   writes parent/child widths from `signal_widths` and syntax defaults
-   (`bit_select_handler.py:427-536`), `bit_expansion` overwrites only 1-bit
-   element children (`:589-610`) and widens parents from select hints
+4. **Element width has several independent writers, and the design must
+   remove them, not merely constrain them.** `bit_select_handler` writes
+   parent/child widths from `signal_widths.get(parent_id, (1,0))` and syntax
+   defaults (`bit_select_handler.py:471-516`), `bit_expansion` overwrites
+   1-bit element children (`:589-610`) and widens parents from select hints
    (`:558-570`), and `graph_builder._fix_array_element_widths` backfills
-   unpacked array elements (`graph_builder.py:610-628`). None owns the
-   element/select fact.
+   unpacked array elements (`graph_builder.py:610-628`). The r2 decision is:
+   the **only** element/select width writer is `apply_ref_layout` over the
+   canonical `RefMeta` fact at the node-creation/reference authority; the three
+   later passes become read-only/no-op on width (they may keep structural
+   duties: parents, `is_array`, `array_element`, BIT_SELECT edges). A row that
+   asserts later-pass no-op is mandatory; wording alone is not proof
+   (iron rule 16).
 5. **`_declared_layout` uses a trailing-name parser as layout authority.**
    It returns `(1,0)` whenever the shared resolver misses and
    `trailing_bit_slice(name)` is non-empty (`assign_extractor.py:574-584`).
@@ -168,12 +196,17 @@ not consume the select's own result type and do not share one per-leaf map.
    and is also used by whole-declaration/call-destination admission
    (`assign_extractor.py:465-485`). A bare generate parent `G[0]` therefore
    looks like a select; a nested element `q[0][0]` gets the wrong placeholder.
-6. **Class-property width has two disagreeing producers.**
-   `class_graph_builder._property_width` uses semantic `bitWidth` (and returns
-   `(0,bw-1)`, losing direction/signed) with a syntax fallback
+6. **Class-property width has two disagreeing producers, and `(0,0)` is
+   ambiguous.** `class_graph_builder._property_width` uses semantic `bitWidth`
+   (and returns `(0,bw-1)`, losing direction/signed) with a syntax fallback
    (`class_graph_builder.py:1694-1729`). `BitSelectHandler._extract_all_widths`
    independently scans syntax dimensions, defaults to `(0,0)`, and overwrites
-   the existing node width (`bit_select_handler.py:108-169`).
+   the existing node width (`bit_select_handler.py:108-169`). A real/unknown
+   property can therefore remain `(0,0)`, and the generic precedence
+   "existing `(0,0)` is a canonical scalar / existing known survives an
+   unknown" makes the target `width=None` unreachable. r2 splits the two
+   meanings with provenance and **deletes** the duplicate syntax writer rather
+   than merging it.
 7. **Function/always layout is placeholder-based and name-scoped.**
    Function return/argument/receiver nodes are created `(1,0)`
    (`function_extractor.py:951-970`, `:999-1020`, `:1209-1268`;
@@ -215,15 +248,19 @@ State axes:
   select depth       = 0 | 1 | >=2 nested selects
   result shape       = scalar 1 bit | packed vector | packed subarray |
                        unpacked scalar element | unpacked vector element
-  producer           = scope_resolver RefMeta | assign/source-node creator |
-                       bit_select_handler | bit_expansion | graph_builder
-                       array pass | always/function/struct creator |
-                       class builder | DriverRef factory
+  producer           = scope_resolver RefMeta | apply_ref_layout (sole writer) |
+                       assign/source-node creator | bit_select_handler
+                       (read-only/no-op on width) | bit_expansion
+                       (read-only/no-op on width) | graph_builder array pass
+                       (read-only/no-op on width) | always/function/struct
+                       creator | class builder | DriverRef factory
   consumer           = node width/signed/parent/bit_range/extra |
                        DriverRef | endpoint binding/precision | endpoint
                        compiler | query bit/claim metadata | snapshot/cache
-  state              = known | explicit unknown (None) | legacy (1,0)/(0,0)
-                       placeholder | structural parent unknown | stale snapshot
+  state              = known | explicit unknown (None) | legacy (1,0)
+                       placeholder | semantic scalar (0,0) |
+                       syntax/default scalar placeholder (0,0) |
+                       structural parent unknown | stale snapshot
 
 Unique fact sources:
   whole declaration width/signed/packed_dims:
@@ -234,10 +271,26 @@ Unique fact sources:
     type (not `value.symbol`). It returns the selected element/bit/range
     result layout, the immediate parent identity (`value` path), the select
     kind, the remaining packed dimensions and the unpacked-array fact.
+    `packed_dims` means the **remaining packed dimensions of the selected
+    result** (q[0]=2, q[0][0]=1, q[0][0][3]=0); it is serialized whenever it
+    differs from 1 so 0 survives cache/snapshot round-trip.
   per-leaf expression metadata:
     one recursive walk of the semantic expression using the same select-aware
     resolver; each leaf ref gets its own width/signed/select/dynamic/packed
     dims. The expression-level result layout is not copied onto every leaf.
+  element/select materialization (single writer):
+    `semantic/layout_resolver.apply_ref_layout(node, refmeta)` is the only
+    writer of element/select width, signed, parent, select/packed-dims/array
+    metadata. It is called once at the authoritative node creation point from
+    the canonical `RefMeta` produced by `resolve_expr` (assign/always paths) or
+    from the node-only fact produced at the same creation point (function/
+    struct/class paths). The transport is the node itself (`width/signed` plus
+    `extra["layout_source"] = "semantic" | "legacy_placeholder" | "unknown"`
+    and `extra["layout_ref"]` when available); there is no second global map.
+    `bit_select_handler`, `bit_expansion` element child handling and
+    `graph_builder._fix_array_element_widths` may set only structural facts
+    (parent, BIT_SELECT edge, `is_array`, `array_element`) and must not write
+    width/signed for an element/select node.
   port layout:
     layout_resolver.port_layout / apply_port_layout (P215.3.3d) — unchanged;
     select/element layout must not repair port nodes.
@@ -262,21 +315,23 @@ Decision table:
 | 6 | packed subelement of an unpacked element (m[0][1]) | select=element, array_element=False (selected value is packed), width=result flat width, parent=m[0] | coarse SignalRef; never BitRef |
 | 7 | nested bit select (q[0][0][3]) | select=bit, base_id=immediate element q[0][0], index=3 | BitRef(q[0][0],3) |
 | 8 | nested range select (a[1][3:0]) | select=range, base_id=a[1], width=abs(msb-lsb)+1, direction preserved | RangeRef; existing class-3 repeat parity unchanged |
-| 9 | dynamic select | dynamic=True; width/signed None unless the semantic result type is independently known; select kind preserved | explicit unknown/COARSE; no width guess |
+| 9 | dynamic select (`q[i][0]`) with known static result type | dynamic=True; width/signed from the static semantic result type (e.g. `(7,0)` for an 8-bit element); `None` only when the static result type is unresolved | dynamic=True, coarse endpoint; never a fabricated bit or an inflated unknown |
 | 10 | select result type unresolved | width/signed None; select kind from structure (element stays element, bit stays bit) | explicit unknown; no (1,0), no 1-bit fallback |
 | 11 | missing symbol / map incomplete | width/signed None | explicit unknown; no map-miss invented width |
 | 12 | multi-ref concat / cast / ternary | each leaf ref gets its own layout; conditions/arms keep their existing metadata | per-ref width/signed present; direct_copy/typed expansion unchanged |
 | 13 | struct/union member | member layout from the packed-member pass / semantic member type | member node/edge unchanged; DriverRef packed dims preserved |
-| 14 | class property | semantic property type width/signed; descending vector form | class node width/signed corrected once; duplicate syntax writer removed |
+| 14 | class property | semantic property type width/signed; descending vector form; `(0,0)` is written only as a semantic scalar with `layout_source="semantic"` | class node width/signed corrected once; duplicate syntax writer deleted; real/unknown -> `None` after two builds |
 | 15 | function return | semantic returnType layout; scalar -> (0,0), packed -> (msb,lsb), unknown -> None | return node width/signed; no (1,0) |
 | 16 | function/task formal argument | semantic formal type layout; unknown -> None | argument summary/mapping nodes; no (1,0) |
 | 17 | always whole destination | shared declaration layout for a whole non-port destination | node width/signed; typed producer policy unchanged |
 | 18 | always selected/element destination | select-aware layout (rows 2-8); port destination excluded | node width/select metadata; no port repair |
 | 19 | generate-local destination | module-relative canonical identity; declaration lookup on the canonical path | no folded top.<name>; parent structural |
 | 20 | bare generate parent `G[0]` | structural parent, no declaration/select fact | width/signed None; not a select, not (1,0) |
-| 21 | existing node already known | preserve when the new fact is unknown; known repairs None/(1,0) for non-port data nodes | unknown never overwrites known |
+| 21 | existing node already known | preserve when the new fact is unknown; known repairs None/(1,0) for non-port data nodes; a semantic scalar `(0,0)` is known, a syntax/default placeholder `(0,0)` is not | unknown never overwrites known; provenance decides `(0,0)` |
 | 22 | existing port node | port authority owns it; select/member layout must not repair it | 3.3d boundary preserved |
-| 23 | stale/legacy snapshot for element/expression facts | legacy marker -> conservative unknown for element/expression layout claims | no false verified; section 8 |
+| 23 | stale/legacy snapshot for element/expression (and 3.2e-2 procedural/class) facts | marker absent/unknown -> query/verification forces the fact family to explicit unknown (or the loader refuses/upgrades the snapshot) | no false verified; section 8 |
+| 24 | later element/array pass runs after the writer | `bit_select_handler`/`bit_expansion`/`graph_builder` are read-only/no-op on width; structural metadata may be added | idempotence test captures width before/after each pass |
+| 25 | class property two builds | semantic helper is the sole creator; syntax duplicate deleted | C-PROP-REAL/C-PROP-UNKNOWN reach `None` and stay `None` |
 
 Unknown / missing propagation:
   `None` is the P215.1/P215.3.3b explicit-unknown sentinel. It is not a 1-bit
@@ -287,13 +342,21 @@ Unknown / missing propagation:
   generate paths remain width/signed None.
 
 Existing-node precedence (non-port data nodes):
-  new node + known fact              -> create with the fact
-  existing None/(1,0) + known fact   -> write known width/signed
+  new node + known fact              -> create with the fact and
+                                        extra["layout_source"]="semantic"
+  existing None/(1,0) + known fact   -> write known width/signed/source
   existing known + known fact        -> preserve existing known (idempotent)
   existing known + unknown fact      -> preserve existing known
-  existing (0,0)                     -> canonical known scalar, not a placeholder
+  existing (0,0) + source semantic   -> canonical known scalar, not a placeholder
+  existing (0,0) + source syntax/    -> placeholder: a semantic fact may replace
+       default/absent                     it; an unresolved semantic fact writes
+                                        None/None, not a preserved scalar
   is_port=True                       -> refuse generic/select repair (3.3d)
   element node already correct       -> no-op (idempotence test builds twice)
+  `(0,0)` without provenance         -> legacy placeholder, not proof of a
+                                        known scalar; class-property semantic
+                                        helper must delete the syntax writer so
+                                        a real property reaches None
 
 Negative-space controls:
   - p[0]/q[0][0]/m[0][1] must not be 1-bit/(1,0)/BitRef; they are element
@@ -303,21 +366,31 @@ Negative-space controls:
     value; a whole multidim copy still has no flat bit identity.
   - an unpacked scalar element must not adopt a vector width; an unpacked
     vector element must not adopt the array count.
-  - a dynamic select must not acquire a guessed width or bit identity.
+  - a dynamic select with a known static result type must keep that width
+    (e.g. 8-bit element), not be inflated to unknown; an unresolved static
+    type is unknown.
+  - a coarse element with known width must not produce a bit-exact *verified*
+    claim; a stale element snapshot without the fact-family marker must not
+    verify a `(1,0)` element.
+  - a later pass must not change a writer-set element width (no-op proof).
   - a port element/select must not be repaired by the element resolver.
   - a class-3 element-only destination/repeat must stay refused; this item does
-    not widen `cutover_contract`/`is_target_edge`.
+    not widen `cutover_contract`/`is_target_edge` or `_destination_layout_ready`.
   - a bare generate parent must not be parsed into a select.
   - whole known declarations, struct whole copies, known ports and existing
     class-3 literal/repeat results stay value-for-value unchanged.
+  - a class-property `(0,0)` from the syntax/default writer must not be treated
+    as a semantic scalar after that writer is deleted.
 
 Forbidden:
   no `value.symbol`-only select layout; no `width or (1,0)`; no syntax/default
   width; no name-prefix/suffix repair; no second declaration map; no select
   re-parse from node-id strings when semantic select metadata exists; no
-  per-caller width special case; no element bit expansion disguised as a width
-  fix; no port repair; no query fallback deletion; no golden refresh/skip to
-  hide a changed width/precision; no snapshot v2 in this item.
+  per-caller width special case; no later pass writing element width; no
+  element bit expansion disguised as a width fix; no port repair; no query
+  fallback deletion; no inert snapshot marker without a consuming rule; no
+  golden refresh/skip to hide a changed width/precision; no snapshot v2 in
+  this item.
 ```
 
 ## 4. Variant matrix
@@ -326,18 +399,18 @@ Rows are split by the recommended slices. `Current` is the observed baseline at
 `69aba6d9`; `Target` is the contract. Rows marked *(fails)* must fail on the
 pre-change tree when they claim a fix.
 
-### 4.1 Slice 1 — element/select layout + per-leaf metadata
+### 4.1 Milestone 3.2e-1 — element/select layout + per-leaf metadata
 
 | # | Input / probe | Current | Target / fixture idea | Negative control |
 |---|---|---|---|---|
 | E-PACKED2 | `logic [1:0][7:0] p; logic [7:0] y; assign y=p[0];` | node `top.p[0]` (1,0); DriverRef width (7,0); coarse edge | node `(7,0)`; DriverRef width/signed agree; element select; coarse edge; no `top.p[0][i]` fabricated | `_bit_edges` unchanged; fanin still `top.p`, not a fabricated bit |
 | E-PACKED3 | `logic [1:0][1:0][7:0] q; assign y=q[1][1];` | node (1,0), BIT `BitRef(top.q[1],1)` *(fails)* | node `(7,0)`, select element, precision COARSE, parent `top.q[1]` | no `top.q[1][1][i]`; no parent widening |
-| E-PACKED3-BIT | `assign y = q[1][1][3];` | either missing or wrong base | `BitRef(top.q[1][1],3)`, node parent `top.q[1][1]`, width (0,0) | not an 8-bit element |
+| E-PACKED3-BIT | `assign y = q[1][1][3];` | already `BitRef(top.q[1][1],3)` (verified), but parent chain `q[1]`/`q[1][1]` widths are `None` and the element chain is not authoritative *(fails on parent chain)* | bit node `(0,0)`, parent `top.q[1][1]`; parent element `(7,0)`, grandparent `(15,0)`; identity unchanged | not an 8-bit element; no fabricated parent width |
 | E-RANGE3 | `logic [7:0] r; assign r={2{a[1][3:0]}};` | existing exact RepeatRef(range) | unchanged exact plan/fanin (K-KNOWN) | must not regress to coarse |
 | E-UNPACKED-ELEM | `logic [1:0][7:0] m[2]; assign w=m[0];` | node (15,0), array_element | unchanged `(15,0)`, array_element, coarse | do not adopt array count `(1,0)` |
 | E-UNPACKED-SUBELEM | `assign z=m[0][1];` | node (1,0), BIT `BitRef(top.m[0],1)` *(fails)* | node `(7,0)`, select element, COARSE, parent `top.m[0]` | not BitRef; no array count |
 | E-ARRAY-SCALAR | `logic s[2]; assign y=s[0];` | scalar unpacked element | width (0,0), array_element, coarse | must not become 8-bit/element-vector |
-| E-DYNAMIC | `assign y=q[i][0];` | dynamic | width/signed None where unresolved; dynamic True; no fabricated bit | no const-index width guess |
+| E-DYNAMIC | `assign y=q[i][0]` (`q` is `[1:0][1:0][7:0]`) | dynamic; static result type is 8 bits | width `(7,0)`, signed False, `dynamic=True`, coarse; `None` only if the static result type is unresolved | no guessed width; do not inflate a known static type to unknown |
 | E-UNKNOWN | `real rr[2]; assign y=rr[0];` | unsupported | width/signed None; explicit unknown | no (1,0)/(0,0) |
 | E-PORT | `input logic [1:0][7:0] p; assign y=p[0];` | port authority | port node unchanged; element child is not a port repair | P-PORT-CENSUS-style no port shadow |
 | E-GEN | generate-local `g[0].q[1][1]` | folded/wrong name possible | canonical `top.g[0].q[1][1]`; parent canonical; no `top.q...` twin | no folded top name |
@@ -345,7 +418,15 @@ pre-change tree when they claim a fix.
 | E-CONCAT | `assign y={a[0], b[1]};` | per-ref width/signed None | each leaf ref has its own width/signed; concat identity unchanged | no expression-level width copied to both |
 | E-CAST | `assign y=$signed(a);` | cast leaf metadata None | leaf `a` keeps declared width/signed; cast remains expression-level | no fabricated typed plan; direct_copy unchanged |
 | E-TERNARY | `assign y=sel ? q[0][0] : r[1];` | arm metadata None | both leaves element/bit layout; conditions/arms unchanged | drivers/conditions unchanged |
-| E-DRIVERREF | always/function/struct source built manually | `packed_dims` dropped | single `DriverRef` factory preserves select/packed_dims/array_element | known class-1/3 edges unchanged |
+| E-DRIVERREF | `DriverRef.from_meta` factory unit round-trip + continuous select consumer (`assign y=q[0][0]`) | manual always/function/struct producers drop `packed_dims`; 3.2e-1 factory is the only new coverage | factory preserves select/packed_dims/array_element; `0` round-trips; continuous consumer metadata agrees | always/function/struct producers are explicitly deferred to 3.2e-2; class-3 `_destination_layout_ready` output unchanged |
+| IDEMPOTENCE-WIDTH | build twice; capture `top.q[1][1]`/`top.m[0][1]` width after extraction, bit_select, bit_expansion, graph array pass | later passes can overwrite | width identical before/after every pass; second build identical | a synthetic later-pass call with the old assignment path must not change width; no-op assertions are mandatory |
+| PACKED-DIMS-ROUNDTRIP | `DriverRef` for `q[0][0][3]` | `packed_dims=0` omitted by `to_dict` (`>1` only) and defaults to 1 on read | serialize whenever `packed_dims != 1`; cache/snapshot round-trip keeps 0 | 2/1/0 all round-trip; class-3 parity unchanged |
+| E-INTERFACE-ELEM | interface member `ifp.p[0]` | interface member layout partial | member select uses the shared resolver only if the member key is explicit; otherwise explicit unknown; never port repair | no folded member name; port owner 3.3d |
+| E-STRUCT-ELEM | packed struct member array/element select | member layout from struct pass | member element select inherits the struct member layout; no duplicate width writer | whole struct copy remains class 1 |
+| E-UNPACKED3 | `logic [7:0] m3 [2][3]; assign y=m3[0][1];` | 3-D unpacked element shape unproven | element address is canonical; width is element type or explicit unknown; no array-count width | no flattened array index guess |
+| CLASS3-PARITY | whole multidim refused; element-only destination/repeat refused; explicit element range accepted | policies consume `packed_dims`/array_element | same three outcomes under the "remaining dims" definition; `_destination_layout_ready` unchanged | *none*; this is a contract parity row |
+| STALE-SNAPSHOT | synthetic/loaded 1.0 payload with element width `(1,0)`, no element/expression marker | marker currently inert; `(1,0)` is not None so a claim can verify | claim is `unknown` (or loader refuses/upgrades); a fresh marked graph uses width `None` only | never verified; no inert marker |
+| LIVE-COARSE | coarse element `(7,0)` in a fresh graph, bit claim on a bit of it | known width could imply a bit-exact claim | coarse element does not yield a bit-exact verified claim unless a typed bit path exists | no fabricated bit; explicit unknown/residual |
 
 Executable ideas:
 
@@ -362,21 +443,24 @@ Executable ideas:
 - Re-run the P215.3.2b `test_multidim_element_select_stays_coarse` and
   P215.3.2d `test_multidim_element_repeat_is_bound_and_exact` as controls.
 
-### 4.2 Slice 2 — function / always / struct / class-property layout
+### 4.2 Milestone 3.2e-2 — function / always / struct / class-property layout
 
 | # | Input / probe | Current | Target / fixture idea | Negative control |
 |---|---|---|---|---|
 | F-RETURN | `function [7:0] f(...); assign y=f(a);` | return node `top.f` (1,0) | semantic return layout `(7,0)`/signed; node/DriverRef agree | call-assign destination identity unchanged |
-| F-RETURN-SCALAR | scalar function | `(1,0)` placeholder | `(0,0)` scalar | no 2-bit placeholder |
+| F-RETURN-SIGNED | `function signed [7:0] f(...)` | `(1,0)` placeholder | signed True survives return/argument nodes | no signedness loss |
+| F-RETURN-SCALAR | scalar function | `(1,0)` placeholder | `(0,0)` scalar with `layout_source="semantic"` | no 2-bit placeholder |
 | F-RETURN-UNKNOWN | function returning unresolved type | (1,0) | width/signed None; explicit unknown | no syntax fallback |
 | F-ARGS | function argument summary/mapping nodes | (1,0) | formal argument layout; unknown -> None | summary edges unchanged |
 | F-GEN-FUNC | function declared inside a generate block and invoked there | not expanded; destination may be known but invocation edges absent | semantic callee resolution expands the active generate function; canonical identity; missing expansion is explicit unknown/residual | no name scan across unrelated scopes |
 | F-TASK-OUT | `always_comb t(a,y);` task output | (1,0) | formal output layout; unknown -> None | task output is not the call-assign destination path |
 | A-WHOLE | `always_comb b=a;` whole vectors | destination pre-created; always whole copy stays legacy | destination width `(7,0)`; typed-producer ownership unchanged (still not `is_target_edge`) | legacy bit shape unchanged |
-| A-SELECTED | `always_comb b[3:0]=q[0][0][3:0];` | selected node width may be (1,0) | select/range layout from slice 1; parent element width 8 | no bit expansion takeover |
+| A-SELECTED | `always_comb b[3:0]=q[0][0][3:0];` | selected node width may be (1,0) | select/range layout from 3.2e-1; parent element width 8 | no bit expansion takeover |
 | S-MEMBER | struct/union member whole copy | member widths known; manual DriverRef drops dims | member layout preserved; DriverRef factory preserves packed dims/select | whole packed struct copy remains class 1 |
-| C-PROP | `class c; logic [7:0] p; endclass` | class node width `(0,7)` from `_property_width` and/or `(0,0)` from syntax writer | one semantic property layout `(7,0)`/signed; idempotent | no syntax/default `(0,0)`; no overwrite by a second writer |
-| C-PROP-UNKNOWN | unsupported/real property | `(0,0)` | width/signed None | no silent 1-bit |
+| C-PROP | `class c; logic [7:0] p; endclass` | class node width `(0,7)` from `_property_width` and/or `(0,0)` from syntax writer | one semantic property layout `(7,0)`/signed; idempotent; syntax writer deleted | no `(0,7)`; no second writer |
+| C-PROP-REAL | `class c; real r; endclass` | `(0,0)` from syntax/default fallback | `(None,None)` after both builds; `layout_source` not semantic scalar | *fails*; no preserved scalar |
+| C-PROP-UNKNOWN | unsupported/unknown property | `(0,0)` | `(None,None)` after both builds | *fails*; no silent 1-bit |
+| C-PROP-TWO-BUILD | any class fixture, build twice | first `(0,0)` may be preserved | semantic helper is the sole creator; second build identical; real/unknown remains None | idempotence proof |
 
 Executable ideas:
 
@@ -408,7 +492,10 @@ semantic declaration facts:
                                    layout gate); _packed_dimensions.
   semantic/layout_resolver.py      signal_layout / signal_packed_dims /
                                    port_layout / apply_port_layout /
-                                   repair_known_layout.
+                                   repair_known_layout; **new**
+                                   apply_ref_layout (sole element/select
+                                   width/signed/parent/select/packed_dims/
+                                   array writer; idempotent).
 
 assign / source-node layout:
   extractors/assign_extractor.py   _declared_layout (trailing parser + (1,0));
@@ -417,22 +504,34 @@ assign / source-node layout:
                                    and _build_ternary_edge_signals (source node
                                    width from name); _attach_driver_contract /
                                    _driver_for_edge (per-ref map); _replication_ref.
+                                   Trailing parser consumers: `_declared_layout`
+                                   (layout; 3.2e-1 changes), whole-declaration/
+                                   call-destination admission `_is_whole_declaration
+                                   _destination` (3.3c; unchanged), and RHS/LHS
+                                   `bit_slice` display in simple/ternary/always
+                                   paths (display-only; unchanged).
 
 element / bit select producers:
   extractors/_common.py            trailing_bit_slice (name parser);
-                                   iter_bit_selects BitSelectHit.element_width.
-  bit_select_handler.py            _extract_all_widths (port + class syntax;
-                                   class property fallback); signal_widths;
-                                   _propagate_instance_widths;
-                                   _create_hierarchical_bit_nodes (parent/child
-                                   width, BIT_SELECT edges).
+                                   iter_bit_selects BitSelectHit.element_width
+                                   (read-only cross-check, not a width writer).
+  bit_select_handler.py            _extract_all_widths (port authority + class
+                                   syntax fallback to be **deleted**);
+                                   signal_widths; _propagate_instance_widths;
+                                   _create_hierarchical_bit_nodes (structural
+                                   parents/BIT_SELECT; read-only/no-op on width
+                                   for element/select nodes in 3.2e-1).
   builder/passes/bit_expansion.py  expand_slice_bit_nodes; create_hierarchical
-                                   _bit_nodes (element_width==1 only; parent
-                                   widening); whole-multidim guards;
+                                   _bit_nodes (structural parents/BIT_SELECT;
+                                   read-only/no-op on element width; parent
+                                   widening removed for element/select nodes);
+                                   whole-multidim guards;
                                    synthesize_missing_bit_bridges.
   graph_builder.py                 _mark_array_base / _mark_unpacked_arrays /
-                                   _fix_instance_array_metadata /
-                                   _fix_array_element_widths (element width backfill).
+                                   _fix_instance_array_metadata (is_array/
+                                   array_element only; read-only/no-op on width);
+                                   _fix_array_element_widths (width backfill
+                                   removed for element/select nodes).
   graph/bit_metadata.py            apply_element_bit_metadata (single-bit only).
   graph/typed_parent.py            typed-parent markers (class 3).
 
@@ -449,8 +548,12 @@ always / function / struct / class:
   builder/passes/struct_layout.py  apply_packed_member_layout;
                                    expand_struct_assignments manual DriverRef.
   class_graph_builder.py           _build_class_property; _property_width
-                                   (semantic + syntax fallback).
-  class_hierarchy.py               inherited property copies.
+                                   (semantic helper; `(0,0)` only as semantic
+                                   scalar with `layout_source`).
+  bit_select_handler.py:108-169    duplicate class-property syntax/default
+                                   writer — **deleted** in 3.2e-2, not merged.
+  class_hierarchy.py               inherited property copies (consume the same
+                                   semantic helper; no second width).
 
 endpoint / typed producer:
   endpoint_binding.py              binding_for_ref (element/packed_dims coarse;
@@ -469,6 +572,9 @@ semantic driver contract:
   semantic/driver_contract.py      DriverRef/ResolvedDriver;
                                    from_meta/to_dict/from_dict;
                                    attach_resolved_driver/get_resolved_driver.
+                                   packed_dims serialization must preserve 0
+                                   (emit when != 1; from_dict default 1 only for
+                                   an absent field).
 
 query / stats / snapshot consumers:
   query/bit_drivers.py             per-bit direct/parent/slice candidates;
@@ -477,7 +583,11 @@ query / stats / snapshot consumers:
   query/signal_traversal.py        array-element traversal.
   query/signal.py                  confidence uses "[" text (bracket heuristic).
   query/verification.py            width-None/declaration-authority guard;
-                                   per-ref metadata is a claim input.
+                                   per-ref metadata is a claim input; must
+                                   consume element/expression fact-family
+                                   provenance (missing/future => explicit
+                                   unknown or loader refusal; marker alone is
+                                   inert).
   cli/core/semantic/trace_common.py  driver_stats/width arithmetic;
                                    array_element handling.
   graph/models.py                  TraceNode width/signed/extra; provenance
@@ -525,9 +635,11 @@ tests / contracts:
 Residual ownership (from P215.3.3d and this design):
 
 ```text
-array element identity                         P215.3.2e slice 1
-N-MISSING-PARENT behavioural test              P215.3.2e slice 1 (element/
-                                               non-port parent path)
+array element identity                         P215.3.2e milestone 3.2e-1
+N-MISSING-PARENT declared-port parent control  stays P215.3.3d/P215.5 (do not
+                                               re-home); 3.2e adds a separate
+                                               non-port element parent control
+                                               and asserts no port shadow
 old-snapshot port_derived tagging              remains P215.5 (snapshot re-save)
                                                + P215.3.2f/g cleanup; not 3.2e
 P-ENDPOINT-STATS ownership intent              endpoint binder/stats are
@@ -536,14 +648,36 @@ P-ENDPOINT-STATS ownership intent              endpoint binder/stats are
                                                unchanged and unknown not
                                                fabricated; stats redesign is
                                                P215.4
-function definition inside generate            P215.3.2e slice 2
-call-argument/function-return folded identity  P215.3.2e slice 2
-class-property width syntax fallback           P215.3.2e slice 2
-generate-parent trailing parser                P215.3.2e slice 1 (layout
-                                               authority boundary); display-only
-                                               parser cleanup may follow
-manual DriverRef field loss                    P215.3.2e slice 1 (factory),
-                                               no function/always layout takeover
+function definition inside generate            P215.3.2e milestone 3.2e-2,
+                                               conditional on the Stage-3
+                                               feasibility probe below
+call-argument/function-return folded identity  P215.3.2e milestone 3.2e-2
+class-property width syntax fallback           P215.3.2e milestone 3.2e-2;
+                                               duplicate writer is deleted
+generate-parent trailing parser                P215.3.2e milestone 3.2e-1
+                                               (layout authority boundary only;
+                                               `_is_whole_declaration_destination`
+                                               and `_replication_ref` unchanged);
+                                               display-only parser may follow
+manual DriverRef field loss                    P215.3.2e milestone 3.2e-1
+                                               (factory); manually constructed
+                                               always/function/struct producers
+                                               are tested in 3.2e-2
+interface-member element select                control in 3.2e-1; nested/array
+                                               member keys remain explicit
+                                               unknown + registered residual
+packed struct member element select             control in 3.2e-1; struct member
+                                               width stays the struct pass owner
+3-D unpacked element                            control in 3.2e-1; canonical
+                                               address or explicit unknown
+signed function return                         control in 3.2e-2
+live coarse element claim                      3.2e-1 regression; coarse is not
+                                               bit-exact verified
+P2-8 feasibility                               Stage-3 probe before 3.2e-2:
+                                               if a generate-local callee symbol
+                                               is unavailable, emit explicit
+                                               unknown and register the residual;
+                                               do not claim the residual closed
 ```
 
 ## 7. Shared mechanism decision
@@ -568,60 +702,90 @@ Use **one select-aware semantic layout path** and **one per-leaf metadata walk**
 3. Add one `DriverRef` factory family:
    - `DriverRef.from_meta(meta)` (preferred);
    - a factory for node-only facts that requires `packed_dims`, `select`,
-     `array_element` explicitly and never defaults them.
-   Replace manual `DriverRef(...)` sites in always/function/struct with these
-   factories; do not add a second contract type.
-4. Make assign source/destination node creation use the per-leaf `RefMeta` map
+     `array_element` explicitly and never defaults them;
+   - `packed_dims` serializes when `!= 1` (preserve 0).
+   In 3.2e-1, use the factory for the continuous-select consumer and factory
+   unit round-trip; migrate the always/function/struct manual producers in
+   3.2e-2 (their placeholder nodes have no slice-1 layout fact). Do not add a
+   second contract type.
+4. **Single writer and transport (P1-1).** `apply_ref_layout` is the only
+   writer of element/select width/signed/parent/select/packed_dims/array
+   facts. It is called at the authoritative node creation point from the
+   `RefMeta` produced by `resolve_expr` (assign/always) or from the node-only
+   fact created at that same point (function/struct/class). The fact is stored
+   on the node (`width/signed`, `extra["layout_source"]`,
+   `extra["layout_ref"]`); no second global canonical-id map. The writer is
+   idempotent: a second known call is a no-op, an unknown call never overwrites
+   known, and the later passes below cannot change the value.
+5. **Later passes are read-only/no-op on element width (P1-1).**
+   `bit_select_handler`, `bit_expansion` element child handling and
+   `graph_builder._fix_array_element_widths` may keep structural duties
+   (parent, BIT_SELECT, `is_array`, `array_element`) but must not write
+   element/select width or signed. Their old width assignments are deleted, not
+   reordered. `iter_bit_selects.element_width` is a read-only cross-check, not
+   a second writer.
+6. Make assign source/destination node creation use the per-leaf `RefMeta` map
    (by canonical ref id) instead of `_declared_layout(name)` /
    `trailing_bit_slice(name)` for selected refs. `_declared_layout` may remain
    only for a whole declaration path with a semantic whole-declaration key.
-5. Make `bit_select_handler`, `bit_expansion` element child handling and
-   `graph_builder` array backfill consume the same element fact. They may keep
-   their structural duties (BIT_SELECT edges, `is_array`, parent links) but may
-   not invent width from signal_widths/syntax/select hints.
-6. Class property, function return/formal and struct member layouts use the
-   same `_symbol_layout/_type_layout` helpers (no new width parser). Function
-   declaration lookup becomes scope-aware; if it cannot be resolved, the
-   expansion is explicit unknown/diagnostic, not a silent empty result.
-7. Use semantic select metadata instead of a trailing-name parser wherever a
-   select fact is needed for layout. The name parser may remain a display
-   fallback only.
+   `_is_whole_declaration_destination` (3.3c) and `_replication_ref` are not
+   changed by this replacement; the parser remains display-only elsewhere.
+7. Class property, function return/formal and struct member layouts use the
+   same `_symbol_layout/_type_layout` helpers (no new width parser). **Delete**
+   the `bit_select_handler` class-property syntax/default writer; do not merge
+   it. Function declaration lookup becomes scope-aware; if it cannot be
+   resolved, the expansion is explicit unknown/diagnostic, not a silent empty
+   result. A Stage-3 feasibility probe precedes 3.2e-2 for generate-local
+   functions.
 
-One shared authority, no duplicated layout logic; no per-caller patches.
+One shared authority, one writer, no duplicated layout logic; no per-caller
+patches.
 
 ## 8. Version, snapshot, build identity and test plan
 
 ### 8.1 Recommended versions
 
 ```text
-slice 1: CACHE_VERSION 5.17 -> 5.18; GRAPH_SEMANTICS_VERSION 74 -> 75.
+milestone 3.2e-1: CACHE_VERSION 5.17 -> 5.18; GRAPH_SEMANTICS_VERSION 74 -> 75.
          Reason: element nodes move from (1,0)/BIT to semantic element
          width/COARSE, and per-leaf DriverRef metadata changes.
-slice 2: CACHE_VERSION 5.18 -> 5.19; GRAPH_SEMANTICS_VERSION 75 -> 76.
+milestone 3.2e-2: CACHE_VERSION 5.18 -> 5.19; GRAPH_SEMANTICS_VERSION 75 -> 76.
          Reason: function/always/struct/class-property node widths/signedness
          and return/argument nodes change.
 SNAPSHOT_VERSION: stays 1.0.
 ```
 
-If a snapshot marker is used, use additive payload metadata, not a
-`SignalGraph.to_dict` schema field (P215.3.3d precedent,
-`graph/models.py:29,32-45,448-449,1001-1024`):
+Use additive payload metadata, not a `SignalGraph.to_dict` schema field
+(P215.3.3d precedent, `graph/models.py:29,32-45,448-449,1001-1024`):
 
 ```text
-recommended:
-  element_layout_authority    = "p215.3.2e-element-v1"   (slice 1)
-  expression_layout_authority = "p215.3.2e-expr-v1"      (slice 2)
+milestone 3.2e-1 owns BOTH fact families:
+  element_layout_authority    = "p215.3.2e-element-v1"
+  expression_layout_authority = "p215.3.2e-expr-v1"
+milestone 3.2e-2 owns procedural/class-property layout:
+  procedural_layout_authority = "p215.3.2e-proc-v1"
 fresh graph/snapshot -> exact marker; missing/unknown/future -> legacy for that
 fact family. Cache hydrate uses the already-required manifest.graph_semantics.
-graph cache identity rejects 5.17/74 after slice 1 and 5.18/75 after slice 2.
+graph cache identity rejects 5.17/74 after 3.2e-1 and 5.18/75 after 3.2e-2.
 ```
 
-If the design reviewer rejects two markers, the contained alternatives are:
-(a) one `class4_layout_authority = "p215.3.2e-v1"` for both slices with a
-documented per-fact caveat, or (b) no marker and register stale snapshots as a
-P215.5 residual, with query facts conservatively unknown only where the query
-guard can distinguish the fact. Do not silently claim stale snapshots are
-fresh.
+**Consuming rule (P1-2, mandatory).** A marker is not evidence by itself.
+`query/verification.py` must read the graph's fact-family provenance and, when
+the relevant marker is absent/unknown/future, force element/expression (and
+procedural/class for 3.2e-2) layout facts to explicit unknown in the claim
+path. The contained alternative is to reject the snapshot at load time (or
+upgrade it by re-elaboration); an inert payload marker that the claim path
+never reads is not acceptable, because the existing
+`port_layout_authority` precedent is not consumed there and node widths such
+as `(1,0)` are not `None` (`query/verification.py:96-134` currently decides
+unknown from `width is None`). A stale 1.0 snapshot with an element node
+`(1,0)` and no marker must not verify a 1-bit element claim. This minimal
+guard is not P215.4 fallback removal; P215.4 still owns the broader redesign.
+
+If the re-review rejects the three markers, the contained alternative is one
+`class4_layout_authority = "p215.3.2e-v1"` plus the same per-fact consuming
+rule, or a P215.5 snapshot-version expansion. Do not silently claim stale
+snapshots are fresh.
 
 ### 8.2 Baseline / fingerprint / snapshots
 
@@ -645,20 +809,46 @@ Add:
 sim/tests/unit/test_p215_3_2e_element_select_layout.py
   E-PACKED2 / E-PACKED3 / E-PACKED3-BIT / E-RANGE3 / E-UNPACKED-ELEM /
   E-UNPACKED-SUBELEM / E-ARRAY-SCALAR / E-DYNAMIC / E-UNKNOWN / E-PORT /
-  E-GEN / E-PARENT / E-CONCAT / E-CAST / E-TERNARY / E-DRIVERREF
-  plus N-* negative controls and K-KNOWN reuse.
+  E-GEN / E-PARENT / E-CONCAT / E-CAST / E-TERNARY / E-DRIVERREF /
+  IDEMPOTENCE-WIDTH / PACKED-DIMS-ROUNDTRIP / E-INTERFACE-ELEM /
+  E-STRUCT-ELEM / E-UNPACKED3 / CLASS3-PARITY / STALE-SNAPSHOT /
+  LIVE-COARSE; plus N-* negative controls and K-KNOWN reuse.
 
 sim/tests/unit/test_p215_3_2e_function_always_layout.py
-  F-RETURN / F-RETURN-SCALAR / F-RETURN-UNKNOWN / F-ARGS / F-GEN-FUNC /
-  F-TASK-OUT / A-WHOLE / A-SELECTED / S-MEMBER / C-PROP / C-PROP-UNKNOWN
-  plus existing function/class/always truth controls.
+  F-RETURN / F-RETURN-SIGNED / F-RETURN-SCALAR / F-RETURN-UNKNOWN / F-ARGS /
+  F-GEN-FUNC / F-TASK-OUT / A-WHOLE / A-SELECTED / S-MEMBER / C-PROP /
+  C-PROP-REAL / C-PROP-UNKNOWN / C-PROP-TWO-BUILD; plus existing
+  function/class/always truth controls.
 ```
+
+Mandatory non-vacuity and proof tests:
+
+- **IDEMPOTENCE-WIDTH**: capture an element node width immediately after the
+  authoritative writer, then after `bit_select_handler`, after
+  `bit_expansion`, and after `graph_builder` array processing; all four values
+  must be identical. Build twice and compare. A test that only checks the final
+  graph is insufficient.
+- **STALE-SNAPSHOT**: load/synthesize a 1.0 payload with element width `(1,0)`
+  and no element/expression marker; assert the claim is `unknown` (or the
+  loader refuses/upgrades), never `verified`. A marked fresh snapshot with the
+  same fixture uses width `None` only.
+- **LIVE-COARSE**: a fresh coarse element with known `(7,0)` must not yield a
+  bit-exact verified claim without a typed bit path.
+- **C-PROP-REAL/C-PROP-UNKNOWN**: two builds must end at `(None,None)`, not
+  preserve a syntax/default `(0,0)`.
+- **PACKED-DIMS-ROUNDTRIP**: `packed_dims` 2/1/0 round-trips through
+  `DriverRef.to_dict/from_dict`, cache and snapshot.
+- **CLASS3-PARITY**: whole-multidim refused, element-only destination/repeat
+  refused, explicit element range accepted; `_destination_layout_ready` output
+  unchanged.
+- **E-DRIVERREF**: factory unit round-trip plus a continuous select consumer;
+  always/function/struct manual producers are deferred to 3.2e-2.
+- N-MISSING-PARENT: add a separate non-port element parent behavioural test;
+  the declared-port parent control remains P215.3.3d/P215.5 and is not replaced.
 
 Adapt only tests whose asserted behavior this item deliberately changes; list
 each adaptation in the implementation record. Do not skip/xfail. For every
-row that claims a fix, the new test must fail on the pre-change tree
-(non-vacuity). Add a behavioural N-MISSING-PARENT test for the element/non-port
-parent path; declared-port parent behavior stays P215.3.3d.
+row that claims a fix, the new test must fail on the pre-change tree.
 
 Run:
 
@@ -684,16 +874,24 @@ C. function/task/always/struct layout and function-in-generate scope
 D. class-property layout (semantic vs syntax producer)
 ```
 
-Recommendation:
+Recommendation and plan representation (explicit):
 
 ```text
-3.2e-1  A + B + generate-parent layout boundary + DriverRef factory plumbing.
-        Bounded: one select resolver, one per-leaf walk, one factory family;
-        no function/always/class-property layout takeover; no bit producer
-        change; no query redesign.
-3.2e-2  C + D, consuming the 3.2e-1 resolver.
-P215.3.2e closes only when both slices are closed and reviewed.
-P215.3.2f/g/P215.4 remain blocked on the parent item.
+The scheduler keeps ONE leaf P215.3.2e (no child plan leaves). The card records
+two milestones inside that leaf:
+  3.2e-1  A + B + generate-parent layout boundary + DriverRef factory plumbing
+          + element/expression fact-family markers and consuming rule.
+          Bounded: one select resolver, one per-leaf walk, one writer
+          (apply_ref_layout), one factory family; later element/array passes
+          are read-only/no-op on width; no function/always/class-property
+          layout takeover; no bit producer change; no query redesign.
+  3.2e-2  C + D, consuming the 3.2e-1 resolver; procedural/class-property
+          marker; manual always/function/struct DriverRef migration; Stage-3
+          function-in-generate feasibility probe before claiming expansion.
+P215.3.2e remains `进行中` and closes only when both milestones are closed and
+reviewed. A WIP review gates the transition after 3.2e-1. P215.3.2f/g and
+P215.4 remain blocked on the parent P215.3.2e, never on 3.2e-1 alone. The
+scheduler owns the PLAN edit/re-stamp; this design card does not edit PLAN.
 ```
 
 Why the first slice is the right boundary:
@@ -708,66 +906,119 @@ Why the first slice is the right boundary:
 - It does not swallow 3.2f/g (no whitelist/legacy deletion), P215.4 (no query
   fallback removal), or P215.5 (no snapshot v2).
 
-If the scheduler rejects the split, implement in the same order as one item but
-keep the same gates and stop after slice 1 for an independent WIP review before
-starting C/D. Do not attempt all four axes in one unreviewed round.
+If the scheduler rejects the milestone representation, implement in the same
+order as one leaf but keep the same gates and stop after 3.2e-1 for an
+independent WIP review before starting C/D. Do not attempt all four axes in one
+unreviewed round. For function-in-generate (P2-8), run the Stage-3 feasibility
+probe first; if a generate-local callee symbol is not available, keep the
+destination/return facts explicit unknown and register the residual rather than
+claiming the milestone closed.
 
 ## 10. Closure criteria
 
 - All acceptance rows above pass on the fixed tree; rows claiming a fix fail on
   the unfixed tree.
-- One shared select/per-leaf layout authority; no duplicate width producer;
-  no name/width guess; explicit unknown preserved.
+- One shared select/per-leaf layout authority and one `apply_ref_layout`
+  writer; later element/array passes prove width no-op; no duplicate width
+  producer; no name/width guess; explicit unknown preserved.
+- `(0,0)` provenance distinguishes a semantic scalar from a syntax/default
+  placeholder; the duplicate class-property writer is deleted; C-PROP-REAL/
+  C-PROP-UNKNOWN reach `None` after two builds.
+- Element/expression (3.2e-1) and procedural/class-property (3.2e-2) markers
+  have a consuming query/verification rule; stale-snapshot and live-coarse
+  claims are `unknown`, not verified.
 - Port authority, call-assign destination authority, class-3 producer policy,
   query fallback removal and snapshot v2 remain untouched (negative controls).
-- `DriverRef` factory preserves select/packed_dims/array_element; manual sites
-  migrated; known class-1/3/port/element-repeat results unchanged.
+- `DriverRef` factory preserves select/packed_dims/array_element and
+  `packed_dims=0`; manual sites migrate in 3.2e-2; known class-1/3/port/
+  element-repeat results unchanged.
 - Element/function/class/always regressions and affected P215.3.2/3.3/4 tests
   pass; static gates pass; required stage gate green.
-- Cache/graph versions and any additive snapshot markers are documented and
-  tested; fingerprint/baselines measured and enumerated.
-- Independent design review, WIP review and final frozen-tree/closure review
-  have no open P0/P1. If split, slice 1 closure does not close P215.3.2e and
-  does not unblock P215.3.2f/g/P215.4 by itself.
+- Cache/graph versions and additive snapshot markers are documented and tested;
+  fingerprint/baselines measured and enumerated.
+- Independent design re-review of the r2 deltas, WIP review and final
+  frozen-tree/closure review have no open P0/P1. Milestone 3.2e-1 closure does
+  not close P215.3.2e and does not unblock P215.3.2f/g/P215.4.
 - No PLAN/CLAIMS/INDEX/current-todo edit is made by this design card; scheduler
   bookkeeping happens at the normal closure step.
 
 ## 11. Open questions / risks / readiness
 
-1. **Split approval.** Approve 3.2e-1 / 3.2e-2, including the rule that only
-   the parent item unblocks P215.3.2f/g/P215.4. This is the main review
-   decision.
-2. **Element endpoint policy.** The first slice makes elements correct
-   *layout/identity* but keeps element selects COARSE (matching P215.3.2b's
-   no-fabricated-bit contract) and does not expand element bits. Confirm that
-   "8-bit element" means node/DriverRef/select layout, not a new bit producer.
-   Bit expansion of element selects, if ever wanted, belongs to P215.3.2f/g or a
-   later explicit item.
-3. **`packed_dims` semantics.** Recommend "remaining packed dimensions of the
-   selected result" (q[0] -> 2, q[0][0] -> 1, q[0][0][3] -> 0) and
-   `array_element=True` only for a select directly on an unpacked array. This
-   must be accepted because class-3 destination/repeat policies consume these
-   fields.
-4. **Class-3 boundary.** Element-only destinations/replication must stay
-   refused in 3.2e even after element layout is known. If the reviewer wants to
-   accept them, that is a P215.3.2d/f producer expansion, not this item.
-5. **Snapshot markers.** Approve two additive fact-family markers (element,
-   expression) or choose the documented fallback. Do not accept "stale
-   snapshots are not evidence" without a mechanical rule.
-6. **Function-in-generate lookup.** A semantic callee symbol / scope-aware
-   declaration lookup is preferred. If pyslang does not expose a usable callee
-   symbol for every invocation, the slice must report explicit unknown and
-   register the residual, not fall back to a broader name scan.
-7. **Class-property producer.** Confirm `_property_width` and the
-   `bit_select_handler` class branch are both replaced by one semantic helper;
-   `(0,bw-1)` must not survive as a second vector convention.
-8. **P-ENDPOINT-STATS.** Ownership intent is: endpoint binder/stats consume
-   layout; 3.2e adds controls but no stats redesign; P215.4 owns broader
-   stats/query semantics.
-9. **Residual from 3.3d.** Old-snapshot `port_derived` tagging is not a 3.2e
-   fact; it remains P215.5/P215.3.2f unless the reviewer explicitly re-homes it.
+1. **Split representation.** Approve one leaf `P215.3.2e` with milestones
+   3.2e-1/3.2e-2 and a WIP review between them; only the parent unblocks
+   P215.3.2f/g/P215.4. The scheduler owns the PLAN edit/re-stamp.
+2. **Element endpoint policy.** Confirm element selects stay COARSE
+   layout/identity facts (8-bit node/DriverRef), not a new bit producer; bit
+   expansion remains P215.3.2f/g or later. This preserves the P215.3.2b
+   no-fabricated-bit contract.
+3. **`packed_dims` semantics.** Confirm "remaining packed dimensions of the
+   selected result" (q[0] -> 2, q[0][0] -> 1, q[0][0][3] -> 0), array_element
+   only for a select directly on an unpacked array, and serialization whenever
+   `packed_dims != 1` (preserve 0). Class-3 parity rows are mandatory.
+4. **Class-3 boundary.** Confirm element-only destinations/replication stay
+   refused; `_destination_layout_ready` output is unchanged; no accidental
+   producer expansion.
+5. **Snapshot markers and consuming rule.** Confirm element + expression are
+   both 3.2e-1 marker families and procedural/class-property is 3.2e-2; the
+   claim path must consume them (explicit unknown or loader refusal) and the
+   stale-snapshot/live-coarse regressions are required. Marker-only embedding
+   is rejected.
+6. **Function-in-generate feasibility.** Run the Stage-3 probe before 3.2e-2.
+   If the callee symbol is unavailable, explicit unknown + registered residual;
+   do not claim the PLAN residual closed by a vacuous "no edge" pass.
+7. **Class-property `(0,0)` provenance.** Confirm the syntax/default writer is
+   deleted (not merged), semantic scalar `(0,0)` is provenance-tagged, and
+   C-PROP-REAL/C-PROP-UNKNOWN reach `None` after two builds.
+8. **Trailing parser scope.** Confirm 3.2e-1 changes `_declared_layout` only;
+   `_is_whole_declaration_destination` (3.3c admission) and `_replication_ref`
+   remain unchanged; the parser is display-only elsewhere.
+9. **P-ENDPOINT-STATS.** Consumer-only ownership: binder/stats read layout;
+   3.2e asserts known stats unchanged/unknown not fabricated; P215.4 owns
+   broader stats/query semantics.
+10. **Residual from 3.3d.** The declared-port N-MISSING-PARENT control stays
+    P215.3.3d/P215.5; 3.2e adds a separate non-port element parent control.
+    Old-snapshot `port_derived` tagging stays P215.5/P215.3.2f.
 
-**Readiness**: this card is ready for independent design review as a
-pre-implementation design. It is not ready for implementation until the split
-and the element endpoint/`packed_dims` decisions are accepted; no code/test/
-PLAN/CLAIMS/INDEX change has been made.
+**Readiness**: r2 addresses P1-1/P1-2/P1-3 and incorporates/registers all P2
+items; it is ready for a bounded independent design **re-review** of the
+deltas. Implementation is not authorized before that re-review closes P0/P1;
+no code/test/PLAN/CLAIMS/INDEX change has been made.
+
+## 12. Review disposition (r2)
+
+```text
+review target: 04934c21 (NOT READY; P0=0 / P1=3 / P2=10)
+report:        /tmp/p215_3_2e_design_review.md
+
+P1-1  resolved: §3 "single writer" block and §7.4-7.5 designate
+      apply_ref_layout as the sole writer/transport; bit_select_handler,
+      bit_expansion and graph_builder are read-only/no-op on width; matrix
+      IDEMPOTENCE-WIDTH + §8.3 require before/after pass and two-build tests.
+P1-2  resolved: §8.1 assigns element + expression markers to 3.2e-1 and
+      procedural/class-property to 3.2e-2; adds a mandatory consuming
+      query/verification rule (explicit unknown or loader refusal) and
+      STALE-SNAPSHOT/LIVE-COARSE regressions.
+P1-3  resolved: §3 precedence splits semantic scalar (0,0) from syntax/default
+      (0,0) via extra["layout_source"]; §5/§7 delete the duplicate class
+      property writer; C-PROP-REAL/C-PROP-UNKNOWN/TWO-BUILD assert None.
+P2-1  incorporated: E-DYNAMIC expects (7,0), dynamic=True, coarse.
+P2-2  incorporated: packed_dims serialized when != 1; PACKED-DIMS-ROUNDTRIP.
+P2-3  incorporated: E-DRIVERREF narrowed to factory unit + continuous select;
+      always/function/struct manual migration deferred to 3.2e-2; class-3
+      readiness parity asserted.
+P2-4  incorporated: CLASS3-PARITY row; remaining-dims definition and
+      _destination_layout_ready/`_replication_ref` unchanged.
+P2-5  incorporated: E-PACKED3-BIT current wording corrected; gap is the parent
+      chain width None, not the bit identity.
+P2-6  incorporated: trailing parser consumers enumerated in §5; only
+      _declared_layout changes; 3.3c admission and _replication_ref unchanged.
+P2-7  incorporated: declared-port N-MISSING-PARENT control stays 3.3d/P215.5;
+      3.2e adds a separate non-port element parent control.
+P2-8  registered/conditional: Stage-3 feasibility probe before 3.2e-2; explicit
+      unknown + residual if unavailable; no vacuous closure claim.
+P2-9  incorporated: E-INTERFACE-ELEM / E-STRUCT-ELEM / E-UNPACKED3 /
+      F-RETURN-SIGNED rows, with residuals for unsupported nested/array keys.
+P2-10 incorporated: LIVE-COARSE regression; coarse known width is not a
+      bit-exact verified claim.
+```
+
