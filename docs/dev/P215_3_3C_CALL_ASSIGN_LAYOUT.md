@@ -1,10 +1,12 @@
 # P215.3.3c — call-assign destination layout authority
 
-> **Status**: implementation WIP, independent WIP reviews complete; final
-> frozen full gate and closure review pending. Design revision r2 was
-> implemented by a DevEco worker in isolated branch commits `452f6f96`
-> (implementation), `fd904820` (WIP P2 fixes) and `c948d3d3` (card
-> claim-contract wording), now merged to main at `c948d3d3`. The independent
+> **Status**: closed. Final frozen full gate 4158/0 (126 deselected, 35
+> subtests); C-247 verified; independent closure review READY WITH CAVEATS
+> P0=0/P1=0/P2=1 (planned docs-only closure) at target `8b4a1056`. Design
+> revision r2 was implemented by a DevEco worker in isolated branch commits
+> `452f6f96` (implementation), `fd904820` (WIP P2 fixes) and `c948d3d3` (card
+> claim-contract wording), now merged to main at `c948d3d3`; final closure
+> bookkeeping is committed at the docs-only closure revision. The independent
 > pre-implementation design review is archived at
 > `docs/validation/reviews/2026-12-16_4015c4e1_design.md` (scheduler copy; the
 > original worker report is `/tmp/p215_3_3c_design_review.md`).
@@ -44,7 +46,24 @@ graph fingerprint:     PASS (2ed313513764) — call-assign shapes not in
                        golden_mini; no baseline refresh justified
 tests:                 22 new P215.3.3c tests; existing P215.3.3b file has 25
                        tests (adapted call-placeholder + undeclared-LHS control)
-final gate:            pending
+final gate:            PASS (4158/0, 126 deselected, 35 subtests; log sha256
+                       31a41268…); C-247 verified
+```
+
+## Final closure outcome
+
+```text
+final frozen full gate:  4158 passed / 0 failed / 126 deselected / 35 subtests
+                         /tmp/gate_p215_3_3c_final1.log sha256 31a41268…
+final-tree diff:         c06f79ae..8b4a1056 sha256 1ab6f22a…
+code/test/tool diff:     1fda363e… (unchanged by docs-only closure)
+closure review:          READY WITH CAVEATS P0=0/P1=0/P2=1 (planned docs-only)
+                         artifact docs/validation/reviews/2026-12-16_8b4a1056_closure.md
+                         sha256 5e54168f…; target 8b4a1056
+claim:                   C-247 verified
+post-closure:            C-247 promoted, plan revision 12/current P215.3.3d,
+                         index/testing/current-todo/card closure bookkeeping;
+                         final docs-only addendum review pending
 ```
 
 ## Design review outcome

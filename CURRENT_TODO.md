@@ -3,15 +3,15 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-16（P215.3.3c implementation WIP：DevEco worker 实现已合并；WIP review READY WITH CAVEATS P0=0/P1=0/P2=1（card wording 已修）；cache 5.16/graph 73；final gate/closure pending；当前项 P215.3.3c）
+> **最后更新**: 2026-12-16（P215.3.3c closed：final frozen full gate 4158/0；C-247 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=1 at 8b4a1056；当前按依赖顺序改为 P215.3.3d）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.3.3c call-assign dst layout authority** `[前置: P215.3.3a, P215.3.3b]` `<进行中>`（implementation WIP；design review READY WITH CAVEATS P0=0/P1=0/P2=9；WIP review READY WITH CAVEATS P0=0/P1=0/P2=1；cache 5.16/graph 73；final gate/closure pending；task card [P215_3_3C_CALL_ASSIGN_LAYOUT.md](docs/dev/P215_3_3C_CALL_ASSIGN_LAYOUT.md)）
-- **前置与选择**: P215.3.3b 已收口；P215.3.3c 的 P215.3.3a/b 前置均已完成，按计划顺序取 call-assign 路径缺口；实现已由 DevEco worker 完成并合并，WIP review READY WITH CAVEATS P0=0/P1=0/P2=1；final gate/closure 待做；P215.3.3d 前置也已满足但留作下一步；P215.4 final fallback deletion 仍被 3.2e/f/g 阻塞。
-- **刚完成**: **P215.3.3b explicit unknown declaration layout** `<已完成>`（24 个回归；final frozen full gate 4135/0、126 deselected、35 subtests；C-246 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=1 at 12f369ec；final docs addendum READY P0=0/P1=0/P2=0 at 47ac1ff5；cache 5.15/graph 72；矩阵、规则卡、残余与复审见 [P215_3_3B_EXPLICIT_UNKNOWN.md](docs/dev/P215_3_3B_EXPLICIT_UNKNOWN.md)；P215.3.3a 保留在 [P215_3_3A_LAYOUT_RESOLVER.md](docs/dev/P215_3_3A_LAYOUT_RESOLVER.md)）
+- **当前 item**: **P215.3.3d port declaration layout authority incl. explicit unknown** `[前置: P215.3.3b]` `<待做>`（先建 task card / 变体矩阵 / consumer inventory；输入 [P215_3_3A_LAYOUT_RESOLVER.md](docs/dev/P215_3_3A_LAYOUT_RESOLVER.md)、[P215_3_3B_EXPLICIT_UNKNOWN.md](docs/dev/P215_3_3B_EXPLICIT_UNKNOWN.md)、[P215_3_3C_CALL_ASSIGN_LAYOUT.md](docs/dev/P215_3_3C_CALL_ASSIGN_LAYOUT.md)、[P215_3_2_COVERAGE.md](docs/dev/P215_3_2_COVERAGE.md)）
+- **前置与选择**: P215.3.3c 已收口；P215.3.3d 的 P215.3.3b 前置已完成，是下一 port owner 且阻塞 P215.3.2e；P215.4 final fallback deletion 仍被 3.2e/f/g 阻塞。
+- **刚完成**: **P215.3.3c call-assign destination layout authority** `<已完成>`（22 个回归；final frozen full gate 4158/0、126 deselected、35 subtests；C-247 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=1 at 8b4a1056；cache 5.16/graph 73；矩阵、规则卡、残余与复审见 [P215_3_3C_CALL_ASSIGN_LAYOUT.md](docs/dev/P215_3_3C_CALL_ASSIGN_LAYOUT.md)；P215.3.3b 保留在 [P215_3_3B_EXPLICIT_UNKNOWN.md](docs/dev/P215_3_3B_EXPLICIT_UNKNOWN.md)）
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。
@@ -24,11 +24,11 @@
   - bit layout CLI：signed/zero/truncation 目标路径 PASS。
   - P211 scope matrix：**19 pass / 0 xfail**；root scope 行已收口，P211.6/P211.7 未完成前仍不宣称 issue 完成。
 - **执行顺序（按前置）**:
-  - P215.3.3b（已完成）→ **P215.3.3c**（当前）→ P215.3.3d → P215.3.2e → P215.3.2f → P215.3.2g → P215.4 → P215.5 → P215.6
+  - P215.3.3b（已完成）→ P215.3.3c（已完成）→ **P215.3.3d**（当前）→ P215.3.2e → P215.3.2f → P215.3.2g → P215.4 → P215.5 → P215.6
   - P215.3.2e 前置：P215.3.3a/b/c/d；P215.3.2f 前置：P215.3.2e；P215.3.2g 前置：P215.3.2f
-  - P215.3.3c 前置：P215.3.3a/b；P215.3.3d 前置：P215.3.3b（已满足，留待下一步）
+  - P215.3.3c 已完成；P215.3.3d 前置：P215.3.3b（已完成），当前项
   - P215.4 现标 **阻塞**；`stash@{0}`（c359d7fe…）中的 WIP query slice 不在 main，不算当前计划进展，也不能算闭环
-  - 已做：P215.1、P215.2、P215.3.1、P215.3.2a-d、P215.3.3a、P215.3.3b、P215.4a、P215.4b（详见 [PLAN.md](PLAN.md)）
+  - 已做：P215.1、P215.2、P215.3.1、P215.3.2a-d、P215.3.3a、P215.3.3b、P215.3.3c、P215.4a、P215.4b（详见 [PLAN.md](PLAN.md)）
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 

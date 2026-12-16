@@ -12,7 +12,7 @@
 |---|---|---|
 | 源码规模 | 195 文件 / 62,214 行 | `find src -name "*.py"`（2026-12-16 实测） |
 | 测试规模 | 598 测试文件 / 86,855 行 + 196 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"` / `-name "*.v"`（2026-12-16 实测） |
-| 全量 (canonical) | **4158 passed / 0 xfailed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-16 P215.3.3c call-assign destination layout authority（22 new tests; WIP review READY WITH CAVEATS P0=0/P1=0/P2=1; final frozen full gate/closure pending; C-247 scoped; cache 5.16 / graph semantics 73; process version process-2026-12-15.9）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
+| 全量 (canonical) | **4158 passed / 0 xfailed / 0 failed** ✅ (`sim/tests/`, `-m "not opensource"`; **0 skipped** / **0 unexecuted** / 126 `deferred` (opensource suite); 35 subtests) | **2026-12-16 P215.3.3c call-assign destination layout authority（22 new tests; final frozen full gate 4158/0; C-247 verified; closure review READY WITH CAVEATS P0=0/P1=0/P2=1 at 8b4a1056; cache 5.16 / graph semantics 73; process version process-2026-12-15.9）**（本机；deferred 口径）。**0 skipped 与 0 failed 都不是健康指标**，状态口径见 TESTING §语义测试 |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
@@ -71,7 +71,7 @@
 | [dev/P215_3_2_COVERAGE.md](dev/P215_3_2_COVERAGE.md) | **P215.3.2**: bit producer coverage inventory and staged class plan; class 3 literal/repeat takeover |
 | [dev/P215_3_3A_LAYOUT_RESOLVER.md](dev/P215_3_3A_LAYOUT_RESOLVER.md) | **P215.3.3a**: shared semantic layout resolver; closed C-245 verified (final closure READY WITH CAVEATS) |
 | [dev/P215_3_3B_EXPLICIT_UNKNOWN.md](dev/P215_3_3B_EXPLICIT_UNKNOWN.md) | **P215.3.3b**: explicit unknown for unresolved declaration layout — closed; final frozen full gate 4135/0; C-246 verified; port layout owned by P215.3.3d |
-| [dev/P215_3_3C_CALL_ASSIGN_LAYOUT.md](dev/P215_3_3C_CALL_ASSIGN_LAYOUT.md) | **P215.3.3c**: call-assign destination layout authority — implementation WIP; design review READY WITH CAVEATS; WIP review READY WITH CAVEATS P2 fixed; final gate/closure pending |
+| [dev/P215_3_3C_CALL_ASSIGN_LAYOUT.md](dev/P215_3_3C_CALL_ASSIGN_LAYOUT.md) | **P215.3.3c**: call-assign destination layout authority — closed; final frozen full gate 4158/0; C-247 verified; closure review READY WITH CAVEATS P0=0/P1=0/P2=1 at 8b4a1056; next P215.3.3d |
 | [dev/P215_4_QUERY_PROVENANCE.md](dev/P215_4_QUERY_PROVENANCE.md) | **P215.4a**: query provenance root fix (relative BUS offsets, scalar fill, semantic driver stats; re-review READY WITH CAVEATS + delta READY, P2-2 fixed; direct literal claim closed by P215.3.2d, concat/chain/struct/bridge residuals in P215.4b/P215.4) |
 | [dev/SNAPSHOT_SURFACE.md](dev/SNAPSHOT_SURFACE.md) | **快照能力面矩阵 (P158.9.2)**: 字段级保真 / 命令级支持面 / 显式不保证清单 |
 | [dev/CLAIMS.md](dev/CLAIMS.md) | **claim 台账**: 公开能力的证据与状态 |
@@ -276,6 +276,7 @@
 | [validation/reviews/2026-12-16_4015c4e1_design.md](validation/reviews/2026-12-16_4015c4e1_design.md) | **P215.3.3c design review**: READY WITH CAVEATS; P0=0/P1=0/P2=9; call-assign canonical identity + shared layout direction approved; P2 clarifications to incorporate before coding; reviewer worker session `ses_d833bbef4ffeGX9aouR7ukl1Zm` (sha256 a5d855d9…) |
 | [validation/reviews/2026-12-16_452f6f96_wip.md](validation/reviews/2026-12-16_452f6f96_wip.md) | **P215.3.3c WIP round 1**: READY WITH CAVEATS; P0=0/P1=0/P2=3; shared destination authority accepted for WIP/merge; C-HIER/C-MISSING, predicate hardening and load-bearing tests P2; reviewer worker session `ses_d82d572a3ffe79igqnzHL8se1R` (sha256 5ee94d40…) |
 | [validation/reviews/2026-12-16_fd904820_wip_rereview.md](validation/reviews/2026-12-16_fd904820_wip_rereview.md) | **P215.3.3c WIP P2 delta re-review**: READY WITH CAVEATS; P0=0/P1=0/P2=1 (card claim-contract wording fixed at c948d3d3); code/test P2s resolved; reviewer worker session `ses_d82d572a3ffe79igqnzHL8se1R` (sha256 fb3405a7…) |
+| [validation/reviews/2026-12-16_8b4a1056_closure.md](validation/reviews/2026-12-16_8b4a1056_closure.md) | **P215.3.3c final closure**: READY WITH CAVEATS; P0=0/P1=0/P2=1; frozen code/test/tool tree safe to close; final gate 4158/0; only planned docs-only C-247/PLAN/card/index closure remains (sha256 5e54168f…) |
 | [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |
