@@ -2,9 +2,12 @@
 
 > **Status**: implementation WIP; design r3 was approved READY WITH CAVEATS
 > (P0=0/P1=0/P2=4 at `6cfb98ea`), implementation worker commits `d67b2df3` and
-> `e4493068` are merged. WIP review round 1 READY WITH CAVEATS P0=0/P1=0/P2=12
-> at `d67b2df3`; WIP delta re-review READY WITH CAVEATS P0=0/P1=0/P2=3 at
-> `e4493068`. Final independent closure review and docs closure are pending.
+> `e4493068` are merged, plus post-WIP static/array fixes in `1637f5bd`. WIP
+> review round 1 READY WITH CAVEATS P0=0/P1=0/P2=12 at `d67b2df3`; WIP delta
+> re-review READY WITH CAVEATS P0=0/P1=0/P2=3 at `e4493068`. The array bridge
+> regression was found after WIP review and is fixed in `1637f5bd` (element
+> identity remains P215.3.2e). Required tests and static gates pass; final
+> independent closure review and docs closure are pending.
 > Per user instruction (2026-12-16), the full canonical suite may remain red
 > until this incremental series completes; the required item test subset and
 > static gates are the stage gate, and the series-end full gate remains P215.6.
@@ -476,8 +479,8 @@ per-file signed:  inst_demo 6, minimal_3module 11, minimal_arbiter 5,
 fingerprint:      check_graph_fingerprint PASS (2ed313513764), unchanged
 tests:            test_p215_3_3d_port_layout.py (28 tests) plus adapted
                   build-identity/3.3b/3.3c/3.3a control expectations;
-                  98 focused tests passed (P215.3.3d + 3.3a/b/c + build
-                  identity + graph baseline)
+                  98 focused tests passed; array regression files (p197_22/
+                  p197_24) 7 passed after 1637f5bd; static gate passes
 ```
 
 ## WIP review P2 dispositions (d67b2df3)
