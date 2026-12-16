@@ -1,12 +1,12 @@
 # P215.3.2e — class 4: element/function/struct/always-aware layout handoff
 
-> **Status**: design revision r2 (design only; pre-implementation). The
-> independent design review at target `04934c21` returned **NOT READY**
-> (P0=0 / P1=3 / P2=10; report `/tmp/p215_3_2e_design_review.md`). This
-> revision resolves P1-1/P1-2/P1-3 and incorporates or explicitly registers
-> P2-1..P2-10; implementation must wait for a bounded design **re-review** of
-> those deltas. No source, test, PLAN, CLAIMS, INDEX, cache-version, review
-> artifact, tool, or user-RTL change is included in this card.
+> **Status**: design revision r2; independent design re-review at `1cb6d426`
+> returned **READY WITH CAVEATS** (P0=0 / P1=0 / P2=6). Implementation gate is
+> open for the 3.2e-1 slice after the P2-A/B/C clarifications in the first
+> batch; P2-E belongs to 3.2e-2, P2-F to P215.4. No source/test/cache-version
+> change exists yet. The split is represented as single leaf P215.3.2e with
+> 3.2e-1/3.2e-2 milestones; P215.3.2f/g and P215.4 remain blocked on the
+> parent item.
 >
 > **Profile**: arch_update.
 > **Baseline**: worktree design baseline `69aba6d9`; review target `04934c21`;
