@@ -41,6 +41,7 @@ class PortLayout(NamedTuple):
     signed: bool | None
     status: str
     direction: str | None = None
+    array_count: int | None = None
 
 
 def signal_symbols_state(adapter: Any, module: Any) -> tuple[dict, bool]:
@@ -168,6 +169,26 @@ def _is_unsupported_port_decl(port: Any) -> bool:
     return False
 
 
+def _array_count(decl: Any) -> int | None:
+    """Unpacked-array element count from the port declaration range."""
+    if decl is None:
+        return None
+    typ = getattr(decl, "type", None)
+    if typ is None:
+        typ = getattr(getattr(decl, "declaredType", None), "type", None)
+    if typ is None or not getattr(typ, "isUnpackedArray", False):
+        return None
+    rng = getattr(typ, "range", None)
+    if rng is None:
+        return None
+    def _v(side):
+        return int(getattr(side, "value", side))
+    try:
+        return abs(_v(rng.left) - _v(rng.right)) + 1
+    except (TypeError, ValueError):
+        return None
+
+
 def _port_direction(adapter: Any, decl: Any) -> str | None:
     if decl is None:
         return None
@@ -201,17 +222,17 @@ def port_layout(adapter: Any, scope: Any, port_name: str) -> PortLayout:
         width, signed, _is_array, _dims = _symbol_layout(symbol)
         if width is None:
             return PortLayout(None, None, STATUS_DECLARED_UNSUPPORTED,
-                              _port_direction(adapter, decl))
+                              _port_direction(adapter, decl), _array_count(decl))
         return PortLayout(width, signed, STATUS_KNOWN,
-                          _port_direction(adapter, decl))
+                          _port_direction(adapter, decl), _array_count(decl))
     if _is_unsupported_port_decl(decl):
         return PortLayout(None, None, STATUS_DECLARED_UNSUPPORTED,
-                          _port_direction(adapter, decl))
+                          _port_direction(adapter, decl), _array_count(decl))
     if not map_complete:
         return PortLayout(None, None, STATUS_MAP_INCOMPLETE,
-                          _port_direction(adapter, decl))
+                          _port_direction(adapter, decl), _array_count(decl))
     return PortLayout(None, None, STATUS_DECLARED_MISSING,
-                      _port_direction(adapter, decl))
+                      _port_direction(adapter, decl), _array_count(decl))
 
 
 def port_member_layout(adapter: Any, scope: Any, member_key: str) -> PortLayout:

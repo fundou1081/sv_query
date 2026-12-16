@@ -528,6 +528,23 @@ P-ENDPOINT-STATS remains owned by P215.3.2e/P215.4 (no port layout fact in 3.3d)
 The WIP reviewer accepted merge for the incremental series with these residuals
 recorded; they must be closed or explicitly carried before final series closure.
 
+
+## Post-WIP regression fix (unpacked-array bridge)
+
+```text
+test_p197_22_array_range::test_driven_array_missing_element_is_not_parent_bus_bit
+passed at db51a8ca and failed after 3.3d.  Root cause: the old instance-port
+width for an unpacked array was the array count (e.g. (3,0)); 3.3d correctly
+sets element width (31,0).  `_synthesize_missing_bit_bridges` used node width as
+the unpacked-array element count, so it synthesized mem[0..31] instead of
+mem[0..3] and attached the sub driver to the out-of-range mem[9].
+Fix: PortLayout now carries the declaration's unpacked `array_count`; driver/
+connection port nodes store it in `extra["array_count"]`; array-base bit
+bridges use that count (and equal-width bus bridges skip array metadata).
+Element identity remains P215.3.2e.  test_p197_22 + p197_24 + P215.3.3d suites
+pass; baselines/fingerprint unchanged.
+```
+
 ## Design re-review P2 dispositions (round 3; P2-20..P2-23)
 
 | P2 | Explicit disposition |

@@ -246,7 +246,6 @@ class GraphBuilder:
         attach_expression_ir(GraphBuildContext(
             self.graph, self.adapter, instance_paths=self._instance_paths))
 
-
     def _expand_slice_bit_nodes(self):
         expand_slice_bit_nodes(GraphBuildContext(
             self.graph, self.adapter, target_module=self.target_module,
@@ -579,12 +578,9 @@ class GraphBuilder:
     @staticmethod
     def _mark_array_base(node, elem, *, set_width: bool = True) -> None:
         node.extra["is_array"] = True
-        # P215.3.3d: array metadata may mark a port element but must not invent
-        # a port base width/signed; the declaration authority owns those.
-        if getattr(node, "is_port", False):
+        if getattr(node, "is_port", False):  # 3.3d: authority owns port width
             return
-        bw = getattr(elem, "bitWidth", None)
-        if set_width and isinstance(bw, int) and bw > 0:
+        if set_width and isinstance((bw := getattr(elem, "bitWidth", None)), int) and bw > 0:
             node.width = (0, 0) if bw == 1 else (bw - 1, 0)
             node.is_signed = bool(getattr(elem, "isSigned", False))
 

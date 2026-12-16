@@ -456,10 +456,12 @@ class DriverExtractor:
                     line=port_line,
                     is_signed=None,
                 )
-                diagnostic = apply_port_layout(
-                    node, port_layout(self.adapter, module, port_name))
+                layout = port_layout(self.adapter, module, port_name)
+                diagnostic = apply_port_layout(node, layout)
                 if diagnostic is not None:
                     result.unknowns.append(diagnostic)
+                if layout.array_count is not None:
+                    node.extra["array_count"] = layout.array_count
                 result.nodes.append(node)
 
     def _infer_port_kind(self, direction: str) -> NodeKind:

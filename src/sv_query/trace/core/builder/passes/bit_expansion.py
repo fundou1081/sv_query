@@ -332,6 +332,9 @@ def expand_bus_conn_bit_bridges(ctx: GraphBuildContext):
             continue
         if snode.width is None or dnode.width is None:
             continue
+        if any((n.extra or {}).get("is_array")
+               or (n.extra or {}).get("array_count") for n in (snode, dnode)):
+            continue  # unpacked array element identity is P215.3.2e
         if snode.width != dnode.width:
             continue  # 非同宽 → 位映射不可同构推断, 跳过 (防错桥)
         # width=(msb,lsb) 方向不定 → min/max 枚举
@@ -729,9 +732,16 @@ def synthesize_missing_bit_bridges(ctx: GraphBuildContext) -> None:
                 continue
             if dst_node.kind.name in ("CONST", "OP_TERNARY", "OP_CASE"):
                 continue
-            w = width_of(src_node)
-            if not w or w <= 1 or w != width_of(dst_node):
-                continue
+            src_count = (src_node.extra or {}).get("array_count")
+            dst_count = (dst_node.extra or {}).get("array_count")
+            if src_count or dst_count:
+                if not src_count or src_count != dst_count:
+                    continue
+                w = src_count
+            else:
+                w = width_of(src_node)
+                if not w or w <= 1 or w != width_of(dst_node):
+                    continue
 
             # DRIVER 只对**直接拷贝**（assign y = a）做同索引位桥：
             # 算术/逻辑表达式（s = a + b）的位映射不是同索引（进位/移位），

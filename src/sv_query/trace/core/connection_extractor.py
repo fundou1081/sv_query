@@ -498,6 +498,31 @@ class ConnectionExtractor:
                 src=inst_port_id, dst=parent,
                 kind=EdgeKind.CONNECTION, assign_type="connection"))
 
+    def _build_port_node(self, result, inst_path: str, inst_module_name: str,
+                         port_name: str, direction: str, module_ports: dict,
+                         owning_scope):
+        """Create one connection port node from the declaration authority."""
+        kind = self._port_kind(direction)
+        extra = self._port_extra(port_name, module_ports, direction, inst_module_name)
+        node = TraceNode(
+            id=f"{inst_path}.{port_name}", name=port_name, module=inst_path,
+            kind=kind, width=None, is_port=True, is_clock=False, is_reset=False,
+            is_signed=None, extra={**extra, "width": None})
+        layout = port_layout(self.adapter, owning_scope, port_name)
+        if layout.status == STATUS_NOT_DECLARED:
+            # Missing module definition / undeclared connection target: explicit
+            # unknown, never the legacy (1,0) neighbour fallback.
+            node.width = None
+            node.is_signed = None
+            node.extra["width"] = None
+        else:
+            diagnostic = apply_port_layout(node, layout)
+            if diagnostic is not None:
+                result.unknowns.append(diagnostic)
+        if layout.array_count is not None:
+            node.extra["array_count"] = layout.array_count
+        return node
+
     def _extract_port(self, result, inst_path: str, inst_module_name: str,
                       signal_name: str, port_name: str, direction: str,
                       module_ports: dict, owning_scope,
@@ -514,26 +539,10 @@ class ConnectionExtractor:
             result.interface_links.append(
                 (inst_path, port_name, iface_name, list(iface_members),
                  f"{iface_scope}.{signal_name}"))
-        kind = self._port_kind(direction)
-        extra = self._port_extra(port_name, module_ports, direction, inst_module_name)
         inst_port_id = f"{inst_path}.{port_name}"
-        node = TraceNode(
-            id=inst_port_id, name=port_name, module=inst_path, kind=kind,
-            width=None, is_port=True,
-            is_clock=False, is_reset=False,
-            is_signed=None,
-            extra={**extra, "width": None})
-        layout = port_layout(self.adapter, owning_scope, port_name)
-        if layout.status == STATUS_NOT_DECLARED:
-            # Missing module definition / undeclared connection target: explicit
-            # unknown, never the legacy (1,0) neighbour fallback.
-            node.width = None
-            node.is_signed = None
-            node.extra["width"] = None
-        else:
-            diagnostic = apply_port_layout(node, layout)
-            if diagnostic is not None:
-                result.unknowns.append(diagnostic)
+        node = self._build_port_node(
+            result, inst_path, inst_module_name, port_name, direction,
+            module_ports, owning_scope)
         result.nodes.append(node)
         if iface is not None:
             return
