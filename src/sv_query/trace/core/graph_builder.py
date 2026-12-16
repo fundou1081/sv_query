@@ -34,6 +34,7 @@ from .connection_extractor import ConnectionExtractor  # [P1 cycle 9b] re-export
 from .driver_extractor import DriverExtractor  # [P1 cycle 8] re-export 保兼容
 from .graph.models import EdgeKind, NodeKind, SignalGraph, TraceEdge
 from .semantic.endpoint_binder import EndpointBinder
+from .semantic.layout_resolver import has_authoritative_layout
 from .semantic_adapter import SemanticAdapter
 
 logger = logging.getLogger(__name__)
@@ -608,10 +609,7 @@ class GraphBuilder:
         self._fix_array_element_widths()
 
     def _fix_array_element_widths(self):
-        """[iter_307 / PLAN P13.6] unpacked array 元素节点宽度回填。
-
-        `logic [7:0] mem [0:3];` 的元素节点 `mem[1]` 之前是 (1,0)，这里回填元素宽度。
-        """
+        """[iter_307] unpacked array 元素宽度回填（仅占位节点；语义/unknown 只读）。"""
         self._mark_unpacked_arrays()
         for node_id in list(self.graph.nodes()):
             node = self.graph.get_node(node_id)
@@ -619,7 +617,8 @@ class GraphBuilder:
             parent = self.graph.get_node(parent_id) if parent_id else None
             if node is None or parent is None or not (parent.extra or {}).get("is_array"):
                 continue
-            if node.width in (None, (1, 0)) and parent.width not in (None, (1, 0)):
+            if (not has_authoritative_layout(node)
+                    and parent.width not in (None, (1, 0))):
                 node.width, node.is_signed = parent.width, parent.is_signed
                 node.bit_range = node.parent_bit_start = node.parent_bit_end = None
             node.parent = parent_id

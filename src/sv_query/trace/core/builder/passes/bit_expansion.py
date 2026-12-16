@@ -598,6 +598,9 @@ def create_hierarchical_bit_nodes(ctx: GraphBuildContext):
                 # extractor fallback (1,0) means two bits; only overwrite when the
                 # semantic result width is 1. Arrays-of-vectors stay at element
                 # width; multi-dimensional packed selects keep their real width.
+                # P215.3.2e: explicit unknown is read-only for width just like
+                # semantic; structural ElementSelect metadata (parent / bit
+                # position) is still applied below.
                 semantic_layout = has_authoritative_layout(child_node)
                 if (j == len(chain) - 1 and hit.select_kind == 'ElementSelect'
                         and hit.element_width == 1):

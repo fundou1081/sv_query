@@ -440,8 +440,35 @@ endmodule""")
     assert all(width is None for width in records.values()), records
 
 
+def test_array_pass_does_not_backfill_unknown_child_of_known_parent(monkeypatch):
+    from sv_query.trace.core import graph_builder as gb_mod
+    from sv_query.trace.core.graph.models import NodeKind, SignalGraph, TraceNode
+
+    builder = object.__new__(gb_mod.GraphBuilder)
+    builder.graph = SignalGraph()
+    parent = TraceNode(id="top.arr", name="arr", module="top",
+                       kind=NodeKind.SIGNAL, width=(15, 0))
+    parent.extra["is_array"] = True
+    unknown_child = TraceNode(id="top.arr[0]", name="arr[0]", module="top",
+                              kind=NodeKind.SIGNAL, width=None)
+    unknown_child.extra["layout_source"] = "unknown"
+    plain_child = TraceNode(id="top.arr[1]", name="arr[1]", module="top",
+                            kind=NodeKind.SIGNAL, width=None)
+    for node in (parent, unknown_child, plain_child):
+        builder.graph.add_trace_node(node)
+    monkeypatch.setattr(gb_mod.GraphBuilder, "_mark_unpacked_arrays",
+                        lambda self: None)
+    gb_mod.GraphBuilder._fix_array_element_widths(builder)
+    # Explicit unknown is read-only for width even with a known-width parent.
+    assert unknown_child.width is None
+    # Structural duties still run; a plain placeholder still backfills.
+    assert unknown_child.parent == "top.arr"
+    assert unknown_child.extra.get("array_element") is True
+    assert plain_child.width == (15, 0)
+
 
 # ------------------------------------------------- PACKED-DIMS-ROUNDTRIP
+
 
 @pytest.mark.parametrize("dims", [2, 1, 0])
 def test_packed_dims_roundtrip(dims):
@@ -591,13 +618,14 @@ endmodule""", "top.p[0]")
     assert stale.get_node("top.p[0]").parent == "top.p"
     assert verification._legacy_element_claim_unknown(stale, "top.p[0]") is True
     assert verification._claim_unknown_layout_reason(
-        stale, "top.p[0]", "top.y", set()) != ""
+        stale, "top.y", "top.p[0]", set()) != ""
 
 
 def test_stale_no_parent_select_is_covered_by_expression_marker():
-    # Robustness residual: a synthetic legacy node with no parent/array_element
-    # is not caught by the element-node guard, but the selected DriverRef is
-    # caught by the expression fact-family guard (no false verified path).
+    # A synthetic legacy node with no parent/array_element is not caught by the
+    # element-node guard, but a selected DriverRef is caught by the expression
+    # fact-family guard.  The companion no-resolved-driver test below covers
+    # the older payload shape where the edge carries no DriverRef at all.
     stale = _stale_element_graph("""module top();
   logic [1:0][7:0] p;
   logic [7:0] y;
@@ -609,6 +637,36 @@ endmodule""", "top.p[0]")
     ref = DriverRef(id="top.p[0]", base_id="top.p", width=(1, 0),
                     select=("element", 0, None), packed_dims=1)
     assert verification._legacy_expression_claim_unknown(stale, ref) is True
+
+
+def test_stale_no_resolved_driver_claim_is_unknown():
+    """No-parent selected node + edge without resolved_driver must not verify."""
+    src = """module top();
+  logic [1:0][7:0] p;
+  logic [7:0] y;
+  assign y = p[0];
+endmodule"""
+    graph = _graph(src)
+    assert verification._claim_unknown_layout_reason(
+        graph, "top.y", "top.p[0]", set()) == ""  # fresh marked graph verifies
+    payload = copy.deepcopy(graph.to_dict())
+    for key in ("element_layout_authority", "expression_layout_authority"):
+        payload.pop(key, None)
+    for node in payload.get("nodes", []):
+        if node.get("id") == "top.p[0]":
+            node["width"] = [1, 0]
+            node["parent"] = None
+            node["extra"] = {}
+    for edge in payload.get("edges", []):
+        if edge.get("src") == "top.p[0]" and edge.get("dst") == "top.y":
+            (edge.get("extra") or {}).pop("resolved_driver", None)
+    stale = SignalGraph.from_dict(payload)
+    apply_snapshot_provenance(stale, payload)
+    assert stale.get_node("top.p[0]").parent is None
+    assert verification._driver_edge_target_refs_unknown(
+        stale, "top.p[0]", "top.y") is True
+    assert verification._claim_unknown_layout_reason(
+        stale, "top.y", "top.p[0]", set()) != ""
 
 
 def test_fresh_snapshot_element_claim_is_marked():

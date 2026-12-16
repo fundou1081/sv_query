@@ -11,6 +11,7 @@ import logging
 import networkx as nx
 
 from ..graph import contracts
+from ..graph.models import EdgeKind
 from ..semantic.driver_contract import get_resolved_driver
 from .expr_bit_mapping import packed_member_has_unknown_parent_mapping
 
@@ -168,8 +169,15 @@ def _ref_layout_unknown(graph, ref) -> bool:
 
 def _driver_edge_target_refs_unknown(graph, src: str, dst: str) -> bool:
     for edge in graph.get_edges(src, dst):
+        if edge.kind is not EdgeKind.DRIVER:
+            continue
         driver = get_resolved_driver(edge)
         if driver is None:
+            # P215.3.2e-1: an unmarked legacy payload may predate the resolved
+            # driver contract entirely.  Without it the selected-ref provenance
+            # is unknown, so the conservative claim verdict is unknown.
+            if getattr(graph, "legacy_expression_layout", False):
+                return True
             continue
         if driver.unsupported == "missing_driver":
             if _node_layout_authority_unknown(graph, src):
@@ -184,8 +192,12 @@ def _driver_edge_target_refs_unknown(graph, src: str, dst: str) -> bool:
 
 def _driver_edge_source_refs_unknown(graph, src: str, dst: str) -> bool:
     for edge in graph.get_edges(src, dst):
+        if edge.kind is not EdgeKind.DRIVER:
+            continue
         driver = get_resolved_driver(edge)
         if driver is None:
+            if getattr(graph, "legacy_expression_layout", False):
+                return True
             continue
         if driver.unsupported == "missing_driver":
             if _node_layout_authority_unknown(graph, src):
