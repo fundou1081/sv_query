@@ -80,3 +80,5 @@ def repair_known_layout(node: Any, width: tuple[int, int] | None,
     if existing is None or existing == (1, 0):
         node.width = width
         node.is_signed = signed
+    elif getattr(node, "is_signed", None) is None and signed is not None:
+        node.is_signed = signed

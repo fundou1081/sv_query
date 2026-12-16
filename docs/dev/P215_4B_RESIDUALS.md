@@ -276,3 +276,15 @@ outer bridge metadata, whole-target override, depth-1 missing-bit fallback,
 positive/nested/known bit-child typed member layouts, snapshot-v1 IR under
 P215.5 and packed-multidim precision remain the explicitly registered residuals.
 Ready to commit.
+
+## P215.3.3b subsequent contract note (2026-12-16)
+
+P215.3.3b adds the DriverRef width/signed-None query guard. The multi-reference
+concat in `test_struct_member_parent_lift_uses_range_participation` produces a
+width/signed-None `DriverRef` for `top.x`, so its `top.p.a <- top.x` and
+`top.p.b <- top.x` claims now return explicit `unknown` instead of
+`verified`/`contradicted`; the fanin and parent-participation rows remain. The
+other 19 P215.4b tests are unchanged. Per-reference layout for multi-ref
+expressions is P215.3.2e. This supersedes only the two claim-status expectations
+in this historical document; C-244 remains the historical gate claim and C-246
+records the current explicit-unknown contract.

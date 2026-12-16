@@ -4,8 +4,10 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from sv_query.trace.core.compiler import SVCompiler
+from sv_query.trace.core.extractor_models import ExtractorResult
+from sv_query.trace.core.extractors.assign_extractor import _declared_layout, _handle_call_assign
 from sv_query.trace.core.graph.models import EdgeKind, NodeKind, SignalGraph, TraceNode
-from sv_query.trace.core.query.verification import verify_bit
+from sv_query.trace.core.query.verification import verify_bit, verify_connection, verify_path
 from sv_query.trace.core.semantic.driver_contract import get_resolved_driver
 from sv_query.trace.core.semantic.layout_resolver import (
     repair_known_layout,
@@ -56,6 +58,7 @@ def test_known_declaration_layouts_remain_known():
   logic [7:0] arr [0:1];
   logic [1:0][7:0] md;
   logic signed [7:0] sa;
+  logic [1:0] two;
   wire [7:0] net;
   generate for (genvar i = 0; i < 1; i++) begin : g
     logic [7:0] loc;
@@ -68,6 +71,7 @@ endmodule"""
         "top.arr": ((7, 0), False),
         "top.md": ((15, 0), False),
         "top.sa": ((7, 0), True),
+        "top.two": ((1, 0), False),
         "top.net": ((7, 0), False),
         "top.g[0].loc": ((7, 0), False),
     }
@@ -173,6 +177,14 @@ def test_repair_known_layout_precedence():
     repair_known_layout(node, (7, 0), True)
     assert (node.width, node.is_signed) == ((0, 0), False)
 
+    node = SimpleNamespace(width=(7, 0), is_signed=None)
+    repair_known_layout(node, (7, 0), False)
+    assert (node.width, node.is_signed) == ((7, 0), False)
+
+    node = SimpleNamespace(width=(1, 0), is_signed=None)
+    repair_known_layout(node, (1, 0), False)
+    assert (node.width, node.is_signed) == ((1, 0), False)
+
     node = SimpleNamespace(width=(7, 0), is_signed=True)
     repair_known_layout(node, None, None)
     assert (node.width, node.is_signed) == ((7, 0), True)
@@ -264,4 +276,159 @@ endmodule
             "type": "driver", "signal": "top.y", "driver": "top.a"})
     finally:
         session.close()
+    assert result["status"] == "verified"
+
+
+def test_generic_signal_helper_creates_explicit_unknown():
+    from sv_query.trace.core.driver_extractor import DriverExtractor
+
+    result = ExtractorResult()
+    DriverExtractor._ensure_signal_node(
+        SimpleNamespace(), result, "top.u", "u", "top")
+    node = next(node for node in result.nodes if node.id == "top.u")
+    assert node.width is None
+    assert node.is_signed is None
+
+
+def test_structural_parent_and_generate_net_have_distinct_layout():
+    src = """module top();
+  generate if (1) begin : G
+    wire w;
+    assign w = 1'b0;
+  end endgenerate
+endmodule"""
+    graph = _graph(src)
+    parent = graph.get_node("top.G")
+    assert parent is not None
+    assert parent.width is None
+    assert parent.is_signed is None
+    leaf = graph.get_node("top.G.w")
+    assert leaf is not None
+    assert leaf.width == (0, 0)
+    assert leaf.is_signed is False
+
+
+def test_call_assign_placeholder_starts_explicit_unknown():
+    class _Helpers:
+        def get_signal(self, _raw):
+            return "q"
+
+        def handle_invocation(self, *_args, **_kwargs):
+            return None
+
+        def store_expr_tree(self, *_args, **_kwargs):
+            return None
+
+    result = ExtractorResult()
+    raw_lhs = SimpleNamespace()
+    raw_rhs = SimpleNamespace(kind="CallExpression")
+    _handle_call_assign(
+        SimpleNamespace(), raw_lhs, raw_rhs, SimpleNamespace(), result,
+        "top", h=_Helpers())
+    node = next(node for node in result.nodes if node.id == "top.q")
+    assert node.width is None
+    assert node.is_signed is None
+
+
+def test_selected_reference_keeps_legacy_placeholder():
+    src = """module top();
+  logic [7:0] a;
+  logic [1:0] two;
+endmodule"""
+    compiler = SVCompiler(sources={"t.sv": src})
+    adapter = SemanticAdapter(compiler.get_root())
+    module = adapter.get_modules()[0]
+    h = SimpleNamespace(adapter=adapter)
+    assert _declared_layout(h, module, "a") == ((7, 0), False)
+    assert _declared_layout(h, module, "a[0]") == ((1, 0), None)
+    assert _declared_layout(h, module, "a[3:0]") == ((1, 0), None)
+    assert _declared_layout(h, module, "two") == ((1, 0), False)
+    assert _declared_layout(h, module, "missing") == (None, None)
+
+
+def test_nested_submodule_instances_share_known_and_unknown_results():
+    src = """module sub();
+  real r;
+  logic [7:0] known;
+endmodule
+module top();
+  sub u0();
+  sub u1();
+endmodule"""
+    graph = _graph(src)
+    for inst in ("top.u0", "top.u1"):
+        real = graph.get_node(f"{inst}.r")
+        assert real is not None
+        assert real.width is None
+        assert real.is_signed is None
+        known = graph.get_node(f"{inst}.known")
+        assert known is not None
+        assert known.width == (7, 0)
+        assert known.is_signed is False
+
+
+def test_real_port_driver_ref_width_none_blocks_direct_and_transitive_claims(tmp_path):
+    from sv_query.graph_session import GraphSession
+
+    sv = tmp_path / "port_real_chain.sv"
+    sv.write_text("""module top(input real r, output logic [7:0] y);
+  logic [7:0] a;
+  assign a = r;
+  assign y = a;
+endmodule
+""")
+    session = GraphSession(file=sv, use_cache=False)
+    try:
+        graph = session.tracer.get_graph()
+        port = graph.get_node("top.r")
+        assert port is not None and port.is_port
+        assert port.width == (0, 0)
+        direct = session.verify_claim({
+            "type": "driver", "signal": "top.a", "driver": "top.r"})
+        transitive = session.verify_claim({
+            "type": "driver", "signal": "top.y", "driver": "top.r",
+            "transitive": True})
+    finally:
+        session.close()
+    assert direct["status"] == "unknown"
+    assert direct["reason"] == "declaration layout is unknown"
+    assert transitive["status"] == "unknown"
+    assert transitive["reason"] == "declaration layout is unknown"
+
+
+def test_structural_path_claim_stays_verified_with_width_none_nodes():
+    from sv_query.trace.core.graph.models import TraceEdge
+
+    graph = SignalGraph()
+    graph.add_trace_node(TraceNode(
+        id="top.r", name="r", module="top", kind=NodeKind.SIGNAL, width=None))
+    graph.add_trace_node(TraceNode(
+        id="top.y", name="y", module="top", kind=NodeKind.SIGNAL, width=(7, 0)))
+    graph.add_trace_edge(TraceEdge(
+        src="top.r", dst="top.y", kind=EdgeKind.DRIVER))
+
+    result = verify_path(None, graph, {
+        "type": "path", "from": "top.r", "to": "top.y",
+        "nodes": ["top.r", "top.y"]}, lambda _g, name: (name, "ok"))
+    assert result["status"] == "verified"
+
+
+def test_connection_claim_is_not_width_gated():
+    class _Port:
+        internal_signal = "top.r"
+
+    class _Instance:
+        ports = {"p": _Port()}
+
+    class _Mig:
+        def get_instance(self, _path):
+            return _Instance()
+
+    class _Tracer:
+        def get_module_graph(self):
+            return _Mig()
+
+    result = verify_connection(_Tracer(), None, {
+        "type": "connection", "instance": "u", "port": "p",
+        "internal": "top.r"})
     assert result["status"] == "verified"

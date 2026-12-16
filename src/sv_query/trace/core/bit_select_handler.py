@@ -98,6 +98,8 @@ class BitSelectHandler:
                         repair_known_layout(node, width, signed)
 
         # === 处理 Class 中的属性 ===
+        # P215.3.3b does not own class-property layout; this legacy syntax
+        # width path (and its (0,0) default) remains registered for P215.3.2e.
         # [FIX 2026-06-26] pyslang binary garbage in cls.name
         for cls in self.adapter.get_classes():
             cls_name = ""

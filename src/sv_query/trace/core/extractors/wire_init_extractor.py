@@ -26,7 +26,7 @@
 #                extract_data_width/get_source_location), module, result,
 #        module_name, port_names
 # - 输出: 写 SIGNAL TraceNode 到 result.nodes (跳过端口 + 重复 id)
-# - 节点: var_width 来自 adapter.extract_data_width, 跟原方法一致
+# - 节点: var_width/signedness 来自共享 strict layout resolver (P215.3.3b)
 # ==============================================================================
 from typing import Any
 

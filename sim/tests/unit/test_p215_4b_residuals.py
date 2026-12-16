@@ -122,15 +122,20 @@ endmodule
     assert [d["id"] for d in row["drivers"]] == ["top.x"]
     assert row["driver_count"] == 1
     assert row["driver_conflict"] == "none"
+    # P215.3.3b: the multi-reference concat emits a width-None DriverRef for
+    # top.x; the claim is explicit unknown until P215.3.2e supplies per-ref
+    # layout. The graph-level parent-participation rows above still verify.
     assert _claim(sv, type="driver", signal="top.p.a",
-                  driver="top.x", transitive=True)["status"] == "verified"
+                  driver="top.x", transitive=True)["status"] == "unknown"
 
     row = _fanin(sv, "top.p.b")
     assert row["drivers"] == []
     assert row["driver_count"] == 0
     assert row["precision"] == "bus"
+    # The same unresolved multi-ref DriverRef makes this claim explicit
+    # unknown rather than negotiated-away as contradicted.
     assert _claim(sv, type="driver", signal="top.p.b",
-                  driver="top.x", transitive=True)["status"] == "contradicted"
+                  driver="top.x", transitive=True)["status"] == "unknown"
 
     row = _fanin(sv, "top.p.b[0]")
     assert [d["id"] for d in row["drivers"]] == ["1'b0"]

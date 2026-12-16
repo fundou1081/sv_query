@@ -696,10 +696,7 @@ def _symbol_type(sym: object) -> object:
 
 def _symbol_layout(
         sym: object) -> tuple[tuple[int, int] | None, bool | None, bool, int]:
-    # Preserve the historical port/declaration distinction: named RefMeta
-    # resolution uses declaredType, while type-only helpers may fall back to
-    # symbol.type. Port declaration layout is owned by P215.3.3d.
-    ty = getattr(getattr(sym, "declaredType", None), "type", None)
+    ty = _symbol_type(sym)
     is_array = bool(getattr(ty, "isUnpackedArray", False))
     width, signed = _type_layout(ty)
     if width is None:

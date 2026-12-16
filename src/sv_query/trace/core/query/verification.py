@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 
 from ..graph import contracts
+from ..semantic.driver_contract import get_resolved_driver
 from .expr_bit_mapping import packed_member_has_unknown_parent_mapping
 
 logger = logging.getLogger(__name__)
@@ -96,11 +97,36 @@ def _node_layout_unknown(graph, node_id: str | None) -> bool:
     return False
 
 
+def _driver_ref_layout_unknown(graph, src: str, dst: str) -> bool:
+    for edge in graph.get_edges(src, dst):
+        driver = get_resolved_driver(edge)
+        if driver is None:
+            continue
+        refs = list(driver.refs)
+        if driver.dst_ref is not None:
+            refs.append(driver.dst_ref)
+        if any(getattr(ref, "width", None) is None
+               or getattr(ref, "signed", None) is None for ref in refs):
+            return True
+    return False
+
+
+def _claim_has_unknown_driver_ref(graph, sid: str, did: str) -> bool:
+    for src in graph.predecessors(sid):
+        if _driver_ref_layout_unknown(graph, src, sid):
+            return True
+    for dst in graph.successors(did):
+        if _driver_ref_layout_unknown(graph, did, dst):
+            return True
+    return False
+
+
 def _claim_has_unknown_layout(graph, sid: str, did: str,
                               drivers: set[str]) -> bool:
     return (_node_layout_unknown(graph, sid)
             or _node_layout_unknown(graph, did)
-            or any(_node_layout_unknown(graph, item) for item in drivers))
+            or any(_node_layout_unknown(graph, item) for item in drivers)
+            or _claim_has_unknown_driver_ref(graph, sid, did))
 
 
 def _claim_unknown_layout_reason(graph, sid: str, did: str,

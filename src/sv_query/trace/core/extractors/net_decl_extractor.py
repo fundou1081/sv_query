@@ -195,12 +195,11 @@ def _net_location(adapter, net_decl):
 
 def _ensure_net_node(result, node_id: str, name: str, module_name: str, width,
                      signed: bool | None = None) -> None:
-    """[iter_101] 创建 net 声明节点, 用声明位宽 (缺陷 B 修复).
+    """创建/修复 net 声明节点；布局由共享 strict resolver 提供。
 
-    ensure_signal_node 硬编码 width=(1,0) — `wire [15:0] x = ...` 的位宽
-    被忽略 (下游 width 消费错误). 本 helper 用 extract_data_width 的结果建节点;
-    已存在则跳过, 但 [iter_105] 若已存在节点是 ensure_signal_node 的 (1,0)
-    假宽度而声明宽度已知 (如无 init 的 `wire [7:0] x;`), 补成真宽度.
+    P215.3.3b: the generic signal helper now creates explicit-unknown nodes; a
+    known declaration width/signedness repairs a None/(1,0) placeholder through
+    `repair_known_layout`, and never overwrites an existing known width.
     """
     for n in result.nodes:
         if n.id == node_id:
