@@ -283,8 +283,9 @@ current item : P215.4c typed-first query fallback removal: explicit unknown only
 > 6 deselected（4 baseline-identical pre-existing failures + 2 passing params）+
 > static pass，log sha a1f27add…；closure review READY WITH CAVEATS P0=0/P1=0/
 > P2=4 at ec8dd4c5；C-252 verified；cache 5.22/graph 79/snapshot 1.0 +
-> p215.3.2g-v1；fingerprint 02d725af5728）。P215.4 前置 P215.3.2e/f/g 全部
-> 满足，成为 current；P215.5/P215.6 依赖链不变。full canonical 仍留 P215.6。
+> p215.3.2g-v1；fingerprint 02d725af5728）。P215.4a/P215.4b 已完成；P215.4 父项
+> 的剩余 typed-first query 由新 leaf **P215.4c** 承载。P215.5/P215.6 依赖链不变。
+> full canonical 仍留 P215.6。
 > **P215.4 结构修正**：P215.4 是父项，原有 P215.4a/P215.4b 两个子项均已完成，但
 > “typed-first query: remove legacy fallback paths; explicit unknown only” 的剩余
 > 工作没有叶子承载。按 PLANNING_DISCIPLINE 新增 **P215.4c**（前置
