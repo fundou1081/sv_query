@@ -38,36 +38,36 @@ PROCEDURAL_LAYOUT_AUTHORITY = "p215.3.2e-proc-v1"
 TYPED_APPLICABILITY_AUTHORITY = "p215.3.2f-v2"
 
 
+_PROVENANCE_FAMILIES = (
+    ("port_layout_authority", PORT_LAYOUT_AUTHORITY,
+     "port_layout_authority", "legacy_port_layout"),
+    ("element_layout_authority", ELEMENT_LAYOUT_AUTHORITY,
+     "element_layout_authority", "legacy_element_layout"),
+    ("expression_layout_authority", EXPRESSION_LAYOUT_AUTHORITY,
+     "expression_layout_authority", "legacy_expression_layout"),
+    ("procedural_layout_authority", PROCEDURAL_LAYOUT_AUTHORITY,
+     "procedural_layout_authority", "legacy_procedural_layout"),
+    ("typed_applicability_authority", TYPED_APPLICABILITY_AUTHORITY,
+     "typed_applicability_authority", "legacy_typed_applicability"),
+)
+
+
+def _apply_provenance_family(graph, data, key, authority, authority_attr,
+                             legacy_attr) -> None:
+    value = data.get(key) if isinstance(data, dict) else None
+    setattr(graph, authority_attr, authority if value == authority else None)
+    setattr(graph, legacy_attr, value != authority)
+
+
 def apply_snapshot_provenance(graph: "SignalGraph", data: dict) -> None:
-    """Set port-layout provenance on ``graph`` from a snapshot payload.
+    """Set provenance flags on ``graph`` from a snapshot payload.
 
     The single loader-side decision (P2-22): an exact current marker is fresh;
     anything missing/unknown/future is legacy.  ``SignalGraph.from_dict`` never
     decides provenance by itself.
     """
-    marker = data.get("port_layout_authority") if isinstance(data, dict) else None
-    if marker == PORT_LAYOUT_AUTHORITY:
-        graph.port_layout_authority = PORT_LAYOUT_AUTHORITY
-        graph.legacy_port_layout = False
-    else:
-        graph.port_layout_authority = None
-        graph.legacy_port_layout = True
-    element = data.get("element_layout_authority") if isinstance(data, dict) else None
-    graph.element_layout_authority = (ELEMENT_LAYOUT_AUTHORITY
-                                      if element == ELEMENT_LAYOUT_AUTHORITY else None)
-    graph.legacy_element_layout = element != ELEMENT_LAYOUT_AUTHORITY
-    expression = data.get("expression_layout_authority") if isinstance(data, dict) else None
-    graph.expression_layout_authority = (EXPRESSION_LAYOUT_AUTHORITY
-                                         if expression == EXPRESSION_LAYOUT_AUTHORITY else None)
-    graph.legacy_expression_layout = expression != EXPRESSION_LAYOUT_AUTHORITY
-    procedural = data.get("procedural_layout_authority") if isinstance(data, dict) else None
-    graph.procedural_layout_authority = (PROCEDURAL_LAYOUT_AUTHORITY
-                                         if procedural == PROCEDURAL_LAYOUT_AUTHORITY else None)
-    graph.legacy_procedural_layout = procedural != PROCEDURAL_LAYOUT_AUTHORITY
-    typed = data.get("typed_applicability_authority") if isinstance(data, dict) else None
-    graph.typed_applicability_authority = (TYPED_APPLICABILITY_AUTHORITY
-                                           if typed == TYPED_APPLICABILITY_AUTHORITY else None)
-    graph.legacy_typed_applicability = typed != TYPED_APPLICABILITY_AUTHORITY
+    for family in _PROVENANCE_FAMILIES:
+        _apply_provenance_family(graph, data, *family)
 
 
 def _filter_json_safe(d: dict | None) -> dict:

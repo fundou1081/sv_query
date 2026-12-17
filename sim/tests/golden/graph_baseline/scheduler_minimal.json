@@ -365,6 +365,104 @@
       "src": "0"
     },
     {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s0_reg[1]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "1'b0"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s0_reg[2]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "1'b0"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s0_reg[3]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "1'b0"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s0_reg[4]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "1'b0"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s0_reg[5]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "1'b0"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s0_reg[6]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "1'b0"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s0_reg[7]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "1'b0"
+    },
+    {
       "assign_type": "internal",
       "bit_slice": "",
       "clock_domain": "",
@@ -461,6 +559,118 @@
       "is_function_call": false,
       "kind": "DRIVER",
       "src": "Scheduler_minimal.Listbuffer_dut.data_in"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.Listbuffer_dut.buf_q[0][0]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.Listbuffer_dut.data_in[0]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.Listbuffer_dut.buf_q[0][1]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.Listbuffer_dut.data_in[1]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.Listbuffer_dut.buf_q[0][2]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.Listbuffer_dut.data_in[2]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.Listbuffer_dut.buf_q[0][3]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.Listbuffer_dut.data_in[3]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.Listbuffer_dut.buf_q[0][4]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.Listbuffer_dut.data_in[4]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.Listbuffer_dut.buf_q[0][5]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.Listbuffer_dut.data_in[5]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.Listbuffer_dut.buf_q[0][6]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.Listbuffer_dut.data_in[6]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.Listbuffer_dut.buf_q[0][7]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.Listbuffer_dut.data_in[7]"
     },
     {
       "assign_type": "internal",
@@ -820,6 +1030,286 @@
       "confidence": "high",
       "dst": "Scheduler_minimal.banked_store_dut",
       "effective_condition": "",
+      "expression": "addr_q[0]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.banked_store_dut.addr_q[0]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut.bram_addr[0]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.banked_store_dut.addr_q[0]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut",
+      "effective_condition": "",
+      "expression": "addr_q[1]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.banked_store_dut.addr_q[1]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut.bram_addr[1]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.banked_store_dut.addr_q[1]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut",
+      "effective_condition": "",
+      "expression": "addr_q[2]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.banked_store_dut.addr_q[2]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut.bram_addr[2]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.banked_store_dut.addr_q[2]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut",
+      "effective_condition": "",
+      "expression": "addr_q[3]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.banked_store_dut.addr_q[3]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut.bram_addr[3]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.banked_store_dut.addr_q[3]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut",
+      "effective_condition": "",
+      "expression": "addr_q[4]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.banked_store_dut.addr_q[4]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut.bram_addr[4]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.banked_store_dut.addr_q[4]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut",
+      "effective_condition": "",
+      "expression": "addr_q[5]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.banked_store_dut.addr_q[5]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut.bram_addr[5]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.banked_store_dut.addr_q[5]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut",
+      "effective_condition": "",
+      "expression": "addr_q[6]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.banked_store_dut.addr_q[6]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut.bram_addr[6]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.banked_store_dut.addr_q[6]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut",
+      "effective_condition": "",
+      "expression": "addr_q[7]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.banked_store_dut.addr_q[7]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut.bram_addr[7]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.banked_store_dut.addr_q[7]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut",
+      "effective_condition": "",
+      "expression": "addr_q[8]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.banked_store_dut.addr_q[8]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut.bram_addr[8]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.banked_store_dut.addr_q[8]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut",
+      "effective_condition": "",
+      "expression": "addr_q[9]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.banked_store_dut.addr_q[9]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut.bram_addr[9]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.banked_store_dut.addr_q[9]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut",
+      "effective_condition": "",
       "expression": "bram_addr",
       "function_return": false,
       "is_function_call": false,
@@ -839,6 +1329,146 @@
       "is_function_call": false,
       "kind": "CONNECTION",
       "src": "Scheduler_minimal.banked_store_dut.bram_addr"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut",
+      "effective_condition": "",
+      "expression": "bram_addr[0]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.banked_store_dut.bram_addr[0]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut",
+      "effective_condition": "",
+      "expression": "bram_addr[1]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.banked_store_dut.bram_addr[1]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut",
+      "effective_condition": "",
+      "expression": "bram_addr[2]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.banked_store_dut.bram_addr[2]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut",
+      "effective_condition": "",
+      "expression": "bram_addr[3]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.banked_store_dut.bram_addr[3]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut",
+      "effective_condition": "",
+      "expression": "bram_addr[4]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.banked_store_dut.bram_addr[4]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut",
+      "effective_condition": "",
+      "expression": "bram_addr[5]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.banked_store_dut.bram_addr[5]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut",
+      "effective_condition": "",
+      "expression": "bram_addr[6]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.banked_store_dut.bram_addr[6]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut",
+      "effective_condition": "",
+      "expression": "bram_addr[7]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.banked_store_dut.bram_addr[7]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut",
+      "effective_condition": "",
+      "expression": "bram_addr[8]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.banked_store_dut.bram_addr[8]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.banked_store_dut",
+      "effective_condition": "",
+      "expression": "bram_addr[9]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.banked_store_dut.bram_addr[9]"
     },
     {
       "assign_type": "internal",
@@ -933,6 +1563,20 @@
       "dst": "Scheduler_minimal.s0_reg",
       "effective_condition": "!(!rst_n)",
       "expression": "bram_din",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.bram_din"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s0_reg[0]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
       "function_return": false,
       "is_function_call": false,
       "kind": "DRIVER",
@@ -2537,6 +3181,118 @@
     {
       "assign_type": "nonblocking",
       "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s1_reg[0]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s0_reg[0]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s1_reg[1]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s0_reg[1]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s1_reg[2]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s0_reg[2]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s1_reg[3]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s0_reg[3]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s1_reg[4]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s0_reg[4]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s1_reg[5]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s0_reg[5]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s1_reg[6]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s0_reg[6]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s1_reg[7]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s0_reg[7]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
       "clock_domain": "clk",
       "condition": "!(!rst_n)",
       "confidence": "high",
@@ -2565,6 +3321,230 @@
     {
       "assign_type": "nonblocking",
       "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s11_reg[0]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s10_reg[0]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkA_dut.data_i[0]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "Scheduler_minimal.s10_reg[0]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s11_reg[1]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s10_reg[1]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkA_dut.data_i[1]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "Scheduler_minimal.s10_reg[1]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s11_reg[2]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s10_reg[2]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkA_dut.data_i[2]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "Scheduler_minimal.s10_reg[2]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s11_reg[3]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s10_reg[3]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkA_dut.data_i[3]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "Scheduler_minimal.s10_reg[3]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s11_reg[4]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s10_reg[4]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkA_dut.data_i[4]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "Scheduler_minimal.s10_reg[4]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s11_reg[5]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s10_reg[5]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkA_dut.data_i[5]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "Scheduler_minimal.s10_reg[5]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s11_reg[6]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s10_reg[6]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkA_dut.data_i[6]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "Scheduler_minimal.s10_reg[6]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s11_reg[7]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s10_reg[7]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkA_dut.data_i[7]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "Scheduler_minimal.s10_reg[7]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
       "clock_domain": "clk",
       "condition": "!(!rst_n)",
       "confidence": "high",
@@ -2575,6 +3555,118 @@
       "is_function_call": false,
       "kind": "DRIVER",
       "src": "Scheduler_minimal.s11_reg"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s12_reg[0]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s11_reg[0]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s12_reg[1]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s11_reg[1]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s12_reg[2]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s11_reg[2]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s12_reg[3]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s11_reg[3]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s12_reg[4]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s11_reg[4]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s12_reg[5]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s11_reg[5]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s12_reg[6]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s11_reg[6]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s12_reg[7]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s11_reg[7]"
     },
     {
       "assign_type": "nonblocking",
@@ -2593,6 +3685,118 @@
     {
       "assign_type": "nonblocking",
       "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s13_reg[0]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s12_reg[0]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s13_reg[1]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s12_reg[1]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s13_reg[2]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s12_reg[2]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s13_reg[3]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s12_reg[3]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s13_reg[4]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s12_reg[4]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s13_reg[5]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s12_reg[5]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s13_reg[6]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s12_reg[6]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s13_reg[7]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s12_reg[7]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
       "clock_domain": "clk",
       "condition": "!(!rst_n)",
       "confidence": "high",
@@ -2607,6 +3811,118 @@
     {
       "assign_type": "nonblocking",
       "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s14_reg[0]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s13_reg[0]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s14_reg[1]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s13_reg[1]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s14_reg[2]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s13_reg[2]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s14_reg[3]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s13_reg[3]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s14_reg[4]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s13_reg[4]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s14_reg[5]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s13_reg[5]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s14_reg[6]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s13_reg[6]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s14_reg[7]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s13_reg[7]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
       "clock_domain": "clk",
       "condition": "!(!rst_n)",
       "confidence": "high",
@@ -2617,6 +3933,118 @@
       "is_function_call": false,
       "kind": "DRIVER",
       "src": "Scheduler_minimal.s14_reg"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s15_reg[0]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s14_reg[0]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s15_reg[1]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s14_reg[1]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s15_reg[2]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s14_reg[2]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s15_reg[3]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s14_reg[3]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s15_reg[4]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s14_reg[4]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s15_reg[5]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s14_reg[5]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s15_reg[6]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s14_reg[6]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s15_reg[7]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s14_reg[7]"
     },
     {
       "assign_type": "nonblocking",
@@ -2647,7 +4075,21 @@
       "src": "Scheduler_minimal.s15_reg"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s16_reg[0]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s15_reg[0]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -2661,7 +4103,21 @@
       "src": "Scheduler_minimal.s15_reg[0]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s16_reg[1]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s15_reg[1]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -2675,7 +4131,21 @@
       "src": "Scheduler_minimal.s15_reg[1]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s16_reg[2]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s15_reg[2]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -2689,7 +4159,21 @@
       "src": "Scheduler_minimal.s15_reg[2]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s16_reg[3]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s15_reg[3]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -2703,7 +4187,21 @@
       "src": "Scheduler_minimal.s15_reg[3]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s16_reg[4]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s15_reg[4]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -2717,7 +4215,21 @@
       "src": "Scheduler_minimal.s15_reg[4]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s16_reg[5]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s15_reg[5]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -2731,7 +4243,21 @@
       "src": "Scheduler_minimal.s15_reg[5]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s16_reg[6]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s15_reg[6]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -2745,7 +4271,21 @@
       "src": "Scheduler_minimal.s15_reg[6]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s16_reg[7]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s15_reg[7]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -2775,6 +4315,118 @@
     {
       "assign_type": "nonblocking",
       "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s17_reg[0]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s16_reg[0]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s17_reg[1]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s16_reg[1]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s17_reg[2]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s16_reg[2]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s17_reg[3]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s16_reg[3]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s17_reg[4]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s16_reg[4]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s17_reg[5]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s16_reg[5]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s17_reg[6]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s16_reg[6]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s17_reg[7]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s16_reg[7]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
       "clock_domain": "clk",
       "condition": "!(!rst_n)",
       "confidence": "high",
@@ -2789,6 +4441,118 @@
     {
       "assign_type": "nonblocking",
       "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s18_reg[0]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s17_reg[0]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s18_reg[1]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s17_reg[1]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s18_reg[2]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s17_reg[2]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s18_reg[3]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s17_reg[3]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s18_reg[4]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s17_reg[4]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s18_reg[5]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s17_reg[5]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s18_reg[6]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s17_reg[6]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s18_reg[7]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s17_reg[7]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
       "clock_domain": "clk",
       "condition": "!(!rst_n)",
       "confidence": "high",
@@ -2799,6 +4563,118 @@
       "is_function_call": false,
       "kind": "DRIVER",
       "src": "Scheduler_minimal.s18_reg"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s19_reg[0]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s18_reg[0]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s19_reg[1]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s18_reg[1]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s19_reg[2]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s18_reg[2]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s19_reg[3]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s18_reg[3]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s19_reg[4]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s18_reg[4]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s19_reg[5]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s18_reg[5]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s19_reg[6]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s18_reg[6]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s19_reg[7]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s18_reg[7]"
     },
     {
       "assign_type": "continuous",
@@ -2955,6 +4831,230 @@
       "src": "Scheduler_minimal.s1_reg"
     },
     {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.Listbuffer_dut.data_in[0]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "Scheduler_minimal.s1_reg[0]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s2_reg[0]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s1_reg[0]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.Listbuffer_dut.data_in[1]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "Scheduler_minimal.s1_reg[1]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s2_reg[1]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s1_reg[1]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.Listbuffer_dut.data_in[2]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "Scheduler_minimal.s1_reg[2]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s2_reg[2]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s1_reg[2]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.Listbuffer_dut.data_in[3]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "Scheduler_minimal.s1_reg[3]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s2_reg[3]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s1_reg[3]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.Listbuffer_dut.data_in[4]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "Scheduler_minimal.s1_reg[4]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s2_reg[4]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s1_reg[4]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.Listbuffer_dut.data_in[5]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "Scheduler_minimal.s1_reg[5]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s2_reg[5]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s1_reg[5]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.Listbuffer_dut.data_in[6]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "Scheduler_minimal.s1_reg[6]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s2_reg[6]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s1_reg[6]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.Listbuffer_dut.data_in[7]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "Scheduler_minimal.s1_reg[7]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s2_reg[7]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s1_reg[7]"
+    },
+    {
       "assign_type": "nonblocking",
       "bit_slice": "",
       "clock_domain": "clk",
@@ -2967,6 +5067,118 @@
       "is_function_call": false,
       "kind": "DRIVER",
       "src": "Scheduler_minimal.s2_reg"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s3_reg[0]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s2_reg[0]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s3_reg[1]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s2_reg[1]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s3_reg[2]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s2_reg[2]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s3_reg[3]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s2_reg[3]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s3_reg[4]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s2_reg[4]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s3_reg[5]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s2_reg[5]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s3_reg[6]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s2_reg[6]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s3_reg[7]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s2_reg[7]"
     },
     {
       "assign_type": "nonblocking",
@@ -2985,6 +5197,118 @@
     {
       "assign_type": "nonblocking",
       "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s4_reg[0]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s3_reg[0]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s4_reg[1]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s3_reg[1]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s4_reg[2]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s3_reg[2]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s4_reg[3]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s3_reg[3]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s4_reg[4]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s3_reg[4]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s4_reg[5]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s3_reg[5]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s4_reg[6]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s3_reg[6]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s4_reg[7]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s3_reg[7]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
       "clock_domain": "clk",
       "condition": "!(!rst_n)",
       "confidence": "high",
@@ -2995,6 +5319,118 @@
       "is_function_call": false,
       "kind": "DRIVER",
       "src": "Scheduler_minimal.s4_reg"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s5_reg[0]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s4_reg[0]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s5_reg[1]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s4_reg[1]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s5_reg[2]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s4_reg[2]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s5_reg[3]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s4_reg[3]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s5_reg[4]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s4_reg[4]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s5_reg[5]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s4_reg[5]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s5_reg[6]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s4_reg[6]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s5_reg[7]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s4_reg[7]"
     },
     {
       "assign_type": "nonblocking",
@@ -3013,6 +5449,118 @@
     {
       "assign_type": "nonblocking",
       "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s6_reg[0]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s5_reg[0]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s6_reg[1]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s5_reg[1]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s6_reg[2]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s5_reg[2]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s6_reg[3]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s5_reg[3]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s6_reg[4]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s5_reg[4]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s6_reg[5]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s5_reg[5]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s6_reg[6]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s5_reg[6]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s6_reg[7]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s5_reg[7]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
       "clock_domain": "clk",
       "condition": "!(!rst_n)",
       "confidence": "high",
@@ -3023,6 +5571,118 @@
       "is_function_call": false,
       "kind": "DRIVER",
       "src": "Scheduler_minimal.s6_reg"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s7_reg[0]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s6_reg[0]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s7_reg[1]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s6_reg[1]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s7_reg[2]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s6_reg[2]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s7_reg[3]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s6_reg[3]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s7_reg[4]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s6_reg[4]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s7_reg[5]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s6_reg[5]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s7_reg[6]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s6_reg[6]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s7_reg[7]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s6_reg[7]"
     },
     {
       "assign_type": "nonblocking",
@@ -3041,6 +5701,118 @@
     {
       "assign_type": "nonblocking",
       "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s8_reg[0]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s7_reg[0]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s8_reg[1]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s7_reg[1]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s8_reg[2]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s7_reg[2]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s8_reg[3]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s7_reg[3]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s8_reg[4]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s7_reg[4]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s8_reg[5]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s7_reg[5]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s8_reg[6]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s7_reg[6]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s8_reg[7]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s7_reg[7]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
       "clock_domain": "clk",
       "condition": "!(!rst_n)",
       "confidence": "high",
@@ -3051,6 +5823,118 @@
       "is_function_call": false,
       "kind": "DRIVER",
       "src": "Scheduler_minimal.s8_reg"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s9_reg[0]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s8_reg[0]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s9_reg[1]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s8_reg[1]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s9_reg[2]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s8_reg[2]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s9_reg[3]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s8_reg[3]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s9_reg[4]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s8_reg[4]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s9_reg[5]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s8_reg[5]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s9_reg[6]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s8_reg[6]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s9_reg[7]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s8_reg[7]"
     },
     {
       "assign_type": "nonblocking",
@@ -3067,6 +5951,118 @@
       "src": "Scheduler_minimal.s9_reg"
     },
     {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s10_reg[0]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s9_reg[0]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s10_reg[1]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s9_reg[1]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s10_reg[2]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s9_reg[2]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s10_reg[3]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s9_reg[3]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s10_reg[4]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s9_reg[4]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s10_reg[5]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s9_reg[5]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s10_reg[6]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s9_reg[6]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.s10_reg[7]",
+      "effective_condition": "!(!rst_n)",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "Scheduler_minimal.s9_reg[7]"
+    },
+    {
       "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
@@ -3081,7 +6077,7 @@
       "src": "Scheduler_minimal.s_final"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3095,7 +6091,7 @@
       "src": "Scheduler_minimal.s_final[0]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3109,7 +6105,7 @@
       "src": "Scheduler_minimal.s_final[1]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3123,7 +6119,7 @@
       "src": "Scheduler_minimal.s_final[2]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3137,7 +6133,7 @@
       "src": "Scheduler_minimal.s_final[3]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3151,7 +6147,7 @@
       "src": "Scheduler_minimal.s_final[4]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3165,7 +6161,7 @@
       "src": "Scheduler_minimal.s_final[5]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3179,7 +6175,7 @@
       "src": "Scheduler_minimal.s_final[6]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3403,6 +6399,20 @@
       "src": "Scheduler_minimal.sinkD_dut.data_i"
     },
     {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkD_dut",
+      "effective_condition": "",
+      "expression": "data_i[0]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sinkD_dut.data_i[0]"
+    },
+    {
       "assign_type": "continuous",
       "bit_slice": "",
       "clock_domain": "",
@@ -3415,6 +6425,20 @@
       "is_function_call": false,
       "kind": "DRIVER",
       "src": "Scheduler_minimal.sinkD_dut.data_i[0]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkD_dut",
+      "effective_condition": "",
+      "expression": "data_i[1]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sinkD_dut.data_i[1]"
     },
     {
       "assign_type": "continuous",
@@ -3431,6 +6455,20 @@
       "src": "Scheduler_minimal.sinkD_dut.data_i[1]"
     },
     {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkD_dut",
+      "effective_condition": "",
+      "expression": "data_i[2]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sinkD_dut.data_i[2]"
+    },
+    {
       "assign_type": "continuous",
       "bit_slice": "",
       "clock_domain": "",
@@ -3443,6 +6481,20 @@
       "is_function_call": false,
       "kind": "DRIVER",
       "src": "Scheduler_minimal.sinkD_dut.data_i[2]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkD_dut",
+      "effective_condition": "",
+      "expression": "data_i[3]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sinkD_dut.data_i[3]"
     },
     {
       "assign_type": "continuous",
@@ -3459,6 +6511,20 @@
       "src": "Scheduler_minimal.sinkD_dut.data_i[3]"
     },
     {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkD_dut",
+      "effective_condition": "",
+      "expression": "data_i[4]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sinkD_dut.data_i[4]"
+    },
+    {
       "assign_type": "continuous",
       "bit_slice": "",
       "clock_domain": "",
@@ -3471,6 +6537,20 @@
       "is_function_call": false,
       "kind": "DRIVER",
       "src": "Scheduler_minimal.sinkD_dut.data_i[4]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkD_dut",
+      "effective_condition": "",
+      "expression": "data_i[5]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sinkD_dut.data_i[5]"
     },
     {
       "assign_type": "continuous",
@@ -3487,6 +6567,20 @@
       "src": "Scheduler_minimal.sinkD_dut.data_i[5]"
     },
     {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkD_dut",
+      "effective_condition": "",
+      "expression": "data_i[6]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sinkD_dut.data_i[6]"
+    },
+    {
       "assign_type": "continuous",
       "bit_slice": "",
       "clock_domain": "",
@@ -3499,6 +6593,20 @@
       "is_function_call": false,
       "kind": "DRIVER",
       "src": "Scheduler_minimal.sinkD_dut.data_i[6]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkD_dut",
+      "effective_condition": "",
+      "expression": "data_i[7]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sinkD_dut.data_i[7]"
     },
     {
       "assign_type": "continuous",
@@ -3543,7 +6651,7 @@
       "src": "Scheduler_minimal.sinkD_dut.result_q"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3557,7 +6665,21 @@
       "src": "Scheduler_minimal.sinkD_dut.result_q[0]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkD_dut",
+      "effective_condition": "",
+      "expression": "result_q[0]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sinkD_dut.result_q[0]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3571,7 +6693,21 @@
       "src": "Scheduler_minimal.sinkD_dut.result_q[1]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkD_dut",
+      "effective_condition": "",
+      "expression": "result_q[1]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sinkD_dut.result_q[1]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3585,7 +6721,21 @@
       "src": "Scheduler_minimal.sinkD_dut.result_q[2]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkD_dut",
+      "effective_condition": "",
+      "expression": "result_q[2]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sinkD_dut.result_q[2]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3599,7 +6749,21 @@
       "src": "Scheduler_minimal.sinkD_dut.result_q[3]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkD_dut",
+      "effective_condition": "",
+      "expression": "result_q[3]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sinkD_dut.result_q[3]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3613,7 +6777,21 @@
       "src": "Scheduler_minimal.sinkD_dut.result_q[4]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkD_dut",
+      "effective_condition": "",
+      "expression": "result_q[4]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sinkD_dut.result_q[4]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3627,7 +6805,21 @@
       "src": "Scheduler_minimal.sinkD_dut.result_q[5]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkD_dut",
+      "effective_condition": "",
+      "expression": "result_q[5]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sinkD_dut.result_q[5]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3641,7 +6833,21 @@
       "src": "Scheduler_minimal.sinkD_dut.result_q[6]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkD_dut",
+      "effective_condition": "",
+      "expression": "result_q[6]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sinkD_dut.result_q[6]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3652,6 +6858,20 @@
       "function_return": false,
       "is_function_call": false,
       "kind": "CONNECTION",
+      "src": "Scheduler_minimal.sinkD_dut.result_q[7]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sinkD_dut",
+      "effective_condition": "",
+      "expression": "result_q[7]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
       "src": "Scheduler_minimal.sinkD_dut.result_q[7]"
     },
     {
@@ -3739,7 +6959,7 @@
       "src": "Scheduler_minimal.sourceD_dut.data_o"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3753,7 +6973,21 @@
       "src": "Scheduler_minimal.sourceD_dut.data_o[0]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sourceD_dut",
+      "effective_condition": "",
+      "expression": "data_o[0]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sourceD_dut.data_o[0]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3767,7 +7001,21 @@
       "src": "Scheduler_minimal.sourceD_dut.data_o[1]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sourceD_dut",
+      "effective_condition": "",
+      "expression": "data_o[1]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sourceD_dut.data_o[1]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3781,7 +7029,21 @@
       "src": "Scheduler_minimal.sourceD_dut.data_o[2]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sourceD_dut",
+      "effective_condition": "",
+      "expression": "data_o[2]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sourceD_dut.data_o[2]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3795,7 +7057,21 @@
       "src": "Scheduler_minimal.sourceD_dut.data_o[3]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sourceD_dut",
+      "effective_condition": "",
+      "expression": "data_o[3]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sourceD_dut.data_o[3]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3809,7 +7085,21 @@
       "src": "Scheduler_minimal.sourceD_dut.data_o[4]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sourceD_dut",
+      "effective_condition": "",
+      "expression": "data_o[4]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sourceD_dut.data_o[4]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3823,7 +7113,21 @@
       "src": "Scheduler_minimal.sourceD_dut.data_o[5]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sourceD_dut",
+      "effective_condition": "",
+      "expression": "data_o[5]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sourceD_dut.data_o[5]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3837,7 +7141,21 @@
       "src": "Scheduler_minimal.sourceD_dut.data_o[6]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sourceD_dut",
+      "effective_condition": "",
+      "expression": "data_o[6]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sourceD_dut.data_o[6]"
+    },
+    {
+      "assign_type": "connection",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
@@ -3848,6 +7166,20 @@
       "function_return": false,
       "is_function_call": false,
       "kind": "CONNECTION",
+      "src": "Scheduler_minimal.sourceD_dut.data_o[7]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sourceD_dut",
+      "effective_condition": "",
+      "expression": "data_o[7]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
       "src": "Scheduler_minimal.sourceD_dut.data_o[7]"
     },
     {
@@ -3921,13 +7253,27 @@
       "src": "Scheduler_minimal.sourceD_dut.s_final_req"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
       "confidence": "high",
-      "dst": "Scheduler_minimal.sourceD_dut.data_o[0]",
+      "dst": "Scheduler_minimal.sourceD_dut",
       "effective_condition": "",
+      "expression": "s_final_req[0]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sourceD_dut.s_final_req[0]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sourceD_dut.data_o[0]",
+      "effective_condition": "!(!rst_n)",
       "expression": "",
       "function_return": false,
       "is_function_call": false,
@@ -3935,13 +7281,27 @@
       "src": "Scheduler_minimal.sourceD_dut.s_final_req[0]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
       "confidence": "high",
-      "dst": "Scheduler_minimal.sourceD_dut.data_o[1]",
+      "dst": "Scheduler_minimal.sourceD_dut",
       "effective_condition": "",
+      "expression": "s_final_req[1]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sourceD_dut.s_final_req[1]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sourceD_dut.data_o[1]",
+      "effective_condition": "!(!rst_n)",
       "expression": "",
       "function_return": false,
       "is_function_call": false,
@@ -3949,13 +7309,27 @@
       "src": "Scheduler_minimal.sourceD_dut.s_final_req[1]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
       "confidence": "high",
-      "dst": "Scheduler_minimal.sourceD_dut.data_o[2]",
+      "dst": "Scheduler_minimal.sourceD_dut",
       "effective_condition": "",
+      "expression": "s_final_req[2]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sourceD_dut.s_final_req[2]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sourceD_dut.data_o[2]",
+      "effective_condition": "!(!rst_n)",
       "expression": "",
       "function_return": false,
       "is_function_call": false,
@@ -3963,13 +7337,27 @@
       "src": "Scheduler_minimal.sourceD_dut.s_final_req[2]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
       "confidence": "high",
-      "dst": "Scheduler_minimal.sourceD_dut.data_o[3]",
+      "dst": "Scheduler_minimal.sourceD_dut",
       "effective_condition": "",
+      "expression": "s_final_req[3]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sourceD_dut.s_final_req[3]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sourceD_dut.data_o[3]",
+      "effective_condition": "!(!rst_n)",
       "expression": "",
       "function_return": false,
       "is_function_call": false,
@@ -3977,13 +7365,27 @@
       "src": "Scheduler_minimal.sourceD_dut.s_final_req[3]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
       "confidence": "high",
-      "dst": "Scheduler_minimal.sourceD_dut.data_o[4]",
+      "dst": "Scheduler_minimal.sourceD_dut",
       "effective_condition": "",
+      "expression": "s_final_req[4]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sourceD_dut.s_final_req[4]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sourceD_dut.data_o[4]",
+      "effective_condition": "!(!rst_n)",
       "expression": "",
       "function_return": false,
       "is_function_call": false,
@@ -3991,13 +7393,27 @@
       "src": "Scheduler_minimal.sourceD_dut.s_final_req[4]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
       "confidence": "high",
-      "dst": "Scheduler_minimal.sourceD_dut.data_o[5]",
+      "dst": "Scheduler_minimal.sourceD_dut",
       "effective_condition": "",
+      "expression": "s_final_req[5]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sourceD_dut.s_final_req[5]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sourceD_dut.data_o[5]",
+      "effective_condition": "!(!rst_n)",
       "expression": "",
       "function_return": false,
       "is_function_call": false,
@@ -4005,13 +7421,27 @@
       "src": "Scheduler_minimal.sourceD_dut.s_final_req[5]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
       "confidence": "high",
-      "dst": "Scheduler_minimal.sourceD_dut.data_o[6]",
+      "dst": "Scheduler_minimal.sourceD_dut",
       "effective_condition": "",
+      "expression": "s_final_req[6]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sourceD_dut.s_final_req[6]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sourceD_dut.data_o[6]",
+      "effective_condition": "!(!rst_n)",
       "expression": "",
       "function_return": false,
       "is_function_call": false,
@@ -4019,13 +7449,27 @@
       "src": "Scheduler_minimal.sourceD_dut.s_final_req[6]"
     },
     {
-      "assign_type": "continuous",
+      "assign_type": "internal",
       "bit_slice": "",
       "clock_domain": "",
       "condition": "",
       "confidence": "high",
-      "dst": "Scheduler_minimal.sourceD_dut.data_o[7]",
+      "dst": "Scheduler_minimal.sourceD_dut",
       "effective_condition": "",
+      "expression": "s_final_req[7]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "Scheduler_minimal.sourceD_dut.s_final_req[7]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n)",
+      "confidence": "high",
+      "dst": "Scheduler_minimal.sourceD_dut.data_o[7]",
+      "effective_condition": "!(!rst_n)",
       "expression": "",
       "function_return": false,
       "is_function_call": false,
@@ -4069,6 +7513,23 @@
     {
       "bit_range": null,
       "id": "0",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": null,
+      "kind": "CONST",
+      "modport_dir": null,
+      "module": "",
+      "parent": null,
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": null,
+      "id": "1'b0",
       "is_clock": false,
       "is_enable": false,
       "is_port": false,
@@ -4135,6 +7596,142 @@
       ]
     },
     {
+      "bit_range": "[0]",
+      "id": "Scheduler_minimal.Listbuffer_dut.buf_q[0][0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.Listbuffer_dut",
+      "parent": "Scheduler_minimal.Listbuffer_dut.buf_q[0]",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "Scheduler_minimal.Listbuffer_dut.buf_q[0][1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.Listbuffer_dut",
+      "parent": "Scheduler_minimal.Listbuffer_dut.buf_q[0]",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "Scheduler_minimal.Listbuffer_dut.buf_q[0][2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.Listbuffer_dut",
+      "parent": "Scheduler_minimal.Listbuffer_dut.buf_q[0]",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "Scheduler_minimal.Listbuffer_dut.buf_q[0][3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.Listbuffer_dut",
+      "parent": "Scheduler_minimal.Listbuffer_dut.buf_q[0]",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "Scheduler_minimal.Listbuffer_dut.buf_q[0][4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.Listbuffer_dut",
+      "parent": "Scheduler_minimal.Listbuffer_dut.buf_q[0]",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "Scheduler_minimal.Listbuffer_dut.buf_q[0][5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.Listbuffer_dut",
+      "parent": "Scheduler_minimal.Listbuffer_dut.buf_q[0]",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "Scheduler_minimal.Listbuffer_dut.buf_q[0][6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.Listbuffer_dut",
+      "parent": "Scheduler_minimal.Listbuffer_dut.buf_q[0]",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "Scheduler_minimal.Listbuffer_dut.buf_q[0][7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.Listbuffer_dut",
+      "parent": "Scheduler_minimal.Listbuffer_dut.buf_q[0]",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
       "bit_range": null,
       "id": "Scheduler_minimal.Listbuffer_dut.clk",
       "is_clock": true,
@@ -4165,6 +7762,142 @@
       "parent": null,
       "width": [
         7,
+        0
+      ]
+    },
+    {
+      "bit_range": "[0]",
+      "id": "Scheduler_minimal.Listbuffer_dut.data_in[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.Listbuffer_dut",
+      "parent": "Scheduler_minimal.Listbuffer_dut.data_in",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "Scheduler_minimal.Listbuffer_dut.data_in[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.Listbuffer_dut",
+      "parent": "Scheduler_minimal.Listbuffer_dut.data_in",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "Scheduler_minimal.Listbuffer_dut.data_in[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.Listbuffer_dut",
+      "parent": "Scheduler_minimal.Listbuffer_dut.data_in",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "Scheduler_minimal.Listbuffer_dut.data_in[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.Listbuffer_dut",
+      "parent": "Scheduler_minimal.Listbuffer_dut.data_in",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "Scheduler_minimal.Listbuffer_dut.data_in[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.Listbuffer_dut",
+      "parent": "Scheduler_minimal.Listbuffer_dut.data_in",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "Scheduler_minimal.Listbuffer_dut.data_in[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.Listbuffer_dut",
+      "parent": "Scheduler_minimal.Listbuffer_dut.data_in",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "Scheduler_minimal.Listbuffer_dut.data_in[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.Listbuffer_dut",
+      "parent": "Scheduler_minimal.Listbuffer_dut.data_in",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "Scheduler_minimal.Listbuffer_dut.data_in[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.Listbuffer_dut",
+      "parent": "Scheduler_minimal.Listbuffer_dut.data_in",
+      "width": [
+        0,
         0
       ]
     },
@@ -4458,6 +8191,176 @@
       ]
     },
     {
+      "bit_range": "[0]",
+      "id": "Scheduler_minimal.banked_store_dut.addr_q[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.banked_store_dut",
+      "parent": "Scheduler_minimal.banked_store_dut.addr_q",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "Scheduler_minimal.banked_store_dut.addr_q[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.banked_store_dut",
+      "parent": "Scheduler_minimal.banked_store_dut.addr_q",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "Scheduler_minimal.banked_store_dut.addr_q[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.banked_store_dut",
+      "parent": "Scheduler_minimal.banked_store_dut.addr_q",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "Scheduler_minimal.banked_store_dut.addr_q[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.banked_store_dut",
+      "parent": "Scheduler_minimal.banked_store_dut.addr_q",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "Scheduler_minimal.banked_store_dut.addr_q[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.banked_store_dut",
+      "parent": "Scheduler_minimal.banked_store_dut.addr_q",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "Scheduler_minimal.banked_store_dut.addr_q[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.banked_store_dut",
+      "parent": "Scheduler_minimal.banked_store_dut.addr_q",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "Scheduler_minimal.banked_store_dut.addr_q[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.banked_store_dut",
+      "parent": "Scheduler_minimal.banked_store_dut.addr_q",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "Scheduler_minimal.banked_store_dut.addr_q[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.banked_store_dut",
+      "parent": "Scheduler_minimal.banked_store_dut.addr_q",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[8]",
+      "id": "Scheduler_minimal.banked_store_dut.addr_q[8]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.banked_store_dut",
+      "parent": "Scheduler_minimal.banked_store_dut.addr_q",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[9]",
+      "id": "Scheduler_minimal.banked_store_dut.addr_q[9]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.banked_store_dut",
+      "parent": "Scheduler_minimal.banked_store_dut.addr_q",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
       "bit_range": null,
       "id": "Scheduler_minimal.banked_store_dut.bram_addr",
       "is_clock": false,
@@ -4471,6 +8374,176 @@
       "parent": null,
       "width": [
         9,
+        0
+      ]
+    },
+    {
+      "bit_range": "[0]",
+      "id": "Scheduler_minimal.banked_store_dut.bram_addr[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.banked_store_dut",
+      "parent": "Scheduler_minimal.banked_store_dut.bram_addr",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "Scheduler_minimal.banked_store_dut.bram_addr[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.banked_store_dut",
+      "parent": "Scheduler_minimal.banked_store_dut.bram_addr",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "Scheduler_minimal.banked_store_dut.bram_addr[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.banked_store_dut",
+      "parent": "Scheduler_minimal.banked_store_dut.bram_addr",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "Scheduler_minimal.banked_store_dut.bram_addr[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.banked_store_dut",
+      "parent": "Scheduler_minimal.banked_store_dut.bram_addr",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "Scheduler_minimal.banked_store_dut.bram_addr[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.banked_store_dut",
+      "parent": "Scheduler_minimal.banked_store_dut.bram_addr",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "Scheduler_minimal.banked_store_dut.bram_addr[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.banked_store_dut",
+      "parent": "Scheduler_minimal.banked_store_dut.bram_addr",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "Scheduler_minimal.banked_store_dut.bram_addr[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.banked_store_dut",
+      "parent": "Scheduler_minimal.banked_store_dut.bram_addr",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "Scheduler_minimal.banked_store_dut.bram_addr[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.banked_store_dut",
+      "parent": "Scheduler_minimal.banked_store_dut.bram_addr",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[8]",
+      "id": "Scheduler_minimal.banked_store_dut.bram_addr[8]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.banked_store_dut",
+      "parent": "Scheduler_minimal.banked_store_dut.bram_addr",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[9]",
+      "id": "Scheduler_minimal.banked_store_dut.bram_addr[9]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.banked_store_dut",
+      "parent": "Scheduler_minimal.banked_store_dut.bram_addr",
+      "width": [
+        0,
         0
       ]
     },
@@ -4934,6 +9007,142 @@
       ]
     },
     {
+      "bit_range": "[0]",
+      "id": "Scheduler_minimal.s10_reg[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s10_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "Scheduler_minimal.s10_reg[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s10_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "Scheduler_minimal.s10_reg[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s10_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "Scheduler_minimal.s10_reg[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s10_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "Scheduler_minimal.s10_reg[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s10_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "Scheduler_minimal.s10_reg[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s10_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "Scheduler_minimal.s10_reg[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s10_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "Scheduler_minimal.s10_reg[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s10_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
       "bit_range": null,
       "id": "Scheduler_minimal.s11_reg",
       "is_clock": false,
@@ -4947,6 +9156,142 @@
       "parent": null,
       "width": [
         7,
+        0
+      ]
+    },
+    {
+      "bit_range": "[0]",
+      "id": "Scheduler_minimal.s11_reg[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s11_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "Scheduler_minimal.s11_reg[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s11_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "Scheduler_minimal.s11_reg[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s11_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "Scheduler_minimal.s11_reg[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s11_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "Scheduler_minimal.s11_reg[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s11_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "Scheduler_minimal.s11_reg[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s11_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "Scheduler_minimal.s11_reg[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s11_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "Scheduler_minimal.s11_reg[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s11_reg",
+      "width": [
+        0,
         0
       ]
     },
@@ -4968,6 +9313,142 @@
       ]
     },
     {
+      "bit_range": "[0]",
+      "id": "Scheduler_minimal.s12_reg[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s12_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "Scheduler_minimal.s12_reg[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s12_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "Scheduler_minimal.s12_reg[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s12_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "Scheduler_minimal.s12_reg[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s12_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "Scheduler_minimal.s12_reg[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s12_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "Scheduler_minimal.s12_reg[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s12_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "Scheduler_minimal.s12_reg[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s12_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "Scheduler_minimal.s12_reg[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s12_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
       "bit_range": null,
       "id": "Scheduler_minimal.s13_reg",
       "is_clock": false,
@@ -4985,6 +9466,142 @@
       ]
     },
     {
+      "bit_range": "[0]",
+      "id": "Scheduler_minimal.s13_reg[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s13_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "Scheduler_minimal.s13_reg[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s13_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "Scheduler_minimal.s13_reg[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s13_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "Scheduler_minimal.s13_reg[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s13_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "Scheduler_minimal.s13_reg[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s13_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "Scheduler_minimal.s13_reg[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s13_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "Scheduler_minimal.s13_reg[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s13_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "Scheduler_minimal.s13_reg[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s13_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
       "bit_range": null,
       "id": "Scheduler_minimal.s14_reg",
       "is_clock": false,
@@ -4998,6 +9615,142 @@
       "parent": null,
       "width": [
         7,
+        0
+      ]
+    },
+    {
+      "bit_range": "[0]",
+      "id": "Scheduler_minimal.s14_reg[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s14_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "Scheduler_minimal.s14_reg[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s14_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "Scheduler_minimal.s14_reg[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s14_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "Scheduler_minimal.s14_reg[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s14_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "Scheduler_minimal.s14_reg[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s14_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "Scheduler_minimal.s14_reg[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s14_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "Scheduler_minimal.s14_reg[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s14_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "Scheduler_minimal.s14_reg[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s14_reg",
+      "width": [
+        0,
         0
       ]
     },
@@ -5172,6 +9925,142 @@
       ]
     },
     {
+      "bit_range": "[0]",
+      "id": "Scheduler_minimal.s16_reg[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s16_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "Scheduler_minimal.s16_reg[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s16_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "Scheduler_minimal.s16_reg[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s16_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "Scheduler_minimal.s16_reg[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s16_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "Scheduler_minimal.s16_reg[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s16_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "Scheduler_minimal.s16_reg[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s16_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "Scheduler_minimal.s16_reg[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s16_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "Scheduler_minimal.s16_reg[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s16_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
       "bit_range": null,
       "id": "Scheduler_minimal.s17_reg",
       "is_clock": false,
@@ -5189,6 +10078,142 @@
       ]
     },
     {
+      "bit_range": "[0]",
+      "id": "Scheduler_minimal.s17_reg[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s17_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "Scheduler_minimal.s17_reg[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s17_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "Scheduler_minimal.s17_reg[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s17_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "Scheduler_minimal.s17_reg[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s17_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "Scheduler_minimal.s17_reg[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s17_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "Scheduler_minimal.s17_reg[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s17_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "Scheduler_minimal.s17_reg[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s17_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "Scheduler_minimal.s17_reg[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s17_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
       "bit_range": null,
       "id": "Scheduler_minimal.s18_reg",
       "is_clock": false,
@@ -5202,6 +10227,142 @@
       "parent": null,
       "width": [
         7,
+        0
+      ]
+    },
+    {
+      "bit_range": "[0]",
+      "id": "Scheduler_minimal.s18_reg[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s18_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "Scheduler_minimal.s18_reg[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s18_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "Scheduler_minimal.s18_reg[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s18_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "Scheduler_minimal.s18_reg[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s18_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "Scheduler_minimal.s18_reg[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s18_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "Scheduler_minimal.s18_reg[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s18_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "Scheduler_minimal.s18_reg[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s18_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "Scheduler_minimal.s18_reg[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s18_reg",
+      "width": [
+        0,
         0
       ]
     },
@@ -5376,6 +10537,142 @@
       ]
     },
     {
+      "bit_range": "[0]",
+      "id": "Scheduler_minimal.s1_reg[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s1_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "Scheduler_minimal.s1_reg[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s1_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "Scheduler_minimal.s1_reg[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s1_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "Scheduler_minimal.s1_reg[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s1_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "Scheduler_minimal.s1_reg[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s1_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "Scheduler_minimal.s1_reg[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s1_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "Scheduler_minimal.s1_reg[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s1_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "Scheduler_minimal.s1_reg[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s1_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
       "bit_range": null,
       "id": "Scheduler_minimal.s2_reg",
       "is_clock": false,
@@ -5389,6 +10686,142 @@
       "parent": null,
       "width": [
         7,
+        0
+      ]
+    },
+    {
+      "bit_range": "[0]",
+      "id": "Scheduler_minimal.s2_reg[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s2_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "Scheduler_minimal.s2_reg[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s2_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "Scheduler_minimal.s2_reg[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s2_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "Scheduler_minimal.s2_reg[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s2_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "Scheduler_minimal.s2_reg[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s2_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "Scheduler_minimal.s2_reg[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s2_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "Scheduler_minimal.s2_reg[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s2_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "Scheduler_minimal.s2_reg[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s2_reg",
+      "width": [
+        0,
         0
       ]
     },
@@ -5410,6 +10843,142 @@
       ]
     },
     {
+      "bit_range": "[0]",
+      "id": "Scheduler_minimal.s3_reg[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s3_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "Scheduler_minimal.s3_reg[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s3_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "Scheduler_minimal.s3_reg[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s3_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "Scheduler_minimal.s3_reg[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s3_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "Scheduler_minimal.s3_reg[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s3_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "Scheduler_minimal.s3_reg[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s3_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "Scheduler_minimal.s3_reg[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s3_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "Scheduler_minimal.s3_reg[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s3_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
       "bit_range": null,
       "id": "Scheduler_minimal.s4_reg",
       "is_clock": false,
@@ -5423,6 +10992,142 @@
       "parent": null,
       "width": [
         7,
+        0
+      ]
+    },
+    {
+      "bit_range": "[0]",
+      "id": "Scheduler_minimal.s4_reg[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s4_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "Scheduler_minimal.s4_reg[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s4_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "Scheduler_minimal.s4_reg[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s4_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "Scheduler_minimal.s4_reg[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s4_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "Scheduler_minimal.s4_reg[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s4_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "Scheduler_minimal.s4_reg[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s4_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "Scheduler_minimal.s4_reg[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s4_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "Scheduler_minimal.s4_reg[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s4_reg",
+      "width": [
+        0,
         0
       ]
     },
@@ -5597,6 +11302,142 @@
       ]
     },
     {
+      "bit_range": "[0]",
+      "id": "Scheduler_minimal.s6_reg[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s6_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "Scheduler_minimal.s6_reg[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s6_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "Scheduler_minimal.s6_reg[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s6_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "Scheduler_minimal.s6_reg[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s6_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "Scheduler_minimal.s6_reg[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s6_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "Scheduler_minimal.s6_reg[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s6_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "Scheduler_minimal.s6_reg[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s6_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "Scheduler_minimal.s6_reg[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s6_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
       "bit_range": null,
       "id": "Scheduler_minimal.s7_reg",
       "is_clock": false,
@@ -5610,6 +11451,142 @@
       "parent": null,
       "width": [
         7,
+        0
+      ]
+    },
+    {
+      "bit_range": "[0]",
+      "id": "Scheduler_minimal.s7_reg[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s7_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "Scheduler_minimal.s7_reg[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s7_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "Scheduler_minimal.s7_reg[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s7_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "Scheduler_minimal.s7_reg[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s7_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "Scheduler_minimal.s7_reg[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s7_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "Scheduler_minimal.s7_reg[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s7_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "Scheduler_minimal.s7_reg[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s7_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "Scheduler_minimal.s7_reg[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s7_reg",
+      "width": [
+        0,
         0
       ]
     },
@@ -5631,6 +11608,142 @@
       ]
     },
     {
+      "bit_range": "[0]",
+      "id": "Scheduler_minimal.s8_reg[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s8_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "Scheduler_minimal.s8_reg[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s8_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "Scheduler_minimal.s8_reg[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s8_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "Scheduler_minimal.s8_reg[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s8_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "Scheduler_minimal.s8_reg[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s8_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "Scheduler_minimal.s8_reg[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s8_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "Scheduler_minimal.s8_reg[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s8_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "Scheduler_minimal.s8_reg[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s8_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
       "bit_range": null,
       "id": "Scheduler_minimal.s9_reg",
       "is_clock": false,
@@ -5644,6 +11757,142 @@
       "parent": null,
       "width": [
         7,
+        0
+      ]
+    },
+    {
+      "bit_range": "[0]",
+      "id": "Scheduler_minimal.s9_reg[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s9_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "Scheduler_minimal.s9_reg[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s9_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "Scheduler_minimal.s9_reg[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s9_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "Scheduler_minimal.s9_reg[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s9_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "Scheduler_minimal.s9_reg[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s9_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "Scheduler_minimal.s9_reg[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s9_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "Scheduler_minimal.s9_reg[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s9_reg",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "Scheduler_minimal.s9_reg[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal",
+      "parent": "Scheduler_minimal.s9_reg",
+      "width": [
+        0,
         0
       ]
     },
@@ -5848,6 +12097,142 @@
       "parent": null,
       "width": [
         7,
+        0
+      ]
+    },
+    {
+      "bit_range": "[0]",
+      "id": "Scheduler_minimal.sinkA_dut.data_i[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.sinkA_dut",
+      "parent": "Scheduler_minimal.sinkA_dut.data_i",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "Scheduler_minimal.sinkA_dut.data_i[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.sinkA_dut",
+      "parent": "Scheduler_minimal.sinkA_dut.data_i",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "Scheduler_minimal.sinkA_dut.data_i[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.sinkA_dut",
+      "parent": "Scheduler_minimal.sinkA_dut.data_i",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "Scheduler_minimal.sinkA_dut.data_i[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.sinkA_dut",
+      "parent": "Scheduler_minimal.sinkA_dut.data_i",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "Scheduler_minimal.sinkA_dut.data_i[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.sinkA_dut",
+      "parent": "Scheduler_minimal.sinkA_dut.data_i",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "Scheduler_minimal.sinkA_dut.data_i[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.sinkA_dut",
+      "parent": "Scheduler_minimal.sinkA_dut.data_i",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "Scheduler_minimal.sinkA_dut.data_i[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.sinkA_dut",
+      "parent": "Scheduler_minimal.sinkA_dut.data_i",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "Scheduler_minimal.sinkA_dut.data_i[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "Scheduler_minimal.sinkA_dut",
+      "parent": "Scheduler_minimal.sinkA_dut.data_i",
+      "width": [
+        0,
         0
       ]
     },
@@ -6670,26 +13055,26 @@
   ],
   "summary": {
     "edge_kinds": {
-      "BIT_SELECT": 31,
+      "BIT_SELECT": 83,
       "BRANCH_CONDITION": 1,
       "BRANCH_FALSE": 1,
       "BRANCH_RESULT": 1,
       "CLOCK": 53,
-      "CONNECTION": 65,
-      "DRIVER": 86,
+      "CONNECTION": 81,
+      "DRIVER": 264,
       "RESET": 52
     },
-    "edges": 290,
+    "edges": 536,
     "node_kinds": {
-      "CONST": 1,
+      "CONST": 2,
       "INSTANTIATED_MODULE": 7,
       "OP_TERNARY": 1,
       "PORT_IN": 24,
       "PORT_OUT": 7,
       "REG": 27,
-      "SIGNAL": 86
+      "SIGNAL": 258
     },
-    "nodes": 153
+    "nodes": 326
   },
   "target": null,
   "version": 1

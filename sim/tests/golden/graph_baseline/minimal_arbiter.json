@@ -232,6 +232,62 @@
       "confidence": "high",
       "dst": "sm2cluster_arb.arb_inst",
       "effective_condition": "",
+      "expression": "grant_idx_o[0]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "sm2cluster_arb.arb_inst.grant_idx_o[0]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "sm2cluster_arb.selected_idx_o[0]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "sm2cluster_arb.arb_inst.grant_idx_o[0]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "sm2cluster_arb.arb_inst",
+      "effective_condition": "",
+      "expression": "grant_idx_o[1]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "sm2cluster_arb.arb_inst.grant_idx_o[1]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "sm2cluster_arb.selected_idx_o[1]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "sm2cluster_arb.arb_inst.grant_idx_o[1]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "sm2cluster_arb.arb_inst",
+      "effective_condition": "",
       "expression": "grant_o",
       "function_return": false,
       "is_function_call": false,
@@ -335,6 +391,90 @@
       "is_function_call": false,
       "kind": "DRIVER",
       "src": "sm2cluster_arb.arb_inst.ptr"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "sm2cluster_arb.arb_inst",
+      "effective_condition": "",
+      "expression": "ptr[0]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "sm2cluster_arb.arb_inst.ptr[0]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n) && 1'b1 == default",
+      "confidence": "high",
+      "dst": "sm2cluster_arb.arb_inst.grant_idx_o[0]",
+      "effective_condition": "1'b1==default",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "sm2cluster_arb.arb_inst.ptr[0]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n) && 1'b1 == req_i[ptr]",
+      "confidence": "high",
+      "dst": "sm2cluster_arb.arb_inst.grant_idx_o[0]",
+      "effective_condition": "1'b1==req_i[ptr]",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "sm2cluster_arb.arb_inst.ptr[0]"
+    },
+    {
+      "assign_type": "internal",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "sm2cluster_arb.arb_inst",
+      "effective_condition": "",
+      "expression": "ptr[1]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "BIT_SELECT",
+      "src": "sm2cluster_arb.arb_inst.ptr[1]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n) && 1'b1 == default",
+      "confidence": "high",
+      "dst": "sm2cluster_arb.arb_inst.grant_idx_o[1]",
+      "effective_condition": "1'b1==default",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "sm2cluster_arb.arb_inst.ptr[1]"
+    },
+    {
+      "assign_type": "nonblocking",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "!(!rst_n) && 1'b1 == req_i[ptr]",
+      "confidence": "high",
+      "dst": "sm2cluster_arb.arb_inst.grant_idx_o[1]",
+      "effective_condition": "1'b1==req_i[ptr]",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "sm2cluster_arb.arb_inst.ptr[1]"
     },
     {
       "assign_type": "internal",
@@ -691,6 +831,40 @@
       ]
     },
     {
+      "bit_range": "[0]",
+      "id": "sm2cluster_arb.arb_inst.grant_idx_o[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "sm2cluster_arb.arb_inst",
+      "parent": "sm2cluster_arb.arb_inst.grant_idx_o",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "sm2cluster_arb.arb_inst.grant_idx_o[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "sm2cluster_arb.arb_inst",
+      "parent": "sm2cluster_arb.arb_inst.grant_idx_o",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
       "bit_range": null,
       "id": "sm2cluster_arb.arb_inst.grant_o",
       "is_clock": false,
@@ -721,6 +895,40 @@
       "parent": null,
       "width": [
         1,
+        0
+      ]
+    },
+    {
+      "bit_range": "[0]",
+      "id": "sm2cluster_arb.arb_inst.ptr[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "sm2cluster_arb.arb_inst",
+      "parent": "sm2cluster_arb.arb_inst.ptr",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "sm2cluster_arb.arb_inst.ptr[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "sm2cluster_arb.arb_inst",
+      "parent": "sm2cluster_arb.arb_inst.ptr",
+      "width": [
+        0,
         0
       ]
     },
@@ -893,26 +1101,60 @@
         1,
         0
       ]
+    },
+    {
+      "bit_range": "[0]",
+      "id": "sm2cluster_arb.selected_idx_o[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "sm2cluster_arb",
+      "parent": "sm2cluster_arb.selected_idx_o",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "sm2cluster_arb.selected_idx_o[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "sm2cluster_arb",
+      "parent": "sm2cluster_arb.selected_idx_o",
+      "width": [
+        0,
+        0
+      ]
     }
   ],
   "summary": {
     "edge_kinds": {
-      "BIT_SELECT": 12,
+      "BIT_SELECT": 16,
       "CLOCK": 9,
-      "CONNECTION": 5,
-      "DRIVER": 9,
+      "CONNECTION": 7,
+      "DRIVER": 13,
       "RESET": 9
     },
-    "edges": 44,
+    "edges": 54,
     "node_kinds": {
       "CONST": 1,
       "INSTANTIATED_MODULE": 1,
       "PORT_IN": 6,
       "PORT_OUT": 2,
       "REG": 3,
-      "SIGNAL": 3
+      "SIGNAL": 9
     },
-    "nodes": 16
+    "nodes": 22
   },
   "target": null,
   "version": 1

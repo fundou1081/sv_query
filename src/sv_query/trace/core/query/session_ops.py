@@ -127,6 +127,19 @@ def _resolve_error_results(tracer, graph, wanted, signals, max_nodes, full,
     return results
 
 
+def _consistency_signal_target(graph, signal):
+    """Resolve one consistency signal and classify its fallback reason."""
+    resolved, status = _resolve(graph, str(signal))
+    if not resolved:
+        return [str(signal)], f"signal not resolved: {signal}"
+    if status == "bit_base_fallback":
+        return [resolved], "bit node missing; only parent bus exists"
+    if shared_verify._port_typed_bit_unknown(
+            graph, resolved, instance_only=True):
+        return [resolved], "port bit connection is unresolved until P215.4"
+    return [resolved], ""
+
+
 def verify_consistency(tracer, checks=("connection",), signal=None,
                        max_nodes=200, full=False) -> dict:
     """Consistency checks shared with CLI: reciprocity/bit/connection."""
@@ -141,15 +154,7 @@ def verify_consistency(tracer, checks=("connection",), signal=None,
     signals = None
     resolve_error = ""
     if signal:
-        resolved, status = _resolve(graph, str(signal))
-        signals = [resolved] if resolved else [str(signal)]
-        if not resolved:
-            resolve_error = f"signal not resolved: {signal}"
-        elif status == "bit_base_fallback":
-            resolve_error = "bit node missing; only parent bus exists"
-        elif shared_verify._port_typed_bit_unknown(
-                graph, resolved, instance_only=True):
-            resolve_error = "port bit connection is unresolved until P215.4"
+        signals, resolve_error = _consistency_signal_target(graph, signal)
     if resolve_error:
         results = _resolve_error_results(
             tracer, graph, wanted, signals, max_nodes, full, resolve_error)

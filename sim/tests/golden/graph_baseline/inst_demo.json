@@ -85,6 +85,230 @@
       "src": "inst_demo.mult_out"
     },
     {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.result[0]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "inst_demo.mult_out[0]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.result[10]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "inst_demo.mult_out[10]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.result[11]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "inst_demo.mult_out[11]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.result[12]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "inst_demo.mult_out[12]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.result[13]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "inst_demo.mult_out[13]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.result[14]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "inst_demo.mult_out[14]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.result[15]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "inst_demo.mult_out[15]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.result[1]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "inst_demo.mult_out[1]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.result[2]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "inst_demo.mult_out[2]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.result[3]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "inst_demo.mult_out[3]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.result[4]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "inst_demo.mult_out[4]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.result[5]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "inst_demo.mult_out[5]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.result[6]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "inst_demo.mult_out[6]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.result[7]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "inst_demo.mult_out[7]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.result[8]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "inst_demo.mult_out[8]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.result[9]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "inst_demo.mult_out[9]"
+    },
+    {
       "assign_type": "internal",
       "bit_slice": "",
       "clock_domain": "",
@@ -195,6 +419,230 @@
       "is_function_call": false,
       "kind": "BIT_SELECT",
       "src": "inst_demo.u_mult.prod"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.mult_out[0]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "inst_demo.u_mult.prod[0]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.mult_out[10]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "inst_demo.u_mult.prod[10]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.mult_out[11]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "inst_demo.u_mult.prod[11]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.mult_out[12]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "inst_demo.u_mult.prod[12]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.mult_out[13]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "inst_demo.u_mult.prod[13]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.mult_out[14]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "inst_demo.u_mult.prod[14]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.mult_out[15]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "inst_demo.u_mult.prod[15]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.mult_out[1]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "inst_demo.u_mult.prod[1]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.mult_out[2]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "inst_demo.u_mult.prod[2]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.mult_out[3]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "inst_demo.u_mult.prod[3]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.mult_out[4]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "inst_demo.u_mult.prod[4]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.mult_out[5]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "inst_demo.u_mult.prod[5]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.mult_out[6]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "inst_demo.u_mult.prod[6]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.mult_out[7]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "inst_demo.u_mult.prod[7]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.mult_out[8]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "inst_demo.u_mult.prod[8]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "inst_demo.mult_out[9]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "CONNECTION",
+      "src": "inst_demo.u_mult.prod[9]"
     },
     {
       "assign_type": "internal",
@@ -380,6 +828,278 @@
       ]
     },
     {
+      "bit_range": "[0]",
+      "id": "inst_demo.mult_out[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.mult_out",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[10]",
+      "id": "inst_demo.mult_out[10]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.mult_out",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[11]",
+      "id": "inst_demo.mult_out[11]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.mult_out",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[12]",
+      "id": "inst_demo.mult_out[12]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.mult_out",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[13]",
+      "id": "inst_demo.mult_out[13]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.mult_out",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[14]",
+      "id": "inst_demo.mult_out[14]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.mult_out",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[15]",
+      "id": "inst_demo.mult_out[15]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.mult_out",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "inst_demo.mult_out[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.mult_out",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "inst_demo.mult_out[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.mult_out",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "inst_demo.mult_out[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.mult_out",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "inst_demo.mult_out[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.mult_out",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "inst_demo.mult_out[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.mult_out",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "inst_demo.mult_out[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.mult_out",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "inst_demo.mult_out[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.mult_out",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[8]",
+      "id": "inst_demo.mult_out[8]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.mult_out",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[9]",
+      "id": "inst_demo.mult_out[9]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.mult_out",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
       "bit_range": null,
       "id": "inst_demo.result",
       "is_clock": false,
@@ -393,6 +1113,278 @@
       "parent": null,
       "width": [
         15,
+        0
+      ]
+    },
+    {
+      "bit_range": "[0]",
+      "id": "inst_demo.result[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.result",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[10]",
+      "id": "inst_demo.result[10]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.result",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[11]",
+      "id": "inst_demo.result[11]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.result",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[12]",
+      "id": "inst_demo.result[12]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.result",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[13]",
+      "id": "inst_demo.result[13]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.result",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[14]",
+      "id": "inst_demo.result[14]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.result",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[15]",
+      "id": "inst_demo.result[15]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.result",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "inst_demo.result[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.result",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "inst_demo.result[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.result",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "inst_demo.result[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.result",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "inst_demo.result[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.result",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "inst_demo.result[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.result",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "inst_demo.result[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.result",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "inst_demo.result[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.result",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[8]",
+      "id": "inst_demo.result[8]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.result",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[9]",
+      "id": "inst_demo.result[9]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo",
+      "parent": "inst_demo.result",
+      "width": [
+        0,
         0
       ]
     },
@@ -516,6 +1508,278 @@
       ]
     },
     {
+      "bit_range": "[0]",
+      "id": "inst_demo.u_mult.prod[0]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo.u_mult",
+      "parent": "inst_demo.u_mult.prod",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[10]",
+      "id": "inst_demo.u_mult.prod[10]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo.u_mult",
+      "parent": "inst_demo.u_mult.prod",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[11]",
+      "id": "inst_demo.u_mult.prod[11]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo.u_mult",
+      "parent": "inst_demo.u_mult.prod",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[12]",
+      "id": "inst_demo.u_mult.prod[12]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo.u_mult",
+      "parent": "inst_demo.u_mult.prod",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[13]",
+      "id": "inst_demo.u_mult.prod[13]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo.u_mult",
+      "parent": "inst_demo.u_mult.prod",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[14]",
+      "id": "inst_demo.u_mult.prod[14]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo.u_mult",
+      "parent": "inst_demo.u_mult.prod",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[15]",
+      "id": "inst_demo.u_mult.prod[15]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo.u_mult",
+      "parent": "inst_demo.u_mult.prod",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[1]",
+      "id": "inst_demo.u_mult.prod[1]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo.u_mult",
+      "parent": "inst_demo.u_mult.prod",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[2]",
+      "id": "inst_demo.u_mult.prod[2]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo.u_mult",
+      "parent": "inst_demo.u_mult.prod",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[3]",
+      "id": "inst_demo.u_mult.prod[3]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo.u_mult",
+      "parent": "inst_demo.u_mult.prod",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[4]",
+      "id": "inst_demo.u_mult.prod[4]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo.u_mult",
+      "parent": "inst_demo.u_mult.prod",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[5]",
+      "id": "inst_demo.u_mult.prod[5]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo.u_mult",
+      "parent": "inst_demo.u_mult.prod",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[6]",
+      "id": "inst_demo.u_mult.prod[6]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo.u_mult",
+      "parent": "inst_demo.u_mult.prod",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[7]",
+      "id": "inst_demo.u_mult.prod[7]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo.u_mult",
+      "parent": "inst_demo.u_mult.prod",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[8]",
+      "id": "inst_demo.u_mult.prod[8]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo.u_mult",
+      "parent": "inst_demo.u_mult.prod",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
+      "bit_range": "[9]",
+      "id": "inst_demo.u_mult.prod[9]",
+      "is_clock": false,
+      "is_enable": false,
+      "is_port": false,
+      "is_reset": false,
+      "is_signed": false,
+      "kind": "SIGNAL",
+      "modport_dir": null,
+      "module": "inst_demo.u_mult",
+      "parent": "inst_demo.u_mult.prod",
+      "width": [
+        0,
+        0
+      ]
+    },
+    {
       "bit_range": null,
       "id": "inst_demo.u_mult.x",
       "is_clock": false,
@@ -553,17 +1817,17 @@
   "summary": {
     "edge_kinds": {
       "BIT_SELECT": 7,
-      "CONNECTION": 6,
-      "DRIVER": 5
+      "CONNECTION": 22,
+      "DRIVER": 21
     },
-    "edges": 18,
+    "edges": 50,
     "node_kinds": {
       "INSTANTIATED_MODULE": 2,
       "PORT_IN": 9,
       "PORT_OUT": 3,
-      "SIGNAL": 3
+      "SIGNAL": 51
     },
-    "nodes": 17
+    "nodes": 65
   },
   "target": null,
   "version": 1
