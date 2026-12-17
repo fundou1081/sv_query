@@ -17,7 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..graph.conditional_branch import is_conditional_branch
-from ..graph.endpoints import BitRef, RangeRef
+from ..graph.endpoints import BitRef, LiteralRef, RangeRef, RepeatRef
 from ..graph.models import EdgeKind
 from .expr_bit_mapping import ExprBitMapper, has_typed_child_from
 
@@ -130,11 +130,6 @@ def _parent_candidates(graph, node_id: str, parent: str, bit: int):
     for src, edge in _driver_edges(graph, parent):
         if src in (node_id, parent):
             continue
-        # P215.3.2f: a typed bit child for this exact parent assignment already
-        # represents the coarse bus edge at this bit; counting both would
-        # double the driver stats (C-243 / I7).
-        if has_typed_child_from(graph, node_id, edge, parent=parent):
-            continue
         src_node = graph.get_node(src)
         dst_node = graph.get_node(parent)
         if ExprBitMapper.copy_source_covers_bit(
@@ -222,13 +217,14 @@ def direct_driver_candidates(graph, node_id: str):
 
 
 def direct_edge_superseded(graph, node_id: str, edge) -> bool:
-    """True when a direct driver edge has typed bit children at this bit.
+    """True when a coarse literal/repeat direct edge has typed bit children.
 
-    P215.3.2f: this now covers every typed producer edge (class 1-4), not just
-    literal/repeat.  The coarse edge stays in the candidate union (stats still
-    counts it), but traversal must not report both the parent source and the
-    exact typed bit child as separate provenance nodes.
+    The coarse edge remains part of the driver-candidate union (stats still
+    counts it), but traversal must not report both its source and the exact
+    typed bit child as separate provenance nodes.
     """
+    if not isinstance(getattr(edge, "src_end", None), (LiteralRef, RepeatRef)):
+        return False
     node = graph.get_node(node_id)
     return has_typed_child_from(
         graph, node_id, edge, parent=getattr(node, "parent", None))

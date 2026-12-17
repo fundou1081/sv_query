@@ -53,8 +53,14 @@ def typed_parent_identities(extra: dict[str, Any] | None) -> tuple[dict[str, Any
 
 def identity_matches_edge(identity: dict[str, Any], edge: TraceEdge) -> bool:
     expected = typed_parent_identity(edge)
-    return all(identity.get(key) == value
-               for key, value in expected.items())
+    for key, value in expected.items():
+        actual = identity.get(key)
+        if key == "typed_parent_condition_chain" and actual is None:
+            # Pre-P215.3.2f 1.0 markers have no chain key; compare as empty.
+            actual = []
+        if actual != value:
+            return False
+    return True
 
 
 def marker_matches_parent(marker: dict[str, Any] | None,

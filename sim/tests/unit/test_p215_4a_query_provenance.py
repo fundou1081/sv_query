@@ -387,9 +387,11 @@ endmodule
   assign b = a[3:0];
 endmodule
 """)
+    # P215.3.2f: a slice-source extension is now an owned class-2 shape; the
+    # unsigned source zero-fills past its MSB (semantic, not a guess).
     row = _fanin(slice_ext, "top.b[4]")
-    assert row["drivers"] == []
-    assert row["precision"] == "unknown"
+    assert [d["id"] for d in row["drivers"]] == ["1'b0"]
+    assert row["precision"] in ("bit", "exact")
     concat_residual = _fixture(tmp_path, "concat_residual.sv", """module top();
   logic [3:0] c;
   logic [15:8] h;

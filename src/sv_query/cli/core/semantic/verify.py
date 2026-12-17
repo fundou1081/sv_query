@@ -138,6 +138,14 @@ def consistency_cmd(
                 raise typer.Exit(code=1)
             if r.get("status") == "bit_base_fallback":
                 resolution_error = "bit node missing; only parent bus exists"
+            else:
+                from sv_query.trace.core.query.verification import (
+                    _port_typed_bit_unknown,
+                )
+                if _port_typed_bit_unknown(
+                        graph, r["resolved"], instance_only=True):
+                    resolution_error = (
+                        "port bit connection is unresolved until P215.4")
             signals = [r["resolved"]]
         if not wanted:
             raise ValueError("no checks selected (use --checks reciprocity,bit,connection)")

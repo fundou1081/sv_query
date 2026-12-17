@@ -114,9 +114,12 @@ def expand_slice_bit_nodes(ctx: GraphBuildContext) -> None:
         # typed stage, which is branch-aware.
         if edge is not None and any(
             e.kind == EdgeKind.DRIVER
-            and has_typed_parent_marker(e)
-            and (e.extra or {}).get("typed_parent") == getattr(edge, "src", None)
-            and (e.extra or {}).get("typed_parent_dst") == getattr(edge, "dst", None)
+            and (
+                ((e.extra or {}).get("typed_parent") == getattr(edge, "src", None)
+                 and (e.extra or {}).get("typed_parent_dst") == getattr(edge, "dst", None))
+                or ((e.extra or {}).get("typed_applicability_parent") == getattr(edge, "src", None)
+                    and (e.extra or {}).get("typed_applicability_parent_dst") == getattr(edge, "dst", None))
+            )
             for e in existing
         ):
             return

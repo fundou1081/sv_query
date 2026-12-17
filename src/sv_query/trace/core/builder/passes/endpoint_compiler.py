@@ -357,20 +357,36 @@ def _has_driver(graph, src: str, dst: str) -> bool:
 def _typed_parent_extra(edge: TraceEdge) -> dict:
     """Durable typed-child provenance for every typed producer edge.
 
-    P215.3.2f widens the marker from class-3 only to every typed child so the
-    legacy expansion pass can dedupe per ``(src_bit,dst_bit)`` identity, and
-    drivers keep branch/source multiplicity through cache/snapshot.
+    ``typed_parent`` stays the class-3 query/claim provenance contract (Q
+    authority unchanged).  The additive ``typed_applicability_*`` keys cover
+    every typed child so the legacy expansion pass can dedupe per
+    ``(src_bit,dst_bit)`` identity without changing query semantics.
     """
-    marker = typed_parent_identity(edge)
+    extra: dict = {
+        "typed_applicability_parent": edge.src,
+        "typed_applicability_parent_dst": edge.dst,
+        "typed_applicability_assign_type": edge.assign_type,
+        "typed_applicability_condition": edge.condition,
+        "typed_applicability_condition_chain": list(edge.condition_chain),
+        "typed_applicability_source_location": (
+            edge.source_location.to_dict()
+            if edge.source_location is not None else None),
+    }
     if isinstance(edge.src_end, LiteralRef):
-        marker["typed_kind"] = "literal"
+        extra["typed_kind"] = "literal"
     elif isinstance(edge.src_end, RepeatRef):
-        marker["typed_kind"] = "replication"
+        extra["typed_kind"] = "replication"
+    if isinstance(edge.src_end, (LiteralRef, RepeatRef)):
+        extra.update(typed_parent_identity(edge))
+        if isinstance(edge.src_end, LiteralRef):
+            extra["typed_kind"] = "literal"
+        else:
+            extra["typed_kind"] = "replication"
     if is_conditional_branch(edge):
         # Keep the one-assignment C-243 grouping for typed conditional arms;
         # per-bit children of one branch statement are not independent drivers.
-        marker["conditional_branch"] = True
-    return marker
+        extra["conditional_branch"] = True
+    return extra
 
 
 def _record_typed_parent(existing: TraceEdge, parent_edge: TraceEdge) -> None:

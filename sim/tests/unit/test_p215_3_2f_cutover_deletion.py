@@ -57,7 +57,8 @@ def _typed_edges(graph):
     return {(s, d) for s, d in graph.edges()
             for e in graph.get_edges(s, d)
             if e.kind == EdgeKind.DRIVER
-            and (e.extra or {}).get("typed_parent") is not None}
+            and ((e.extra or {}).get("typed_parent") is not None
+                 or (e.extra or {}).get("typed_applicability_parent") is not None)}
 
 
 CENSUS = """module top(input logic [3:0] pin, output logic [7:0] pout);
@@ -261,14 +262,17 @@ endmodule""")
 
 
 def test_f_mixed_group_has_one_producer_per_identity(monkeypatch):
+    # Same source node on both edges: direct copy (applicable) + arithmetic
+    # (coarse) share the exact (top.a, top.w[7:4]) group.
     graph = _build(monkeypatch, """module top();
   logic [7:0] a, w;
   assign w[7:4] = a;
-  assign w[7:4] = {a, a};
+  assign w[7:4] = a + 0;
 endmodule""")
     group = [(s, e) for s, d in graph.edges() if d == "top.w[7:4]"
              for e in graph.get_edges(s, d) if e.kind == EdgeKind.DRIVER]
     assert len(group) == 2
+    assert {s for s, _ in group} == {"top.a"}
     assert {bool(compile_edge(graph, e)) for _, e in group} == {True, False}
     for bit in range(4, 8):
         assert len(_drivers(graph, f"top.w[{bit}]")) == 1, bit
@@ -357,3 +361,79 @@ def test_snapshot_provenance_marker_roundtrip():
     stale = SignalGraph()
     apply_snapshot_provenance(stale, {})
     assert stale.legacy_typed_applicability is True
+
+
+def test_p2_1_slice_source_zero_fill_is_owned_class2(monkeypatch):
+    graph = _build(monkeypatch, """module top();
+  logic [7:0] a, b;
+  assign b = a[3:0];
+endmodule""")
+    assert _driver(graph, "top.b").precision is not None
+    assert ("1'b0", "top.b[4]") in _typed_edges(graph)
+    assert ("1'b0", "top.b[7]") in _typed_edges(graph)
+
+
+def test_p2_8_legacy_zero_on_explicit_slice(monkeypatch):
+    src = """module top();
+  logic [7:0] a, b;
+  assign b[7:0] = a;
+endmodule"""
+    typed = _build(monkeypatch, src)
+    expected = {(f"top.a[{i}]", f"top.b[{i}]") for i in range(8)}
+    assert {(s, d) for s, d in _typed_edges(typed)
+            if "[" in s and d.startswith("top.b[")} == expected
+    legacy = _build(monkeypatch, src, legacy=True)
+    legacy_bits = {(s, d) for s, d in legacy.edges()
+                   for e in legacy.get_edges(s, d)
+                   if e.kind == EdgeKind.DRIVER and "[" in s
+                   and d.startswith("top.b[")}
+    assert legacy_bits == expected
+
+
+def test_p2_2_corpus_census_identity_carveout():
+    """Golden-mini census: every plan mapping has typed or equivalent evidence.
+
+    Pre-existing equivalent DRIVER edges (same parent assignment) are the
+    documented carve-out: the typed producer intentionally skips them via
+    ``_same_parent_assignment``; they are not a coverage gap.
+    """
+    tracer = UnifiedTracer(
+        filelist=str(ROOT / "sim/tests/fixtures/golden_mini/filelist.f"),
+        log_level="ERROR")
+    graph = tracer.build_graph(use_cache=False)
+    unmatched = []
+    for src, dst in graph.edges():
+        for edge in graph.get_edges(src, dst):
+            if edge.kind != EdgeKind.DRIVER:
+                continue
+            plan = compile_edge(graph, edge)
+            if not plan:
+                continue
+            for mapping in plan:
+                children = graph.get_edges(mapping.src, mapping.dst)
+                if any((c.extra or {}).get("typed_parent") is not None
+                       or (c.extra or {}).get("typed_applicability_parent") is not None
+                       for c in children):
+                    continue
+                equivalent = any(
+                    c.kind == EdgeKind.DRIVER
+                    and c.assign_type == edge.assign_type
+                    and c.condition == edge.condition
+                    and c.source_location == edge.source_location
+                    for c in children)
+                if not equivalent:
+                    unmatched.append((src, dst, mapping.src, mapping.dst))
+    assert unmatched == []
+
+
+def test_p2_6_old_marker_without_chain_compares_as_empty():
+    from sv_query.trace.core.graph.models import TraceEdge
+    from sv_query.trace.core.graph.typed_parent import (
+        marker_matches_parent,
+        typed_parent_identity,
+    )
+    edge = TraceEdge(src="top.a", dst="top.y", kind=EdgeKind.DRIVER,
+                     assign_type="continuous")
+    marker = typed_parent_identity(edge)
+    marker.pop("typed_parent_condition_chain")
+    assert marker_matches_parent(marker, edge) is True
