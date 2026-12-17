@@ -3,13 +3,13 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-17（P215.4c 设计阶段：design re-review r4 NOT READY P1=1；设计 r5 已修订；final delta design re-review pending；当前叶子 P215.4c）
+> **最后更新**: 2026-12-17（P215.4c 设计阶段：design re-review r5 READY WITH CAVEATS P0=0/P1=0/P2=3；实现 gate 打开；implementation pending；当前叶子 P215.4c）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.4c typed-first query fallback removal: explicit unknown only** `[前置: P215.3.2e, P215.3.2f, P215.3.2g, P215.4a, P215.4b]` `<进行中>`（设计阶段：design review r1 NOT READY P1=5；design card [P215_4C_TYPED_FIRST_QUERY.md](docs/dev/P215_4C_TYPED_FIRST_QUERY.md) r5 已修订；final delta design re-review pending；新增 P215.4d leaf；尚未实现代码/测试）
+- **当前 item**: **P215.4c typed-first query fallback removal: explicit unknown only** `[前置: P215.3.2e, P215.3.2f, P215.3.2g, P215.4a, P215.4b]` `<进行中>`（设计阶段：design review r1 NOT READY P1=5；design card [P215_4C_TYPED_FIRST_QUERY.md](docs/dev/P215_4C_TYPED_FIRST_QUERY.md)；design re-review r5 READY；实现 gate 打开，implementation pending；新增 P215.4d leaf；尚未实现代码/测试）
 - **前置与选择**: P215.3.2g 已收口（P215.3 及 P215.3.2 父项随之完成）；P215.4 父项的 4a/4b 已完成，新增 P215.4c 承载剩余 typed-first query；P215.4c 前置满足，是当前叶子。
 - **刚完成**: **P215.3.2g legacy DRIVER producer deletion** `<已完成>`（required gate 439 tests / 6 deselected + static pass；C-252 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=4 at ec8dd4c5；cache 5.22/graph 79；详见 [P215_3_2G_LEGACY_PRODUCER_DELETION.md](docs/dev/P215_3_2G_LEGACY_PRODUCER_DELETION.md)）
 - **阶段结论**:
