@@ -11,7 +11,7 @@ import logging
 import networkx as nx
 
 from ..graph import contracts
-from ..graph.models import EdgeKind
+from ..graph.models import EdgeKind, NodeKind
 from ..semantic.driver_contract import get_resolved_driver
 from .expr_bit_mapping import packed_member_has_unknown_parent_mapping
 
@@ -120,11 +120,45 @@ def _legacy_expression_claim_unknown(graph, ref) -> bool:
     return ref is not None and getattr(ref, "select", None) is not None
 
 
+def _node_is_function_return(graph, node_id: str) -> bool:
+    func_info = getattr(graph, "_func_info", None) or {}
+    for name in func_info:
+        suffix = "." + str(name)
+        if node_id == name or str(node_id)[-len(suffix):] == suffix:
+            return True
+    return False
+
+
+def _legacy_procedural_claim_unknown(graph, node_id: str | None) -> bool:
+    """Legacy/unmarked snapshot: a procedural/class-property claim is refused.
+
+    P215.3.2e-2 (P2-E): function return, formal-argument and class-property
+    layout facts carry ``procedural_layout_authority``.  A stale 1.0 payload
+    without that marker may hold a ``(1,0)`` return node or a ``(0,0)`` class
+    scalar, so the claim path must force explicit unknown instead of verifying.
+    """
+    if not getattr(graph, "legacy_procedural_layout", False):
+        return False
+    node = graph.get_node(node_id) if node_id else None
+    if node is None:
+        return False
+    extra = getattr(node, "extra", None) or {}
+    if extra.get("procedural_layout"):
+        return True
+    if getattr(node, "kind", None) is NodeKind.CLASS_PROPERTY:
+        return True
+    if getattr(node, "kind", None) is not NodeKind.SIGNAL:
+        return False
+    return _node_is_function_return(graph, str(node_id))
+
+
 def _node_layout_unknown(graph, node_id: str | None) -> bool:
     """True when a node or its parent chain has explicit-unknown width."""
     if _legacy_port_claim_unknown(graph, node_id):
         return True
     if _legacy_element_claim_unknown(graph, node_id):
+        return True
+    if _legacy_procedural_claim_unknown(graph, node_id):
         return True
     current = node_id
     seen = set()
@@ -150,6 +184,8 @@ def _node_layout_authority_unknown(graph, node_id: str | None) -> bool:
         return True
     if _legacy_element_claim_unknown(graph, node_id):
         return True
+    if _legacy_procedural_claim_unknown(graph, node_id):
+        return True
     width = getattr(node, "width", None)
     return width is None
 
@@ -160,6 +196,8 @@ def _ref_layout_unknown(graph, ref) -> bool:
     if _legacy_port_claim_unknown(graph, getattr(ref, "id", None)):
         return True
     if _legacy_expression_claim_unknown(graph, ref):
+        return True
+    if _legacy_procedural_claim_unknown(graph, getattr(ref, "id", None)):
         return True
     if (getattr(ref, "width", None) is not None
             and getattr(ref, "signed", None) is not None):

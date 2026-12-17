@@ -12,7 +12,7 @@ from importlib import metadata
 
 from sv_query.session import PACKAGE_VERSION
 
-GRAPH_SEMANTICS_VERSION = "75"  # P215.3.2e-1: element/select + per-leaf layout authority
+GRAPH_SEMANTICS_VERSION = "76"  # P215.3.2e-2: procedural/class-property layout authority
 GRAPH_CAPABILITY = "graph"
 
 

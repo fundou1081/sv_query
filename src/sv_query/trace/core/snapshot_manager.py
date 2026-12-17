@@ -161,7 +161,8 @@ class SnapshotManager:
     def save(self, tag: str, graph_data: dict, git_commit: str = "", files: list[str] = None,
              port_layout_authority: str | None = None,
              element_layout_authority: str | None = None,
-             expression_layout_authority: str | None = None) -> str:
+             expression_layout_authority: str | None = None,
+             procedural_layout_authority: str | None = None) -> str:
         """[Golden] 保存快照
 
         Args:
@@ -193,6 +194,7 @@ class SnapshotManager:
             data["port_layout_authority"] = port_layout_authority
         _set_marker(data, "element_layout_authority", element_layout_authority)
         _set_marker(data, "expression_layout_authority", expression_layout_authority)
+        _set_marker(data, "procedural_layout_authority", procedural_layout_authority)
 
         payload = json.dumps(data, indent=2, ensure_ascii=False)
         size_bytes = len(payload.encode("utf-8"))

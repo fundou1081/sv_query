@@ -27,7 +27,8 @@ source 11/11 丢、node.extra 16 条丢 —— 本迭代已全部补齐。
 | MIG（module_graph） | ✅ 序列化 | `snapshot save` 恒随图保存（`state/snapshot.py:124`） |
 | class hierarchy / covergroup | ❌ **显式不保证** | `load_snapshot` 显式置 None/[]（`unified_tracer.py:470`），不静默沿用陈旧状态 |
 | 顶层 payload `port_layout_authority`（P215.3.3d） | ✅ 加法元数据 | 值为 `p215.3.3d-v1` 时端口声明布局可用；缺失/未知/未来值按 legacy 端口声明策略加载（端口相关 claim 拒绝）。不是 `SignalGraph.to_dict` 节点/边字段，`SNAPSHOT_VERSION` 仍为 1.0；v2/re-save 仍属 P215.5 |
-| 顶层 payload `element_layout_authority` / `expression_layout_authority`（P215.3.2e-1） | ✅ 加法元数据 | 值分别为 `p215.3.2e-element-v1` / `p215.3.2e-expr-v1` 时元素/表达式布局可用；缺失/未知/未来值按该 fact family 的 legacy 加载，claim 路径强制元素/选择引用为显式 unknown（`query/verification.py`），不是 inert marker。不是 `SignalGraph.to_dict` 节点/边字段，`SNAPSHOT_VERSION` 仍为 1.0；procedural/class 标记属 3.2e-2，v2/re-save 属 P215.5 |
+| 顶层 payload `element_layout_authority` / `expression_layout_authority`（P215.3.2e-1） | ✅ 加法元数据 | 值分别为 `p215.3.2e-element-v1` / `p215.3.2e-expr-v1` 时元素/表达式布局可用；缺失/未知/未来值按该 fact family 的 legacy 加载，claim 路径强制元素/选择引用为显式 unknown（`query/verification.py`），不是 inert marker。不是 `SignalGraph.to_dict` 节点/边字段，`SNAPSHOT_VERSION` 仍为 1.0；v2/re-save 属 P215.5 |
+| 顶层 payload `procedural_layout_authority`（P215.3.2e-2） | ✅ 加法元数据 | 值为 `p215.3.2e-proc-v1` 时函数 return/formal 与 class-property 布局可用；缺失/未知/未来值按 legacy 加载，claim 路径对 CLASS_PROPERTY、函数返回节点（`_func_info`）或带 `procedural_layout` 标记的节点强制显式 unknown（`query/verification.py`，STALE-SNAPSHOT-PROC）。不是 `SignalGraph.to_dict` 节点/边字段，`SNAPSHOT_VERSION` 仍为 1.0；v2/re-save 属 P215.5 |
 
 **旧格式兼容**：from_dict 对缺少相应键的旧快照（含 2026-11-11 前、P213.1 前）
 保持默认值语义（condition_chain=[]、function 标记 False、typed endpoint=None），

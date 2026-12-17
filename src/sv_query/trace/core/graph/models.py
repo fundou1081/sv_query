@@ -31,6 +31,8 @@ PORT_LAYOUT_AUTHORITY = "p215.3.3d-v1"
 #: never a ``SignalGraph.to_dict`` schema field).
 ELEMENT_LAYOUT_AUTHORITY = "p215.3.2e-element-v1"
 EXPRESSION_LAYOUT_AUTHORITY = "p215.3.2e-expr-v1"
+#: P215.3.2e milestone 3.2e-2 procedural/class-property fact-family marker.
+PROCEDURAL_LAYOUT_AUTHORITY = "p215.3.2e-proc-v1"
 
 
 def apply_snapshot_provenance(graph: "SignalGraph", data: dict) -> None:
@@ -55,6 +57,10 @@ def apply_snapshot_provenance(graph: "SignalGraph", data: dict) -> None:
     graph.expression_layout_authority = (EXPRESSION_LAYOUT_AUTHORITY
                                          if expression == EXPRESSION_LAYOUT_AUTHORITY else None)
     graph.legacy_expression_layout = expression != EXPRESSION_LAYOUT_AUTHORITY
+    procedural = data.get("procedural_layout_authority") if isinstance(data, dict) else None
+    graph.procedural_layout_authority = (PROCEDURAL_LAYOUT_AUTHORITY
+                                         if procedural == PROCEDURAL_LAYOUT_AUTHORITY else None)
+    graph.legacy_procedural_layout = procedural != PROCEDURAL_LAYOUT_AUTHORITY
 
 
 def _filter_json_safe(d: dict | None) -> dict:
@@ -464,6 +470,8 @@ class SignalGraph(nx.DiGraph):
         self.legacy_element_layout: bool = False
         self.expression_layout_authority: str | None = EXPRESSION_LAYOUT_AUTHORITY
         self.legacy_expression_layout: bool = False
+        self.procedural_layout_authority: str | None = PROCEDURAL_LAYOUT_AUTHORITY
+        self.legacy_procedural_layout: bool = False
 
     def add_unknown(self, unknown: dict) -> None:
         self._unknowns.append(dict(unknown))
@@ -1040,6 +1048,8 @@ class SignalGraph(nx.DiGraph):
             data["element_layout_authority"] = self.element_layout_authority
         if self.expression_layout_authority:
             data["expression_layout_authority"] = self.expression_layout_authority
+        if self.procedural_layout_authority:
+            data["procedural_layout_authority"] = self.procedural_layout_authority
 
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)

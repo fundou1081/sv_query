@@ -461,26 +461,54 @@ class ExprsDriversMixin:
 
 
     def get_function_declarations(self, module) -> list:
-        """获取模块的 function 声明"""
-        funcs = []
+        """获取模块的 function 声明 (含 generate 块内的 function).
+
+        P215.3.2e-2: the module-body-only scan missed generate-local functions.
+        Generate block/array members are iterated (`list(scope)`) so the
+        semantic symbol's canonical ``hierarchicalPath`` is available for
+        scope-aware callee resolution and return-node identity.
+        """
+        funcs: list = []
+
+        def _is_function(member) -> bool:
+            sk = getattr(member, "subroutineKind", None)
+            return getattr(sk, "name", "") == "Function"
+
+        def _add(member) -> bool:
+            if kind_matches(member, "Subroutine"):
+                if _is_function(member):
+                    funcs.append(member)
+                return True
+            if kind_matches(member, "Function"):
+                funcs.append(member)
+                return True
+            return False
+
+        def _collect_scope(scope, depth: int) -> None:
+            if depth > 40:
+                return
+            try:
+                children = list(scope)
+            except TypeError:
+                return
+            for child in children:
+                if _add(child):
+                    continue
+                if kind_matches(child, "GenerateBlock"):
+                    _collect_scope(child, depth + 1)
 
         if hasattr(module, "body") and safe_attr(module, "body", []):
             for member in safe_attr(module, "body", []):
-                kind = str(getattr(member, "kind", ""))
-                # Semantic AST: SubroutineSymbol with subroutineKind=Function
-                if "Subroutine" in kind:
-                    sk = getattr(member, "subroutineKind", None)
-                    if sk and "Function" in str(sk):
-                        funcs.append(member)
-                elif "Function" in kind:
-                    funcs.append(member)
+                if _add(member):
+                    continue
+                if kind_matches(member, "GenerateBlock"):
+                    _collect_scope(member, 1)
 
         # Also check CU-level functions (top-level functions outside any module)
         if hasattr(module, "body"):
             cu_funcs = self.get_top_level_subroutines()
             for f in cu_funcs:
-                sk = getattr(f, "subroutineKind", None)
-                if sk and "Function" in str(sk):
+                if _is_function(f):
                     funcs.append(f)
 
         return funcs

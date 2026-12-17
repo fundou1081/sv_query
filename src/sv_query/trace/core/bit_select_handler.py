@@ -107,93 +107,9 @@ class BitSelectHandler:
                         repair_known_layout(node, width, signed)
 
         # === 处理 Class 中的属性 ===
-        # P215.3.3b does not own class-property layout; this legacy syntax
-        # width path (and its (0,0) default) remains registered for P215.3.2e.
-        # [FIX 2026-06-26] pyslang binary garbage in cls.name
-        for cls in self.adapter.get_classes():
-            cls_name = ""
-            try:
-                raw_name = getattr(cls, "name", None)
-                if raw_name:
-                    cls_name = raw_name.value if hasattr(raw_name, "value") else str(raw_name).strip()
-            except (UnicodeDecodeError, TypeError):
-                continue
-            if not cls_name:
-                continue
-
-            # 遍历 ClassPropertyDeclaration
-            for item in getattr(cls, "items", []):
-                kind_str = str(getattr(item, "kind", ""))
-                if "ClassPropertyDeclaration" in kind_str:
-                    # 提取属性名和位宽
-                    decl = getattr(item, "declaration", None)
-                    if decl:
-                        prop_name = getattr(decl, "name", None)
-                        if prop_name:
-                            prop_name = prop_name.value if hasattr(prop_name, "value") else str(prop_name).strip()
-
-                        # 提取位宽
-                        width = (0, 0)
-                        type_node = getattr(decl, "type", None)
-                        if type_node:
-                            dims = getattr(type_node, "dimensions", None)
-                            if dims:
-                                for dim in dims:
-                                    if hasattr(dim, "kind") and str(dim.kind) == "SyntaxKind.VariableDimension":
-                                        spec = getattr(dim, "specifier", None)
-                                        if spec and hasattr(spec, "selector"):
-                                            sel = spec.selector
-                                            msb = self._extract_int_value(getattr(sel, "left", None))
-                                            lsb = self._extract_int_value(getattr(sel, "right", None))
-                                            width = (msb, lsb)
-                                            break
-
-                        if prop_name:
-                            full_name = f"{cls_name}.{prop_name}"
-                            self.signal_widths[full_name] = width
-
-                            # 确保节点存在
-                            if full_name not in self.graph.nodes():
-                                from sv_query.trace.core.graph.models import NodeKind, TraceNode
-
-                                node = TraceNode(
-                                    id=full_name,
-                                    name=prop_name,
-                                    module=cls_name,
-                                    kind=NodeKind.CLASS_PROPERTY,
-                                    width=width,
-                                )
-                                self.graph.add_trace_node(node)
-                            else:
-                                node = self.graph.get_node(full_name)
-                                if node:
-                                    node.width = width
-
-    def _extract_int_value(self, expr) -> int:
-        """从表达式中提取整数值"""
-        if expr is None:
-            return 0
-        # LiteralExpressionSyntax: expr.literal.valueText
-        if hasattr(expr, "literal"):
-            lit = expr.literal
-            if hasattr(lit, "valueText"):
-                try:
-                    return int(lit.valueText)
-                except (ValueError, TypeError) as _e:
-                    logger.debug("位宽 int 转换失败: %s", _e)
-        # 直接的值属性
-        if hasattr(expr, "value"):
-            v = expr.value
-            if isinstance(v, (int, float)):
-                return int(v)
-        # text 属性
-        if hasattr(expr, "text"):
-            try:
-                return int(expr.text)
-            except (ValueError, TypeError) as _e:
-                logger.debug("位宽 int 转换失败: %s", _e)
-        return 0
-
+        # [P215.3.2e-2] The duplicate class-property syntax/default width writer
+        # (and its (0,0) placeholder) was deleted.  Class-property layout is
+        # owned solely by ClassGraphBuilder._property_layout (semantic type).
     def _get_data_decl_names(self, data_decl) -> list[str]:
         """从 DataDeclaration 提取所有声明的信号名
 

@@ -40,6 +40,7 @@ from ..semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolve
 from ..semantic.layout_resolver import (
     STATUS_NOT_DECLARED,
     apply_port_layout,
+    apply_ref_layout_result,
     port_layout,
 )
 from ..semantic.scope_resolver import ScopeContext, resolve_expr
@@ -201,6 +202,23 @@ def _always_expr_ctx(module, module_name, scope, genvar_ctx):
     return ScopeContext(module_name, "", {}, genvar_ctx or {}, module)
 
 
+def _apply_always_ref_layouts(result, module_name, resolved):
+    """Apply selected-ref layout facts for always RHS expressions.
+
+    Only element/select refs with their own semantic fact (or intermediate
+    parents) go through the sole writer, mirroring the assign path; whole
+    declarations keep their existing declaration-layout authority.
+    """
+    if resolved is None:
+        return
+    for meta in resolved.ref_meta or ():
+        if getattr(meta, "select", None) is None and not getattr(meta, "parents", ()):
+            continue
+        if not getattr(meta, "id", ""):
+            continue
+        apply_ref_layout_result(result, module_name, meta.id, meta)
+
+
 def _driver_inputs(edge, resolved, result):
     refs = []
     if resolved is not None:
@@ -209,9 +227,15 @@ def _driver_inputs(edge, resolved, result):
     constants = (edge.src,) if resolved is not None and edge.src in resolved.constants else ()
     node = next((n for n in result.nodes if n.id == edge.src), None)
     if not refs and not constants:
-        refs = [DriverRef(id=edge.src, base_id=edge.src,
-                          width=getattr(node, "width", None),
-                          signed=getattr(node, "is_signed", None))]
+        extra = getattr(node, "extra", None) or {}
+        refs = [DriverRef.from_node_fact(
+            node_id=edge.src, base_id=edge.src,
+            width=getattr(node, "width", None),
+            signed=getattr(node, "is_signed", None),
+            array_element=bool(extra.get("array_element", False)),
+            select=None,
+            packed_dims=int(extra.get("packed_dims", 1)),
+        )]
     return refs, constants, node
 
 
@@ -226,15 +250,20 @@ def _always_dst_ref(lhs, ctx):
 
 def _always_driver(edge, resolved, result, dst_ref=None):
     refs, constants, node = _driver_inputs(edge, resolved, result)
-    drivers = tuple(DriverRef(
-        id=m.id, base_id=m.base_id,
-        width=m.width if m.width is not None else getattr(node, "width", None),
-        signed=m.signed if m.signed is not None else getattr(node, "is_signed", None),
-        array_element=m.array_element, dynamic=m.dynamic,
-        select=(m.select.kind, m.select.msb, m.select.lsb) if m.select else None)
-        for m in refs)
+    drivers = []
+    for m in refs:
+        width = m.width if m.width is not None else getattr(node, "width", None)
+        signed = (m.signed if m.signed is not None
+                  else getattr(node, "is_signed", None))
+        drivers.append(DriverRef.from_node_fact(
+            node_id=m.id, base_id=m.base_id, width=width, signed=signed,
+            array_element=bool(getattr(m, "array_element", False)),
+            select=(m.select.kind, m.select.msb, m.select.lsb) if m.select else None,
+            packed_dims=int(getattr(m, "packed_dims", 1)),
+            dynamic=bool(getattr(m, "dynamic", False)),
+        ))
     direct = bool(resolved is not None and resolved.direct and len(refs) == 1)
-    return ResolvedDriver(dst=edge.dst, dst_ref=dst_ref, refs=drivers,
+    return ResolvedDriver(dst=edge.dst, dst_ref=dst_ref, refs=tuple(drivers),
                           constants=constants, condition=edge.condition,
                           direct_copy=direct)
 
@@ -415,12 +444,19 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
 
                 expr_ctx = _always_expr_ctx(module, module_name, scope, ga_ctx)
                 resolved = resolve_expr(rhs_expr, expr_ctx)
+                _apply_always_ref_layouts(result, module_name, resolved)
                 dst_ref = _always_dst_ref(getattr(stmt, "left", None), expr_ctx)
                 if dst_ref is None:
                     node = next((n for n in result.nodes if n.id == dst_node_id), None)
-                    dst_ref = DriverRef(id=dst_node_id, base_id=dst_node_id,
-                                        width=getattr(node, "width", None),
-                                        signed=getattr(node, "is_signed", None))
+                    dst_extra = getattr(node, "extra", None) or {}
+                    dst_ref = DriverRef.from_node_fact(
+                        node_id=dst_node_id, base_id=dst_node_id,
+                        width=getattr(node, "width", None),
+                        signed=getattr(node, "is_signed", None),
+                        array_element=bool(dst_extra.get("array_element", False)),
+                        select=None,
+                        packed_dims=int(dst_extra.get("packed_dims", 1)),
+                    )
                 resolved_by_dst.setdefault(dst_node_id, []).append(
                     (resolved, ctx.get("condition", ""), dst_ref))
 

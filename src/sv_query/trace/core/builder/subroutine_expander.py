@@ -10,8 +10,37 @@ from typing import Any
 from sv_query.trace.core.graph.models import EdgeKind, NodeKind, SignalSource, TraceEdge, TraceNode
 
 from ..._safe import _safe_attr
+from ..semantic.scope_resolver import type_layout
 
 logger = logging.getLogger(__name__)
+
+
+def _return_node_id(func_def, prefix: str, call_name: str) -> str:
+    default = f"{prefix}.{call_name}"
+    hier = str(getattr(func_def, "hierarchicalPath", "") or "")
+    domain = f"{prefix}."
+    if hier and (hier == default or hier[:len(domain)] == domain):
+        return hier
+    return default
+
+
+def _return_node(func_def, prefix: str, call_name: str) -> TraceNode:
+    width, signed = type_layout(getattr(func_def, "returnType", None))
+    if width is None:
+        signed = None
+    return TraceNode(
+        id=_return_node_id(func_def, prefix, call_name),
+        name=call_name,
+        module=prefix,
+        kind=NodeKind.SIGNAL,
+        width=width,
+        is_signed=signed,
+        extra={
+            "layout_source": ("semantic" if width is not None else "unknown"),
+            "procedural_layout": "function_return",
+        },
+    )
+
 @dataclass
 class BranchInfo:
     """条件分支信息"""
@@ -139,17 +168,14 @@ class SubroutineExpander:
 
             # [FIX] 如果没有提取到信号(常量表达式或无参数函数),添加函数返回值节点和边
             if not signal_mapping and not cond_str:
-                func_return_id = (
-                    f"{call_site.lhs_name.split('.')[0] if '.' in call_site.lhs_name else 'top'}.{call_site.call_name}"
+                _prefix = (
+                    call_site.lhs_name.split(".")[0]
+                    if call_site.lhs_name and "." in call_site.lhs_name else "top"
                 )
+                func_return_id = _return_node_id(
+                    call_site.func_def, _prefix, call_site.call_name)
                 result.nodes.append(
-                    TraceNode(
-                        id=func_return_id,
-                        name=call_site.call_name,
-                        module=call_site.lhs_name.split(".")[0] if "." in call_site.lhs_name else "top",
-                        kind=NodeKind.SIGNAL,
-                        width=(1, 0),
-                    )
+                    _return_node(call_site.func_def, _prefix, call_site.call_name)
                 )
                 # [V8.3] 函数返回边带 source (op=Call)
                 func_ret_src = SignalSource(
@@ -212,17 +238,14 @@ class SubroutineExpander:
 
             # 如果没有提取到信号(可能是常量表达式),添加自环边表示函数返回值
             if not signal_mapping:
-                func_return_id = (
-                    f"{call_site.lhs_name.split('.')[0] if '.' in call_site.lhs_name else 'top'}.{call_site.call_name}"
+                _prefix = (
+                    call_site.lhs_name.split(".")[0]
+                    if call_site.lhs_name and "." in call_site.lhs_name else "top"
                 )
+                func_return_id = _return_node_id(
+                    call_site.func_def, _prefix, call_site.call_name)
                 result.nodes.append(
-                    TraceNode(
-                        id=func_return_id,
-                        name=call_site.call_name,
-                        module=call_site.lhs_name.split(".")[0] if "." in call_site.lhs_name else "top",
-                        kind=NodeKind.SIGNAL,
-                        width=(1, 0),
-                    )
+                    _return_node(call_site.func_def, _prefix, call_site.call_name)
                 )
                 # [V8.3] 简单函数返回边带 source (op=Call)
                 func_ret_src = SignalSource(

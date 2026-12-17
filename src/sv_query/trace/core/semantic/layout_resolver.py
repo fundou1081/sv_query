@@ -415,3 +415,147 @@ def apply_ref_layout(node: Any, meta: Any, *,
     _apply_meta_to_node(node, meta, getattr(meta, "width", None))
     _materialize_parents(meta, ensure_node)
     return node
+
+
+def apply_ref_layout_result(result: Any, module_name: str, node_id: str,
+                            meta: Any) -> Any:
+    """Create/repair a node in an extraction result through the sole writer.
+
+    Shared by the assign and always extraction paths so per-leaf element
+    selects and their intermediate parents go through ``apply_ref_layout`` once.
+    """
+    from ..graph.models import NodeKind, TraceNode
+
+    def _find(nid: str):
+        return next((n for n in result.nodes
+                     if getattr(n, "id", None) == nid), None)
+
+    def ensure(nid: str, _meta: Any):
+        node = _find(nid)
+        if node is None:
+            prefix = f"{module_name}." if module_name else ""
+            name = nid[len(prefix):] if prefix and nid[:len(prefix)] == prefix else nid
+            node = TraceNode(id=nid, name=name,
+                             module=module_name, kind=NodeKind.SIGNAL,
+                             width=None)
+            result.nodes.append(node)
+        return node
+
+    if not node_id:
+        return None
+    node = ensure(node_id, meta)
+    apply_ref_layout(node, meta, ensure_node=ensure)
+    return node
+
+
+def _write_procedural(node: Any, width: tuple[int, int] | None,
+                      signed: bool | None, kind: str) -> None:
+    """Write function/formal/class-property layout with provenance.
+
+    These nodes are placeholders (legacy ``(1,0)`` or ``None``) owned by the
+    procedural/class authority, so an unresolved semantic fact clears them to
+    explicit unknown instead of preserving the placeholder.
+    """
+    if node is None or getattr(node, "is_port", False):
+        return
+    node.width = width
+    node.is_signed = signed if width is not None else None
+    extra = _ensure_extra(node)
+    extra[LAYOUT_SOURCE] = (LAYOUT_SOURCE_SEMANTIC if width is not None
+                            else LAYOUT_SOURCE_UNKNOWN)
+    extra["procedural_layout"] = kind
+
+
+def apply_procedural_layout(node: Any, layout: tuple[Any, Any], kind: str) -> None:
+    width, signed = layout
+    if width is None:
+        signed = None
+    _write_procedural(node, width, signed, kind)
+
+
+def _refresh_function_return_drivers(graph: Any, node_id: str,
+                                     width: tuple[int, int] | None,
+                                     signed: bool | None) -> None:
+    """Attach a semantic return DriverRef where an edge has none.
+
+    The continuous-assign pass may record ``unresolved_source`` for the
+    function-return node because the call result is not a named signal.  Once
+    the return layout is known, the edge gets the authoritative DriverRef.
+    """
+    from .driver_contract import (
+        DriverRef,
+        ResolvedDriver,
+        attach_resolved_driver,
+        get_resolved_driver,
+    )
+    for src, dst in list(graph.edges()):
+        if src != node_id:
+            continue
+        for edge in graph.get_edges(src, dst):
+            driver = get_resolved_driver(edge)
+            if driver is None:
+                continue
+            if driver.unsupported != "" and driver.unsupported != "unresolved_source":
+                continue
+            if driver.refs:
+                continue
+            ref = DriverRef.from_node_fact(
+                node_id=node_id, base_id=node_id, width=width, signed=signed,
+                array_element=False, select=None, packed_dims=1)
+            attach_resolved_driver(edge, ResolvedDriver(
+                dst=driver.dst, dst_ref=driver.dst_ref, refs=(ref,),
+                constants=driver.constants, condition=driver.condition,
+                source_text=driver.source_text,
+                direct_copy=driver.direct_copy,
+                segments=driver.segments))
+
+
+def _apply_return_layout(fn: Any, graph: Any, type_layout: Any) -> None:
+    width, signed = type_layout(getattr(fn, "returnType", None))
+    path = str(getattr(fn, "hierarchicalPath", "") or "")
+    node = graph.get_node(path) if path else None
+    if node is None:
+        return
+    apply_procedural_layout(node, (width, signed), "function_return")
+    _refresh_function_return_drivers(
+        graph, path, width, signed if width is not None else None)
+
+
+def _apply_formal_layouts(fn: Any, graph: Any, base: str,
+                          type_layout: Any) -> None:
+    if not base:
+        return
+    for arg in getattr(fn, "arguments", []) or []:
+        arg_name = str(getattr(arg, "name", "") or "")
+        if not arg_name:
+            continue
+        node = graph.get_node(f"{base}.{arg_name}")
+        if node is None:
+            continue
+        arg_width, arg_signed = type_layout(getattr(arg, "type", None))
+        apply_procedural_layout(node, (arg_width, arg_signed), "formal_arg")
+
+
+def apply_subroutine_layouts(adapter: Any, graph: Any) -> None:
+    """Single procedural authority for function return/formal layout.
+
+    Runs after bit/array passes so a placeholder return node created anywhere
+    downstream gets the semantic ``returnType``/formal type layout.  Generate
+    local functions are covered by the scope-aware declaration walk.
+    """
+    from .scope_resolver import type_layout
+
+    try:
+        modules = adapter.get_modules()
+    except Exception:
+        return
+    for module in modules:
+        try:
+            funcs = adapter.get_function_declarations(module)
+        except Exception:
+            continue
+        for fn in funcs:
+            _apply_return_layout(fn, graph, type_layout)
+            base = str(getattr(getattr(fn, "containingInstance", None),
+                                "hierarchicalPath", "") or "")
+            _apply_formal_layouts(fn, graph, base, type_layout)

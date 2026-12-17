@@ -306,7 +306,10 @@ endmodule"""
     assert selected.width is None
     assert selected.is_signed is None
     assert _node(result, "top.y[7:0]") is None
-    assert _node(result, "top.f").width == (1, 0)
+    # P215.3.2e-2: the function return node now takes the semantic (7,0) layout
+    # instead of the legacy (1,0) placeholder.  The selected 5b destination
+    # stays explicit-unknown and is still not upgraded by the creator.
+    assert _node(result, "top.f").width == (7, 0)
 
 
 def test_c_binary_invocation_module_body_signed_parity():
@@ -380,7 +383,9 @@ endmodule"""
   assign y = f(8'h1);
 endmodule"""
     func_result = _extract(func_src)
-    assert _node(func_result, "top.f").width == (1, 0)
+    # P215.3.2e-2: function return layout is now semantic (7,0); the task output
+    # placeholder below is not the call-assign destination path.
+    assert _node(func_result, "top.f").width == (7, 0)
 
 
 def test_c_cache_repeat_extraction_is_deterministic():
@@ -400,12 +405,12 @@ def test_c_cache_and_graph_semantics_identity_is_bumped():
     from sv_query.trace.core.cache.build_identity import GRAPH_SEMANTICS_VERSION
     from sv_query.trace.unified_tracer import UnifiedTracer
 
-    assert CACHE_VERSION == "5.18"
-    assert GRAPH_SEMANTICS_VERSION == "75"
+    assert CACHE_VERSION == "5.19"
+    assert GRAPH_SEMANTICS_VERSION == "76"
     entry = {"graph_data": {"nodes": []}, "module_graph_data": None,
              "manifest": {"capabilities": ["graph"], "graph_semantics": "73"}}
     assert UnifiedTracer._cache_entry_usable(entry, frozenset({"graph"})) is False
-    entry["manifest"]["graph_semantics"] = "75"
+    entry["manifest"]["graph_semantics"] = "76"
     assert UnifiedTracer._cache_entry_usable(entry, frozenset({"graph"})) is True
 
 

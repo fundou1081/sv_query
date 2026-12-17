@@ -31,10 +31,11 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from ..._safe import safe_attr, safe_str  # [iter_141] 非 utf8 防崩
+from ..ast_utils import kind_matches
 from ..builder.subroutine_expander import CallSiteInfo
 from ..graph.models import EdgeKind, NodeKind, SignalSource, TraceNode
 from ..semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver, get_resolved_driver
-from ..semantic.scope_resolver import ScopeContext
+from ..semantic.scope_resolver import ScopeContext, type_layout
 
 logger = logging.getLogger(__name__)
 
@@ -251,7 +252,7 @@ def _handle_invocation(invocation, ctx, module, module_name, result, lhs_name=No
     if receiver_class_name:
         task_def = _find_class_method(receiver_class_name, call_name, h=h)
     if not task_def:
-        task_def = _find_task_definition(module, call_name, h=h)
+        task_def = _find_task_definition(module, call_name, h=h, invocation=invocation)
     if not task_def and receiver_class_name:
         # E7 backlog: 继承方法 (sub_packet extends packet, set 在父类) —
         # _find_class_method 需沿 extends 链; 现未支持, 显式记录
@@ -466,11 +467,19 @@ def _parse_invocation_call(invocation, *, h: 'FunctionHelpers') -> tuple | None:
 
 
 
-def _find_task_definition(module, call_name, *, h: 'FunctionHelpers') -> tuple:
+def _find_task_definition(module, call_name, *, h: 'FunctionHelpers',
+                          invocation=None) -> tuple:
     """[REFACTOR 2026-06-26] 找 task/function 定义.
 
     Returns (task_def, def_params). Both may be None/empty.
+
+    P215.3.2e-2: prefer the invocation's own semantic ``subroutine`` symbol so
+    a generate-local function resolves to its canonical scope instead of a
+    name scan across unrelated scopes.  Fall back to the module/CU scans.
     """
+    sub = getattr(invocation, "subroutine", None) if invocation is not None else None
+    if sub is not None and kind_matches(sub, "Subroutine"):
+        return sub
     # 查找 task 定义 - 在 module 中查找
     task_def = None
     for task in h.adapter.get_task_declarations(module):
@@ -508,7 +517,41 @@ def _find_task_definition(module, call_name, *, h: 'FunctionHelpers') -> tuple:
     return task_def
 
 
+def _strict_layout(ty) -> tuple[tuple[int, int] | None, bool | None]:
+    """Semantic type layout with unknown width implying unknown signedness."""
+    width, signed = type_layout(ty)
+    return width, (signed if width is not None else None)
 
+
+def _subroutine_return_layout(task_def) -> tuple[tuple[int, int] | None, bool | None]:
+    return _strict_layout(getattr(task_def, "returnType", None))
+
+
+def _subroutine_path(task_def, module_name: str, func_name: str) -> str:
+    """Canonical function return-node id (generate-local keeps its scope)."""
+    default = f"{module_name}.{func_name}"
+    hier = str(getattr(task_def, "hierarchicalPath", "") or "")
+    domain = f"{module_name}."
+    if hier and (hier == default or hier[:len(domain)] == domain):
+        return hier
+    return default
+
+
+def _return_node(task_def, module_name: str, func_name: str) -> TraceNode:
+    width, signed = _subroutine_return_layout(task_def)
+    node_id = _subroutine_path(task_def, module_name, func_name)
+    return TraceNode(
+        id=node_id,
+        name=func_name,
+        module=module_name,
+        kind=NodeKind.SIGNAL,
+        width=width,
+        is_signed=signed,
+        extra={
+            "layout_source": ("semantic" if width is not None else "unknown"),
+            "procedural_layout": "function_return",
+        },
+    )
 
 
 def _class_members_by_name(class_name: str, *, h: 'FunctionHelpers') -> list:
@@ -800,9 +843,15 @@ def _attach_function_drivers(result, start):
         if edge.kind != EdgeKind.DRIVER or get_resolved_driver(edge) is not None:
             continue
         node = next((n for n in result.nodes if n.id == edge.src), None)
-        ref = DriverRef(id=edge.src, base_id=edge.src,
-                        width=getattr(node, "width", None),
-                        signed=getattr(node, "is_signed", None))
+        extra = getattr(node, "extra", None) or {}
+        ref = DriverRef.from_node_fact(
+            node_id=edge.src, base_id=edge.src,
+            width=getattr(node, "width", None),
+            signed=getattr(node, "is_signed", None),
+            array_element=bool(extra.get("array_element", False)),
+            select=None,
+            packed_dims=int(extra.get("packed_dims", 1)),
+        )
         attach_resolved_driver(edge, ResolvedDriver(
             dst=edge.dst, refs=(ref,), condition=edge.condition,
             direct_copy=False, unsupported="function_summary"))
@@ -949,18 +998,12 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
                 # (func_return_id = module_name.func_name, e.g. top.get) 不适用 —
                 # class 返回值 = return 语句表达式 (成员), 走下方 class 返回展开。
                 if is_function and lhs_name and not receiver_id:
-                    func_return_id = f"{module_name}.{func_name}"
+                    func_return_id = _subroutine_path(task_def, module_name, func_name)
                     dst_id = f"{module_name}.{lhs_name}"
                     if func_return_id != dst_id:  # Avoid self-loop
                         if func_return_id not in [n.id for n in result.nodes]:
                             result.nodes.append(
-                                TraceNode(
-                                    id=func_return_id,
-                                    name=func_name,
-                                    module=module_name,
-                                    kind=NodeKind.SIGNAL,
-                                    width=(1, 0),
-                                )
+                                _return_node(task_def, module_name, func_name)
                             )
                         if dst_id not in [n.id for n in result.nodes]:
                             result.nodes.append(
@@ -974,16 +1017,27 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
                             full_expression=func_name,
                             op="Call",
                         )
-                        result.edges.append(
-                            h.edge_factory.make_edge(
-                                src=func_return_id,
-                                dst=dst_id,
-                                kind=EdgeKind.DRIVER,
-                                assign_type="continuous",
-                                ctx=ctx,
-                                source=func_source,
-                            )
+                        ret_edge = h.edge_factory.make_edge(
+                            src=func_return_id,
+                            dst=dst_id,
+                            kind=EdgeKind.DRIVER,
+                            assign_type="continuous",
+                            ctx=ctx,
+                            source=func_source,
                         )
+                        ret_width, ret_signed = _subroutine_return_layout(task_def)
+                        attach_resolved_driver(ret_edge, ResolvedDriver(
+                            dst=dst_id,
+                            refs=(DriverRef.from_node_fact(
+                                node_id=func_return_id,
+                                base_id=func_return_id,
+                                width=ret_width, signed=ret_signed,
+                                array_element=False, select=None,
+                                packed_dims=1),),
+                            source_text=func_name,
+                            direct_copy=True,
+                        ))
+                        result.edges.append(ret_edge)
 
                 if rhs_ast:
                     # 用 _get_all_signals 提取所有信号
@@ -1071,7 +1125,8 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
                                 # For functions, internal signals drive the function return value,
                                 # not directly the assignment LHS. The LHS is driven via
                                 # gray_conv -> out (created separately above).
-                                dst_node_id = f"{module_name}.{func_name}"
+                                dst_node_id = _subroutine_path(
+                                    task_def, module_name, func_name)
 
                                 if src_node_id not in [n.id for n in result.nodes]:
                                     result.nodes.append(
@@ -1085,13 +1140,7 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
                                     )
                                 if dst_node_id not in [n.id for n in result.nodes]:
                                     result.nodes.append(
-                                        TraceNode(
-                                            id=dst_node_id,
-                                            name=lhs_name,
-                                            module=module_name,
-                                            kind=NodeKind.SIGNAL,
-                                            width=(1, 0),
-                                        )
+                                        _return_node(task_def, module_name, func_name)
                                     )
 
                                 # [V8.3] 函数入参边带 source (标记为 Call 参数)

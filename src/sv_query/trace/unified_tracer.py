@@ -592,6 +592,7 @@ class UnifiedTracer:
             ELEMENT_LAYOUT_AUTHORITY,
             EXPRESSION_LAYOUT_AUTHORITY,
             PORT_LAYOUT_AUTHORITY,
+            PROCEDURAL_LAYOUT_AUTHORITY,
         )
         self._graph.port_layout_authority = PORT_LAYOUT_AUTHORITY
         self._graph.legacy_port_layout = False
@@ -599,6 +600,8 @@ class UnifiedTracer:
         self._graph.legacy_element_layout = False
         self._graph.expression_layout_authority = EXPRESSION_LAYOUT_AUTHORITY
         self._graph.legacy_expression_layout = False
+        self._graph.procedural_layout_authority = PROCEDURAL_LAYOUT_AUTHORITY
+        self._graph.legacy_procedural_layout = False
         self._module_graph = (
             ModuleInstanceGraph.from_dict(mig_data)
             if mig_data is not None else None)
@@ -673,6 +676,8 @@ class UnifiedTracer:
                 PipelineStep("class", self._step_class, inputs=("adapter", "graph")),
                 PipelineStep("class_member", self._step_class_member, inputs=("adapter", "graph")),
                 PipelineStep("bit_select", self._step_bit_select, inputs=("adapter", "graph")),
+                PipelineStep("procedural_layout", self._step_procedural_layout,
+                             inputs=("adapter", "graph")),
                 PipelineStep("module_graph", self._step_module_graph,
                              inputs=("adapter", "graph"), outputs=("module_graph",)),
                 PipelineStep("path_resolver", self._step_path_resolver,
@@ -755,6 +760,13 @@ class UnifiedTracer:
 
     def _step_bit_select(self, ctx):
         BitSelectHandler(ctx["adapter"], ctx["graph"]).process()
+        return None
+
+    def _step_procedural_layout(self, ctx):
+        # P215.3.2e-2: single procedural authority for function return/formal
+        # layout, run after bit/array width passes so placeholders are final.
+        from .core.semantic.layout_resolver import apply_subroutine_layouts
+        apply_subroutine_layouts(ctx["adapter"], ctx["graph"])
         return None
 
     def _step_module_graph(self, ctx):
