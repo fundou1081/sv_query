@@ -1151,6 +1151,9 @@ closure review:  READY WITH CAVEATS P0=0/P1=0/P2=3 at 374f23ef;
                  docs/validation/reviews/2026-12-17_374f23ef_closure.md
                  sha256 bbc81d27…; safe to close milestone 3.2e-1
 C-249:           verified
+final addendum:  READY P0=0/P1=0/P2=1 (stale PLAN closure note); docs-only
+                 fix; code/test/tool unchanged;
+                 docs/validation/reviews/2026-12-17_594ebb6b_final_addendum.md
 next:            3.2e-2 (function/always/struct/class-property layout) in same
                  P215.3.2e leaf; P215.3.2f/g/P215.4 remain blocked on parent
 ```
