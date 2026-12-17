@@ -1000,3 +1000,70 @@ B7  The cache/snapshot bump is MANDATORY (§0/§7), not a judgement call: the
 by the edge taxonomy (§2.0), the corrected I1/I2/Z1/Z3/census wording, and
 the two explicit-select fixtures. Implementation remains blocked until the
 re-review closes P0/P1 and the Step-0 census (pyslang environment) is green.
+
+---
+
+## 12. Implementation record — `scheduler_minimal` graph baseline recapture
+
+```text
+Context: P215.3.2g implementation merged at a4e3f07d (plus docs); worktree
+base 123ca670. The required gate
+(/tmp/gate_p215_3_2g_required1.log) had exactly one failure:
+  sim/tests/regression/test_graph_baseline.py::test_graph_matches_baseline[scheduler_minimal]
+All other graph baselines matched; graph fingerprint baseline was already
+updated (02d725af5728); the graph snapshot baseline JSON was not recaptured.
+
+File changed:
+  sim/tests/golden/graph_baseline/scheduler_minimal.json
+
+Recapture flow (repo tool, no blind bless):
+  PYTHONPATH=$PWD/src python3 tools/graph_snapshot.py capture \
+      --name scheduler_minimal \
+      --filelist sim/tests/fixtures/scheduler_minimal/filelist.f \
+      --out sim/tests/golden/graph_baseline/scheduler_minimal.json
+  (then `graph_snapshot.py verify` against the same filelist -> exit 0,
+   zero node/edge/attribute diff)
+
+Per-field delta (old -> new), complete:
+  summary.nodes            326 -> 318  (-8)
+  summary.edges            536 -> 528  (-8)
+  summary.node_kinds       SIGNAL 258 -> 250  (-8); every other kind unchanged
+  summary.edge_kinds       DRIVER 264 -> 256  (-8); every other kind unchanged
+  nodes added              0
+  nodes removed            8: Scheduler_minimal.Listbuffer_dut.buf_q[0][k]
+                              for k = 0..7 (all kind SIGNAL)
+  nodes changed            0
+  edges added              0
+  edges removed            8 DRIVER edges, all:
+                              src  Scheduler_minimal.Listbuffer_dut.data_in[k]
+                              dst  Scheduler_minimal.Listbuffer_dut.buf_q[0][k]
+                              kind DRIVER, assign_type continuous,
+                              condition "", expression ""
+                              for k = 0..7
+  edges changed            0
+
+Legitimacy (matches the design census, not an unexplained delta):
+  - §0/§3.2 executed census and §3.2a table row "scheduler unpacked element":
+      "data_in[k] -> buf_q[0][k] (8), coarse element copy buf_q[0] edge only".
+    Fixture: sim/tests/fixtures/scheduler_minimal/Scheduler_minimal.sv:151-152
+      `reg [7:0] buf_q [0:3]; always @(posedge clk) buf_q[0] <= data_in;`
+    i.e. the unpacked-array element destination shape NA9 / non-applicable;
+    these 8 per-bit DRIVER copies were the last legacy producer-only edges.
+  - The coarse DRIVER edge data_in -> buf_q[0] is retained in the recaptured
+    baseline (assign_type nonblocking, expression "data_in"), and the
+    buf_q / buf_q[0] nodes remain; only the 8 synthesized per-element bit
+    copies/nodes are gone. This is the exact->coarse/unknown behavior change
+    owned by P215.4 R3, not a correctness regression.
+  - No added edges/nodes, no property changes, no structural/CONNECTION/
+    BIT_SELECT/CLOCK/RESET/BRANCH deltas.
+  - Raw JSON diff is 4 insertions / 252 deletions: the 4 summary counters and
+    the 8 removed node blocks + 8 removed edge blocks only; formatter output
+    is byte-identical (sort_keys, indent=2), so no formatting churn.
+
+Verification (clean env, PYTHONPATH pinned to this worktree):
+  PYTHONPATH=$PWD/src /Users/fundou/miniconda3/bin/python3 -m pytest \
+      sim/tests/regression/test_graph_baseline.py \
+      sim/tests/unit/test_p215_3_2g_legacy_deletion.py -q -p no:randomly
+  -> 35 passed (10 graph_baseline incl. 6 baselines + 4 self-checks,
+                25 P215.3.2g legacy-deletion suite)
+```
