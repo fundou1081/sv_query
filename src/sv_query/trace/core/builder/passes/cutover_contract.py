@@ -247,6 +247,11 @@ def _destination_layout_ready(edge: TraceEdge) -> bool:
     if driver is None or driver.dst_ref is None:
         return False
     dst_ref = driver.dst_ref
+    if dst_ref.select is not None and dst_ref.select[0] == "element":
+        # P215.3.2e "remaining packed dims" makes a packed element's
+        # packed_dims==1; keep the class-3 element-only refusal by consuming
+        # the select kind instead of widening the policy.
+        return False
     return not dst_ref.array_element and dst_ref.packed_dims <= 1
 
 

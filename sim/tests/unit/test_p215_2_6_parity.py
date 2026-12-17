@@ -67,7 +67,19 @@ def test_struct_driver_dispositions():
                    for edge in _driver_edges(graph))
     # The class-1 typed BUS copy (p2 = p1) contributes 16 bit edges without a
     # semantic driver; the binder marks them explicitly, like legacy bits.
-    assert tags == {"": 4, "binding_unavailable": 2, "missing_driver": 16}
+    # P215.3.2e-1 adaptation: per-leaf DriverRef metadata now carries the whole
+    # member source width/base id, so the two struct-member copies bind
+    # (binding_unavailable 2 -> 0, bound 4 -> 6); the missing_driver count is
+    # unchanged.
+    assert tags == {"": 6, "missing_driver": 16}
+    # Proof the newly-bound edges are port-involved BUS/COARSE copies, not
+    # class-3/target widening and not typed bit edges.
+    from sv_query.trace.core.builder.passes.cutover_contract import is_target_edge
+    for src, dst in (("top.din", "top.p1.data"), ("top.p2.data", "top.dout")):
+        edge = next(e for e in graph.get_edges(src, dst)
+                    if e.kind.name == "DRIVER")
+        assert is_target_edge(graph, edge) is False, (src, dst)
+        assert edge.precision.name in ("BUS", "COARSE"), (src, dst)
 
 
 def test_dynamic_driver_dispositions():

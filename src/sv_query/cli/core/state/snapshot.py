@@ -144,9 +144,15 @@ def save(
             files = []
         authority = (None if getattr(graph, "legacy_port_layout", False)
                      else getattr(graph, "port_layout_authority", None))
+        element_authority = (None if getattr(graph, "legacy_element_layout", False)
+                             else getattr(graph, "element_layout_authority", None))
+        expression_authority = (None if getattr(graph, "legacy_expression_layout", False)
+                                else getattr(graph, "expression_layout_authority", None))
         saved_path = manager.save(
             tag, graph_data, git_commit=git_commit, files=files,
-            port_layout_authority=authority)
+            port_layout_authority=authority,
+            element_layout_authority=element_authority,
+            expression_layout_authority=expression_authority)
         snapshot_bytes = Path(saved_path).stat().st_size
 
         if json_output:

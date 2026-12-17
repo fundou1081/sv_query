@@ -11,6 +11,7 @@ import logging
 import networkx as nx
 
 from ..graph import contracts
+from ..graph.models import EdgeKind
 from ..semantic.driver_contract import get_resolved_driver
 from .expr_bit_mapping import packed_member_has_unknown_parent_mapping
 
@@ -93,9 +94,37 @@ def _legacy_port_claim_unknown(graph, node_id: str | None) -> bool:
     return bool((getattr(node, "extra", None) or {}).get("port_derived"))
 
 
+def _legacy_element_claim_unknown(graph, node_id: str | None) -> bool:
+    """Legacy/unmarked snapshot: an element/select layout claim is refused.
+
+    P215.3.2e-1: a stale 1.0 payload has no element fact-family marker, and a
+    legacy element node carries a parent (or ``array_element``) but not the
+    semantic ``layout_source`` tag.  Its ``(1,0)`` is not ``None``, so the
+    width-only check alone would wrongly verify a 1-bit element.
+    """
+    if not getattr(graph, "legacy_element_layout", False):
+        return False
+    node = graph.get_node(node_id) if node_id else None
+    if node is None:
+        return False
+    extra = getattr(node, "extra", None) or {}
+    if extra.get("layout_source") == "semantic":
+        return False
+    return bool(extra.get("array_element")) or bool(getattr(node, "parent", None))
+
+
+def _legacy_expression_claim_unknown(graph, ref) -> bool:
+    """Legacy/unmarked snapshot: a per-leaf selected-ref claim is refused."""
+    if not getattr(graph, "legacy_expression_layout", False):
+        return False
+    return ref is not None and getattr(ref, "select", None) is not None
+
+
 def _node_layout_unknown(graph, node_id: str | None) -> bool:
     """True when a node or its parent chain has explicit-unknown width."""
     if _legacy_port_claim_unknown(graph, node_id):
+        return True
+    if _legacy_element_claim_unknown(graph, node_id):
         return True
     current = node_id
     seen = set()
@@ -119,6 +148,8 @@ def _node_layout_authority_unknown(graph, node_id: str | None) -> bool:
         return False
     if _legacy_port_claim_unknown(graph, node_id):
         return True
+    if _legacy_element_claim_unknown(graph, node_id):
+        return True
     width = getattr(node, "width", None)
     return width is None
 
@@ -128,6 +159,8 @@ def _ref_layout_unknown(graph, ref) -> bool:
         return False
     if _legacy_port_claim_unknown(graph, getattr(ref, "id", None)):
         return True
+    if _legacy_expression_claim_unknown(graph, ref):
+        return True
     if (getattr(ref, "width", None) is not None
             and getattr(ref, "signed", None) is not None):
         return False
@@ -136,8 +169,15 @@ def _ref_layout_unknown(graph, ref) -> bool:
 
 def _driver_edge_target_refs_unknown(graph, src: str, dst: str) -> bool:
     for edge in graph.get_edges(src, dst):
+        if edge.kind is not EdgeKind.DRIVER:
+            continue
         driver = get_resolved_driver(edge)
         if driver is None:
+            # P215.3.2e-1: an unmarked legacy payload may predate the resolved
+            # driver contract entirely.  Without it the selected-ref provenance
+            # is unknown, so the conservative claim verdict is unknown.
+            if getattr(graph, "legacy_expression_layout", False):
+                return True
             continue
         if driver.unsupported == "missing_driver":
             if _node_layout_authority_unknown(graph, src):
@@ -152,8 +192,12 @@ def _driver_edge_target_refs_unknown(graph, src: str, dst: str) -> bool:
 
 def _driver_edge_source_refs_unknown(graph, src: str, dst: str) -> bool:
     for edge in graph.get_edges(src, dst):
+        if edge.kind is not EdgeKind.DRIVER:
+            continue
         driver = get_resolved_driver(edge)
         if driver is None:
+            if getattr(graph, "legacy_expression_layout", False):
+                return True
             continue
         if driver.unsupported == "missing_driver":
             if _node_layout_authority_unknown(graph, src):

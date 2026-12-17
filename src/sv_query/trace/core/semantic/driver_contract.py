@@ -32,6 +32,27 @@ class DriverRef:
                    dynamic=meta.dynamic, select=select,
                    packed_dims=meta.packed_dims)
 
+    @classmethod
+    def from_node_fact(cls, *, node_id: str, base_id: str = "",
+                       width: tuple[int, int] | None = None,
+                       signed: bool | None = None,
+                       array_element: bool,
+                       select: tuple[str, int | None, int | None] | None,
+                       packed_dims: int,
+                       dynamic: bool = False) -> DriverRef:
+        """Node-only fact factory; select/packed_dims/array_element are explicit.
+
+        The keyword-only, no-default shape prevents the manual-construction field
+        loss (packed_dims silently defaulting to 1) tracked for 3.2e-2.
+
+        Reserved: this factory is exercised by the 3.2e-1 round-trip test but is
+        not yet a live producer.  3.2e-2 wires the always/function/struct
+        node-only facts to it; do not delete it as unused before then.
+        """
+        return cls(id=node_id, base_id=base_id or node_id, width=width,
+                   signed=signed, array_element=array_element, dynamic=dynamic,
+                   select=select, packed_dims=packed_dims)
+
     def to_dict(self) -> dict[str, Any]:
         data = {
             "id": self.id,
@@ -42,7 +63,9 @@ class DriverRef:
             "dynamic": self.dynamic,
             "select": list(self.select) if self.select else None,
         }
-        if self.packed_dims > 1:
+        # P215.3.2e: remaining packed dims 0/2+ must survive round-trip; 0 is a
+        # real value (a bit select), not the absent-field default.
+        if self.packed_dims != 1:
             data["packed_dims"] = self.packed_dims
         return data
 

@@ -360,7 +360,10 @@ def test_undeclared_call_assign_lhs_stays_none():
     assert result.nodes == []
 
 
-def test_selected_reference_keeps_legacy_placeholder():
+def test_selected_reference_has_no_declaration_placeholder():
+    # P215.3.2e-1 adaptation: ``_declared_layout`` is whole-declaration-only;
+    # a selected ref is no longer fabricated as a (1,0) placeholder here.  It
+    # takes its own RefMeta from the per-leaf select resolver instead.
     src = """module top();
   logic [7:0] a;
   logic [1:0] two;
@@ -370,8 +373,8 @@ endmodule"""
     module = adapter.get_modules()[0]
     h = SimpleNamespace(adapter=adapter)
     assert _declared_layout(h, module, "a") == ((7, 0), False)
-    assert _declared_layout(h, module, "a[0]") == ((1, 0), None)
-    assert _declared_layout(h, module, "a[3:0]") == ((1, 0), None)
+    assert _declared_layout(h, module, "a[0]") == (None, None)
+    assert _declared_layout(h, module, "a[3:0]") == (None, None)
     assert _declared_layout(h, module, "two") == ((1, 0), False)
     assert _declared_layout(h, module, "missing") == (None, None)
 

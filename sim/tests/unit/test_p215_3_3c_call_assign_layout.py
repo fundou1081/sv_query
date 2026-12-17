@@ -3,7 +3,8 @@
 Extraction-time assertions use the real DriverExtractor result.  The shared
 authority is the normal-assign identity path plus ``signal_layout`` /
 ``repair_known_layout``.  Non-claimed shapes keep the per-handler placeholder
-policy (5b/5c None, 5d legacy (1,0), concat synthetic None).
+policy (5b/5c None, 5d selected LHS takes its per-leaf range layout, concat
+synthetic None).
 """
 from __future__ import annotations
 
@@ -252,7 +253,7 @@ endmodule"""
     assert leaf.is_signed is None
 
 
-def test_c_selected_boundaries_5b_none_5d_legacy():
+def test_c_selected_boundaries_5b_none_5d_range_layout():
     # 5b path: selected LHS whose width matches the call RHS (no Conversion).
     call_src = """module top();
 """ + FUNC + """  logic [7:0] y;
@@ -275,14 +276,17 @@ endmodule"""
     assert binary is not None
     assert binary.width is None
 
-    # 5d legacy selected placeholder is unchanged (RHS needs a Conversion).
+    # P215.3.2e-1 adaptation: a selected 5d LHS takes its own per-leaf range
+    # layout through apply_ref_layout (3,0 semantic), instead of the legacy
+    # (1,0) placeholder.  5b/5c non-claimed destinations remain None above.
     legacy_src = """module top();
 """ + FUNC + """  logic [7:0] z;
   assign z[3:0] = f(8'h1);
 endmodule"""
     legacy = _node(_extract(legacy_src), "top.z[3:0]")
     assert legacy is not None
-    assert legacy.width == (1, 0)
+    assert legacy.width == (3, 0)
+    assert legacy.is_signed is False
 
 
 def test_c_selected_5b_generate_placeholder_not_upgraded():
@@ -396,12 +400,12 @@ def test_c_cache_and_graph_semantics_identity_is_bumped():
     from sv_query.trace.core.cache.build_identity import GRAPH_SEMANTICS_VERSION
     from sv_query.trace.unified_tracer import UnifiedTracer
 
-    assert CACHE_VERSION == "5.17"
-    assert GRAPH_SEMANTICS_VERSION == "74"
+    assert CACHE_VERSION == "5.18"
+    assert GRAPH_SEMANTICS_VERSION == "75"
     entry = {"graph_data": {"nodes": []}, "module_graph_data": None,
              "manifest": {"capabilities": ["graph"], "graph_semantics": "73"}}
     assert UnifiedTracer._cache_entry_usable(entry, frozenset({"graph"})) is False
-    entry["manifest"]["graph_semantics"] = "74"
+    entry["manifest"]["graph_semantics"] = "75"
     assert UnifiedTracer._cache_entry_usable(entry, frozenset({"graph"})) is True
 
 
