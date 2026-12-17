@@ -1,17 +1,19 @@
 # P215.4c — typed-first query fallback removal: explicit unknown only
 
-> **Status**: design **r4**, design-only. No source/test/tool/PLAN/CURRENT_TODO/
+> **Status**: design **r5**, design-only. No source/test/tool/PLAN/CURRENT_TODO/
 > CLAIMS/INDEX edit, no commit, no push. Implementation must wait for an
 > independent read-only design re-review that closes P0/P1 (delta re-review of
-> §3.3 + F-TYPED-EXACT-CONTROLS/F-ARRAY-MISSING + P2 dispositions suffices
-> for r4).
-> **Branch / base**: `opencode/p215-4c-design-free` at `6828942e`; r1 reviewed
+> §3.3 + F-PACKED-MEMBER/F-TYPED-EXACT-CONTROLS/F-ARRAY-MISSING + P2
+> dispositions suffices for r5).
+> **Branch / base**: `opencode/p215-4c-design-free` at `501a335b`; r1 reviewed
 > at `d7b5a704` (`/tmp/p215_4c_design_review.md`, NOT READY P0=0/P1=5/P2=6);
 > r2 reviewed at `14c882cc` (`/tmp/p215_4c_design_rereview_free.md`, NOT READY
 > P0=0/P1=1/P2=7); r3 reviewed at `dd4a266a`
-> (`/tmp/p215_4c_design_review3.md`, NOT READY P0=0/P1=1/P2=2). This r4
-> addresses r3 P1-1 and P2-1/P2-2; r2 dispositions are §14, r3 dispositions
-> are §15 (historical), r4 dispositions are §16.
+> (`/tmp/p215_4c_design_review3.md`, NOT READY P0=0/P1=1/P2=2); r4 reviewed at
+> `d7c282b8` (`/tmp/p215_4c_design_review4.md`, NOT READY P0=0/P1=1/P2=2).
+> This r5 addresses r4 P1-1 and P2-1/P2-2; r2 dispositions are §14
+> (historical), r3 dispositions are §15 (historical), r4 dispositions are §16
+> (historical/superseded), r5 dispositions are §17.
 > **Parent item**: P215.4 (in progress). Prerequisites P215.3.2e, P215.3.2f,
 > P215.3.2g, P215.4a, P215.4b are closed.
 > **Profile**: `arch_update` (multi-consumer query/verification/session semantic
@@ -21,7 +23,9 @@
 > authority `p215.3.2g-v1` / 21 pipeline stages; fingerprint
 > `02d725af5728`. Full canonical is deferred to P215.6 per the incremental-series
 > instruction. Read-only probes in §2 were run with pyslang 11.0.0 on this base;
-> declaration-width/array-element rows re-probed at `6828942e` (code unchanged).
+> declaration-width/array-element rows re-probed at `6828942e` (code unchanged);
+> packed-member/nested-array/parented-slice rows re-probed at `501a335b`
+> (r5, code unchanged).
 
 ---
 
@@ -191,7 +195,7 @@ design-review req.:  independent read-only pre-implementation design re-review
 
 ---
 
-## 2. Observed baseline probes (read-only, base `6a5aedb7`; declaration-width and array-element rows re-probed at `6828942e` (r3), code unchanged)
+## 2. Observed baseline probes (read-only, base `6a5aedb7`; declaration-width and array-element rows re-probed at `6828942e` (r3), packed-member/nested-array/slice rows at `501a335b` (r5), code unchanged)
 
 | Fixture | Probe | Observed at `6a5aedb7` |
 |---|---|---|
@@ -212,6 +216,8 @@ design-review req.:  independent read-only pre-implementation design re-review
 | `dynamic`/array | `trace fanin top.mem[15]` / session | missing unpacked array element currently classified via bit_base_fallback path; GraphSession drivers/loads no precision/unknown fields |
 | declaration widths / placeholders / slice (r3 P1 evidence, fresh graph, all legacy flags false) | node metadata + `trace fanin`/claim | `logic [1:0] q` -> `top.q width=(1,0) parent=None extra={}`; `output logic [1:0] sel` -> `top.sel width=(1,0) parent=None extra={}`; `logic [1:0] fsm_state` (always_ff) -> `width=(1,0) parent=None extra={}`; `logic [3:0] w` -> `width=(3,0) parent=None extra={}`; `logic [1:0][3:0] arr; arr[1]=x` -> `top.arr width=(7,0) parent=None extra={}` (no is_array/layout_source), `top.arr[1] width=(1,0) parent=top.arr extra={}` (placeholder); output-port variant `top.arr[1] width=None parent=top.arr extra={}`; `top.a[1:0]` range slice -> `width=(1,0) parent=top.a extra={layout_source:semantic, ref_select:range}`; current fresh exact: `top.q` bus drivers `[top.a[1:0]]` dc=1, `top.fsm_state` bus drivers `[top.d]` dc=1, claim `top.fsm_state <- top.d` verified |
 | unpacked array element shapes (r4 P1/P2-1 evidence; shape-dependent, fresh graph, all legacy flags false) | node metadata + `trace fanin`/claim | `logic [1:0] mem4 [0:3]` read/referenced element (`assign o=mem4[2]`): `top.mem4 width=(1,0) parent=None extra={is_array:true, layout_source:semantic, layout_ref:top.mem4}`; `top.mem4[2] width=(1,0) parent=top.mem4 extra={layout_source:semantic, layout_ref:top.mem4[2], ref_select:element, array_element:true}` (semantic-marked). Write-only element (`always_comb mem4[0]=d`, never read): `top.mem4[0] width=(1,0) parent=top.mem4 extra={array_element:true}` (NO per-node semantic marker; parent authoritative semantic array layout/declared packed width). Write-only-only array (`logic [1:0] m [0:3]; always_comb m[0]=d;`, element never read): `top.m width=(1,0) parent=None extra={is_array:true}` (no layout_source semantic), `top.m[0] width=(1,0) parent=top.m extra={array_element:true}`. Output unpacked array write-only (`output logic [1:0] mo [0:3]`): `top.mo width=(1,0) extra={array_count:4, is_array:true}`, `top.mo[0] width=(1,0) parent=top.mo extra={array_element:true}`. Current fresh exact for both write-only `top.m[0]` (mem write-only fixture m[0]=d) and read `top.m[1]`: resolution exact, precision bus, coarse_fallback false, drivers `[top.d]`, dc=1, conflict none, query_unknown None; claim `top.m[0] <- top.d` verified. Scalar unpacked array `logic s [0:3]`: parent `top.s width=(0,0) extra={is_array:true}`, elements `(0,0) extra={array_element:true}` (known numeric scalar, not (1,0)) |
+| packed-member shapes (r5 P1 evidence; fresh graph, all legacy flags false) | node metadata + `trace fanin`/claim | packed struct `typedef struct packed { logic [1:0] f; logic g; } s_t; s_t s; always_comb s.f=d; assign o=s.f` (plus write-only variant without the read): `top.s width=(2,0) parent=None extra={}`; `top.s.f width=(1,0) parent=top.s bit_range='[2:1]' parent_bit_start=2 parent_bit_end=1 extra={packed_member:true}`; `top.s.g width=(0,0) parent=top.s bit_range='[0]' pbs=0 pbe=0 extra={packed_member:true}`; nested packed struct `inner_t i; outer_t s; always_comb s.i.f=d`: `top.s.i width=(2,0) parent=top.s bit_range='[4:2]' pbs=4 pbe=2 packed_member`, `top.s.i.f width=(1,0) parent=top.s.i bit_range='[2:1]' pbs=2 pbe=1 packed_member`, `top.s.i.g width=(0,0) packed_member`; unpacked struct `typedef struct { logic [1:0] f; logic g; } su_t; su_t s; always_comb s.f=d`: `top.s width=None parent=None extra={}`, `top.s.f width=(1,0) parent=top.s bit_range='[1:0]' pbs=1 pbe=0 packed_member`, `top.s.g width=(0,0) parent=top.s bit_range='[2]' pbs=2 pbe=2 packed_member`; struct array `s_t s [0:3]; always_comb s[0].f=d`: `top.s[0] width=(2,0) parent=top.s extra={array_element:true}`, `top.s[0].f width=(1,0) parent=None extra={}` (ordinary unmarked 2-bit bus). Current fresh exact: `top.s.f` read and write-only resolution exact, precision bus, coarse_fallback false, bit_fallback false, dc=1, multi_driver false, conflict none, query_unknown None, drivers `[top.d]`, claim `top.s.f <- top.d` verified; `top.s.i.f` exact bus drivers `[top.d]`; `top.s.g` exact bit dc=1 conflict none drivers `[top.d]` claim verified; unpacked struct `top.s.f` trace exact bus dc=1 drivers `[top.d]` (current claim unknown via legacy parent width-None guard; shared resolver r5 classifies it known member bus) |
+| nested array chains + parented slice (r5 P1/P2-1 sanity; fresh graph, all legacy flags false) | node metadata + `trace fanin`/claim | 2D write-only `logic [1:0] m [0:1][0:3]; always_comb m[0][0]=d;`: `top.m width=(1,0) parent=None extra={is_array:true}`, `top.m[0] width=None parent=top.m extra={array_element:true}`, `top.m[0][0] width=(1,0) parent=top.m[0] bit_range/pbs/pbe=None extra={}`; 2D read+write `always_comb begin m[0][0]=d; m[0][1]=d; end assign o=m[0][1];`: `top.m[0] width=(1,0) parent=top.m extra={layout_source:semantic, layout_ref:top.m[0], ref_select:element, array_element:true}`, `top.m[0][0] width=(1,0) parent=top.m[0] extra={}`, read `top.m[0][1] width=(1,0) parent=top.m[0] extra={layout_source:semantic, layout_ref:top.m[0][1], ref_select:element}` (no array_element flag); 3D write-only `logic [1:0] m [0:1][0:2][0:3]; always_comb m[0][0][0]=d;`: root `top.m width=(1,0) is_array`, `top.m[0] width=None array_element`, `top.m[0][0] width=None parent=top.m[0] extra={}`, leaf `top.m[0][0][0] width=(1,0) parent=top.m[0][0] br/pbs/pbe=None extra={}`; 3D read snapshot same plus semantic-marked read leaf; nested scalar array `logic m [0:1][0:3]`: root `(0,0) is_array`, `top.m[0] (0,0) ref_select=element array_element`, element `top.m[0][0] (0,0) br='[0]' pbs=0 pbe=0 extra={}`, bit child `top.m[0][0][1] (0,0) ref_select=bit br='[1]' pbs=1 pbe=1`; parented slice `logic [7:0] w; always_comb w[1:0]=d;`: `top.w width=(7,0) parent=None extra={}`, `top.w[1:0] width=(1,0) parent=top.w br='[1:0]' pbs=0 pbe=1 extra={}` (known slice bus, NOT placeholder). Current fresh exact: 2D/3D write-only+read elements resolution exact, precision bus, coarse_fallback true (legacy bracket heuristic; r5 §3.4 exact-row expects false for whole element bus), bit_fallback false, dc=1, multi_driver false, conflict none, query_unknown None, drivers `[top.d]`, claims `top.m[0][0] <- top.d`/`top.m[0][1] <- top.d`/`top.m[0][0][0] <- top.d` verified; parented slice `top.w[1:0]` exact bus, coarse_fallback false, dc=0 (current stats quirk; drivers `[top.d]`), claim verified; internal packedmd `top.arr[1] width=(1,0) parent=top.arr br/pbs/pbe=None extra={}` (no is_array/array_element/packed_member on node/parent) is the placeholder negative control |
 
 ---
 
@@ -296,8 +302,8 @@ TargetOutcome.resolution closed enum:
     missing unpacked array element                  -> array_element_missing
     missing target base layout unresolved, OR
       existing node whose outcome is UNKNOWN
-      (width None / layout_source unknown /
-       unresolved placeholder-context (1,0) / legacy flag) -> unresolved_layout
+      (width None / layout_source unknown / extra.placeholder /
+       closed placeholder shape / legacy flag) -> unresolved_layout
   --bits unknown emits resolved:null, precision:"unknown",
   coarse_fallback:false, query_unknown.kind = actual reason; removed tokens:
   bit_base_fallback, bit_fallback as kind, range_fallback, range_unknown,
@@ -400,7 +406,7 @@ Closed reason enum (no `<family>` placeholder; P1-4/P2-5):
 | `packed_element_missing` | `packed element node missing; explicit unknown` | missing packed multidim element target |
 | `array_element_missing` | `unpacked array element missing; explicit unknown` | missing unpacked array element target |
 | `unresolved_layout` | `target layout is unresolved; explicit unknown` | missing node whose base layout cannot classify bit/element/range |
-| `unknown_layout` | `node layout is unknown; explicit unknown` | existing node width None, `layout_source=="unknown"`, unresolved placeholder-context (1,0) (parent/ref_select/legacy flag or array_element with non-authoritative/unknown/ambiguous parent layout or width mismatch), or missing/placeholder layout metadata; NOT unmarked top-level declaration numeric widths `[1:0]`/`[3:0]`, NOT semantic/ref_select-marked (1,0) ranges, NOT unmarked write-only array_element (1,0) child inheriting authoritative parent semantic array layout/declared packed width |
+| `unknown_layout` | `node layout is unknown; explicit unknown` | existing node width None, `layout_source=="unknown"`, `extra.placeholder` truthy, legacy flag, unresolved CLOSED placeholder shape (typed array-chain/packed-member context with non-authoritative/unknown/broken/ambiguous root/parent/width-missing/mismatch, or residual unmarked bit-metadata-less (1,0) parent non-None packedmd placeholder shape such as `top.arr[1]` with non-array/non-semantic parent), or missing/placeholder layout metadata; NOT unmarked top-level declaration numeric widths `[1:0]`/`[3:0]`, NOT semantic/ref_select-marked (1,0) ranges/bits, NOT unmarked write-only array_element/nested array-chain (1,0) child inheriting authoritative parent semantic array root/declared packed width, NOT complete typed `packed_member` (read or write-only; packed or unpacked struct parent), NOT parented slice/bit with bit_range/pbs/pbe metadata (`top.w[1:0]` known slice bus) |
 | `port_connection_unresolved` | `instance port connection is unresolved until typed connection provenance` | fresh A02 port typed fallback |
 | `packed_member_unknown_mapping` | `packed member parent mapping is unresolved` | packed member source participation None |
 | `legacy_expression_mapping` | `legacy expression mapping has no typed provenance; explicit unknown` | unsupported/string-only legacy op mapping |
@@ -435,7 +441,7 @@ name, or default width decides bit identity. Precedence for a queried node:
       (query-input parsing only) -> resolution `bit_unknown`, ok=true,
       bit_fallback=true, kind bit_node_missing; NO parent-bus traversal.
    e. base exists but layout metadata is None / `layout_source=="unknown"` /
-      unresolved placeholder-context (1,0) / unknown -> resolution `unresolved_layout`,
+      extra.placeholder / closed placeholder shape / unknown -> resolution `unresolved_layout`,
       ok=true, bit_fallback=false (base layout unknown, not a proven missing
       packed bit), kind unresolved_layout; no base answer.
    f. suffix contains runtime/dynamic index -> kind dynamic_index (existing
@@ -445,39 +451,97 @@ name, or default width decides bit identity. Precedence for a queried node:
       (LAYOUT_SOURCE_UNKNOWN; has_authoritative_layout true) -> UNKNOWN
       unknown_layout regardless of any leftover non-None width; never widened/
       backfilled/classified bit or bus (P2-6).
-   b. array_element metadata (`extra.array_element` truthy with parent node)
-      -> resolve element layout by per-node marker, else parent inheritance:
-      1. Per-node semantic marker present (`extra.layout_source=="semantic"`
-         or `extra.layout_ref`/`ref_select` present): element-level bus if
-         semantic width known (e.g. read/referenced `logic [1:0] mem4 [0:3]`
-         node `top.mem4[2]` width=(1,0), parent=top.mem4,
-         extra={layout_source:semantic, layout_ref:top.mem4[2],
-         ref_select:element, array_element:true} => known element bus);
-         semantic width None -> unknown_layout; never bit.
-      2. No per-node semantic marker (fresh write-only element, e.g.
-         `extra={'array_element': True}` only; parent authoritative semantic
-         array layout/declared packed width may exist): inherit from parent.
-         Parent layout is authoritative semantic array layout iff parent node
-         exists, `parent.extra.is_array` truthy OR
-         `parent.extra.layout_source=="semantic"` (packed-multidim parent with
-         `extra={}` is NOT an authoritative array layout), `parent.extra.
-         layout_source != "unknown"`, parent is not legacy snapshot flag
-         UNKNOWN (§3.5), and parent declared packed width is known numeric
-         non-None (parent width==(1,0) with parent.extra.is_array is a valid
-         declared 2-bit width, not a placeholder sentinel). If parent layout is
-         authoritative AND child width is known numeric non-None AND child
-         width equals parent declared packed width -> KNOWN element (width
-         (1,0) or >1 => element bus, exact whole-target precision bus; width
-         (0,0) => known scalar element); unmarked is NOT placeholder; never
-         bit projection; no per-node marker required.
-      3. Otherwise (parent layout None/unknown/ambiguous; parent lacks
-         authoritative semantic array layout such as internal packedmd
-         parent extra={}; parent width None/unknown/placeholder; child width
-         None; or child/parent width mismatch) -> UNKNOWN unknown_layout;
-         never bit.
+   b. Typed element/member resolution: node has typed element/member
+      metadata (`extra.array_element` truthy with parent node, OR unmarked
+      nested array-chain leaf, OR `extra.packed_member` truthy with parent
+      node). No unmarked node with `parent is not None` ALONE enters this step.
+      1. array_element with per-node semantic marker present
+         (`extra.layout_source=="semantic"` or `extra.layout_ref`/`ref_select`
+         present): element-level bus if semantic width known (e.g.
+         read/referenced `logic [1:0] mem4 [0:3]` node `top.mem4[2]`
+         width=(1,0), parent=top.mem4, extra={layout_source:semantic,
+         layout_ref:top.mem4[2], ref_select:element, array_element:true} =>
+         known element bus); semantic width None -> unknown_layout; never bit.
+         Semantic-marked nested read leaves (`ref_select:element`, no
+         array_element flag) are also classified by step 3c as known element
+         bus (width>1) or step 3c bit metadata when ref_select:bit.
+      2. array_element without per-node semantic marker, OR unmarked nested
+         array-chain leaf (fresh write-only element, e.g.
+         `extra={'array_element': True}` only, or nested 2D/3D leaf
+         `top.m[0][0]`/`top.m[0][0][0]` with width=(1,0), parent
+         top.m[0]/top.m[0][0], extra={}): resolve declared packed width by
+         walking the parent chain to the authoritative unpacked-array root.
+         Chain shape:
+           - target has no per-node semantic marker and no packed_member flag;
+             target width known numeric non-None; target eq root declared
+             packed width. Unmarked nested-chain leaf has no bit-select
+             metadata (bit_range/pbs/pbe None); array_element flag path still
+             applies when present.
+           - each ancestor between target and root is a structural element
+             wrapper: existing graph node; `layout_source != "unknown"`; not
+             legacy snapshot flag UNKNOWN (§3.5); no bit-select metadata
+             (bit_range/pbs/pbe all None); `extra.array_element` truthy OR
+             `ref_select=="element"` OR unmarked width-None wrapper (extra
+             free of conflicting semantic/typed flags such as function_call/
+             dynamic/placeholder); a known numeric width on an intermediate
+             MUST equal root declared packed width; width None is allowed for
+             the wrapper.
+           - root is the authoritative unpacked-array layout: existing graph
+             node; `extra.is_array` truthy OR `extra.layout_source=="semantic"`
+             (packed-multidim parent extra={} is NOT an authoritative array
+             root); `layout_source != "unknown"`; not legacy snapshot flag
+             UNKNOWN (§3.5); root declared packed width known numeric non-None
+             (root width==(1,0) with is_array is a valid declared 2-bit width,
+             not a placeholder sentinel; (0,0) scalar root valid).
+           Direct 1D element: parent is root. Nested 2D
+           `top.m[0][0]`: `top.m[0]` width=None array_element -> root `top.m`
+           width=(1,0) is_array. Nested 3D `top.m[0][0][0]`: `top.m[0][0]`
+           width=None unmarked wrapper -> `top.m[0]` width=None array_element
+           -> root `top.m` width=(1,0) is_array.
+           Classification: root authoritative AND target width known numeric
+           non-None AND target width equals root declared packed width ->
+           KNOWN element: width (1,0) or >1 => element bus (exact whole-target
+           precision bus); width (0,0) => known scalar element; unmarked is
+           NOT placeholder; no per-node marker required; never bit projection
+           for width>1.
+           Otherwise (no authoritative root; parent/missing node; unknown or
+           legacy root/intermediate; non-structural intermediate; parent/
+           target width None/placeholder/unknown; target/root width mismatch;
+           ambiguous chain) -> UNKNOWN unknown_layout; never bit. Internal
+           packedmd `top.arr[1]` (parent top.arr extra={} no is_array/
+           layout_source) has no authoritative root -> unknown_layout;
+           output-port width None -> unknown_layout.
+      3. packed_member typed member resolution (`extra.packed_member` truthy;
+         packed struct `top.s.f`/`top.s.g`/nested `top.s.i.f`, unpacked
+         struct `top.s.f`/`top.s.g`): complete typed member layout is
+         authoritative without a semantic marker. Valid iff:
+           - parent node exists in graph; parent.extra.layout_source !=
+             "unknown"; parent not legacy snapshot flag UNKNOWN (§3.5);
+           - node width known numeric non-None; bit_range non-None;
+             parent_bit_start and parent_bit_end both ints non-None;
+           - width length abs(msb-lsb)+1 equals member span length
+             abs(parent_bit_start-parent_bit_end)+1;
+           - if parent declared width is known numeric non-None, member span
+             [min(pbs,pbe), max(pbs,pbe)] is within parent offsets
+             0..abs(parent_msb-parent_lsb) (parent (2,0) -> 0..2; member
+             [2:1] and [0] in bounds). Parent width None is accepted when the
+             typed member metadata itself is complete/consistent: unpacked
+             struct parent `top.s` width None, `top.s.f` width=(1,0) br=[1:0]
+             pbs=1 pbe=0 packed_member -> known 2-bit member bus (current trace
+             exact bus); `top.s.g` (0,0) br=[2] pbs=2 pbe=2 -> known bit.
+           Valid complete member: width (1,0) or >1 => known member bus (exact
+           whole-target precision bus); width (0,0)/length 1 => known bit
+           (`top.s.g`/`top.s.i.g`). Never unknown when complete typed metadata;
+           no parent-non-None heuristic.
+           Otherwise (missing/unknown/legacy parent; width None; missing
+           bit_range/pbs/pbe; width-length/span mismatch; span out of parent
+           bounds; ambiguous metadata) -> UNKNOWN unknown_layout; never bit.
+      4. Otherwise (typed array_element/packed_member context invalid/
+         unknown/ambiguous as above) -> UNKNOWN unknown_layout; never bit.
    c. Semantic layout marker (`extra.layout_source=="semantic"` or
       `extra.layout_ref`/`ref_select` present) OR known numeric width tuple
-      (not None, not unresolved placeholder (1,0)):
+      (not None, not closed placeholder (1,0)), excluding typed
+      array_element/packed_member nodes already classified by step 3b:
         - width None with semantic marker -> unknown_layout UNKNOWN (even if
           direct edge exists).
         - width equal scalar (msb==lsb, e.g. (0,0)) with parent None or scalar
@@ -489,32 +553,50 @@ name, or default width decides bit identity. Precedence for a queried node:
         - a semantic/ref_select marker makes a known range/element width (e.g.
           `top.a[1:0]` width=(1,0) + ref_select range) a known bus, not the
           placeholder sentinel.
-   d. Existing node without a semantic marker (no layout_source semantic/
-      layout_ref/ref_select), excluding array_element children resolved by 3b,
-      classify by numeric width + closed placeholder predicate:
+   d. Existing node without a semantic marker and not resolved by 3b
+      (no layout_source semantic/layout_ref/ref_select; no typed array_element/
+      packed_member/array-chain context), classify by numeric width + CLOSED
+      placeholder predicate:
         - width None -> unknown_layout UNKNOWN (captures output-port packed
           multidim element `arr[1]` width=None with direct edge: not bit, not
-          bus).
-        - width==(1,0) AND placeholder context -> UNKNOWN unknown_layout.
-          Placeholder context is CLOSED: `parent is not None` OR
-          `extra.array_element` truthy OR `extra.ref_select` present (not None)
-          OR `extra.layout_source=="unknown"` (already 3a) OR a legacy snapshot
-          flag predicate (§3.5) matches this node (already step 1), EXCEPT an
-          array_element child with authoritative parent semantic array layout
-          and matching declared packed width that step 3b already classified
-          as a known element (unmarked write-only element is NOT placeholder).
-          In this context (1,0) is the legacy placeholder sentinel and is
-          never defaulted to 1-bit scalar or 2-bit bus. Captures internal
-          packedmd `top.arr[1]` (width=(1,0), parent=top.arr, extra={},
-          parent packed-multidim has no is_array/layout_source marker) and
-          unresolved array_element placeholders (unknown/ambiguous parent
-          layout or width mismatch).
-        - width==(1,0) WITHOUT placeholder context -> KNOWN 2-bit whole bus:
-          parent is None, no array_element/ref_select, no layout_source unknown,
-          no legacy flag. Fresh declarations `logic [1:0] q`,
-          `output logic [1:0] sel`, `logic [1:0] fsm_state`,
-          `input logic [1:0] d` all store width=(1,0), parent=None, extra={};
-          they are exact whole-bus targets (never unknown).
+          bus; any metadata-less width None).
+        - CLOSED placeholder predicate (no blanket `parent is not None`):
+          (i) `extra.layout_source=="unknown"` (already 3a) or legacy snapshot
+              flag predicate (§3.5) matches this node (already step 1);
+          (ii) `extra.ref_select` present (not None) without valid semantic
+               marker classification (already 3b/3c);
+          (iii) `extra.placeholder` truthy (edge-placeholder node);
+          (iv) `extra.array_element` truthy or array-chain shape that failed
+               3b validation (non-authoritative/unknown/ambiguous/legacy root,
+               broken/non-structural chain, width None/mismatch);
+          (v) `extra.packed_member` truthy that failed 3b validation (missing/
+              unknown/legacy parent, width None, incomplete/inconsistent
+              member metadata, width/span mismatch, out-of-bounds span);
+          (vi) residual internal packedmd element placeholder shape:
+               width==(1,0) AND `parent is not None` AND bit_range,
+               parent_bit_start and parent_bit_end ALL None AND no semantic
+               marker AND not array_element/packed_member/array-chain AND
+               parent chain has no authoritative array root (e.g. internal
+               packedmd `top.arr[1]` width=(1,0), parent=top.arr, extra={},
+               parent packed-multidim extra={} has no is_array/layout_source
+               marker). This is the ONLY residual parent-based placeholder
+               shape; closed to unmarked bit-metadata-less (1,0) nodes with
+               no typed array/member authority. `parent is not None` alone is
+               NOT placeholder context: complete packed_member (3b.3),
+               unpacked array element/nested array-chain (3b.1/3b.2), parented
+               slice/bit (`top.w[1:0]` bit_range='[1:0]', pbs=0, pbe=1,
+               width=(1,0) -> known slice bus; `top.d[0]` br='[0]', pbs=pbe=0
+               -> known bit), and struct-array member `top.s[0].f` parent None
+               (known unmarked 2-bit bus) are NEVER placeholder context.
+          In this context (1,0) and width None are unknown_layout sentinels,
+          never defaulted to 1-bit scalar or 2-bit bus; never bit.
+        - width==(1,0) WITHOUT closed placeholder context -> KNOWN 2-bit whole
+          bus: parent None, no array_element/ref_select/packed_member, no
+          layout_source unknown, no legacy flag. Fresh declarations
+          `logic [1:0] q`, `output logic [1:0] sel`, `logic [1:0] fsm_state`,
+          `input logic [1:0] d`, struct-array member `top.s[0].f` all store
+          width=(1,0), parent=None, extra={}; exact whole-bus targets (never
+          unknown).
         - width==(0,0) with parent None and no array metadata -> canonical known
           scalar (P215.3.3b) -> semantic bit control.
         - width tuple known numeric >1 with parent None and no array metadata
@@ -525,30 +607,40 @@ name, or default width decides bit identity. Precedence for a queried node:
           Unmarked known width>1 with parent None is a known whole bus (exact
           whole-target traversal per P-4; no bit projection; no false unknown).
         - width tuple known numeric (not None, not unresolved placeholder
-          (1,0)) with parent/bit_range/array_element metadata -> known
-          range/element/member subtype (e.g. `top.a[1]` width=(0,0)
-          pbs=pbe=1 -> bit; `top.y[7:4]` width=(7,4) parent=top.y br=[7:4] ->
-          slice bus; array element resolved by 3b -> element bus); exact
+          (1,0)) with parent/bit_range metadata -> known range/slice/element/
+          member subtype (e.g. `top.a[1]` width=(0,0) pbs=pbe=1 -> bit;
+          `top.y[7:4]` width=(7,4) parent=top.y br=[7:4] -> slice bus;
+          `top.w[1:0]` width=(1,0) parent=top.w br='[1:0]' pbs=0 pbe=1 ->
+          known slice bus, not placeholder; array element resolved by 3b ->
+          element bus; packed member resolved by 3b.3 -> member bus); exact
           whole-target graph facts per P-4; no bit projection. Missing
           parent/bit_range is normal for top-level declarations, never unknown;
-          only width None / layout_source unknown / unresolved
-          placeholder-context (1,0) / legacy flag yield unknown_layout.
+          only width None / layout_source unknown / closed placeholder
+          predicate (incl. residual bit-metadata-less (1,0) parent shape) /
+          legacy flag yield unknown_layout.
    e. direct edge does NOT override unknown node layout: existing width-None
-      node, layout_source=="unknown" node, or unresolved placeholder-context
-      (1,0) node with direct edge yields outcome UNKNOWN unknown_layout, exact
-      drivers/loads empty, no fabricated bit identity; claims unknown (known
-      array_element resolved by 3b is exact, not unknown).
+      node, layout_source=="unknown" node, or unresolved closed-placeholder
+      node (incl. residual internal packedmd `top.arr[1]` shape / failed typed
+      array/member context) with direct edge yields outcome UNKNOWN
+      unknown_layout, exact drivers/loads empty, no fabricated bit identity;
+      claims unknown (known array_element/nested array-chain/packed-member
+      resolved by 3b is exact, not unknown).
 4. Query-input suffix parsing distinguishes missing packed bit vs missing
    unpacked array element vs missing packed element vs unresolved layout by the
    base node semantic metadata above, never by treating every `[...]` as bit.
    Unmarked top-level declaration widths `[1:0]` (width=(1,0), parent None) and
    `[3:0]` (width=(3,0), parent None) are known whole buses (positive controls),
-   not placeholder-context UNKNOWN; unmarked write-only array_element (1,0)
-   child inheriting authoritative parent semantic array layout/declared packed
-   width (step 3b.2) is a known element bus positive control, not placeholder-
-   context UNKNOWN; only array_element (1,0) with non-authoritative/unknown/
-   ambiguous parent layout, missing/placeholder parent width, or width mismatch
-   is placeholder-context UNKNOWN unknown_layout.
+   not placeholder UNKNOWN; unmarked write-only array_element (1,0) and nested
+   array-chain elements inheriting authoritative parent semantic array layout/
+   declared packed width (step 3b.2) are known element buses positive controls,
+   not placeholder UNKNOWN; complete typed packed_member (read/write-only;
+   packed or unpacked struct; step 3b.3) is a known member bus/bit positive
+   control, not placeholder UNKNOWN; parented slice/bit with bit metadata
+   (`top.w[1:0]`) is a known bus/bit positive control. Only failed typed
+   array/member context (non-authoritative/unknown/ambiguous/legacy parent/root,
+   width-missing/mismatch, broken chain) and the residual unmarked bit-
+   metadata-less (1,0) parent-non-None packedmd placeholder shape are
+   placeholder UNKNOWN unknown_layout.
    Resolver status taxonomy is closed:
      exact | relative | segment_gap_accepted | bit_unknown |
      packed_element_missing | array_element_missing | unresolved_layout |
@@ -569,15 +661,15 @@ name, or default width decides bit identity. Precedence for a queried node:
 | 3 | existing semantic bit node + legacy op/string/concat-only mapping (no accepted IR) | P-2 legacy map absent typed provenance | UNKNOWN `legacy_expression_mapping`; exact drivers exact-only subset (often []); conservative deps in query_unknown.dependencies; precision unknown; coarse_fallback=false; stats exact-subset; conflict unknown | unknown only (verified/contradicted forbidden) | F-LEGACY-EXPR-UNKNOWN, N-3, N-6 |
 | 4 | existing semantic bit node + accepted IR op returns None/unmappable | P-2 accepted IR incomplete | UNKNOWN `unsupported_expression_mapping`; same representation as row 3 | unknown only | IR unknown control (test_p198_5), N-6 |
 | 5 | exact local direct edge + UNKNOWN transitive dependency in recursive/default traversal | P-1/P-2 UNKNOWN absorption | UNKNOWN absorbing; exact local nodes remain in drivers/loads; conservative deps in query_unknown; precision unknown; stats exact direct subset; conflict unknown | any claim on recursive outcome unknown **before membership**; depth=1 direct-only claim can verify | F-LEGACY-EXPR-UNKNOWN `top.y` depth1 vs default, N-3/N-6 |
-| 6 | existing semantic node, coarse non-applicable edge (no typed bit mapping) | P-2 coarse only | UNKNOWN `coarse_non_applicable_edge`; no bit mapping; exact-only []/graph facts; precision unknown | bit-level/subdriver claims unknown, not contradicted | known 2-bit array element (read mem4[2] or write-only mem4[0] inherited) bit-subdriver claim, F-WHOLE-BUS-RESIDUALS, N-6 |
-| 7 | existing node layout unknown: width None OR layout_source=="unknown" OR unresolved placeholder-context (1,0) (parent / ref_select / legacy flag OR array_element with non-authoritative/unknown/ambiguous parent layout or width mismatch) OR direct edge on unknown layout | P-1 unknown layout | UNKNOWN `unknown_layout`; exact drivers/loads []; precision unknown; no bit metadata; coarse_fallback=false; resolution exact/relative identity (exists) + precision unknown + query_unknown | unknown only | F-PACKEDMD-PRECISION internal+output-port, F-PROFILE-PARITY, N-5 |
+| 6 | existing semantic node, coarse non-applicable edge (no typed bit mapping) | P-2 coarse only | UNKNOWN `coarse_non_applicable_edge`; no bit mapping; exact-only []/graph facts; precision unknown | bit-level/subdriver claims unknown, not contradicted | known 2-bit array element (read mem4[2] or write-only mem4[0] inherited/nested chain) or packed struct member top.s.f bit-subdriver claim, F-WHOLE-BUS-RESIDUALS, N-6 |
+| 7 | existing node layout unknown: width None OR layout_source=="unknown" OR extra.placeholder OR legacy flag OR closed placeholder predicate (failed typed array_element/nested array-chain/packed_member context: non-authoritative/unknown/ambiguous/legacy root/parent, width missing/mismatch, incomplete/inconsistent member metadata; OR residual internal packedmd unmarked bit-metadata-less (1,0) parent non-None shape `top.arr[1]`) OR direct edge on unknown layout | P-1 unknown layout | UNKNOWN `unknown_layout`; exact drivers/loads []; precision unknown; no bit metadata; coarse_fallback=false; resolution exact/relative identity (exists) + precision unknown + query_unknown | unknown only | F-PACKEDMD-PRECISION internal+output-port, F-PROFILE-PARITY, N-5 |
 | 8 | existing known scalar node (msb==lsb scalar, parent None, e.g. (0,0)) | P-1 canonical scalar | semantic bit EXACT/control; exact driver from graph edge | verified allowed | F-TYPED-EXACT-CONTROLS scalar, F-NAME-NONBIT negative |
-| 9 | existing known bit node (width1 / pbs equal / semantic bit range) | P-1 | semantic bit exact or UNKNOWN by edge mapping rows 3-6 | per outcome | F-NAME-NONBIT, F-PACKEDMD-PRECISION bit control |
-| 10 | existing whole bus/slice/range/element/member/unpacked array element with known layout (incl. unmarked top-level declaration widths [1:0]=(1,0) parent None, [3:0]=(3,0) parent None, slice width=(7,4), read/referenced semantic array element mem4[2] width=(1,0), and unmarked write-only 2-bit array element mem4[0]/top.m[0] inheriting authoritative parent semantic array layout/declared packed width) | P-4 whole-target | bus/element graph traversal (coarse edge valid whole fact); precision bus; no bit mapping; exact stats as whole target; fresh declaration widths and unmarked write-only array element under authoritative parent are known buses/elements never UNKNOWN | whole direct claims verified; bit-subdriver claim through coarse edge unknown (row 6) | F-TYPED-EXACT-CONTROLS [1:0]/[3:0] + write-only 2-bit unpacked element, F-ARRAY-MISSING read+write-only mem[0] controls, F-SCOPE-NO-LEAK |
+| 9 | existing known bit node (width1 / pbs equal / semantic bit range / complete packed-member bit `top.s.g`) | P-1 | semantic bit exact or UNKNOWN by edge mapping rows 3-6 | per outcome | F-NAME-NONBIT, F-PACKEDMD-PRECISION bit control, F-PACKED-MEMBER bit control |
+| 10 | existing whole bus/slice/range/element/member/unpacked array element with known layout (incl. unmarked top-level declaration widths [1:0]=(1,0) parent None, [3:0]=(3,0) parent None, parented slice `top.w[1:0]` width=(1,0) br=[1:0] pbs=0 pbe=1, read/referenced semantic array element mem4[2]/nested `top.m[0][1]` width=(1,0), unmarked write-only 2-bit array element mem4[0]/top.m[0] and nested 2D/3D `top.m[0][0]`/`top.m[0][0][0]` inheriting authoritative parent semantic array root/declared packed width, and complete typed packed-member read/write-only `top.s.f`/nested `top.s.i.f`/unpacked `top.s.f` member bus) | P-4 whole-target | bus/element/member graph traversal (coarse edge valid whole fact); precision bus; no bit mapping; exact stats as whole target; fresh declaration widths, parented slice, unmarked write-only/nested array element under authoritative array root, and complete packed-member types are known buses/elements/members never UNKNOWN | whole direct claims verified; bit-subdriver claim through coarse edge unknown (row 6) | F-TYPED-EXACT-CONTROLS [1:0]/[3:0] + slice + write-only/nested 2-bit unpacked element + packed struct member, F-PACKED-MEMBER read+write-only + nested + unpacked struct, F-ARRAY-MISSING read+write-only mem[0] + nested 2D/3D controls, F-SCOPE-NO-LEAK |
 | 11 | missing packed bit target | P-1 / resolution precedence 2d | resolution `bit_unknown`, bit_fallback=true, precision unknown, drivers/loads [], query_unknown `bit_node_missing`; no parent-bus traversal; depth1/default same | driver/bit/path claims unknown, never contradicted | F-MISSING-BIT, F-DEPTH-PARITY, F-CONCAT-UNKNOWN, F-VIRTUAL-NODE, N-1/N-2/N-4 |
 | 12 | missing packed multidim element target | resolution 2c | resolution `packed_element_missing`, bit_fallback=false, precision unknown, query_unknown `packed_element_missing`; no flattened bit/base | unknown only | F-NAME-NONBIT packed element missing, F-ARRAY-MISSING, N-4 |
 | 13 | missing unpacked array element target | resolution 2b | resolution `array_element_missing`, bit_fallback=false, precision unknown, query_unknown `array_element_missing`; no bit fallback/silent known-empty | unknown only | F-ARRAY-MISSING, N-4 |
-| 14 | missing target with base layout unresolved/unknown/unresolved placeholder-context (1,0)/width None | resolution 2e | resolution `unresolved_layout`, precision unknown, query_unknown `unresolved_layout`; no bit/bus default | unknown only | F-NAME-NONBIT metadata-less, F-UNKNOWN-LAYOUT, N-5 |
+| 14 | missing target with base layout unresolved/unknown/unresolved placeholder shape (1,0)/width None | resolution 2e | resolution `unresolved_layout`, precision unknown, query_unknown `unresolved_layout`; no bit/bus default | unknown only | F-NAME-NONBIT metadata-less, F-UNKNOWN-LAYOUT, N-5 |
 | 15 | missing base / unrelated id | resolver identity | resolution not_found/ambiguous, ok=false (identity error, not bit unknown); suggestions/candidates unchanged | unknown kind unresolved_endpoint (claim-only token, no query_unknown) | existing resolution tests |
 | 16 | legacy snapshot flag family predicate (§3.5) | P-5 stale snapshot | UNKNOWN with exact `legacy_snapshot_*` kind; exact drivers/loads []; precision unknown; existing node resolution identity exact/relative + precision unknown + query_unknown; no invented layout; stats 0/false/conflict unknown | unknown regardless of marker | F-LEGACY-SNAPSHOT-UNKNOWN (5 flags), N-7 |
 | 17 | fresh A02 port typed fallback | P-? explicit guard | UNKNOWN `port_connection_unresolved`; explicit guard retained; query_unknown emitted; machine.unknown_kind = port_connection_unresolved = query_unknown.kind | unknown | F-PORT-A02-UNKNOWN, N-8 |
@@ -589,13 +681,19 @@ name, or default width decides bit identity. Precedence for a queried node:
 ```text
 Producer preconditions (query may rely only on these):
   P-1 semantic node identity/metadata precedence §3.3 (width None /
-      layout_source=="unknown" / unresolved placeholder-context (1,0) /
-      missing metadata -> UNKNOWN; unmarked top-level numeric widths incl.
-      (1,0) parent None and (3,0) parent None are known whole buses; unmarked
-      write-only array_element (1,0) child inheriting authoritative parent
-      semantic array layout/declared packed width is a known element bus;
-      scalar/bit/bus/element classified from metadata only; no id-suffix/name/
-      placeholder default).
+      layout_source=="unknown" / extra.placeholder / closed placeholder
+      predicate (failed typed array_element/nested array-chain/packed_member
+      context or residual bit-metadata-less (1,0) parent-non-None packedmd
+      placeholder shape) / missing metadata -> UNKNOWN; unmarked top-level
+      numeric widths incl. (1,0) parent None and (3,0) parent None are known
+      whole buses; unmarked write-only array_element (1,0) and nested 2D/3D
+      array-chain elements inheriting authoritative parent semantic array
+      root/declared packed width are known element buses; complete typed
+      packed_member (read/write-only; packed or unpacked struct parent) is a
+      known member bus/bit; parented slice/bit with bit_range/pbs/pbe metadata
+      is known slice/bit; scalar/bit/bus/element/member classified from
+      metadata only; no id-suffix/name/placeholder default; no blanket
+      `parent is not None` placeholder).
   P-2 typed edge mapping: direct bit/scalar/CONST graph edge or accepted
       ExpressionStore IR with matching assignment provenance. Accepted IR ops
       are Shift/Slice/Cast/Ternary/Concat only (keep exact). Legacy source.op/
@@ -702,7 +800,7 @@ version bump; P215.5 owns v2/re-save/marker migration.
 | trace fanin/fanout row (CLI JSON) | resolution enum TargetOutcome.resolution (bit_base_fallback removed); precision; bit_fallback staged; coarse_fallback (exact row rule §3.4); conditional query_unknown; drivers/loads exact-only; count; driver_count/multi_driver/conditional_drivers/driver_conflict/analysis | existing-node UNKNOWN keeps identity resolution exact/relative/segment_gap_accepted + precision unknown + query_unknown; missing/unresolved target uses bit_unknown/packed_element_missing/array_element_missing/unresolved_layout; drivers/loads exact-only subset; query_unknown set (new kinds); conflict "unknown"; endpoint_fallback field removed; error="" ok stays true for valid query with explicit unknown; exit 0 |
 | trace compact | _COMPACT_ROW adds query_unknown (only present on unknown rows); preserves precision/resolution/bit_fallback/coarse_fallback/driver_* fields | query_unknown preserved; exact/golden-covered rows emit no query_unknown; resolution naming same as trace row |
 | GraphSession.drivers/loads | add precision, resolution, bit_fallback, coarse_fallback, conditional query_unknown; drivers/loads exact-only; count exact | missing bit -> resolution bit_unknown, precision unknown, drivers [], query_unknown bit_node_missing; existing node unknown layout/legacy -> resolution exact/relative identity + precision unknown + query_unknown; known exact empty -> resolution exact, precision bit/bus, no query_unknown; parity with CLI |
-| trace profile row | add precision, conditional query_unknown; bit metadata from semantic metadata only (`kind` bit/range/element/null; select/offset only semantic metadata, else null); driver_count/load_count exact outcome counts | missing target -> success row (ok stays true unless identity error), resolution bit_unknown/packed_element_missing/array_element_missing/unresolved_layout, precision unknown, query_unknown, bit=null; existing node width None/layout_source unknown/unresolved placeholder-context (1,0)/legacy -> resolution exact/relative identity + precision unknown + query_unknown (unknown_layout/legacy_snapshot_*), bit=null, no invented select/offset; internal packedmd arr[1] placeholder (1,0) parent and output-port width None both unknown_layout/bit null; known array element (read/referenced semantic-marked mem4[2] or write-only unmarked mem4[0] inheriting authoritative parent semantic array layout/declared packed width) -> resolution exact, precision bus, bit.kind="element", select/offset null |
+| trace profile row | add precision, conditional query_unknown; bit metadata from semantic metadata only (`kind` bit/range/element/null; select/offset only semantic metadata, else null); driver_count/load_count exact outcome counts | missing target -> success row (ok stays true unless identity error), resolution bit_unknown/packed_element_missing/array_element_missing/unresolved_layout, precision unknown, query_unknown, bit=null; existing node width None/layout_source unknown/closed placeholder predicate/legacy -> resolution exact/relative identity + precision unknown + query_unknown (unknown_layout/legacy_snapshot_*), bit=null, no invented select/offset; internal packedmd arr[1] residual placeholder shape (1,0) parent and output-port width None both unknown_layout/bit null; known array element (read/referenced semantic-marked mem4[2] or write-only unmarked mem4[0] and nested 2D/3D `top.m[0][0]`/`top.m[0][0][0]` inheriting authoritative parent semantic array root/declared packed width) -> resolution exact, precision bus, bit.kind="element", select/offset null; known complete packed-member read/write-only `top.s.f`/nested `top.s.i.f` -> resolution exact, precision bus, member metadata only/no invented bit select; packed bit member `top.s.g` -> bit exact select/offset from bit metadata; parented slice `top.w[1:0]` -> resolution exact, precision bus, kind range, no fake element |
 | driver_stats | driver_stats_outcome(..., outcome) -> DriverStatsResult(count, multi_driver, conditional, unknown); driver_stats wrapper computes shared target outcome | unknown -> exact-subset counts above, unknown attached, conflict handled as "unknown" by caller; conservative deps never counted |
 | consistency | --signal resolution statuses use TargetOutcome; signal_error/check error = kind or stable reason; bit_mapping/reciprocity use semantic metadata; reciprocity uses outcome APIs and tracks per-node UNKNOWN (rule below); coverage note updated | stale snapshot/unknown signal -> check status unknown, error kind, coverage_complete=false, verified=false; no base traversal; reciprocity: any visited node whose depth=1 fanin OR fanout outcome is UNKNOWN is excluded from violation derivation, counted in excluded.unknown, listed in unknown_nodes [{node, kind, reason}]; violations derived only from nodes whose fanin and fanout outcomes are both exact; status = violated if any exact-derived violation else unknown if unknown_nodes nonempty or truncated else passed; coverage_complete=false and coverage note updated (no parent-bus fallback); no reciprocity violation is ever derived from an UNKNOWN set |
 | verify_claim driver/bit/path/connection | machine={"status":"unknown","unknown_kind":<closed claim enum>,"query_unknown":{kind,reason,dependencies}?}; reason stable text; claim unknown_kind closed set = 21 QueryUnknown kinds + claim-only {unresolved_endpoint, unverifiable}; when query_unknown present unknown_kind == query_unknown.kind and query_unknown.kind in NEW_QUERY_UNKNOWN_KINDS; unresolved_endpoint/unverifiable ONLY without query_unknown; marker-only rows emit no query_unknown (unknown_kind may be dynamic_index/function_call/runtime_system_call or existing verifiable guard) | verify_driver/verify_bit/verify_path consult target/outcome UNKNOWN BEFORE membership/edge/reachability; return unknown never verified/contradicted; connection structural unchanged; identity errors unresolved_endpoint; A02 -> port_connection_unresolved in both unknown_kind and query_unknown.kind |
@@ -731,22 +829,25 @@ normalize_endpoint(graph, signal, span) returns:
     missing packed-multidimensional element           -> packed_element_missing
     missing unpacked array element                    -> array_element_missing
     missing target base layout unresolved, OR existing node whose outcome is
-      UNKNOWN (width None / layout_source=="unknown" / unresolved
-      placeholder-context (1,0) (parent/ref_select/legacy flag or array_element
-      with non-authoritative/unknown/ambiguous parent layout or width
-      mismatch) / legacy snapshot) -> unresolved_layout (resolved null;
-      query_unknown.kind carries actual reason such as unknown_layout or
-      legacy_snapshot_*)
+      UNKNOWN (width None / layout_source=="unknown" / extra.placeholder /
+      closed placeholder predicate (failed typed array_element/nested array-
+      chain/packed_member context or residual bit-metadata-less (1,0) parent
+      non-None packedmd placeholder shape) / legacy snapshot) -> unresolved_layout
+      (resolved null; query_unknown.kind carries actual reason such as
+      unknown_layout or legacy_snapshot_*)
     removed tokens: bit_base_fallback, bit_fallback (as normalizer kind),
       range_fallback, range_unknown, array_element_unknown
   span is None (whole endpoint): missing node -> existing not_found error path;
   exact known node -> bus as before; existing node width None/layout_source
-  == "unknown"/unresolved placeholder-context (1,0)/legacy flag -> unknown
+  == "unknown"/closed placeholder predicate/legacy flag -> unknown
   shape above with kind unresolved_layout (resolved null) so commands never
   traverse unknown endpoints. Fresh unmarked top-level declaration widths
   [1:0]/(1,0) and [3:0]/(3,0) with parent None are exact known buses; unmarked
-  write-only array_element (1,0) children inheriting authoritative parent
-  semantic array layout/declared packed width are exact known element buses.
+  write-only array_element (1,0) and nested array-chain elements inheriting
+  authoritative parent semantic array root/declared packed width are exact
+  known element buses; complete typed packed_member (read/write-only, packed/
+  unpacked struct) are exact known member buses/bits; parented slice/bit
+  `top.w[1:0]` is exact known slice bus.
   No base-bus substitution; if either endpoint unknown no graph search is run.
 
 paths:
@@ -807,8 +908,13 @@ I5  Semantic bit identity/classification uses shared metadata precedence §3.3;
     in id`, width default, or placeholder (1,0) default; unmarked top-level
     declaration widths [1:0]=(1,0) parent None and [3:0]=(3,0) parent None are
     known whole buses; unmarked write-only array_element (1,0) child of an
-    authoritative parent semantic array layout inherits declared packed width
-    as a known element bus, not placeholder/unknown.
+    authoritative parent semantic array layout/root inherits declared packed
+    width as a known element bus, not placeholder/unknown; unmarked nested
+    2D/3D array-chain elements inheriting authoritative array root do the same;
+    complete typed packed_member (read/write-only packed or unpacked struct)
+    is a known member bus/bit; parented slice/bit with bit_range/pbs/pbe
+    metadata is known; blanket `parent is not None` is never placeholder
+    context.
 I6  Every UNKNOWN outcome forces precision=unknown, query_unknown reason,
     exact-only drivers/loads, conflict=unknown, and unknown claims; CLI/compact/
     GraphSession/profile/stats/consistency/evidence/--bits parity; resolution
@@ -817,7 +923,10 @@ I6  Every UNKNOWN outcome forces precision=unknown, query_unknown reason,
 I7  Exact typed rows keep drivers/stats/claims; controls fail if removed;
     unmarked [1:0]/[3:0] declarations stay exact whole buses; read and
     write-only 2-bit unpacked array elements under authoritative semantic array
-    parent stay exact element buses.
+    root (1D + nested 2D/3D chains) stay exact element buses; read and
+    write-only 2-bit packed struct members (`top.s.f`/`top.s.i.f`/unpacked
+    `top.s.f`) stay exact member buses; parented slice `top.w[1:0]` stays
+    exact slice bus.
 I8  Legacy snapshot flags force UNKNOWN in trace/profile/stats/consistency/
     claims with exact reason token; fresh controls and unrelated signals
     unaffected.
@@ -842,10 +951,13 @@ Forbidden patterns:
  F2  Call-site shape special cases instead of one shared outcome/identity
      authority (e.g., only concat or only packedmd).
  F3  Placeholder (1,0)/name/width default, treating genuine unmarked top-level
-     [1:0]/(1,0) declarations or unmarked write-only 2-bit array_element
-     children under authoritative parent semantic array layout as unknown/
-     placeholder, placeholder (1,0) as 1-bit scalar/2-bit bus, suffix regex,
-     `"[" in id`, `"Expression("`/literal-prefix text as semantic evidence.
+     [1:0]/(1,0) declarations, unmarked write-only 2-bit array_element/nested
+     array-chain elements under authoritative array root, complete typed
+     packed_member (read/write-only packed or unpacked struct), or parented
+     slice/bit (`top.w[1:0]`) as unknown/placeholder; using blanket
+     `parent is not None` as placeholder context; placeholder (1,0) as 1-bit
+     scalar/2-bit bus; suffix regex, `"[" in id`, `"Expression("`/literal-
+     prefix text as semantic evidence.
  F4  Virtual 1'b0/1'b1 nodes or fabricated base[bit] ids.
  F5  UNKNOWN -> coarse bus with coarse_fallback=false, or UNKNOWN -> verified/
      contradicted; membership before UNKNOWN check.
@@ -940,7 +1052,7 @@ explicit-unknown guard (retain/share); `RETAIN-FACT` graph/structure fact;
 | `bit_drivers.py:53-68` `_covers_bit`; `102-121` `_materialized_at_bit`; `219-230` superseded | overlap/typed de-dupe | metadata coverage; False unknown coverage; assignment identity fallback None -> False | **RETAIN** shared resolver; unknown coverage -> UNKNOWN reason not leaked sibling. |
 | `signal_traversal.py:295-324` `_expand_bit_children`/`_is_bit_child_node` | parent bus no driver | aggregates child drivers; parent metadata OR prefix `signal_id+"["` fallback | **RETAIN semantic child aggregation**; **DELETE prefix fallback**; adapt test_p197_9. |
 | `trace_common.py:391-650` driver_stats & `_BIT_SUFFIX_RE` | `trace.py:507-508`, `resolve_node_id:344-388`, `_stats_nodes:391-401`, `_target_physical_bit:404-412`, `_driver_sets:512-519`, `_bit_driver_sets:556-602`, `_legacy_driver_sets:604-636` | bit detection via parent_bit_start OR suffix regex; missing root base fallback; source-id accounting | **REPLACE** with shared semantic identity + `driver_stats_outcome`; remove suffix/regex/base fallback; exact counts/unknown semantics §3.4; rename/document `_legacy_driver_sets` as whole-target accounting (residual whole override P215.4d). |
-| `trace_common.py:274-341` `node_precision`/`query_precision`/`_is_scalar_node` | `_node_to_dict:1145`, `trace.py:508` | regex constants/suffixes; bit query mixed bus -> bus+coarse; scalar detection width equality | **REPLACE** with `semantic_node_precision` + shared target kind/outcome; width None / layout_source=="unknown" / unresolved placeholder-context (1,0) (parent/ref_select/legacy or array_element with non-authoritative/unknown/ambiguous parent layout) -> unknown; unmarked top-level declaration [1:0]=(1,0) parent None and [3:0]=(3,0) parent None -> known whole bus; internal packedmd arr[1] placeholder (1,0) parent -> unknown_layout; array element (read semantic-marked mem4[2] or unmarked write-only mem4[0] inheriting authoritative parent semantic array layout/declared packed width) -> element bus; scalar (0,0) parent None bit; query unknown absorbs; exact-row coarse_fallback rule §3.4; no suffix. |
+| `trace_common.py:274-341` `node_precision`/`query_precision`/`_is_scalar_node` | `_node_to_dict:1145`, `trace.py:508` | regex constants/suffixes; bit query mixed bus -> bus+coarse; scalar detection width equality | **REPLACE** with `semantic_node_precision` + shared target kind/outcome; width None / layout_source=="unknown" / extra.placeholder / closed placeholder predicate (failed typed array_element/nested array-chain/packed_member context or residual bit-metadata-less (1,0) parent non-None packedmd placeholder shape) / legacy -> unknown; unmarked top-level declaration [1:0]=(1,0) parent None and [3:0]=(3,0) parent None -> known whole bus; internal packedmd arr[1] residual placeholder (1,0) parent non-array/non-semantic -> unknown_layout; array element (read semantic-marked mem4[2] or unmarked write-only mem4[0] and nested 2D/3D elements inheriting authoritative array root) -> element bus; complete typed packed_member (read/write-only, packed or unpacked struct) -> member bus/bit; parented slice `top.w[1:0]` -> slice bus; scalar (0,0) parent None bit; query unknown absorbs; exact-row coarse_fallback rule §3.4; no suffix. |
 | `trace_common.py:780-841` `resolve_signal`/`_resolve` missing array/bit statuses | see §4.2 | bit_base_fallback for all suffixes | **REPLACE** shared TargetOutcome status taxonomy (§3.3); missing array distinct; no base. |
 
 ### 4.5 Id-string/name/width heuristics and secondary APIs (LEG-HEURISTIC)
@@ -1026,7 +1138,7 @@ Every residual is listed; no silent drop.
 | 3.3a unpacked-array net-init whole-bus driver residual | P215.3.3a §R-P2-1 | Query bit query on unknown element -> explicit unknown; whole bus coarse graph answer retained; no guess | P215.4c explicit unknown; producer/whole-target fact P215.4d/P215.3.2e closed boundary |
 | 3.3a snapshot payload/node-id consumers not re-versioned | snapshot 1.0 | No v2; guard predicates; P215.5 re-save | P215.5 |
 | 3.3b expression/per-ref `DriverRef` width/signed None transitive claim residual | known-node authority keeps existing claims; per-ref metadata None can allow transitive verify | Preserve existing known-node authority controls (P215.4a/b/P215.3.2d/SPI); do not loosen; deciding ref missing/unknown -> explicit unknown guard; metadata completeness residual not claimed closed | **P215.4d** (expression/ref metadata completeness) / P215.5 snapshot; P215.4c explicit guard only |
-| 3.3b `(1,0)` provenance cleanup / class-property width fallback | P215.3.3b/P215.3.2e | Rule Card treats ONLY unresolved placeholder-context (1,0) (parent/ref_select/layout_source unknown/legacy flag or array_element with non-authoritative/unknown/ambiguous parent layout or width mismatch) as unknown_layout, never default; unmarked top-level declaration [1:0]=(1,0) parent None is a known 2-bit whole bus; unmarked write-only array_element (1,0) child inheriting authoritative parent semantic array layout/declared packed width is a known element bus (no false unknown); full (1,0) declaration-vs-placeholder provenance marker cleanup remains P215.6/cleanup; class-property width fallback remains P215.3.2e residual (closed milestone) not query fallback | P215.4c metadata precedence; cleanup residual owner P215.6/cleanup |
+| 3.3b `(1,0)` provenance cleanup / class-property width fallback | P215.3.3b/P215.3.2e | Rule Card treats ONLY closed placeholder shapes (failed typed array_element/nested array-chain/packed_member context or residual unmarked bit-metadata-less (1,0) parent-non-None internal packedmd placeholder; plus width None/extra.placeholder/layout_source unknown/legacy) as unknown_layout, never default; unmarked top-level declaration [1:0]=(1,0) parent None is a known 2-bit whole bus; unmarked write-only array_element (1,0) and nested 2D/3D array-chain elements inheriting authoritative parent semantic array root/declared packed width are known element buses; complete typed packed_member (read/write-only packed or unpacked struct) is a known member bus/bit; parented slice/bit with bit metadata (`top.w[1:0]`) is known; no blanket `parent is not None` placeholder; full (1,0) declaration-vs-placeholder provenance marker cleanup remains P215.6/cleanup; class-property width fallback remains P215.3.2e residual (closed milestone) not query fallback | P215.4c metadata precedence; cleanup residual owner P215.6/cleanup |
 | 3.3c multi-target concat LHS layout residual | call-assign selected concat | Not query fallback; do not claim exact; query unknown if typed mapping absent | P215.4d |
 | 3.3d port endpoint stats / `P-ENDPOINT-STATS` / port connection claims residual | A02 guard; port endpoints exact/unknown | Retain A02 unknown; port layout/stats producer facts not claimed closed | P215.4d (port/connection provenance) / P215.5 docs |
 | 3.3d textual query confidence for bracketed canonical names | `_confidence` / bit hints | Semantic confidence/bit hints gate; no suffix heuristic | P215.4c closes |
@@ -1078,9 +1190,16 @@ Step 5: replace id/name/suffix heuristics with shared metadata precedence:
   _BIT_SUFFIX_RE semantic uses, _bit_index_of, _rel_bit, _bit_base, _bit_in_range,
   _confidence, profile _bit_meta, consistency _is_bit_like/_bit_identity, bit
   hints gating, dynamic regex registration. Gate: F-PACKEDMD-PRECISION (both
-  internal semantic and output-port width-None), F-NAME-NONBIT, F-ARRAY-MISSING
-  (read semantic-marked + write-only unmarked parent-inherited 2-bit array
-  element controls), F-FUNCTIONAL metadata precedence (scalar/(0,0)/top-level [1:0]=(1,0) and [3:0]=(3,0) and unmarked write-only array_element under authoritative parent semantic array layout exact vs unresolved placeholder-context (1,0) parent/ref_select/layout_source unknown/legacy/None or array_element non-authoritative parent),
+  internal semantic and output-port width-None), F-PACKED-MEMBER (read+
+  write-only packed struct member, nested packed member, unpacked struct
+  member, packed bit member; internal packedmd negative control), F-NAME-NONBIT,
+  F-ARRAY-MISSING (read semantic-marked + write-only unmarked parent-inherited
+  2-bit 1D + nested 2D/3D array element controls + parented slice control),
+  F-FUNCTIONAL metadata precedence (scalar/(0,0)/top-level [1:0]=(1,0) and
+  [3:0]=(3,0), unmarked write-only 1D/nested array chain under authoritative
+  array root, complete packed_member, parented slice/bit exact vs closed
+  placeholder shapes (failed typed array/member context or residual
+  bit-metadata-less (1,0) parent non-None internal packedmd placeholder)),
   F-CONFIDENCE-UNKNOWN, F-BIT-HINT-ELEMENT, F-TRACE-DETAILED-UNKNOWN.
 Step 6: propagate UNKNOWN through stats/precision/conflict/claims with exact-only
   representation; verification driver/bit/path consult outcome/target unknown
@@ -1148,17 +1267,18 @@ Exact fields defined in §3.4/§3.6/§3.7.
 | F-LEGACY-EXPR-UNKNOWN | `s=a&b; y=s[3]`; `trace fanin top.s[3]`; `trace fanin top.y` depth1 vs default; claims driver `top.s[3]<-top.a`, transitive `top.y<-top.a`, nontransitive `top.y<-top.s[3]` | top.s[3] bus/coarse true, drivers [top.a,top.b], dc=2 multi true; claims verified; top.y default [a,b,s3] | top.s[3]: drivers [] exact-only, query_unknown {kind:legacy_expression_mapping, dependencies:[top.a,top.b]}, precision unknown, dc=0 multi false conditional false conflict unknown; claims unknown. top.y depth1: exact [top.s[3]], precision bit, no unknown; nontransitive claim verified. top.y default: exact drivers [top.s[3]], deps [top.a,top.b], precision unknown, query_unknown legacy_expression_mapping, dc=1 multi false conflict unknown; transitive claims unknown (membership ignored because outcome unknown) | N-3/N-6; IR positive controls |
 | F-CONCAT-UNKNOWN | `h={c,4'hA}`; queries h[8],h[11],h[12],h[15]; direct literal d[11] control | h[8]/[11] `["1'b0"/"1'b1"]` precision bit; h[12]/[15] `[top.c]` bus | all: resolution `bit_unknown`, bit_fallback true, drivers [], deps [], precision unknown, query_unknown bit_node_missing, dc=0 conflict unknown; claims unknown. direct `d[11]` exact `1'b1`, resolution exact, bit_fallback false, dc=1 conflict none, claim verified | N-4/N-12 |
 | F-VIRTUAL-NODE | `p={x,8'h00}`; `top.p.b[0]`; typed fill `b[4]` control | p.b[0] drivers `["1'b0"]` dc=0 virtual; fill real const exact | p.b[0]: resolution bit_unknown, drivers [], truthful query_unknown, no id outside graph; fill exact real CONST node `1'b0`, dc=1 verified | N-5/N-12 every returned id in graph |
-| F-PACKEDMD-PRECISION | internal `logic [1:0][3:0] arr; arr[1]=x` (node arr[1] width=(1,0) parent=top.arr extra={}; parent top.arr extra={} no is_array/layout_source) vs output-port `output logic [1:0][3:0] arr` (node width=None parent=top.arr extra={}); positive element control read/referenced `logic [1:0] mem4 [0:3]; assign o=mem4[2]` (top.mem4[2] semantic array_element width=(1,0); write-only top.mem4[0] control in F-ARRAY-MISSING/F-TYPED-EXACT-CONTROLS); queries fanin/profile/claims `arr[1]`, claim `<-x[0]` | internal precision bit drivers virtual-ish; output-port width None precision bit; profile fake bit select 1; claim x[0] verified | internal arr[1]: placeholder-context (1,0) parent with non-authoritative packed-multidim parent -> resolution exact identity + precision unknown + query_unknown {kind:unknown_layout}, drivers [] exact-only, profile bit=null (no fake select/offset), bit-subdriver claim unknown_layout not verified/contradicted. output-port width None: same unknown_layout shape (resolution exact identity + precision unknown + query_unknown unknown_layout, drivers [], profile bit null). Positive control read mem4[2]: resolution exact, precision bus, bit.kind="element", select/offset null. Bit query control on known bit stays bit exact | N-4/N-5/N-6/N-12; identical query_unknown.kind across trace/profile |
+| F-PACKEDMD-PRECISION | internal `logic [1:0][3:0] arr; arr[1]=x` (node arr[1] width=(1,0) parent=top.arr extra={}; parent top.arr extra={} no is_array/layout_source) vs output-port `output logic [1:0][3:0] arr` (node width=None parent=top.arr extra={}); positive element control read/referenced `logic [1:0] mem4 [0:3]; assign o=mem4[2]` (top.mem4[2] semantic array_element width=(1,0); write-only top.mem4[0] control in F-ARRAY-MISSING/F-TYPED-EXACT-CONTROLS); queries fanin/profile/claims `arr[1]`, claim `<-x[0]` | internal precision bit drivers virtual-ish; output-port width None precision bit; profile fake bit select 1; claim x[0] verified | internal arr[1]: residual closed placeholder shape (bit-metadata-less (1,0) parent non-None, parent top.arr extra={} no is_array/layout_source, node not array_element/packed_member/array-chain, parent chain no authoritative array root) -> resolution exact identity + precision unknown + query_unknown {kind:unknown_layout}, drivers [] exact-only, profile bit=null (no fake select/offset), bit-subdriver claim unknown_layout not verified/contradicted. output-port width None: same unknown_layout shape (resolution exact identity + precision unknown + query_unknown unknown_layout, drivers [], profile bit null). Positive controls read mem4[2], nested write-only/read 2D/3D elements, packed struct member top.s.f, and parented slice top.w[1:0]: resolution exact, precision bus, bit.kind element/range appropriate, select/offset null where element/member; internal top.arr[1] negative remains unknown so packed-member/array/slice exemptions cannot swallow it. Bit query control on known bit stays bit exact | N-4/N-5/N-6/N-12; identical query_unknown.kind across trace/profile |
+| F-PACKED-MEMBER | packed struct read+write-only `typedef struct packed { logic [1:0] f; logic g; } s_t; s_t s; always_comb s.f=d;` with and without `assign o=s.f`; nested packed struct `inner_t i; outer_t s; always_comb s.i.f=d`; packed bit member `always_comb s.g=d; assign o=s.g`; unpacked struct `typedef struct { logic [1:0] f; logic g; } su_t; su_t s; always_comb s.f=d`; struct array `s_t s [0:3]; always_comb s[0].f=d`; internal packedmd negative control `logic [1:0][3:0] arr; always_comb arr[1]=x;`; queries fanin/profile/claims `top.s.f` (read+write-only), `top.s.i.f`, `top.s.g`, `top.s[0].f`, `top.s.f` unpacked, `top.arr[1]` | fresh `top.s.f` width=(1,0) parent=top.s br=[2:1] pbs=2 pbe=1 extra={packed_member:true}; read+write-only CLI exact bus drivers [top.d] dc=1 conflict none query_unknown None claim verified; nested `top.s.i.f` exact bus; `top.s.g` exact bit; unpacked struct trace exact bus drivers [top.d] (current claim unknown via legacy parent width-None guard); internal packedmd arr[1] currently exact bus (must become unknown_layout) | read+write-only 2-bit packed struct member `top.s.f`: known member bus resolution exact, precision bus, bit_fallback false, coarse_fallback false, drivers [top.d], dc=1, multi_driver false, conflict none, query_unknown None, claim `top.s.f <- top.d` verified; nested `top.s.i.f` same exact member bus drivers [top.d]; packed bit `top.s.g` width=(0,0) br=[0] pbs=pbe=0 exact bit dc=1 drivers [top.d] claim verified; struct-array member `top.s[0].f` parent=None width=(1,0) unmarked exact 2-bit whole bus; unpacked struct `top.s.f` width=(1,0) parent=top.s (parent width=None extra={}) complete typed member metadata br=[1:0] pbs=1 pbe=0 -> known member bus trace exact bus drivers [top.d] and claim verified via shared layout authority (legacy parent width-None guard removed); internal `top.arr[1]` negative remains resolution exact identity + precision unknown + query_unknown {kind:unknown_layout}, drivers [] exact-only, profile bit null | N-4/N-5/N-6/N-12; BOTH read and write-only packed struct member controls asserted; nested + unpacked struct sanity asserted; internal placeholder negative control cannot be swallowed by packed_member exemption |
 | F-ENDPOINT-FALLBACK-GONE | P213 synthetic typed graph without direct bit edge; fanin/fanout depth1 | endpoint_fallback returns mapped nodes via compile_graph; endpoint_fallback metadata | resolution bit_unknown, drivers [], query_unknown bit_node_missing; no endpoint_fallback field; no compile_graph import/call | N-7 grep/import |
-| F-TYPED-EXACT-CONTROLS | direct copy, scalar extension/fill, nonzero-LSB, typed literal/repeat, conditional branches, explicit RTL bit/slice, port typed direct bits, `assign q=a` scalar parent None; r3 declaration-width exact controls: `logic [1:0] q; assign q=a[1:0]`, `output logic [1:0] sel`, `logic [1:0] fsm_state; always_ff @(posedge clk) fsm_state<=d`, `logic [3:0] w; assign w=a` (fresh nodes width=(1,0)/(3,0), parent None, extra={}, all legacy flags false); r4 write-only 2-bit unpacked element controls: `logic [1:0] m [0:3]; always_comb begin m[0]=d; m[1]=d; end assign o=m[1];` read/referenced `top.m[1]` semantic-marked extra={layout_source:semantic, layout_ref:top.m[1], ref_select:element, array_element:true} and write-only `top.m[0]` unmarked extra={array_element:true} parent=top.m (parent width=(1,0) is_array+layout_source semantic) both width=(1,0); write-only-only variant `logic [1:0] m2 [0:3]; always_comb m2[0]=d;` parent top.m2 extra={is_array:true} width=(1,0) no layout_source semantic; output unpacked array write-only `output logic [1:0] mo [0:3]` top.mo[0] unmarked parent top.mo is_array width=(1,0) | exact/verified existing values; fresh probes top.q/fsm_state exact bus dc=1, claim fsm_state<-d verified; write-only top.m[0] and read top.m[1] both current exact bus drivers [top.d] dc=1 conflict none query_unknown None, claim top.m[0]<-top.d verified | unchanged exact drivers/stats/claims; no query_unknown; precision bus (buses)/bit (scalar/bit) as appropriate, bit_fallback false, resolution exact; scalar `(0,0)` parent None exact bit; `top.q` exact bus drivers `[top.a[1:0]]` dc=1 claim `top.q <- top.a[1:0]` verified; `top.sel` port exact bus; `top.fsm_state` exact bus drivers `[top.d]` dc=1 conflict none claim `top.fsm_state <- top.d` verified; `top.w` exact whole bus (width=(3,0)) claim verified; r4 write-only 2-bit unpacked elements (both fixture shapes incl. write-only-only parent is_array without layout_source semantic and output unpacked array) exact element bus: resolution exact, precision bus, bit_fallback false, coarse_fallback false, drivers `[top.d]`, dc=1, conflict none, query_unknown none, claim `top.m[0] <- top.d`/`top.m[1] <- top.d` verified; placeholder-context (1,0) controls (top.arr[1] parent non-None with non-authoritative parent, width-None output-port) remain unknown_layout (N-5) | positive controls fail if broken; no false unknown; both read and write-only array element shapes asserted |
+| F-TYPED-EXACT-CONTROLS | direct copy, scalar extension/fill, nonzero-LSB, typed literal/repeat, conditional branches, explicit RTL bit/slice, port typed direct bits, `assign q=a` scalar parent None; r3 declaration-width exact controls: `logic [1:0] q; assign q=a[1:0]`, `output logic [1:0] sel`, `logic [1:0] fsm_state; always_ff @(posedge clk) fsm_state<=d`, `logic [3:0] w; assign w=a` (fresh nodes width=(1,0)/(3,0), parent None, extra={}, all legacy flags false); r4 write-only 2-bit unpacked element controls: `logic [1:0] m [0:3]; always_comb begin m[0]=d; m[1]=d; end assign o=m[1];` read/referenced `top.m[1]` semantic-marked extra={layout_source:semantic, layout_ref:top.m[1], ref_select:element, array_element:true} and write-only `top.m[0]` unmarked extra={array_element:true} parent=top.m (parent width=(1,0) is_array+layout_source semantic) both width=(1,0); write-only-only variant `logic [1:0] m2 [0:3]; always_comb m2[0]=d;` parent top.m2 extra={is_array:true} width=(1,0) no layout_source semantic; output unpacked array write-only `output logic [1:0] mo [0:3]` top.mo[0] unmarked parent top.mo is_array width=(1,0); r5 packed-member/nested/slice exact controls: packed struct read+write-only `s.f` (width=(1,0) parent=top.s extra={packed_member:true} br=[2:1] pbs=2 pbe=1), nested `top.s.i.f`, unpacked struct `top.s.f`, nested 2D/3D unpacked arrays write-only+read (`top.m[0][0]`/`top.m[0][1]`/`top.m[0][0][0]`/`top.m[0][0][1]` width=(1,0) extra={} under authoritative is_array root), parented write-only slice `logic [7:0] w; always_comb w[1:0]=d;` top.w[1:0] width=(1,0) parent=top.w br=[1:0] pbs=0 pbe=1 extra={} | exact/verified existing values; fresh probes top.q/fsm_state exact bus dc=1, claim fsm_state<-d verified; write-only top.m[0] and read top.m[1] both current exact bus drivers [top.d] dc=1 conflict none query_unknown None, claim top.m[0]<-top.d verified; packed struct top.s.f read+write-only exact bus drivers [top.d] dc=1 claim verified; nested struct top.s.i.f exact bus; unpacked struct trace exact bus (claim verification shared authority); nested 2D/3D element CLI exact bus drivers [top.d] dc=1 claims verified but current coarse_fallback true (legacy bracket heuristic); write-only slice top.w[1:0] exact bus drivers [top.d] dc=0 claim verified | unchanged exact drivers/stats/claims; no query_unknown; precision bus (buses)/bit (scalar/bit) as appropriate, bit_fallback false, resolution exact; scalar `(0,0)` parent None exact bit; `top.q` exact bus drivers `[top.a[1:0]]` dc=1 claim `top.q <- top.a[1:0]` verified; `top.sel` port exact bus; `top.fsm_state` exact bus drivers `[top.d]` dc=1 conflict none claim `top.fsm_state <- top.d` verified; `top.w` exact whole bus (width=(3,0)) claim verified; r4 write-only 2-bit unpacked elements (both fixture shapes incl. write-only-only parent is_array without layout_source semantic and output unpacked array) exact element bus: resolution exact, precision bus, bit_fallback false, coarse_fallback false, drivers `[top.d]`, dc=1, conflict none, query_unknown none, claim `top.m[0] <- top.d`/`top.m[1] <- top.d` verified; r5 exact controls: read+write-only packed struct member top.s.f/nested top.s.i.f/nested 2D+3D write-only/read unpacked elements exact element/member bus resolution exact, precision bus, bit_fallback false, coarse_fallback false (fixes legacy bracket-heuristic true), drivers `[top.d]`, dc=1, conflict none, query_unknown none, claims verified; parented slice `top.w[1:0]` exact slice bus resolution exact, precision bus (NOT unknown/placeholder despite parent non-None), coarse_fallback false, drivers `[top.d]`, no query_unknown, claim verified; closed placeholder controls (internal `top.arr[1]` residual shape, width-None output-port) remain unknown_layout (N-5/F-PACKEDMD-PRECISION) | positive controls fail if broken; no false unknown; both read and write-only array element shapes + packed member shapes + nested 2D/3D chains + parented slice asserted |
 | F-LEGACY-SNAPSHOT-UNKNOWN | five flag fixtures (port/element/expression/procedural/typed_applicability) + unrelated signal + fresh graph; trace/profile/stats/claims | claims unknown; trace/profile/stats can report non-unknown | each affected target: resolution exact/relative (identity; node exists) + precision unknown + query_unknown exact token (5 tokens), drivers [], stats 0/false/conflict unknown, profile no invented layout/bit, claims unknown; consumers never infer exact from resolution; unrelated/fresh signals exact controls | per-flag fixtures N-7; exact token assertions |
 | F-PORT-A02-UNKNOWN | struct.sv instance port claim CLI+session; top-level known port control | unknown unverifiable guard | unchanged explicitly unknown; machine.unknown_kind = port_connection_unresolved = machine.query_unknown.kind; top-level known port exact control | N-8; do not delete guard |
 | F-STATS-UNKNOWN | `top.s[3]`, `top.y` recursive, missing-bit, legacy snapshot; exact real conflict control | stats/conflict look exact on fallback | unknown rows deterministic fields: s[3] dc=0 multi false cond false conflict unknown; top.y recursive drivers [s3], dc=1 multi false conflict unknown; missing dc=0 conflict unknown; query_unknown present; exact conflict `y=a;y[12]=c` dc=2 multi true conflict possible | N-10/N-11 |
 | F-EXACT-EMPTY-VS-UNKNOWN | existing input bit `top.a[0]` fanin vs missing bit `top.y[3]`; GraphSession drivers/loads | both []/count0 without distinction | existing node: resolution exact, precision bit (known empty), drivers [], no query_unknown, bit_fallback false; missing: resolution bit_unknown, precision unknown, query_unknown, bit_fallback true; session fields match | N-11 |
-| F-PROFILE-PARITY | sync_fifo.data_out[3] missing bit profile; existing bit profile; known array element profile (read semantic-marked mem4[2] + write-only unmarked mem4[0] inheriting authoritative parent semantic array layout/declared packed width); internal packedmd placeholder (1,0) profile; width-None port element | base fallback profile with fake bit select/offset | missing -> success unknown row (resolution bit_unknown, precision unknown, query_unknown, bit=null, driver_count/load_count exact 0); existing bit -> semantic select/offset; known array element read mem4[2] and write-only mem4[0] -> resolution exact, precision bus, bit.kind="element", select/offset null; internal placeholder (1,0) and width-None -> resolution exact identity + precision unknown + query_unknown unknown_layout, bit null | N-12; profile schema fields asserted |
-| F-BITS-ARGS | paths/dataflow/impact `--bits` missing bit, missing range, existing bit, missing packed element, missing array element, width-None/unresolved placeholder (1,0)/legacy existing node, exact read/write-only array element | missing -> base bus resolved, precision bus, coarse_fallback true; paths found via base | normalize endpoint resolved null, precision unknown, coarse false, kind bit_unknown (missing bit/range)|packed_element_missing|array_element_missing|unresolved_layout (existing unknown node; query_unknown.kind actual unknown_layout/legacy_snapshot_*), query_unknown; paths found=null/path=null/count0/exit0/query_unknown, one: hop_count:null/path:null, all: count:0/all_paths:[]; dataflow is_reachable=null/search_status unknown/paths[]/query_unknown/exit0; impact row precision unknown/resolved null/total_paths0/query_unknown/exit0, resolution aligned with --bits kind; exact bit/range/bus unchanged and declaration-width exact endpoint exact and read/write-only array element exact endpoint bus | N-13 command-level assertions |
-| F-NAME-NONBIT | unpacked array element mem[1] (read semantic-marked and write-only unmarked parent-inherited), packed element arr[1] (placeholder (1,0) parent with non-authoritative packed-multidim parent), generate scope name `g[0]`, metadata-less synthetic `top.b[9]`; `_bit_index_of` unit | suffix regex treats bracketed as bit/fallback | semantic metadata/parent layout only: mem array element (read semantic marker or write-only parent inheritance) element bus exact, packed arr[1] placeholder -> resolution exact identity + precision unknown + query_unknown unknown_layout (not bit), generate scope not bit, metadata-less id -> None/not semantic bit; no false bit precision/conflict/claim | N-4/N-14 |
-| F-ARRAY-MISSING | `logic [1:0] mem [0:3]`; `always_comb begin mem[0]=d; mem[1]=d; end assign o=mem[1];`; `top.mem[9]` missing unpacked element; trace/GraphSession/evidence/verify; pinned existing-element positive controls BOTH shapes: (A) read/referenced `mem[1]` node width=(1,0) parent=top.mem extra={layout_source:semantic, layout_ref:top.mem[1], ref_select:element, array_element:true}; (B) write-only `mem[0]` node width=(1,0) parent=top.mem extra={array_element:true} ONLY (unmarked; parent top.mem width=(1,0) is_array+layout_source semantic authoritative); plus write-only-only variant `logic [1:0] m [0:3]; always_comb m[0]=d;` parent top.m extra={is_array:true} width=(1,0) no layout_source semantic | bit_base_fallback path; trace_detailed empty/uncertain; no explicit unknown | missing `top.mem[9]`: resolution `array_element_missing`, bit_fallback false, precision unknown, query_unknown array_element_missing, drivers [], evidence row explicit unknown, claims unknown; no parent bit fallback; ALL existing element controls (A read semantic-marked mem[1], B write-only unmarked mem[0], and write-only-only m[0]) exact element bus: resolution exact, precision bus, drivers `[top.d]` dc=1 conflict none no query_unknown, claim `top.mem[1] <- top.d` / `top.mem[0] <- top.d` verified, profile bit.kind="element" select/offset null; positive control asserts both A and B shapes so A passing cannot hide B failure | N-4; read+write-only fixture shapes pinned |
+| F-PROFILE-PARITY | sync_fifo.data_out[3] missing bit profile; existing bit profile; known array element profile (read semantic-marked mem4[2] + write-only unmarked mem4[0] + nested 2D/3D write-only/read elements inheriting authoritative array root/declared packed width); complete packed struct member profile (top.s.f read/write-only, nested top.s.i.f, packed bit top.s.g); parented slice top.w[1:0] profile; internal packedmd residual placeholder (1,0) profile; width-None port element | base fallback profile with fake bit select/offset | missing -> success unknown row (resolution bit_unknown, precision unknown, query_unknown, bit=null, driver_count/load_count exact 0); existing bit -> semantic select/offset; known array element read mem4[2], write-only mem4[0], nested top.m[0][0] -> resolution exact, precision bus, bit.kind="element", select/offset null; packed struct member top.s.f/nested top.s.i.f -> resolution exact, precision bus, no invented bit select; packed bit top.s.g -> bit kind select/offset semantics; parented slice top.w[1:0] -> resolution exact, precision bus, bit.kind="range", select/offset null; internal residual placeholder (1,0) and width-None -> resolution exact identity + precision unknown + query_unknown unknown_layout, bit null | N-12; profile schema fields asserted |
+| F-BITS-ARGS | paths/dataflow/impact `--bits` missing bit, missing range, existing bit, missing packed element, missing array element, width-None/unresolved closed placeholder (1,0)/legacy existing node, exact read/write-only array element, exact nested array chain, exact packed struct member, exact parented slice | missing -> base bus resolved, precision bus, coarse_fallback true; paths found via base | normalize endpoint resolved null, precision unknown, coarse false, kind bit_unknown (missing bit/range)|packed_element_missing|array_element_missing|unresolved_layout (existing unknown node; query_unknown.kind actual unknown_layout/legacy_snapshot_*), query_unknown; paths found=null/path=null/count0/exit0/query_unknown, one: hop_count:null/path:null, all: count:0/all_paths:[]; dataflow is_reachable=null/search_status unknown/paths[]/query_unknown/exit0; impact row precision unknown/resolved null/total_paths0/query_unknown/exit0, resolution aligned with --bits kind; exact bit/range/bus unchanged and declaration-width exact endpoint exact and read/write-only/nested array element, packed struct member, parented slice exact endpoints bus | N-13 command-level assertions |
+| F-NAME-NONBIT | unpacked array element mem[1] (read semantic-marked and write-only unmarked parent-inherited), nested 2D/3D elements `top.m[0][0]`/`top.m[0][0][0]` (unmarked chain to authoritative is_array root), complete packed struct member `top.s.f` read+write-only (packed_member typed metadata), parented slice `top.w[1:0]` (bit_range/pbs/pbe, not element/placeholder), packed element `arr[1]` residual placeholder (1,0) parent non-array/non-semantic, generate scope name `g[0]`, metadata-less synthetic `top.b[9]`; `_bit_index_of` unit | suffix regex treats bracketed as bit/fallback | semantic metadata/parent/typed layout only: mem array element (read semantic marker or write-only parent inheritance) element bus exact, nested 2D/3D chain element bus exact, packed struct member `top.s.f` member bus exact, parented slice `top.w[1:0]` slice bus exact, packed arr[1] residual placeholder -> resolution exact identity + precision unknown + query_unknown unknown_layout (not bit), generate scope not bit, metadata-less id -> None/not semantic bit; no false bit precision/conflict/claim | N-4/N-14 |
+| F-ARRAY-MISSING | `logic [1:0] mem [0:3]`; `always_comb begin mem[0]=d; mem[1]=d; end assign o=mem[1];`; `top.mem[9]` missing unpacked element; trace/GraphSession/evidence/verify; pinned existing-element positive controls BOTH shapes: (A) read/referenced `mem[1]` node width=(1,0) parent=top.mem extra={layout_source:semantic, layout_ref:top.mem[1], ref_select:element, array_element:true}; (B) write-only `mem[0]` node width=(1,0) parent=top.mem extra={array_element:true} ONLY (unmarked; parent top.mem width=(1,0) is_array+layout_source semantic authoritative); plus write-only-only variant `logic [1:0] m [0:3]; always_comb m[0]=d;` parent top.m extra={is_array:true} width=(1,0) no layout_source semantic; r5 nested chain controls: 2D write-only+read `logic [1:0] m [0:1][0:3]; always_comb begin m[0][0]=d; m[0][1]=d; end assign o=m[0][1];` (`top.m[0]` width=None array_element for write-only-only variant or width=(1,0) semantic element for read+write; `top.m[0][0]` width=(1,0) parent=top.m[0] extra={} unmarked; `top.m[0][1]` semantic ref_select element); 3D write-only+read `logic [1:0] m [0:1][0:2][0:3]; always_comb begin m[0][0][0]=d; m[0][0][1]=d; end assign o=m[0][0][1];` (`top.m[0]` width=None array_element, `top.m[0][0]` width=None unmarked wrapper, leaves width=(1,0) extra={}/semantic element) | bit_base_fallback path; trace_detailed empty/uncertain; no explicit unknown; nested element current CLI exact bus but coarse_fallback true | missing `top.mem[9]`: resolution `array_element_missing`, bit_fallback false, precision unknown, query_unknown array_element_missing, drivers [], evidence row explicit unknown, claims unknown; no parent bit fallback; ALL existing element controls (A read semantic-marked mem[1], B write-only unmarked mem[0], write-only-only m[0], nested 2D/3D write-only+read `top.m[0][0]`/`top.m[0][1]`/`top.m[0][0][0]`/`top.m[0][0][1]`) exact element bus: resolution exact, precision bus, bit_fallback false, coarse_fallback false (per §3.4 exact-row rule for whole-target element; fixes legacy nested coarse true), drivers `[top.d]` dc=1 conflict none no query_unknown, claims `top.mem[1] <- top.d` / `top.mem[0] <- top.d` / nested claims verified, profile bit.kind="element" select/offset null; positive control asserts A/B shapes AND nested 2D/3D chains so 1D/read-only passing cannot hide write-only or nested failures; internal packedmd `top.arr[1]` residual negative remains unknown_layout | N-4; read+write-only 1D+nested fixture shapes pinned |
 | F-DYNAMIC-REGEX | regex-only dynamic id node lacking extra.dynamic vs semantic extra.dynamic node; golden dynamic whole-bus row | regex marks dynamic_index/precision unknown | semantic extra primary; regex fallback registered and sets dynamic_index/precision unknown marker; golden dynamic row byte-identical without query_unknown; no bit/known exact from regex | N-16 golden no-delta |
 | F-BIT-HINT-ELEMENT | `bit_hint_payload` on packed multidim bus with element `arr[1]` and real bit nodes | every bracketed descendant listed as bit_nodes | only semantic bit nodes listed; packed element excluded; hint remains additive hint-only | N-4 |
 | F-CONFIDENCE-UNKNOWN | provenance/confidence tests: exact bit precise; mixed parent-bus bit (exact list contains bus/constant-precision node => coarse_fallback true per §3.4); unknown outcome; empty known | `"[" in id` heuristic low/high/uncertain | outcome-based: unknown/no-driver uncertain; exact bit mixed coarse low; exact precise/whole high (coarse_fallback false); chain/dataclasses expose query_unknown | N-14 |
@@ -1171,7 +1291,7 @@ Exact fields defined in §3.4/§3.6/§3.7.
 | N-2 | no missing-bit parent traversal | — | parent bus not returned; depth parity | unit/instrument |
 | N-3 | no legacy expression/string mapping | — | grep helpers/tables absent; UNKNOWN reason legacy_expression_mapping vs unsupported distinct | static/fixture |
 | N-4 | no fabricated id/virtual node | — | every driver/load id in graph; no `_node_any` | unit |
-| N-5 | no metadata-less/width-None/placeholder-(1,0) default | — | unresolved placeholder-context (1,0) (parent non-None / ref_select / layout_source unknown / legacy, or array_element with non-authoritative/unknown/ambiguous parent layout, missing/placeholder parent width, or width mismatch) & width-None -> unknown_layout, not bit/bus exact; unmarked top-level [1:0]=(1,0) parent None and [3:0]=(3,0) parent None remain exact whole buses; unmarked write-only array_element (1,0) child inheriting authoritative parent semantic array layout/declared packed width (parent is_array or layout_source semantic, not unknown/legacy, declared packed width matching) is exact element bus NOT placeholder/unknown; read and write-only 2-bit unpacked element controls pass (F-TYPED-EXACT-CONTROLS/F-ARRAY-MISSING); internal packedmd arr[1] parent extra={} (non-authoritative) remains unknown_layout | unit |
+| N-5 | no metadata-less/width-None/placeholder-(1,0) default; no blanket `parent is not None` placeholder | — | CLOSED placeholder shapes only -> unknown_layout, not bit/bus exact: width None / extra.placeholder / layout_source=="unknown" / legacy flag; failed typed array_element/nested array-chain (no authoritative is_array/semantic root, broken/non-structural chain, width None/mismatch, unknown/legacy root/intermediate); failed packed_member typed layout (missing/unknown/legacy parent, incomplete/mismatched width/span/out-of-bounds); residual unmarked bit-metadata-less (1,0) parent non-None internal packedmd placeholder shape (`top.arr[1]`, parent extra={} non-array/non-semantic). NOT placeholder/unknown: unmarked top-level [1:0]=(1,0) parent None and [3:0]=(3,0) parent None exact whole buses; unmarked write-only 1D array_element and nested 2D/3D array-chain elements inheriting authoritative array root/declared packed width exact element buses; complete typed packed_member read/write-only packed or unpacked struct exact member bus/bit (`top.s.f`/`top.s.i.f`/`top.s.g`); parented slice/bit with bit_range/pbs/pbe metadata (`top.w[1:0]`) exact bus/bit; read+write-only 1D/nested element and packed-member controls pass (F-TYPED-EXACT-CONTROLS/F-PACKED-MEMBER/F-ARRAY-MISSING); internal packedmd arr[1] residual shape remains unknown_layout | unit |
 | N-6 | no false verified/contradicted on UNKNOWN | — | driver/bit/path claim unknown both directions | claim suite |
 | N-7 | legacy snapshot per-flag projections + A02 retained | — | trace/profile/stats/evidence/claims unknown with exact tokens; fresh controls exact | snapshot suite |
 | N-8 | no conservative deps in drivers/loads/stats | — | query_unknown.dependencies only; dc excludes | unit |
@@ -1183,7 +1303,7 @@ Exact fields defined in §3.4/§3.6/§3.7.
 | N-14 | one shared authority/no call-site special cases; resolution/kind rule §3.2 | — | code inventory one resolver; no shape whitelist; existing-node UNKNOWN identity resolution + precision/query_unknown; --bits kind aligned; no drift | static review |
 | N-15 | no full canonical per small change | — | targeted/static stage gate; full P215.6 | process |
 | N-16 | dynamic/function/runtime marker rows preserved | — | no query_unknown for marker-only rows; markers unchanged | golden/control |
-| N-17 | profile `_bit_meta` no suffix fabrication | — | packed/placeholder element and width-None -> bit null; known array element (read semantic-marked or unmarked write-only inheriting authoritative parent semantic array layout) -> kind element/select offset null; no select/offset invented | profile suite |
+| N-17 | profile `_bit_meta` no suffix fabrication | — | internal packedmd residual placeholder element and width-None -> bit null; known array element (read semantic-marked or unmarked write-only 1D/nested array-chain inheriting authoritative array root) -> kind element/select offset null; complete packed struct member top.s.f/nested top.s.i.f -> member bus no invented bit select (packed bit top.s.g -> bit metadata); parented slice top.w[1:0] -> kind range no fake element; no select/offset invented | profile suite |
 | N-18 | consistency/capabilities wording updated | — | note/registry/BIT_PRECISION tests adapted | docs/contract tests |
 | N-19 | no claims closure beyond §5/§12 | — | exact residuals registered/unowned blocking | closure checklist |
 | N-20 | no snapshot/cache version bump | — | versions unchanged; no graph shape | build identity |
@@ -1269,6 +1389,8 @@ Tests:
 New: sim/tests/unit/test_p215_4c_typed_first_query.py
   §7 rows F-MISSING-BIT, F-DEPTH-PARITY, F-LEGACY-EXPR-UNKNOWN,
   F-CONCAT-UNKNOWN, F-VIRTUAL-NODE, F-PACKEDMD-PRECISION (internal+output-port),
+  F-PACKED-MEMBER (read+write-only packed member, nested packed, unpacked
+  struct, packed bit, struct-array member, internal packedmd negative),
   F-ENDPOINT-FALLBACK-GONE, F-TYPED-EXACT-CONTROLS, F-LEGACY-SNAPSHOT-UNKNOWN
   (5 flags), F-PORT-A02-UNKNOWN, F-STATS-UNKNOWN, F-EXACT-EMPTY-VS-UNKNOWN,
   F-PROFILE-PARITY, F-BITS-ARGS, F-NAME-NONBIT, F-ARRAY-MISSING,
@@ -1280,14 +1402,21 @@ New: sim/tests/unit/test_p215_4c_typed_first_query.py
   unmarked top-level [1:0]=(1,0) parent None known whole bus and
   [3:0]=(3,0) parent None known whole bus, semantic/ref_select (1,0) range
   exact, read semantic-marked array element (mem4[2]) exact, unmarked
-  write-only array_element (1,0) child inheriting authoritative parent semantic
-  array layout/declared packed width (parent is_array or layout_source semantic,
-  width matching; incl. write-only-only parent is_array without layout_source
-  semantic and output unpacked array) exact element bus NOT placeholder,
-  unresolved placeholder-context (1,0) child parent with non-authoritative
-  packed-multidim parent (extra={})/ref_select/layout_source unknown/legacy ->
-  unknown_layout, array_element with parent layout None/unknown/ambiguous or
-  missing/mismatched parent width/child width None -> unknown_layout,
+  write-only array_element (1,0) and nested 2D/3D array-chain leaves
+  (`top.m[0][0]`/`top.m[0][0][0]`) inheriting authoritative array root
+  (parent is_array truthy or layout_source semantic, numeric width matching
+  through structural wrappers; incl. write-only-only parent is_array without
+  layout_source semantic and output unpacked array) exact element bus NOT
+  placeholder, complete typed packed_member read/write-only (`top.s.f`/nested
+  `top.s.i.f`/unpacked struct `top.s.f`) width/bit_range/pbs/pbe validation
+  exact member bus/bit, packed bit `top.s.g` scalar (0,0) exact bit, parented
+  slice/bit metadata (`top.w[1:0]` width=(1,0) parent=top.w br=[1:0]
+  pbs=0 pbe=1) exact slice bus NOT placeholder, internal packedmd residual
+  placeholder `top.arr[1]` (unmarked bit-metadata-less (1,0) parent
+  non-array/non-semantic) -> unknown_layout, failed typed array/member/chain
+  contexts (non-authoritative/unknown/ambiguous root; broken/non-structural
+  chain; width None/mismatch; missing/unknown/legacy parent; incomplete/
+  inconsistent member metadata; out-of-bounds span) -> unknown_layout,
   layout_source=="unknown" with leftover width -> unknown_layout, legacy flags),
   resolution/kind naming rule §3.2 (existing-node UNKNOWN identity preserved,
   missing token, --bits kind mapping, claim unknown_kind == query_unknown.kind),
@@ -1378,19 +1507,25 @@ C4 Exact typed controls (P215.3.2g/4a/4b/3.2d/3.2e/3.3) unchanged; scalar
    unmarked declaration-width [1:0]=(1,0) parent None and [3:0]=(3,0) parent
    None exact whole buses (top.q/top.sel/top.fsm_state/top.w controls); read
    semantic-marked and unmarked write-only 2-bit unpacked array elements under
-   authoritative semantic array parent exact element buses (F-TYPED-EXACT-
-   CONTROLS/F-ARRAY-MISSING both shapes).
+   authoritative semantic array root plus nested 2D/3D chains exact element
+   buses; complete typed packed_member read/write-only packed and unpacked
+   struct members exact member buses/bits; parented slice/bit exact bus
+   (F-TYPED-EXACT-CONTROLS/F-PACKED-MEMBER/F-ARRAY-MISSING shapes).
 C5 Per-flag legacy snapshot predicates/reasons apply to trace/profile/stats/
    evidence/consistency/claims; fresh/unrelated controls exact; A02 retained;
    existing-node UNKNOWN keeps identity resolution + precision/query_unknown.
 C6 Missing packed bit vs packed element vs unpacked array element vs unresolved
    layout statuses/reasons distinct; width-None/layout_source=="unknown"/
-   unresolved placeholder-context (1,0) (incl. array_element with
-   non-authoritative/unknown/ambiguous parent layout or width mismatch) ->
-   unknown_layout; unmarked top-level declaration widths exact buses; packedmd
-   internal placeholder + output-port fixtures pass; read semantic-marked
-   element mem4[2]/mem[1] and unmarked write-only parent-inherited element
-   mem4[0]/top.m[0] exact (no false unknown); profile no fake bit metadata.
+   extra.placeholder/closed placeholder shapes (failed typed array_element/
+   nested array-chain/packed_member context or residual bit-metadata-less
+   (1,0) parent non-None internal packedmd placeholder) -> unknown_layout;
+   unmarked top-level declaration widths exact buses; complete typed
+   packed_member (read/write-only packed+unpacked struct) and parented slice
+   exact, never placeholder; packedmd internal residual placeholder +
+   output-port fixtures pass; read semantic-marked element mem4[2]/mem[1],
+   unmarked write-only parent-inherited element mem4[0]/top.m[0], nested
+   2D/3D array-chain leaves exact (no false unknown); profile no fake bit
+   metadata.
 C7 --bits/paths/dataflow/impact/profile/evidence/consistency/GraphSession
    explicit-unknown shapes implemented per §3.6/§3.7; --bits kind names aligned
    with TargetOutcome tokens; consistency reciprocity per-node UNKNOWN rule;
@@ -1402,9 +1537,9 @@ C9 No cache/graph/snapshot version bump/golden refresh; snapshot 1.0; P215.5
    owns v2/re-save/golden; no P215.5 scope early.
 C10 Non-vacuous new/adapted tests pre-fix failures recorded; targeted/affected +
     static gates pass; no full canonical/GPGPU (P215.6).
-C11 Independent design re-review (r4 delta review of §3.3 + F-TYPED-EXACT-
-    CONTROLS/F-ARRAY-MISSING + P2 dispositions suffices), WIP review,
-    frozen-tree closure review no open P0/P1.
+C11 Independent design re-review (r5 delta review of §3.3 + §7 F-PACKED-
+    MEMBER/F-TYPED-EXACT-CONTROLS/F-ARRAY-MISSING + P1/P2 dispositions
+    suffices), WIP review, frozen-tree closure review no open P0/P1.
 C12 No PLAN/CURRENT_TODO/CLAIMS/INDEX edit by design worker; scheduler records
     P215.4d split/bookkeeping.
 ```
@@ -1496,14 +1631,23 @@ Decisions adopted from design review:
      drivers/loads; conservative deps in query_unknown.dependencies; UNKNOWN
      absorption; deterministic reason rank/merge; numeric stats/conflict
      semantics fixed in §3.4.
-  D9 (r3 P1; refined by r4 D15) (1,0) placeholder-vs-declaration rule:
-     UNKNOWN unknown_layout ONLY in unresolved closed placeholder context
-     (parent non-None / ref_select / layout_source=="unknown" / legacy flag, or
-     array_element with non-authoritative/unknown/ambiguous parent layout or
-     width mismatch); unmarked top-level declaration widths [1:0]=(1,0) parent
-     None and [3:0]=(3,0) parent None are known whole buses; unmarked write-only
-     array_element (1,0) child inheriting authoritative parent semantic array
-     layout/declared packed width is a known element bus; no
+  D9 (r3 P1; refined by r4 D15 and r5 D16) (1,0) placeholder-vs-declaration
+     rule: UNKNOWN unknown_layout ONLY in CLOSED placeholder shapes — width
+     None / extra.placeholder / layout_source=="unknown" / legacy flag, OR
+     failed typed array_element/nested array-chain (no authoritative
+     is_array/semantic root, broken/non-structural chain, width None/mismatch,
+     unknown/legacy root/intermediate), OR failed packed_member typed layout
+     (missing/unknown/legacy parent, incomplete/mismatched width/span/
+     out-of-bounds), OR residual unmarked bit-metadata-less (1,0) parent
+     non-None internal packedmd placeholder shape (`top.arr[1]`, parent
+     non-array/non-semantic). Blanket `parent is not None` NEVER enters
+     placeholder predicate. NOT placeholder/unknown: unmarked top-level
+     declaration widths [1:0]=(1,0) parent None and [3:0]=(3,0) parent None
+     exact whole buses; unmarked write-only 1D array_element and nested 2D/3D
+     array-chain elements inheriting authoritative array root/declared packed
+     width exact element buses; complete typed packed_member (read/write-only
+     packed or unpacked struct) exact member bus/bit; parented slice/bit with
+     bit_range/pbs/pbe metadata (`top.w[1:0]`) exact slice bus. No
      declaration-provenance graph change in P215.4c (full marker cleanup
      P215.6).
   D10 (r3 P2-1/P2-5) Resolution/kind naming single rule §3.2: existing-node
@@ -1523,19 +1667,40 @@ Decisions adopted from design review:
   D14 (r3 P2-4) Consistency reciprocity excludes per-node UNKNOWN from
       violation derivation, counts excluded.unknown/unknown_nodes, status
       violated > unknown > passed.
-  D15 (r4 P1) Array_element parent-layout inheritance: array_element child
-      lacking per-node semantic marker inherits authoritative parent semantic
-      array layout/declared packed width (parent is_array truthy or
-      layout_source=="semantic", parent layout_source != "unknown", not legacy
-      snapshot, parent width known non-None; packed-multidim parent extra={}
-      not authoritative) when child width known non-None and equals parent
-      declared packed width -> known element bus (width (1,0) or >1; exact
-      whole-target precision bus) or known scalar element (width (0,0)); never
-      bit. unknown_layout ONLY when parent layout None/unknown/ambiguous/
-      non-authoritative or parent/child width missing/mismatched or child width
-      None. Unmarked write-only element is NOT placeholder. Read and write-only
-      2-bit unpacked element fixture shapes pinned in F-TYPED-EXACT-CONTROLS/
-      F-ARRAY-MISSING; §2 probe row shape-dependent.
+  D15 (r4 P1; expanded by r5 §3.3/§17) Array_element/nested-chain parent-layout
+      inheritance: 1D array_element child lacking per-node semantic marker, and
+      nested multi-dimensional unmarked element leaves (`top.m[0][0]`,
+      `top.m[0][0][0]`), walk the parent chain through structural array
+      wrappers to an authoritative array root (root is_array truthy OR
+      layout_source=="semantic"; not unknown/legacy; numeric non-None declared
+      packed width). Intermediate chain nodes must be structural (existing, not
+      unknown/legacy, no bit-select metadata, array_element/ref_select=="element"
+      or unmarked width-None wrapper; numeric width if present matches root)
+      and target numeric width matches root declared width -> known element bus
+      (width (1,0) or >1; exact whole-target precision bus) or known scalar
+      element (width (0,0)); never bit. unknown_layout when no authoritative
+      root, unknown/legacy root/intermediate, broken/non-structural chain,
+      missing/non-numeric/mismatched width, or child width None. Unmarked
+      write-only element is NOT placeholder. Read+write-only 1D and nested
+      2D/3D fixture shapes pinned in F-TYPED-EXACT-CONTROLS/F-ARRAY-MISSING;
+      §2 probe row shape-dependent.
+  D16 (r5 P1) Packed-member resolution: node with extra.packed_member truthy
+      and parent exists, parent layout_source!="unknown", not legacy, width
+      numeric non-None, bit_range non-None, parent_bit_start/end ints non-None,
+      width length == abs(pbs-pbe)+1, span within parent offsets when parent
+      width numeric; parent width None accepted when typed member metadata is
+      complete/consistent (unpacked struct) -> known member bus (width (1,0)
+      or >1) or known bit (scalar (0,0) member with consistent bit_range/pbs/
+      pbe); otherwise unknown_layout. Read and write-only controlled
+      identically (no read-only marker assumption). Packed bit member select/
+      offset from semantic metadata only; no invented bit select for bus
+      members. Internal packedmd `top.arr[1]` has extra={} so never enters
+      packed_member path; remains residual placeholder negative control.
+      Unpacked struct `top.s.f` complete typed member under parent width None
+      is known sibling-layout bus; shared layout authority removes legacy
+      parent width-None claim guard (claim verified consistent with trace exact
+      bus). Controls in F-PACKED-MEMBER/F-TYPED-EXACT-CONTROLS/F-PROFILE-
+      PARITY/F-NAME-NONBIT/N-5/N-17.
 
 Remaining open questions / scheduler confirmations:
   Q1 Scheduler must actually add P215.4d with precondition/dependency and keep
@@ -1561,18 +1726,20 @@ Blockers/cautions:
   B3 Do not remove legacy snapshot/A02 guards; no snapshot v2/cache bump.
   B4 No query fallback resurrection under new names/flags.
 
-Readiness: revised r4 design card is ready for independent read-only FINAL
-DELTA design re-review of §3.3 + F-TYPED-EXACT-CONTROLS/F-ARRAY-MISSING + P2
-dispositions (§16); r2 P1-1..P1-5 (except superseded P1-5 wording) and
-P2-1..P2-6 remain closed (§14); r3 closes r2 P1-1 and addresses P2-1..P2-7
-(§15, historical; array_element wording superseded by r4); r4 closes r3 P1-1
-and P2-1/P2-2 (§16). Implementation remains blocked until final delta design
-re-review closes P0/P1 and scheduler records P215.4d/split decisions.
+Readiness: revised r5 design card is ready for independent read-only FINAL
+DELTA design re-review of §3.3 + §7 F-PACKED-MEMBER/F-TYPED-EXACT-CONTROLS/
+F-ARRAY-MISSING + P1/P2 dispositions (§17); r2 P1-1..P1-5 (except superseded
+P1-5 wording) and P2-1..P2-6 remain closed (§14); r3 closes r2 P1-1 and
+addresses P2-1..P2-7 (§15, historical); r4 closes r3 P1-1 and P2-1/P2-2
+(§16, historical; array_element parent-layout rule expanded by r5 §3.3/§17);
+r5 closes r4 P1-1 and P2-1/P2-2 (§17). Implementation remains blocked until
+final delta design re-review closes P0/P1 and scheduler records P215.4d/split
+decisions.
 ```
 
 ---
 
-## 14. r2 revision disposition summary (P1/P2; historical, r2 P1-5 (1,0) wording superseded by §3.3 r3/r4 and §15/§16)
+## 14. r2 revision disposition summary (P1/P2; historical, r2 P1-5 (1,0) wording superseded by §3.3 r3/r4/r5 and §15/§16/§17)
 
 ```text
 P1-1 closed by design:
@@ -1647,7 +1814,7 @@ P2-6 closed by design:
 
 ---
 
-## 15. r3 revision disposition summary (r2 P1-1 + P2-1..P2-7; historical; r3 array_element placeholder wording superseded by §3.3 r4 / §16)
+## 15. r3 revision disposition summary (r2 P1-1 + P2-1..P2-7; historical; r3 array_element placeholder wording superseded by §3.3 r4/r5 / §16/§17)
 
 ```text
 [r4 note: r3 P1-1 wording below treated unmarked array_element (1,0) as
@@ -1730,7 +1897,7 @@ implementation still blocked until that delta re-review closes P0/P1.
 
 ---
 
-## 16. r4 revision disposition summary (r3 P1-1 + P2-1/P2-2 + same-axis sanity check)
+## 16. r4 revision disposition summary (r3 P1-1 + P2-1/P2-2 + same-axis sanity check; historical — array_element parent-layout rule expanded and packed-member/parented-slice rules added by r5 §3.3/§17)
 
 ```text
 P1-1 (r3) fixed by design:
@@ -1803,4 +1970,98 @@ Readiness: r4 resolves r3 P1-1 and P2-1/P2-2; final delta design re-review of
 §3.3 + F-TYPED-EXACT-CONTROLS/F-ARRAY-MISSING + P2 dispositions (§16)
 suffices; implementation remains blocked until that delta re-review closes
 P0/P1. No source/test/tool/PLAN/CURRENT_TODO/CLAIMS/INDEX edit; no commit.
+```
+
+---
+
+## 17. r5 revision disposition summary (r4 P1-1 + P2-1/P2-2 + sanity-check evidence)
+
+```text
+P1-1 (r4) fixed by design — packed-member + closed placeholder predicate:
+  §3.3 step 3b restructured: 3b.1 semantic-marked array_element; 3b.2 parent-
+  chain array element inheritance (1D + nested multi-dim); 3b.3 complete typed
+  packed_member resolution with parent layout/width/bit_range/pbs/pbe/span
+  validation (scalar (0,0) member bit; read and write-only identical; parent
+  width None accepted only when member typed metadata complete/consistent for
+  unpacked struct; missing/unknown/legacy parent, width None/mismatch on
+  packed parent, missing bit_range/pbs/pbe, length/span mismatch/out-of-bounds
+  -> unknown_layout); 3b.4 otherwise unknown. §3.3 3d placeholder predicate is
+  now CLOSED (no blanket `parent is not None`): layout_source=="unknown"/
+  legacy; unresolved ref_select; extra.placeholder; failed typed array_element/
+  nested array-chain; failed packed_member; residual unmarked bit-metadata-
+  less (1,0) parent-non-None packedmd placeholder shape (`top.arr[1]` parent
+  non-array/non-semantic); 3e direct edge cannot override unknown; step 4
+  positive-control closure. Removed blanket parent-non-None placeholder
+  predicate from §3.3 3d, N-5, §3.4 row 7 and all restatements; updated §3.2
+  reason row, §3.4 rows 6/7/9/10/14 + P-1 preconditions, §3.6 profile row,
+  §3.7 --bits kind/whole-endpoint wording, §3.8 I5/I7/F3, §4.4 node_precision,
+  §5 3.3b row, §6 Step 5 gate, §9 unit metadata precedence rows, §10 C4/C6/C11,
+  §13 D9/D15/D16/readiness.
+P2-1 (r4) fixed by design — nested multi-dimensional write-only unpacked array
+  elements:
+  §3.3 step 3b.2 walks parent chain through structural array wrappers (existing
+  nodes, not unknown/legacy, no bit-select metadata, array_element/ref_select
+  ==element or unmarked width-None wrapper, numeric intermediate width matches
+  root) to authoritative array root (is_array truthy OR layout_source==
+  "semantic", not unknown/legacy, numeric non-None declared packed width);
+  target numeric width must match root declared width -> known element bus
+  (width (1,0) or >1) or scalar element (0,0); invalid/unknown/ambiguous/
+  broken chain/width mismatch -> unknown_layout. Pinned shapes: 2D write-only
+  `top.m[0]` width=None array_element -> `top.m[0][0]` width=(1,0) unmarked
+  leaf; 2D read+write semantic-marked `top.m[0]` -> unmarked `top.m[0][0]` +
+  semantic read `top.m[0][1]`; 3D write-only `top.m[0]` None -> `top.m[0][0]`
+  None unmarked wrapper -> `top.m[0][0][0]` (1,0) unmarked leaf; nested scalar
+  array bit child remains semantic bit metadata based. §2 probe row records
+  fresh graph/CLI/claim facts.
+P2-2 (r4) fixed by design — pinned controls:
+  F-TYPED-EXACT-CONTROLS pins packed-member read+write-only controls, nested
+  packed struct, unpacked struct, packed bit member, struct-array member,
+  nested 2D/3D write-only+read array elements, parented write-only slice
+  `top.w[1:0]`; asserts exact drivers/stats/claims, precision bus/bit,
+  resolution exact, no query_unknown, coarse_fallback false (per §3.4 exact-
+  row rule fixing legacy nested-array true), and closed placeholder negatives
+  remain unknown_layout. F-ARRAY-MISSING pins 1D read+write-only + nested 2D/3D
+  write-only+read array-element shapes + parented slice control + internal
+  packedmd negative; F-PACKED-MEMBER new row pins packed member read/write-
+  only shapes, nested packed `top.s.i.f`, unpacked struct `top.s.f`, packed
+  bit `top.s.g`, struct-array `top.s[0].f`, and internal packedmd `top.arr[1]`
+  negative. F-PACKEDMD-PRECISION/F-PROFILE-PARITY/F-BITS-ARGS/F-NAME-NONBIT/
+  N-5/N-17 aligned.
+Sanity-check evidence (fresh read-only probes at 501a335b, code unchanged):
+  - packed struct read+write-only `top.s.f`: width=(1,0) parent=top.s br=
+    '[2:1]' pbs=2 pbe=1 extra={packed_member:true}; CLI exact bus drivers
+    [top.d] dc=1 conflict none query_unknown None; claim verified; packed bit
+    `top.s.g` width=(0,0) br='[0]' pbs=pbe=0 exact bit verified.
+  - nested packed `top.s.i.f` width=(1,0) parent=top.s.i br='[2:1]' pbs=2 pbe=1
+    packed_member -> exact bus drivers [top.d].
+  - unpacked struct `top.s` width=None extra={}; `top.s.f` width=(1,0)
+    parent=top.s br='[1:0]' pbs=1 pbe=0 packed_member -> trace exact bus dc=1
+    drivers [top.d]; current claim unknown due legacy parent width-None guard;
+    r5 shared layout authority makes claim verified consistent with trace.
+  - struct array `top.s[0]` width=(2,0) array_element; `top.s[0].f`
+    width=(1,0) parent=None extra={} ordinary unmarked 2-bit whole bus.
+  - nested 2D write-only `top.m` is_array, `top.m[0]` width=None
+    array_element, `top.m[0][0]` width=(1,0) parent=top.m[0] extra={}; CLI
+    exact bus drivers [top.d] dc=1 conflict none (current coarse_fallback true
+    legacy bracket heuristic); claim verified. 2D read+write `top.m[0]`
+    semantic element, `top.m[0][0]` unmarked, `top.m[0][1]` semantic
+    ref_select element -> exact bus drivers [top.d], claim verified.
+  - nested 3D write-only `top.m` is_array, `top.m[0]` width=None
+    array_element, `top.m[0][0]` width=None unmarked wrapper, leaf
+    `top.m[0][0][0]` width=(1,0) extra={}; CLI exact bus drivers [top.d]
+    dc=1 conflict none claim verified (current coarse_fallback true).
+  - nested scalar array `top.m[0][0]` width=(0,0) br='[0]' pbs=pbe=0; bit child
+    `top.m[0][0][1]` semantic bit br='[1]' pbs=pbe=1.
+  - parented slice `top.w` width=(7,0) parent None; `top.w[1:0]` width=(1,0)
+    parent=top.w br='[1:0]' pbs=0 pbe=1 extra={}; CLI exact bus coarse_fallback
+    false drivers [top.d] (current stats dc=0 quirk) claim verified; NOT
+    placeholder despite parent non-None.
+  - internal packedmd negative `top.arr[1]` width=(1,0) parent=top.arr
+    br/pbs/pbe=None extra={}, parent extra={} no is_array/layout_source ->
+    residual closed placeholder shape remains unknown_layout.
+Readiness: r5 resolves r4 P1-1 and P2-1/P2-2; final delta design re-review of
+§3.3 + §7 F-PACKED-MEMBER/F-TYPED-EXACT-CONTROLS/F-ARRAY-MISSING + P1/P2
+dispositions (§17) suffices; implementation remains blocked until that delta
+re-review closes P0/P1. No source/test/tool/PLAN/CURRENT_TODO/CLAIMS/INDEX
+edit; no commit.
 ```
