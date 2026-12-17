@@ -3,15 +3,15 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-16（P215.3.2e 设计阶段：design review r1 NOT READY P0=0/P1=3/P2=10；建议拆 3.2e-1/3.2e-2；设计修订/独立复审 pending；当前项 P215.3.2e）
+> **最后更新**: 2026-12-17（P215.3.2e-1 milestone closed at 374f23ef；required gate 243 tests + static pass；C-249 verified；parent P215.3.2e 仍进行中，3.2e-2 尚未开始）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.3.2e class 4: always/function/struct/element-aware bit layout handoff** `[前置: P215.3.3a, P215.3.3b, P215.3.3c, P215.3.3d]` `<进行中>`（3.2e-1 implementation merged at 0068e00f；WIP round4 READY P0=0/P1=0；closure review/gate pending；3.2e-2 尚未开始；task card [P215_3_2E_CLASS4_LAYOUT.md](docs/dev/P215_3_2E_CLASS4_LAYOUT.md)）
+- **当前 item**: **P215.3.2e class 4: always/function/struct/element-aware bit layout handoff** `[前置: P215.3.3a, P215.3.3b, P215.3.3c, P215.3.3d]` `<进行中>`（3.2e-1 milestone 已关闭 at 374f23ef；required gate 243 tests + static pass；C-249 verified；3.2e-2 尚未开始；父项 P215.3.2e 仍进行中；task card [P215_3_2E_CLASS4_LAYOUT.md](docs/dev/P215_3_2E_CLASS4_LAYOUT.md)）
 - **前置与选择**: P215.3.3c/3.3d 已收口；P215.3.2e 的 3.3a/b/c/d 前置全部完成，是下一 element/struct/always owner 并阻塞 P215.3.2f/g；P215.4 final fallback deletion 仍被 3.2e/f/g 阻塞。
-- **刚完成**: **P215.3.3d port declaration layout authority incl. explicit unknown** `<已完成>`（required gate 105 tests + static pass；C-248 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=3 at 2504a638；cache 5.17/graph 74；array-bridge regression fixed；full canonical deferred to P215.6 per user；详见 [P215_3_3D_PORT_LAYOUT.md](docs/dev/P215_3_3D_PORT_LAYOUT.md)）
+- **刚完成**: **P215.3.2e-1 milestone**（element/select layout + per-leaf metadata；required gate 243 tests + static pass；C-249 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=3 at 374f23ef；cache 5.18/graph 75；parent P215.3.2e 仍进行中，3.2e-2 尚未开始；详见 [P215_3_2E_CLASS4_LAYOUT.md](docs/dev/P215_3_2E_CLASS4_LAYOUT.md)）
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。

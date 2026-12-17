@@ -1136,3 +1136,21 @@ W-P2-10 closed: trailing-parser wording is "admission use unchanged and
       3.3c-owned", not "display-only" for `_is_whole_declaration_destination` /
       `_replication_ref`.
 ```
+
+## 15. Milestone 3.2e-1 closure
+
+```text
+status:          CLOSED milestone 3.2e-1; parent P215.3.2e remains IN PROGRESS for 3.2e-2
+target HEAD:     374f23ef
+required gate:   /tmp/gate_p215_3_2e_1_required2.log sha256 bf9c788d…
+                 243 required tests passed; static no-pytest gate all pass
+                 fingerprint 3210c995c545; cache 5.18/graph 75/snapshot 1.0
+code/test/tool:  1dbea5b9..374f23ef b733285e…
+full diff:       534e84db…
+closure review:  READY WITH CAVEATS P0=0/P1=0/P2=3 at 374f23ef;
+                 docs/validation/reviews/2026-12-17_374f23ef_closure.md
+                 sha256 bbc81d27…; safe to close milestone 3.2e-1
+C-249:           verified
+next:            3.2e-2 (function/always/struct/class-property layout) in same
+                 P215.3.2e leaf; P215.3.2f/g/P215.4 remain blocked on parent
+```
