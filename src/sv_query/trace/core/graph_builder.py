@@ -45,6 +45,12 @@ def _array_element_meta(node_id, node):
         return node.parent, not node_id.rsplit("[", 1)[-1].rstrip("]").isdigit()
     m = match(r"^(.+)\[([^\]]+)\]$", node_id)
     return (m.group(1), not m.group(2).isdigit()) if m else (None, False)
+def _backfill_array_element_width(node, parent) -> None:
+    """Only a non-authoritative placeholder may take the array parent width."""
+    if (node.width in (None, (1, 0)) and not has_authoritative_layout(node)
+            and parent.width not in (None, (1, 0))):
+        node.width, node.is_signed = parent.width, parent.is_signed
+        node.bit_range = node.parent_bit_start = node.parent_bit_end = None
 class GraphBuilder:
     def __init__(self, adapter: SemanticAdapter, target_module: str | None = None):
         """[Phase 3 2026-07-11] GraphBuilder + target_module filter.
@@ -617,10 +623,7 @@ class GraphBuilder:
             parent = self.graph.get_node(parent_id) if parent_id else None
             if node is None or parent is None or not (parent.extra or {}).get("is_array"):
                 continue
-            if (not has_authoritative_layout(node)
-                    and parent.width not in (None, (1, 0))):
-                node.width, node.is_signed = parent.width, parent.is_signed
-                node.bit_range = node.parent_bit_start = node.parent_bit_end = None
+            _backfill_array_element_width(node, parent)
             node.parent = parent_id
             node.extra.setdefault("array_element", True)
             if dynamic:
@@ -628,14 +631,12 @@ class GraphBuilder:
 
     def _apply_packed_member_layout(self):
         apply_packed_member_layout(GraphBuildContext(
-            self.graph, self.adapter,
-            struct_members=self._struct_members,
+            self.graph, self.adapter, struct_members=self._struct_members,
             struct_layouts=self._struct_layouts))
 
     def _expand_struct_assignments(self):
         expand_struct_assignments(GraphBuildContext(
-            self.graph, self.adapter,
-            struct_members=self._struct_members,
+            self.graph, self.adapter, struct_members=self._struct_members,
             struct_layouts=self._struct_layouts))
 
     def _create_hierarchical_bit_nodes(self):

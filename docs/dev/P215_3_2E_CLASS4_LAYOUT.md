@@ -1111,11 +1111,18 @@ W-P2-2 closed: IDEMPOTENCE-WIDTH now captures the element width at the real
 W-P2-3 closed: STALE single-level `p[0]` with its parent is unknown, and the
       older payload shape with no `resolved_driver` is also forced unknown when
       `legacy_expression_layout` is set (no false-verified path remains).
+      **Conservative scope (P2-B round 3)**: on a marker-less legacy snapshot,
+      every claim-relevant DRIVER edge without `resolved_driver` forces unknown
+      for **all** such claims, including whole-signal copies.  This is accepted
+      per design §8.1; fresh marked graphs are unchanged (control test).
 W-P2-4 closed: `bit_select_handler`/`bit_expansion`/`graph_builder.
       _fix_array_element_widths` all use `has_authoritative_layout` so
       `semantic` and explicit `unknown` are read-only on width (structural
-      parent/array_element still applied).  The array test uses a known-width
-      parent + unknown-tag child, plus the all-passes unknown test.
+      parent/array_element still applied).  The array pass also restored the
+      placeholder condition (`node.width in (None,(1,0))`), so an untagged
+      known-width child is never overwritten by the parent.  Tests cover a
+      known-width parent + unknown child, an untagged known-width child, a
+      plain placeholder backfill, and the all-passes unknown case.
 W-P2-5 closed: LIVE-COARSE now also asserts the bit claim verdict is not
       `verified` (and the whole-element driver claim is verified).
 W-P2-6 closed: E-INTERFACE-ELEM pins the positive explicit-member shape

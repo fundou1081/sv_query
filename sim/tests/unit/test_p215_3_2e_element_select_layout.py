@@ -454,13 +454,17 @@ def test_array_pass_does_not_backfill_unknown_child_of_known_parent(monkeypatch)
     unknown_child.extra["layout_source"] = "unknown"
     plain_child = TraceNode(id="top.arr[1]", name="arr[1]", module="top",
                             kind=NodeKind.SIGNAL, width=None)
-    for node in (parent, unknown_child, plain_child):
+    known_child = TraceNode(id="top.arr[2]", name="arr[2]", module="top",
+                            kind=NodeKind.SIGNAL, width=(7, 0))
+    for node in (parent, unknown_child, plain_child, known_child):
         builder.graph.add_trace_node(node)
     monkeypatch.setattr(gb_mod.GraphBuilder, "_mark_unpacked_arrays",
                         lambda self: None)
     gb_mod.GraphBuilder._fix_array_element_widths(builder)
     # Explicit unknown is read-only for width even with a known-width parent.
     assert unknown_child.width is None
+    # An untagged known width is not a placeholder and must not be overwritten.
+    assert known_child.width == (7, 0)
     # Structural duties still run; a plain placeholder still backfills.
     assert unknown_child.parent == "top.arr"
     assert unknown_child.extra.get("array_element") is True
@@ -667,6 +671,28 @@ endmodule"""
         stale, "top.p[0]", "top.y") is True
     assert verification._claim_unknown_layout_reason(
         stale, "top.y", "top.p[0]", set()) != ""
+
+
+def test_stale_no_resolved_driver_whole_copy_is_unknown():
+    """Conservative scope: a whole-signal legacy copy is also forced unknown."""
+    src = """module top();
+  logic [7:0] p;
+  logic [7:0] y;
+  assign y = p;
+endmodule"""
+    graph = _graph(src)
+    assert verification._claim_unknown_layout_reason(
+        graph, "top.y", "top.p", set()) == ""  # fresh marked graph verifies
+    payload = copy.deepcopy(graph.to_dict())
+    for key in ("element_layout_authority", "expression_layout_authority"):
+        payload.pop(key, None)
+    for edge in payload.get("edges", []):
+        if edge.get("src") == "top.p" and edge.get("dst") == "top.y":
+            (edge.get("extra") or {}).pop("resolved_driver", None)
+    stale = SignalGraph.from_dict(payload)
+    apply_snapshot_provenance(stale, payload)
+    assert verification._claim_unknown_layout_reason(
+        stale, "top.y", "top.p", set()) != ""
 
 
 def test_fresh_snapshot_element_claim_is_marked():
