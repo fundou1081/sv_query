@@ -1,6 +1,6 @@
 # TESTING.md — 测试指南
 
-> 最后更新: 2026-12-16 (P215.3.3d port layout: closed via required gate; full canonical deferred)
+> 最后更新: 2026-12-17 (P215.3.2e closed: 3.2e-1 + 3.2e-2 required gates; full canonical deferred)
 
 ## 📌 当前基线（**引用** [docs/INDEX.md 当前基线](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)）
 

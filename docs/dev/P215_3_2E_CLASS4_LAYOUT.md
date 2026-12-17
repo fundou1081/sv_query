@@ -1157,3 +1157,23 @@ final addendum:  READY P0=0/P1=0/P2=1 (stale PLAN closure note); docs-only
 next:            3.2e-2 (function/always/struct/class-property layout) in same
                  P215.3.2e leaf; P215.3.2f/g/P215.4 remain blocked on parent
 ```
+
+## 16. P215.3.2e final closure
+
+```text
+status:          CLOSED as a PLAN item (both milestones closed)
+target HEAD:     df0ec7c7
+required gate:  /tmp/gate_p215_3_2e_2_required2.log sha256 20edcb1f…
+                 290 required tests passed; static no-pytest gate all pass
+                 fingerprint 3210c995c545; cache 5.19/graph 76/snapshot 1.0
+final closure:  READY WITH CAVEATS P0=0/P1=0 at df0ec7c7; artifact
+                 docs/validation/reviews/2026-12-17_df0ec7c7_closure.md
+                 sha256 aa0e1600…
+tree binding:    3.2e-2 e85b568b..df0ec7c7 code/test/tool 073984aa…
+                 overall P215.3.2e 1dbea5b9..df0ec7c7 code/test/tool eb359cd3…
+C-250:           verified (C-249 remains milestone 3.2e-1)
+residual:        task formal/output nodes not modeled (always-destination
+                 interpretation registered); conservative legacy no-resolved_driver
+                 unknown policy; full canonical deferred to P215.6
+next:            PLAN current item P215.3.2f; P215.3.2g and P215.4 stay blocked
+```
