@@ -3,13 +3,13 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-17（P215.3.2f 设计阶段：DevEco design worker 产出 cutover/whitelist 删除设计卡；独立 design review pending；当前项 P215.3.2f）
+> **最后更新**: 2026-12-17（P215.3.2f 设计阶段：design review r1 NOT READY P1=5；设计 r2 已修订；design re-review pending；当前项 P215.3.2f）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.3.2f delete target_cutover whitelist after all classes owned** `[前置: P215.3.2e]` `<进行中>`（设计阶段：design card [P215_3_2F_CUTOVER_DELETION.md](docs/dev/P215_3_2F_CUTOVER_DELETION.md) 已由 DevEco worker 产出；独立设计复审 pending；尚未实现代码/测试）
+- **当前 item**: **P215.3.2f delete target_cutover whitelist after all classes owned** `[前置: P215.3.2e]` `<进行中>`（设计阶段：design review r1 NOT READY P1=5；design card [P215_3_2F_CUTOVER_DELETION.md](docs/dev/P215_3_2F_CUTOVER_DELETION.md) r2 已修订；design re-review pending；尚未实现代码/测试）
 - **前置与选择**: P215.3.2e 已收口；P215.3.2f 前置满足，是下一双 producer 删除项；P215.3.2g 依赖 P215.3.2f，P215.4 仍被 P215.3.2f/g 阻塞。
 - **刚完成**: **P215.3.2e class 4** `<已完成>`（3.2e-1 + 3.2e-2；required gate 290 tests + static pass；C-250 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=2 at df0ec7c7；cache 5.19/graph 76；详见 [P215_3_2E_CLASS4_LAYOUT.md](docs/dev/P215_3_2E_CLASS4_LAYOUT.md)）
 - **阶段结论**:
