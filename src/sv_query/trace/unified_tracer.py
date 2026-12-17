@@ -1281,10 +1281,47 @@ class UnifiedTracer:
         )
         return sorted(rows, key=lambda n: str(getattr(n, "id", n)))
 
-    @property
-    def last_endpoint_fallback(self):
-        """P213.4.2: metadata from the most recent typed bit fallback."""
-        return getattr(self._signal_tracer, "last_endpoint_fallback", None)
+    def trace_fanout_outcome(
+        self,
+        signal: str,
+        module: str = None,
+        depth: int | None = None,
+        include_clock: bool = False,
+        include_reset: bool = False,
+        include_control: bool = False,
+        include_conditional: bool = False,
+    ):
+        """Trace fanout returning the immutable shared QueryOutcome."""
+        self.build_graph(required_capabilities={"graph", "mig"})
+        outcome = self._signal_tracer.trace_fanout_outcome(
+            signal, module, depth,
+            include_clock=include_clock,
+            include_reset=include_reset,
+            include_control=include_control,
+            include_conditional=include_conditional,
+        )
+        from .core.query.query_provenance import QueryOutcome
+        nodes = tuple(sorted(outcome.nodes,
+                             key=lambda n: str(getattr(n, "id", n))))
+        return QueryOutcome(nodes, outcome.unknown)
+
+    def trace_fanin_outcome(self, signal: str, module: str = None,
+                            depth: int | None = None,
+                            include_clock: bool = False,
+                            include_reset: bool = False,
+                            include_control: bool = False):
+        """Trace fanin returning the immutable shared QueryOutcome."""
+        self.build_graph(required_capabilities={"graph", "mig"})
+        outcome = self._signal_tracer.trace_fanin_outcome(
+            signal, module, depth,
+            include_clock=include_clock,
+            include_reset=include_reset,
+            include_control=include_control,
+        )
+        from .core.query.query_provenance import QueryOutcome
+        nodes = tuple(sorted(outcome.nodes,
+                             key=lambda n: str(getattr(n, "id", n))))
+        return QueryOutcome(nodes, outcome.unknown)
 
     def trace_fanin(self, signal: str, module: str = None, depth: int | None = None,
                     include_clock: bool = False, include_reset: bool = False,
@@ -1316,17 +1353,21 @@ class UnifiedTracer:
         chain.loads.sort(key=lambda n: str(getattr(n, "id", n)))
         return chain
 
+    def trace_fanin_detailed_outcome(self, signal: str, module: str = None,
+                                     depth: int | None = None):
+        """Return (DriverInfo exact-only list, QueryOutcome)."""
+        self.build_graph(required_capabilities={"graph", "mig"})
+        rows, outcome = self._signal_tracer.trace_fanin_detailed_outcome(
+            signal, module, depth)
+        rows = sorted(rows, key=lambda d: (
+            getattr(d, "distance", None) or 0, str(getattr(d, "id", ""))))
+        from .core.query.query_provenance import QueryOutcome
+        nodes = tuple(sorted(outcome.nodes,
+                             key=lambda n: str(getattr(n, "id", n))))
+        return rows, QueryOutcome(nodes, outcome.unknown)
+
     def trace_fanin_detailed(self, signal: str, module: str = None, depth: int | None = None) -> list:
-        """[方案C] Trace signal fanin with detailed driver information
-
-        Args:
-            signal: signal name
-            module: module name (optional)
-            depth: 1=direct drivers only, N=recursive N levels, None=recursive all
-
-        Returns:
-            List[DriverInfo] - 驱动信息列表
-        """
+        """[方案C] Trace signal fanin with detailed driver information"""
         self.build_graph(required_capabilities={"graph", "mig"})
         rows = self._signal_tracer.trace_fanin_detailed(signal, module, depth)
         return sorted(rows, key=lambda d: (

@@ -43,13 +43,16 @@ def _cg_summary(cg) -> dict:
 
 
 def _sampling_dict(item) -> dict:
-    return {
+    payload = {
         "coverpoint": item.cp_name,
         "signal_raw": item.signal_raw,
         "sampled": list(item.sampled),
         "drivers": list(item.drivers),
         "missing": list(item.missing),
     }
+    if getattr(item, "query_unknown", None):
+        payload["query_unknown"] = list(item.query_unknown)
+    return payload
 
 
 def _coverpoint_ref(item) -> dict:
@@ -213,6 +216,13 @@ def _coverpoints_payload(tracer, graph, signal: str, json_output: bool,
                          pretty: bool) -> dict:
     resolved = resolve_signal(graph, signal)
     if not resolved.get("ok") or resolved.get("resolved") not in graph:
+        if resolved.get("query_unknown") is not None or resolved.get("status") in (
+                "bit_unknown", "packed_element_missing",
+                "array_element_missing", "unresolved_layout"):
+            unknown = resolved.get("query_unknown")
+            reason = unknown.reason if unknown is not None else resolved.get("status")
+            _fail(f"signal unknown: {signal!r}: {reason}", json_output, pretty,
+                  command="trace_coverpoints")
         if not _is_relative_class_property(graph, signal):
             _fail(f"signal not found: {signal!r}", json_output, pretty,
                   command="trace_coverpoints")

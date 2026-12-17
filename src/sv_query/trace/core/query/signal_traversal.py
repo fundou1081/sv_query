@@ -18,8 +18,23 @@ from .expr_bit_mapping import (
     has_typed_child_from,
     packed_member_source_participates,
 )
+from .query_provenance import (
+    QueryOutcome,
+    QueryUnknown,
+    classify_node,
+    make_unknown,
+    merge_unknown,
+    resolve_target,
+    semantic_bit_index,
+    semantic_rel_bit,
+)
 
 logger = logging.getLogger(__name__)
+
+
+def _record_unknown(unknowns: list | None, kind: str, deps=()) -> None:
+    if unknowns is not None:
+        unknowns.append(make_unknown(kind, deps))
 
 
 class SignalTraversal(ExprBitMapper):
@@ -27,7 +42,8 @@ class SignalTraversal(ExprBitMapper):
 
     def _collect_all_drivers(self, signal_id: str, max_depth: int | None = None,
                              allow_cross_module: bool = True,
-                             scope_prefix: str | None = None) -> list[TraceNode]:
+                             scope_prefix: str | None = None,
+                             unknowns: list | None = None) -> list[TraceNode]:
         """[P2] 递归收集所有驱动,包括实例端口追溯
 
         Args:
@@ -39,7 +55,8 @@ class SignalTraversal(ExprBitMapper):
         # [iter_240] 跨模块跳转已是遍历的一步 (见 _trace_drivers_recursive 的对端注入),
         # 不再需要"零结果时补一条 MIG"的兜底。
         self._trace_drivers_recursive(signal_id, drivers, seen_ids, current_depth=0, max_depth=max_depth,
-                                      allow_cross_module=allow_cross_module, scope_prefix=scope_prefix)
+                                      allow_cross_module=allow_cross_module, scope_prefix=scope_prefix,
+                                      unknowns=unknowns)
         drivers = self._dedup_child_drivers(drivers, target_id=signal_id)
         unique = []
         id_seen = set()
@@ -115,6 +132,7 @@ class SignalTraversal(ExprBitMapper):
         allow_cross_module: bool = True,
         scope_prefix: str | None = None,
         bit_filter: int | None = None,
+        unknowns: list | None = None,
     ):
         """递归追溯驱动 —— **编排层**（规则实现见下方 `_rule_*` / `_handle_*`）。
 
@@ -134,8 +152,13 @@ class SignalTraversal(ExprBitMapper):
         if scope_prefix and not self._in_scope(signal_id, scope_prefix):
             return
         if signal_id not in self.graph.nodes():
-            self._trace_missing_node(signal_id, drivers, seen_ids,
-                                     current_depth, max_depth, allow_cross_module)
+            return
+
+        # Explicit unknown layout: do not traverse edges or answer.
+        layout = classify_node(self.graph, signal_id)
+        if layout.unknown is not None:
+            if unknowns is not None:
+                unknowns.append(layout.unknown)
             return
 
         seen_ids.add(signal_id)
@@ -156,14 +179,14 @@ class SignalTraversal(ExprBitMapper):
         if not has_driver_edge:
             self._expand_incoming_bit_select(signal_id, drivers, seen_ids,
                                              current_depth, max_depth, allow_cross_module,
-                                             bit_filter)
+                                             bit_filter, unknowns)
             if bit_filter is None and not drivers:
                 self._expand_bit_children(signal_id, drivers, seen_ids,
                                           current_depth, max_depth,
-                                          allow_cross_module)
+                                          allow_cross_module, unknowns)
         self._maybe_lift_to_parent_bus(signal_id, has_driver_edge, drivers, seen_ids,
                                        current_depth, max_depth, allow_cross_module,
-                                       bit_filter)
+                                       bit_filter, unknowns)
 
         # [iter_300 / PLAN P12] packed 成员位：换到父聚合位后继续追（p.a[1] → p[5]）
         if (bit_filter is not None and not has_driver_edge
@@ -174,19 +197,9 @@ class SignalTraversal(ExprBitMapper):
                 if parent_id not in seen_ids:
                     self._trace_drivers_recursive(
                         parent_id, drivers, seen_ids, current_depth + 1, max_depth,
-                        allow_cross_module, bit_filter=parent_bit)
+                        allow_cross_module, bit_filter=parent_bit, unknowns=unknowns)
                 if drivers:
                     return
-
-        # [iter_296 / PLAN P8.1] 字面量位（常量没有源边，需要按表达式补）
-        if bit_filter is not None:
-            for cid in self._literal_bits_at(signal_id, bit_filter):
-                if cid in seen_ids:
-                    continue
-                cnode = self._node_any(cid)
-                if cnode is not None:
-                    drivers.append(cnode)
-                    seen_ids.add(cid)
 
         # ③~⑥ 只遍历本信号的前驱（O(入度)，不是全图 O(E)）
         direct_by_src = {}
@@ -213,7 +226,8 @@ class SignalTraversal(ExprBitMapper):
             # 边不存在：按"其他边类型"继续向上追溯（原实现行为）
             if edge is None:
                 self._recurse_if_unseen(src, drivers, seen_ids,
-                                        current_depth + 1, max_depth, allow_cross_module)
+                                        current_depth + 1, max_depth, allow_cross_module,
+                                        unknowns)
                 continue
 
             if edge.kind != EdgeKind.DRIVER:
@@ -223,10 +237,12 @@ class SignalTraversal(ExprBitMapper):
                 # ⑤ 连接边：按源节点类别分流
                 if edge.kind == EdgeKind.CONNECTION:
                     self._handle_connection_source(
-                        src, drivers, seen_ids, current_depth, max_depth, allow_cross_module)
+                        src, drivers, seen_ids, current_depth, max_depth, allow_cross_module,
+                        unknowns)
                     continue
                 self._recurse_if_unseen(src, drivers, seen_ids,
-                                        current_depth + 1, max_depth, allow_cross_module)
+                                        current_depth + 1, max_depth, allow_cross_module,
+                                        unknowns)
                 continue
 
             # ⑥ 驱动边：共享 resolver 已枚举该 (src,dst) 的全部 DRIVER 边。
@@ -238,51 +254,19 @@ class SignalTraversal(ExprBitMapper):
                     continue
                 self._trace_direct_driver_edge(
                     src, direct_edge, signal_id, bit_filter, drivers, seen_ids,
-                    current_depth, max_depth, allow_cross_module)
+                    current_depth, max_depth, allow_cross_module, unknowns)
 
         # [iter_295 / PLAN P7.1] 位节点已有自己的位驱动（多驱动/位覆盖）时，
         # F2 的父总线提升不会触发；这里补父总线的表达式/拷贝驱动（按位映射），
         # 保证多驱动场景两个源都在（如 assign y=a; assign y[3]=1'b1）。
         if bit_filter is not None and has_driver_edge:
             self._trace_parent_bit_drivers(
-                signal_id, drivers, seen_ids, current_depth, max_depth, allow_cross_module)
+                signal_id, drivers, seen_ids, current_depth, max_depth,
+                allow_cross_module, unknowns)
 
     # ------------------------------------------------------------------
     # 6 类规则的具体实现
     # ------------------------------------------------------------------
-
-    def _bit_in_bus_range(self, signal_id: str) -> bool:
-        if ":" in signal_id or "[" not in signal_id:
-            return False
-        bit = self._bit_index_of(signal_id)
-        if bit is None:
-            return False
-        base = signal_id.rsplit("[", 1)[0]
-        node = self.graph.get_node(base)
-        extra = (getattr(node, "extra", {}) or {}) if node is not None else {}
-        if extra.get("is_array"):
-            return False  # array index, not a packed bit
-        pair = declared_width_pair(node)
-        if pair is None or pair in ((0, 0), (1, 0)) or extra.get("placeholder"):
-            return True  # unknown/placeholder width: do not prune conservatively
-        return min(pair) <= bit <= max(pair)
-
-    def _trace_missing_node(self, signal_id, drivers, seen_ids,
-                            current_depth, max_depth, allow_cross_module):
-        """节点不在图里：part-select 范围保持空答；位查询回退到父总线。
-
-        [iter_290 / P5.1] 回退时把**位索引**传下去：父总线的 BIT_SELECT 子节点
-        只取覆盖该位的切片，避免跨位污染。
-        """
-        if ":" in signal_id:
-            return  # [iter_126] part-select 范围 [a:b] 保持空答 (locked truth)
-        bit = self._bit_index_of(signal_id)
-        if bit is None or not self._bit_in_bus_range(signal_id):
-            return
-        base = signal_id.rsplit("[", 1)[0]
-        if base in self.graph.nodes() and base not in seen_ids:
-            self._trace_drivers_recursive(base, drivers, seen_ids, current_depth,
-                                          max_depth, allow_cross_module, bit_filter=bit)
 
     def _has_incoming_driver(self, signal_id: str) -> bool:
         """是否存在指向本节点的 DRIVER 边（BIT_SELECT 不算）。"""
@@ -294,15 +278,8 @@ class SignalTraversal(ExprBitMapper):
 
     def _expand_bit_children(self, signal_id: str, drivers: list[TraceNode], seen_ids: set,
                              current_depth: int, max_depth: int | None,
-                             allow_cross_module: bool) -> None:
-        """No driver on a packed bus -> aggregate drivers of its bit nodes.
-
-        Some packed-bus assignments only create bit-slice nodes (e.g.
-        ``packed_bus[12] <- ...``) and no incoming edge on the parent
-        bus.  For fanin of the bus, recurse into direct ``bus[`` children.
-        This is a query-level aggregation; it does not add synthetic graph
-        edges (and therefore does not change path semantics).
-        """
+                             allow_cross_module: bool, unknowns: list | None = None) -> None:
+        """No driver on a packed bus -> aggregate drivers of its bit nodes."""
         for nid in list(self.graph.nodes()):
             node = self.graph.get_node(nid)
             if node is None or nid == signal_id or nid in seen_ids:
@@ -311,25 +288,19 @@ class SignalTraversal(ExprBitMapper):
                 continue
             self._trace_drivers_recursive(
                 nid, drivers, seen_ids, current_depth + 1, max_depth,
-                allow_cross_module)
+                allow_cross_module, unknowns=unknowns)
 
     @staticmethod
     def _is_bit_child_node(node, signal_id: str, nid: str) -> bool:
         parent = getattr(node, "parent", None)
-        if parent == signal_id:
-            return node.bit_range is not None or node.parent_bit_start is not None
-        # Unresolved parameterized ids (`gray_out[WIDTH-1:0]`) have no parent
-        # metadata; retain the structural prefix fallback for them.
-        prefix = signal_id + "["
-        return parent is None and nid.startswith(prefix) and "]" in nid[len(prefix):]
+        if parent != signal_id:
+            return False
+        return node.bit_range is not None or node.parent_bit_start is not None
 
     def _expand_incoming_bit_select(self, signal_id, drivers, seen_ids,
                                     current_depth, max_depth, allow_cross_module,
-                                    bit_filter=None):
-        """无 DRIVER 时，先追"位 → 本节点"的 BIT_SELECT 子节点（如 modport 实例）。
-
-        [iter_290 / P5.1] `bit_filter` 给定时只追覆盖该位的切片。
-        """
+                                    bit_filter=None, unknowns: list | None = None):
+        """无 DRIVER 时，先追"位 → 本节点"的 BIT_SELECT 子节点（如 modport 实例）。"""
         for src in self.graph.predecessors(signal_id):
             dst = signal_id
             edge = self.graph.get_edge(src, dst)
@@ -340,9 +311,11 @@ class SignalTraversal(ExprBitMapper):
             child_bit = bit_filter
             if bit_filter is not None:
                 child_bit = self._rel_bit(src, bit_filter)  # 切片内相对位
+                if child_bit is None:
+                    continue
             self._trace_drivers_recursive(src, drivers, seen_ids, current_depth,
                                           max_depth, allow_cross_module,
-                                          bit_filter=child_bit)
+                                          bit_filter=child_bit, unknowns=unknowns)
 
     def _has_real_incoming(self, node_id: str) -> bool:
         """True when node has a non-structural DRIVER/CONNECTION incoming edge."""
@@ -365,34 +338,16 @@ class SignalTraversal(ExprBitMapper):
             return None
         return parent
 
-    def _legacy_parent_bus_target(self, signal_id: str) -> str | None:
-        liftable = {"SIGNAL", "PORT_OUT", "PORT_IN", "REG"}
-        for dst in self.graph.successors(signal_id):
-            edge = self.graph.get_edge(signal_id, dst)
-            if edge is None or edge.kind != EdgeKind.BIT_SELECT:
-                continue
-            dst_node = self.graph.get_node(dst)
-            if dst_node is not None and dst_node.kind.name in liftable:
-                return dst
-        return None
-
     def _parent_bus_target(self, signal_id: str) -> str | None:
-        """Resolve the semantic parent bus for a leaf/bit node lift.
-
-        The node's own ``parent`` metadata is authoritative. Hierarchy/scope
-        aggregate nodes also receive BIT_SELECT edges (generate scopes contain
-        every member bit), so scanning successors can lift a leaf bit into its
-        enclosing scope and pull in sibling signals. Legacy nodes without
-        parent metadata keep the BIT_SELECT-successor fallback.
-        """
+        """Resolve the semantic parent bus for a leaf/bit node lift (metadata only)."""
         node = self.graph.get_node(signal_id)
         parent = getattr(node, "parent", None) if node is not None else None
         if parent and parent != signal_id:
             return self._declared_parent_bus(parent)
-        return self._legacy_parent_bus_target(signal_id)
+        return None
 
     def _packed_parent_participates(self, member_id: str, parent: str):
-        """True/False: proven participation; unknown is conservatively True."""
+        """True/False/None: proven participation / nonparticipation / unknown."""
         member = self.graph.get_node(member_id)
         if member is None or not (member.extra or {}).get("packed_member"):
             return True
@@ -401,20 +356,17 @@ class SignalTraversal(ExprBitMapper):
             results.append(packed_member_source_participates(
                 self.graph, candidate.edge, member))
         if not results:
+            return None
+        if any(result is True for result in results):
             return True
-        return any(result is not False for result in results)
+        if any(result is None for result in results):
+            return None
+        return False
 
     def _maybe_lift_to_parent_bus(self, signal_id, has_driver_edge, drivers, seen_ids,
                                   current_depth, max_depth, allow_cross_module,
-                                  bit_filter=None):
-        """位级查询提升：叶子位（无任何真实来源）沿 BIT_SELECT 出边提到父总线。
-
-        三个否定条件缺一不可（iter_126/128/132 的教训，详见 git 历史）：
-          - 无 incoming DRIVER：有直接驱动就不该绕到父 struct/总线（会带回兄弟字段）
-          - 无 incoming CONNECTION：generate per-entry 位有真实来源，提升会把各 entry 串起来
-          - drivers 为空：递归中间节点不提升（否则 seen 污染兄弟位）
-        提升目标限 data 类节点，避免把 interface 实例（INSTANTIATED_MODULE）当总线。
-        """
+                                  bit_filter=None, unknowns=None):
+        """位级查询提升：叶子位（无任何真实来源）沿声明的父总线提升。"""
         if has_driver_edge or ":" in signal_id:
             return
         if self._has_incoming_connection(signal_id):
@@ -435,48 +387,29 @@ class SignalTraversal(ExprBitMapper):
                         self._trace_drivers_recursive(
                             parent_id, drivers, seen_ids, current_depth + 1,
                             max_depth, allow_cross_module,
-                            bit_filter=parent_bit)
+                            bit_filter=parent_bit, unknowns=unknowns)
                     return
-
-        # [iter_290 / PLAN P5.2 F2] 位节点死胡同：递归到这里时 drivers 已含该位节点
-        # （它只是"别人驱动列表里的一项"），但位节点本身没有 incoming 驱动
-        # （典型: assign s = a & b; assign y = s[3]; 的 s[3]）。
-        # 旧规则 "drivers 非空就不提升" 会停在死胡同, 丢掉 s 的真实驱动。
-        # 现在: 位节点 + 父总线**本身有 incoming** 时才补追父总线（总线粒度）;
-        # 父总线没有 incoming（顶层输入位）不提升, 保持原行为。
-        # 提升目标是节点声明的父总线，不是任意 BIT_SELECT 后继（generate scope
-        # 也聚合成员位；沿后继会把叶子位提升进 scope 并带出兄弟信号）。
         own_bit = self._bit_index_of(signal_id)
         if drivers and own_bit is None and not packed_member:
             return
         parent = self._parent_bus_target(signal_id)
         if parent is None or parent in seen_ids:
             return
-        if (packed_member
-                and self._packed_parent_participates(signal_id, parent) is not True):
-            return
+        if packed_member:
+            participates = self._packed_parent_participates(signal_id, parent)
+            if participates is False:
+                return
+            if participates is None:
+                _record_unknown(unknowns, "packed_member_unknown_mapping", [parent])
+                return
         if drivers and not self._has_any_incoming(parent):
             return
         self._trace_drivers_recursive(parent, drivers, seen_ids, current_depth + 1,
                                       max_depth, allow_cross_module,
-                                      bit_filter=own_bit)
-
-    # [iter_294 / PLAN P6.1] 表达式运算符 → 位依赖规则
-
-
-
-
-
-
+                                      bit_filter=own_bit, unknowns=unknowns)
 
     def _packed_parent_step(self, node_id: str, bit: int):
-        """[iter_300 / PLAN P12] packed 成员位 → 父聚合位的一步换算。
-
-        返回 (parent_id, parent_bit) 或 None：
-          - 成员总线（p.a，extra.packed_member）: p.a[k] ↔ p[lo + k]
-          - 成员的位节点（p.a[1]）: 父是成员总线 → (p.a, 1)
-        非 packed 成员返回 None（不改变普通信号语义）。
-        """
+        """packed 成员位 -> 父聚合位的一步换算（metadata only）。"""
         node = self.graph.get_node(node_id)
         if node is None:
             return None
@@ -489,7 +422,6 @@ class SignalTraversal(ExprBitMapper):
                 return None
             lo = min(node.parent_bit_start, node.parent_bit_end)
             return parent, lo + bit
-        # 成员的位节点（F3 建出）：id 的位索引就是成员内绝对位
         if (node_width(node) == 1
                 and parent_node is not None
                 and (parent_node.extra or {}).get("packed_member")
@@ -511,35 +443,11 @@ class SignalTraversal(ExprBitMapper):
             moved = True
         return (cur, pos) if moved else None
 
-    def _rel_bit(self, node_id: str, bit: int) -> int:
-        """[iter_294] 把"信号内的绝对位索引"换算成**该节点内的相对位**。
-
-        位节点（宽 1）的绝对索引是它在父总线里的位置，映射到自身时相对位 = 0；
-        切片节点 `a[7:4]` 的相对位 = bit - 4；普通总线原样返回。
-        """
-        node = self.graph.get_node(node_id)
-        if node is None:
-            return bit
-        if (node.extra or {}).get("array_element"):
-            return bit
-        if node_width(node) == 1 and node.parent_bit_start is not None:
-            return 0
-        import re as _re
-
-        m = _re.match(r"^(.*)\[(\d+):(\d+)\]$", node_id)
-        if m:
-            return bit - min(int(m.group(2)), int(m.group(3)))
-        # 单 bit 节点（ElementSelect 未设 parent_bit_start）→ 相对位 0
-        if _re.match(r"^.*\[\d+\]$", node_id):
-            return 0
-        return bit
+    def _rel_bit(self, node_id: str, bit: int) -> int | None:
+        """Metadata-only relative bit offset within a node."""
+        return semantic_rel_bit(self.graph, node_id, bit)
 
     def _parent_driver_sources(self, node_id: str):
-        """[iter_294 / PLAN P6.1] 位节点的**父总线** incoming DRIVER 边。
-
-        表达式驱动挂在总线上（`s = a & b` 的边是 `a → s`），不在 `s[3]` 上；
-        depth=1 的位查询也要按运算符映射这些父总线边。
-        """
         node = self.graph.get_node(node_id)
         parent = getattr(node, "parent", None) if node is not None else None
         if not parent or parent == node_id or parent not in self.graph.nodes():
@@ -554,12 +462,6 @@ class SignalTraversal(ExprBitMapper):
         return out
 
     def _parent_driver_loads(self, node_id: str):
-        """[iter_294 / PLAN P6.2] 位节点的**父总线** outgoing DRIVER 边。
-
-        表达式负载挂在总线上（`a & b` 的边是 `a → s`），不在 `a[3]` 上；
-        位查询 fanout 时必须把父总线的表达式边按位映射过来。
-        返回 [(succ, edge), ...]，排除自环与节点自身。
-        """
         node = self.graph.get_node(node_id)
         parent = getattr(node, "parent", None) if node is not None else None
         if not parent or parent == node_id or parent not in self.graph.nodes():
@@ -573,39 +475,23 @@ class SignalTraversal(ExprBitMapper):
                 out.append((succ, edge))
         return out
 
-
     def _bit_index_of(self, node_id: str) -> int | None:
-        """从节点 id 取单 bit 索引（`top.y[3]` → 3）；slice/总线/array 元素返回 None。
-
-        [iter_307 / PLAN P13.6] unpacked array 元素 id 也是 `mem[1]`，但它是
-        完整元素（宽度=元素宽度），不能当位节点；宽度 >1 的节点同理。
-        """
-        node = self.graph.get_node(node_id)
-        if node is not None:
-            if (node.extra or {}).get("array_element"):
-                return None
-            start = getattr(node, "parent_bit_start", None)
-            end = getattr(node, "parent_bit_end", None)
-            if start is not None and end is not None:
-                return start if start == end else None
-        m = re.search(r"\[(\d+)\]$", node_id)
-        if not m:
-            return None
-        return int(m.group(1))
+        """Semantic single-bit index from node metadata only (no id suffix)."""
+        return semantic_bit_index(self.graph, node_id)
 
     def _bit_in_range(self, child_id: str, bit: int) -> bool:
-        """`child_id` 这个切片是否覆盖父信号的 `bit` 位（无法判定时保守返回 True）。"""
+        """Metadata-only slice/bit coverage; no prefix/suffix heuristic."""
         node = self.graph.get_node(child_id)
-        if node is not None and node.parent_bit_start is not None:
-            end = node.parent_bit_end if node.parent_bit_end is not None else node.parent_bit_start
-            return node.parent_bit_start <= bit <= end
-
-        m = re.search(r"\[(\d+)(?::(\d+))?\]$", child_id)
-        if not m:
-            return True
-        hi = int(m.group(1))
-        lo = int(m.group(2)) if m.group(2) is not None else hi
-        return min(lo, hi) <= bit <= max(lo, hi)
+        if node is None:
+            return False
+        start = getattr(node, "parent_bit_start", None)
+        end = getattr(node, "parent_bit_end", None)
+        if start is None:
+            return False
+        if end is None:
+            end = start
+        lo, hi = sorted((int(start), int(end)))
+        return lo <= bit <= hi
 
     def _bit_select_parent(self, node_id: str) -> str | None:
         """位节点 → BIT_SELECT 出边指向的父总线（不存在返回 None）。"""
@@ -629,114 +515,97 @@ class SignalTraversal(ExprBitMapper):
         return False
 
     def _direct_source_plan(self, src, edge, signal_id, bit_filter):
-        """Source plan for one direct DRIVER edge (shared by query paths).
-
-        ``mapped`` means the edge maps to these exact operand ids.
-        ``fallback`` means the coarse source is also a dependency (unknown
-        mapping or a partly missing mapped bit node).  ``none`` means this
-        operand is known not to contribute (for example a fill).
-        """
+        """Source plan for one direct DRIVER edge: exact | none | unknown."""
+        src_node = self.graph.get_node(src)
+        if src_node is not None:
+            src_layout = classify_node(self.graph, src_node)
+            if src_layout.unknown is not None:
+                return "unknown", [], src_layout.unknown.kind
         if bit_filter is None:
-            return "fallback", []
-        mapped = self._expr_source_bits(edge, signal_id, bit_filter)
+            return "exact", [src], None
+        mapped, kind = self._expr_source_bits_outcome(edge, signal_id, bit_filter)
         if mapped is None:
-            return "fallback", []
+            return "unknown", [], kind or "legacy_expression_mapping"
         if not mapped:
-            return "none", []
+            return "none", [], None
         ids = []
         missing = False
         for sid in mapped:
-            if self._node_any(sid) is None:
+            if self.graph.get_node(sid) is None:
                 missing = True
             else:
                 ids.append(sid)
-        return ("fallback" if missing else "mapped"), ids
+        if missing:
+            return "unknown", ids, "unsupported_expression_mapping"
+        return "mapped", ids, None
 
     def _trace_direct_driver_edge(self, src, edge, signal_id, bit_filter,
                                   drivers, seen_ids, current_depth, max_depth,
-                                  allow_cross_module):
-        plan, ids = self._direct_source_plan(src, edge, signal_id, bit_filter)
+                                  allow_cross_module, unknowns=None):
+        plan, ids, kind = self._direct_source_plan(src, edge, signal_id, bit_filter)
         if plan == "none":
+            return
+        if plan == "unknown":
+            dep = [src] if src in self.graph.nodes() else []
+            _record_unknown(unknowns, kind, dep)
             return
         for sid in ids:
             if sid in seen_ids:
                 continue
-            node = self._node_any(sid)
+            node = self.graph.get_node(sid)
             if node is None:
                 continue
             drivers.append(node)
             seen_ids.add(sid)
-            if sid in self.graph.nodes():
-                self._trace_drivers_recursive(
-                    sid, drivers, seen_ids, current_depth + 1, max_depth,
-                    allow_cross_module, bit_filter=self._bit_index_of(sid))
-        if plan == "fallback":
-            self._append_source(src, drivers, seen_ids,
-                                current_depth, max_depth, allow_cross_module)
+            self._trace_drivers_recursive(
+                sid, drivers, seen_ids, current_depth + 1, max_depth,
+                allow_cross_module, bit_filter=self._bit_index_of(sid),
+                unknowns=unknowns)
 
     def _trace_parent_bit_drivers(self, signal_id, drivers, seen_ids,
-                                  current_depth, max_depth, allow_cross_module):
-        """[iter_295 / PLAN P7.1] 位节点：父总线与重叠切片驱动并入。
-
-        用于多驱动/位覆盖（`assign y = a; assign y[3] = 1'b1;`）：
-        位节点 y[3] 已有自己的驱动，F2 不会提升到父总线，但 y 的总线拷贝
-        仍然是 y[3] 的一个（同索引）驱动。
-
-        共享 resolver 同时给出未在 bit 级物化的重叠切片驱动（表达式 RHS
-        无法由 legacy expansion 展开的情况）；父总线驱动继续按位映射，
-        切片驱动保留 legacy 粒度（其源节点），两者都按 assignment 身份去重。
-        """
+                                  current_depth, max_depth, allow_cross_module,
+                                  unknowns=None):
         bit = self._bit_index_of(signal_id)
         if bit is None:
             return
         parent = getattr(self.graph.get_node(signal_id), "parent", None)
         for candidate in bit_driver_candidates(self.graph, signal_id, bit):
             if candidate.owner == "bit":
-                continue  # direct bit drivers are traversed by the caller
+                continue
             psrc, pedge = candidate.src, candidate.edge
             if candidate.owner == "slice":
-                # Coarse slice driver: either unexpanded expression RHS or a
-                # non-class-3 copy. It is a direct driver of this bit.
                 self._append_source(psrc, drivers, seen_ids,
-                                    current_depth, max_depth, allow_cross_module)
+                                    current_depth, max_depth, allow_cross_module,
+                                    unknowns)
                 continue
-            if "[" in psrc and ":" in psrc:
-                continue  # part-select aggregate duplicates the precise bit edge
             if has_typed_child_from(
                     self.graph, signal_id, pedge,
                     parent=parent):
-                continue  # exact typed bit children supersede the coarse parent
-            # 父总线边的 dst 是总线本身；位位置用绝对索引（y[1] → 1）
-            mapped = self._expr_source_bits(pedge, pedge.dst, bit)
-            if mapped is None or not mapped:
-                # None = no bit mapping; [] = known no dependency (e.g. fill).
                 continue
-            handled = False
+            mapped, kind = self._expr_source_bits_outcome(pedge, pedge.dst, bit)
+            if mapped is None:
+                dep = [psrc] if psrc in self.graph.nodes() else []
+                _record_unknown(unknowns, kind or "legacy_expression_mapping", dep)
+                continue
+            if not mapped:
+                continue
             missing = False
             for sid in mapped:
                 if sid in seen_ids:
-                    handled = True   # 依赖已由别的边满足，不再回退总线
                     continue
-                node = self._node_any(sid)
+                node = self.graph.get_node(sid)
                 if node is None:
                     missing = True
                     continue
                 drivers.append(node)
                 seen_ids.add(sid)
-                if sid in self.graph.nodes():
-                    self._trace_drivers_recursive(
-                        sid, drivers, seen_ids, current_depth + 1, max_depth,
-                        allow_cross_module, bit_filter=self._bit_index_of(sid))
-                handled = True
-            if missing or not handled:
-                if psrc in self.graph.nodes() and psrc not in seen_ids:
-                    node = self.graph.get_node(psrc)
-                    if node is not None:
-                        drivers.append(node)
-                        seen_ids.add(psrc)
-                    self._trace_drivers_recursive(
-                        psrc, drivers, seen_ids, current_depth + 1, max_depth,
-                        allow_cross_module)
+                self._trace_drivers_recursive(
+                    sid, drivers, seen_ids, current_depth + 1, max_depth,
+                    allow_cross_module, bit_filter=self._bit_index_of(sid),
+                    unknowns=unknowns)
+            if missing:
+                dep = [psrc] if psrc in self.graph.nodes() else []
+                _record_unknown(unknowns, "unsupported_expression_mapping", dep)
 
     def _handle_self_loop(self, src, drivers):
         """自环分两类：internal 标记 = 实例端口占位（跳过）；其他 = 真自依赖（保留）。"""
@@ -763,9 +632,16 @@ class SignalTraversal(ExprBitMapper):
                 return driver_edge
         return edge
 
-    def _append_source(self, src, drivers, seen_ids, current_depth, max_depth, allow_cross_module):
+    def _append_source(self, src, drivers, seen_ids, current_depth, max_depth,
+                       allow_cross_module, unknowns=None):
         """DRIVER 边的源：字面量是叶子（只追加），其他追加后继续向上追溯。"""
         node = self.graph.get_node(src)
+        if node is not None:
+            layout = classify_node(self.graph, node)
+            if layout.unknown is not None:
+                _record_unknown(unknowns, layout.unknown.kind,
+                                layout.unknown.dependencies)
+                return
         if node is not None and node.kind == NodeKind.CONST:
             if node.id not in seen_ids:
                 drivers.append(node)
@@ -774,19 +650,23 @@ class SignalTraversal(ExprBitMapper):
         if node is not None and node.id not in seen_ids:
             drivers.append(node)
         self._recurse_if_unseen(src, drivers, seen_ids, current_depth + 1,
-                                max_depth, allow_cross_module)
+                                max_depth, allow_cross_module, unknowns)
 
-    def _recurse_if_unseen(self, src, drivers, seen_ids, next_depth, max_depth, allow_cross_module):
+    def _recurse_if_unseen(self, src, drivers, seen_ids, next_depth, max_depth,
+                           allow_cross_module, unknowns=None):
         if src in self.graph.nodes() and src not in seen_ids:
             self._trace_drivers_recursive(src, drivers, seen_ids, next_depth,
-                                          max_depth, allow_cross_module)
+                                          max_depth, allow_cross_module,
+                                          unknowns=unknowns)
 
     def _handle_connection_source(self, src, drivers, seen_ids,
-                                  current_depth, max_depth, allow_cross_module):
+                                  current_depth, max_depth, allow_cross_module,
+                                  unknowns=None):
         """CONNECTION 边的源节点分流：实例输出端口 / 外部输入 / 中间线网 / 其他。"""
         node = self.graph.get_node(src)
         kind = node.kind.name if node is not None else None
-        args = (src, drivers, seen_ids, current_depth, max_depth, allow_cross_module)
+        args = (src, drivers, seen_ids, current_depth, max_depth,
+                allow_cross_module, unknowns)
         if kind == "PORT_OUT" and src.count(".") >= 2:
             self._handle_port_out_source(*args)
         elif kind == "PORT_IN":
@@ -794,47 +674,36 @@ class SignalTraversal(ExprBitMapper):
         elif kind == "SIGNAL":
             self._handle_wire_source(*args)
         else:
-            # 其他类别（REG 等）按"其他边类型"继续向上追（原实现 fallthrough 行为）
             self._recurse_if_unseen(src, drivers, seen_ids, current_depth + 1,
-                                    max_depth, allow_cross_module)
+                                    max_depth, allow_cross_module, unknowns)
 
     def _handle_port_out_source(self, src, drivers, seen_ids,
-                                current_depth, max_depth, allow_cross_module):
-        """实例输出端口 = 透明映射点（可能跨 wrapper 兄弟实例）。"""
+                                current_depth, max_depth, allow_cross_module,
+                                unknowns=None):
         node = self.graph.get_node(src)
         if node.id not in seen_ids:
             drivers.append(node)
             seen_ids.add(node.id)
         inst_path, port_name = src.rsplit(".", 1)
-
-        # 触发器 q/d 互补端口
         mate = {"q": "d", "d": "q"}.get(port_name)
         if mate:
             mate_id = f"{inst_path}.{mate}"
             if mate_id in self.graph.nodes() and mate_id not in seen_ids:
                 self._trace_drivers_recursive(mate_id, drivers, seen_ids,
-                                              current_depth + 1, max_depth, allow_cross_module)
-
+                                              current_depth + 1, max_depth,
+                                              allow_cross_module, unknowns=unknowns)
         if self._has_internal_driver(src):
-            # 实例内部有驱动：只沿 wrapper_passthrough 源继续
-            # （continuous/nonblocking = 真模块内部 assign，粒度停在此端口）
             for ps in self._wrapper_passthrough_sources(src):
-                # The wrapper passthrough source is a real driver-node itself;
-                # append it before recursing so transitive fanin includes it.
                 self._append_source(ps, drivers, seen_ids, current_depth + 1,
-                                    max_depth, allow_cross_module)
+                                    max_depth, allow_cross_module, unknowns)
         else:
-            # 真 wrapper 端口（无内部驱动）：跨到同模块类型的兄弟实例同名端口
             for sib in self._sibling_ports(inst_path, port_name):
                 self._recurse_if_unseen(sib, drivers, seen_ids, current_depth + 1,
-                                        max_depth, allow_cross_module)
+                                        max_depth, allow_cross_module, unknowns)
 
     def _handle_port_in_source(self, src, drivers, seen_ids,
-                               current_depth, max_depth, allow_cross_module):
-        """外部输入端口（无前驱）才是有效驱动源；有前驱则不追加也不递归。
-
-        （与旧实现一致：PORT_IN 分支自带 `continue`，不再落到"其他边类型"追溯。）
-        """
+                               current_depth, max_depth, allow_cross_module,
+                               unknowns=None):
         node = self.graph.get_node(src)
         if list(self.graph.predecessors(node.id)):
             return
@@ -843,22 +712,22 @@ class SignalTraversal(ExprBitMapper):
             seen_ids.add(node.id)
 
     def _handle_wire_source(self, src, drivers, seen_ids,
-                            current_depth, max_depth, allow_cross_module):
-        """中间线网：位桥中间节点继续追内部；普通线网作为驱动停靠。"""
+                            current_depth, max_depth, allow_cross_module,
+                            unknowns=None):
         node = self.graph.get_node(src)
         bus_parent = src.rsplit("[", 1)[0] if "[" in src else None
         bus_node = self.graph.get_node(bus_parent) if bus_parent else None
         if (bus_node is not None and bus_node.kind.name == "PORT_OUT"
                 and src in self.graph.nodes() and src not in seen_ids):
             self._trace_drivers_recursive(src, drivers, seen_ids, current_depth + 1,
-                                          max_depth, allow_cross_module)
+                                          max_depth, allow_cross_module,
+                                          unknowns=unknowns)
             return
         if node.id not in seen_ids:
             drivers.append(node)
             seen_ids.add(node.id)
 
     def _has_internal_driver(self, src: str) -> bool:
-        """该实例端口是否有真实内部驱动（任意非 internal 的 DRIVER 边指向它）。"""
         for p in self.graph.predecessors(src):
             for e in self.graph.get_edges(p, src):
                 if e.kind == EdgeKind.DRIVER and e.assign_type != "internal":
@@ -866,7 +735,6 @@ class SignalTraversal(ExprBitMapper):
         return False
 
     def _wrapper_passthrough_sources(self, src: str) -> list[str]:
-        """指向 src 的 wrapper_passthrough DRIVER 源（graph_builder 后处理加的直通边）。"""
         out = []
         for ps in self.graph.predecessors(src):
             for pe in self.graph.get_edges(ps, src):
@@ -877,12 +745,10 @@ class SignalTraversal(ExprBitMapper):
         return out
 
     def _incoming_pairs(self, signal_id: str):
-        """Yield only edges into signal_id (O(indegree))."""
         for src in self.graph.predecessors(signal_id):
             yield src, signal_id
 
     def _outgoing_pairs(self, signal_id: str):
-        """Yield only edges out of signal_id (O(outdegree))."""
         for dst in self.graph.successors(signal_id):
             yield signal_id, dst
 
@@ -903,115 +769,106 @@ class SignalTraversal(ExprBitMapper):
         return not list(self.graph.predecessors(src))
 
     def _find_drivers(self, signal_id: str, allow_cross_module: bool = True,
-                      scope_prefix: str | None = None) -> list[TraceNode]:
-        """[兼容] 直接驱动"""
+                      scope_prefix: str | None = None,
+                      unknowns: list | None = None) -> list[TraceNode]:
+        """Depth-1 direct drivers (exact graph facts only; unknown absorbed)."""
         if signal_id not in self.graph.nodes():
             return []
-        # [iter_154 C4-A] 类型级 class 属性非数据端点 (D3) — depth=1 同守卫
         _kn = self.graph.get_node(signal_id)
         if _kn is not None and _kn.kind.name == "CLASS_PROPERTY":
             return []
+        layout = classify_node(self.graph, signal_id)
+        if layout.unknown is not None:
+            _record_unknown(unknowns, layout.unknown.kind, layout.unknown.dependencies)
+            return []
 
         drivers = []
-        # [iter_296 / PLAN P8.1] depth=1 也补字面量位
-        _want = self._bit_index_of(signal_id)
-        if _want is not None:
-            for cid in self._literal_bits_at(signal_id, _want):
-                cnode = self._node_any(cid)
-                if cnode is not None and cnode.id not in {d.id for d in drivers}:
-                    drivers.append(cnode)
-        # [iter_272] 不再注入 MIG 虚拟对端 (实例级图跨模块是普通图边)。
         direct_by_src = {}
         for candidate in direct_driver_candidates(self.graph, signal_id):
             direct_by_src.setdefault(candidate.src, []).append(candidate.edge)
-        for src, dst in self._incoming_pairs(signal_id):
-            if dst == signal_id:
-                _edges = self.graph.get_edges(src, dst)
-                if not any(e.kind in DATA_EDGE_KINDS for e in _edges):
-                    continue
-                _direct = direct_by_src.get(src)
-                _edge = (_direct[0] if _direct else
-                         next((e for e in _edges if e.kind == EdgeKind.DRIVER),
-                              _edges[0]))
-                if self._is_dangling_bit_alias(signal_id, src, _edge):
-                    continue
-                # [iter_127 A3] 与 _trace_drivers_recursive 同规则: 跳过
-                # 实例输出端口 "模块内部驱动" internal 自环标记 (非真实源).
-                if src == dst:
-                    _loop_edges = self.graph.get_edges(src, dst)
-                    if any(
-                        getattr(e, "assign_type", "") == "internal"
-                        and e.kind == EdgeKind.DRIVER
-                        for e in _loop_edges
-                    ):
-                        continue
-                # [iter_294 / PLAN P6.1] 直接驱动统一走同一 source plan
-                if _edge is not None and _edge.kind == EdgeKind.DRIVER:
-                    for driver_edge in (_direct if _direct else [_edge]):
-                        if direct_edge_superseded(
-                                self.graph, signal_id, driver_edge):
-                            continue
-                        plan, ids = self._direct_source_plan(
-                            src, driver_edge, signal_id,
-                            self._bit_index_of(signal_id))
-                        if plan == "none":
-                            continue
-                        run_ids = {d.id for d in drivers}
-                        for sid in ids:
-                            node = self._node_any(sid)
-                            if node is not None and node.id not in run_ids:
-                                drivers.append(node)
-                                run_ids.add(node.id)
-                        if plan == "fallback":
-                            node = self.graph.get_node(src)
-                            if (node and self._in_scope(node.id, scope_prefix)
-                                    and node.id not in run_ids):
-                                drivers.append(node)
-                    continue
-                node = self.graph.get_node(src)
-                if node and self._in_scope(node.id, scope_prefix):
-                    drivers.append(node)
-
-        # [iter_294 / PLAN P6.1] 位节点：父总线表达式驱动与重叠切片驱动。
         want_bit = self._bit_index_of(signal_id)
+        for src, dst in self._incoming_pairs(signal_id):
+            if dst != signal_id:
+                continue
+            _edges = self.graph.get_edges(src, dst)
+            if not any(e.kind in DATA_EDGE_KINDS for e in _edges):
+                continue
+            _direct = direct_by_src.get(src)
+            _edge = (_direct[0] if _direct else
+                     next((e for e in _edges if e.kind == EdgeKind.DRIVER),
+                          _edges[0]))
+            if self._is_dangling_bit_alias(signal_id, src, _edge):
+                continue
+            if src == dst:
+                _loop_edges = self.graph.get_edges(src, dst)
+                if any(getattr(e, "assign_type", "") == "internal"
+                       and e.kind == EdgeKind.DRIVER for e in _loop_edges):
+                    continue
+            if _edge is not None and _edge.kind == EdgeKind.DRIVER:
+                for driver_edge in (_direct if _direct else [_edge]):
+                    if direct_edge_superseded(self.graph, signal_id, driver_edge):
+                        continue
+                    plan, ids, kind = self._direct_source_plan(
+                        src, driver_edge, signal_id, want_bit)
+                    if plan == "none":
+                        continue
+                    if plan == "unknown":
+                        dep = [src] if src in self.graph.nodes() else []
+                        _record_unknown(unknowns, kind, dep)
+                        continue
+                    for sid in ids:
+                        node = self.graph.get_node(sid)
+                        if (node is not None and node.id not in {d.id for d in drivers}
+                                and self._in_scope(node.id, scope_prefix)):
+                            drivers.append(node)
+                continue
+            node = self.graph.get_node(src)
+            if node and self._in_scope(node.id, scope_prefix):
+                drivers.append(node)
+
         if want_bit is not None:
             for candidate in bit_driver_candidates(self.graph, signal_id, want_bit):
                 if candidate.owner == "bit":
-                    continue  # direct bit edges already handled above
+                    continue
                 psrc, pedge = candidate.src, candidate.edge
                 if candidate.owner == "slice":
                     node = self.graph.get_node(psrc)
-                    if (node and self._in_scope(node.id, scope_prefix)
-                            and node.id not in {d.id for d in drivers}):
-                        drivers.append(node)
+                    if node is not None:
+                        layout = classify_node(self.graph, node)
+                        if layout.unknown is not None:
+                            _record_unknown(unknowns, layout.unknown.kind,
+                                            layout.unknown.dependencies)
+                            continue
+                        if (node.id not in {d.id for d in drivers}
+                                and self._in_scope(node.id, scope_prefix)):
+                            drivers.append(node)
                     continue
-                if "[" in psrc and ":" in psrc:
-                    continue  # precise bit edge already carries this part-select
-                mapped = self._expr_source_bits(pedge, pedge.dst, want_bit)
-                if mapped is None or not mapped:
-                    # None = no bit mapping; [] = known no dependency (e.g. fill).
+                if has_typed_child_from(self.graph, signal_id, pedge,
+                                        parent=getattr(_kn, "parent", None)):
+                    continue
+                mapped, kind = self._expr_source_bits_outcome(pedge, pedge.dst, want_bit)
+                if mapped is None:
+                    dep = [psrc] if psrc in self.graph.nodes() else []
+                    _record_unknown(unknowns, kind or "legacy_expression_mapping", dep)
+                    continue
+                if not mapped:
                     continue
                 existing = [self.graph.get_node(m) for m in mapped
                             if m in self.graph.nodes()]
                 existing = [n for n in existing if n is not None]
-                if existing:
-                    for n in existing:
-                        if n.id not in {d.id for d in drivers}:
-                            drivers.append(n)
-                else:
-                    node = self.graph.get_node(psrc)
-                    if (node and self._in_scope(node.id, scope_prefix)
-                            and node.id not in {d.id for d in drivers}):
-                        drivers.append(node)
+                if not existing and mapped:
+                    dep = [psrc] if psrc in self.graph.nodes() else []
+                    _record_unknown(unknowns, "unsupported_expression_mapping", dep)
+                for n in existing:
+                    if n.id not in {d.id for d in drivers} and self._in_scope(n.id, scope_prefix):
+                        drivers.append(n)
         if not drivers and any(
                 self._is_dangling_bit_alias(
                     signal_id, src, self.graph.get_edge(src, signal_id))
                 for src in self.graph.predecessors(signal_id)):
-            # Depth 1 hit a dangling full-range alias (e.g. gray_out[31:0]).
-            # Alias traversal is structural, so allow the next data level.
             return self._collect_all_drivers(
                 signal_id, max_depth=2, allow_cross_module=allow_cross_module,
-                scope_prefix=scope_prefix)
+                scope_prefix=scope_prefix, unknowns=unknowns)
         return drivers
 
     # [PR3 2026-06-15] Binary garbage filter — 跟 L1 一致, 防止 MIG 返回 binary
@@ -1057,70 +914,6 @@ class SignalTraversal(ExprBitMapper):
                 out.append(cand)
         return out
 
-    def _lift_missing_bit(self, signal_id: str) -> str | None:
-        """[iter_285 / PLAN P2.1] 位查询落到**不存在的位节点** → 提升到父总线。
-
-        与 fanin 的 `_trace_missing_node` 对称：纯总线直连（子模块 `.y(y)`）
-        没有 per-bit 节点时，`fanout(top.din[3])` 应回答 `top.din` 的总线级负载，
-        而不是空集。带 `:` 的 part-select 保持空答（与 fanin 契约一致）。
-        """
-        if signal_id in self.graph.nodes():
-            return signal_id
-        if ":" in signal_id:
-            return None
-        m = re.match(r"^(.*)\[\d+\]$", signal_id)
-        if not m:
-            return None
-        base = m.group(1)
-        return base if base in self.graph.nodes() else None
-
-    def _has_data_out(self, node_id: str) -> bool:
-        return any(dst != node_id
-                   and any(e.kind in DATA_EDGE_KINDS
-                           for e in self.graph.get_edges(node_id, dst))
-                   for dst in self.graph.successors(node_id))
-
-    def _dynamic_children(self, signal_id: str):
-        for child in self.graph.nodes():
-            node = self.graph.get_node(child)
-            if node is None or node.parent != signal_id:
-                continue
-            if (node.extra or {}).get("dynamic") or "[" in child:
-                yield child
-
-    def _dynamic_element_fallback(self, signal_id: str) -> str:
-        """Query a base array through its dynamic element load."""
-        if signal_id not in self.graph.nodes() or self._has_data_out(signal_id):
-            return signal_id
-        for child in self._dynamic_children(signal_id):
-            if self._has_data_out(child):
-                return child
-        return signal_id
-
-    def _load_bus_fallback(self, signal_id: str) -> str:
-        """[iter_292 / PLAN P5.6] 位节点无 load 边 → 用父总线的负载（与 fanin F2 对称）。
-
-        背景：F3 会把切片两侧展开成逐位节点，但负载可能仍挂在**总线**上
-        （如 `assign z = w` 读整条总线）。此时 `fanout(w[4])` 若只看位节点会空答。
-        规则：位节点存在、但没有任何 DRIVER/CONNECTION 出边（不含自环）→
-        若存在 BIT_SELECT 父总线且有负载，则改用父总线。
-        """
-        node = self.graph.get_node(signal_id)
-        if node is None or node.parent is None:
-            return signal_id
-        has_load = any(
-            dst != signal_id
-            and any(e.kind in DATA_EDGE_KINDS
-                    for e in self.graph.get_edges(signal_id, dst))
-            for dst in self.graph.successors(signal_id)
-        )
-        if has_load:
-            return signal_id
-        parent = node.parent
-        if parent in self.graph.nodes() and any(True for _ in self.graph.successors(parent)):
-            return parent
-        return signal_id
-
     @staticmethod
     def _in_scope(node_id: str, scope_prefix: str | None) -> bool:
         """[iter_271] 限定查询的作用域判定 (实例级图下的 "只看这个实例内部")。
@@ -1135,52 +928,50 @@ class SignalTraversal(ExprBitMapper):
     def _find_loads(self, signal_id: str, allowed_kinds: set | None = None,
                     allow_cross_module: bool = True,
                     scope_prefix: str | None = None,
-                    bit_index: int | None = None) -> list[TraceNode]:
+                    bit_index: int | None = None,
+                    unknowns: list | None = None) -> list[TraceNode]:
         if signal_id not in self.graph.nodes():
             return []
         _node = self.graph.get_node(signal_id)
         if _node is not None and _node.kind == NodeKind.CONST:
-            return []  # constants have no loads; do not fan out from literals
-
+            return []
+        layout = classify_node(self.graph, signal_id)
+        if layout.unknown is not None:
+            _record_unknown(unknowns, layout.unknown.kind, layout.unknown.dependencies)
+            return []
         if bit_index is None:
             bit_index = self._bit_index_of(signal_id)
 
         loads = []
         seen_ids = set()
-
-        # [P199.8] default data-edge policy is single-sourced from contracts.
         if allowed_kinds is None:
             allowed_kinds = set(DATA_EDGE_KINDS)
 
         for succ in self.graph.successors(signal_id):
             if succ == signal_id:
-                # [iter_271] 图里存在自环 (端口直通/位桥产生的 x→x)。
-                # 自环不是"loads": 返回自己会让 depth=1 与 depth=2 不单调
-                # (实测: depth=1 含 self, depth=2 不含)。
                 continue
             edge = self.graph.get_edge(signal_id, succ)
             if edge and edge.kind not in allowed_kinds:
                 continue
 
-            # [iter_294 / PLAN P6.2] depth=1 也做表达式按位映射
             if (bit_index is not None and edge is not None
                     and edge.kind == EdgeKind.DRIVER and edge.source is not None):
-                mapped = self._expr_dst_bits(edge, bit_index)
-                if mapped is not None:
+                mapped, kind = self._expr_dst_bits_outcome(edge, bit_index)
+                if mapped is None:
+                    dep = [succ] if succ in self.graph.nodes() else []
+                    _record_unknown(unknowns, kind or "legacy_expression_mapping", dep)
+                    continue
+                if mapped:
                     existing = [self.graph.get_node(m) for m in mapped
                                 if m in self.graph.nodes()]
                     existing = [n for n in existing if n is not None]
-                    if existing:
-                        for n in existing:
-                            if n.id not in seen_ids and self._in_scope(n.id, scope_prefix):
-                                loads.append(n)
-                                seen_ids.add(n.id)
-                    else:
-                        node = self.graph.get_node(succ)
-                        if (node and node.id not in seen_ids
-                                and self._in_scope(node.id, scope_prefix)):
-                            loads.append(node)
-                            seen_ids.add(node.id)
+                    if not existing:
+                        dep = [succ] if succ in self.graph.nodes() else []
+                        _record_unknown(unknowns, "unsupported_expression_mapping", dep)
+                    for n in existing:
+                        if n.id not in seen_ids and self._in_scope(n.id, scope_prefix):
+                            loads.append(n)
+                            seen_ids.add(n.id)
                     continue
 
             node = self.graph.get_node(succ)
@@ -1188,53 +979,51 @@ class SignalTraversal(ExprBitMapper):
                 loads.append(node)
                 seen_ids.add(node.id)
 
-        # [iter_294 / PLAN P6.2] depth=1 也把父总线上的表达式负载按位映射过来
         if bit_index is not None:
             for _succ, pedge in self._parent_driver_loads(signal_id):
-                # [iter_300 / PLAN P12] packed 成员的位要换到父聚合位再映射父边
                 _node = self.graph.get_node(signal_id)
                 _rel = bit_index
                 if (_node is not None and (_node.extra or {}).get("packed_member")
                         and _node.parent_bit_start is not None):
                     _rel = min(_node.parent_bit_start, _node.parent_bit_end) + bit_index
-                mapped = self._expr_dst_bits(pedge, _rel)
+                mapped, kind = self._expr_dst_bits_outcome(pedge, _rel)
+                if mapped is None:
+                    dep = [pedge.dst] if pedge.dst in self.graph.nodes() else []
+                    _record_unknown(unknowns, kind or "legacy_expression_mapping", dep)
+                    continue
                 if not mapped:
                     continue
                 for did in mapped:
                     if did in seen_ids:
                         continue
-                    node = self._node_any(did)
+                    node = self.graph.get_node(did)
                     if node and self._in_scope(node.id, scope_prefix):
                         loads.append(node)
                         seen_ids.add(node.id)
-
-        # [iter_272] 不再注入 MIG 虚拟对端: 图恒为实例级, 跨模块边本来就在图里。
-
         return loads
 
-    def _collect_all_loads(self, signal_id: str, max_depth: int | None = None, allowed_kinds: set | None = None,
+    def _collect_all_loads(self, signal_id: str, max_depth: int | None = None,
+                           allowed_kinds: set | None = None,
                            allow_cross_module: bool = True,
                            scope_prefix: str | None = None,
-                           bit_index: int | None = None) -> list[TraceNode]:
-        """递归收集所有后继(被这个信号驱动的所有节点)
-
-        Args:
-            signal_id: 信号 ID
-            max_depth: None=无限递归, N=最多递归 N 层
-            allowed_kinds: [Req-12] 允许的边类型集合, None=默认 DRIVER+CONNECTION
-        """
+                           bit_index: int | None = None,
+                           unknowns: list | None = None) -> list[TraceNode]:
         _node = self.graph.get_node(signal_id) if signal_id in self.graph.nodes() else None
         if _node is not None and _node.kind == NodeKind.CONST:
-            return []  # constants have no loads; do not fan out from literals
+            return []
+        layout = classify_node(self.graph, signal_id)
+        if layout.unknown is not None:
+            _record_unknown(unknowns, layout.unknown.kind, layout.unknown.dependencies)
+            return []
         loads = []
         seen_ids = set()
         if allowed_kinds is None:
             allowed_kinds = set(DATA_EDGE_KINDS)
-        # [iter_240] 不再需要"零结果时补一条 MIG"的兜底 —— 跨模块跳转已是遍历的一步
-        # (跨模块边已在图里)。
-        self._trace_loads_recursive(signal_id, loads, seen_ids, current_depth=0, max_depth=max_depth,
-                                    allowed_kinds=allowed_kinds, allow_cross_module=allow_cross_module,
-                                    scope_prefix=scope_prefix, bit_index=bit_index)
+        self._trace_loads_recursive(signal_id, loads, seen_ids, current_depth=0,
+                                    max_depth=max_depth, allowed_kinds=allowed_kinds,
+                                    allow_cross_module=allow_cross_module,
+                                    scope_prefix=scope_prefix, bit_index=bit_index,
+                                    unknowns=unknowns)
         return loads
 
     def _trace_loads_recursive(
@@ -1248,87 +1037,67 @@ class SignalTraversal(ExprBitMapper):
         allow_cross_module: bool = True,
         scope_prefix: str | None = None,
         bit_index: int | None = None,
+        unknowns: list | None = None,
     ):
-        """递归追溯负载(被 signal_id 驱动的节点)
-
-        [iter_294 / PLAN P6.2] `bit_index` 给定时，按运算符把 a[j] 映射到结果位
-        （`s = a & b` → `a[j]` 只影响 `s[j]`；加法影响 `s[j..W-1]`）。
-
-        Args:
-            signal_id: 当前信号 ID
-            loads: 结果列表(inout)
-            seen_ids: 已访问节点集合(inout)
-            current_depth: 当前递归深度
-            max_depth: None=无限递归, N=最多递归 N 层
-            allowed_kinds: [Req-12] 允许的边类型集合, None=默认 DRIVER+CONNECTION
-        """
         if bit_index is None:
             bit_index = self._bit_index_of(signal_id)
-
         if max_depth is not None and current_depth >= max_depth:
             return
         if signal_id in seen_ids:
             return
-        # [iter_271] 限定查询的命名空间守卫 (见 _trace_drivers_recursive 同款注释)
         if scope_prefix and not self._in_scope(signal_id, scope_prefix):
             return
         if signal_id not in self.graph.nodes():
             return
+        layout = classify_node(self.graph, signal_id)
+        if layout.unknown is not None:
+            _record_unknown(unknowns, layout.unknown.kind, layout.unknown.dependencies)
+            return
         seen_ids.add(signal_id)
-
         if allowed_kinds is None:
             allowed_kinds = set(DATA_EDGE_KINDS)
 
         for src, dst in self._outgoing_pairs(signal_id):
-            if src == signal_id:
-                edge = self.graph.get_edge(src, dst)
-                if edge and edge.kind not in allowed_kinds:
+            if src != signal_id:
+                continue
+            edge = self.graph.get_edge(src, dst)
+            if edge and edge.kind not in allowed_kinds:
+                continue
+            if not self._in_scope(dst, scope_prefix):
+                continue
+            if (bit_index is not None and edge is not None
+                    and edge.kind == EdgeKind.DRIVER and edge.source is not None):
+                mapped, kind = self._expr_dst_bits_outcome(edge, bit_index)
+                if mapped is None:
+                    dep = [dst] if dst in self.graph.nodes() else []
+                    _record_unknown(unknowns, kind or "legacy_expression_mapping", dep)
                     continue
-                if not self._in_scope(dst, scope_prefix):
-                    continue
-
-                # [iter_294 / PLAN P6.2] 表达式按位映射（fanout 方向）
-                if (bit_index is not None and edge is not None
-                        and edge.kind == EdgeKind.DRIVER and edge.source is not None):
-                    mapped = self._expr_dst_bits(edge, bit_index)
-                    if mapped is not None:
-                        handled = False
-                        missing = False
-                        for did in mapped:
-                            if did in seen_ids:
-                                handled = True
-                                continue
-                            dnode = self._node_any(did)
-                            if dnode is None:
-                                missing = True
-                                continue
-                            loads.append(dnode)
-                            if did in self.graph.nodes():
-                                self._trace_loads_recursive(
-                                    did, loads, seen_ids, current_depth + 1, max_depth,
-                                    allowed_kinds, allow_cross_module, scope_prefix,
-                                    bit_index=self._bit_index_of(did))
+                if mapped:
+                    handled = False
+                    for did in mapped:
+                        if did in seen_ids:
                             handled = True
-                        if missing:
-                            node = self.graph.get_node(dst)
-                            if node and node.id not in seen_ids:
-                                loads.append(node)
-                            if dst in self.graph.nodes():
-                                self._trace_loads_recursive(
-                                    dst, loads, seen_ids, current_depth + 1, max_depth,
-                                    allowed_kinds, allow_cross_module, scope_prefix)
-                            handled = True
-                        if handled or not mapped:
                             continue
+                        dnode = self.graph.get_node(did)
+                        if dnode is None:
+                            continue
+                        loads.append(dnode)
+                        self._trace_loads_recursive(
+                            did, loads, seen_ids, current_depth + 1, max_depth,
+                            allowed_kinds, allow_cross_module, scope_prefix,
+                            bit_index=self._bit_index_of(did), unknowns=unknowns)
+                        handled = True
+                    if handled or not mapped:
+                        continue
+            node = self.graph.get_node(dst)
+            if node and node.id not in seen_ids:
+                loads.append(node)
+            if dst in self.graph.nodes():
+                self._trace_loads_recursive(dst, loads, seen_ids, current_depth + 1,
+                                            max_depth, allowed_kinds,
+                                            allow_cross_module, scope_prefix,
+                                            unknowns=unknowns)
 
-                node = self.graph.get_node(dst)
-                if node and node.id not in seen_ids:
-                    loads.append(node)
-                if dst in self.graph.nodes():
-                    self._trace_loads_recursive(dst, loads, seen_ids, current_depth + 1, max_depth,
-                                                allowed_kinds, allow_cross_module, scope_prefix)
-
-        # [iter_294 / PLAN P6.2] 位节点：父总线上的表达式负载按位映射
         if bit_index is not None:
             for succ, pedge in self._parent_driver_loads(signal_id):
                 if not self._in_scope(succ, scope_prefix):
@@ -1338,33 +1107,22 @@ class SignalTraversal(ExprBitMapper):
                 if (_node is not None and (_node.extra or {}).get("packed_member")
                         and _node.parent_bit_start is not None):
                     _rel = min(_node.parent_bit_start, _node.parent_bit_end) + bit_index
-                mapped = self._expr_dst_bits(pedge, _rel)
+                mapped, kind = self._expr_dst_bits_outcome(pedge, _rel)
                 if mapped is None:
+                    dep = [succ] if succ in self.graph.nodes() else []
+                    _record_unknown(unknowns, kind or "legacy_expression_mapping", dep)
                     continue
-                handled = False
                 for did in mapped:
                     if did in seen_ids:
-                        handled = True
                         continue
-                    dnode = self._node_any(did)
+                    dnode = self.graph.get_node(did)
                     if dnode is None:
                         continue
                     loads.append(dnode)
-                    if did in self.graph.nodes():
-                        self._trace_loads_recursive(
-                            did, loads, seen_ids, current_depth + 1, max_depth,
-                            allowed_kinds, allow_cross_module, scope_prefix,
-                            bit_index=self._bit_index_of(did))
-                    handled = True
-                if not handled and not mapped:
-                    continue
-                if not handled:
-                    node = self.graph.get_node(succ)
-                    if node and node.id not in seen_ids:
-                        loads.append(node)
-                        self._trace_loads_recursive(
-                            succ, loads, seen_ids, current_depth + 1, max_depth,
-                            allowed_kinds, allow_cross_module, scope_prefix)
+                    self._trace_loads_recursive(
+                        did, loads, seen_ids, current_depth + 1, max_depth,
+                        allowed_kinds, allow_cross_module, scope_prefix,
+                        bit_index=self._bit_index_of(did), unknowns=unknowns)
 
     def _append_control_drivers(self, signal_id, result,
                                 include_clock: bool, include_reset: bool) -> None:

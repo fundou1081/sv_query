@@ -1,8 +1,8 @@
-"""Shared claim/connection verification semantics (P197.2).
+"""Shared claim/connection verification semantics (P197.2 / P215.4c).
 
 The CLI and GraphSession must never implement different verdicts for the same
 claim. Resolution policy is injected by the caller; graph/edge semantics live
-here exactly once.
+here exactly once.  UNKNOWN is consulted before membership/edge/reachability.
 """
 from __future__ import annotations
 
@@ -14,21 +14,37 @@ from ..graph import contracts
 from ..graph.models import EdgeKind, NodeKind
 from ..semantic.driver_contract import get_resolved_driver
 from .expr_bit_mapping import packed_member_has_unknown_parent_mapping
+from .query_provenance import (
+    NEW_QUERY_UNKNOWN_KINDS,
+    UNKNOWN_RESOLUTIONS,
+    QueryOutcome,
+    QueryUnknown,
+    classify_node,
+    evaluate_legacy_unknown,
+    make_unknown,
+    semantic_node_precision,
+    unknown_dict,
+)
 
 logger = logging.getLogger(__name__)
 
 
 def claim_result(claim: dict, status: str, *, reason="", evidence=None,
-                 counterevidence=None, unknown_kind="") -> dict:
+                 counterevidence=None, unknown_kind="",
+                 query_unknown: QueryUnknown | None = None) -> dict:
     result = {"claim": claim, "status": status, "reason": reason,
               "evidence": evidence or [], "counterevidence": counterevidence or []}
     if status == "unknown":
-        kind = unknown_kind or "unverifiable"
-        result["machine"] = {
+        kind = unknown_kind or (query_unknown.kind if query_unknown else "unverifiable")
+        machine = {
             "status": "unknown",
             "unknown_kind": kind,
             "unresolved_endpoint": kind == "unresolved_endpoint",
         }
+        if (query_unknown is not None
+                and query_unknown.kind in NEW_QUERY_UNKNOWN_KINDS):
+            machine["query_unknown"] = unknown_dict(query_unknown)
+        result["machine"] = machine
     return result
 
 
@@ -59,12 +75,7 @@ def _validate_claim_fields(claim: dict, typ: str) -> None:
 
 
 def validate_claim(claim: object) -> str:
-    """Validate the public claim shape and return its type.
-
-    Input-shape errors are errors, not ``unknown`` verdicts.  Both CLI and
-    GraphSession call this before dispatch so a string ``"false"`` cannot
-    become a truthy ``transitive`` proof.
-    """
+    """Validate the public claim shape and return its type."""
     if not isinstance(claim, dict):
         raise ClaimValidationError("claim must be an object")
     typ = claim.get("type")
@@ -83,7 +94,6 @@ def _node_has_function_call(node) -> bool:
 
 
 def _legacy_port_claim_unknown(graph, node_id: str | None) -> bool:
-    """Legacy/unmarked snapshot: any port-endpoint layout claim is refused."""
     if not getattr(graph, "legacy_port_layout", False):
         return False
     node = graph.get_node(node_id) if node_id else None
@@ -95,13 +105,6 @@ def _legacy_port_claim_unknown(graph, node_id: str | None) -> bool:
 
 
 def _legacy_element_claim_unknown(graph, node_id: str | None) -> bool:
-    """Legacy/unmarked snapshot: an element/select layout claim is refused.
-
-    P215.3.2e-1: a stale 1.0 payload has no element fact-family marker, and a
-    legacy element node carries a parent (or ``array_element``) but not the
-    semantic ``layout_source`` tag.  Its ``(1,0)`` is not ``None``, so the
-    width-only check alone would wrongly verify a 1-bit element.
-    """
     if not getattr(graph, "legacy_element_layout", False):
         return False
     node = graph.get_node(node_id) if node_id else None
@@ -114,7 +117,6 @@ def _legacy_element_claim_unknown(graph, node_id: str | None) -> bool:
 
 
 def _legacy_expression_claim_unknown(graph, ref) -> bool:
-    """Legacy/unmarked snapshot: a per-leaf selected-ref claim is refused."""
     if not getattr(graph, "legacy_expression_layout", False):
         return False
     return ref is not None and getattr(ref, "select", None) is not None
@@ -130,13 +132,6 @@ def _node_is_function_return(graph, node_id: str) -> bool:
 
 
 def _legacy_procedural_claim_unknown(graph, node_id: str | None) -> bool:
-    """Legacy/unmarked snapshot: a procedural/class-property claim is refused.
-
-    P215.3.2e-2 (P2-E): function return, formal-argument and class-property
-    layout facts carry ``procedural_layout_authority``.  A stale 1.0 payload
-    without that marker may hold a ``(1,0)`` return node or a ``(0,0)`` class
-    scalar, so the claim path must force explicit unknown instead of verifying.
-    """
     if not getattr(graph, "legacy_procedural_layout", False):
         return False
     node = graph.get_node(node_id) if node_id else None
@@ -153,16 +148,6 @@ def _legacy_procedural_claim_unknown(graph, node_id: str | None) -> bool:
 
 
 def _legacy_typed_applicability_claim_unknown(graph, node_id: str | None) -> bool:
-    """Stale pre-g snapshot: *any* bit-level DRIVER claim is unknown.
-
-    P215.3.2g made ``typed_applicability`` the only synthesized DRIVER bit
-    producer and bumped the freshness authority to ``p215.3.2g-v1``.  A
-    pre-g payload (``p215.3.2f-v2`` or absent) may therefore contain an
-    *unmarked* legacy bit edge that the deleted producer would have emitted,
-    so the marker-only test is not enough: fail closed on every bit-level
-    DRIVER claim regardless of whether it carries ``typed_parent`` /
-    ``typed_applicability_parent`` (P215.5 owns snapshot v2).
-    """
     if not getattr(graph, "legacy_typed_applicability", False):
         return False
     node = graph.get_node(node_id) if node_id else None
@@ -191,37 +176,21 @@ def _provenance_claim_unknown(graph, node_id: str | None) -> bool:
 
 
 def _node_layout_unknown(graph, node_id: str | None) -> bool:
-    """True when a node or its parent chain has explicit-unknown width."""
-    if _provenance_claim_unknown(graph, node_id):
-        return True
-    current = node_id
-    seen = set()
-    while current and current not in seen:
-        seen.add(current)
-        node = graph.get_node(current)
-        if node is None:
-            return False
-        if getattr(node, "width", None) is None:
-            return True
-        parent = getattr(node, "parent", None)
-        if not parent or parent == current:
-            return False
-        current = parent
-    return False
+    if not node_id or graph is None:
+        return False
+    node = graph.get_node(node_id)
+    if node is None:
+        return False
+    return classify_node(graph, node).unknown is not None
 
 
 def _node_layout_authority_unknown(graph, node_id: str | None) -> bool:
-    node = graph.get_node(node_id) if node_id else None
+    node = graph.get_node(node_id) if node_id and graph is not None else None
     if node is None:
         return False
-    if _legacy_port_claim_unknown(graph, node_id):
+    if (classify_node(graph, node).unknown is not None):
         return True
-    if _legacy_element_claim_unknown(graph, node_id):
-        return True
-    if _legacy_procedural_claim_unknown(graph, node_id):
-        return True
-    width = getattr(node, "width", None)
-    return width is None
+    return getattr(node, "width", None) is None
 
 
 def _ref_layout_unknown(graph, ref) -> bool:
@@ -245,12 +214,9 @@ def _driver_edge_target_refs_unknown(graph, src: str, dst: str) -> bool:
             continue
         driver = get_resolved_driver(edge)
         if driver is None:
-            # P215.3.2e-1: an unmarked legacy payload may predate the resolved
-            # driver contract entirely.  Without it the selected-ref provenance
-            # is unknown, so the conservative claim verdict is unknown.
             if getattr(graph, "legacy_expression_layout", False):
                 return True
-            continue
+            return True
         if driver.unsupported == "missing_driver":
             if _node_layout_authority_unknown(graph, src):
                 return True
@@ -270,7 +236,7 @@ def _driver_edge_source_refs_unknown(graph, src: str, dst: str) -> bool:
         if driver is None:
             if getattr(graph, "legacy_expression_layout", False):
                 return True
-            continue
+            return True
         if driver.unsupported == "missing_driver":
             if _node_layout_authority_unknown(graph, src):
                 return True
@@ -283,16 +249,12 @@ def _driver_edge_source_refs_unknown(graph, src: str, dst: str) -> bool:
 
 
 def _claim_has_unknown_driver_ref(graph, sid: str, did: str) -> bool:
-    # Target-incoming refs are claim-relevant only when their source can reach
-    # the target from the claimed driver; unrelated drivers do not taint it.
     reachable = nx.descendants(graph, did) | {did}
     for src in graph.predecessors(sid):
         if src not in reachable:
             continue
         if _driver_edge_target_refs_unknown(graph, src, sid):
             return True
-    # For the claimed driver, inspect only its own source refs on outgoing
-    # edges; unrelated destinations on other edges must not affect this claim.
     for dst in graph.successors(did):
         if _driver_edge_source_refs_unknown(graph, did, dst):
             return True
@@ -301,33 +263,17 @@ def _claim_has_unknown_driver_ref(graph, sid: str, did: str) -> bool:
 
 def _claim_has_unknown_layout(graph, sid: str, did: str,
                               drivers: set[str]) -> bool:
-    # Only the claim endpoints and claim-relevant DriverRefs decide the layout
-    # verdict.  An unrelated sibling driver with unknown layout (e.g. a real
-    # port co-driving the target) must not taint a known driver claim.
     return (_node_layout_unknown(graph, sid)
             or _node_layout_unknown(graph, did)
             or _claim_has_unknown_driver_ref(graph, sid, did))
 
 
 def _instance_scoped(node) -> bool:
-    """Structural instance scope: the node's module path has a dot.
-
-    Avoids signal-id string heuristics; ``top.y`` has module ``top`` while an
-    instance port ``top.u.y`` has module ``top.u``.
-    """
     module = getattr(node, "module", "") or ""
     return any(char == "." for char in module)
 
 
 def _typed_applicability_only_edge(edge) -> bool:
-    """True for a non-class-3 typed child (new or legacy universal marker).
-
-    Backward-compatible guard: a ``13bfb758`` warm cache/snapshot carries the
-    old universal ``typed_parent`` marker on direct-copy children (no
-    ``typed_kind``); it must stay ``unknown`` exactly like the new
-    ``typed_applicability_*`` marker.  Class-3 literal/repeat children carry
-    ``typed_kind`` and keep their registered query authority.
-    """
     extra = getattr(edge, "extra", None) or {}
     if getattr(edge, "kind", None) != EdgeKind.DRIVER:
         return False
@@ -339,7 +285,6 @@ def _typed_applicability_only_edge(edge) -> bool:
 
 def _bit_port_parent(graph, node_id: str | None, *,
                      instance_only: bool):
-    """Parent port node of a bit endpoint, or ``None`` when not a port bit."""
     node = graph.get_node(node_id) if node_id else None
     if node is None:
         return None
@@ -370,13 +315,6 @@ def _incoming_applicability_only(graph, node_id: str | None) -> bool:
 
 def _port_typed_fallback_unknown(graph, sid: str, did: str,
                                  *, instance_only: bool) -> bool:
-    """P215.3.2f A02 authority: port typed bits are not claim evidence yet.
-
-    A typed applicability bit child inside a port copies the internal port, but
-    its external tie/CONNECTION is still coarse until P215.4.  The registered
-    A02 contract therefore keeps claims/paths across such ports ``unknown``
-    instead of surfacing false ``verified``/``contradicted``.
-    """
     if _bit_port_parent(graph, sid, instance_only=instance_only) is None:
         return False
     if _bit_port_parent(graph, did, instance_only=instance_only) is None:
@@ -395,21 +333,8 @@ def _port_typed_bit_unknown(graph, node_id: str | None, *,
     return _incoming_applicability_only(graph, node_id)
 
 
-def _claim_unknown_layout_reason(graph, sid: str, did: str,
-                                 drivers: set[str]) -> str:
-    if _instance_port_typed_fallback_unknown(graph, sid, did):
-        return "instance port connection is unresolved until P215.4"
-    if _claim_has_unknown_layout(graph, sid, did, drivers):
-        return "declaration layout is unknown"
-    if packed_member_has_unknown_parent_mapping(graph, sid):
-        return "packed member parent mapping is unresolved"
-    if _claim_has_function_call_layout(graph, sid, did, drivers):
-        return "function call layout/value is unresolved"
-    return ""
-
-
 def _claim_has_function_call_layout(graph, sid: str, did: str,
-                                      drivers: set[str]) -> bool:
+                                    drivers: set[str]) -> bool:
     return (
         _node_has_function_call(graph.get_node(sid))
         or _node_has_function_call(graph.get_node(did))
@@ -418,36 +343,136 @@ def _claim_has_function_call_layout(graph, sid: str, did: str,
     )
 
 
+def _claim_unknown_info(graph, sid: str, did: str, drivers: set[str]):
+    """Return (reason, kind, QueryUnknown | None) for claim-level guards."""
+    # Legacy snapshot predicates (node/edge/ref) first.
+    for node_id in (sid, did):
+        legacy = evaluate_legacy_unknown(graph, node_id)
+        if legacy is not None:
+            return legacy.reason, legacy.kind, legacy
+    edges = [edge for src in graph.predecessors(sid)
+             for edge in graph.get_edges(src, sid)]
+    legacy = evaluate_legacy_unknown(graph, None, edges=edges)
+    if legacy is not None:
+        return legacy.reason, legacy.kind, legacy
+    if _instance_port_typed_fallback_unknown(graph, sid, did):
+        unknown = make_unknown("port_connection_unresolved")
+        return unknown.reason, unknown.kind, unknown
+    if _claim_has_unknown_layout(graph, sid, did, drivers):
+        unknown = make_unknown("unknown_layout")
+        return unknown.reason, unknown.kind, unknown
+    if packed_member_has_unknown_parent_mapping(graph, sid):
+        unknown = make_unknown("packed_member_unknown_mapping")
+        return unknown.reason, unknown.kind, unknown
+    if _claim_has_function_call_layout(graph, sid, did, drivers):
+        unknown = make_unknown("function_call")
+        return unknown.reason, unknown.kind, None
+    return "", "", None
+
+
+def _claim_unknown_layout_reason(graph, sid: str, did: str,
+                                 drivers: set[str]) -> str:
+    reason, _kind, _unknown = _claim_unknown_info(graph, sid, did, drivers)
+    return reason
+
+
+def _target_from_resolve(graph, raw, resolve):
+    from .query_provenance import resolve_target
+    target = resolve_target(graph, raw)
+    if target.ok or target.resolution in UNKNOWN_RESOLUTIONS:
+        return target
+    try:
+        rid, rstat = resolve(graph, raw)
+    except Exception:
+        rid, rstat = None, None
+    if rid and graph.get_node(rid) is not None:
+        return resolve_target(graph, rid)
+    return target
+
+
+def _outcome_for_tracer(tracer, sid: str, depth: int | None) -> QueryOutcome:
+    if hasattr(tracer, "trace_fanin_outcome"):
+        return tracer.trace_fanin_outcome(sid, depth=depth)
+    nodes = tracer.trace_fanin(sid, depth=depth)
+    return QueryOutcome(tuple(n for n in nodes if hasattr(n, "id")), None)
+
+
+def _target_unknown_claim(claim, target) -> dict | None:
+    if target.unknown is not None:
+        return claim_result(
+            claim, "unknown", reason=target.unknown.reason,
+            unknown_kind=target.unknown.kind, query_unknown=target.unknown)
+    if target.ok and target.resolution in UNKNOWN_RESOLUTIONS:
+        unknown = target.unknown or make_unknown("unresolved_layout")
+        return claim_result(
+            claim, "unknown", reason=unknown.reason,
+            unknown_kind=unknown.kind, query_unknown=unknown)
+    if not target.ok or target.node is None:
+        return claim_result(
+            claim, "unknown",
+            reason=f"endpoint {target.requested!r} {target.resolution}",
+            unknown_kind="unresolved_endpoint")
+    return None
+
+
+def _subdriver_claim_unknown(graph, target_node, driver_node,
+                             drivers: set[str]) -> bool:
+    if target_node is None or driver_node is None:
+        return False
+    t_layout = classify_node(graph, target_node)
+    if t_layout.precision != "bus":
+        return False
+    t_extra = target_node.extra or {}
+    if (not getattr(target_node, "parent", None)
+            and not t_extra.get("array_element")
+            and not t_extra.get("packed_member")
+            and t_extra.get("ref_select") is None):
+        return False
+    d_layout = classify_node(graph, driver_node)
+    if d_layout.precision != "bit":
+        return False
+    if driver_node.id in drivers:
+        return False
+    parent = getattr(driver_node, "parent", None)
+    if parent and parent in drivers:
+        return True
+    return any(semantic_node_precision(graph.get_node(d), graph) == "bus"
+               for d in drivers if graph.get_node(d) is not None)
+
+
 def verify_driver(tracer, graph, claim: dict, resolve) -> dict:
     sig, drv = claim.get("signal"), claim.get("driver")
     if not sig or not drv:
         return claim_result(claim, "unknown", reason="claim requires signal + driver")
-    sid, sstat = resolve(graph, sig)
-    if not sid:
-        return claim_result(claim, "unknown", reason=f"signal {sig!r} {sstat}",
-                            unknown_kind="unresolved_endpoint")
-    if sstat == "bit_base_fallback":
-        return claim_result(claim, "unknown",
-                            reason="bit node missing; only parent bus exists",
-                            unknown_kind="unverifiable")
-    did, dstat = resolve(graph, drv)
-    if not did:
-        return claim_result(claim, "unknown", reason=f"driver {drv!r} {dstat}",
-                            unknown_kind="unresolved_endpoint")
-    if dstat == "bit_base_fallback":
-        return claim_result(claim, "unknown",
-                            reason="bit node missing; only parent bus exists",
-                            unknown_kind="unverifiable")
+    starget = _target_from_resolve(graph, sig, resolve)
+    error = _target_unknown_claim(claim, starget)
+    if error is not None:
+        return error
+    dtarget = _target_from_resolve(graph, drv, resolve)
+    error = _target_unknown_claim(claim, dtarget)
+    if error is not None:
+        return error
+    sid, did = starget.node.id, dtarget.node.id
     depth = None if claim.get("transitive") else 1
-    drivers = {x.id for x in tracer.trace_fanin(sid, depth=depth)}
-    unknown_reason = _claim_unknown_layout_reason(graph, sid, did, drivers)
-    if unknown_reason:
-        return claim_result(claim, "unknown", reason=unknown_reason,
-                            unknown_kind="unverifiable")
+    outcome = _outcome_for_tracer(tracer, sid, depth)
+    if outcome.unknown is not None:
+        return claim_result(
+            claim, "unknown", reason=outcome.unknown.reason,
+            unknown_kind=outcome.unknown.kind,
+            query_unknown=outcome.unknown)
+    drivers = {x.id for x in outcome.nodes}
+    reason, kind, unknown = _claim_unknown_info(graph, sid, did, drivers)
+    if reason:
+        return claim_result(claim, "unknown", reason=reason,
+                            unknown_kind=kind, query_unknown=unknown)
     if did in drivers:
         return claim_result(claim, "verified", evidence=[
             {"kind": "fanin", "signal": sid, "driver": did,
              "transitive": depth is None}])
+    if _subdriver_claim_unknown(graph, starget.node, dtarget.node, drivers):
+        unknown = make_unknown("coarse_non_applicable_edge")
+        return claim_result(claim, "unknown", reason=unknown.reason,
+                            unknown_kind=unknown.kind, query_unknown=unknown)
     return claim_result(claim, "contradicted",
                         reason=f"{did} is not in fanin({sid}, depth={depth})",
                         counterevidence=[{"kind": "fanin", "signal": sid,
@@ -500,17 +525,20 @@ def _reachable_path(tracer, claim, sid, did) -> dict:
 
 
 def _resolve_path_node(graph, value, resolve):
-    rid, status = resolve(graph, value)
-    if not rid or status == "bit_base_fallback":
-        return "", status or "unresolved_endpoint"
-    return rid, status
+    target = _target_from_resolve(graph, value, resolve)
+    if target.unknown is not None or target.resolution in UNKNOWN_RESOLUTIONS:
+        return "", (target.unknown.kind if target.unknown
+                    else target.resolution or "unresolved_layout")
+    if not target.ok or target.node is None:
+        return "", target.resolution or "unresolved_endpoint"
+    return target.node.id, target.resolution
 
 
 def _port_typed_unknown_claim(claim: dict) -> dict:
+    unknown = make_unknown("port_connection_unresolved")
     return claim_result(
-        claim, "unknown",
-        reason="port bit connection is unresolved until P215.4",
-        unknown_kind="unverifiable")
+        claim, "unknown", reason=unknown.reason,
+        unknown_kind=unknown.kind, query_unknown=unknown)
 
 
 def _path_has_port_typed_fallback(graph, resolved) -> bool:
@@ -522,10 +550,16 @@ def _path_has_port_typed_fallback(graph, resolved) -> bool:
 def _resolve_path_nodes(graph, nodes, resolve):
     resolved = []
     for name in nodes:
-        rid, rstat = _resolve_path_node(graph, name, resolve)
-        if not rid:
-            return None, (name, rstat)
-        resolved.append(rid)
+        target = _target_from_resolve(graph, name, resolve)
+        if not target.ok or target.node is None or target.unknown is not None:
+            if target.unknown is not None:
+                return None, (name, target.unknown.kind, target.unknown)
+            if target.resolution in UNKNOWN_RESOLUTIONS:
+                unknown = target.unknown or make_unknown(
+                    target.resolution)
+                return None, (name, unknown.kind, unknown)
+            return None, (name, target.resolution, None)
+        resolved.append(target.node.id)
     return resolved, None
 
 
@@ -533,25 +567,41 @@ def verify_path(tracer, graph, claim: dict, resolve) -> dict:
     src, dst, nodes = claim.get("from"), claim.get("to"), claim.get("nodes")
     if not src or not dst:
         return claim_result(claim, "unknown", reason="claim requires from + to")
-    sid, _ = _resolve_path_node(graph, src, resolve)
-    did, _ = _resolve_path_node(graph, dst, resolve)
-    if not sid or not did:
-        return claim_result(claim, "unknown",
-                            reason=f"endpoint unresolved: {src!r}/{dst!r}",
-                            unknown_kind="unresolved_endpoint")
+    starget = _target_from_resolve(graph, src, resolve)
+    error = _target_unknown_claim(claim, starget)
+    if error is not None:
+        return error
+    dtarget = _target_from_resolve(graph, dst, resolve)
+    error = _target_unknown_claim(claim, dtarget)
+    if error is not None:
+        return error
+    sid, did = starget.node.id, dtarget.node.id
     if not nodes:
         if (_port_typed_bit_unknown(graph, sid, instance_only=False)
                 or _port_typed_bit_unknown(graph, did, instance_only=False)):
             return _port_typed_unknown_claim(claim)
+        if _node_layout_unknown(graph, sid) or _node_layout_unknown(graph, did):
+            unknown = make_unknown("unknown_layout")
+            return claim_result(claim, "unknown", reason=unknown.reason,
+                                unknown_kind=unknown.kind, query_unknown=unknown)
         return _reachable_path(tracer, claim, sid, did)
     resolved, missing = _resolve_path_nodes(graph, nodes, resolve)
     if missing is not None:
-        name, rstat = missing
+        name, rstat, unknown = missing
+        if unknown is not None:
+            return claim_result(claim, "unknown", reason=unknown.reason,
+                                unknown_kind=unknown.kind,
+                                query_unknown=unknown)
         return claim_result(claim, "unknown",
                             reason=f"path node {name!r} {rstat}",
                             unknown_kind="unresolved_endpoint")
     if _path_has_port_typed_fallback(graph, resolved):
         return _port_typed_unknown_claim(claim)
+    for nid in resolved:
+        if _node_layout_unknown(graph, nid):
+            unknown = make_unknown("unknown_layout")
+            return claim_result(claim, "unknown", reason=unknown.reason,
+                                unknown_kind=unknown.kind, query_unknown=unknown)
     return _explicit_path(claim, graph, resolved, sid, did)
 
 
@@ -581,7 +631,6 @@ def verify_connection(tracer, graph, claim: dict, resolve=None) -> dict:
 def _bit_edge_result(claim: dict, graph, sid: str, tid: str) -> dict:
     edges = graph.get_edges(sid, tid)
     if contracts.has_data_edge(edges):
-        # Bus -> bit is accepted; CLOCK/RESET/structural edges are not proof.
         return claim_result(claim, "verified", evidence=[
             {"kind": "edge", "from": sid, "to": tid,
              "edge_policy": "data_edges_only"}])
@@ -600,30 +649,39 @@ def _bit_endpoints(claim: dict, graph, resolve):
     if not target or not source:
         return "", "", claim_result(
             claim, "unknown", reason="claim requires target + source")
-    tid, tstat = resolve(graph, target)
-    sid, sstat = resolve(graph, source)
-    if not tid or not sid:
-        return "", "", claim_result(
-            claim, "unknown",
-            reason=f"bit endpoint unresolved: {target!r}/{source!r}",
-            unknown_kind="unresolved_endpoint")
-    if tstat == "bit_base_fallback" or sstat == "bit_base_fallback":
-        return "", "", claim_result(
-            claim, "unknown",
-            reason="bit node missing; only parent bus exists",
-            unknown_kind="unverifiable")
-    return sid, tid, None
+    ttarget = _target_from_resolve(graph, target, resolve)
+    starget = _target_from_resolve(graph, source, resolve)
+    for tgt in (ttarget, starget):
+        err = _target_unknown_claim(claim, tgt)
+        if err is not None:
+            return "", "", err
+    return starget.node.id, ttarget.node.id, None
 
 
 def verify_bit(tracer, graph, claim: dict, resolve) -> dict:
     sid, tid, error = _bit_endpoints(claim, graph, resolve)
     if error is not None:
         return error
-    if _node_layout_unknown(graph, sid) or _node_layout_unknown(graph, tid):
-        return claim_result(claim, "unknown",
-                            reason="declaration layout is unknown",
-                            unknown_kind="unverifiable")
+    if (_port_typed_fallback_unknown(graph, sid, tid, instance_only=True)
+            or _port_typed_bit_unknown(graph, sid, instance_only=True)
+            or _port_typed_bit_unknown(graph, tid, instance_only=True)):
+        return _port_typed_unknown_claim(claim)
+    for nid in (sid, tid):
+        if _node_layout_unknown(graph, nid):
+            unknown = make_unknown("unknown_layout")
+            return claim_result(claim, "unknown", reason=unknown.reason,
+                                unknown_kind=unknown.kind, query_unknown=unknown)
+        node = graph.get_node(nid)
+        if node is not None and (
+                _node_has_function_call(node)
+                or (node.extra or {}).get("dynamic")):
+            unknown = make_unknown(
+                "function_call" if _node_has_function_call(node)
+                else "dynamic_index")
+            return claim_result(claim, "unknown", reason=unknown.reason,
+                                unknown_kind=unknown.kind)
     return _bit_edge_result(claim, graph, sid, tid)
+
 
 def verify_claim(tracer, claim: object, resolve) -> dict:
     typ = validate_claim(claim)

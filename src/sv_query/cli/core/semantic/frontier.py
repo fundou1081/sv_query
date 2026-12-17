@@ -23,6 +23,12 @@ def _frontier_payload(signal, direction, max_depth, max_frontier, max_visits,
                   file=file, filelist=filelist, log_level="ERROR"))
     graph = tracer.get_graph() or tracer.build_graph()
     r = resolve_signal(graph, signal)
+    if r.get("query_unknown") is not None or r.get("status") in (
+            "bit_unknown", "packed_element_missing",
+            "array_element_missing", "unresolved_layout"):
+        unknown = r.get("query_unknown")
+        reason = unknown.reason if unknown is not None else r.get("status")
+        raise ValueError(f"signal unknown: {reason}")
     if not r.get("ok") or r.get("resolved") not in graph:
         raise ValueError(f"signal {signal!r} not found")
     suffix = f" --from-snapshot {from_snapshot}" if from_snapshot else ""

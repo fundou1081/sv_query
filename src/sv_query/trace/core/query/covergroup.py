@@ -36,6 +36,7 @@ class SamplingInfo:
     sampled: list[str] = field(default_factory=list)  # 图内信号 id (top.din)
     drivers: list[str] = field(default_factory=list)  # 各采样信号的 fanin 并集
     missing: list[str] = field(default_factory=list)  # 无锚/无实例 → 未成图 id
+    query_unknown: list = field(default_factory=list)
 
 
 @dataclass
@@ -177,7 +178,18 @@ class CovergroupTracer:
                         continue  # instance_prop (G2 绑定产物) 非本层输入
                     info.sampled.append(sid)
                     try:
-                        info.drivers.extend(r.id for r in self._tr.trace_fanin(sid))
+                        if hasattr(self._tr, "trace_fanin_outcome"):
+                            outcome = self._tr.trace_fanin_outcome(sid)
+                            info.drivers.extend(r.id for r in outcome.nodes)
+                            if outcome.unknown is not None:
+                                info.query_unknown.append({
+                                    "signal": sid,
+                                    "kind": outcome.unknown.kind,
+                                    "reason": outcome.unknown.reason,
+                                    "dependencies": list(outcome.unknown.dependencies),
+                                })
+                        else:
+                            info.drivers.extend(r.id for r in self._tr.trace_fanin(sid))
                     except Exception as exc:
                         logger.debug("covergroup driver lookup skipped: %s", exc)
                         continue

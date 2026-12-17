@@ -15,6 +15,13 @@ from sv_query.cli.core.semantic.trace_common import (
     resolve_signal,
 )
 from sv_query.trace.core.compiler import CompilationError
+from sv_query.trace.core.query.query_provenance import (
+    candidate_bit_meta,
+    classify_node,
+    merge_unknown,
+    resolve_target,
+    unknown_dict,
+)
 from sv_query.trace.core.source_assignment import (
     compiled_line_shift,
     condition_literal_value,
@@ -73,45 +80,9 @@ def _active_low(cond: str, signal: str) -> bool | None:
     return None
 
 def _bit_meta(node, graph, requested: str | None = None) -> dict:
-    parent = node.parent
-    suffix = None
-    source_id = requested or node.id
-    m = re.search(r"\[([^\]]+)\]$", source_id)
-    if m:
-        suffix = m.group(1)
-    kind = None
-    offset = node.parent_bit_start
-    if suffix is not None:
-        if parent is None and requested and requested != node.id:
-            parent = node.id
-        if ":" in suffix:
-            kind = "range"
-            try:
-                lo = int(suffix.split(":")[-1])
-                offset = lo if offset is None else offset
-            except ValueError:
-                kind = "dynamic"
-        elif suffix.lstrip("-").isdigit():
-            kind = "bit"
-            if offset is None:
-                offset = int(suffix)
-        else:
-            kind = "dynamic"
-    parent_width = None
-    if parent is not None:
-        pn = graph.get_node(parent)
-        if pn is not None and pn.width:
-            parent_width = list(pn.width)
-    return {
-        "bit_range": node.bit_range,
-        "parent": parent,
-        "parent_bit_start": node.parent_bit_start,
-        "parent_bit_end": node.parent_bit_end,
-        "select": suffix,
-        "kind": kind,
-        "offset": offset,
-        "parent_width": parent_width,
-    }
+    """Semantic bit metadata only (no id-suffix synthesis)."""
+    meta = candidate_bit_meta(graph, node)
+    return meta if meta is not None else {}
 
 
 def _build_stage_index(graph) -> dict[str, int]:
@@ -306,6 +277,44 @@ def _type_meta(node, type_lookup, adapter=None) -> dict:
     }
 
 
+def _unknown_profile_row(sig: str, res: dict, *, node=None,
+                         unknown=None) -> dict:
+    from sv_query.trace.core.query.query_provenance import (
+        classify_node,
+        merge_unknown,
+    )
+    if unknown is None:
+        unknown = res.get("query_unknown")
+    node_id = res.get("resolved")
+    resolution = res.get("status", "exact")
+    if node is not None:
+        resolution = res.get("status", "exact")
+    payload = unknown_dict(unknown)
+    row = {
+        "signal": sig, "index": 0,
+        "resolved_signal": node_id if node is not None or node_id else None,
+        "resolution": resolution,
+        "aliases": [], "width": (list(node.width) if node is not None and node.width else None),
+        "is_signed": getattr(node, "is_signed", None) if node is not None else None,
+        "kind": (getattr(getattr(node, "kind", None), "name", "")
+                 if node is not None else ""),
+        "module": getattr(node, "module", "") if node is not None else "",
+        "type": {}, "bit": None, "source": {}, "role": {},
+        "clock_domains": [], "clocks": [], "resets": [],
+        "sequential": {"is_sequential": False, "assign_types": [],
+                       "stage": None, "stage_known": False,
+                       "stage_source": None, "stage_unknown_reason": None,
+                       "sample": None, "sample_unknown_reason": None,
+                       "always": None},
+        "precision": "unknown",
+        "driver_count": 0, "load_count": 0,
+        "error": "",
+    }
+    if payload is not None:
+        row["query_unknown"] = payload
+    return row
+
+
 def _profile_signal(tracer, graph, sig: str, evidence_resolver=None, type_lookup=None, adapter=None, stage_index=None) -> dict:
     res = resolve_signal(graph, sig)
     if not res["ok"]:
@@ -317,15 +326,20 @@ def _profile_signal(tracer, graph, sig: str, evidence_resolver=None, type_lookup
             suggestions=res.get("suggestions"),
         )
     node_id = res["resolved"]
-    node = graph.get_node(node_id)
-    if node is None and res["status"] == "bit_base_fallback":
-        node_id = res.get("base") or node_id
-        node = graph.get_node(node_id)
+    node = graph.get_node(node_id) if node_id else None
     if node is None:
+        if res["status"] in (
+                "bit_unknown", "packed_element_missing",
+                "array_element_missing", "unresolved_layout"):
+            return _unknown_profile_row(sig, res)
         raise SignalResolutionError(
             f"resolved signal {node_id!r} has no graph node",
             error_code="E_SIGNAL_NOT_FOUND", resolution=res["status"],
         )
+    layout = classify_node(graph, node)
+    if res.get("query_unknown") is not None or layout.unknown is not None:
+        unknown = res.get("query_unknown") or layout.unknown
+        return _unknown_profile_row(sig, res, node=node, unknown=unknown)
 
     clocks: list[dict] = []
     resets: list[dict] = []
@@ -421,6 +435,19 @@ def _profile_signal(tracer, graph, sig: str, evidence_resolver=None, type_lookup
         if a and a not in aliases:
             aliases.append(a)
 
+    fin = (tracer.trace_fanin_outcome(node_id, depth=1)
+           if hasattr(tracer, "trace_fanin_outcome") else None)
+    fan = (tracer.trace_fanout_outcome(node_id, depth=1)
+           if hasattr(tracer, "trace_fanout_outcome") else None)
+    if fin is None:
+        from sv_query.trace.core.query.query_provenance import QueryOutcome
+        fin = QueryOutcome(tuple(tracer.trace_fanin(node_id, depth=1)), None)
+    if fan is None:
+        from sv_query.trace.core.query.query_provenance import QueryOutcome
+        fan = QueryOutcome(tuple(tracer.trace_fanout(node_id, depth=1)), None)
+    fin_unknown = merge_unknown(fin.unknown, fan.unknown)
+    precision = ("unknown" if fin_unknown is not None
+                 else layout.precision)
     return {
         "signal": sig,
         "index": 0,
@@ -463,9 +490,12 @@ def _profile_signal(tracer, graph, sig: str, evidence_resolver=None, type_lookup
             "always": ({"file": always_loc.file, "line": always_loc.line_start}
                        if always_loc is not None and not always_loc.is_empty() else None),
         },
-        "driver_count": len(tracer.trace_fanin(node_id, depth=1)),
-        "load_count": len(tracer.trace_fanout(node_id, depth=1)),
+        "precision": precision,
+        "driver_count": len(fin.nodes),
+        "load_count": len(fan.nodes),
         "error": "",
+        **({"query_unknown": unknown_dict(fin_unknown)}
+           if unknown_dict(fin_unknown) is not None else {}),
     }
 
 
@@ -514,10 +544,11 @@ def profile(
                     "resolved_signal": None,
                     "resolution": getattr(e, "resolution", "internal"),
                     "aliases": [], "width": None, "is_signed": None, "kind": "",
-                    "module": "", "bit": {}, "source": {}, "role": {},
+                    "module": "", "bit": None, "source": {}, "role": {},
                     "clock_domains": [], "clocks": [], "resets": [],
                     "sequential": {"is_sequential": False, "assign_types": [],
                                    "stage": None, "stage_known": False},
+                    "precision": "unknown",
                     "driver_count": 0, "load_count": 0,
                     "error": str(e),
                 })

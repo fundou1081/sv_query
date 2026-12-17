@@ -26,6 +26,11 @@ from sv_query.trace.core.query.consistency import (
     _check_reciprocity,
 )
 from sv_query.trace.core.query.structural import StructuralError, symmetry_findings
+from sv_query.trace.core.query.query_provenance import (
+    UNKNOWN_RESOLUTIONS,
+    classify_node,
+    resolve_target,
+)
 from sv_query.trace.core.query.verification import ClaimValidationError
 
 verify_app = typer.Typer(help="客观检查：双向一致性 + claim verification (只读, JSON-first)")
@@ -136,16 +141,24 @@ def consistency_cmd(
                                     "suggestions": r.get("suggestions", [])}]}
                 _emit(data, json_output, pretty)
                 raise typer.Exit(code=1)
-            if r.get("status") == "bit_base_fallback":
-                resolution_error = "bit node missing; only parent bus exists"
+            target = resolve_target(graph, signal)
+            if target.unknown is not None:
+                resolution_error = target.unknown.kind
+            elif target.resolution in UNKNOWN_RESOLUTIONS:
+                resolution_error = target.resolution
             else:
-                from sv_query.trace.core.query.verification import (
-                    _port_typed_bit_unknown,
-                )
-                if _port_typed_bit_unknown(
-                        graph, r["resolved"], instance_only=True):
-                    resolution_error = (
-                        "port bit connection is unresolved until P215.4")
+                node = graph.get_node(r["resolved"]) if r.get("resolved") else None
+                if node is not None:
+                    layout = classify_node(graph, node)
+                    if layout.unknown is not None:
+                        resolution_error = layout.unknown.kind
+                if not resolution_error:
+                    from sv_query.trace.core.query.verification import (
+                        _port_typed_bit_unknown,
+                    )
+                    if _port_typed_bit_unknown(
+                            graph, r["resolved"], instance_only=True):
+                        resolution_error = "port_connection_unresolved"
             signals = [r["resolved"]]
         if not wanted:
             raise ValueError("no checks selected (use --checks reciprocity,bit,connection)")

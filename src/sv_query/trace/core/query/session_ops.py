@@ -12,6 +12,7 @@ from .... import errors as _errors
 from ..graph.models import NodeKind
 from . import verification as shared_verify
 from .consistency import _check_bit_mapping, _check_reciprocity
+from .query_provenance import UNKNOWN_RESOLUTIONS, classify_node, resolve_target
 
 logger = logging.getLogger(__name__)
 
@@ -52,21 +53,12 @@ def normalize_scope_path(tracer, path: object) -> str:
 
 
 def _resolve(graph, signal: str) -> tuple[str, str | None]:
-    """Resolve exact id, unique dotted suffix, then an explicit bit-base fallback."""
+    """Shared TargetOutcome resolution (identity + explicit unknown tokens)."""
     signal = normalize_query_path(signal)
-    if signal in graph:
-        return signal, "exact"
-    suffix = "." + signal
-    hits = [nid for nid in graph.nodes() if nid == signal or nid.endswith(suffix)]
-    if len(hits) == 1:
-        return hits[0], "relative"
-    if "[" in signal:
-        base = signal.rsplit("[", 1)[0]
-        base_hits = [nid for nid in graph.nodes()
-                     if nid == base or nid.endswith("." + base)]
-        if len(base_hits) == 1:
-            return base_hits[0], "bit_base_fallback"
-    return "", None
+    target = resolve_target(graph, signal)
+    if target.ok and target.resolved_signal:
+        return target.resolved_signal, target.resolution
+    return "", target.resolution if not target.ok else None
 
 
 def _session_resolve(graph, signal: str):
@@ -128,15 +120,23 @@ def _resolve_error_results(tracer, graph, wanted, signals, max_nodes, full,
 
 
 def _consistency_signal_target(graph, signal):
-    """Resolve one consistency signal and classify its fallback reason."""
-    resolved, status = _resolve(graph, str(signal))
-    if not resolved:
+    """Resolve one consistency signal and classify its explicit-unknown reason."""
+    target = resolve_target(graph, normalize_query_path(str(signal)))
+    if not target.ok or not target.resolved_signal:
         return [str(signal)], f"signal not resolved: {signal}"
-    if status == "bit_base_fallback":
-        return [resolved], "bit node missing; only parent bus exists"
+    resolved = target.resolved_signal
+    if target.unknown is not None:
+        return [resolved], target.unknown.kind
+    if target.resolution in UNKNOWN_RESOLUTIONS:
+        return [resolved], target.resolution
+    node = graph.get_node(resolved)
+    if node is not None:
+        layout = classify_node(graph, node)
+        if layout.unknown is not None:
+            return [resolved], layout.unknown.kind
     if shared_verify._port_typed_bit_unknown(
             graph, resolved, instance_only=True):
-        return [resolved], "port bit connection is unresolved until P215.4"
+        return [resolved], "port_connection_unresolved"
     return [resolved], ""
 
 

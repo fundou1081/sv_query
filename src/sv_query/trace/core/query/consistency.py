@@ -1,9 +1,15 @@
-"""Consistency checks shared by CLI verify and local Session (P199.4)."""
+"""Consistency checks shared by CLI verify and local Session (P199.4 / P215.4c)."""
 from __future__ import annotations
 
 import re
 
 from ..graph.contracts import STRUCTURAL_EDGE_KINDS, has_data_edge
+from .query_provenance import (
+    QueryOutcome,
+    canonical_child_id,
+    semantic_bit_index,
+    semantic_node_precision,
+)
 
 
 def _is_literal_node(graph, nid: str) -> bool:
@@ -12,21 +18,17 @@ def _is_literal_node(graph, nid: str) -> bool:
     return getattr(getattr(node, "kind", None), "name", "") == "CONST"
 
 
-def _is_bit_like(node) -> bool:
+def _is_bit_like(node, graph=None) -> bool:
     if node is None:
         return False
     if getattr(node, "parent", None) or getattr(node, "bit_range", None):
         return True
-    import re
-    return bool(re.search(r"\[[^\]]+\]$", getattr(node, "id", "") or ""))
+    if graph is not None:
+        return semantic_bit_index(graph, getattr(node, "id", "")) is not None
+    return semantic_node_precision(node) == "bit"
 
 
 def _has_data_edge(graph, a: str, b: str) -> bool:
-    """该对节点之间是否存在**数据边** (DRIVER / CONNECTION)。
-
-    [P158.1] edge 分类的唯一实现是 `sv_query.trace.core.graph.contracts`;
-    这里只引用, 不自己写 `kind.name in (...)` (避免第二份实现)。
-    """
     return has_data_edge(graph.get_edges(a, b))
 
 
@@ -53,7 +55,8 @@ def _reciprocity_fanin(n, node, fanin, graph, fanout, excluded, violations):
         if _is_literal_node(graph, d):
             excluded["constant"] += 1
             continue
-        if (_is_bit_like(d_node) or getattr(node, "parent", None) == d
+        if (_is_bit_like(d_node, graph)
+                or getattr(node, "parent", None) == d
                 or getattr(d_node, "parent", None) == n):
             excluded["bit_like"] += 1
             continue
@@ -73,7 +76,8 @@ def _reciprocity_fanout(n, node, fanout_ids, graph, fanin, excluded, violations)
         if _is_literal_node(graph, load):
             excluded["constant"] += 1
             continue
-        if (_is_bit_like(load_node) or getattr(node, "parent", None) == load
+        if (_is_bit_like(load_node, graph)
+                or getattr(node, "parent", None) == load
                 or getattr(load_node, "parent", None) == n):
             excluded["bit_like"] += 1
             continue
@@ -85,27 +89,63 @@ def _reciprocity_fanout(n, node, fanout_ids, graph, fanin, excluded, violations)
                                "message": f"{load} in fanout({n}) but {n} not in fanin({load})"})
 
 
+def _trace_outcome(tracer, direction: str, n: str, **kwargs) -> QueryOutcome:
+    method = (f"trace_{direction}_outcome")
+    if hasattr(tracer, method):
+        return getattr(tracer, method)(n, **kwargs)
+    kwargs.setdefault("depth", 1)
+    if direction == "fanin":
+        rows = tracer.trace_fanin(n, **kwargs)
+    else:
+        rows = tracer.trace_fanout(n, **kwargs)
+    return QueryOutcome(tuple(x for x in rows if hasattr(x, "id")), None)
+
+
 def _check_reciprocity(tracer, graph, signals: list[str] | None,
                        max_nodes: int, full: bool = False) -> dict:
-    """全图/抽样 reciprocity；查询结果缓存避免重复 fanin/fanout。"""
+    """全图/抽样 reciprocity；UNKNOWN 结果不参与 violation 推导。"""
     nodes, truncated, mode = _reciprocity_nodes(graph, signals, max_nodes, full)
     violations: list[dict] = []
     checked = skipped = 0
-    excluded = {"non_signal": 0, "bit_like": 0, "constant": 0}
-    fanin_cache: dict[str, set[str]] = {}
-    fanout_cache: dict[str, set[str]] = {}
+    excluded = {"non_signal": 0, "bit_like": 0, "constant": 0, "unknown": 0}
+    unknown_nodes: dict[str, dict] = {}
+    fanin_cache: dict[str, QueryOutcome] = {}
+    fanout_cache: dict[str, QueryOutcome] = {}
 
-    def _fanin(n):
+    def _record_unknown(n: str, outcome: QueryOutcome):
+        if outcome.unknown is not None and n not in unknown_nodes:
+            unknown_nodes[n] = {
+                "node": n,
+                "kind": outcome.unknown.kind,
+                "reason": outcome.unknown.reason,
+            }
+
+    def _finin_out(n):
         if n not in fanin_cache:
-            fanin_cache[n] = {x.id for x in tracer.trace_fanin(n, depth=1)}
+            fanin_cache[n] = _trace_outcome(tracer, "fanin", n, depth=1)
         return fanin_cache[n]
 
-    def _fanout(n):
+    def _fanout_out(n):
         if n not in fanout_cache:
-            fanout_cache[n] = {x.id for x in tracer.trace_fanout(
-                n, depth=1, include_clock=True, include_reset=True,
-                include_conditional=True)}
+            fanout_cache[n] = _trace_outcome(
+                tracer, "fanout", n, depth=1, include_clock=True,
+                include_reset=True, include_conditional=True)
         return fanout_cache[n]
+
+    def _fanin(n):
+        outcome = _finin_out(n)
+        if outcome.unknown is not None:
+            _record_unknown(n, outcome)
+            return None
+        return {x.id for x in outcome.nodes}
+
+    def _fanout(n):
+        outcome = _fanout_out(n)
+        if outcome.unknown is not None:
+            _record_unknown(n, outcome)
+            return None
+        return {x.id for x in outcome.nodes}
+
     for n in nodes:
         if n not in graph:
             violations.append({"check": "reciprocity", "kind": "node_missing", "node": n})
@@ -115,35 +155,53 @@ def _check_reciprocity(tracer, graph, signals: list[str] | None,
         if kind_name not in ("SIGNAL", "WIRE", "REG", "PORT_IN", "PORT_OUT", "PORT_INOUT"):
             excluded["non_signal"] += 1
             continue
-        if _is_bit_like(node):
+        if _is_bit_like(node, graph):
             excluded["bit_like"] += 1
             continue
         try:
-            fanin = _fanin(n)
-            fanout = _fanout(n)
+            fanin_out = _finin_out(n)
+            fanout_out = _fanout_out(n)
         except Exception as e:
             violations.append({"check": "reciprocity", "kind": "query_error",
                                "node": n, "error": str(e)})
             continue
-        _reciprocity_fanin(n, node, fanin, graph, _fanout, excluded, violations)
-        _reciprocity_fanout(n, node, fanout, graph, _fanin, excluded, violations)
+        if fanin_out.unknown is not None or fanout_out.unknown is not None:
+            if fanin_out.unknown is not None:
+                _record_unknown(n, fanin_out)
+            if fanout_out.unknown is not None:
+                _record_unknown(n, fanout_out)
+            continue
+        fanin_ids = {x.id for x in fanin_out.nodes}
+        fanout_ids = {x.id for x in fanout_out.nodes}
+        _reciprocity_fanin(n, node, fanin_ids, graph, _fanout, excluded, violations)
+        _reciprocity_fanout(n, node, fanout_ids, graph, _fanin, excluded, violations)
         checked += 1
+    excluded["unknown"] = len(unknown_nodes)
     skipped = max(0, len(nodes) - checked - len([
-        v for v in violations if v.get("kind") == "node_missing"]))
-    status = _check_status(checked, violations)
+        v for v in violations if v.get("kind") == "node_missing"])
+        - excluded["non_signal"] - excluded["bit_like"])
+    if violations:
+        status = "fail"
+    elif unknown_nodes or truncated:
+        status = "unknown"
+    else:
+        status = _check_status(checked, violations)
     result = {"check": "reciprocity", "status": status,
-            "checked": checked, "skipped": skipped, "violations": violations,
-            "truncated": truncated, "mode": mode,
-            "excluded": excluded,
-            "coverage": {
-                "scope": "signal_nodes_excluding_bit_like_and_constants",
-                "checked": checked,
-                "excluded": excluded,
-                "bit_level_reciprocity": "not_applicable",
-                "note": "bit/slice nodes use parent-bus fallback; strict edge reciprocity is not applicable",
-            },
-            "total_nodes": len(graph.nodes())}
-    if checked == 0:
+              "checked": checked, "skipped": skipped, "violations": violations,
+              "truncated": truncated, "mode": mode,
+              "excluded": excluded,
+              "unknown_nodes": sorted(unknown_nodes.values(),
+                                      key=lambda row: row["node"]),
+              "coverage": {
+                  "scope": "signal_nodes_excluding_bit_like_and_constants",
+                  "checked": checked,
+                  "excluded": excluded,
+                  "bit_level_reciprocity": "not_applicable",
+                  "note": ("bit/slice nodes use explicit unknown (no parent-bus fallback); "
+                           "unknown nodes are excluded from violation derivation"),
+              },
+              "total_nodes": len(graph.nodes())}
+    if checked == 0 and not unknown_nodes:
         result["error"] = "no applicable signal nodes (all filtered as non-signal/bit-like/constant)"
     return result
 
@@ -218,9 +276,7 @@ def _bit_range_mismatch(n, node, violations):
 
 
 def _bit_identity(n, node, violations):
-    direct_child = (n.startswith(node.parent + ".")
-                    or n.startswith(node.parent + "["))
-    if not direct_child:
+    if not canonical_child_id(node.parent, n):
         violations.append({"check": "bit_mapping", "kind": "id_parent_mismatch",
                            "node": n, "parent": node.parent})
 
@@ -251,12 +307,12 @@ def _check_bit_mapping(graph, signals: list[str] | None) -> dict:
         _bit_identity(n, node, violations)
     status = _check_status(checked, violations)
     result = {"check": "bit_mapping", "status": status,
-            "checked": checked, "skipped": skipped,
-            "bit_select_checked": range_checked, "index_like": index_like,
-            "violations": violations, "truncated": False,
-            "coverage": {"scope": "all_parent_nodes",
-                         "bit_select_checked": range_checked,
-                         "index_like": index_like}}
+              "checked": checked, "skipped": skipped,
+              "bit_select_checked": range_checked, "index_like": index_like,
+              "violations": violations, "truncated": False,
+              "coverage": {"scope": "all_parent_nodes",
+                           "bit_select_checked": range_checked,
+                           "index_like": index_like}}
     if checked == 0:
         result["error"] = "no applicable parent/bit nodes"
     return result

@@ -24,13 +24,16 @@ def split_bit_range(node_id: str, bus_id: str) -> dict[str, str] | None:
 
 
 def descendant_bit_nodes(graph, bus_id: str) -> list[dict]:
-    """List direct bit-select nodes for a bus, with parent/range metadata."""
+    """List direct semantic bit-select nodes for a bus (hint-only)."""
+    from sv_query.trace.core.query.query_provenance import semantic_bit_index
     if bus_id.endswith("]"):
         return []
     rows = []
     for node_id in graph.nodes():
         bit_range = split_bit_range(str(node_id), bus_id)
         if bit_range is None:
+            continue
+        if semantic_bit_index(graph, str(node_id)) is None:
             continue
         rows.append({
             "id": str(node_id),

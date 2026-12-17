@@ -19,6 +19,7 @@ import typer
 from sv_query.cli.core.semantic._bit_args import normalize_endpoint, parse_bits
 from sv_query.cli.core.semantic._common import build_tracer, emit, fail
 from sv_query.cli.core.semantic.trace_common import _load_tracer_from_snapshot, edge_evidence_dict
+from sv_query.trace.core.query.query_provenance import combine_unknown_payloads
 from sv_query.errors import E_SIGNAL_NOT_FOUND
 
 
@@ -47,7 +48,7 @@ def paths_cmd(
     bits: str = typer.Option(
         None, "--bits",
         help="[iter_309 P15] 位级端点: 两个逗号分隔位索引（src_bit,dst_bit）；"
-             "位节点缺失时回落总线并在 JSON 标 coarse_fallback"),
+             "位节点缺失/布局未知时输出显式 unknown（不回落总线）"),
     file: Path = typer.Option(None, "--file", "-f", help="SystemVerilog source file"),
     filelist: str = typer.Option(None, "--filelist", help="filelist (.f/.fl) for multi-file projects"),
     from_snapshot: str = typer.Option(None, "--from-snapshot",
@@ -107,10 +108,39 @@ def paths_cmd(
         fail(str(e), json_output, pretty)
         return
     src_id, dst_id = src_info["resolved"], dst_info["resolved"]
-    bit_info = {"src": src_info, "dst": dst_info}
-    coarse = bool(src_info["coarse_fallback"] or dst_info["coarse_fallback"])
-    # 位/范围节点缺失 → 总线结果，显式告知调用方（不静默）
-    bit_info["coarse_fallback"] = coarse
+    bit_info = {"src": src_info, "dst": dst_info,
+                "coarse_fallback": False}
+    unknown = (src_info.get("precision") == "unknown"
+               or dst_info.get("precision") == "unknown"
+               or src_id is None or dst_id is None)
+    if unknown:
+        query_unknown = combine_unknown_payloads(
+            src_info.get("query_unknown"), dst_info.get("query_unknown"))
+        mode = "data" if directed else "structural"
+        payload = {
+            "ok": True, "src": src, "dst": dst, "src_resolved": None,
+            "dst_resolved": None, "bits": bit_info, "directed": directed,
+            "mode": mode, "found": None, "hop_count": None, "path": None,
+            "query_unknown": query_unknown,
+        }
+        if all_paths:
+            payload.update({
+                "count": 0, "truncated": False,
+                "truncation_reason": "", "expansions": 0,
+                "all_paths": [],
+            })
+        elif canonical:
+            payload.update({
+                "canonical": True,
+                "canonical_policy": "max_nodes_then_lexicographic",
+                "candidate_count": 0, "candidate_truncated": False,
+                "truncated": False, "truncation_reason": "",
+                "expansions": 0,
+            })
+        if query_unknown is None:
+            payload.pop("query_unknown")
+        emit(data=payload, json_output=json_output, pretty=pretty)
+        return
 
     known = set(graph.nodes()) if graph is not None else set()
     unknown = [x for x in (src_id, dst_id) if x not in known]

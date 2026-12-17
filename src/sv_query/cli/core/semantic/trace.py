@@ -32,6 +32,14 @@ from sv_query.cli._evidence_helpers import (
 from sv_query.cli._output import emit_json
 from sv_query.trace.core.covergroup_extractor import CovergroupExtractor
 from sv_query.trace.core.graph.models import EdgeKind
+from sv_query.trace.core.query.query_provenance import (
+    NEW_QUERY_UNKNOWN_KINDS,
+    QueryOutcome,
+    QueryUnknown,
+    merge_unknown,
+    resolve_target,
+    unknown_dict,
+)
 from sv_query.trace.core.sva_extractor import SVAExtractor
 from sv_query.trace.unified_tracer import UnifiedTracer
 
@@ -57,6 +65,7 @@ from sv_query.cli.core.semantic.trace_common import (
     attach_edge_evidence,  # [iter_333 P37.1]
     detect_cycles,  # [iter_321 P26.1]
     driver_stats,
+    driver_stats_outcome,
     node_has_dynamic_control,
     node_is_dynamic,
     node_is_function_call,
@@ -425,12 +434,22 @@ class _TraceFacts:
     dynamic_control: bool
     function_call: bool
     runtime_system_call: bool
-    endpoint_fallback: dict | None = None
-    driver_stats: tuple | None = None
+    query_unknown: dict | None = None
+    driver_stats: object | None = None
 
 
-def _query_trace_items(tracer, direction, query_sig, depth,
-                       include_clock, include_reset, include_control):
+def _query_trace_outcome(tracer, direction, query_sig, depth,
+                         include_clock, include_reset, include_control):
+    method = ("trace_fanin_outcome" if direction == "fanin"
+              else "trace_fanout_outcome")
+    if hasattr(tracer, method):
+        if direction == "fanin":
+            return getattr(tracer, method)(
+                query_sig, depth=depth, include_clock=include_clock,
+                include_reset=include_reset, include_control=include_control)
+        return getattr(tracer, method)(
+            query_sig, depth=depth, include_clock=include_clock,
+            include_reset=include_reset, include_control=include_control)
     if direction == "fanin":
         raw = tracer.trace_fanin(
             query_sig, depth=depth, include_clock=include_clock,
@@ -439,12 +458,17 @@ def _query_trace_items(tracer, direction, query_sig, depth,
         raw = tracer.trace_fanout(
             query_sig, depth=depth, include_clock=include_clock,
             include_reset=include_reset, include_control=include_control)
-    fallback = getattr(tracer, "last_endpoint_fallback", None)
-    meta = None
-    if fallback is not None:
-        meta = {"precision": fallback.precision, "reason": fallback.reason}
-    return [_node_to_dict(n) for n in (raw if hasattr(raw, "__iter__") else [])
-            if hasattr(n, "id")], meta
+    return QueryOutcome(tuple(n for n in raw if hasattr(n, "id")), None)
+
+
+def _query_trace_items(tracer, direction, query_sig, depth,
+                       include_clock, include_reset, include_control):
+    outcome = _query_trace_outcome(
+        tracer, direction, query_sig, depth,
+        include_clock, include_reset, include_control)
+    meta = unknown_dict(outcome.unknown)
+    return [_node_to_dict(n, tracer.get_graph() if hasattr(tracer, "get_graph") else None)
+            for n in outcome.nodes], meta
 
 
 def _attach_trace_metadata(graph, direction, sig, query_sig, items, depth):
@@ -495,17 +519,24 @@ def _filter_and_cap(items, type_filter, module_filter, width_min,
 def _trace_signal_facts(tracer, direction, sig, query_sig, depth,
                         include_clock, include_reset, include_control,
                         type_filter, module_filter, width_min, width_max,
-                        exclude, max_results, evidence):
+                        exclude, max_results, evidence, res=None):
     graph = tracer.get_graph()
-    # Ordering is a semantic contract (P171.4.2):
-    #   driver_stats/precision/conditions/cycles = pre-filter
-    #   driver_conflict_analysis = post-filter (inside _success_row)
-    items, endpoint_fallback = _query_trace_items(
+    target = resolve_target(graph, query_sig)
+    outcome = _query_trace_outcome(
         tracer, direction, query_sig, depth,
         include_clock, include_reset, include_control)
+    unknown = merge_unknown(target.unknown, outcome.unknown)
+    if unknown is None and res is not None:
+        unknown = res.get("query_unknown")
+    items = [_node_to_dict(n, graph) for n in outcome.nodes]
     meta = _attach_trace_metadata(graph, direction, sig, query_sig, items, depth)
-    stats = driver_stats(graph, meta["root"]) if direction == "fanin" else None
-    precision, coarse_fallback = query_precision(query_sig, list(items), graph)
+    if direction == "fanin":
+        stats = driver_stats_outcome(graph, query_sig, QueryOutcome(
+            outcome.nodes, unknown))
+    else:
+        stats = None
+    precision, coarse_fallback = query_precision(
+        query_sig, list(items), graph, target=target, unknown=unknown)
     items, pre_filter_count, truncated = _filter_and_cap(
         items, type_filter, module_filter, width_min, width_max,
         exclude, max_results)
@@ -531,7 +562,7 @@ def _trace_signal_facts(tracer, direction, sig, query_sig, depth,
         dynamic_control=meta["dynamic_control"],
         function_call=meta["function_call"],
         runtime_system_call=meta["runtime_system_call"],
-        endpoint_fallback=endpoint_fallback,
+        query_unknown=unknown_dict(unknown),
         driver_stats=stats,
     ), truncated
 
@@ -546,14 +577,27 @@ def _success_row(direction, sig, index, res, facts, truncated,
         "truncated": truncated, "precision": facts.precision,
         "coarse_fallback": facts.coarse_fallback, "top_modules": tops,
         "top_ambiguous": top_ambiguous,
-        "bit_fallback": res.get("status") == "bit_base_fallback",
+        "bit_fallback": res.get("status") == "bit_unknown",
     }
+    if facts.query_unknown is not None:
+        base["query_unknown"] = facts.query_unknown
     if direction == "fanin":
-        driver_count, multi_driver, conditional = facts.driver_stats
-        conflict_items = facts.items
-        if facts.precision == "bit":
-            conflict_items = driver_conflict_facts(facts.items, driver_count)
-        conflict = driver_conflict_analysis(conflict_items)
+        stats = facts.driver_stats
+        driver_count = stats.count
+        multi_driver = stats.multi_driver
+        conditional = stats.conditional
+        if stats.unknown is not None:
+            conflict = {
+                "status": "unknown", "method": "query_unknown",
+                "confidence": "unknown", "four_state_safe": False,
+                "tautology": False, "unsat": False,
+                "analysis_incomplete": True, "error": None,
+            }
+        else:
+            conflict_items = facts.items
+            if facts.precision == "bit":
+                conflict_items = driver_conflict_facts(facts.items, driver_count)
+            conflict = driver_conflict_analysis(conflict_items)
         base.update({
             "driver_count": driver_count, "multi_driver": multi_driver,
             "driver_conflict": conflict["status"],
@@ -571,8 +615,6 @@ def _success_row(direction, sig, index, res, facts, truncated,
         "cycles_detected": facts.cycles_detected, "error": "",
         **resolution_fields(res),
     })
-    if facts.endpoint_fallback is not None:
-        base["endpoint_fallback"] = facts.endpoint_fallback
     return base
 
 
@@ -629,7 +671,7 @@ def _trace_one_row(direction, tracer, sig, index, tops, top_ambiguous, args):
             args["include_clock"], args["include_reset"], args["include_control"],
             args["type_filter"], args["module_filter"], args["width_min"],
             args["width_max"], args["exclude"], args["max_results"],
-            args["evidence"])
+            args["evidence"], res=res)
         row = _success_row(direction, sig, index, res, facts, truncated,
                            tops, top_ambiguous)
         return row, None
@@ -669,7 +711,7 @@ _COMPACT_ROW = (
     "coarse_fallback", "top_modules", "top_ambiguous", "bit_fallback",
     "driver_count", "multi_driver", "driver_conflict", "conditional_drivers",
     "resolved_signal", "resolution", "error", "error_code",
-    "hint", "next", "doc", "retryable",
+    "hint", "next", "doc", "retryable", "query_unknown",
     # uncertainty/truncation markers are never optional in compact mode
     "dynamic_index", "dynamic_control", "function_call", "runtime_system_call",
     "truncated_by_depth", "condition_truncated", "cycles_detected",
@@ -951,7 +993,7 @@ def impact(
     bits: str = typer.Option(
         None, "--bits",
         help="[iter_309 P15] 位级信号: 单个位索引（单信号）或逗号列表（batch，与 signals 对齐）；"
-             "位节点缺失时回落总线并标 coarse_fallback"),
+             "位节点缺失/布局未知时输出显式 unknown"),
     no_cache: bool = typer.Option(False, "--no-cache", help="[A1 2026-07-04] Disable AST cache (default: cache enabled for repeat invocations)."),
 ) -> None:
     """Analyze impact of changing a signal
@@ -1054,6 +1096,30 @@ def impact(
                     )
                 ep = normalize_endpoint(graph, _res["resolved"], _bits[i])
                 resolved = ep["resolved"]
+                unknown_ep = (ep.get("precision") == "unknown"
+                              or resolved is None)
+                if unknown_ep:
+                    row = {
+                        "signal": sig,
+                        "index": i,
+                        "resolved_signal": None,
+                        "resolution": ep.get("kind", "unresolved_layout"),
+                        "error": "",
+                        "candidates": _res.get("candidates", []),
+                        "suggestions": _res.get("suggestions", []),
+                        "requested_bit": ep.get("requested_bit"),
+                        "requested_range": ep.get("requested_range"),
+                        "precision": "unknown",
+                        "coarse_fallback": False,
+                        "total_paths": 0,
+                        "high_risk_count": 0,
+                        "modules": [],
+                        "paths": [],
+                    }
+                    if ep.get("query_unknown") is not None:
+                        row["query_unknown"] = ep["query_unknown"]
+                    signals_result.append(row)
+                    continue
                 load_nodes = tracer.trace_fanout(resolved, depth=None)
                 paths = _build_impact_paths(resolved, load_nodes, graph, sva_signals, cov_signals, min_risk)
                 modules = _extract_modules(paths)
@@ -1069,6 +1135,7 @@ def impact(
                     "candidates": _res.get("candidates", []),
                     "suggestions": _res.get("suggestions", []),
                     "requested_bit": ep["requested_bit"],
+                    "requested_range": ep.get("requested_range"),
                     "precision": ep["precision"],
                     "coarse_fallback": ep["coarse_fallback"],
                     "total_paths": len(paths),

@@ -12,6 +12,7 @@ from sv_query.cli._paths import PROJECT_ROOT, ensure_on_path  # noqa: E402
 from sv_query.cli.core.semantic._bit_args import normalize_endpoint, parse_bits  # [iter_309 P15]
 from sv_query.cli.core.semantic._bit_hints import dataflow_bit_paths
 from sv_query.cli.core.semantic.trace_common import _load_tracer_from_snapshot  # [ADD 2026-06-11 Req-9]
+from sv_query.trace.core.query.query_provenance import combine_unknown_payloads
 from sv_query.trace.core.compiler import CompilationError  # [ADD 2026-06-11 任务3]
 
 ensure_on_path(PROJECT_ROOT)
@@ -158,7 +159,7 @@ def analyze(
         help="[P158.11.2b] wall-clock 秒数上限; 超时返回 truncated, 无路径时为 unknown"),
     bits: str = typer.Option(
         None, "--bits",
-        help="[iter_309 P15] 位级端点: src_bit,dst_bit；位节点缺失时回落总线并标 coarse_fallback"),
+        help="[iter_309 P15] 位级端点: src_bit,dst_bit；位节点缺失/布局未知时输出显式 unknown"),
     json_output: bool = typer.Option(False, "--json", "-j", help="Output JSON format"),
     pretty: bool = typer.Option(False, "--pretty", "-p", help="Pretty-print JSON"),
     evidence: bool = typer.Option(False, "--evidence", "-e", help="Include source evidence for each segment (optional)"),
@@ -202,6 +203,53 @@ def analyze(
     except ValueError as e:
         _fail_analyze(str(e), json_output, pretty, code=2)
     from_id, to_id = src_info["resolved"], dst_info["resolved"]
+    unknown = (src_info.get("precision") == "unknown"
+               or dst_info.get("precision") == "unknown"
+               or from_id is None or to_id is None)
+    if unknown:
+        query_unknown = combine_unknown_payloads(
+            src_info.get("query_unknown"), dst_info.get("query_unknown"))
+        result_payload = {
+            "from_signal": from_id,
+            "to_signal": to_id,
+            "from_resolved": None,
+            "to_resolved": None,
+            "bits": {"src": src_info, "dst": dst_info,
+                     "coarse_fallback": False},
+            "is_reachable": None,
+            "search_status": "unknown",
+            "truncated": False,
+            "truncation_reason": "",
+            "expansions": 0,
+            "elapsed_s": 0.0,
+            "paths_count": 0,
+            "intermediate_signals": [],
+            "primary_latency_cycles": None,
+            "primary_is_async": False,
+            "all_conditions": [],
+            "clock_domain": None,
+            "timing_risk": "safe",
+            "risk_model": "heuristic_v1_uncalibrated",
+            "paths": [],
+        }
+        if query_unknown is not None:
+            result_payload["query_unknown"] = query_unknown
+        data = {
+            "ok": True, "command": "dataflow",
+            "params": {"from_signal": from_signal, "to_signal": to_signal,
+                       "bits": bits,
+                       "file": str(file) if file else None, "filelist": filelist,
+                       "from_snapshot": from_snapshot,
+                       "max_paths": max_paths, "max_expansions": max_expansions,
+                       "timeout": timeout_s, "evidence": evidence},
+            "result": result_payload,
+            "errors": [],
+        }
+        if json_output:
+            emit_json(data, pretty)
+        else:
+            output_text(data, human=human, tree=tree)
+        return
 
     dfg = DataFlowGraph(tracer._graph, tracer._module_graph)
     main_started = time.monotonic()

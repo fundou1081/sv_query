@@ -12,6 +12,15 @@ from . import errors as _errors
 from .trace._safe import safe_attr
 from .trace.core.graph.dataflow import DataFlowGraph
 from .trace.core.query import session_ops
+from .trace.core.query.query_provenance import (
+    QueryOutcome,
+    classify_node,
+    merge_unknown,
+    outcome_precision,
+    resolve_target,
+    semantic_node_precision,
+    unknown_dict,
+)
 from .trace.core.query.session_ops import SessionQueryError  # noqa: F401
 from .trace.core.query.verification import ClaimValidationError
 from .trace.core.snapshot_manager import SnapshotManager
@@ -205,12 +214,65 @@ class GraphSession:
     def _query_path(path: object) -> str:
         return session_ops.normalize_query_path(path)
 
+    def _query_projection(self, signal: str, module: str | None,
+                          direction: str, depth: int | None) -> dict:
+        graph = self.tracer.get_graph()
+        target = resolve_target(graph, signal)
+        if target.unknown is not None or not target.ok or target.node is None:
+            unknown = target.unknown
+            if unknown is None and target.resolution in (
+                    "bit_unknown", "packed_element_missing",
+                    "array_element_missing", "unresolved_layout"):
+                from .trace.core.query.query_provenance import make_unknown
+                unknown = make_unknown(target.resolution)
+            resolution = target.resolution
+            precision = "unknown"
+            rows = []
+            outcome = QueryOutcome((), unknown)
+        else:
+            if direction == "fanin":
+                rows_raw, outcome = self.tracer.trace_fanin_detailed_outcome(
+                    signal, module=module, depth=depth)
+                rows = rows_raw
+            else:
+                outcome = self.tracer.trace_fanout_outcome(
+                    signal, module=module, depth=depth)
+                rows = list(outcome.nodes)
+            resolution = target.resolution
+            precision, _coarse = outcome_precision(
+                graph, target, outcome.unknown,
+                [semantic_node_precision(n, graph) for n in outcome.nodes])
+        return {
+            "target": target, "outcome": outcome, "rows": rows,
+            "resolution": resolution, "precision": precision,
+        }
+
+    @staticmethod
+    def _projection_meta(info: dict) -> dict:
+        target = info["target"]
+        outcome = info["outcome"]
+        unknown = outcome.unknown or target.unknown
+        precision = info["precision"]
+        if unknown is not None:
+            precision = "unknown"
+        meta = {
+            "resolution": info["resolution"],
+            "precision": precision,
+            "bit_fallback": info["resolution"] == "bit_unknown",
+            "coarse_fallback": False,
+        }
+        payload = unknown_dict(unknown)
+        if payload is not None:
+            meta["query_unknown"] = payload
+        return meta
+
     def drivers(self, signal: str, *, depth: int | None = None,
                 module: str | None = None) -> dict:
         self._ensure_open()
         self._require_mig()
         signal = self._query_path(signal)
-        rows = self.tracer.trace_fanin_detailed(signal, module=module, depth=depth)
+        info = self._query_projection(signal, module, "fanin", depth)
+        rows = info["rows"]
         return {
             "signal": signal,
             "drivers": [{
@@ -223,6 +285,7 @@ class GraphSession:
                 "distance": d.distance,
             } for d in rows],
             "count": len(rows),
+            **self._projection_meta(info),
         }
 
     def loads(self, signal: str, *, depth: int | None = None,
@@ -230,7 +293,8 @@ class GraphSession:
         self._ensure_open()
         self._require_mig()
         signal = self._query_path(signal)
-        rows = self.tracer.trace_fanout(signal, module=module, depth=depth)
+        info = self._query_projection(signal, module, "fanout", depth)
+        rows = info["rows"]
         return {
             "signal": signal,
             "loads": [{
@@ -239,6 +303,7 @@ class GraphSession:
                 "module": n.module,
             } for n in rows],
             "count": len(rows),
+            **self._projection_meta(info),
         }
 
     def paths(self, src: str, dst: str, *, directed: bool = False) -> dict:
