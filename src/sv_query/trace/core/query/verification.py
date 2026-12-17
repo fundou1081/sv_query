@@ -152,6 +152,38 @@ def _legacy_procedural_claim_unknown(graph, node_id: str | None) -> bool:
     return _node_is_function_return(graph, str(node_id))
 
 
+def _is_typed_applicability_bit(graph, node_id: str | None) -> bool:
+    """A bit child materialized by the direct-copy typed applicability stage."""
+    if not node_id:
+        return False
+    node = graph.get_node(node_id)
+    if node is None or not getattr(node, "parent", None):
+        return False
+    from ..graph.typed_parent import has_typed_parent_marker
+    for src in graph.predecessors(node_id):
+        for edge in graph.get_edges(src, node_id):
+            if edge.kind != EdgeKind.DRIVER or not has_typed_parent_marker(edge):
+                continue
+            # Class-3 literal/repeat children predate 3.2f; only direct-copy
+            # children are the new applicability surface.
+            if (edge.extra or {}).get("typed_kind") is None:
+                return True
+    return False
+
+
+def _legacy_typed_applicability_claim_unknown(graph, node_id: str | None) -> bool:
+    """Unmarked 1.0 snapshot: a typed-applicability bit claim is unknown.
+
+    P215.3.2f widens typed bit production from a class whitelist to every
+    compilable DRIVER edge.  A stale payload without the additive marker may
+    carry direct-copy bit children whose legacy applicability is not the same
+    fact, so the claim must fail closed (P215.5 owns snapshot v2).
+    """
+    if not getattr(graph, "legacy_typed_applicability", False):
+        return False
+    return _is_typed_applicability_bit(graph, node_id)
+
+
 def _node_layout_unknown(graph, node_id: str | None) -> bool:
     """True when a node or its parent chain has explicit-unknown width."""
     if _legacy_port_claim_unknown(graph, node_id):
@@ -159,6 +191,8 @@ def _node_layout_unknown(graph, node_id: str | None) -> bool:
     if _legacy_element_claim_unknown(graph, node_id):
         return True
     if _legacy_procedural_claim_unknown(graph, node_id):
+        return True
+    if _legacy_typed_applicability_claim_unknown(graph, node_id):
         return True
     current = node_id
     seen = set()

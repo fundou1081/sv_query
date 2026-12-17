@@ -545,13 +545,17 @@ endmodule""")
 # ------------------------------------------------------------ CLASS3-PARITY
 
 def test_class3_destination_readiness_is_unchanged():
-    from sv_query.trace.core.builder.passes.cutover_contract import (
-        _destination_layout_ready,
+    # P215.3.2f: the class-3 destination refusal moved into the endpoint
+    # compiler (single applicability source); the predicate semantics are
+    # unchanged, only its owner.
+    from sv_query.trace.core.builder.passes.endpoint_compiler import (
+        _destination_layout_refused,
     )
     from sv_query.trace.core.graph.models import EdgeKind, TraceEdge
     from sv_query.trace.core.semantic.driver_contract import (
         ResolvedDriver,
         attach_resolved_driver,
+        get_resolved_driver,
     )
 
     def _edge(dst_ref):
@@ -573,14 +577,14 @@ def test_class3_destination_readiness_is_unchanged():
     element_range = DriverRef(id="top.md[1][3:0]", base_id="top.md[1]",
                               width=(3, 0), packed_dims=1,
                               array_element=False, select=("range", 3, 0))
-    assert _destination_layout_ready(_edge(whole)) is True
-    assert _destination_layout_ready(_edge(unpacked_element)) is False
+    assert _destination_layout_refused(get_resolved_driver(_edge(whole))) is False
+    assert _destination_layout_refused(get_resolved_driver(_edge(unpacked_element))) is True
     # packed_dims "remaining dims" makes a packed element's packed_dims==1;
     # the explicit select-kind guard keeps the class-3 element-only refusal.
-    assert _destination_layout_ready(_edge(packed_element)) is False
-    assert _destination_layout_ready(_edge(multidim)) is False
+    assert _destination_layout_refused(get_resolved_driver(_edge(packed_element))) is True
+    assert _destination_layout_refused(get_resolved_driver(_edge(multidim))) is True
     # Explicit element range stays accepted (guard must not over-refuse).
-    assert _destination_layout_ready(_edge(element_range)) is True
+    assert _destination_layout_refused(get_resolved_driver(_edge(element_range))) is False
 
 
 # ------------------------------------------- STALE-SNAPSHOT / LIVE-COARSE

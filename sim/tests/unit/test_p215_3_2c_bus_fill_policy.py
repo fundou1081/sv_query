@@ -2,22 +2,23 @@
 from __future__ import annotations
 
 from sv_query.trace.core import graph_builder
-from sv_query.trace.core.builder.passes import bit_expansion
-from sv_query.trace.core.builder.passes.cutover_contract import (
-    _zero_extension_parity,
-    is_target_edge,
+from sv_query.trace.core.builder.passes.endpoint_compiler import (
+    BitMapping,
+    compile_edge,
 )
-from sv_query.trace.core.builder.passes.endpoint_compiler import BitMapping
 from sv_query.trace.core.graph.endpoints import Precision
 from sv_query.trace.core.graph.models import EdgeKind
 from sv_query.trace.unified_tracer import UnifiedTracer
 
 
+def _applicable(graph, edge) -> bool:
+    return bool(compile_edge(graph, edge))
+
+
 def _tracer(monkeypatch, src: str, *, legacy: bool = False) -> UnifiedTracer:
     if legacy:
-        monkeypatch.setattr(graph_builder, "apply_target_edges", lambda graph: 0)
-        monkeypatch.setattr(bit_expansion, "is_target_edge",
-                            lambda graph, edge: False)
+        monkeypatch.setattr(graph_builder, "apply_typed_applicability",
+                            lambda graph: 0)
     return UnifiedTracer(sources={"t.sv": src}, log_level="ERROR")
 
 
@@ -61,7 +62,7 @@ def test_whole_bus_truncation_is_target(monkeypatch):
     graph = _build(monkeypatch, TRUNC)
     edge = _bus_edge(graph, "top.a", "top.b")
     assert edge.precision is Precision.BUS
-    assert is_target_edge(graph, edge)
+    assert _applicable(graph, edge)
     assert graph.get_node("top.b").width == (3, 0)
     assert _bit_edges(graph) == {(f"top.a[{i}]", f"top.b[{i}]") for i in range(4)}
     assert _fanin_ids(monkeypatch, TRUNC, "top.b[0]") == ["top.a[0]"]
@@ -80,7 +81,7 @@ def test_whole_bus_zero_extension_is_target(monkeypatch):
     """Unsigned widening: identity on a[0:3], explicit zero fill on b[4:7]."""
     graph = _build(monkeypatch, ZERO)
     edge = _bus_edge(graph, "top.a", "top.b")
-    assert is_target_edge(graph, edge)
+    assert _applicable(graph, edge)
     identity = {(f"top.a[{i}]", f"top.b[{i}]") for i in range(4)}
     zeros = {("1'b0", f"top.b[{i}]") for i in range(4, 8)}
     assert _bit_edges(graph) == identity | zeros
@@ -100,7 +101,7 @@ def test_whole_bus_signed_extension_is_target(monkeypatch):
     """Signed widening fills with the source sign bit, never with 1'b0."""
     graph = _build(monkeypatch, SIGNED)
     edge = _bus_edge(graph, "top.a", "top.b")
-    assert is_target_edge(graph, edge)
+    assert _applicable(graph, edge)
     identity = {(f"top.a[{i}]", f"top.b[{i}]") for i in range(4)}
     fills = {("top.a[3]", f"top.b[{i}]") for i in range(4, 8)}
     assert _bit_edges(graph) == identity | fills
@@ -114,16 +115,19 @@ def test_whole_policy_legacy_has_no_bit_edges(monkeypatch):
     for src in (TRUNC, ZERO, SIGNED):
         graph = _build(monkeypatch, src, legacy=True)
         assert _bit_edges(graph) == set()
-        assert is_target_edge(graph, _bus_edge(graph, "top.a", "top.b"))
+        assert _applicable(graph, _bus_edge(graph, "top.a", "top.b"))
 
 
-def test_whole_extension_ports_and_always_stay_legacy(monkeypatch):
+def test_whole_extension_ports_and_always_are_typed_under_option_a(monkeypatch):
+    """P215.3.2f: a compilable port/always extension is typed by its plan."""
     source = """module top(input logic [3:0] a, output logic [7:0] y);
   assign y = a;
 endmodule"""
     graph = _build(monkeypatch, source)
-    assert not is_target_edge(graph, _bus_edge(graph, "top.a", "top.y"))
-    assert _bit_edges(graph) == set()
+    assert _applicable(graph, _bus_edge(graph, "top.a", "top.y"))
+    assert _bit_edges(graph) == (
+        {(f"top.a[{i}]", f"top.y[{i}]") for i in range(4)}
+        | {("1'b0", f"top.y[{i}]") for i in range(4, 8)})
 
     source = """module top();
   logic [3:0] a;
@@ -131,8 +135,10 @@ endmodule"""
   always_comb b = a;
 endmodule"""
     graph = _build(monkeypatch, source)
-    assert not is_target_edge(graph, _bus_edge(graph, "top.a", "top.b"))
-    assert _bit_edges(graph) == set()
+    assert _applicable(graph, _bus_edge(graph, "top.a", "top.b"))
+    assert _bit_edges(graph) == (
+        {(f"top.a[{i}]", f"top.b[{i}]") for i in range(4)}
+        | {("1'b0", f"top.b[{i}]") for i in range(4, 8)})
 
 
 RANGE_ZERO = """module top();
@@ -142,10 +148,10 @@ RANGE_ZERO = """module top();
 endmodule"""
 
 
-def test_zero_parity_rejects_no_fill_plans():
-    """No-fill plans belong to _plan_is_target, never to a fill policy."""
+def test_truncation_plan_has_no_fill():
+    """A truncating plan is identity-only; the compiler owns the fill policy."""
     plan = [BitMapping(src="top.a[0]", dst="top.b[0]")]
-    assert _zero_extension_parity(None, plan) is False
+    assert not any(m.fill for m in plan)
 
 
 MIXED = """module top();
@@ -161,8 +167,8 @@ endmodule"""
 def test_extension_fill_follows_source_signedness(monkeypatch):
     """Unsigned source zero-fills even into signed LHS; signed sign-fills."""
     graph = _build(monkeypatch, MIXED)
-    assert is_target_edge(graph, _bus_edge(graph, "top.u4", "top.su8"))
-    assert is_target_edge(graph, _bus_edge(graph, "top.s4", "top.us8"))
+    assert _applicable(graph, _bus_edge(graph, "top.u4", "top.su8"))
+    assert _applicable(graph, _bus_edge(graph, "top.s4", "top.us8"))
     actual = _bit_edges(graph)
     zero = {(f"top.u4[{i}]", f"top.su8[{i}]") for i in range(4)}
     zero |= {("1'b0", f"top.su8[{i}]") for i in range(4, 8)}
@@ -184,7 +190,7 @@ endmodule"""
 def test_scalar_whole_extension_graph_mapping(monkeypatch):
     """A 1-bit whole source extends to b[0] plus 7 fills (graph is exact)."""
     graph = _build(monkeypatch, SCALAR_EXT)
-    assert is_target_edge(graph, _bus_edge(graph, "top.a", "top.b"))
+    assert _applicable(graph, _bus_edge(graph, "top.a", "top.b"))
     expected = {("top.a", "top.b[0]")}
     expected |= {("1'b0", f"top.b[{i}]") for i in range(1, 8)}
     assert _bit_edges(graph) == expected
@@ -200,7 +206,7 @@ endmodule"""
 def test_nonzero_lsb_whole_extension_graph_mapping(monkeypatch):
     """Nonzero-LSB destination fills against relative, not absolute, d bits."""
     graph = _build(monkeypatch, NONZERO_LSB)
-    assert is_target_edge(graph, _bus_edge(graph, "top.c", "top.d"))
+    assert _applicable(graph, _bus_edge(graph, "top.c", "top.d"))
     identity = {(f"top.c[{i}]", f"top.d[{i + 8}]") for i in range(4)}
     zeros = {("1'b0", f"top.d[{i}]") for i in range(12, 16)}
     assert _bit_edges(graph) == identity | zeros
@@ -211,7 +217,7 @@ def test_explicit_range_extension_policy_is_unchanged(monkeypatch):
     graph = _build(monkeypatch, RANGE_ZERO)
     edge = _bus_edge(graph, "top.a", "top.b[7:0]")
     assert edge.precision is Precision.BIT
-    assert is_target_edge(graph, edge)
+    assert _applicable(graph, edge)
     expected = {(f"top.a[{i}]", f"top.b[{i}]") for i in range(4)}
     expected |= {("1'b0", f"top.b[{i}]") for i in range(4, 8)}
     assert _bit_edges(graph) == expected
@@ -224,11 +230,11 @@ SLICE_EXT = """module top();
 endmodule"""
 
 
-def test_explicit_slice_extension_stays_legacy(monkeypatch):
-    """Class 2 owns whole SignalRef sources only, not an explicit slice source."""
+def test_explicit_slice_extension_is_typed_under_option_a(monkeypatch):
+    """Option A types a compilable slice source: 4 identity + 4 zero fills."""
     graph = _build(monkeypatch, SLICE_EXT)
     edge = _bus_edge(graph, "top.a[3:0]", "top.b")
-    assert not is_target_edge(graph, edge)
-    assert _bit_edges(graph) == {
-        (f"top.a[{i}]", f"top.b[{i}]") for i in range(4)
-    }
+    assert _applicable(graph, edge)
+    assert _bit_edges(graph) == (
+        {(f"top.a[{i}]", f"top.b[{i}]") for i in range(4)}
+        | {("1'b0", f"top.b[{i}]") for i in range(4, 8)})

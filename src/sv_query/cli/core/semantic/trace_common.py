@@ -13,7 +13,6 @@ import logging
 import re
 
 from sv_query.cli.core.semantic.condition_analysis import analyze_condition
-from sv_query.trace.core.graph.endpoints import LiteralRef, RepeatRef
 from sv_query.trace.core.graph.typed_parent import (
     identity_key,
     typed_parent_identities,
@@ -502,8 +501,6 @@ def _typed_driver_keys(graph, edge, node_id: str,
     identities = typed_parent_identities(edge.extra)
     if identities:
         return {identity_key(identity) for identity in identities}
-    if not isinstance(getattr(edge, "src_end", None), (LiteralRef, RepeatRef)):
-        return set()
     if not has_typed_child_from(graph, node_id, edge, parent=parent):
         return set()
     return {identity_key(typed_parent_identity(edge))}
@@ -571,14 +568,9 @@ def _bit_driver_sets(graph, node_id: str,
                                    node_id, parent, bit, node_id)
         if state is None:
             continue
-        keys = _typed_driver_keys(graph, candidate.edge, node_id, parent)
-        if keys:
-            typed_keys.update(keys)
-            if state:
-                conditional = True
-            else:
-                typed_unconditional.update(keys)
-            continue
+        # Conditional-branch grouping wins over the typed identity so typed
+        # per-bit arms of one assignment statement stay one driver (C-243);
+        # branch-aware keys keep distinct assignments/branches separate.
         grouped = _conditional_candidate_key(candidate)
         if grouped is not None:
             grouped_keys.add(grouped)
@@ -586,6 +578,14 @@ def _bit_driver_sets(graph, node_id: str,
                 conditional = True
             else:
                 grouped_unconditional.add(grouped)
+            continue
+        keys = _typed_driver_keys(graph, candidate.edge, node_id, parent)
+        if keys:
+            typed_keys.update(keys)
+            if state:
+                conditional = True
+            else:
+                typed_unconditional.update(keys)
             continue
         legacy_srcs.add(src)
         if state:

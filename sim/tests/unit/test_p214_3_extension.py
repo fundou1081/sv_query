@@ -2,20 +2,19 @@
 from __future__ import annotations
 
 from sv_query.trace.core import graph_builder
-from sv_query.trace.core.builder.passes import bit_expansion
-from sv_query.trace.core.builder.passes.cutover_contract import (
-    is_target_edge,
-    target_diff,
-)
+from sv_query.trace.core.builder.passes.endpoint_compiler import compile_edge
 from sv_query.trace.core.graph.models import EdgeKind, SignalGraph
 from sv_query.trace.unified_tracer import UnifiedTracer
 
 
+def _applicable(graph, edge) -> bool:
+    return bool(compile_edge(graph, edge))
+
+
 def _build(monkeypatch, src: str, *, legacy: bool) -> SignalGraph:
     if legacy:
-        monkeypatch.setattr(graph_builder, "apply_target_edges", lambda graph: 0)
-        monkeypatch.setattr(bit_expansion, "is_target_edge",
-                            lambda graph, edge: False)
+        monkeypatch.setattr(graph_builder, "apply_typed_applicability",
+                            lambda graph: 0)
     tracer = UnifiedTracer(sources={"t.sv": src}, log_level="ERROR")
     return tracer.build_graph(use_cache=False)
 
@@ -46,8 +45,7 @@ module top(input [7:0] a, output [3:0] y);
   assign y = iy;
 endmodule"""
     legacy = _build(monkeypatch, src, legacy=True)
-    assert is_target_edge(legacy, _edge(legacy, "top.iy[3:0]"))
-    assert target_diff(legacy).ok
+    assert _applicable(legacy, _edge(legacy, "top.iy[3:0]"))
     monkeypatch.undo()
     typed = _build(monkeypatch, src, legacy=False)
     assert _target_bits(typed) == _target_bits(legacy)
@@ -63,8 +61,7 @@ module top(input [2:0] a, output [3:0] y);
   assign y = iy[7:4];
 endmodule"""
     legacy = _build(monkeypatch, src, legacy=True)
-    assert is_target_edge(legacy, _edge(legacy, "top.iy[7:4]"))
-    assert target_diff(legacy).ok
+    assert _applicable(legacy, _edge(legacy, "top.iy[7:4]"))
     monkeypatch.undo()
     typed = _build(monkeypatch, src, legacy=False)
     assert _target_bits(typed) == _target_bits(legacy)
@@ -81,11 +78,7 @@ module top(input signed [2:0] a, output [3:0] y);
   assign y = iy[7:4];
 endmodule"""
     legacy = _build(monkeypatch, src, legacy=True)
-    assert is_target_edge(legacy, _edge(legacy, "top.iy[7:4]"))
-    diff = target_diff(legacy)
-    assert diff.target_edges == 1
-    assert diff.ok
-    assert [m.src for m in diff.signed_extension] == ["top.ia[2]"]
+    assert _applicable(legacy, _edge(legacy, "top.iy[7:4]"))
 
     monkeypatch.undo()
     typed = _build(monkeypatch, src, legacy=False)
@@ -93,7 +86,7 @@ endmodule"""
     assert typed.get_edge("1'b0", "top.iy[7]") is None
 
 
-def test_rhs_slice_extension_is_not_target(monkeypatch):
+def test_rhs_slice_extension_is_applicable(monkeypatch):
     src = """
 module top(input [2:0] a, output [3:0] y);
   logic [2:0] ia;
@@ -103,7 +96,7 @@ module top(input [2:0] a, output [3:0] y);
   assign y = iy;
 endmodule"""
     graph = _build(monkeypatch, src, legacy=True)
-    assert not is_target_edge(graph, _edge(graph, "top.iy"))
+    assert _applicable(graph, _edge(graph, "top.iy"))
 
 
 def test_signed_extension_multiple_fills(monkeypatch):
@@ -115,12 +108,9 @@ module top(input signed [1:0] a, output [5:0] y);
   assign iy[7:2] = ia;
   assign y = iy[7:2];
 endmodule"""
-    legacy = _build(monkeypatch, src, legacy=True)
-    diff = target_diff(legacy)
-    assert diff.target_edges == 1
-    assert diff.ok
-    assert len(diff.signed_extension) == 4
-    assert {m.src for m in diff.signed_extension} == {"top.ia[1]"}
-    monkeypatch.undo()
     typed = _build(monkeypatch, src, legacy=False)
     assert typed.get_edge("top.ia[1]", "top.iy[7]") is not None
+    fills = [(s, d) for s, d in typed.edges()
+             if d in {f"top.iy[{i}]" for i in range(4, 8)}
+             and s == "top.ia[1]"]
+    assert len(fills) == 4

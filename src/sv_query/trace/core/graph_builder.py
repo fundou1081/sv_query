@@ -11,7 +11,6 @@ from .builder.passes.bit_expansion import (
     expand_slice_bit_nodes,
     synthesize_missing_bit_bridges,
 )
-from .builder.passes.cutover_contract import apply_target_edges
 from .builder.passes.expression_ir import attach_expression_ir
 from .builder.passes.instances import configure_instance_paths, find_target_top
 from .builder.passes.interface import (
@@ -29,6 +28,7 @@ from .builder.passes.struct_layout import (
     collect_struct_members,
     expand_struct_assignments,
 )
+from .builder.passes.typed_applicability import apply_typed_applicability
 from .builder.subroutine_expander import SubroutineExpander
 from .connection_extractor import ConnectionExtractor  # [P1 cycle 9b] re-export 保兼容
 from .driver_extractor import DriverExtractor  # [P1 cycle 8] re-export 保兼容
@@ -38,7 +38,6 @@ from .semantic.layout_resolver import has_authoritative_layout
 from .semantic_adapter import SemanticAdapter
 
 logger = logging.getLogger(__name__)
-
 __all__ = ["GraphBuilder"]
 def _array_element_meta(node_id, node):
     if node is not None and node.parent:
@@ -125,12 +124,11 @@ class GraphBuilder:
                 provides={"bit_nodes"},
                 note="按 RTL 位选建位节点",
             ),
-            Stage("target_cutover", lambda: apply_target_edges(self.graph),
-                  requires={"bit_nodes"}, provides={"target_cutover"}),
+            Stage("typed_applicability", lambda: apply_typed_applicability(self.graph), requires={"bit_nodes"}, provides={"typed_applicability"}),
             Stage(
                 "slice_bits",
                 self._expand_slice_bit_nodes,
-                requires={"bit_nodes", "target_cutover"},
+                requires={"bit_nodes", "typed_applicability"},
                 provides={"slice_bits"},
                 note="[iter_291] 切片赋值展开成逐位节点 (LHS/RHS 切片 → 位对位 DRIVER)",
             ),
@@ -640,6 +638,8 @@ class GraphBuilder:
             struct_layouts=self._struct_layouts))
 
     def _create_hierarchical_bit_nodes(self):
+        from .bit_select_handler import apply_declared_signal_widths
+        apply_declared_signal_widths(self.adapter, self.graph)  # P215.3.2f P2-6
         create_hierarchical_bit_nodes(GraphBuildContext(
             self.graph, self.adapter, target_module=self.target_module,
             root=getattr(self.adapter, "_root", None)))

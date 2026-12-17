@@ -15,7 +15,6 @@ from ...semantic.layout_resolver import (
     signal_packed_dims,
 )
 from ..context import GraphBuildContext
-from .cutover_contract import is_target_edge
 
 logger = logging.getLogger(__name__)
 
@@ -105,8 +104,22 @@ def expand_slice_bit_nodes(ctx: GraphBuildContext) -> None:
     def _add_driver(src_bit: str, dst_bit: str, *, edge=None) -> None:
         if src_bit is None or dst_bit is None:
             return
-        edge = edge or {}
         existing = ctx.graph._edge_data.get((src_bit, dst_bit), [])
+        # P215.3.2f expansion-level dedupe: if the typed producer already
+        # materialized this exact (src_bit,dst_bit) for the same (src,dst)
+        # expansion group, the legacy producer must not add a second edge.
+        # Group-level (not full assignment identity) so a mixed applicable/
+        # non-applicable group still yields exactly one producer per identity
+        # (F-MIXED-GROUP); conditional branches are already materialized by the
+        # typed stage, which is branch-aware.
+        if edge is not None and any(
+            e.kind == EdgeKind.DRIVER
+            and has_typed_parent_marker(e)
+            and (e.extra or {}).get("typed_parent") == getattr(edge, "src", None)
+            and (e.extra or {}).get("typed_parent_dst") == getattr(edge, "dst", None)
+            for e in existing
+        ):
+            return
         same_identity = [e for e in existing
                          if e.kind == EdgeKind.DRIVER
                          and not has_typed_parent_marker(e)]
@@ -140,9 +153,6 @@ def expand_slice_bit_nodes(ctx: GraphBuildContext) -> None:
         dst_node = ctx.graph.get_node(dst)
         if src_node is None or dst_node is None:
             continue
-        drivers = [e for e in edges if e.kind == EdgeKind.DRIVER]
-        if drivers and all(is_target_edge(ctx.graph, e) for e in drivers):
-            continue  # P214.2: the whole driver group has a typed producer
 
         # [iter_352 / PLAN P51.2] 只有“直接拷贝”边才做位展开。
         # expression 是整条 RHS 表达式；例如 full = (... && wr_ptr_reg[4:0] ...)

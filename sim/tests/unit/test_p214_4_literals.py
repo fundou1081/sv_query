@@ -1,7 +1,6 @@
 """P214.4 — literal/constant and replication endpoints + compiler plans."""
 from __future__ import annotations
 
-from sv_query.trace.core.builder.passes.cutover_contract import is_target_edge
 from sv_query.trace.core.builder.passes.endpoint_compiler import compile_edge
 from sv_query.trace.core.graph.endpoints import LiteralRef, RepeatRef
 from sv_query.trace.core.graph.models import EdgeKind, SignalGraph
@@ -53,14 +52,14 @@ endmodule""")
     assert all(m.replication for m in plan)
 
 
-def test_literal_and_replication_stay_non_target():
+def test_literal_and_replication_are_applicable_under_option_a():
     graph = _build("""
 module top(input [3:0] a, output [7:0] l, output [7:0] r);
   assign l = 8'hA5;
   assign r = {2{a}};
 endmodule""")
-    assert not is_target_edge(graph, _driver(graph, "top.l"))
-    assert not is_target_edge(graph, _driver(graph, "top.r"))
+    assert compile_edge(graph, _driver(graph, "top.l"))
+    assert compile_edge(graph, _driver(graph, "top.r"))
 
 
 def test_ranged_replication_endpoint_and_plan():

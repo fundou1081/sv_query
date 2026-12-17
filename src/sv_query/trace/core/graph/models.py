@@ -33,6 +33,9 @@ ELEMENT_LAYOUT_AUTHORITY = "p215.3.2e-element-v1"
 EXPRESSION_LAYOUT_AUTHORITY = "p215.3.2e-expr-v1"
 #: P215.3.2e milestone 3.2e-2 procedural/class-property fact-family marker.
 PROCEDURAL_LAYOUT_AUTHORITY = "p215.3.2e-proc-v1"
+#: P215.3.2f typed applicability authority (all compilable DRIVER edges, not a
+#: class-shape whitelist).  Additive 1.0 snapshot payload marker; P215.5 owns v2.
+TYPED_APPLICABILITY_AUTHORITY = "p215.3.2f-v1"
 
 
 def apply_snapshot_provenance(graph: "SignalGraph", data: dict) -> None:
@@ -61,6 +64,10 @@ def apply_snapshot_provenance(graph: "SignalGraph", data: dict) -> None:
     graph.procedural_layout_authority = (PROCEDURAL_LAYOUT_AUTHORITY
                                          if procedural == PROCEDURAL_LAYOUT_AUTHORITY else None)
     graph.legacy_procedural_layout = procedural != PROCEDURAL_LAYOUT_AUTHORITY
+    typed = data.get("typed_applicability_authority") if isinstance(data, dict) else None
+    graph.typed_applicability_authority = (TYPED_APPLICABILITY_AUTHORITY
+                                           if typed == TYPED_APPLICABILITY_AUTHORITY else None)
+    graph.legacy_typed_applicability = typed != TYPED_APPLICABILITY_AUTHORITY
 
 
 def _filter_json_safe(d: dict | None) -> dict:
@@ -472,6 +479,10 @@ class SignalGraph(nx.DiGraph):
         self.legacy_expression_layout: bool = False
         self.procedural_layout_authority: str | None = PROCEDURAL_LAYOUT_AUTHORITY
         self.legacy_procedural_layout: bool = False
+        # P215.3.2f: typed applicability is the single DRIVER bit-production
+        # authority.  Unmarked 1.0 payloads are legacy (claim path stays unknown).
+        self.typed_applicability_authority: str | None = TYPED_APPLICABILITY_AUTHORITY
+        self.legacy_typed_applicability: bool = False
 
     def add_unknown(self, unknown: dict) -> None:
         self._unknowns.append(dict(unknown))
@@ -1050,6 +1061,8 @@ class SignalGraph(nx.DiGraph):
             data["expression_layout_authority"] = self.expression_layout_authority
         if self.procedural_layout_authority:
             data["procedural_layout_authority"] = self.procedural_layout_authority
+        if self.typed_applicability_authority:
+            data["typed_applicability_authority"] = self.typed_applicability_authority
 
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)

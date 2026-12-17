@@ -593,6 +593,7 @@ class UnifiedTracer:
             EXPRESSION_LAYOUT_AUTHORITY,
             PORT_LAYOUT_AUTHORITY,
             PROCEDURAL_LAYOUT_AUTHORITY,
+            TYPED_APPLICABILITY_AUTHORITY,
         )
         self._graph.port_layout_authority = PORT_LAYOUT_AUTHORITY
         self._graph.legacy_port_layout = False
@@ -602,6 +603,8 @@ class UnifiedTracer:
         self._graph.legacy_expression_layout = False
         self._graph.procedural_layout_authority = PROCEDURAL_LAYOUT_AUTHORITY
         self._graph.legacy_procedural_layout = False
+        self._graph.typed_applicability_authority = TYPED_APPLICABILITY_AUTHORITY
+        self._graph.legacy_typed_applicability = False
         self._module_graph = (
             ModuleInstanceGraph.from_dict(mig_data)
             if mig_data is not None else None)

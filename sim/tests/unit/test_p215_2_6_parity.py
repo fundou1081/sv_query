@@ -58,7 +58,10 @@ def test_scope_driver_dispositions_account_for_every_edge():
     # `unresolved_source` to bound (57 -> 58); every other disposition is
     # unchanged and the invariant above proves no bound edge lacks endpoints.
     assert stats.bound == 58
-    assert tags == {"": 58, "function_summary": 9, "missing_driver": 8,
+    # P215.3.2f: Option A types more compilable DRIVER edges (ports/always).
+    # Their synthetic bit children are explicit ``missing_driver`` edges, so
+    # the count rises 8 -> 19; the accounting invariant still holds.
+    assert tags == {"": 58, "function_summary": 9, "missing_driver": 19,
                     "unresolved_source": 1, "dynamic_source": 1}
     assert stats.bound + stats.unsupported == sum(tags.values())
 
@@ -76,13 +79,15 @@ def test_struct_driver_dispositions():
     # (binding_unavailable 2 -> 0, bound 4 -> 6); the missing_driver count is
     # unchanged.
     assert tags == {"": 6, "missing_driver": 16}
-    # Proof the newly-bound edges are port-involved BUS/COARSE copies, not
-    # class-3/target widening and not typed bit edges.
-    from sv_query.trace.core.builder.passes.cutover_contract import is_target_edge
-    for src, dst in (("top.din", "top.p1.data"), ("top.p2.data", "top.dout")):
+    # Proof the newly-bound edges follow the single applicability authority:
+    # the bus member copy is typed under Option A; the coarse member output
+    # copy is not.
+    from sv_query.trace.core.builder.passes.endpoint_compiler import compile_edge
+    for src, dst, expected in (("top.din", "top.p1.data", True),
+                               ("top.p2.data", "top.dout", False)):
         edge = next(e for e in graph.get_edges(src, dst)
                     if e.kind.name == "DRIVER")
-        assert is_target_edge(graph, edge) is False, (src, dst)
+        assert bool(compile_edge(graph, edge)) is expected, (src, dst)
         assert edge.precision.name in ("BUS", "COARSE"), (src, dst)
 
 

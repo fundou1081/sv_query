@@ -16,6 +16,7 @@ _IDENTITY_KEYS = (
     "typed_parent_dst",
     "typed_parent_assign_type",
     "typed_parent_condition",
+    "typed_parent_condition_chain",
     "typed_parent_source_location",
 )
 
@@ -29,6 +30,7 @@ def typed_parent_identity(edge: TraceEdge) -> dict[str, Any]:
         "typed_parent_dst": edge.dst,
         "typed_parent_assign_type": edge.assign_type,
         "typed_parent_condition": edge.condition,
+        "typed_parent_condition_chain": list(edge.condition_chain),
         "typed_parent_source_location": location,
     }
 
@@ -70,4 +72,6 @@ def identity_key(identity: dict[str, Any]) -> tuple[Any, ...]:
                 location.get("line_end"), location.get("column")))
     return (identity.get("typed_parent"), identity.get("typed_parent_dst"),
             identity.get("typed_parent_assign_type"),
-            identity.get("typed_parent_condition"), loc_key)
+            identity.get("typed_parent_condition"),
+            tuple(identity.get("typed_parent_condition_chain") or ()),
+            loc_key)

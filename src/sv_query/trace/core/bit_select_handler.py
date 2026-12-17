@@ -50,14 +50,24 @@ class BitSelectHandler:
         self.graph = graph
         self.signal_widths: dict[str, tuple[int, int] | None] = {}  # 信号名 → (msb, lsb)
 
-    def process(self) -> None:
-        """处理所有模块的位选节点"""
-        # Phase 1: 提取所有模块的信号位宽
+    def apply_declared_widths(self) -> dict:
+        """Phase 1 authority: declared widths for module/instance nodes.
+
+        P215.3.2f needs the authoritative declared layout before the typed
+        applicability producer runs; the same method is invoked later by
+        ``process()`` and is idempotent (it only repairs placeholders).
+        """
         self._extract_all_widths()
         # [iter_353 / PLAN P52.1] module 定义的 width 还要传播到实例节点；
         # 旧实现只更新 module 定义节点 (axi_vfifo_enc.out_hdr_next)，
         # 实例节点 (axi_vfifo.axi_vfifo_enc_inst.out_hdr_next) 仍是 (1,0)。
         self._propagate_instance_widths()
+        return self.signal_widths
+
+    def process(self) -> None:
+        """处理所有模块的位选节点"""
+        # Phase 1: 提取所有模块的信号位宽
+        self.apply_declared_widths()
 
         # Phase 2: 处理位选节点
         self._create_hierarchical_bit_nodes()
@@ -485,3 +495,12 @@ class BitSelectHandler:
             (msb, lsb) 元组
         """
         return self.signal_widths.get(signal_id, (1, 0))
+
+
+def apply_declared_signal_widths(adapter: SemanticAdapter, graph) -> dict:
+    """Single declared-layout authority shared with ``BitSelectHandler``.
+
+    Used by the graph builder before the typed applicability producer so an
+    always/function destination is not a ``(1,0)`` placeholder at that point.
+    """
+    return BitSelectHandler(adapter, graph).apply_declared_widths()

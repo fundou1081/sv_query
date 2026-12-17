@@ -1,15 +1,15 @@
 {
   "fixtures": {
     "golden_mini": {
-      "graph_sha": "3210c995c5458ea96caea839d6002de191e9aef383653b577eeaa051c5a687d8",
-      "query_sha": "61bbec80170ae66c0c5863d5f8fa6537d20e9c7592fcb4667bffea9e0d0a8254",
+      "graph_sha": "1b4b46070b4871c2e3068f5c58de27d748092c1a192aac68795bce71f352eea5",
+      "query_sha": "01cd011b507b1147305dacda539cc368ff637c61a18d46b667a58a84f4c2245c",
       "stage_order": [
         "configure_instances",
         "extract_nodes",
         "extract_edges",
         "special_signals",
         "bit_nodes",
-        "target_cutover",
+        "typed_applicability",
         "slice_bits",
         "array_elements",
         "struct_members",

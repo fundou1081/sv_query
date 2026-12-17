@@ -150,12 +150,15 @@ def save(
                                 else getattr(graph, "expression_layout_authority", None))
         procedural_authority = (None if getattr(graph, "legacy_procedural_layout", False)
                                 else getattr(graph, "procedural_layout_authority", None))
+        typed_authority = (None if getattr(graph, "legacy_typed_applicability", False)
+                           else getattr(graph, "typed_applicability_authority", None))
         saved_path = manager.save(
             tag, graph_data, git_commit=git_commit, files=files,
             port_layout_authority=authority,
             element_layout_authority=element_authority,
             expression_layout_authority=expression_authority,
-            procedural_layout_authority=procedural_authority)
+            procedural_layout_authority=procedural_authority,
+            typed_applicability_authority=typed_authority)
         snapshot_bytes = Path(saved_path).stat().st_size
 
         if json_output:

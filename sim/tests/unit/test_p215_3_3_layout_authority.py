@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from sv_query.trace.core import graph_builder
-from sv_query.trace.core.builder.passes.cutover_contract import is_target_edge
 from sv_query.trace.core.builder.passes.endpoint_compiler import compile_edge
 from sv_query.trace.core.graph.models import EdgeKind
 from sv_query.trace.unified_tracer import UnifiedTracer
@@ -11,18 +10,18 @@ from sv_query.trace.unified_tracer import UnifiedTracer
 def _capture_producer_view(monkeypatch, src):
     """Record node widths and compiled plan length at the cutover stage."""
     seen: list[tuple] = []
-    original = graph_builder.apply_target_edges
+    original = graph_builder.apply_typed_applicability
 
     def capture(graph):
         for start, end in graph.edges():
             for edge in graph.get_edges(start, end):
                 if edge.kind is not EdgeKind.DRIVER:
                     continue
-                plan = compile_edge(graph, edge) or [] if is_target_edge(graph, edge) else []
+                plan = compile_edge(graph, edge) or []
                 seen.append((start, end, graph.get_node(end).width, len(plan)))
         return original(graph)
 
-    monkeypatch.setattr(graph_builder, "apply_target_edges", capture)
+    monkeypatch.setattr(graph_builder, "apply_typed_applicability", capture)
     tracer = UnifiedTracer(sources={"t.sv": src}, log_level="ERROR")
     graph = tracer.build_graph(use_cache=False)
     return graph, seen
@@ -57,7 +56,7 @@ endmodule"""
 
 def _cutover_widths(monkeypatch, src, node_ids):
     seen = {}
-    original = graph_builder.apply_target_edges
+    original = graph_builder.apply_typed_applicability
 
     def capture(graph):
         for node_id in node_ids:
@@ -66,7 +65,7 @@ def _cutover_widths(monkeypatch, src, node_ids):
                 seen[node_id] = (node.width, node.is_signed)
         return original(graph)
 
-    monkeypatch.setattr(graph_builder, "apply_target_edges", capture)
+    monkeypatch.setattr(graph_builder, "apply_typed_applicability", capture)
     tracer = UnifiedTracer(sources={"t.sv": src}, log_level="ERROR")
     tracer.build_graph(use_cache=False)
     return seen

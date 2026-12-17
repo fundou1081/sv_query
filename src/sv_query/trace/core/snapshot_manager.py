@@ -162,7 +162,8 @@ class SnapshotManager:
              port_layout_authority: str | None = None,
              element_layout_authority: str | None = None,
              expression_layout_authority: str | None = None,
-             procedural_layout_authority: str | None = None) -> str:
+             procedural_layout_authority: str | None = None,
+             typed_applicability_authority: str | None = None) -> str:
         """[Golden] 保存快照
 
         Args:
@@ -195,6 +196,8 @@ class SnapshotManager:
         _set_marker(data, "element_layout_authority", element_layout_authority)
         _set_marker(data, "expression_layout_authority", expression_layout_authority)
         _set_marker(data, "procedural_layout_authority", procedural_layout_authority)
+        _set_marker(data, "typed_applicability_authority",
+                    typed_applicability_authority)
 
         payload = json.dumps(data, indent=2, ensure_ascii=False)
         size_bytes = len(payload.encode("utf-8"))

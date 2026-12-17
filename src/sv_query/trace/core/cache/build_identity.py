@@ -12,7 +12,7 @@ from importlib import metadata
 
 from sv_query.session import PACKAGE_VERSION
 
-GRAPH_SEMANTICS_VERSION = "76"  # P215.3.2e-2: procedural/class-property layout authority
+GRAPH_SEMANTICS_VERSION = "77"  # P215.3.2f: typed applicability authority (all compilable DRIVER edges)
 GRAPH_CAPABILITY = "graph"
 
 

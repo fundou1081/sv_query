@@ -2,19 +2,23 @@
 from __future__ import annotations
 
 from sv_query.trace.core import graph_builder
-from sv_query.trace.core.builder.passes import bit_expansion
-from sv_query.trace.core.builder.passes.cutover_contract import is_target_edge
 from sv_query.trace.core.builder.passes.endpoint_compiler import compile_edge
 from sv_query.trace.core.graph.endpoints import Precision
 from sv_query.trace.core.graph.models import EdgeKind
 from sv_query.trace.unified_tracer import UnifiedTracer
 
 
+def _applicable(graph, edge) -> bool:
+    """P215.3.2f single authority: a non-empty compiler plan."""
+    return bool(compile_edge(graph, edge))
+
+
 def _build(monkeypatch, src: str, *, legacy: bool = False):
     if legacy:
-        monkeypatch.setattr(graph_builder, "apply_target_edges", lambda graph: 0)
-        monkeypatch.setattr(bit_expansion, "is_target_edge",
-                            lambda graph, edge: False)
+        # Disable only the typed stage; the legacy producer then expands
+        # normally (no typed markers exist to dedupe against).
+        monkeypatch.setattr(graph_builder, "apply_typed_applicability",
+                            lambda graph: 0)
     return UnifiedTracer(sources={"t.sv": src}, log_level="ERROR").build_graph(
         use_cache=False)
 
@@ -48,7 +52,7 @@ def test_internal_bus_copy_is_target_and_expands_bits(monkeypatch):
     graph = _build(monkeypatch, INTERNAL)
     edge = _bus_edge(graph, "top.a", "top.b")
     assert edge.precision is Precision.BUS
-    assert is_target_edge(graph, edge)
+    assert _applicable(graph, edge)
     assert graph.get_node("top.b").width == (7, 0)
     assert graph.get_node("top.b").is_signed is False
     assert _bit_edges(graph) == {
@@ -62,27 +66,30 @@ def test_legacy_producer_emits_no_bits_for_whole_bus(monkeypatch):
     assert _bit_edges(graph) == set()
 
 
-def test_port_bus_copy_stays_legacy(monkeypatch):
-    """Port/whole-bus CONNECTION stays coarse by contract."""
+def test_port_bus_driver_is_applicable_under_option_a(monkeypatch):
+    """P215.3.2f F-PORT-DRV: a port DRIVER is typed by its plan, not a
+    port/class whitelist (CONNECTION bridges stay coarse)."""
     src = """module top(input logic [7:0] a, output logic [7:0] y);
   assign y = a;
 endmodule"""
     graph = _build(monkeypatch, src)
     edge = _bus_edge(graph, "top.a", "top.y")
     assert edge.precision is Precision.BUS
-    assert not is_target_edge(graph, edge)
-    assert _bit_edges(graph) == set()
+    assert _applicable(graph, edge)
+    assert _bit_edges(graph) == {
+        (f"top.a[{i}]", f"top.y[{i}]") for i in range(8)}
 
 
-def test_noncontinuous_whole_bus_stays_legacy(monkeypatch):
-    """Class 1 is continuous only; always_comb whole copies stay legacy."""
+def test_noncontinuous_whole_bus_is_typed_under_option_a(monkeypatch):
+    """P215.3.2f F-CLASS4A: a compilable always_comb copy is typed."""
     always_src = """module top();
   logic [7:0] a, b;
   always_comb b = a;
 endmodule"""
     graph = _build(monkeypatch, always_src)
-    assert not is_target_edge(graph, _bus_edge(graph, "top.a", "top.b"))
-    assert _bit_edges(graph) == set()
+    assert _applicable(graph, _bus_edge(graph, "top.a", "top.b"))
+    assert _bit_edges(graph) == {
+        (f"top.a[{i}]", f"top.b[{i}]") for i in range(8)}
 
 
 CASE = """module top #(parameter logic [1:0] SEL = 2'd2) ();
@@ -99,7 +106,7 @@ def test_generate_case_whole_bus_is_typed(monkeypatch):
     """P2-2: the active generate-case whole-bus copy is class 1 target."""
     graph = _build(monkeypatch, CASE)
     edge = _bus_edge(graph, "top.c2.a", "top.c2.b")
-    assert is_target_edge(graph, edge)
+    assert _applicable(graph, edge)
     assert graph.get_node("top.c2.a").width == (4, 0)
     assert _bit_edges(graph) == {
         (f"top.c2.a[{i}]", f"top.c2.b[{i}]") for i in range(5)
@@ -130,7 +137,7 @@ def test_multidim_whole_copy_is_explicitly_not_expanded(monkeypatch):
     """P1 regression: element indices must not become flat bit identities."""
     graph = _build(monkeypatch, MULTIDIM)
     edge = _bus_edge(graph, "top.a", "top.p")
-    assert not is_target_edge(graph, edge)
+    assert not _applicable(graph, edge)
     assert compile_edge(graph, edge) == []
     assert _bit_edges(graph) == set()
 
@@ -162,7 +169,7 @@ def test_multidim_cross_shape_copy_is_not_expanded(monkeypatch):
 endmodule"""
     graph = _build(monkeypatch, src)
     edge = _bus_edge(graph, "top.p1", "top.p2")
-    assert not is_target_edge(graph, edge)
+    assert not _applicable(graph, edge)
     assert compile_edge(graph, edge) == []
     assert _bit_edges(graph) == set()
 
@@ -180,7 +187,7 @@ def test_packed_struct_whole_copy_is_class_one(monkeypatch):
     """Packed struct whole-variable copy is a BUS copy; member layout stays."""
     graph = _build(monkeypatch, STRUCT)
     edge = _bus_edge(graph, "top.p1", "top.p2")
-    assert is_target_edge(graph, edge)
+    assert _applicable(graph, edge)
     assert _bit_edges(graph) == {
         (f"top.p1[{i}]", f"top.p2[{i}]") for i in range(16)
     }
@@ -201,7 +208,7 @@ endmodule"""
     for left, right in (("top.a", "top.p"), ("top.p", "top.a"),
                         ("top.p", "top.q")):
         edge = _bus_edge(graph, left, right)
-        assert not is_target_edge(graph, edge)
+        assert not _applicable(graph, edge)
         assert compile_edge(graph, edge) == []
     assert _bit_edges(graph) == set()
 
@@ -217,7 +224,7 @@ endmodule"""
     graph = _build(monkeypatch, src)
     for left, right in (("top.a", "top.q"), ("top.q", "top.a")):
         edge = _bus_edge(graph, left, right)
-        assert not is_target_edge(graph, edge)
+        assert not _applicable(graph, edge)
         assert compile_edge(graph, edge) == []
     assert _bit_edges(graph) == set()
 
@@ -237,7 +244,7 @@ def test_packed_union_whole_copy_is_class_one(monkeypatch):
     """Packed union whole-variable copies are identity BUS copies too."""
     graph = _build(monkeypatch, UNION)
     edge = _bus_edge(graph, "top.p1", "top.p2")
-    assert is_target_edge(graph, edge)
+    assert _applicable(graph, edge)
     assert _bit_edges(graph) == {
         (f"top.p1[{i}]", f"top.p2[{i}]") for i in range(16)
     }

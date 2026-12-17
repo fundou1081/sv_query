@@ -9,14 +9,11 @@ from pathlib import Path
 
 from sv_query.cli.core.semantic.trace_common import driver_stats
 from sv_query.trace.core import graph_builder
-from sv_query.trace.core.builder.passes import bit_expansion, cutover_contract
-from sv_query.trace.core.builder.passes.cutover_contract import (
-    apply_target_edges,
-    is_target_edge,
-)
 from sv_query.trace.core.builder.passes.endpoint_compiler import (
-    BitMapping,
     compile_edge,
+)
+from sv_query.trace.core.builder.passes.typed_applicability import (
+    apply_typed_applicability,
 )
 from sv_query.trace.core.graph.endpoints import LiteralRef, Precision, RepeatRef
 from sv_query.trace.core.graph.models import EdgeKind
@@ -27,14 +24,17 @@ ROOT = Path(__file__).resolve().parents[3]
 
 def _tracer(monkeypatch, src: str, *, legacy: bool = False) -> UnifiedTracer:
     if legacy:
-        monkeypatch.setattr(graph_builder, "apply_target_edges", lambda graph: 0)
-        monkeypatch.setattr(bit_expansion, "is_target_edge",
-                            lambda graph, edge: False)
+        monkeypatch.setattr(graph_builder, "apply_typed_applicability",
+                            lambda graph: 0)
     return UnifiedTracer(sources={"t.sv": src}, log_level="ERROR")
 
 
 def _build(monkeypatch, src: str, *, legacy: bool = False):
     return _tracer(monkeypatch, src, legacy=legacy).build_graph(use_cache=False)
+
+
+def _applicable(graph, edge) -> bool:
+    return bool(compile_edge(graph, edge))
 
 
 def _driver(graph, dst: str):
@@ -107,7 +107,7 @@ def test_literal_whole_target_bits(monkeypatch):
     graph = _build(monkeypatch, LITERAL)
     edge = _driver(graph, "top.d")
     assert edge.src_end == LiteralRef("8'd171")
-    assert is_target_edge(graph, edge)
+    assert _applicable(graph, edge)
     expected = {("1'b1", f"top.d[{bit}]") if (0xAB >> bit) & 1
                 else ("1'b0", f"top.d[{bit}]") for bit in range(8)}
     assert _typed_edges(graph) == expected
@@ -127,7 +127,7 @@ def test_literal_whole_target_bits(monkeypatch):
 def test_literal_legacy_has_no_bit_edges(monkeypatch):
     graph = _build(monkeypatch, LITERAL, legacy=True)
     assert _typed_edges(graph) == set()
-    assert is_target_edge(graph, _driver(graph, "top.d"))
+    assert _applicable(graph, _driver(graph, "top.d"))
 
 
 def test_literal_extension_truncation_and_range(monkeypatch):
@@ -142,10 +142,10 @@ def test_literal_extension_truncation_and_range(monkeypatch):
   assign ranged[7:0] = 8'hAB;
 endmodule"""
     graph = _build(monkeypatch, source)
-    assert is_target_edge(graph, _driver(graph, "top.zero"))
-    assert is_target_edge(graph, _driver(graph, "top.sign"))
-    assert is_target_edge(graph, _driver(graph, "top.trunc"))
-    assert is_target_edge(graph, _driver(graph, "top.ranged[7:0]"))
+    assert _applicable(graph, _driver(graph, "top.zero"))
+    assert _applicable(graph, _driver(graph, "top.sign"))
+    assert _applicable(graph, _driver(graph, "top.trunc"))
+    assert _applicable(graph, _driver(graph, "top.ranged[7:0]"))
     assert _fanin(monkeypatch, source, "top.zero[0]") == ["1'b1"]
     assert _fanin(monkeypatch, source, "top.zero[4]") == ["1'b0"]
     assert _fanin(monkeypatch, source, "top.sign[4]") == ["1'b1"]
@@ -185,7 +185,7 @@ def test_repeat_whole_target_bits(monkeypatch):
     graph = _build(monkeypatch, REPEAT)
     edge = _driver(graph, "top.r")
     assert edge.src_end == RepeatRef("top.a", 3, 0, 2)
-    assert is_target_edge(graph, edge)
+    assert _applicable(graph, edge)
     assert _typed_edges(graph) == {
         (f"top.a[{bit}]", f"top.r[{bit + width}]")
         for bit in range(4) for width in (0, 4)
@@ -202,7 +202,7 @@ def test_repeat_whole_target_bits(monkeypatch):
 def test_repeat_legacy_has_no_bit_edges(monkeypatch):
     graph = _build(monkeypatch, REPEAT, legacy=True)
     assert _typed_edges(graph) == set()
-    assert is_target_edge(graph, _driver(graph, "top.r"))
+    assert _applicable(graph, _driver(graph, "top.r"))
 
 
 def test_repeat_widen_truncate_and_ascending(monkeypatch):
@@ -218,9 +218,9 @@ def test_repeat_widen_truncate_and_ascending(monkeypatch):
   assign asc_r = {2{asc}};
 endmodule"""
     graph = _build(monkeypatch, source)
-    assert is_target_edge(graph, _driver(graph, "top.widen"))
-    assert is_target_edge(graph, _driver(graph, "top.trunc"))
-    assert is_target_edge(graph, _driver(graph, "top.asc_r"))
+    assert _applicable(graph, _driver(graph, "top.widen"))
+    assert _applicable(graph, _driver(graph, "top.trunc"))
+    assert _applicable(graph, _driver(graph, "top.asc_r"))
     assert _fanin(monkeypatch, source, "top.widen[0]") == ["top.a[0]"]
     assert _fanin(monkeypatch, source, "top.widen[8]") == ["1'b0"]
     assert _fanin(monkeypatch, source, "top.trunc[5]") == ["top.b[1]"]
@@ -243,9 +243,9 @@ def test_repeat_range_bit_dest_and_override(monkeypatch):
   assign override[0] = o[1];
 endmodule"""
     graph = _build(monkeypatch, source)
-    assert is_target_edge(graph, _driver(graph, "top.ranged[7:0]"))
-    assert is_target_edge(graph, _driver(graph, "top.one[0]"))
-    assert is_target_edge(graph, _driver(graph, "top.override"))
+    assert _applicable(graph, _driver(graph, "top.ranged[7:0]"))
+    assert _applicable(graph, _driver(graph, "top.one[0]"))
+    assert _applicable(graph, _driver(graph, "top.override"))
     assert _fanin(monkeypatch, source, "top.ranged[0]") == ["top.a[0]"]
     assert _fanin(monkeypatch, source, "top.ranged[4]") == ["top.a[0]"]
     assert _fanin(monkeypatch, source, "top.one[0]") == ["top.b[0]"]
@@ -300,7 +300,7 @@ endmodule
     assert row["driver_conflict"] == "none"
 
 
-def test_class_three_boundaries_stay_legacy(monkeypatch):
+def test_class_three_negative_boundaries_and_option_a_takeover(monkeypatch):
     source = """module top(input logic [3:0] a, output logic [7:0] port_lit);
   assign port_lit = 8'hAB;
   logic [7:0] always_lit;
@@ -318,15 +318,15 @@ def test_class_three_boundaries_stay_legacy(monkeypatch):
   assign param_r = {N{p}};
 endmodule"""
     graph = _build(monkeypatch, source)
-    assert not is_target_edge(graph, _driver(graph, "top.port_lit"))
-    assert not is_target_edge(graph, _driver(graph, "top.always_lit"))
-    assert not is_target_edge(graph, _driver(graph, "top.negative"))
-    assert not is_target_edge(graph, _driver(graph, "top.ascending"))
-    assert not is_target_edge(graph, _driver(graph, "top.cast_r"))
-    assert not is_target_edge(graph, _driver(graph, "top.param_r"))
-    for dst in ("top.port_lit", "top.always_lit", "top.negative",
-                "top.ascending", "top.cast_r", "top.param_r"):
-        assert not any(dst == other for _, other in _typed_edges(graph))
+    # Option A: compilable port/always/ascending literal destinations are typed.
+    for dst in ("top.port_lit", "top.always_lit", "top.ascending"):
+        assert _applicable(graph, _driver(graph, dst)), dst
+        assert any(other.startswith(dst + "[")
+                   for _, other in _typed_edges(graph)), dst
+    # Negative/unary, explicit cast and parameterized repeat stay non-applicable.
+    for dst in ("top.negative", "top.cast_r", "top.param_r"):
+        assert not _applicable(graph, _driver(graph, dst)), dst
+        assert not any(other == dst for _, other in _typed_edges(graph)), dst
 
 
 def test_multidim_packed_constant_and_repeat_refused(monkeypatch):
@@ -340,9 +340,9 @@ def test_multidim_packed_constant_and_repeat_refused(monkeypatch):
   assign element = {2{mda[1]}};
 endmodule"""
     graph = _build(monkeypatch, source)
-    assert not is_target_edge(graph, _driver(graph, "top.md"))
-    assert not is_target_edge(graph, _driver(graph, "top.mdr"))
-    assert not is_target_edge(graph, _driver(graph, "top.element"))
+    assert not _applicable(graph, _driver(graph, "top.md"))
+    assert not _applicable(graph, _driver(graph, "top.mdr"))
+    assert not _applicable(graph, _driver(graph, "top.element"))
     assert not any(dst in {"top.md", "top.mdr", "top.element"}
                    for _, dst in _typed_edges(graph))
 
@@ -356,7 +356,7 @@ endmodule"""
     graph = _build(monkeypatch, source)
     edge = _driver(graph, "top.r")
     assert isinstance(edge.src_end, RepeatRef)
-    assert is_target_edge(graph, edge)
+    assert _applicable(graph, edge)
     assert _typed_edges(graph) == {
         (f"top.a[1][{bit}]", f"top.r[{off}]")
         for off in range(8) for bit in (off % 4,)
@@ -364,26 +364,26 @@ endmodule"""
     assert _fanin(monkeypatch, source, "top.r[5]") == ["top.a[1][1]"]
 
 
-def test_constant_policy_rejects_nonliteral_mapping(monkeypatch):
+def test_compile_edge_literal_plan_matches_literal_bits(monkeypatch):
+    """The single authority owns the literal plan (no cutover re-validation)."""
     graph = _build(monkeypatch, LITERAL)
     edge = _driver(graph, "top.d")
-    bad = [BitMapping("top.x", "top.d[0]", literal=True, dst_parent="top.d",
-                      dst_index=0)]
-    real = cutover_contract.compile_edge
-    monkeypatch.setattr(cutover_contract, "compile_edge",
-                        lambda g, e: bad if e is edge else real(g, e))
-    assert cutover_contract._literal_plan_parity(graph, edge) is False
-    assert is_target_edge(graph, edge) is False
+    plan = compile_edge(graph, edge)
+    assert plan is not None and len(plan) == 8
+    for bit, mapping in enumerate(plan):
+        assert mapping.literal is True
+        assert mapping.src == f"1'b{(0xAB >> bit) & 1}"
 
 
-def test_constant_policy_requires_coarse_precision(monkeypatch):
+def test_compile_edge_literal_plan_ignores_edge_precision(monkeypatch):
+    """Precision was a cutover whitelist input; the compiler reads endpoints."""
     graph = _build(monkeypatch, LITERAL)
     edge = _driver(graph, "top.d")
-    assert is_target_edge(graph, edge) is True
-    assert is_target_edge(graph, replace(edge, precision=Precision.BIT)) is False
+    assert _applicable(graph, edge) is True
+    assert _applicable(graph, replace(edge, precision=Precision.BIT)) is True
 
 
-def test_repeat_policy_rejects_nonzero_fill(monkeypatch):
+def test_compile_edge_repeat_fill_is_zero(monkeypatch):
     source = """module top();
   logic [3:0] a;
   logic [9:0] r;
@@ -391,21 +391,10 @@ def test_repeat_policy_rejects_nonzero_fill(monkeypatch):
 endmodule"""
     graph = _build(monkeypatch, source)
     edge = _driver(graph, "top.r")
-    real = compile_edge(graph, edge)
-    assert real is not None
-    bad = [BitMapping(m.src, m.dst, m.precision, fill=m.fill,
-                      replication=m.replication or m.fill,
-                      dst_parent=m.dst_parent, dst_index=m.dst_index)
-           if m.fill else m for m in real]
-    bad = [BitMapping("1'b1", m.dst, m.precision, fill=True,
-                      replication=True, dst_parent=m.dst_parent,
-                      dst_index=m.dst_index)
-           if m.fill else m for m in bad]
-    real_compile = cutover_contract.compile_edge
-    monkeypatch.setattr(cutover_contract, "compile_edge",
-                        lambda g, e: bad if e is edge else real_compile(g, e))
-    assert cutover_contract._repeat_plan_parity(graph, edge) is False
-    assert is_target_edge(graph, edge) is False
+    plan = compile_edge(graph, edge)
+    assert plan is not None
+    fills = [m for m in plan if m.fill]
+    assert fills and all(m.src == "1'b0" for m in fills)
 
 
 def test_noncontinuous_same_source_is_not_suppressed(tmp_path):
@@ -449,7 +438,7 @@ endmodule"""
     graph = _build(monkeypatch, source)
     for dst in ("top.m_lit[1]", "top.m_rep[1]", "top.arr[1]",
                 "top.arr_rep[1]"):
-        assert not is_target_edge(graph, _driver(graph, dst)), dst
+        assert not _applicable(graph, _driver(graph, dst)), dst
     assert not any(dst.startswith(("top.m_lit[1]", "top.m_rep[1]",
                                    "top.arr[1]", "top.arr_rep[1]"))
                    for _, dst in _typed_edges(graph))
@@ -464,7 +453,7 @@ def test_explicit_element_range_destinations_remain_exact(monkeypatch):
 endmodule"""
     graph = _build(monkeypatch, source)
     for dst in ("top.md[1][3:0]", "top.arr[1][3:0]"):
-        assert is_target_edge(graph, _driver(graph, dst)), dst
+        assert _applicable(graph, _driver(graph, dst)), dst
     assert _fanin(monkeypatch, source, "top.md[1][2]") == ["1'b0"]
     assert _fanin(monkeypatch, source, "top.arr[1][1]") == ["1'b1"]
 
@@ -490,11 +479,13 @@ endmodule
     sv = _fixture(tmp_path, "range_noncontinuous_override.sv", source)
     graph = _build(monkeypatch, source)
     comb5 = graph.get_edges("1'b1", "top.comb[5]")
-    assert any((e.extra or {}).get("typed_parent") is not None
-               for e in comb5), "class-3 typed child missing"
-    assert any((e.extra or {}).get("typed_parent") is None
-               for e in comb5), (
-        "legacy always_comb edge was masked by the typed child")
+    # P215.3.2f: the always_comb range literal is now typed too (Option A);
+    # both parent assignments must remain as distinct typed identities.
+    identities = {(e.extra or {}).get("typed_parent_assign_type")
+                  + "|" + str((e.extra or {}).get("typed_parent_dst"))
+                  for e in comb5 if (e.extra or {}).get("typed_parent")}
+    assert len(identities) >= 2, (
+        "continuous and always_comb literal assignments were collapsed")
     for bit in range(8):
         for prefix in ("top.comb", "top.ff"):
             row = _query_fanin(sv, f"{prefix}[{bit}]")
@@ -554,7 +545,7 @@ endmodule"""
         before_stats = driver_stats(graph, signal)
         before_meta = _typed_parent_metadata(graph)
         assert before_meta, "no class-3 metadata to make idempotence non-vacuous"
-        assert apply_target_edges(graph) == 0
+        assert apply_typed_applicability(graph) == 0
         assert driver_stats(graph, signal) == before_stats
         assert _typed_parent_metadata(graph) == before_meta
 

@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ...graph.bit_metadata import apply_element_bit_metadata
+from ...graph.conditional_branch import is_conditional_branch
 from ...graph.endpoints import BitRef, LiteralRef, Precision, RangeRef, RepeatRef, SignalRef
 from ...graph.models import EdgeKind, NodeKind, TraceEdge, TraceNode
 from ...graph.typed_parent import (
@@ -264,6 +265,24 @@ def _has_unexpandable_packed_ref(driver) -> bool:
     return any(ref.packed_dims > 1 and ref.select is None for ref in refs)
 
 
+def _destination_layout_refused(driver) -> bool:
+    """Element-only / packed-multidim destinations have no flat bit identity.
+
+    This is the single class-3 refusal P215.3.2f moved into the compiler: it
+    must run BEFORE the literal/repeat dispatch so an element-only destination
+    cannot produce a non-empty plan (which would fabricate element bits).
+    Mirrors ``packed_dims > 1`` for the same reason the legacy guard did.
+    """
+    if driver is None or driver.dst_ref is None:
+        return False
+    ref = driver.dst_ref
+    if ref.select is not None and ref.select[0] == "element":
+        return True
+    if ref.array_element:
+        return True
+    return ref.packed_dims > 1
+
+
 def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
     if edge.kind != EdgeKind.DRIVER:
         return None
@@ -271,9 +290,14 @@ def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
     # (literal/repeat included): it has no flat bit identity yet.
     if _has_unexpandable_packed_ref(get_resolved_driver(edge)):
         return []
-    if isinstance(edge.src_end, LiteralRef):
-        return _compile_literal(graph, edge)
-    if isinstance(edge.src_end, RepeatRef):
+    if isinstance(edge.src_end, (LiteralRef, RepeatRef)):
+        # Element-only / packed-multidim destination: explicit empty plan before
+        # literal/repeat dispatch (P215.3.2f P1-1/P2-4). No typed bits, legacy
+        # remains the only producer for this shape.
+        if _destination_layout_refused(get_resolved_driver(edge)):
+            return []
+        if isinstance(edge.src_end, LiteralRef):
+            return _compile_literal(graph, edge)
         return _compile_repeat(graph, edge)
     if edge.precision not in (Precision.BIT, Precision.BUS):
         return None
@@ -331,15 +355,21 @@ def _has_driver(graph, src: str, dst: str) -> bool:
 
 
 def _typed_parent_extra(edge: TraceEdge) -> dict:
-    """Transitional class-3 bit-edge provenance for query dedup."""
-    if isinstance(edge.src_end, LiteralRef):
-        kind = "literal"
-    elif isinstance(edge.src_end, RepeatRef):
-        kind = "replication"
-    else:
-        return {}
+    """Durable typed-child provenance for every typed producer edge.
+
+    P215.3.2f widens the marker from class-3 only to every typed child so the
+    legacy expansion pass can dedupe per ``(src_bit,dst_bit)`` identity, and
+    drivers keep branch/source multiplicity through cache/snapshot.
+    """
     marker = typed_parent_identity(edge)
-    marker["typed_kind"] = kind
+    if isinstance(edge.src_end, LiteralRef):
+        marker["typed_kind"] = "literal"
+    elif isinstance(edge.src_end, RepeatRef):
+        marker["typed_kind"] = "replication"
+    if is_conditional_branch(edge):
+        # Keep the one-assignment C-243 grouping for typed conditional arms;
+        # per-bit children of one branch statement are not independent drivers.
+        marker["conditional_branch"] = True
     return marker
 
 
@@ -362,6 +392,7 @@ def _same_parent_assignment(existing: TraceEdge, edge: TraceEdge) -> bool:
     return (existing is edge
             or (existing.assign_type == edge.assign_type
                 and existing.condition == edge.condition
+                and list(existing.condition_chain) == list(edge.condition_chain)
                 and existing.source_location == edge.source_location))
 
 
@@ -372,11 +403,18 @@ def _driver_edges(graph, src: str, dst: str) -> list[TraceEdge]:
 
 def _record_existing_typed(existing: list[TraceEdge],
                            edge: TraceEdge) -> bool:
-    typed_existing = [e for e in existing if has_typed_parent_marker(e)]
-    if not typed_existing:
+    """True only when an existing typed child represents THIS parent/branch.
+
+    Branch-aware (P2-1): two conditional branches that share a leaf condition
+    and source location but differ by ``condition_chain`` are distinct typed
+    children, so an any-typed-edge shortcut would collapse them.
+    """
+    matching = [e for e in existing if has_typed_parent_marker(e)
+                and marker_matches_parent(e.extra, edge)]
+    if not matching:
         return False
     if isinstance(edge.src_end, (LiteralRef, RepeatRef)):
-        for child in typed_existing:
+        for child in matching:
             _record_typed_parent(child, edge)
     return True
 
