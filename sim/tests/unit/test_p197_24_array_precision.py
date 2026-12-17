@@ -12,11 +12,8 @@ ROOT = Path(__file__).resolve().parents[3]
 def _fixture(tmp_path: Path) -> Path:
     sv = tmp_path / "array.sv"
     sv.write_text(
-        "module sub(output logic [31:0] o [0:3]);\n"
-        "  assign o[0] = 32'h1;\n"
-        "endmodule\n"
-        "module top(output logic [31:0] mem [0:3]);\n"
-        "  sub u1(.o(mem));\n"
+        "module top(input logic [1:0] d, output logic [1:0] mem [0:3]);\n"
+        "  always_comb mem[0] = d;\n"
         "endmodule\n")
     return sv
 

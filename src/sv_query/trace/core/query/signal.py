@@ -7,10 +7,12 @@ from dataclasses import dataclass
 
 from ..graph.contracts import CONDITIONAL_EDGE_KINDS, DATA_EDGE_KINDS
 from ..graph.models import DriverInfo, EdgeKind, NodeKind, SignalGraph, TraceNode
+from .expr_bit_mapping import packed_member_unknown_parent
 from .query_provenance import (
     QueryOutcome,
     QueryUnknown,
     classify_node,
+    make_unknown,
     merge_unknown,
     resolve_target,
     semantic_bit_index,
@@ -139,6 +141,16 @@ class SignalTracer(SignalTraversal):
                 return QueryOutcome((), None)
             return QueryOutcome((), target.unknown)
         signal_id = target.resolved_signal or signal_id
+        pm_parent = packed_member_unknown_parent(self.graph, signal_id)
+        if pm_parent is not None:
+            target = type(target)(
+                requested=target.requested,
+                resolved_signal=target.resolved_signal,
+                resolution=target.resolution, ok=target.ok,
+                node=target.node,
+                unknown=merge_unknown(
+                    target.unknown,
+                    make_unknown("packed_member_unknown_mapping", [pm_parent])))
         _orig_bit = semantic_bit_index(self.graph, signal_id)
         allowed_kinds = set(DATA_EDGE_KINDS)
         if include_clock:
@@ -234,6 +246,12 @@ class SignalTracer(SignalTraversal):
                 return QueryOutcome((), None)
             return QueryOutcome((), target.unknown)
         signal_id = target.resolved_signal or signal_id
+        pm_parent = packed_member_unknown_parent(self.graph, signal_id)
+        if pm_parent is not None:
+            unknown = merge_unknown(
+                target.unknown,
+                make_unknown("packed_member_unknown_mapping", [pm_parent]))
+            return QueryOutcome((), unknown)
         allow_cross = (module is None) if allow_cross_module is None else allow_cross_module
         scope_prefix = self._scope_prefix_for(signal_id, allow_cross)
         unknowns: list = []

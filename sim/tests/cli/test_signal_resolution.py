@@ -88,5 +88,9 @@ def test_bit_base_fallback_keeps_bit_query(tmp_path):
     d = _json(tmp_path, "trace", "fanin", "top.y[3]")
     s = d["result"]["signals"][0]
     assert d["ok"] is True
-    assert s["resolution"] == "bit_base_fallback"
+    assert s["resolution"] == "bit_unknown"
     assert s["resolved_signal"] == "top.y[3]"
+    assert s["bit_fallback"] is True
+    assert s["precision"] == "unknown"
+    assert s["drivers"] == []
+    assert s["query_unknown"]["kind"] == "bit_node_missing"

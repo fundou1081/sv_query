@@ -177,6 +177,15 @@ def combine_unknown_payloads(*payloads) -> dict | None:
     return unknown_dict(merged)
 
 
+def _get_node(graph, node_id):
+    if graph is None or not node_id:
+        return None
+    fn = getattr(graph, "get_node", None)
+    if fn is not None:
+        return fn(node_id)
+    return None
+
+
 def _extra(node) -> dict:
     return getattr(node, "extra", None) or {}
 
@@ -218,7 +227,7 @@ def _legacy_port_pred(graph, node_id, ref) -> bool:
     for cand_id in (node_id, getattr(ref, "id", None) if ref is not None else None):
         if not cand_id:
             continue
-        node = graph.get_node(cand_id) if graph is not None else None
+        node = _get_node(graph, cand_id) if graph is not None else None
         if node is None:
             continue
         if getattr(node, "is_port", False) or _extra(node).get("port_derived"):
@@ -228,7 +237,7 @@ def _legacy_port_pred(graph, node_id, ref) -> bool:
 
 def _legacy_element_pred(graph, node_id, ref) -> bool:
     for cand_id in (node_id, getattr(ref, "id", None) if ref is not None else None):
-        node = graph.get_node(cand_id) if graph is not None and cand_id else None
+        node = _get_node(graph, cand_id) if graph is not None and cand_id else None
         if node is not None:
             extra = _extra(node)
             if extra.get("layout_source") == "semantic":
@@ -269,7 +278,7 @@ def _legacy_expression_pred(graph, node_id, ref, edges=None) -> bool:
 def _legacy_procedural_pred(graph, node_id) -> bool:
     if not node_id or graph is None:
         return False
-    node = graph.get_node(node_id)
+    node = _get_node(graph, node_id)
     if node is None:
         return False
     extra = _extra(node)
@@ -285,13 +294,13 @@ def _legacy_procedural_pred(graph, node_id) -> bool:
 def _legacy_typed_applicability_pred(graph, node_id) -> bool:
     if not node_id or graph is None:
         return False
-    node = graph.get_node(node_id)
+    node = _get_node(graph, node_id)
     if node is None:
         return False
     if getattr(node, "parent", None):
         return True
     for src in graph.predecessors(node_id):
-        src_node = graph.get_node(src)
+        src_node = _get_node(graph, src)
         if src_node is not None and getattr(src_node, "parent", None):
             if any(getattr(edge, "kind", None).name == "DRIVER"
                    for edge in graph.get_edges(src, node_id)):
@@ -419,7 +428,7 @@ def _classify_array_chain(graph, node) -> NodeLayout | None:
     if not parent_id or parent_id not in graph:
         return None
     intermediates = []
-    cur = graph.get_node(parent_id)
+    cur = _get_node(graph, parent_id)
     seen = set()
     while cur is not None and cur.id not in seen:
         seen.add(cur.id)
@@ -440,13 +449,25 @@ def _classify_array_chain(graph, node) -> NodeLayout | None:
         parent_id = getattr(cur, "parent", None)
         if not parent_id or parent_id not in graph:
             return NodeLayout("unknown", make_unknown("unknown_layout"))
-        cur = graph.get_node(parent_id)
+        cur = _get_node(graph, parent_id)
     return NodeLayout("unknown", make_unknown("unknown_layout"))
+
+
+def is_array_element_node(graph, node) -> bool:
+    if node is None:
+        return False
+    extra = _extra(node)
+    if extra.get("array_element") or extra.get("ref_select") == "element":
+        return True
+    if extra.get("packed_member"):
+        return False
+    chain = _classify_array_chain(graph, node)
+    return chain is not None and chain.unknown is None
 
 
 def _classify_packed_member(graph, node) -> NodeLayout:
     parent_id = getattr(node, "parent", None)
-    parent = graph.get_node(parent_id) if parent_id else None
+    parent = _get_node(graph, parent_id) if parent_id else None
     if parent is None:
         return NodeLayout("unknown", make_unknown("unknown_layout"))
     p_extra = _extra(parent)
@@ -523,7 +544,7 @@ def _closed_placeholder_unknown(graph, node, extra: dict) -> bool:
 
 
 def classify_node(graph, node_or_id) -> NodeLayout:
-    node = graph.get_node(node_or_id) if isinstance(node_or_id, str) else node_or_id
+    node = _get_node(graph, node_or_id) if isinstance(node_or_id, str) else node_or_id
     if node is None:
         return NodeLayout("unknown", make_unknown("unresolved_layout"))
     extra = _extra(node)
@@ -612,7 +633,7 @@ def semantic_bit_index(graph, node_id: str) -> int | None:
     """Metadata-only single-bit index; never id-suffix parsing."""
     if graph is None:
         return None
-    node = graph.get_node(node_id)
+    node = _get_node(graph, node_id)
     if node is None:
         return None
     extra = _extra(node)
@@ -628,7 +649,7 @@ def semantic_bit_index(graph, node_id: str) -> int | None:
 
 def semantic_rel_bit(graph, node_id: str, bit: int) -> int | None:
     """Metadata-only relative bit offset within a node."""
-    node = graph.get_node(node_id) if graph is not None else None
+    node = _get_node(graph, node_id) if graph is not None else None
     if node is None:
         return None
     extra = _extra(node)
@@ -656,7 +677,7 @@ def candidate_bit_meta(graph, node) -> dict | None:
     parent_id = getattr(node, "parent", None)
     parent_width = None
     if parent_id:
-        pnode = graph.get_node(parent_id)
+        pnode = _get_node(graph, parent_id)
         if pnode is not None and getattr(pnode, "width", None):
             parent_width = list(pnode.width)
     bit_range = getattr(node, "bit_range", None)
@@ -664,27 +685,23 @@ def candidate_bit_meta(graph, node) -> dict | None:
     pbe = getattr(node, "parent_bit_end", None)
     kind = None
     select = None
-    offset = pbs
-    if extra.get("array_element"):
+    offset = None
+    if is_array_element_node(graph, node):
         kind = "element"
-        select = None
-        offset = None
-    elif extra.get("ref_select") == "element":
-        kind = "element"
-        select = None
-        offset = None
-    elif extra.get("ref_select") == "range":
+    elif extra.get("packed_member"):
+        if _width_len(_width_tuple(node)) == 1:
+            kind = "bit"
+            if isinstance(bit_range, str) and bit_range.startswith("[") and bit_range.endswith("]"):
+                select = bit_range[1:-1]
+            elif pbs is not None:
+                select = str(pbs)
+            offset = pbs
+        else:
+            kind = None
+    elif (":") in str(bit_range or "") or (
+            pbs is not None and pbe is not None and int(pbs) != int(pbe)):
         kind = "range"
-        select = (bit_range[1:-1] if isinstance(bit_range, str)
-                  and bit_range.startswith("[") and bit_range.endswith("]") else None)
-        offset = min(int(pbs), int(pbe)) if pbs is not None and pbe is not None else None
-    elif extra.get("packed_member") and _width_len(_width_tuple(node)) != 1:
-        kind = None
-        select = None
-        offset = pbs
-    elif (layout.precision == "bit"
-          or extra.get("ref_select") == "bit"
-          or (pbs is not None and pbe is not None and pbs == pbe)):
+    elif extra.get("ref_select") == "bit" or layout.precision == "bit":
         kind = "bit"
         if isinstance(bit_range, str) and bit_range.startswith("[") and bit_range.endswith("]"):
             select = bit_range[1:-1]
@@ -735,7 +752,7 @@ def _is_unpacked_array_base(graph, node) -> bool:
         if extra.get("is_array") or extra.get("array_element"):
             return True
         parent = getattr(cur, "parent", None)
-        cur = graph.get_node(parent) if parent else None
+        cur = _get_node(graph, parent) if parent else None
     return False
 
 
@@ -750,7 +767,7 @@ def _is_packed_element_base(graph, node) -> bool:
         if extra.get("ref_select") == "element":
             return True
         parent = getattr(cur, "parent", None)
-        cur = graph.get_node(parent) if parent else None
+        cur = _get_node(graph, parent) if parent else None
     return False
 
 
@@ -780,7 +797,7 @@ def _missing_target_unknown(graph, base_node, suffix: str) -> tuple[str, QueryUn
 
 
 def _existing_target(graph, raw: str, node_id: str, resolution: str) -> TargetOutcome:
-    node = graph.get_node(node_id)
+    node = _get_node(graph, node_id)
     layout = classify_node(graph, node_id) if node is not None else NodeLayout("unknown")
     return TargetOutcome(
         requested=raw, resolved_signal=node_id, resolution=resolution,
@@ -811,7 +828,7 @@ def resolve_target(graph, raw: str, *, accept_unique_segment_gap: bool = False) 
             candidate = base_outcome.resolved_signal + suffix
             if candidate in nodes:
                 return _existing_target(graph, text, candidate, "relative")
-            base_node = graph.get_node(base_outcome.resolved_signal)
+            base_node = _get_node(graph, base_outcome.resolved_signal)
             if base_node is None:
                 return TargetOutcome(text, None, "not_found", False, None, None)
             resolution, unknown = _missing_target_unknown(graph, base_node, suffix)
@@ -852,7 +869,7 @@ def evaluate_unknown(graph, node_id: str | None = None, *,
     if edge is not None:
         return None
     if node_id:
-        node = graph.get_node(node_id)
+        node = _get_node(graph, node_id)
         if node is not None:
             return classify_node(graph, node).unknown
     return None

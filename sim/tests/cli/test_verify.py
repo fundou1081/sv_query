@@ -83,7 +83,8 @@ def test_bit_claim_unknown_when_only_parent_bus():
     d = _claim(STRUCT, type="bit", target="top.u.y[3]", source="top.u.a[3]")
     assert d["result"]["status"] == "unknown"
     assert d["result"]["machine"]["status"] == "unknown"
-    assert d["result"]["machine"]["unknown_kind"] == "unverifiable"
+    assert d["result"]["machine"]["unknown_kind"] == "port_connection_unresolved"
+    assert d["result"]["machine"]["query_unknown"]["kind"] == "port_connection_unresolved"
     assert d["result"]["machine"]["unresolved_endpoint"] is False
 
 

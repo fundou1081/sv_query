@@ -32,8 +32,9 @@ def test_multi_top_bit_is_flagged_not_rejected(tmp_path):
     s = d["result"]["signals"][0]
     assert s["top_modules"] == ["top_a", "top_b"]
     assert s["top_ambiguous"] is True
-    assert s["bit_fallback"] is True
-    assert s["resolution"] == "bit_base_fallback"
+    assert s["bit_fallback"] is False
+    assert s["resolution"] == "exact"
+    assert s["precision"] == "bit"
 
 
 def test_bit_fallback_with_top_is_explicit(tmp_path):
@@ -41,8 +42,9 @@ def test_bit_fallback_with_top_is_explicit(tmp_path):
     r = _run(fl, "loads", "top_a.bus[3]", "--top", "top_a")
     assert r.returncode == 0, r.stderr[-300:]
     s = json.loads(r.stdout)["result"]["signals"][0]
-    assert s["resolution"] == "bit_base_fallback"
-    assert s["bit_fallback"] is True
+    assert s["resolution"] == "exact"
+    assert s["bit_fallback"] is False
+    assert [x["id"] for x in s["loads"]] == ["top_a.out[3]"]
     assert s["top_modules"] == ["top_a"]
     assert s["top_ambiguous"] is False
 

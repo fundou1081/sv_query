@@ -68,6 +68,7 @@ from sv_query.cli.core.semantic.trace_common import (
     driver_stats_outcome,
     node_has_dynamic_control,
     node_is_dynamic,
+    node_or_parent_dynamic,
     node_is_function_call,
     node_is_runtime_system_call,  # [iter_322 P26.2]
     query_precision,  # [iter_303 P13.2]
@@ -483,7 +484,7 @@ def _attach_trace_metadata(graph, direction, sig, query_sig, items, depth):
         conditions = attach_edge_conditions(
             graph, items, [query_sig, root], reverse=False, depth=depth)
     flags = {
-        "dynamic_index": (node_is_dynamic(root_node)
+        "dynamic_index": (node_or_parent_dynamic(graph, root_node)
                           or any(x.get("dynamic_index") for x in items)),
         "function_call": (node_is_function_call(root_node)
                           or any(x.get("function_call") for x in items)),

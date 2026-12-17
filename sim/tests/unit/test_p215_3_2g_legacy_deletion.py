@@ -464,8 +464,16 @@ def _legacy_element_bit_graph(legacy: bool) -> SignalGraph:
         kind=NodeKind.SIGNAL, width=(0, 0), parent="top.p[0]",
         parent_bit_start=0, parent_bit_end=0, bit_range="[0]"))
     # Unmarked legacy-produced element bit (the deleted producer's output).
-    graph.add_trace_edge(TraceEdge(
-        src="top.a[0]", dst="top.p[0][0]", kind=EdgeKind.DRIVER))
+    edge = TraceEdge(
+        src="top.a[0]", dst="top.p[0][0]", kind=EdgeKind.DRIVER)
+    from sv_query.trace.core.semantic.driver_contract import (
+        DriverRef, ResolvedDriver, attach_resolved_driver,
+    )
+    attach_resolved_driver(edge, ResolvedDriver(
+        dst="top.p[0][0]", direct_copy=True,
+        refs=(DriverRef(id="top.a[0]", base_id="top.a", width=(0, 0),
+                        signed=False, select=("bit", 0, 0)),)))
+    graph.add_trace_edge(edge)
     graph.legacy_typed_applicability = legacy
     return graph
 

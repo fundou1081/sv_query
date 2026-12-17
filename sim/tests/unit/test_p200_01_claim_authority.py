@@ -88,7 +88,8 @@ def test_a02_driver_bit_fallback_is_unknown(tmp_path):
                                '"driver":"top.u.a[3]"}')
     assert rc == 0, data
     assert data["result"]["status"] == "unknown"
-    assert data["result"]["machine"]["unknown_kind"] == "unverifiable"
+    assert data["result"]["machine"]["unknown_kind"] == "port_connection_unresolved"
+    assert data["result"]["machine"]["query_unknown"]["kind"] == "port_connection_unresolved"
 
 
 def test_a02_claim_boolean_fields_are_strict(tmp_path):
@@ -111,7 +112,7 @@ def test_a02_session_fallback_matches_cli(tmp_path):
     claim = {"type": "driver", "signal": "top.u.y[3]", "driver": "top.u.a[3]"}
     session = GraphSession(file=str(sv)).verify_claim(claim)
     assert session["status"] == "unknown"
-    assert session["machine"]["unknown_kind"] == "unverifiable"
+    assert session["machine"]["unknown_kind"] == "port_connection_unresolved"
 
 
 def test_a02_driver_fallback_unknown_and_strict_bool(tmp_path):
@@ -124,7 +125,8 @@ def test_a02_driver_fallback_unknown_and_strict_bool(tmp_path):
                     "--claim", json.dumps(claim))
     assert rc == 0, data
     assert data["result"]["status"] == "unknown"
-    assert data["result"]["machine"]["unknown_kind"] == "unverifiable"
+    assert data["result"]["machine"]["unknown_kind"] == "port_connection_unresolved"
+    assert data["result"]["machine"]["query_unknown"]["kind"] == "port_connection_unresolved"
     assert GraphSession(file=str(struct)).verify_claim(claim)["status"] == "unknown"
 
     sv = _fixture(tmp_path, "module top(input logic a, output logic y); assign y=a; endmodule\n")

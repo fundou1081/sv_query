@@ -600,17 +600,19 @@ endmodule
     sv = _fixture(tmp_path, "expression_overrides.sv", source)
     graph = _build(monkeypatch, source)
     expected = {
-        "top.x[4]": (["!8'd171", "1'b0"], "!8'd171"),
+        "top.x[4]": (["1'b0"], "!8'd171"),
         "top.y[4]": (["1'b0", "top.a"], "top.a"),
         "top.z[4]": (["1'b0", "top.b[1:0]", "top.c[1:0]"], "top.b[1:0]"),
         "top.u[4]": (["1'b0", "top.a", "top.b"], "top.a"),
         "top.t[4]": (["1'b0", "top.a", "top.b"], "top.a"),
-        "top.q[4]": (["!8'd171", "1'b0"], "!8'd171"),
+        "top.q[4]": (["1'b0"], "!8'd171"),
         "top.r[4]": (["1'b0", "top.b[1:0]", "top.c[1:0]"], "top.c[1:0]"),
-        "top.xr[4]": (["!8'd171", "top.a[0]"], "!8'd171"),
-        "top.qr[4]": (["!8'd171", "top.a[0]"], "!8'd171"),
-        "top.rr[4]": (["!8'd171", "top.a[0]"], "!8'd171"),
+        "top.xr[4]": (["top.a[0]"], "!8'd171"),
+        "top.qr[4]": (["top.a[0]"], "!8'd171"),
+        "top.rr[4]": (["top.a[0]"], "!8'd171"),
     }
+    unknown_rows = {"top.x[4]", "top.q[4]", "top.xr[4]",
+                    "top.qr[4]", "top.rr[4]"}
     for signal in expected:
         assert any(
             (e.extra or {}).get("typed_parent") is not None
@@ -640,8 +642,16 @@ endmodule
         assert _fanin(monkeypatch, source, signal) == sorted(ids), signal
         row = _query_fanin(sv, signal)
         assert sorted(d["id"] for d in row["drivers"]) == sorted(ids), signal
-        assert row["driver_count"] == 2, signal
         assert row["resolution"] == "exact", signal
+        if signal in unknown_rows:
+            assert row["precision"] == "unknown"
+            assert row["driver_count"] == 1
+            assert row["driver_conflict"] == "unknown"
+            assert row["query_unknown"]["kind"] == "unknown_layout"
+            assert _claim(sv, type="driver", signal=signal,
+                          driver=claim_driver)["status"] == "unknown"
+            continue
+        assert row["driver_count"] == 2, signal
         assert row["driver_conflict"] == "possible", signal
         if signal == "top.t[4]":
             assert row["conditional_drivers"] is True
@@ -1109,15 +1119,15 @@ endmodule
         assert node.parent_bit_start == bit and node.parent_bit_end == bit, signal
         assert node.bit_range == f"[{bit}]", signal
     for signal, expected in (("top.d[4]", ["top.a[0]"]),
-                             ("top.d[5]", ["!1'b0"]),
+                             ("top.d[5]", []),
                              ("top.k[5]", ["1'b1"])):
         assert _fanin(monkeypatch, source, signal) == expected, signal
         assert _fanin(monkeypatch, source, signal, depth=1) == expected, signal
     assert driver_stats(graph, "top.d[4]")[0] == 1
     assert _claim(sv, type="driver", signal="top.d[4]",
-                  driver="!1'b0")["status"] == "contradicted"
+                  driver="!1'b0")["status"] == "unknown"
     assert _claim(sv, type="driver", signal="top.d[5]",
-                  driver="top.a[0]")["status"] == "contradicted"
+                  driver="top.a[0]")["status"] == "unknown"
 
 
 def _typed_parent_metadata(graph) -> list[tuple]:

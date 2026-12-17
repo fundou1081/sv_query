@@ -53,18 +53,22 @@ module top(input sel, input [7:0] a, b, output [7:0] m, output y);
   assign m = sel ? a : b;
   assign y = m[3];
 endmodule""")
-        assert _ids(tr, "top.y") == {"top.m[3]", "top.a", "top.b"}
+        assert _ids(tr, "top.y") == {"top.m[3]"}
+        out = tr.trace_fanin_outcome("top.y")
+        assert out.unknown.kind == "unsupported_expression_mapping"
 
     def test_width_mismatch_stays_coarse(self):
-        """分支宽度不等时不做同索引映射（避免错位）。"""
+        """分支宽度不等时不做同索引映射（显式 unknown）。"""
         tr = _build("""
 module top(input sel, input [3:0] a, input [7:0] b, output [7:0] m, output y);
   assign m = sel ? a : b;
   assign y = m[3];
 endmodule""")
         ids = _ids(tr, "top.y")
-        assert "top.a" in ids and "top.b" in ids, ids
-        assert "top.a[3]" not in ids
+        assert ids == {"top.m[3]"}
+        assert "top.a" not in ids and "top.b" not in ids
+        out = tr.trace_fanin_outcome("top.y")
+        assert out.unknown.kind == "unsupported_expression_mapping"
 
 
 class TestCaseBitMapping:

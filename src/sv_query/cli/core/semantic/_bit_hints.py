@@ -33,7 +33,15 @@ def descendant_bit_nodes(graph, bus_id: str) -> list[dict]:
         bit_range = split_bit_range(str(node_id), bus_id)
         if bit_range is None:
             continue
-        if semantic_bit_index(graph, str(node_id)) is None:
+        node = graph.get_node(str(node_id))
+        if node is None:
+            continue
+        extra = getattr(node, "extra", None) or {}
+        is_sem_bit = (
+            semantic_bit_index(graph, str(node_id)) is not None
+            or extra.get("ref_select") in ("bit", "range")
+            or getattr(node, "bit_range", None) is not None)
+        if not is_sem_bit:
             continue
         rows.append({
             "id": str(node_id),

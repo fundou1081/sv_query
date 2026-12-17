@@ -60,17 +60,18 @@ def test_bit_target_keeps_all_assignments(tmp_path):
   assign b = a[1];
 endmodule
 """)
-    row = _fanin(sv, "top.b[0]")
+    row = _fanin(sv, "top.b")
     assert {d["id"] for d in row["drivers"]} == {"top.a[0]", "top.a[1]"}
-    assert row["driver_count"] == 2
-    assert row["multi_driver"] is True
-    assert row["driver_conflict"] == "possible"
     assert row["precision"] == "bit"
-    assert row["resolution"] == "bit_base_fallback"
-    assert row["conditional_drivers"] is False
+    assert row["resolution"] == "exact"
+    missing = _fanin(sv, "top.b[0]")
+    assert missing["drivers"] == []
+    assert missing["precision"] == "unknown"
+    assert missing["resolution"] == "bit_unknown"
+    assert missing["query_unknown"]["kind"] == "bit_node_missing"
+    assert missing["conditional_drivers"] is False
     drivers_row = _drivers(sv, "top.b[0]")
-    assert {d["id"] for d in drivers_row["drivers"]} == {
-        "top.a[0]", "top.a[1]"}
+    assert drivers_row["drivers"] == []
 
 
 def test_existing_bit_node_keeps_all_assignments(tmp_path):
@@ -102,11 +103,15 @@ def test_single_assignment_control_stays_single(tmp_path):
   assign b = a[1];
 endmodule
 """)
-    row = _fanin(sv, "top.b[0]")
+    row = _fanin(sv, "top.b")
     assert [d["id"] for d in row["drivers"]] == ["top.a[1]"]
     assert row["driver_count"] == 1
     assert row["multi_driver"] is False
     assert row["driver_conflict"] == "none"
+    missing = _fanin(sv, "top.b[0]")
+    assert missing["drivers"] == []
+    assert missing["resolution"] == "bit_unknown"
+    assert missing["query_unknown"]["kind"] == "bit_node_missing"
 
 def test_struct_member_parent_lift_uses_range_participation(tmp_path):
     """A parent concat source must participate in the member range."""
@@ -133,11 +138,11 @@ endmodule
                   driver="top.x", transitive=True)["status"] == "contradicted"
 
     row = _fanin(sv, "top.p.b[0]")
-    assert [d["id"] for d in row["drivers"]] == ["1'b0"]
-    assert row["precision"] == "bit"
-    assert row["resolution"] == "bit_base_fallback"
-    assert row["driver_count"] == 0  # literal bit is virtual; typed member stats residual
-    assert row["driver_conflict"] == "none"
+    assert row["drivers"] == []
+    assert row["precision"] == "unknown"
+    assert row["resolution"] == "bit_unknown"
+    assert row["driver_count"] == 0
+    assert row["query_unknown"]["kind"] == "bit_node_missing"
     assert _claim(sv, type="driver", signal="top.p.b[0]",
                   driver="1'b0")["status"] == "unknown"
 
@@ -216,9 +221,9 @@ endmodule
     assert row["driver_conflict"] == "none"
 
     outer = _fanin(sv, "top.y[4]")
-    assert {d["id"] for d in outer["drivers"]} == {
-        "top.a[0]", "top.u_sub.a[0]"}
-    assert outer["driver_conflict"] == "possible"
+    assert outer["drivers"] == []
+    assert outer["precision"] == "unknown"
+    assert outer["query_unknown"]["kind"] == "unknown_layout"
 
 
 def test_whole_bus_override_remains_registered_boundary(tmp_path):
@@ -265,13 +270,12 @@ def test_depth_one_missing_bit_residual(tmp_path):
   assign b = a[1];
 endmodule
 """)
-    depth1 = _fanin(sv, "top.b[0]", depth=1)
-    assert depth1["drivers"] == []
-    assert depth1["precision"] == "unknown"
-    assert depth1["resolution"] == "bit_base_fallback"
-    depth2 = _fanin(sv, "top.b[0]", depth=2)
-    assert {d["id"] for d in depth2["drivers"]} == {"top.a[0]", "top.a[1]"}
-    assert depth2["driver_conflict"] == "possible"
+    for depth in (1, 2, None):
+        row = _fanin(sv, "top.b[0]", depth=depth)
+        assert row["drivers"] == []
+        assert row["precision"] == "unknown"
+        assert row["resolution"] == "bit_unknown"
+        assert row["query_unknown"]["kind"] == "bit_node_missing"
 
 def test_multi_source_target_ir_keeps_earlier_assignments(tmp_path):
     """Target-wide multi-source IR must not replace earlier assignment edges."""
@@ -356,14 +360,16 @@ endmodule
 """)
         for signal in ("top.p.a", "top.p.b"):
             row = _fanin(sv, signal)
-            assert {d["id"] for d in row["drivers"]} == {
-                "top.ext", "top.x"}
+            assert row["drivers"] == []
             assert row["precision"] == "unknown"
+            assert row["query_unknown"]["kind"] in (
+                "packed_member_unknown_mapping", "unknown_layout")
             assert _claim(sv, type="driver", signal=signal,
                           driver="top.x", transitive=True)["status"] == "unknown"
         for signal in ("top.p.a[0]", "top.p.b[0]"):
             row = _fanin(sv, signal)
-            assert row["resolution"] == "bit_base_fallback"
+            assert row["resolution"] in ("bit_unknown", "exact")
+            assert row["precision"] == "unknown"
             assert _claim(sv, type="driver", signal=signal,
                           driver="top.x", transitive=True)["status"] == "unknown"
 
@@ -376,15 +382,15 @@ def test_multibit_bracket_id_keeps_rel_bit_parity(tmp_path):
   logic [3:0] x;
   assign m = 4'hA;
   assign x = m;
-  assign arr[1] = x;
+  always_comb arr[1] = x;
 endmodule
 """)
     row = _fanin(sv, "top.arr[1]")
-    assert {d["id"] for d in row["drivers"]} == {
-        "1'b0", "top.m[0]", "top.x[0]"}
-    assert row["precision"] == "bit"
+    assert row["drivers"] == []
+    assert row["precision"] == "unknown"
+    assert row["query_unknown"]["kind"] == "unknown_layout"
     assert _claim(sv, type="driver", signal="top.arr[1]",
-                  driver="top.x[0]")["status"] == "verified"
+                  driver="top.x[0]")["status"] == "unknown"
 
 
 def test_ir_attachment_requires_source_location():
@@ -417,8 +423,10 @@ endmodule
 """)
         for signal in ("top.p.a", "top.p.b"):
             row = _fanin(sv, signal)
-            assert {d["id"] for d in row["drivers"]} == {"top.x"}
+            assert row["drivers"] == []
             assert row["precision"] == "unknown"
+            assert row["query_unknown"]["kind"] in (
+                "packed_member_unknown_mapping", "unknown_layout")
             assert _claim(sv, type="driver", signal=signal,
                           driver="top.x", transitive=True)["status"] == "unknown"
             bit_signal = signal + "[0]"
@@ -445,8 +453,10 @@ module top({inputs});
 endmodule
 """)
         whole = _fanin(sv, "top.p.a")
-        assert "top.x" in {d["id"] for d in whole["drivers"]}
+        assert whole["drivers"] == []
         assert whole["precision"] == "unknown"
+        assert whole["query_unknown"]["kind"] in (
+            "packed_member_unknown_mapping", "unknown_layout")
         assert _claim(sv, type="driver", signal="top.p.a",
                       driver="top.x", transitive=True)["status"] == "unknown"
         bit_row = _fanin(sv, "top.p.a[0]")

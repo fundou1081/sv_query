@@ -17,8 +17,9 @@ def test_bit_index_prefers_metadata_over_misleading_id():
     graph.add_trace_node(_node("top.a[3]", parent="top.a", bit_start=0, bit_end=7))
     tracer = SignalTracer(graph)
     assert tracer._bit_index_of("top.a[3]") is None
+    # metadata-less id suffix is never semantic bit identity
     graph.add_trace_node(_node("top.b[9]"))
-    assert tracer._bit_index_of("top.b[9]") == 9
+    assert tracer._bit_index_of("top.b[9]") is None
 
 
 def test_expand_bit_children_uses_parent_metadata(monkeypatch):
@@ -32,4 +33,4 @@ def test_expand_bit_children_uses_parent_metadata(monkeypatch):
     monkeypatch.setattr(tracer, "_trace_drivers_recursive",
                         lambda nid, *args, **kwargs: called.append(nid))
     tracer._expand_bit_children("top.bus", [], set(), 0, None, True)
-    assert set(called) == {"top.bus[3]", "top.bus[WIDTH-1:0]"}
+    assert set(called) == {"top.bus[3]"}

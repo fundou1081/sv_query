@@ -64,10 +64,13 @@ def test_fanin_output_matches_contract(tmp_path):
                             "--json", "--no-cache"]).stdout)
     _, c = _contract()
     cmd = c["commands"]["trace fanin"]
-    allowed_signal = set(c["trace_signal"]) | set(cmd["signal_fields"]) | {cmd["node_array"]}
+    required_signal = ((set(c["trace_signal"]) | set(cmd["signal_fields"])
+                        | {cmd["node_array"]}) - {"query_unknown"})
+    allowed_signal = (required_signal | {"query_unknown"}
+                      | set(cmd.get("optional_signal_fields", ())))
     assert set(data) == set(c["top_level"])
     sig = data["result"]["signals"][0]
-    assert set(sig) == allowed_signal
+    assert required_signal <= set(sig) <= allowed_signal
     assert set(sig[cmd["node_array"]][0]) == set(c["trace_node"])
 
 
@@ -78,9 +81,12 @@ def test_fanout_output_matches_contract(tmp_path):
                             "--json", "--no-cache"]).stdout)
     _, c = _contract()
     cmd = c["commands"]["trace fanout"]
-    allowed_signal = set(c["trace_signal"]) | set(cmd["signal_fields"]) | {cmd["node_array"]}
+    required_signal = ((set(c["trace_signal"]) | set(cmd["signal_fields"])
+                        | {cmd["node_array"]}) - {"query_unknown"})
+    allowed_signal = (required_signal | {"query_unknown"}
+                      | set(cmd.get("optional_signal_fields", ())))
     sig = data["result"]["signals"][0]
-    assert set(sig) == allowed_signal
+    assert required_signal <= set(sig) <= allowed_signal
     assert set(sig[cmd["node_array"]][0]) == set(c["trace_node"])
 
 
@@ -118,7 +124,7 @@ def test_paths_contract_matches(tmp_path):
                            "--directed", "--file", str(p), "--json"]).stdout)
     assert set(one) == base | set(cmd["modes"]["one"])
     assert set(one["bits"]) == set(c["bit_normalization"])
-    assert set(one["bits"]["src"]) == set(c["bit_endpoint"])
+    assert set(c["bit_endpoint"]) - {"query_unknown"} <= set(one["bits"]["src"]) <= set(c["bit_endpoint"])
     allp = json.loads(_run(["paths", "top.a", "top.y", "--bits", "7:4,7:4",
                             "--all", "--directed", "--file", str(p), "--json"]).stdout)
     assert set(allp) == base | set(cmd["modes"]["all"])
@@ -150,7 +156,7 @@ def test_impact_contract_matches(tmp_path):
     r = data["result"]
     assert set(r) == set(cmd["result_fields"])
     sig = r["signals"][0]
-    assert set(sig) == set(c["impact_signal"])
+    assert set(c["impact_signal"]) - {"query_unknown"} <= set(sig) <= set(c["impact_signal"])
     assert set(sig["paths"][0]) == set(c["impact_path"])
 
 
@@ -210,7 +216,7 @@ def test_evidence_contract():
     assert set(data) == set(c["top_level"]) | set(cmd["optional_top_level"])
     assert set(data["result"]) == set(cmd["result_fields"])
     sig = data["result"]["signals"][0]
-    assert set(sig) == set(c["evidence_signal"])
+    assert set(c["evidence_signal"]) - {"query_unknown"} <= set(sig) <= set(c["evidence_signal"])
     assert set(sig["evidence"]) == set(c["evidence_payload"])
     assert set(data["evidence"]) == set(c["evidence_payload"])
 
@@ -343,7 +349,7 @@ def test_profile_contract():
     assert set(data) == set(c["top_level"])
     assert set(data["result"]) == set(cmd["result_fields"])
     sig = data["result"]["signals"][0]
-    assert set(sig) == set(c["profile_signal"])
+    assert set(c["profile_signal"]) - {"query_unknown"} <= set(sig) <= set(c["profile_signal"])
     assert set(sig["type"]) == set(c["profile_type"])
     assert set(sig["bit"]) == set(c["profile_bit"])
     assert set(sig["source"]) == set(c["profile_source"])
@@ -425,7 +431,8 @@ def test_trace_manifest_contract():
     e = data["result"]["entries"][0]
     assert set(e) == {"waveform_path", "index", "found", "lookup", "profile"}
     assert set(e["lookup"]) == set(c["lookup_path"])
-    assert set(e["profile"]) == set(c["profile_signal"])
+    assert (set(c["profile_signal"]) - {"query_unknown"}
+            <= set(e["profile"]) <= set(c["profile_signal"]))
 
 
 def test_scope_contract():

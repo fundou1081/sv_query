@@ -249,7 +249,7 @@ def test_bit_claim_guard_checks_parent_width_chain():
     result = verify_bit(None, graph, {
         "type": "bit", "target": "target", "source": "source"}, resolve)
     assert result["status"] == "unknown"
-    assert result["reason"] == "declaration layout is unknown"
+    assert result["reason"] == "node layout is unknown; explicit unknown"
 
 
 def test_query_driver_claim_width_none_is_unknown(tmp_path):
@@ -269,7 +269,7 @@ endmodule
     finally:
         session.close()
     assert result["status"] == "unknown"
-    assert result["reason"] == "declaration layout is unknown"
+    assert result["reason"] == "node layout is unknown; explicit unknown"
 
     known = tmp_path / "known_claim.sv"
     known.write_text("""module top(input logic a, output logic y);
@@ -425,9 +425,9 @@ endmodule
     finally:
         session.close()
     assert direct["status"] == "unknown"
-    assert direct["reason"] == "declaration layout is unknown"
+    assert direct["reason"] == "node layout is unknown; explicit unknown"
     assert transitive["status"] == "unknown"
-    assert transitive["reason"] == "declaration layout is unknown"
+    assert transitive["reason"] == "node layout is unknown; explicit unknown"
 
 
 def test_structural_path_claim_stays_verified_with_width_none_nodes():
@@ -444,7 +444,9 @@ def test_structural_path_claim_stays_verified_with_width_none_nodes():
     result = verify_path(None, graph, {
         "type": "path", "from": "top.r", "to": "top.y",
         "nodes": ["top.r", "top.y"]}, lambda _g, name: (name, "ok"))
-    assert result["status"] == "verified"
+    assert result["status"] == "unknown"
+    assert result["machine"]["unknown_kind"] == "unknown_layout"
+    assert result["machine"]["query_unknown"]["kind"] == "unknown_layout"
 
 
 def test_connection_claim_is_not_width_gated():
@@ -559,9 +561,9 @@ endmodule
     finally:
         session.close()
     assert direct["status"] == "unknown"
-    assert direct["reason"] == "declaration layout is unknown"
+    assert direct["reason"] == "node layout is unknown; explicit unknown"
     assert transitive["status"] == "unknown"
-    assert transitive["reason"] == "declaration layout is unknown"
+    assert transitive["reason"] == "node layout is unknown; explicit unknown"
 
 
 def test_unrelated_target_port_does_not_taint_known_driver_claim(tmp_path):

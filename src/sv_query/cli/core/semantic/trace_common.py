@@ -237,6 +237,19 @@ def node_is_dynamic(node) -> bool:
     return is_dynamic_index(getattr(node, "id", "") or "")
 
 
+def node_or_parent_dynamic(graph, node) -> bool:
+    """Semantic dynamic marker on node or its parent chain."""
+    cur = node
+    seen = set()
+    while cur is not None and getattr(cur, "id", None) not in seen:
+        seen.add(getattr(cur, "id", None))
+        if node_is_dynamic(cur):
+            return True
+        parent = getattr(cur, "parent", None)
+        cur = graph.get_node(parent) if graph is not None and parent else None
+    return False
+
+
 def node_has_dynamic_control(node) -> bool:
     """P208.2c — control-only dynamic provenance (not a value unknown)."""
     return bool((getattr(node, "extra", None) or {}).get("dynamic_control"))
@@ -348,8 +361,9 @@ def _stats_nodes(graph, node_id: str) -> set[str]:
                        and getattr(node, "parent_bit_start", None) is not None
                        and getattr(node, "parent_bit_end", None) is not None
                        and node.parent_bit_start == node.parent_bit_end))
+    is_member = bool(node is not None and (node.extra or {}).get("packed_member"))
     if (parent in graph and not (node.extra or {}).get("array_element")
-            and is_bit_node):
+            and (is_bit_node or is_member)):
         nodes.add(parent)
     return nodes
 
@@ -766,9 +780,19 @@ def signal_suggestions(graph, raw: str, max_suggestions: int = 10) -> list[dict]
     if not leaf:
         return []
     rows = []
-    for node_id in graph.nodes():
+    all_nodes = set(graph.nodes())
+    for node_id in all_nodes:
         if leaf.lower() not in node_id.lower():
             continue
+        node = graph.get_node(node_id) if hasattr(graph, "get_node") else None
+        if node is not None:
+            parent = getattr(node, "parent", None)
+            extra = getattr(node, "extra", None) or {}
+            if parent in all_nodes and (
+                    semantic_bit_index(graph, node_id) is not None
+                    or extra.get("array_element")
+                    or extra.get("ref_select") in ("bit", "range")):
+                continue
         kind = _hierarchy_kind(norm, node_id)
         rows.append({
             "id": node_id,
@@ -1138,7 +1162,7 @@ def _node_to_dict(node, graph=None) -> dict:
         "parent": getattr(node, "parent", None),
         "bit_range": getattr(node, "bit_range", None),
         # [iter_308 / PLAN P14.1] 动态索引（运行期决定）
-        "dynamic_index": node_is_dynamic(node),
+        "dynamic_index": node_or_parent_dynamic(graph, node),
         # P208.2c: dynamic update/select condition, value precision may stay known
         "dynamic_control": node_has_dynamic_control(node),
         # [iter_313 / PLAN P18.2] 函数调用结果（未 inline，仅诚实标记）

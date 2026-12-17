@@ -118,8 +118,10 @@ def paths_cmd(
             src_info.get("query_unknown"), dst_info.get("query_unknown"))
         mode = "data" if directed else "structural"
         payload = {
-            "ok": True, "src": src, "dst": dst, "src_resolved": None,
-            "dst_resolved": None, "bits": bit_info, "directed": directed,
+            "ok": True, "src": src, "dst": dst,
+            "src_resolved": src_info.get("resolved"),
+            "dst_resolved": dst_info.get("resolved"),
+            "bits": bit_info, "directed": directed,
             "mode": mode, "found": None, "hop_count": None, "path": None,
             "query_unknown": query_unknown,
         }

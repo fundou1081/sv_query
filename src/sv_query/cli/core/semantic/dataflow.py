@@ -212,8 +212,8 @@ def analyze(
         result_payload = {
             "from_signal": from_id,
             "to_signal": to_id,
-            "from_resolved": None,
-            "to_resolved": None,
+            "from_resolved": from_id,
+            "to_resolved": to_id,
             "bits": {"src": src_info, "dst": dst_info,
                      "coarse_fallback": False},
             "is_reachable": None,

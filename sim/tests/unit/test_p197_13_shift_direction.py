@@ -71,7 +71,12 @@ def test_ascending_slice_destination_preserves_dependencies(tmp_path):
     assert st._expr_source_bits(edge, "top.y[2:5]", 0) == ["top.a[1]"]
     assert st._expr_source_bits(edge, "top.y[2:5]", 1) == ["top.a[0]"]
     assert st._expr_source_bits(edge, "top.y[2:5]", 2) == []
-    assert any("top.a" in r.id for r in tracer.trace_fanin("top.y[2]"))
+    # missing bit target is explicit unknown (no parent-bus fallback)
+    tracer._signal_tracer.__class__  # keep tracer graph available
+    outcome = tracer._signal_tracer.trace_fanin_outcome("top.y[2]")
+    assert outcome.nodes == ()
+    assert outcome.unknown is not None
+    assert outcome.unknown.kind == "bit_node_missing"
 
 
 def test_descending_source_to_ascending_destination_fanout(tmp_path):
@@ -90,7 +95,8 @@ def test_descending_slice_destination_preserves_dependencies(tmp_path):
     from sv_query.trace.unified_tracer import UnifiedTracer
     tracer = UnifiedTracer(sources={str(sv): sv.read_text()}, log_level="ERROR")
     tracer.build_graph()
-    assert not any("top.a" in r.id for r in tracer.trace_fanin("top.y[2]"))
-    assert not any("top.a" in r.id for r in tracer.trace_fanin("top.y[3]"))
-    assert any("top.a" in r.id for r in tracer.trace_fanin("top.y[4]"))
-    assert any("top.a" in r.id for r in tracer.trace_fanin("top.y[5]"))
+    for sig in ("top.y[2]", "top.y[3]", "top.y[4]", "top.y[5]"):
+        outcome = tracer._signal_tracer.trace_fanin_outcome(sig)
+        assert outcome.nodes == ()
+        assert outcome.unknown is not None
+        assert outcome.unknown.kind == "bit_node_missing"

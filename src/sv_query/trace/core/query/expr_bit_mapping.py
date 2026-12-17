@@ -11,7 +11,7 @@ from .bit_algebra import (
     node_width,
     physical_to_lsb_offset,
 )
-from .query_provenance import semantic_bit_index, semantic_rel_bit
+from .query_provenance import canonical_child_id, semantic_bit_index, semantic_rel_bit
 
 
 def _applicability_matches_parent(marker: dict, edge) -> bool:
@@ -39,6 +39,20 @@ def has_typed_child_from(graph, node_id: str, parent_edge, *,
         if src in (node_id, parent):
             continue
         for edge in graph.get_edges(src, node_id):
+            if edge.kind != EdgeKind.DRIVER:
+                continue
+            if (marker_matches_parent(edge.extra, parent_edge)
+                    or _applicability_matches_parent(edge.extra, parent_edge)):
+                return True
+    return False
+
+
+def has_typed_child_for_load(graph, src_node_id: str, parent_edge) -> bool:
+    """True when an outgoing typed child edge represents this coarse parent."""
+    for dst in graph.successors(src_node_id):
+        if dst == src_node_id:
+            continue
+        for edge in graph.get_edges(src_node_id, dst):
             if edge.kind != EdgeKind.DRIVER:
                 continue
             if (marker_matches_parent(edge.extra, parent_edge)
@@ -482,6 +496,8 @@ def _mapped_source_is_member_source(graph, edge_src: str, source_base: str,
     if base is not None and base == source_base:
         return True
     node = graph.get_node(sid)
+    if node is None:
+        return canonical_child_id(source_base, sid)
     seen = set()
     while node is not None:
         if node.id == edge_src:
@@ -541,6 +557,20 @@ def _packed_member_parent_mapping_unknown(graph, member) -> bool:
                         graph, edge, member) is None):
                 return True
     return False
+
+
+def packed_member_unknown_parent(graph, node_id: str) -> str | None:
+    """Parent id when a node/member ancestor has an undecidable member mapping."""
+    node = graph.get_node(node_id)
+    seen = set()
+    while node is not None and node.id not in seen:
+        seen.add(node.id)
+        if (node.extra or {}).get("packed_member"):
+            if _packed_member_parent_mapping_unknown(graph, node):
+                return getattr(node, "parent", None)
+            return None
+        node = graph.get_node(getattr(node, "parent", None) or "")
+    return None
 
 
 def packed_member_has_unknown_parent_mapping(graph, node_id: str) -> bool:

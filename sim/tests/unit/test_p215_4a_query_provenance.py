@@ -227,7 +227,11 @@ def test_expression_parent_stays_conservative(tmp_path):
   assign y = a + 4'd1;
 endmodule
 """)
-    _assert_single(_fanin(sv, "top.y[4]"), ["top.a"])
+    row = _fanin(sv, "top.y[4]")
+    assert row["drivers"] == []
+    assert row["precision"] == "unknown"
+    assert row["resolution"] == "bit_unknown"
+    assert row["query_unknown"]["kind"] == "bit_node_missing"
 
 
 def test_scalar_target_whole_query_dedups_bit_child(tmp_path):
@@ -365,8 +369,11 @@ endmodule
         _assert_single(_fanin(sv, f"top.e[{bit}]"), ["1'b1"])
     for bit in (12, 15):
         _assert_single(_fanin(sv, f"top.e[{bit}]"), ["1'b0"])
-    _assert_single(_fanin(sv, "top.h[8]"), ["1'b0"])
-    _assert_single(_fanin(sv, "top.h[11]"), ["1'b1"])
+    for sig in ("top.h[8]", "top.h[11]"):
+        row = _fanin(sv, sig)
+        assert row["drivers"] == []
+        assert row["resolution"] == "bit_unknown"
+        assert row["query_unknown"]["kind"] == "bit_node_missing"
 
 
 def test_known_residuals_remain_explicit(tmp_path):
@@ -399,8 +406,10 @@ endmodule
 endmodule
 """)
     row = _fanin(concat_residual, "top.h[12]")
-    assert [d["id"] for d in row["drivers"]] == ["top.c"]
-    assert row["precision"] == "bus"
+    assert row["drivers"] == []
+    assert row["resolution"] == "bit_unknown"
+    assert row["precision"] == "unknown"
+    assert row["query_unknown"]["kind"] == "bit_node_missing"
 
 
 def test_whole_bus_override_boundary_keeps_conflict(tmp_path):
@@ -451,8 +460,9 @@ endmodule
                       driver=expected)["status"] == "verified"
     for signal, expected in (("top.h[8]", "1'b0"), ("top.h[11]", "1'b1")):
         row = _fanin(sv, signal)
-        assert [d["id"] for d in row["drivers"]] == [expected]
-        assert row["resolution"] == "bit_base_fallback"
+        assert row["drivers"] == []
+        assert row["resolution"] == "bit_unknown"
+        assert row["query_unknown"]["kind"] == "bit_node_missing"
         assert _claim(sv, type="driver", signal=signal,
                       driver=expected)["status"] == "unknown"
 

@@ -15,6 +15,7 @@ from .bit_drivers import (
 )
 from .expr_bit_mapping import (
     ExprBitMapper,
+    has_typed_child_for_load,
     has_typed_child_from,
     packed_member_source_participates,
 )
@@ -155,10 +156,15 @@ class SignalTraversal(ExprBitMapper):
             return
 
         # Explicit unknown layout: do not traverse edges or answer.
+        # A leaf source node with no own predecessors only participates as an
+        # exact graph endpoint of the whole-target edge; its layout is checked
+        # when queried/claimed directly.
         layout = classify_node(self.graph, signal_id)
         if layout.unknown is not None:
-            if unknowns is not None:
-                unknowns.append(layout.unknown)
+            if (bit_filter is not None
+                    or any(True for _ in self.graph.predecessors(signal_id))):
+                if unknowns is not None:
+                    unknowns.append(layout.unknown)
             return
 
         seen_ids.add(signal_id)
@@ -180,7 +186,8 @@ class SignalTraversal(ExprBitMapper):
             self._expand_incoming_bit_select(signal_id, drivers, seen_ids,
                                              current_depth, max_depth, allow_cross_module,
                                              bit_filter, unknowns)
-            if bit_filter is None and not drivers:
+            if (bit_filter is None and not drivers
+                    and not self._has_incoming_connection(signal_id)):
                 self._expand_bit_children(signal_id, drivers, seen_ids,
                                           current_depth, max_depth,
                                           allow_cross_module, unknowns)
@@ -194,7 +201,9 @@ class SignalTraversal(ExprBitMapper):
             step = self._packed_parent_step(signal_id, bit_filter)
             if step is not None:
                 parent_id, parent_bit = step
-                if parent_id not in seen_ids:
+                if (parent_id not in seen_ids
+                        and self._has_real_incoming(parent_id)
+                        and self._has_bit_select_edge(signal_id, parent_id)):
                     self._trace_drivers_recursive(
                         parent_id, drivers, seen_ids, current_depth + 1, max_depth,
                         allow_cross_module, bit_filter=parent_bit, unknowns=unknowns)
@@ -516,13 +525,13 @@ class SignalTraversal(ExprBitMapper):
 
     def _direct_source_plan(self, src, edge, signal_id, bit_filter):
         """Source plan for one direct DRIVER edge: exact | none | unknown."""
+        if bit_filter is None:
+            return "exact", [src], None
         src_node = self.graph.get_node(src)
         if src_node is not None:
             src_layout = classify_node(self.graph, src_node)
             if src_layout.unknown is not None:
                 return "unknown", [], src_layout.unknown.kind
-        if bit_filter is None:
-            return "exact", [src], None
         mapped, kind = self._expr_source_bits_outcome(edge, signal_id, bit_filter)
         if mapped is None:
             return "unknown", [], kind or "legacy_expression_mapping"
@@ -981,6 +990,9 @@ class SignalTraversal(ExprBitMapper):
 
         if bit_index is not None:
             for _succ, pedge in self._parent_driver_loads(signal_id):
+                parent_id = getattr(self.graph.get_node(signal_id), "parent", None)
+                if has_typed_child_for_load(self.graph, signal_id, pedge):
+                    continue
                 _node = self.graph.get_node(signal_id)
                 _rel = bit_index
                 if (_node is not None and (_node.extra or {}).get("packed_member")
@@ -1101,6 +1113,8 @@ class SignalTraversal(ExprBitMapper):
         if bit_index is not None:
             for succ, pedge in self._parent_driver_loads(signal_id):
                 if not self._in_scope(succ, scope_prefix):
+                    continue
+                if has_typed_child_for_load(self.graph, signal_id, pedge):
                     continue
                 _node = self.graph.get_node(signal_id)
                 _rel = bit_index

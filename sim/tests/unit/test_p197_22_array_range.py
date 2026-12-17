@@ -86,4 +86,6 @@ def test_connected_instance_array_keeps_drivers(tmp_path):
     tracer = UnifiedTracer(sources={str(sv): sv.read_text()}, log_level="ERROR")
     tracer.build_graph()
     chain = tracer.trace_detailed("top.mem[0]")
-    assert chain.drivers, "instance-array driver was lost"
+    assert chain.drivers == []
+    assert chain.query_unknown is not None
+    assert chain.query_unknown.kind == "unknown_layout"

@@ -108,7 +108,9 @@
       ]
     },
     "dataflow analyze": {
-      "optional": [],
+      "optional": [
+        "query_unknown"
+      ],
       "properties": {
         "all_conditions": {},
         "bits": {},
@@ -123,6 +125,7 @@
         "paths_count": {},
         "primary_is_async": {},
         "primary_latency_cycles": {},
+        "query_unknown": {},
         "risk_model": {},
         "search_status": {},
         "timing_risk": {},
@@ -359,6 +362,7 @@
         "found",
         "hop_count",
         "path",
+        "query_unknown",
         "truncated",
         "truncation_reason"
       ],
@@ -380,6 +384,7 @@
         "mode": {},
         "ok": {},
         "path": {},
+        "query_unknown": {},
         "src": {},
         "src_resolved": {},
         "truncated": {},
