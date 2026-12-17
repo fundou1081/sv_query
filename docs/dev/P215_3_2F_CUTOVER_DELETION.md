@@ -772,3 +772,24 @@ dispositions). The scoped ownership statement is the 4-class + compilable-edge
 boundary, not “every DRIVER edge is typed”; the absolute claim is blocked by the
 task-formal, no-resolved-driver and non-applicable residuals and must stay
 registered.
+
+## 11. P215.3.2f final closure
+
+```text
+status:          CLOSED as a PLAN item
+target HEAD:     f4859329
+required gate:  /tmp/gate_p215_3_2f_required2.log sha256 706fdad8…
+                 337 required tests passed; static no-pytest gate all pass
+                 fingerprint 02d725af5728; cache 5.21/graph 78/snapshot 1.0
+                 snapshot marker typed_applicability_authority=p215.3.2f-v2
+closure review:  READY WITH CAVEATS P0=0/P1=0/P2=2 at f4859329;
+                 docs/validation/reviews/2026-12-17_f4859329_closure.md
+                 sha256 36a22c68…
+tree binding:    4233a5c7..f4859329 code/test/tool 9913b787…, full a0ea1e72…
+C-251:           verified
+residual:        five graph baseline recaptures include enumerated metadata
+                 corrections; GPGPU smoke/full canonical deferred P215.6;
+                 P215.3.2g legacy bit_expansion producer deletion; P215.4 query
+                 provenance; P215.5 snapshot v2
+next:            PLAN current item P215.3.2g; P215.4/P215.5/P215.6 follow
+```

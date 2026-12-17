@@ -3,15 +3,15 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-17（P215.3.2f implementation merged at af70331d；WIP round3 READY P0=0/P1=0/P2=1；final closure review pending；当前项 P215.3.2f）
+> **最后更新**: 2026-12-17（P215.3.2f CLOSED as PLAN item；required gate 337 tests + static pass；C-251 verified；当前项 P215.3.2g）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.3.2f delete target_cutover whitelist after all classes owned** `[前置: P215.3.2e]` `<进行中>`（implementation merged at af70331d；WIP round3 READY P0=0/P1=0/P2=1；final closure review pending；task card [P215_3_2F_CUTOVER_DELETION.md](docs/dev/P215_3_2F_CUTOVER_DELETION.md)）
-- **前置与选择**: P215.3.2e 已收口；P215.3.2f 前置满足，是下一双 producer 删除项；P215.3.2g 依赖 P215.3.2f，P215.4 仍被 P215.3.2f/g 阻塞。
-- **刚完成**: **P215.3.2e class 4** `<已完成>`（3.2e-1 + 3.2e-2；required gate 290 tests + static pass；C-250 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=2 at df0ec7c7；cache 5.19/graph 76；详见 [P215_3_2E_CLASS4_LAYOUT.md](docs/dev/P215_3_2E_CLASS4_LAYOUT.md)）
+- **当前 item**: **P215.3.2g delete bit_expansion legacy producer; bump snapshot/cache** `[前置: P215.3.2f]` `<待做>`（先建 task card / consumer inventory / 变体矩阵；读 [P215_3_2F_CUTOVER_DELETION.md](docs/dev/P215_3_2F_CUTOVER_DELETION.md)、[P215_3_2E_CLASS4_LAYOUT.md](docs/dev/P215_3_2E_CLASS4_LAYOUT.md)、[P215_3_2_COVERAGE.md](docs/dev/P215_3_2_COVERAGE.md)）
+- **前置与选择**: P215.3.2f 已收口；P215.3.2g 前置满足，是下一唯一 producer 收口项；P215.4 仍被 P215.3.2g 阻塞。
+- **刚完成**: **P215.3.2f target_cutover whitelist deletion** `<已完成>`（required gate 337 tests + static pass；C-251 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=2 at f4859329；cache 5.21/graph 78；详见 [P215_3_2F_CUTOVER_DELETION.md](docs/dev/P215_3_2F_CUTOVER_DELETION.md)）
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。
@@ -24,11 +24,11 @@
   - bit layout CLI：signed/zero/truncation 目标路径 PASS。
   - P211 scope matrix：**19 pass / 0 xfail**；root scope 行已收口，P211.6/P211.7 未完成前仍不宣称 issue 完成。
 - **执行顺序（按前置）**:
-  - P215.3.3b（已完成）→ P215.3.3c（已完成）→ P215.3.3d（已完成）→ P215.3.2e（已完成）→ **P215.3.2f**（当前）→ P215.3.2g → P215.4 → P215.5 → P215.6
+  - P215.3.3b（已完成）→ P215.3.3c（已完成）→ P215.3.3d（已完成）→ P215.3.2e（已完成）→ P215.3.2f（已完成）→ **P215.3.2g**（当前）→ P215.4 → P215.5 → P215.6
   - P215.3.2e 前置：P215.3.3a/b/c/d；P215.3.2f 前置：P215.3.2e；P215.3.2g 前置：P215.3.2f
-  - P215.3.2e 已完成；P215.3.2f 前置 P215.3.2e 已完成，当前项
+  - P215.3.2f 已完成；P215.3.2g 前置 P215.3.2f 已完成，当前项
   - P215.4 现标 **阻塞**；`stash@{0}`（c359d7fe…）中的 WIP query slice 不在 main，不算当前计划进展，也不能算闭环
-  - 已做：P215.1、P215.2、P215.3.1、P215.3.2a-d、P215.3.3a、P215.3.3b、P215.3.3c、P215.3.3d、P215.3.2e、P215.4a、P215.4b（详见 [PLAN.md](PLAN.md)）
+  - 已做：P215.1、P215.2、P215.3.1、P215.3.2a-d、P215.3.3a、P215.3.3b、P215.3.3c、P215.3.3d、P215.3.2e、P215.3.2f、P215.4a、P215.4b（详见 [PLAN.md](PLAN.md)）
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
