@@ -787,9 +787,14 @@ closure review:  READY WITH CAVEATS P0=0/P1=0/P2=2 at f4859329;
                  sha256 36a22c68…
 tree binding:    4233a5c7..f4859329 code/test/tool 9913b787…, full a0ea1e72…
 C-251:           verified
-residual:        five graph baseline recaptures include enumerated metadata
-                 corrections; GPGPU smoke/full canonical deferred P215.6;
-                 P215.3.2g legacy bit_expansion producer deletion; P215.4 query
-                 provenance; P215.5 snapshot v2
+residual:        four graph baseline recaptures include additive typed edges
+                 plus enumerated metadata corrections (8 DRIVER condition/
+                 assign-type corrections, 40 CONNECTION assign_type
+                 normalizations); optional census carried>0 assertion;
+                 GPGPU smoke/full canonical deferred P215.6; P215.3.2g legacy
+                 bit_expansion producer deletion; P215.4 query provenance;
+                 P215.5 snapshot v2
+final addendum:  READY WITH CAVEATS P0=0/P1=0/P2=2 (docs wording); docs-only;
+                 docs/validation/reviews/2026-12-17_d0a53437_final_addendum.md
 next:            PLAN current item P215.3.2g; P215.4/P215.5/P215.6 follow
 ```
