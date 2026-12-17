@@ -1084,5 +1084,7 @@ C-252:           verified
 residual:        optional P2-3 direct refusal assertions; comment/spec wording
                  P2-2/P2-4; P215.4 query unknown recovery, P215.5 snapshot v2,
                  P215.6 full canonical + GPGPU pinned smoke
-next:            PLAN current item P215.4; P215.5/P215.6 follow
+final addendum:  READY WITH CAVEATS P0=0/P1=0/P2=3 (docs wording);
+                 docs/validation/reviews/2026-12-17_49e1ba75_final_addendum.md
+next:            PLAN current item P215.4c (leaf); P215.4 parent in progress; P215.5/P215.6 follow
 ```
