@@ -3,7 +3,9 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-17（P215.3.2g implementation a4e3f07d；WIP round2 READY WITH CAVEATS P0=0/P1=0/P2=1；required gate/final closure pending；当前项 P215.3.2g）
+> **最后更新**: 2026-12-17（P215.3.2g implementation a4e3f07d；WIP round2 READY P0=0/P1=0/P2=1；required gate 目前 438 passed / 1 failed（scheduler_minimal graph baseline 待 recapture）/ static pass；DevEco 配额耗尽，restart blocked；当前项 P215.3.2g）
+>
+> **配额中断 (2026-12-17 18:54)**: DevEco worker free quota 已用完（reset 2026-12-18 00:00）。next worker 任务：`scheduler_minimal` graph baseline recapture + required gate rerun + closure review。gate log `/tmp/gate_p215_3_2g_required1.log` sha256 `438cb127…`；6 deselected 为已确认 baseline-identical pre-existing red。
 
 ---
 
