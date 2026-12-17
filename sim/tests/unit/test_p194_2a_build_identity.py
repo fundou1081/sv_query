@@ -19,7 +19,7 @@ BASE = {
     "top_modules": ("top",),
     "target_module": "top",
     "bit_bridge": "one",
-    "cache_schema": "5.19",
+    "cache_schema": "5.21",
     "pyslang_version": "11",
     "sv_query_version": "0.3.13",
 }
@@ -52,10 +52,10 @@ def test_manifest_declares_graph_capability_only():
     manifest = _identity().manifest()
     assert manifest["capabilities"] == ["graph"]
     assert _identity().manifest({"graph", "mig"})["capabilities"] == ["graph", "mig"]
-    assert manifest["graph_semantics"] == "76"
-    assert manifest["cache_schema"] == "5.19"
+    assert manifest["graph_semantics"] == "78"
+    assert manifest["cache_schema"] == "5.21"
     from sv_query.trace.core.cache.ast_cache import CACHE_VERSION
-    assert CACHE_VERSION == "5.19"
+    assert CACHE_VERSION == "5.21"
     assert manifest["build_identity"]["preprocess_macros"] is True
 
 
@@ -82,10 +82,10 @@ def test_cache_entry_without_manifest_is_not_hydrated(tmp_path, monkeypatch):
 
 
 def test_graph_semantics_bump_invalidates_old_assignment_cache():
-    for previous in (str(n) for n in range(2, 76)):
+    for previous in (str(n) for n in range(2, 78)):
         old = _identity(graph_semantics=previous)
         assert old.key() != _identity().key()
-    assert _identity().manifest()["graph_semantics"] == "76"
+    assert _identity().manifest()["graph_semantics"] == "78"
 
 
 def test_old_semantics_entry_cannot_hydrate_new_cache(tmp_path):
@@ -104,7 +104,7 @@ def test_manifest_graph_semantics_is_enforced_at_hydration():
     base = {"graph_data": {"nodes": []}, "module_graph_data": None,
             "manifest": {"capabilities": ["graph"], "graph_semantics": "3"}}
     assert UnifiedTracer._cache_entry_usable(base, frozenset({"graph"})) is False
-    base["manifest"]["graph_semantics"] = "67"
+    base["manifest"]["graph_semantics"] = "77"
     assert UnifiedTracer._cache_entry_usable(base, frozenset({"graph"})) is False
-    base["manifest"]["graph_semantics"] = "76"
+    base["manifest"]["graph_semantics"] = "78"
     assert UnifiedTracer._cache_entry_usable(base, frozenset({"graph"})) is True

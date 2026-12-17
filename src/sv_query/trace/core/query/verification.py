@@ -325,10 +325,21 @@ def _instance_scoped(node) -> bool:
 
 
 def _typed_applicability_only_edge(edge) -> bool:
+    """True for a non-class-3 typed child (new or legacy universal marker).
+
+    Backward-compatible guard: a ``13bfb758`` warm cache/snapshot carries the
+    old universal ``typed_parent`` marker on direct-copy children (no
+    ``typed_kind``); it must stay ``unknown`` exactly like the new
+    ``typed_applicability_*`` marker.  Class-3 literal/repeat children carry
+    ``typed_kind`` and keep their registered query authority.
+    """
     extra = getattr(edge, "extra", None) or {}
-    return (getattr(edge, "kind", None) == EdgeKind.DRIVER
-            and extra.get("typed_applicability_parent") is not None
-            and extra.get("typed_parent") is None)
+    if getattr(edge, "kind", None) != EdgeKind.DRIVER:
+        return False
+    if extra.get("typed_kind") is not None:
+        return False
+    return (extra.get("typed_applicability_parent") is not None
+            or extra.get("typed_parent") is not None)
 
 
 def _port_typed_fallback_unknown(graph, sid: str, did: str,

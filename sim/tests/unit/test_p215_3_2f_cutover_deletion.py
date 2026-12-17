@@ -321,8 +321,8 @@ endmodule""")
 
 
 def test_cache_and_graph_semantics_versions():
-    assert CACHE_VERSION == "5.20"
-    assert GRAPH_SEMANTICS_VERSION == "77"
+    assert CACHE_VERSION == "5.21"
+    assert GRAPH_SEMANTICS_VERSION == "78"
 
 
 def test_snapshot_marker_is_additive_and_consumed(tmp_path, monkeypatch):
@@ -382,6 +382,14 @@ endmodule"""
     expected = {(f"top.a[{i}]", f"top.b[{i}]") for i in range(8)}
     assert {(s, d) for s, d in _typed_edges(typed)
             if "[" in s and d.startswith("top.b[")} == expected
+    # One producer per identity: no non-typed duplicate beside the typed bit.
+    for s, d in expected:
+        producers = [e for e in typed.get_edges(s, d)
+                     if e.kind == EdgeKind.DRIVER]
+        assert len(producers) == 1, (s, d, producers)
+        extra = producers[0].extra or {}
+        assert (extra.get("typed_applicability_parent") is not None
+                or extra.get("typed_parent") is not None), (s, d)
     legacy = _build(monkeypatch, src, legacy=True)
     legacy_bits = {(s, d) for s, d in legacy.edges()
                    for e in legacy.get_edges(s, d)
@@ -402,6 +410,8 @@ def test_p2_2_corpus_census_identity_carveout():
         log_level="ERROR")
     graph = tracer.build_graph(use_cache=False)
     unmatched = []
+    carried = 0
+    typed_mappings = 0
     for src, dst in graph.edges():
         for edge in graph.get_edges(src, dst):
             if edge.kind != EdgeKind.DRIVER:
@@ -409,11 +419,22 @@ def test_p2_2_corpus_census_identity_carveout():
             plan = compile_edge(graph, edge)
             if not plan:
                 continue
+            # Positive typed evidence for this coarse parent assignment: at
+            # least one mapping must be materialized by a typed marker.
+            def _typed_for_parent(mapping, edge=edge):
+                return any(
+                    (c.extra or {}).get("typed_applicability_parent") == edge.src
+                    and (c.extra or {}).get("typed_applicability_parent_dst") == edge.dst
+                    or (c.extra or {}).get("typed_parent") == edge.src
+                    and (c.extra or {}).get("typed_parent_dst") == edge.dst
+                    for c in graph.get_edges(mapping.src, mapping.dst)
+                    if c.kind == EdgeKind.DRIVER)
+
+            edge_typed = any(_typed_for_parent(m) for m in plan)
             for mapping in plan:
                 children = graph.get_edges(mapping.src, mapping.dst)
-                if any((c.extra or {}).get("typed_parent") is not None
-                       or (c.extra or {}).get("typed_applicability_parent") is not None
-                       for c in children):
+                if _typed_for_parent(mapping):
+                    typed_mappings += 1
                     continue
                 equivalent = any(
                     c.kind == EdgeKind.DRIVER
@@ -421,9 +442,17 @@ def test_p2_2_corpus_census_identity_carveout():
                     and c.condition == edge.condition
                     and c.source_location == edge.source_location
                     for c in children)
-                if not equivalent:
+                # A carve-out requires BOTH the equivalent pre-existing edge
+                # and positive typed materialization on the same parent edge;
+                # legacy-only evidence is not enough.
+                if not (edge_typed and equivalent):
                     unmatched.append((src, dst, mapping.src, mapping.dst))
+                else:
+                    carried += 1
     assert unmatched == []
+    # Non-vacuous: the corpus must exercise typed materialization.  A carve-out
+    # (if present) already required positive typed evidence for its parent.
+    assert typed_mappings > 0
 
 
 def test_p2_6_old_marker_without_chain_compares_as_empty():
@@ -437,3 +466,115 @@ def test_p2_6_old_marker_without_chain_compares_as_empty():
     marker = typed_parent_identity(edge)
     marker.pop("typed_parent_condition_chain")
     assert marker_matches_parent(marker, edge) is True
+
+
+def test_p2_3_old_graph_semantics_cache_is_rejected():
+    from sv_query.trace.unified_tracer import UnifiedTracer
+    entry = {"graph_data": {"nodes": []}, "module_graph_data": None,
+             "manifest": {"capabilities": ["graph"],
+                          "graph_semantics": "77"}}
+    assert UnifiedTracer._cache_entry_usable(
+        entry, frozenset({"graph"})) is False
+    entry["manifest"]["graph_semantics"] = "78"
+    assert UnifiedTracer._cache_entry_usable(
+        entry, frozenset({"graph"})) is True
+
+
+def test_p2_3_old_snapshot_authority_is_legacy_unknown():
+    graph = SignalGraph()
+    apply_snapshot_provenance(graph, {
+        "typed_applicability_authority": "p215.3.2f-v1"})
+    assert graph.legacy_typed_applicability is True
+
+
+def test_p2_3_warm_cache_a02_stays_unknown(tmp_path, monkeypatch):
+    from sv_query.graph_session import GraphSession
+    monkeypatch.setenv("SVQ_CACHE_DIR", str(tmp_path / "cache"))
+    sv = ROOT / "sim/tests/fixtures/json_contract/struct.sv"
+    claim = {"type": "driver", "signal": "top.u.y[3]",
+             "driver": "top.u.a[3]"}
+    first = GraphSession(file=str(sv))
+    try:
+        assert first.verify_claim(claim)["status"] == "unknown"
+        first_status = first.tracer._cache_status
+    finally:
+        first.close()
+    second = GraphSession(file=str(sv))
+    try:
+        assert second.tracer._cache_status == "hit", first_status
+        assert second.verify_claim(claim)["status"] == "unknown"
+    finally:
+        second.close()
+
+
+def test_p1_legacy_universal_marker_is_applicability_only():
+    from sv_query.trace.core.graph.models import TraceEdge
+    from sv_query.trace.core.query.verification import (
+        _typed_applicability_only_edge,
+    )
+    legacy = TraceEdge(src="top.a", dst="top.b", kind=EdgeKind.DRIVER,
+                       extra={"typed_parent": "top.a",
+                              "typed_parent_dst": "top.b"})
+    assert _typed_applicability_only_edge(legacy) is True
+    class3 = TraceEdge(src="8'd1", dst="top.b", kind=EdgeKind.DRIVER,
+                       extra={"typed_parent": "8'd1",
+                              "typed_parent_dst": "top.b",
+                              "typed_kind": "literal"})
+    assert _typed_applicability_only_edge(class3) is False
+
+
+def test_p2_1_carveout_requires_positive_typed_evidence_nonvacuous():
+    """Synthetic carve-out: one pre-existing equivalent bit + one typed bit."""
+    from sv_query.trace.core.builder.passes.typed_applicability import (
+        apply_typed_applicability,
+    )
+    from sv_query.trace.core.graph.endpoints import Precision, SignalRef
+    from sv_query.trace.core.graph.models import (
+        NodeKind,
+        SignalGraph,
+        TraceEdge,
+        TraceNode,
+    )
+    from sv_query.trace.core.semantic.driver_contract import (
+        DriverRef,
+        ResolvedDriver,
+        attach_resolved_driver,
+    )
+    graph = SignalGraph()
+    graph.add_trace_node(TraceNode(
+        id="top.a", name="a", module="top", kind=NodeKind.SIGNAL, width=(1, 0)))
+    graph.add_trace_node(TraceNode(
+        id="top.b", name="b", module="top", kind=NodeKind.SIGNAL, width=(1, 0)))
+    for bit in (0, 1):
+        graph.add_trace_node(TraceNode(
+            id=f"top.a[{bit}]", name=f"a[{bit}]", module="top",
+            kind=NodeKind.SIGNAL, width=(0, 0), parent="top.a",
+            parent_bit_start=bit, parent_bit_end=bit))
+        graph.add_trace_node(TraceNode(
+            id=f"top.b[{bit}]", name=f"b[{bit}]", module="top",
+            kind=NodeKind.SIGNAL, width=(0, 0), parent="top.b",
+            parent_bit_start=bit, parent_bit_end=bit))
+    parent = TraceEdge(
+        src="top.a", dst="top.b", kind=EdgeKind.DRIVER,
+        assign_type="continuous", precision=Precision.BUS,
+        src_end=SignalRef("top.a"), dst_end=SignalRef("top.b"))
+    attach_resolved_driver(parent, ResolvedDriver(
+        dst="top.b", direct_copy=True,
+        refs=(DriverRef(id="top.a", base_id="top.a", width=(1, 0),
+                        signed=False),)))
+    graph.add_trace_edge(parent)
+    # Pre-existing equivalent bit0 edge (same parent assignment, no marker).
+    graph.add_trace_edge(TraceEdge(
+        src="top.a[0]", dst="top.b[0]", kind=EdgeKind.DRIVER,
+        assign_type="continuous", condition=""))
+    assert apply_typed_applicability(graph) == 1
+
+    def _edges(s, d):
+        return [e for e in graph.get_edges(s, d) if e.kind == EdgeKind.DRIVER]
+
+    bit0 = _edges("top.a[0]", "top.b[0]")
+    assert len(bit0) == 1
+    assert (bit0[0].extra or {}).get("typed_applicability_parent") is None
+    bit1 = _edges("top.a[1]", "top.b[1]")
+    assert len(bit1) == 1
+    assert (bit1[0].extra or {}).get("typed_applicability_parent") == "top.a"

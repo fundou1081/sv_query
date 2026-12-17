@@ -35,7 +35,7 @@ EXPRESSION_LAYOUT_AUTHORITY = "p215.3.2e-expr-v1"
 PROCEDURAL_LAYOUT_AUTHORITY = "p215.3.2e-proc-v1"
 #: P215.3.2f typed applicability authority (all compilable DRIVER edges, not a
 #: class-shape whitelist).  Additive 1.0 snapshot payload marker; P215.5 owns v2.
-TYPED_APPLICABILITY_AUTHORITY = "p215.3.2f-v1"
+TYPED_APPLICABILITY_AUTHORITY = "p215.3.2f-v2"
 
 
 def apply_snapshot_provenance(graph: "SignalGraph", data: dict) -> None:

@@ -12,7 +12,7 @@ from importlib import metadata
 
 from sv_query.session import PACKAGE_VERSION
 
-GRAPH_SEMANTICS_VERSION = "77"  # P215.3.2f: typed applicability authority (all compilable DRIVER edges)
+GRAPH_SEMANTICS_VERSION = "78"  # P215.3.2f: marker schema split (typed_parent + typed_applicability_*)
 GRAPH_CAPABILITY = "graph"
 
 
