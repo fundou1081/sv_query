@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.3.2e class 4: always/function/struct/element-aware bit layout handoff** `[前置: P215.3.3a, P215.3.3b, P215.3.3c, P215.3.3d]` `<进行中>`（design re-review r2 READY WITH CAVEATS P0=0/P1=0/P2=6；实现 gate 对 3.2e-1 打开，P2-A/B/C 先澄清；design card [P215_3_2E_CLASS4_LAYOUT.md](docs/dev/P215_3_2E_CLASS4_LAYOUT.md)；尚未实现代码/测试）
+- **当前 item**: **P215.3.2e class 4: always/function/struct/element-aware bit layout handoff** `[前置: P215.3.3a, P215.3.3b, P215.3.3c, P215.3.3d]` `<进行中>`（3.2e-1 implementation WIP on branch 9bc67fac；WIP round3 READY WITH CAVEATS P0=0/P1=0，余 2 个 P2 closure blockers；未 merge；3.2e-2 尚未开始；task card [P215_3_2E_CLASS4_LAYOUT.md](docs/dev/P215_3_2E_CLASS4_LAYOUT.md)）
 - **前置与选择**: P215.3.3c/3.3d 已收口；P215.3.2e 的 3.3a/b/c/d 前置全部完成，是下一 element/struct/always owner 并阻塞 P215.3.2f/g；P215.4 final fallback deletion 仍被 3.2e/f/g 阻塞。
 - **刚完成**: **P215.3.3d port declaration layout authority incl. explicit unknown** `<已完成>`（required gate 105 tests + static pass；C-248 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=3 at 2504a638；cache 5.17/graph 74；array-bridge regression fixed；full canonical deferred to P215.6 per user；详见 [P215_3_3D_PORT_LAYOUT.md](docs/dev/P215_3_3D_PORT_LAYOUT.md)）
 - **阶段结论**:
