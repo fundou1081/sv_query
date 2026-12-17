@@ -76,6 +76,7 @@
 | [dev/P215_3_2E_CLASS4_LAYOUT.md](dev/P215_3_2E_CLASS4_LAYOUT.md) | **P215.3.2e**: class 4 element/function/struct/always-aware layout — CLOSED as PLAN item; 3.2e-1 + 3.2e-2 closed; required gate 290 tests + static pass; C-250 verified; current item now P215.3.2f |
 | [dev/P215_3_2F_CUTOVER_DELETION.md](dev/P215_3_2F_CUTOVER_DELETION.md) | **P215.3.2f**: delete target_cutover whitelist after all classes owned — CLOSED as PLAN item; required gate 337 tests + static pass; C-251 verified; closure at f4859329; current item now P215.3.2g |
 | [dev/P215_3_2G_LEGACY_PRODUCER_DELETION.md](dev/P215_3_2G_LEGACY_PRODUCER_DELETION.md) | **P215.3.2g**: delete bit_expansion legacy producer — CLOSED as PLAN item; required gate 439 + static pass; C-252 verified; closure at ec8dd4c5; current leaf P215.4c |
+| [dev/P215_4C_TYPED_FIRST_QUERY.md](dev/P215_4C_TYPED_FIRST_QUERY.md) | **P215.4c**: typed-first query fallback removal — design card by OpenCode MiniMax worker; independent design review pending; no implementation yet |
 | [dev/P215_4_QUERY_PROVENANCE.md](dev/P215_4_QUERY_PROVENANCE.md) | **P215.4a**: query provenance root fix (relative BUS offsets, scalar fill, semantic driver stats; re-review READY WITH CAVEATS + delta READY, P2-2 fixed; direct literal claim closed by P215.3.2d, concat/chain/struct/bridge residuals in P215.4b/P215.4) |
 | [dev/SNAPSHOT_SURFACE.md](dev/SNAPSHOT_SURFACE.md) | **快照能力面矩阵 (P158.9.2)**: 字段级保真 / 命令级支持面 / 显式不保证清单 |
 | [dev/CLAIMS.md](dev/CLAIMS.md) | **claim 台账**: 公开能力的证据与状态 |
