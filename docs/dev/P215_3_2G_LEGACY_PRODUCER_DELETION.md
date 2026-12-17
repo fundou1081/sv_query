@@ -1,9 +1,14 @@
 # P215.3.2g — delete the `bit_expansion` legacy DRIVER producer; bump snapshot/cache
 
-> **Status**: design **r1**, pre-implementation. No source/test/tool/PLAN/CLAIMS/
-> INDEX/cache-version edit exists in this card. Implementation must not start
-> until an independent design review closes P0/P1.
-> **Baseline**: isolated worktree `e06cc9d6` (clean detached). P215.3.2f closed
+> **Status**: design **r2**, pre-implementation. r1 was reviewed at
+> `5d541fd9` and returned **NOT READY** (P0=0 / P1=1 / P2=4;
+> `/tmp/p215_3_2g_design_review.md`). This revision closes P1-1 and
+> dispositions P2-1..P2-4; see the r1 disposition section below. No
+> source/test/tool/PLAN/CLAIMS/INDEX/cache-version edit exists in this card.
+> Implementation must not start until an independent design re-review closes
+> P0/P1.
+> **Baseline**: isolated worktree `e06cc9d6` (clean detached); r1 review
+> target `5d541fd9`. P215.3.2f closed
 > at `f4859329` (final addendum `d0a53437`); cache `5.21` / graph semantics `78`
 > / snapshot `1.0`; typed applicability authority `p215.3.2f-v2`; fingerprint
 > `02d725af5728` (golden_mini).
@@ -24,6 +29,39 @@
 > closure reviews follow [CODE_REVIEW_PROTOCOL](CODE_REVIEW_PROTOCOL.md).
 > Targeted tests + static gates are the stage gate; full canonical is deferred
 > to P215.6 per the incremental-series instruction.
+
+---
+
+## r1 review disposition (`5d541fd9`)
+
+```text
+Verdict at r1: NOT READY, P0=0 / P1=1 / P2=4
+  (/tmp/p215_3_2g_design_review.md). This revision is design-only.
+
+P1-1  closed by design: §2.0 defines explicit RTL bit DRIVER edges vs
+      synthesized DRIVER bit edges vs carrier edges; §2.1 adds origin states
+      and explicit-RTL/synthesized-legacy rows; I1/I2/I3, Z1/Z2/Z3/Z4,
+      F-G-ZERO-UNMARKED, F-G-APPLICABLE-*, C2/C3 are restated to count only
+      synthesized edges; fixtures F-G-EXPLICIT-BIT (`y[3]=a[3]`) and
+      F-G-EXPLICIT-SLICE (`y[2:0]=a[2:0]`) added; Z1 now compares the
+      final-graph identity set to the plan, not "edges added".
+P2-1  closed by design: Step 1/C1/§3.1 include deleting the `slice_bits`
+      token from `packed_member_layout.requires` (graph_builder.py:217),
+      because `GraphPipeline._resolve_order` rejects an orphan requires token.
+P2-2  closed by design: §7 commits to the exact stale predicate — on
+      `legacy_typed_applicability`, any bit-level DRIVER claim is explicit
+      unknown regardless of marker — and §8 adds the unmarked-legacy-bit
+      f-v2 snapshot regression.
+P2-3  closed by design: §3.5 B3 enumerates all `SVQ_TYPED_DRIVER` test sites
+      (p212_2, p212_4, p213_2, p213_3; p212_3 is the companion dead-producer
+      test), the full unused-import deletion list, and the regression-test
+      paths.
+P2-4  closed by design: §7/C6 state that bumping the authority to
+      `p215.3.2g-v1` flips *all* f-v2 snapshots to legacy and require the
+      f-v2-fresh tests to be updated.
+Census: Step 0 MUST run before deletion in a pyslang environment and be
+      green (Z1-Z4) on the named corpora + synthetic shapes (§5, §11 B6).
+```
 
 ---
 
@@ -112,13 +150,16 @@ observed / current:  `typed_applicability` (typed_applicability.py:28-42) runs
                      The typed marker is `p215.3.2f-v2`; the dedupe in
                      `_add_driver` reads both `typed_parent*` and
                      `typed_applicability_*` (bit_expansion.py:115-125).
-expected / target:   exactly one DRIVER bit producer (`typed_applicability`).
-                     For every DRIVER edge/branch:
-                       - `compile_edge` non-empty -> typed bits exist, each
-                         carrying a typed marker; no unmarked duplicate;
-                       - `compile_edge` is `[]` or `None` -> no DRIVER bit
-                         edge at all; the coarse DRIVER edge remains and
-                         query/claim reports explicit unknown for the bit.
+expected / target:   exactly one synthesized DRIVER bit producer
+                     (`typed_applicability`). For every DRIVER edge/branch:
+                       - `compile_edge` non-empty -> the final identity set
+                         equals the plan; typed children carry a marker; an
+                         explicit RTL select edge may already be the carrier
+                         and is legitimate (no unmarked duplicate);
+                       - `compile_edge` is `[]` or `None` -> no synthesized
+                         DRIVER bit edge; the coarse DRIVER edge (or an
+                         explicit RTL select carrier) remains and query/claim
+                         reports explicit unknown for the bit.
                      CONNECTION bit bridges and structural BIT_SELECT nodes
                      are unchanged. No retained producer uses a node-id/width/
                      name guess; no environment switch selects a DRIVER
@@ -163,11 +204,48 @@ design review:       independent read-only design review; P0/P1 closure
 
 ## 2. Semantic Rule Card
 
+### 2.0 Edge taxonomy (P1-1)
+
+The single-producer proof must not treat every unmarked DRIVER edge as a
+legacy defect. Ordinary RTL bit-select assignments create unmarked DRIVER
+edges in the **extractor**, before any expansion stage:
+
+```text
+explicit RTL bit DRIVER edge
+  Both endpoints are extractor-created select nodes from the RTL itself
+  (e.g. `assign y[3] = a[3]` -> top.a[3] -> top.y[3]; `assign y[2:0] =
+  a[2:0]` -> the 3-bit slice-node edge top.a[2:0] -> top.y[2:0] plus its
+  marked per-bit children). They exist without `apply_typed_applicability`,
+  may have `compile_edge` non-empty, and legitimately add 0 typed edges.
+  Detection: both `src`/`dst` nodes are width-1 (or a pre-existing explicit
+  range node) with `parent`/`parent_bit_start` from the RTL select, not a
+  bracket-in-id string test. They are neither legacy nor defects.
+
+synthesized DRIVER bit edge
+  A bit edge created by an expansion/bridge producer over one (coarse)
+  parent DRIVER edge whose two bit endpoints did not both pre-exist as RTL
+  select nodes: `apply_typed_applicability`/`apply_endpoint_edge`,
+  `expand_slice_bit_nodes`, `synthesize_missing_bit_bridges` DRIVER branch,
+  or the dead `typed_bit_layout` producer. Only this class is subject to the
+  single-producer census.
+
+carrier edge
+  The pre-existing extractor edge for the same parent assignment may be the
+  carrier of an applicable bit identity (`_same_parent_assignment` /
+  `_record_existing_typed` skip). Z1 therefore compares the final-graph
+  identity set for the parent with the plan, not the number of edges the
+  typed stage "added".
+```
+
 ### 2.1 State axes and decision table
 
 ```text
 State axes
   edge kind            = DRIVER | CONNECTION
+  edge origin          = explicit RTL select (extractor, unmarked, legitimate) |
+                         synthesized typed (marked) |
+                         synthesized legacy (unmarked, must be zero) |
+                         coarse parent edge
   compiler result      = non-empty plan | explicit `[]` refusal |
                          `None` no-plan | not bound (no endpoints)
   legacy path          = LHS slice | RHS slice | bus DRIVER bridge |
@@ -182,8 +260,10 @@ State axes
   condition            = unconditional | conditional branch
   ownership state      = class 1 | class 2 | class 3 | class 4 applicable |
                          non-applicable (explicit unknown) | not yet owned
-  graph fact           = typed bit edge (marked) | legacy bit edge
-                         (unmarked) | coarse edge only | CONNECTION bit edge |
+  graph fact           = explicit RTL bit edge (unmarked, legitimate) |
+                         synthesized typed bit edge (marked) |
+                         synthesized legacy bit edge (unmarked, forbidden) |
+                         coarse edge only | CONNECTION bit edge |
                          structural BIT_SELECT
   snapshot state       = fresh g authority | pre-g authority/absent |
                          unknown/future
@@ -202,22 +282,31 @@ Decision table (after P215.3.2g)
 | 7 | DRIVER, no resolved driver / unsupported marker | `None` | none | **deleted** | coarse edge only; `missing_driver`/unsupported; explicit unknown |
 | 8 | DRIVER, task-formal/output not modeled | `None` | none | **deleted** | coarse edge only; residual P215.4; not claimed owned |
 | 9 | CONNECTION bus/port/instance bridge | never (compiler is DRIVER-only) | none | n/a | CONNECTION bit bridges remain; never a DRIVER producer |
-| 10 | structural bit-select / node creation | n/a | none | n/a | BIT_SELECT/node synthesis remains; emits no DRIVER |
-| 11 | stale pre-g snapshot | n/a | n/a | n/a | bit claims explicit unknown or loader refusal (§7) |
+| 10 | explicit RTL bit/range DRIVER edge (`assign y[3]=a[3]`, `assign y[2:0]=a[2:0]`) | non-empty; typed stage may add 0 because the extractor edge is the carrier | none needed; edge is unmarked and legitimate | n/a (never emitted by the legacy producer) | retained as-is; **not** counted as legacy/defect; its slice-node edge is a coarse carrier |
+| 11 | synthesized legacy DRIVER bit edge (L1-L5/S1) | any | none | **deleted** | forbidden after 3.2g; if present, census fails |
+| 12 | structural BIT_SELECT / node creation | n/a | none | n/a | BIT_SELECT/node synthesis remains; emits no DRIVER |
+| 13 | stale pre-g snapshot | n/a | n/a | n/a | bit claims explicit unknown or loader refusal (§7) |
 ```
 
 ### 2.2 Invariants and negative controls
 
 ```text
-I1  Single producer: every DRIVER bit edge in a fresh graph is produced by
-    `apply_typed_applicability` and carries `typed_parent` or
-    `typed_applicability_parent`; an unmarked DRIVER bit edge is a defect.
+I1  Single synthesized producer: every synthesized DRIVER bit edge in a fresh
+    graph is produced by `apply_typed_applicability` and carries
+    `typed_parent` or `typed_applicability_parent`. An unmarked *synthesized*
+    DRIVER bit edge is a defect. An unmarked *explicit RTL select* DRIVER
+    edge (taxonomy §2.0) is legitimate and is not a defect.
 I2  Plan completeness: for every edge with a non-empty `compile_edge` plan,
-    the typed producer materializes exactly the plan's `(src_bit,dst_bit)`
-    identity set. A legacy-only identity beside a typed edge is a coverage
-    gap, not a licence to keep the legacy producer.
+    the final-graph `(src_bit,dst_bit)` identity set for that parent equals
+    the plan's identity set. The carrier may be a pre-existing extractor edge
+    (`_same_parent_assignment` / `_record_existing_typed`); the comparison is
+    set equality, not "edges added by the typed stage == plan size". A
+    legacy-only identity beside a typed edge is a coverage gap, not a licence
+    to keep the legacy producer.
 I3  Explicit unknown: every non-applicable shape in §2.1 keeps its coarse
-    DRIVER edge and has no DRIVER bit edge; no width/name/`(1,0)` guess.
+    DRIVER edge and has no *synthesized* DRIVER bit edge; no width/name/
+    `(1,0)` guess. A pre-existing explicit RTL bit edge for an overlapping
+    non-applicable shape is structural, not a synthesized legacy bit.
 I4  Edge kind: CONNECTION bit bridges remain `EdgeKind.CONNECTION`; the
     deletion must not turn them into DRIVER edges or remove them.
 I5  Structural separation: `create_hierarchical_bit_nodes` may create bit
@@ -236,8 +325,8 @@ I10 No hidden switch: `SVQ_BIT_BRIDGE` selects CONNECTION bridge synthesis
 ```
 
 ```text
-N-G1  Keep `_add_driver` and emit a bit beside a typed edge -> FAIL
-      (unmarked duplicate / two producers).
+N-G1  Keep `_add_driver` and emit a synthesized bit beside a typed edge ->
+      FAIL (unmarked duplicate / two producers).
 N-G2  Re-add a class/width/name predicate in bit_expansion to decide whether
       legacy may emit -> FAIL (second semantic authority; 3.2f F1/F3).
 N-G3  Mark a non-applicable shape's coarse edge as bit-exact verified ->
@@ -250,6 +339,8 @@ N-G7  Delete `typed_applicability` too and leave no DRIVER bit producer ->
       FAIL (I1/I2).
 N-G8  Keep `typed_bit_layout.layout_resolved_edges` as a test-only parallel
       producer -> FAIL (I1; dead second producer).
+N-G9  Treat `assign y[3]=a[3]` or `assign y[2:0]=a[2:0]`'s extractor-created
+      unmarked edge as legacy/a defect -> FAIL (taxonomy §2.0).
 ```
 
 ### 2.3 Forbidden patterns
@@ -279,7 +370,7 @@ F9  Refresh goldens or add skip/xfail instead of enumerating the delta.
 | typed producer stage | `typed_applicability.py:28-42`; `graph_builder.py:127` | only DRIVER bit producer for compilable edges | **retain; sole authority** |
 | typed apply | `endpoint_compiler.py:438-466` | creates marked bit nodes/edges | retain |
 | compiler refusals | `endpoint_compiler.py:259-306` | whole-multidim `[]`; element-only literal/repeat `[]`; precision/endpoint `None` | retain; only refusal source |
-| `slice_bits` stage | `graph_builder.py:129-134` | runs legacy slice producer | **delete stage** |
+| `slice_bits` stage | `graph_builder.py:129-134`; token also in `packed_member_layout.requires` at `:217` | runs legacy slice producer | **delete stage and the `:217` requires token** |
 | `expand_slice_bit_nodes` | `bit_expansion.py:22-283` | legacy DRIVER bit producer (LHS/RHS slice, unsigned const, fills) | **delete body** |
 | `_add_driver` dedupe/skip | `bit_expansion.py:104-150` | suppresses legacy bit when typed marker present; branch identity shortcut | **delete** (no legacy producer left) |
 | `_ensure_bit` / `_bus_bit` / `_slice_bit` | `bit_expansion.py:56-102` | node/bit identity helpers used by legacy producer | **delete with body** |
@@ -367,7 +458,9 @@ taken over (P215_3_2F_CUTOVER_DELETION.md:100-106).
 ```text
 NA1  whole multidimensional packed (`assign p=a`, `p[1:0][7:0]`)
      => typed `[]` (endpoint_compiler.py:289-292); after 3.2g: coarse DRIVER
-        edge only, no bit node with a DRIVER; no flat identity.
+        edge only, no **synthesized** bit edge; no flat identity. If the RTL
+        itself has an explicit bit select, that extractor edge is structural
+        (§2.0) and is not a legacy emission.
 NA2  element-only literal/repeat destination (`assign p[0]=8'h5A`,
      `{2{arr[0]}}`, element+range destination refused by packed_dims)
      => typed `[]` (endpoint_compiler.py:293-298); after 3.2g: coarse only.
@@ -403,8 +496,13 @@ B1  `typed_bit_layout.layout_resolved_edges` + `expand_slice_and_typed`
 B2  `endpoint_compiler.apply_endpoint_graph` (:469-478): no production
     caller. Delete or register as test-only; do not let it become an
     alternate pipeline.
-B3  `SVQ_TYPED_DRIVER` in test_p212_4: no producer reads it (grep empty);
-    stale test scaffolding, remove with B1.
+B3  `SVQ_TYPED_DRIVER`: no `src/` reader (verified). It is set in four test
+    files: `sim/tests/unit/test_p212_2_driver_contract.py:57`,
+    `test_p212_4_bit_parity.py:10`,
+    `test_p213_2_assign_endpoints.py:56,229`,
+    `test_p213_3_endpoint_compiler.py:32`; the companion dead-producer test
+    `test_p212_3_bit_layout.py` imports `layout_resolved_edges` without the
+    env. Remove all stale scaffolding with the dead producer (P2-3).
 B4  `SVQ_BIT_BRIDGE=full`: after deleting the DRIVER branch, this switch
     affects CONNECTION synthesis only. Document the narrowed meaning; keep
     it in `BuildIdentity` because CONNECTION bridge shape still depends on it.
@@ -432,10 +530,16 @@ B8  3.2f R6 leftovers (`extract_port_width`, module-definition shadow-node
 DELETE
   expand_slice_bit_nodes (all DRIVER expansion branches L1-L5)
   _add_driver / _ensure_bit / _bus_bit / _slice_bit helpers used only by it
-  the `slice_bits` stage and its pipeline dependency
+  the `slice_bits` stage, its `requires={"bit_nodes","typed_applicability"}`
+  declaration, and **its token in `packed_member_layout.requires`
+  (`graph_builder.py:217`)**; otherwise `GraphPipeline._resolve_order`
+  raises `依赖未声明产出的 token: ['slice_bits']`
   DRIVER branch of synthesize_missing_bit_bridges + its multidim helpers if
     unused by CONNECTION
   dead `typed_bit_layout` parallel producer and `expand_slice_and_typed`
+  now-unused imports in `bit_expansion.py`: `re`, `is_conditional_branch`,
+  `get_resolved_driver`, `signal_packed_dims`, `has_typed_parent_marker`
+  (keep only what the CONNECTION bridge / structural pass still uses)
   tests that assert the deleted legacy body (adapt to typed/coarse rows)
 
 PRESERVE
@@ -467,15 +571,22 @@ at its root.
 G2 (zero-emission for retained non-applicable shapes) is interpreted as:
   "retain the shape, not a producer." The coarse DRIVER edge is retained and
   carries the explicit unknown. The executable census must prove:
-    Z1  for every applicable edge/branch: typed plan bit set == typed
-        materialized bit set, and the pre-change legacy producer added no
-        identity outside that set (run the legacy producer read-only on a
-        frozen copy for comparison);
-    Z2  for every non-applicable shape in §3.4: no unmarked DRIVER bit edge
-        exists and no typed bit exists; only the coarse edge remains;
-    Z3  final graph: every DRIVER bit edge carries a typed marker;
-    Z4  no other pass (struct/always/function/interface/concat) emits an
-        unmarked DRIVER bit edge for these shapes.
+    Z1  for every applicable edge/branch: the **final-graph identity set**
+        for that parent (all carriers: pre-existing extractor edges plus
+        typed children) == the `compile_edge` plan identity set. Do not
+        compare "edges added by apply_typed_applicability" to plan size: an
+        explicit RTL select (`assign y[3]=a[3]`) or a carrier edge can make
+        the typed stage add 0 while the identity is present. Separately, the
+        pre-change legacy producer must add no identity outside that set
+        (run it read-only on a frozen copy for comparison);
+    Z2  for every non-applicable shape in §3.4: no **synthesized** unmarked
+        DRIVER bit edge exists and no typed bit exists; only the coarse edge
+        remains (a pre-existing explicit RTL select edge is allowed);
+    Z3  final graph: every **synthesized** DRIVER bit edge carries a typed
+        marker; explicit RTL select edges are classified separately by
+        §2.0 and are not defects;
+    Z4  no other pass (struct/always/function/interface/concat) emits a
+        synthesized unmarked DRIVER bit edge for these shapes.
 
 If Z1 fails for any edge, deletion is premature: the typed plan is incomplete
 for an applicable shape. Fix the compiler/plan (or reclassify the shape as
@@ -496,16 +607,25 @@ Ownership after deletion:
 ## 5. Deletion strategy and sequencing
 
 ```text
-Step 0  Freeze `e06cc9d6`; run the read-only census on golden_mini,
-        scheduler_minimal, scope_contract, generate_forms and every §6
-        synthetic shape. Record: per-edge compiler result, typed bit set,
-        legacy bit set, non-applicable reason. No code change in this step.
-        Gate: every DRIVER edge has exactly one classification; Z1/Z2 known.
+Step 0  MUST run BEFORE any deletion. Freeze `e06cc9d6`; in a pyslang
+        environment (`pyslang 11.0.0`, the implementation/review env) run the
+        read-only census on golden_mini, scheduler_minimal, scope_contract,
+        generate_forms and every §6 synthetic shape. Record per edge:
+        origin/class (§2.0), compiler result, final-graph identity set,
+        plan identity set, legacy emission set, non-applicable reason.
+        No code change in this step. Gate: every DRIVER edge has exactly one
+        classification; Z1/Z2/Z3/Z4 green on the frozen tree. If the census
+        is red, stop and fix/re-scope; deletion is not attempted.
 
 Step 1  Remove the `slice_bits` stage and `expand_slice_bit_nodes` body.
         Keep `create_hierarchical_bit_nodes` and CONNECTION bridges.
-        Remove `_add_driver`/`_ensure_bit`/`_bus_bit`/`_slice_bit` and the
-        `has_typed_parent_marker` import if unused.
+        Remove `_add_driver`/`_ensure_bit`/`_bus_bit`/`_slice_bit`, and also
+        remove the `slice_bits` token from `packed_member_layout.requires`
+        (`graph_builder.py:217`) or pipeline construction raises
+        `依赖未声明产出的 token: ['slice_bits']`.
+        Remove now-unused imports (`re`, `is_conditional_branch`,
+        `has_typed_parent_marker`, and `get_resolved_driver`/
+        `signal_packed_dims` if the multidim helpers go).
 
 Step 2  Remove the DRIVER branch of `synthesize_missing_bit_bridges`
         (`bit_expansion.py:772-806`) and its now-unused multidim helpers.
@@ -521,10 +641,14 @@ Step 4  Add the single-producer census regression (§8). It must fail on the
         unary-slice legacy bits) and pass after deletion.
 
 Step 5  Adapt tests/docs that deliberately asserted the legacy body:
-        test_p204_7_4, test_p215_3_2e element pass-boundary test,
-        test_p212_3/4, test_bit_bridge_f4/cache (DRIVER rows), any P198/P204
-        query row whose bit came from legacy for a non-applicable shape.
-        Enumerate every changed expected value; no blanket golden refresh.
+        `sim/tests/unit/test_p204_7_4_bit_expansion.py`,
+        `sim/tests/unit/test_p215_3_2e_element_select_layout.py`
+        (pass-boundary instrumentation), `test_p212_2/3/4`,
+        `sim/tests/regression/test_bit_bridge_f4.py` and
+        `test_bit_bridge_cache.py` (DRIVER rows; CONNECTION rows stay), any
+        P198/P204/CLI query row whose bit came from legacy for a
+        non-applicable shape. Enumerate every changed expected value; no
+        blanket golden refresh.
 
 Step 6  Re-capture graph baselines with per-field delta; remove `slice_bits`
         from stage order (22 -> 21); bump CACHE 5.22 / GRAPH 79; bump
@@ -554,14 +678,16 @@ Rollback / controls
 
 | ID | RTL / setup | Before 3.2g | Expected after 3.2g | Control |
 |---|---|---|---|---|
-| F-G-APPLICABLE-SLICE | `assign y[7:4]=a[3:0];` | typed 4 bits; legacy deduped to 0 | same 4 typed bits; one marker each | legacy read-only build still emits 4; typed build has exactly 4 |
-| F-G-APPLICABLE-WHOLE | `assign b=a;` | typed 8; legacy 0 | same | unmarked bit count 0 |
+| F-G-APPLICABLE-SLICE | `assign y[7:4]=a[3:0];` | typed 4 bits; legacy deduped to 0 | same 4 typed bits; one marker each; final identity set == plan | legacy read-only build still emits 4; typed carrier may be extractor edge |
+| F-G-APPLICABLE-WHOLE | `assign b=a;` | typed 8; legacy 0 | same | synthesized unmarked count 0 |
 | F-G-APPLICABLE-LITERAL | `assign d=8'hAB;` | typed 8; legacy 0 | same; `typed_kind=literal` | no slice/constant legacy duplicate |
 | F-G-APPLICABLE-REPEAT | `assign r={2{a}};` | typed 8; legacy 0 | same; `typed_kind=replication` | no `_const_bit` duplicate |
+| F-G-EXPLICIT-BIT | `assign y[3]=a[3];` | 1 unmarked width-1 extractor edge; plan=1; typed adds 0 | edge retained unmarked; final identity set `{(a[3],y[3])}` == plan; not legacy/defect | census must not count it as legacy |
+| F-G-EXPLICIT-SLICE | `assign y[2:0]=a[2:0];` | 3 marked per-bit + 1 unmarked 3-bit slice-node carrier | carrier + 3 marked bits retained; identity set == plan; carrier not a defect | no bracket-in-id heuristic |
 | F-G-CLASS4-ALWAYS | `always_comb b=a;` | typed 8 | same | stage order: typed before array/struct |
 | F-G-CLASS4-COND | `always_comb if(c) q=a; else q=b;` | 2×8 typed, conditions kept | same; `driver_count=2` | branch collapse fails |
-| F-G-CENSUS | corpora + all shapes | no single classification | every DRIVER edge classified; zero unclassified; zero plan/refusal contradiction | reviewer probe; print table |
-| F-G-ZERO-UNMARKED | canonical/scope/generate | legacy bits exist for `missing_driver` | unmarked DRIVER bit edges == 0 | the census must fail pre-change |
+| F-G-CENSUS | corpora + all shapes | no single classification | every DRIVER edge classified by origin; zero unclassified; zero plan/refusal contradiction | reviewer probe; print table |
+| F-G-ZERO-UNMARKED | canonical/scope/generate | synthesized legacy bits exist for `missing_driver` | **synthesized** unmarked DRIVER bit edges == 0; explicit RTL select edges allowed | the census must fail pre-change |
 | F-G-NONAPP-MULTIDIM | `logic [15:0] a; logic [1:0][7:0] p; assign p=a;` | coarse; no flat bits | coarse only; no bit DRIVER | no `p[0]`/`p[1]` fabricated |
 | F-G-NONAPP-ELEMENT | `assign p[0]=8'h5A;` / `assign p[0][7:4]=a;` | typed `[]`; legacy slice may emit for element+range | coarse only; zero DRIVER bit | direct `compile_edge == []` assertion |
 | F-G-NONAPP-DYNAMIC | `q[idx]=a;` / `y=a[idx];` | COARSE; no plan | coarse only | no `[?]`/`_bus_bit` guess |
@@ -576,9 +702,10 @@ Rollback / controls
 | F-G-BRIDGE-FULL | `SVQ_BIT_BRIDGE=full` | DRIVER + CONNECTION synth | CONNECTION only; DRIVER branch gone | mode key still changes CONNECTION shape |
 | F-G-STAGE | pipeline order | 22 stages incl. `slice_bits` | 21 stages; no `slice_bits` | fingerprint stage list |
 | F-G-IDEMPOTENT | apply twice | 0 new second time | 0 new; markers stable | serialized round-trip |
-| F-G-SNAPSHOT | save with g authority; load f authority | f authority fresh | g fresh; f `legacy_typed_applicability=True`; f bit claim unknown | no false verified |
+| F-G-SNAPSHOT | save with g authority; load f-v2 snapshot containing an **unmarked legacy bit** | f authority fresh; legacy bit can claim | g fresh; f `legacy_typed_applicability=True`; **any bit-level DRIVER claim on f is explicit unknown, including the unmarked legacy bit** | no false verified |
 | F-G-QUERY-DELTA | applicable + non-applicable fixtures | exact for typed; legacy bits for some | typed unchanged; non-applicable explicit unknown/coarse | no inflated stats |
-| N-G1 | keep `_add_driver` beside typed | — | fails unmarked-duplicate check | code/graph audit |
+| N-G1 | keep `_add_driver` beside typed | — | fails synthesized-unmarked-duplicate check | code/graph audit |
+| N-G9 | count `assign y[3]=a[3]` unmarked edge as legacy | — | fails origin classification | §2.0 taxonomy test |
 | N-G2 | per-class gate in bit_expansion | — | fails single-authority grep | code inventory |
 | N-G3 | non-applicable bit marked verified | — | fails claim row | claim test |
 | N-G4 | f-v2 snapshot accepted fresh | — | fails snapshot test | marker equality |
@@ -617,16 +744,25 @@ Fingerprint / stage order
 
 Snapshot (decision, not assumption)
   SNAPSHOT_VERSION stays "1.0" (`snapshot_manager.py:31-32`). Change the
-  exact authority id to `p215.3.2g-v1` (graph/models.py:38) and pass it from
-  the fresh producer. Because `_apply_provenance_family` compares exact
-  equality (graph/models.py:50-51, 60-67), any `p215.3.2f-v2`/pre-g/absent
-  marker becomes `legacy_typed_applicability=True`. The consuming rule must
-  be strengthened for this boundary: on a legacy snapshot, a bit-level claim
-  whose DRIVER bit has no typed marker is explicit unknown, not verified;
-  the current `_legacy_typed_applicability_claim_unknown` only checks
-  `_is_typed_applicability_bit` (query/verification.py:175-193) and would
-  miss a legacy-produced bit. Either extend that rule or make the loader
-  refuse pre-g snapshots explicitly. No inert marker, no silent acceptance.
+  exact authority id to `p215.3.2g-v1` (graph/models.py:38). The fresh
+  producer already stamps the constant (`unified_tracer.py:596,606`) and the
+  snapshot CLI reads `graph.typed_applicability_authority`
+  (`cli/core/state/snapshot.py:154-161`), so no separate call-site list is
+  required. Because `_apply_provenance_family` compares exact equality
+  (graph/models.py:50-51, 60-67), **every** existing `p215.3.2f-v2` snapshot
+  flips to `legacy_typed_applicability=True`; state/assert this explicitly,
+  and update any test that currently expects f-v2 to be fresh.
+
+  Exact stale predicate (P2-2): when `graph.legacy_typed_applicability` is
+  True, a bit-level DRIVER claim is explicit unknown **regardless of whether
+  the bit carries `typed_parent`/`typed_applicability_parent`**. The current
+  `_legacy_typed_applicability_claim_unknown` (query/verification.py:175-193)
+  only flags `_is_typed_applicability_bit` and therefore misses an unmarked
+  legacy-produced bit; extend it (or reject pre-g snapshots in the loader
+  with an explicit error). Do not choose "leave as-is". Regression:
+  construct/load a `p215.3.2f-v2` payload containing an unmarked legacy bit
+  edge; assert `legacy_typed_applicability is True` and a claim on that bit
+  returns unknown, never verified. No inert marker, no silent acceptance.
   P215.5 owns snapshot v2 payload/re-save and one-time golden refresh.
 
 Query
@@ -644,34 +780,47 @@ Query
 
 ```text
 New: sim/tests/unit/test_p215_3_2g_legacy_deletion.py
-  F-G-APPLICABLE-SLICE / -WHOLE / -LITERAL / -REPEAT / -CLASS4-ALWAYS /
-  -CLASS4-COND / F-G-CENSUS / F-G-ZERO-UNMARKED / F-G-NONAPP-* /
-  F-G-CONNECTION / F-G-BRIDGE-FULL / F-G-STAGE / F-G-IDEMPOTENT /
-  F-G-SNAPSHOT / F-G-QUERY-DELTA / N-G1..N-G8.
+  F-G-APPLICABLE-SLICE / -WHOLE / -LITERAL / -REPEAT / -EXPLICIT-BIT /
+  -EXPLICIT-SLICE / -CLASS4-ALWAYS / -CLASS4-COND / F-G-CENSUS /
+  F-G-ZERO-UNMARKED / F-G-NONAPP-* / F-G-CONNECTION / F-G-BRIDGE-FULL /
+  F-G-STAGE / F-G-IDEMPOTENT / F-G-SNAPSHOT / F-G-QUERY-DELTA /
+  N-G1..N-G9.
 
-Census implementation (read-only, executable):
-  For each corpus/fixture build the post-change graph and assert:
-    - every DRIVER bit edge has `typed_parent` or
+Census implementation (read-only, executable, in a pyslang env; MUST run
+before deletion):
+  Classify every DRIVER edge by origin (§2.0). For each corpus/fixture:
+    - explicit RTL select edges (both endpoints extractor-created width-1/
+      range nodes) are allowed unmarked; assert they are retained;
+    - every synthesized DRIVER bit edge has `typed_parent` or
       `typed_applicability_parent`;
-    - every DRIVER edge with non-empty `compile_edge` has exactly the
-      plan's bit identities (no extra, no missing);
-    - every DRIVER edge with `[]`/`None` has no DRIVER bit edge.
+    - for every DRIVER edge with non-empty `compile_edge`, the final-graph
+      identity set for that parent == the plan identity set (set equality;
+      the extractor carrier may satisfy the identity, so "typed added ==
+      plan size" is NOT the assertion);
+    - every DRIVER edge with `[]`/`None` has no synthesized DRIVER bit edge
+      (coarse/explicit carrier only).
   For the pre-change comparison, invoke the legacy producer on a frozen copy
   (test-only helper) and record its bit set; the test fails on the pre-change
-  tree for at least one non-applicable fixture.
+  tree for at least one non-applicable fixture (e.g. `~` slice).
 
 Adapt:
-  test_p204_7_4_bit_expansion (remove deleted pass from idempotence/import)
-  test_p215_3_2e_element_select_layout `_instrument_pass_widths`
-    (drop the `slice_expansion` boundary)
-  test_p212_3_bit_layout / test_p212_4_bit_parity (dead parallel producer;
-    rewrite onto binder+typed_applicability or delete with the module)
-  test_bit_bridge_f4 / test_bit_bridge_cache (DRIVER rows; CONNECTION rows
-    stay)
+  sim/tests/unit/test_p204_7_4_bit_expansion.py (remove deleted pass)
+  sim/tests/unit/test_p215_3_2e_element_select_layout.py
+    `_instrument_pass_widths` (drop the `slice_expansion` boundary)
+  sim/tests/unit/test_p212_2_driver_contract.py,
+  test_p212_3_bit_layout.py, test_p212_4_bit_parity.py (dead parallel
+  producer; rewrite onto binder+typed_applicability or delete with module;
+  remove stale `SVQ_TYPED_DRIVER` setup)
+  sim/tests/unit/test_p213_2_assign_endpoints.py,
+  test_p213_3_endpoint_compiler.py (remove stale `SVQ_TYPED_DRIVER` setup)
+  sim/tests/regression/test_bit_bridge_f4.py,
+  test_bit_bridge_cache.py (DRIVER rows; CONNECTION rows stay)
   test_p215_3_2f stage-order assertion (`typed_applicability` before
     `slice_bits` -> `slice_bits` absent)
   any P198/P204/CLI query row whose bit came from the legacy producer for a
     non-applicable shape; enumerate each changed expectation.
+  snapshot tests that expect `p215.3.2f-v2` to be fresh -> g authority;
+    add the unmarked-legacy-bit stale regression (§7).
 
 Run:
   new 3.2g tests
@@ -689,23 +838,27 @@ Full canonical: deferred to P215.6 per the scheduler instruction.
 
 ```text
 C1  `expand_slice_bit_nodes`, `_add_driver`/`_ensure_bit`/`_bus_bit`/
-    `_slice_bit`, the `slice_bits` stage, the DRIVER bridge branch and the
-    dead `typed_bit_layout` producer are deleted (grep proves zero source
-    references); `create_hierarchical_bit_nodes` and CONNECTION bridges
-    remain.
-C2  `typed_applicability` is the only DRIVER bit producer; every DRIVER bit
-    edge carries a typed marker; no call-site/class/width gate in
-    bit_expansion.
-C3  Census Z1/Z2/Z3/Z4 green: every applicable plan is fully materialized;
-    every non-applicable shape has a coarse edge and no DRIVER bit; zero
-    unmarked DRIVER bit edges.
+    `_slice_bit`, the `slice_bits` stage **and its token in
+    `packed_member_layout.requires` (graph_builder.py:217)**, the DRIVER
+    bridge branch and the dead `typed_bit_layout` producer are deleted
+    (grep proves zero source references); `create_hierarchical_bit_nodes`
+    and CONNECTION bridges remain.
+C2  `typed_applicability` is the only synthesized DRIVER bit producer;
+    every synthesized DRIVER bit edge carries a typed marker; explicit RTL
+    select edges are recognized by §2.0 and are not defects; no
+    call-site/class/width gate in bit_expansion.
+C3  Census Z1/Z2/Z3/Z4 green: every applicable final identity set == plan;
+    every non-applicable shape has a coarse/explicit carrier and no
+    synthesized DRIVER bit; zero synthesized unmarked DRIVER bit edges.
 C4  Class 1-4 applicable rows keep their typed behavior; conditional
     branches/conditions unchanged; task-formal remains an explicit residual.
 C5  CONNECTION bit bridges are unchanged and still `EdgeKind.CONNECTION`;
     `SVQ_BIT_BRIDGE` affects CONNECTION only.
 C6  Cache 5.22 / graph 79 applied; stage order 21; fingerprints recaptured
-    with a per-field delta; snapshot authority `p215.3.2g-v1` with the stale
-    rule (or explicit loader refusal), no inert marker.
+    with a per-field delta; snapshot authority `p215.3.2g-v1`; **all
+    `p215.3.2f-v2` snapshots flip to legacy and any bit-level claim on them
+    is explicit unknown (including unmarked legacy bits)**, or the loader
+    refuses pre-g snapshots; no inert marker.
 C7  Query delta measured: applicable claims exact/verified unchanged;
     non-applicable claims explicit unknown/coarse; no false verified or
     inflated driver count.
@@ -750,15 +903,20 @@ R8  full canonical / GPGPU smoke: P215.6.
 
 ```text
 B1  Census completeness is the hard blocker. If any applicable edge/branch
-    has a legacy-only bit identity, the typed plan is incomplete and deletion
-    would drop a real bit. Stop, fix the compiler/plan or reclassify the
-    shape, then re-run Z1. Do not keep the legacy producer as a gap filler.
+    has a legacy-only **synthesized** bit identity, the typed plan is
+    incomplete and deletion would drop a real bit. Stop, fix the
+    compiler/plan or reclassify the shape, then re-run Z1. Explicit RTL
+    select edges (unmarked extractor carriers) are classified separately and
+    are not failures. Do not keep the legacy producer as a gap filler.
 B2  "All classes owned" is still false at the absolute level: task-formal
     (4e) and no-resolved-driver remain explicit residuals. 3.2g closes the
     producer split for the 4-class + compilable-edge boundary only and must
     say so.
 B3  Some existing tests assert legacy bits for non-applicable shapes
-    (notably P204.7.4, P212.3/4, P198 concat/fanin rows, bit-bridge F4).
+    (notably `test_p204_7_4_bit_expansion.py`, `test_p212_2/3/4`,
+    P198 concat/fanin rows, `test_bit_bridge_f4.py`,
+    `test_bit_bridge_cache.py`). `SVQ_TYPED_DRIVER` appears in
+    test_p212_2:57, test_p212_4:10, test_p213_2:56/229, test_p213_3:32.
     If a failing row is a semantic contract rather than a test expectation,
     narrow the deletion to the shapes whose typed plan is complete and
     register the rest; do not patch the test or the consumer locally.
@@ -766,12 +924,17 @@ B4  Removing the DRIVER branch narrows `SVQ_BIT_BRIDGE=full` to CONNECTION
     only. This is user-visible; confirm it is acceptable and document it in
     the cache/CLI help.
 B5  The 3.2f stale-snapshot rule only flags typed-applicability bits
-    (query/verification.py:175-193). It does not flag a legacy-produced bit
-    on a pre-g snapshot. 3.2g must extend it or refuse pre-g snapshots;
-    otherwise an old snapshot could return a false verified claim.
-B6  The design worktree has no `pyslang` installed, so this card records a
-    static branch inventory; the Step-0 census is the first executable
-    evidence and must run in the implementation environment.
+    (query/verification.py:175-193). Exact 3.2g predicate: on
+    `legacy_typed_applicability`, **any bit-level DRIVER claim is explicit
+    unknown regardless of marker**; an unmarked legacy bit must never verify.
+    Implement that extension or refuse pre-g snapshots in the loader; do not
+    leave the current predicate. Regression is required (§7/§8).
+B6  The design worktree has no `pyslang`, but the review/implementation
+    environment has pyslang 11.0.0. The Step-0 census MUST run there before
+    deletion and be green on the named corpora + §6 synthetic shapes; this
+    card is only the static branch inventory. If the implementation
+    environment lacks pyslang, census execution is blocked and deletion must
+    not start.
 B7  If the Step-0 census shows the canonical corpora contain no legacy-only
     bits at all, the graph delta may be zero and the cache bump could be
     reconsidered. That is not the expected case (scope_contract
@@ -779,5 +942,7 @@ B7  If the Step-0 census shows the canonical corpora contain no legacy-only
     census, not assumed either way.
 ```
 
-**Readiness**: ready for an independent **design review**. Implementation is
-blocked until the review closes P0/P1 and the Step-0 census is executed.
+**Readiness**: ready for an independent **design re-review**. P1-1 is closed
+by the edge taxonomy (§2.0), the corrected I1/I2/Z1/Z3/census wording, and
+the two explicit-select fixtures. Implementation remains blocked until the
+re-review closes P0/P1 and the Step-0 census (pyslang environment) is green.
