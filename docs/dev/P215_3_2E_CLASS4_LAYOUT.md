@@ -1175,5 +1175,8 @@ C-250:           verified (C-249 remains milestone 3.2e-1)
 residual:        task formal/output nodes not modeled (always-destination
                  interpretation registered); conservative legacy no-resolved_driver
                  unknown policy; full canonical deferred to P215.6
+final addendum:  READY P0=0/P1=0/P2=1 (informational P2 count annotation);
+                 docs-only; code/test/tool unchanged;
+                 docs/validation/reviews/2026-12-17_e9492ecf_final_addendum.md
 next:            PLAN current item P215.3.2f; P215.3.2g and P215.4 stay blocked
 ```
