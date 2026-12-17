@@ -263,7 +263,8 @@ pyslang 11 **能**报 `MissingTimeScale`，但条件是**混合设计**：
 4. packed struct/union 聚合宽度/signedness、成员位段、成员位级查询桥已建模（P11/P12：
    `fanin(p.a[1])` → `p[5]`）；但更深层成员节点（`o.inner.a`）不会自动创建
 5. `SVQ_BIT_BRIDGE=full` 在超大设计（新增位节点 > 30000）会部分展开（显式 warning）；
-   默认 `one` 模式不做纯总线合成
+   默认 `one` 模式不做纯总线合成。P215.3.2g 起该开关**仅影响 CONNECTION 位桥**，
+   不再合成 DRIVER 位桥（legacy DRIVER 位生产者已删除）
 
 > **F3 已修（iter_291）**：切片赋值按位展开（逐位节点 + 偏移映射），
 > `y[5]`（`y[7:4]=a[3:0]`）现在精确回答 `a[1]`；`y=a[7:4]` → `y[2]` 回答 `a[6]`。
@@ -303,6 +304,15 @@ pyslang 11 **能**报 `MissingTimeScale`，但条件是**混合设计**：
 > 默认 `SVQ_BIT_BRIDGE=one`（只补"一侧已有位节点"的连接，不改 iter_126 契约）；
 > `=full` 时纯总线连接也按同索引合成位节点（verilog-axi 图 14.2k→31.5k 节点，
 > 构建时间不变、gzip 0.4→0.7MB）。表达式/算术赋值两种模式都不展开。
+>
+> **P215.3.2g（legacy DRIVER 位生产者删除）**：`expand_slice_bit_nodes`、DRIVER
+> 位桥分支和死生产者 `typed_bit_layout` 已删除，`typed_applicability` 成为唯一
+> **synthesized** DRIVER 位生产者。显式 RTL 位/切片边仍保留（未被标记但合法）。
+> 非适用形状（whole-multidim、element-only、dynamic、concat/cast/unary、
+> parameterized repeat、unknown width、missing-driver、task-formal）只保留粗粒度
+> DRIVER 边作为显式 unknown：位查询可能回落总线/为空，且绝不 `verified`。
+> `SVQ_BIT_BRIDGE` 的 `one|full` 自此仅收敛 CONNECTION 桥。精确→粗粒度/unknown
+> 的恢复（concat 余位空 fanin、常量 ternary 字面量、unpacked element 位）属 P215.4。
 
 ### 4. 测试已知失败（2026-07-29 历史快照 — 不代表当前状态）
 

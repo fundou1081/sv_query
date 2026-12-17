@@ -111,9 +111,10 @@ G1 / G2 resolution: G1-DELETE + G2-ZERO (one decision, not two alternatives).
 Cache / snapshot decision:
   CACHE_VERSION 5.21 -> 5.22 and GRAPH_SEMANTICS_VERSION 78 -> 79 are
   MANDATORY under G1-DELETE: the legacy producer is still the only producer
-  for real non-applicable shapes (e.g. scope_contract's 8 `missing_driver`
-  legacy bit edges, P215_3_2_COVERAGE.md:58), so deletion removes graph
-  edges by construction. Snapshot stays 1.0 with a new exact authority id
+  for real non-applicable shapes (executed census: scheduler_minimal's 8
+  `data_in[k] -> buf_q[0][k]` unpacked-element copies; scope_contract in this
+  tree contributed **0** legacy bits, 88->88 DRIVER), so deletion removes
+  graph edges by construction. Snapshot stays 1.0 with a new exact authority id
   `p215.3.2g-v1`; pre-g authority/absent marker is stale and bit claims on
   it are explicit unknown (or the loader refuses). P215.5 still owns v2.
 ```
@@ -416,7 +417,9 @@ L3  LHS numeric slice, RHS ternary/case node
 L4  LHS numeric slice, RHS other (placeholder / unknown width / other node)
     (bit_expansion.py:244-264): placeholder -> nothing; unknown width ->
     `limit = slice width` and `_bus_bit` falls back to `k`, i.e. a
-    **fabricated bit identity**; unsigned wide destination -> `1'b0` fills.
+    **fabricated/unknown bit identity** (some deleted values were value-correct;
+    see §3.2a — classify as exact→coarse, owner P215.4); unsigned wide
+    destination -> `1'b0` fills.
     Typed producer returns `None` when width/sign/endpoints are unknown.
     This is the main non-applicable legacy-only emission.
 
@@ -436,10 +439,41 @@ S1  `synthesize_missing_bit_bridges` DRIVER branch
 ```
 
 Empirical quantification is a **pre-implementation census gate**, not assumed
-here. Known evidence: `scope_contract` has 8 `missing_driver` edges whose bit
-edges are produced by the legacy path (P215_3_2_COVERAGE.md:52-65); golden_mini
-has element-only literal destinations (4) and conditional always edges already
-taken over (P215_3_2F_CUTOVER_DELETION.md:100-106).
+here. Executed Step-0 census (P215.3.2g): `scope_contract` contributed **0**
+legacy bits (88->88 DRIVER; its 2 unmarked per-bit edges are plan-covered
+explicit carriers); `scheduler_minimal` contributed the 8
+`data_in[k] -> buf_q[0][k]` unpacked-element copies; golden_mini contributed 0
+(element-only literal destinations and conditional always edges were already
+taken over, P215_3_2F_CUTOVER_DELETION.md:100-106). The earlier
+"scope_contract has 8 missing_driver legacy bits" premise (from
+P215_3_2_COVERAGE.md:52-65) is **superseded by the executed census**.
+
+### 3.2a Executed Step-0 enumeration of deleted identities (P2-2/P2-3)
+
+Every deleted non-applicable legacy identity, its post-change state, and the
+owning residual. None of these were "fabricated guesses" in the sense of a
+wrong value; some were value-correct but non-applicable, so the change is an
+**exact→coarse/unknown behavior change owned by P215.4**, not a correctness
+regression:
+
+```text
+shape                         deleted legacy identity        post-g state        owner
+scheduler unpacked element    data_in[k] -> buf_q[0][k] (8)  coarse element copy P215.4 (R3)
+                             (same-index values were correct)  buf_q[0] edge only
+constant ternary arm          *[4] fanin 1'b1 -> 4'd15        coarse literal node P215.4 (R3)
+  (`sel ? b : 4'hF`)          (fanin exact literal replaced)
+constant ternary pair         qc[4]/cqc[4] 1'b0,1'b1 -> 4'd10,4'd11 coarse literal P215.4
+unary ~slice                  a[k] -> y[4+k] (4)              coarse only         P215.4 (R3)
+concat per-bit                a[k] -> y[k] / segments         coarse segment      P215.4 (R3)
+  (descending packed concat)  (per-bit fanin removed)         carrier only
+concat remainder bit fanin    y[1]/y[2] -> empty fanin         empty/coarse        P215.4 (P2-7)
+```
+
+The constant-ternary arm is emitted by the *extractor* as a peeled literal edge;
+the deleted L2 branch then expanded it per bit (contradicting the old L3
+"ternary → emits nothing" note), so this enumeration is the authoritative
+record. All these shapes fail safe: no synthesized DRIVER bit remains and no
+bit claim becomes `verified`.
 
 ### 3.3 Class ownership map
 
@@ -703,7 +737,7 @@ Rollback / controls
 | F-G-NONAPP-UNARY | `assign y[7:4]=~a[3:0];` | legacy `_unary_slice_expr` emits 4 bits | coarse only; zero **synthesized** DRIVER bit (explicit carrier allowed) | pre-change build must show 4 legacy bits |
 | F-G-NONAPP-PARAMREP | `{N{a[1]}}` / parameterized repeat count | no plan or legacy guess | coarse only | no name/count guess |
 | F-G-NONAPP-UNKNOWN-WIDTH | slice destination with unresolved source width | legacy `_bus_bit` index fallback | coarse only | no `(1,0)`/index fallback |
-| F-G-NONAPP-MISSING-DRIVER | scope_contract `missing_driver` shapes | 8 legacy bit edges | coarse only; no bit DRIVER | `missing_driver` stays explicit |
+| F-G-NONAPP-MISSING-DRIVER | scope_contract `missing_driver` shapes | 0 legacy bit edges (88->88 DRIVER) | coarse only; no bit DRIVER | `missing_driver` stays explicit |
 | F-G-NONAPP-TASKFORMAL | task formal/output destination | not modeled; legacy may emit via slice | coarse only; residual P215.4 | never claimed owned |
 | F-G-CONNECTION | `sub u(.a(a),.y(y));` bus bridge | CONNECTION bits | unchanged, kind CONNECTION | not counted as DRIVER |
 | F-G-BRIDGE-FULL | `SVQ_BIT_BRIDGE=full` | DRIVER + CONNECTION synth | CONNECTION only; DRIVER branch gone | mode key still changes CONNECTION shape |
@@ -731,11 +765,12 @@ the legacy producer and list each adaptation in the implementation record.
 
 ```text
 Graph delta
-  The legacy producer is still the only producer for non-applicable shapes
-  (e.g. scope_contract's 8 `missing_driver` bit edges,
-  P215_3_2_COVERAGE.md:58; the L4/L5/S1 branches). Deleting it removes those
-  bit nodes/edges. Therefore the graph shape changes by construction on at
-  least one canonical corpus; a cache bump is mandatory, not a judgement.
+  The legacy producer is still the only producer for some non-applicable
+  shapes (executed census: scheduler_minimal's 8 unpacked-element copies;
+  the L4/L5/S1 branches; scope_contract contributed 0, 88->88 DRIVER).
+  Deleting it removes those bit nodes/edges. Therefore the graph shape
+  changes by construction on at least one canonical corpus; a cache bump is
+  mandatory, not a judgement.
 
 Cache
   CACHE_VERSION 5.21 -> 5.22 and GRAPH_SEMANTICS_VERSION 78 -> 79.
@@ -891,9 +926,14 @@ R2  conservative no-resolved-driver policy: P215.4/P215.5; edges stay
     coarse/missing_driver.
 R3  non-applicable bit recovery (concat/cast/unary/unknown-width/element/
     multidim): P215.4 decides whether a typed plan is ever added; 3.2g
-    provides only the coarse explicit unknown.
+    provides only the coarse explicit unknown.  Includes the exact→coarse
+    behavior changes enumerated in §3.2a (constant-ternary literal arms,
+    unpacked-element copies, concat per-bit) and the **concat-remainder
+    empty-fanin** query gap: `top.y[1]` may return no fanin even though a
+    coarse segment carrier exists; 3.2g guarantees only that the empty result
+    cannot verify, P215.4 owns the bit→range lift.
 R4  CONNECTION coarse bridge contract: P215.4/P215.5 for query; never a
-    DRIVER producer.
+    DRIVER producer.  `SVQ_BIT_BRIDGE=one|full` is CONNECTION-only after 3.2g.
 R5  snapshot v2 payload/normalization/re-save: P215.5.
 R6  dead parallel producer cleanup and test migration:
     `typed_bit_layout.py`, `apply_endpoint_graph`, stale `SVQ_TYPED_DRIVER`
@@ -948,7 +988,8 @@ B6  The design worktree has no `pyslang`, but the review/implementation
     not start.
 B7  The cache/snapshot bump is MANDATORY (§0/§7), not a judgement call: the
     executed Step-0 census must be used only to *enumerate* the graph delta
-    (which shapes lose which fabricated legacy identities), never to decide
+    (which shapes lose which non-applicable legacy identities, enumerated in
+    §3.2a as exact→coarse behavior changes owned by P215.4), never to decide
     whether to bump. The expected case is non-zero (scheduler_minimal's
     element-only legacy bits; the deleted L4/L5/S1 branches); if a corpus
     showed no delta the version still moves because the producer set and

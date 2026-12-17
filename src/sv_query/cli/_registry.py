@@ -1534,8 +1534,8 @@ JSON_CONTRACT["commands"]["loads"] = JSON_CONTRACT["commands"]["trace fanout"]
 BIT_PRECISION = {
     "schema_version": "1",
     "modes": {
-        "one": "默认: 只为'一侧已有位节点'的连接补位桥；纯总线保持总线粒度",
-        "full": "SVQ_BIT_BRIDGE=full: 纯总线连接也按同索引合成位节点（图更大）",
+        "one": "默认: 只为'一侧已有位节点'的 CONNECTION 补位桥；纯总线保持总线粒度",
+        "full": "SVQ_BIT_BRIDGE=full: 纯总线的 CONNECTION 也按同索引合成位节点（图更大）；P215.3.2g 起仅影响 CONNECTION，不再合成 DRIVER 位桥",
     },
     "precise_forms": [
         "explicit bit select/assignment (y[3], y[3]=a[7])",

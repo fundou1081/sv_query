@@ -153,8 +153,9 @@ def test_descending_multi_bit_split_keeps_explicit_bit_and_coarse_segment(tmp_pa
     assert {r.id for r in tracer.trace_fanin("top.y[3]")} == {"top.a[2]"}
     # P215.3.2g: the multi-bit concat remainder (y[2:0]) is non-applicable and
     # keeps only coarse segment carriers; no per-bit identity is fabricated.
-    pairs = {(e.src, e.dst) for (_, _), edges in graph._edge_data.items()
-             for e in edges if e.assign_type == "continuous"}
+    pairs = {(s, d) for s, d in graph.edges()
+             if any(e.assign_type == "continuous"
+                    for e in graph.get_edges(s, d))}
     assert ("top.a[1:0]", "top.y[2:1]") in pairs
     assert ("top.b", "top.y[0]") in pairs
     assert {r.id for r in tracer.trace_fanin("top.y[1]")} == set()

@@ -199,7 +199,10 @@ def test_f_stage_order_uses_typed_applicability(monkeypatch):
     assert "slice_bits" not in stages
 
 
-def test_f_legacy_producer_emits_zero_for_applicable_edges(monkeypatch):
+def test_f_typed_disabled_emits_no_synthesized_driver_bits(monkeypatch):
+    # P215.3.2g deleted the legacy producer: with typed applicability disabled
+    # there is no synthesized DRIVER bit producer left, so a direct copy stays
+    # coarse (the test name reflects the post-deletion meaning).
     graph = _build(monkeypatch, """module top();
   logic [7:0] a, b;
   assign b = a;

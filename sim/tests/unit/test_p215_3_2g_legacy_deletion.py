@@ -122,17 +122,26 @@ def _unmarked_synthesized_bits(graph: SignalGraph) -> set[tuple[str, str]]:
 
 
 def _assert_census_green(graph: SignalGraph) -> None:
-    """Z1/Z2/Z3/Z4 on parent/coarse edges (synthesized children excluded)."""
+    """Z1/Z2/Z3/Z4 on parent/coarse edges (synthesized children excluded).
+
+    P2-6: Z1 is strict set equality, not merely plan-subset.  For a parent with
+    a non-empty plan, the final-graph identity set (plan carriers plus marked
+    children that claim this parent) must equal the plan exactly, so an extra
+    marked identity beside the plan is caught.
+    """
     for s, d, edge in _driver_edges(graph):
         if _marked(edge):
             continue  # synthesized child: it is the materialization
         plan = compile_edge(graph, edge)
         if plan:
-            # Z1: the final-graph identity set for the parent equals the plan.
-            for mapping in plan:
-                assert any(other.kind == EdgeKind.DRIVER
-                           for other in graph.get_edges(mapping.src, mapping.dst)), (
-                    "Z1 missing plan identity", s, d, mapping.src, mapping.dst)
+            planned = {(mapping.src, mapping.dst) for mapping in plan}
+            actual = {
+                (a, b) for a, b, child in _driver_edges(graph)
+                if (a, b) in planned or _claims_parent(child, s, d)
+            }
+            assert actual == planned, (
+                "Z1 extra/missing plan identity", s, d,
+                sorted(actual - planned), sorted(planned - actual))
         else:
             # Z2: []/None plan => no synthesized DRIVER bit child at all.
             for a, b, child in _driver_edges(graph):
@@ -420,3 +429,118 @@ def test_n_g7_typed_producer_still_exists():
   assign b = a;
 endmodule""")
     assert any(_marked(e) for _s, _d, e in _driver_edges(graph))
+
+
+# ---------------------------------------------------------------------------
+# P2-4 / N-G3 — a deleted/absent non-applicable bit never verifies
+# ---------------------------------------------------------------------------
+
+class _FakeTracer:
+    def __init__(self, graph: SignalGraph) -> None:
+        self._graph = graph
+
+    def get_graph(self) -> SignalGraph:
+        return self._graph
+
+    def trace_fanin(self, signal: str, depth: int | None = None):
+        node = self._graph.get_node("top.a[0]")
+        return [node] if (signal == "top.p[0][0]" and node is not None) else []
+
+
+def _resolve_exact(graph: SignalGraph, name: str):
+    return (name, "exact") if graph.get_node(name) else (None, "missing")
+
+
+def _legacy_element_bit_graph(legacy: bool) -> SignalGraph:
+    graph = SignalGraph()
+    graph.add_trace_node(TraceNode(
+        id="top.a", name="a", module="top", kind=NodeKind.SIGNAL, width=(7, 0)))
+    graph.add_trace_node(TraceNode(
+        id="top.a[0]", name="a[0]", module="top", kind=NodeKind.SIGNAL,
+        width=(0, 0), parent="top.a", parent_bit_start=0, parent_bit_end=0,
+        bit_range="[0]"))
+    graph.add_trace_node(TraceNode(
+        id="top.p[0][0]", name="p[0][0]", module="top",
+        kind=NodeKind.SIGNAL, width=(0, 0), parent="top.p[0]",
+        parent_bit_start=0, parent_bit_end=0, bit_range="[0]"))
+    # Unmarked legacy-produced element bit (the deleted producer's output).
+    graph.add_trace_edge(TraceEdge(
+        src="top.a[0]", dst="top.p[0][0]", kind=EdgeKind.DRIVER))
+    graph.legacy_typed_applicability = legacy
+    return graph
+
+
+def test_p2_4_n_g3_deleted_element_bit_claim_is_unknown_not_verified():
+    from sv_query.trace.core.query.verification import verify_driver
+
+    claim = {"type": "driver", "signal": "top.p[0][0]",
+             "driver": "top.a[0]"}
+    stale = _legacy_element_bit_graph(legacy=True)
+    stale_result = verify_driver(
+        _FakeTracer(stale), stale, claim, _resolve_exact)
+    assert stale_result["status"] == "unknown", stale_result
+    assert stale_result["status"] != "verified"
+
+    # Non-legacy control: the same graph WOULD verify, proving the guard (not a
+    # missing node) is what flips the stale claim to unknown.
+    fresh = _legacy_element_bit_graph(legacy=False)
+    fresh_result = verify_driver(
+        _FakeTracer(fresh), fresh, claim, _resolve_exact)
+    assert fresh_result["status"] == "verified", fresh_result
+
+
+def test_p2_7_concat_remainder_empty_fanin_cannot_verify():
+    from sv_query.trace.core.query.verification import verify_driver
+
+    src = """module top(input logic [3:0] a, output logic [3:0] y);
+  assign {y[3], y[2:0]} = {a[3], a[2:0]};
+endmodule"""
+    tracer = UnifiedTracer(sources={"t.sv": src}, log_level="ERROR")
+    tracer.build_graph(use_cache=False)
+    graph = tracer.get_graph()
+    # No fabricated y[1]/y[2] node exists; an empty/absent fanin must not verify.
+    assert "top.y[1]" not in graph.nodes()
+    result = verify_driver(tracer, graph, {
+        "type": "driver", "signal": "top.y[1]", "driver": "top.a[0]"},
+        _resolve_exact)
+    assert result["status"] == "unknown", result
+
+
+# ---------------------------------------------------------------------------
+# P2-5 — remaining card fixtures
+# ---------------------------------------------------------------------------
+
+def test_f_g_nonapp_paramrep_is_coarse_only():
+    graph = _build("""module top(input [7:0] a, output [3:0] y);
+  localparam int N = 4;
+  assign y = {N{a[1]}};
+endmodule""")
+    assert _unmarked_synthesized_bits(graph) == set()
+    _assert_census_green(graph)
+
+
+def test_f_g_nonapp_unknown_width_is_coarse_only():
+    graph = _build("""module top(input real r, output [7:0] y);
+  assign y[3:0] = r;
+endmodule""")
+    assert _unmarked_synthesized_bits(graph) == set()
+    _assert_census_green(graph)
+
+
+def test_f_g_nonapp_missing_driver_scope_contract_is_coarse():
+    graph = _build(src=(ROOT / "sim/tests/fixtures/scope_contract/scope_contract.sv")
+                   .read_text())
+    assert _unmarked_synthesized_bits(graph) == set()
+    _assert_census_green(graph)
+
+
+def test_f_g_nonapp_taskformal_is_not_claimed_owned():
+    graph = _build("""module top(input [7:0] a, output logic [7:0] y);
+  task automatic copy(input [7:0] i, output logic [7:0] o);
+    o = i;
+  endtask
+  always_comb copy(a, y);
+endmodule""")
+    assert _unmarked_synthesized_bits(graph) == set()
+    _assert_census_green(graph)
+
