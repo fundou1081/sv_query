@@ -204,7 +204,7 @@ gate:
 
 ```text
 configure_instances -> extract_nodes -> extract_edges -> special_signals
--> bit_nodes -> slice_bits -> array_elements -> struct_members
+-> bit_nodes -> typed_applicability -> array_elements -> struct_members
 -> struct_assigns -> upgrade_regs -> port_ternary -> wrapper_passthrough
 -> filter_target -> bus_bit_bridges -> bit_bridge_synth -> gen_block_map
 -> expression_ir -> packed_member_layout -> dynamic_provenance

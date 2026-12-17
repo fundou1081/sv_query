@@ -3,17 +3,15 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-17（P215.3.2g implementation a4e3f07d；WIP round2 READY P0=0/P1=0/P2=1；required gate 目前 438 passed / 1 failed（scheduler_minimal graph baseline 待 recapture）/ static pass；DevEco 配额耗尽，restart blocked；当前项 P215.3.2g）
->
-> **配额中断 (2026-12-17 18:54)**: DevEco worker free quota 已用完（reset 2026-12-18 00:00）。next worker 任务：`scheduler_minimal` graph baseline recapture + required gate rerun + closure review。gate log `/tmp/gate_p215_3_2g_required1.log` sha256 `438cb127…`；6 deselected 为已确认 baseline-identical pre-existing red。
+> **最后更新**: 2026-12-17（P215.3.2g CLOSED as PLAN item；required gate 439 tests / 6 deselected + static pass；C-252 verified；current leaf P215.4c）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.3.2g delete bit_expansion legacy producer; bump snapshot/cache** `[前置: P215.3.2f]` `<进行中>`（设计阶段：implementation a4e3f07d；WIP round2 READY WITH CAVEATS P0=0/P1=0/P2=1；required gate/final closure pending；design card [P215_3_2G_LEGACY_PRODUCER_DELETION.md](docs/dev/P215_3_2G_LEGACY_PRODUCER_DELETION.md)；尚未实现代码/测试）
-- **前置与选择**: P215.3.2f 已收口；P215.3.2g 前置满足，是下一唯一 producer 收口项；P215.4 仍被 P215.3.2g 阻塞。
-- **刚完成**: **P215.3.2f target_cutover whitelist deletion** `<已完成>`（required gate 337 tests + static pass；C-251 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=2 at f4859329；cache 5.21/graph 78；详见 [P215_3_2F_CUTOVER_DELETION.md](docs/dev/P215_3_2F_CUTOVER_DELETION.md)）
+- **当前 item**: **P215.4c typed-first query fallback removal: explicit unknown only** `[前置: P215.3.2e, P215.3.2f, P215.3.2g, P215.4a, P215.4b]` `<待做>`（P215.4 父项 `<进行中>`；先建 task card / consumer inventory / 变体矩阵；legacy fallback 收敛到 explicit unknown）
+- **前置与选择**: P215.3.2g 已收口（P215.3 及 P215.3.2 父项随之完成）；P215.4 父项的 4a/4b 已完成，新增 P215.4c 承载剩余 typed-first query；P215.4c 前置满足，是当前叶子。
+- **刚完成**: **P215.3.2g legacy DRIVER producer deletion** `<已完成>`（required gate 439 tests / 6 deselected + static pass；C-252 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=4 at ec8dd4c5；cache 5.22/graph 79；详见 [P215_3_2G_LEGACY_PRODUCER_DELETION.md](docs/dev/P215_3_2G_LEGACY_PRODUCER_DELETION.md)）
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。
@@ -26,11 +24,11 @@
   - bit layout CLI：signed/zero/truncation 目标路径 PASS。
   - P211 scope matrix：**19 pass / 0 xfail**；root scope 行已收口，P211.6/P211.7 未完成前仍不宣称 issue 完成。
 - **执行顺序（按前置）**:
-  - P215.3.3b（已完成）→ P215.3.3c（已完成）→ P215.3.3d（已完成）→ P215.3.2e（已完成）→ P215.3.2f（已完成）→ **P215.3.2g**（当前）→ P215.4 → P215.5 → P215.6
-  - P215.3.2e 前置：P215.3.3a/b/c/d；P215.3.2f 前置：P215.3.2e；P215.3.2g 前置：P215.3.2f
-  - P215.3.2f 已完成；P215.3.2g 前置 P215.3.2f 已完成，当前项
-  - P215.4 现标 **阻塞**；`stash@{0}`（c359d7fe…）中的 WIP query slice 不在 main，不算当前计划进展，也不能算闭环
-  - 已做：P215.1、P215.2、P215.3.1、P215.3.2a-d、P215.3.3a、P215.3.3b、P215.3.3c、P215.3.3d、P215.3.2e、P215.3.2f、P215.4a、P215.4b（详见 [PLAN.md](PLAN.md)）
+  - P215.3.3b（已完成）→ P215.3.3c（已完成）→ P215.3.3d（已完成）→ P215.3.2e（已完成）→ P215.3.2f（已完成）→ P215.3.2g（已完成）→ **P215.4c**（当前）→ P215.5 → P215.6
+  - P215.3.2e 前置：P215.3.3a/b/c/d；P215.3.2f 前置：P215.3.2e；P215.3.2g 前置：P215.3.2f；P215.4c 前置：P215.3.2e/f/g + P215.4a/b
+  - P215.3.2g 已完成；P215.4（父项）4a/4b 已完成，P215.4c 承载剩余 typed-first query，当前项
+  - P215.4c 是当前叶子；`stash@{0}`（c359d7fe…）中的 WIP query slice 不在 main，不算当前计划进展，也不能算闭环
+  - 已做：P215.1、P215.2、P215.3.1、P215.3.2a-g、P215.3.3a、P215.3.3b、P215.3.3c、P215.3.3d、P215.3.2e、P215.3.2f、P215.4a、P215.4b（详见 [PLAN.md](PLAN.md)）
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
@@ -43,7 +41,7 @@
 ```text
 canonical:  4158 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
             (last full canonical gate = P215.3.3c; P215.3.3d required gate 105 tests; full canonical deferred to series end/P215.6 per user)
-cache:      5.17 / graph semantics 74 (P215.3.3d closed)
+cache:      5.22 / graph semantics 79 (P215.3.2g closed); latest required gate 439 tests/static pass
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 

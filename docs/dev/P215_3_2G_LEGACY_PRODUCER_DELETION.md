@@ -1,12 +1,10 @@
 # P215.3.2g — delete the `bit_expansion` legacy DRIVER producer; bump snapshot/cache
 
-> **Status**: design **r2**, pre-implementation. r1 was reviewed at
-> `5d541fd9` and returned **NOT READY** (P0=0 / P1=1 / P2=4;
-> `/tmp/p215_3_2g_design_review.md`). This revision closes P1-1 and
-> dispositions P2-1..P2-4; see the r1 disposition section below. No
-> source/test/tool/PLAN/CLAIMS/INDEX/cache-version edit exists in this card.
-> Implementation must not start until an independent design re-review closes
-> P0/P1.
+> **Status**: **CLOSED** as a PLAN item at `ec8dd4c5` (implementation
+> `819dd979`→`a4e3f07d`, baseline recapture `729203cd`, doc sanitize
+> `ec8dd4c5`). Design r1 NOT READY → design re-review r2 READY WITH CAVEATS
+> P0=0/P1=0; WIP round1/round2; final closure READY WITH CAVEATS P0=0/P1=0/P2=4.
+> See §13 for closure evidence.
 > **Baseline**: isolated worktree `e06cc9d6` (clean detached); r1 review
 > target `5d541fd9`. P215.3.2f closed
 > at `f4859329` (final addendum `d0a53437`); cache `5.21` / graph semantics `78`
@@ -1066,4 +1064,25 @@ Verification (clean env, PYTHONPATH pinned to this worktree):
       sim/tests/unit/test_p215_3_2g_legacy_deletion.py -q -p no:randomly
   -> 35 passed (10 graph_baseline incl. 6 baselines + 4 self-checks,
                 25 P215.3.2g legacy-deletion suite)
+```
+
+## 13. P215.3.2g final closure
+
+```text
+status:          CLOSED as a PLAN item
+target HEAD:     ec8dd4c5
+required gate:  /tmp/gate_p215_3_2g_required3.log sha256 a1f27add…
+                 439 passed / 6 deselected (4 baseline-identical pre-existing
+                 failures + 2 passing params excluded with -k); static gate all pass
+                 fingerprint 02d725af5728; cache 5.22/graph 79/snapshot 1.0
+                 snapshot authority p215.3.2g-v1; stage 21
+closure review:  READY WITH CAVEATS P0=0/P1=0/P2=4 at ec8dd4c5;
+                 docs/validation/reviews/2026-12-17_ec8dd4c5_closure.md
+                 sha256 8b3c218c…
+tree binding:    d298fa65..ec8dd4c5 code/test/tool 4e867719…, full 1b489274…
+C-252:           verified
+residual:        optional P2-3 direct refusal assertions; comment/spec wording
+                 P2-2/P2-4; P215.4 query unknown recovery, P215.5 snapshot v2,
+                 P215.6 full canonical + GPGPU pinned smoke
+next:            PLAN current item P215.4; P215.5/P215.6 follow
 ```
