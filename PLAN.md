@@ -28,7 +28,7 @@
 
 ## 计划修订
 
-plan revision : 40
+plan revision : 41
 last update : 2026-12-17
 last changed item : P215.3.2g
 
@@ -38,7 +38,7 @@ current item : P215.3.2g delete bit_expansion legacy producer; bump snapshot/cac
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P215.3.2g delete bit_expansion legacy producer; bump snapshot/cache（进行中；design re-review r2 READY WITH CAVEATS P0=0/P1=0/P2=4；实现 gate 打开（Step-0 census 先行）；尚未实现）。**
+**P215.3.2g delete bit_expansion legacy producer; bump snapshot/cache（进行中；implementation merged at 819dd979；WIP round1 READY WITH CAVEATS P0=0/P1=0/P2=8；P2 fixes/gate/final closure pending）。**
 
 ```text
 前置     P215.3.2f（已完成）
@@ -57,8 +57,8 @@ current item : P215.3.2g delete bit_expansion legacy producer; bump snapshot/cac
 下一步   P215.4 → P215.5 → P215.6
 选择理由 P215.3.2f 已完成；P215.3.2g 是下一个唯一 producer 收口项
 详细卡   [P215_3_2G_LEGACY_PRODUCER_DELETION.md](docs/dev/P215_3_2G_LEGACY_PRODUCER_DELETION.md)
-         （design re-review r2 READY WITH CAVEATS P0=0/P1=0/P2=4；实现 gate
-         打开，Step-0 census 先行；尚未实现）；输入：
+         （implementation 819dd979；WIP round1 READY WITH CAVEATS P0=0/P1=0/P2=8；
+         P2 fixes/gate/final closure pending）；输入：
          [P215_3_2F_CUTOVER_DELETION.md](docs/dev/P215_3_2F_CUTOVER_DELETION.md)、
          [P215_3_2E_CLASS4_LAYOUT.md](docs/dev/P215_3_2E_CLASS4_LAYOUT.md)、
          [P215_3_2_COVERAGE.md](docs/dev/P215_3_2_COVERAGE.md)
