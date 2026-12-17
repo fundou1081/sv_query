@@ -46,9 +46,14 @@ module top(input [7:0] a, output [3:0] y);
 endmodule"""
     legacy = _build(monkeypatch, src, legacy=True)
     assert _applicable(legacy, _edge(legacy, "top.iy[3:0]"))
+    with_typed_disabled = _target_bits(legacy)
     monkeypatch.undo()
     typed = _build(monkeypatch, src, legacy=False)
-    assert _target_bits(typed) == _target_bits(legacy)
+    typed_bits = _target_bits(typed)
+    # P215.3.2g: the extractor carriers survive; typed_applicability is now the
+    # sole synthesized producer of the per-bit identities on top of them.
+    assert with_typed_disabled <= typed_bits
+    assert ("top.ia[3]", "top.iy[3]") in typed_bits
 
 
 def test_zero_extension_parity(monkeypatch):
@@ -62,9 +67,12 @@ module top(input [2:0] a, output [3:0] y);
 endmodule"""
     legacy = _build(monkeypatch, src, legacy=True)
     assert _applicable(legacy, _edge(legacy, "top.iy[7:4]"))
+    with_typed_disabled = _target_bits(legacy)
     monkeypatch.undo()
     typed = _build(monkeypatch, src, legacy=False)
-    assert _target_bits(typed) == _target_bits(legacy)
+    typed_bits = _target_bits(typed)
+    assert with_typed_disabled <= typed_bits
+    assert ("top.ia[2]", "top.iy[6]") in typed_bits
     assert typed.get_edge("1'b0", "top.iy[7]") is not None
 
 

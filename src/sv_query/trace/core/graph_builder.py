@@ -8,7 +8,6 @@ from .builder.graph_pipeline import GraphPipeline, Stage
 from .builder.passes.bit_expansion import (
     create_hierarchical_bit_nodes,
     expand_bus_conn_bit_bridges,
-    expand_slice_bit_nodes,
     synthesize_missing_bit_bridges,
 )
 from .builder.passes.expression_ir import attach_expression_ir
@@ -126,13 +125,6 @@ class GraphBuilder:
             ),
             Stage("typed_applicability", lambda: apply_typed_applicability(self.graph), requires={"bit_nodes"}, provides={"typed_applicability"}),
             Stage(
-                "slice_bits",
-                self._expand_slice_bit_nodes,
-                requires={"bit_nodes", "typed_applicability"},
-                provides={"slice_bits"},
-                note="[iter_291] 切片赋值展开成逐位节点 (LHS/RHS 切片 → 位对位 DRIVER)",
-            ),
-            Stage(
                 "array_elements",
                 self._fix_array_element_widths,
                 requires={"nodes"},
@@ -214,7 +206,7 @@ class GraphBuilder:
             Stage(
                 "packed_member_layout",
                 self._apply_packed_member_layout,
-                requires={"instances", "nodes", "edges", "special_flags", "bit_nodes", "slice_bits",
+                requires={"instances", "nodes", "edges", "special_flags", "bit_nodes",
                      "array_elements", "struct_members", "struct_assigns", "reg_nodes",
                      "port_ternary", "wrapper_passthrough", "filtered", "bus_bit_bridges",
                      "bit_bridge_synth", "gen_block_map", "expression_ir"},
@@ -251,10 +243,6 @@ class GraphBuilder:
         attach_expression_ir(GraphBuildContext(
             self.graph, self.adapter, instance_paths=self._instance_paths))
 
-    def _expand_slice_bit_nodes(self):
-        expand_slice_bit_nodes(GraphBuildContext(
-            self.graph, self.adapter, target_module=self.target_module,
-            root=getattr(self.adapter, "_root", None)))
     def _expand_bus_conn_bit_bridges(self):
         expand_bus_conn_bit_bridges(GraphBuildContext(
             self.graph, self.adapter, target_module=self.target_module,

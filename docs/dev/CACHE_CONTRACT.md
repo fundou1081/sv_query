@@ -55,8 +55,8 @@ Every entry self-describes:
 ```json
 {
   "capabilities": ["graph", "mig"],
-  "graph_semantics": "76",
-  "cache_schema": "5.19",
+  "graph_semantics": "79",
+  "cache_schema": "5.22",
   "build_identity": {...}
 }
 ```
@@ -64,7 +64,12 @@ Every entry self-describes:
 Version axes are independent: `CACHE_VERSION` (graph/build schema),
 `SNAPSHOT_VERSION` (snapshot payload), `IR_VERSION` (expression IR). A graph-shape
 or endpoint-producer change bumps `CACHE_VERSION`; a snapshot endpoint-kind change
-bumps `SNAPSHOT_VERSION`. Current cache schema is 5.19 (P215.3.2e-2: semantic function/task return and
+bumps `SNAPSHOT_VERSION`. Current cache schema is 5.22 (P215.3.2g: the legacy
+bit DRIVER producer, its `slice_bits` stage and the DRIVER bus-bridge branch are
+deleted; `typed_applicability` is the only synthesized DRIVER bit producer;
+graph semantics 79). The 5.21 schema (P215.3.2f: semantic applicability authority
+over every compilable DRIVER edge and the `typed_parent`/`typed_applicability_*`
+marker split; graph semantics 78) is superseded. The 5.19 schema (P215.3.2e-2: semantic function/task return and
 formal layout, always/struct element destinations, class-property semantic
 layout with the duplicate syntax writer deleted, and manual always/function/
 struct `DriverRef` migration to the shared factory; graph semantics 76). The

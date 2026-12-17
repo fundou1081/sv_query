@@ -195,7 +195,8 @@ def test_f_stage_order_uses_typed_applicability(monkeypatch):
     stages = tracer._graph_builder.stage_order
     assert "typed_applicability" in stages
     assert "target_cutover" not in stages
-    assert stages.index("typed_applicability") < stages.index("slice_bits")
+    # P215.3.2g deleted the legacy `slice_bits` DRIVER producer stage.
+    assert "slice_bits" not in stages
 
 
 def test_f_legacy_producer_emits_zero_for_applicable_edges(monkeypatch):
@@ -321,8 +322,8 @@ endmodule""")
 
 
 def test_cache_and_graph_semantics_versions():
-    assert CACHE_VERSION == "5.21"
-    assert GRAPH_SEMANTICS_VERSION == "78"
+    assert CACHE_VERSION == "5.22"
+    assert GRAPH_SEMANTICS_VERSION == "79"
 
 
 def test_snapshot_marker_is_additive_and_consumed(tmp_path, monkeypatch):
@@ -390,12 +391,15 @@ endmodule"""
         extra = producers[0].extra or {}
         assert (extra.get("typed_applicability_parent") is not None
                 or extra.get("typed_parent") is not None), (s, d)
+    # P215.3.2g deleted the legacy producer: with typed applicability disabled
+    # there is no synthesized DRIVER bit edge for this explicit slice. The
+    # extractor's range carrier (top.a[7:0] -> top.b[7:0]) remains coarse.
     legacy = _build(monkeypatch, src, legacy=True)
     legacy_bits = {(s, d) for s, d in legacy.edges()
                    for e in legacy.get_edges(s, d)
                    if e.kind == EdgeKind.DRIVER and "[" in s
                    and d.startswith("top.b[")}
-    assert legacy_bits == expected
+    assert legacy_bits == set()
 
 
 def test_p2_2_corpus_census_identity_carveout():
@@ -475,7 +479,7 @@ def test_p2_3_old_graph_semantics_cache_is_rejected():
                           "graph_semantics": "77"}}
     assert UnifiedTracer._cache_entry_usable(
         entry, frozenset({"graph"})) is False
-    entry["manifest"]["graph_semantics"] = "78"
+    entry["manifest"]["graph_semantics"] = "79"
     assert UnifiedTracer._cache_entry_usable(
         entry, frozenset({"graph"})) is True
 

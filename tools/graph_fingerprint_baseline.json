@@ -10,7 +10,6 @@
         "special_signals",
         "bit_nodes",
         "typed_applicability",
-        "slice_bits",
         "array_elements",
         "struct_members",
         "struct_assigns",

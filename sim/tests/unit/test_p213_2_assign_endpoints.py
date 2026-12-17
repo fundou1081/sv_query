@@ -51,11 +51,7 @@ endmodule
 """
 
 
-def _build(monkeypatch, *, typed: bool = True) -> SignalGraph:
-    if typed:
-        monkeypatch.setenv("SVQ_TYPED_DRIVER", "1")
-    else:
-        monkeypatch.delenv("SVQ_TYPED_DRIVER", raising=False)
+def _build(monkeypatch) -> SignalGraph:
     tracer = UnifiedTracer(sources={"t.sv": SRC}, log_level="ERROR")
     return tracer.build_graph(use_cache=False)
 
@@ -152,7 +148,7 @@ def test_dynamic_rhs_stays_untyped(monkeypatch):
 
 
 def test_default_graph_gets_endpoints(monkeypatch):
-    edge = _driver_edge(_build(monkeypatch, typed=False), "top.a", "top.y")
+    edge = _driver_edge(_build(monkeypatch), "top.a", "top.y")
     assert edge.src_end == SignalRef("top.a")
     assert edge.dst_end == SignalRef("top.y")
     assert edge.precision is Precision.BUS
@@ -226,7 +222,6 @@ def test_endpoints_survive_snapshot_roundtrip(monkeypatch):
 
 
 def test_flag_on_builds_type_alias_fixture(monkeypatch):
-    monkeypatch.setenv("SVQ_TYPED_DRIVER", "1")
     fixture = PROJECT_ROOT / "sim/tests/pyslang_type_fixtures/type_taxonomy.sv"
     tracer = UnifiedTracer(files=[str(fixture)], log_level="ERROR")
     graph = tracer.build_graph(use_cache=False)

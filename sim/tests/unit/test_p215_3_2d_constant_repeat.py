@@ -731,7 +731,10 @@ endmodule
     for signal, expected in (
         ("top.w[4]", ["1'b0", "1'b1"]),
         ("top.w[5]", ["1'b0", "1'b1"]),
-        ("top.mixed[4]", ["1'b0", "1'b1", "top.b"]),
+        # P215.3.2g: the ternary constant arm is non-applicable and keeps its
+        # coarse literal node (4'd15); the deleted legacy producer used to
+        # fabricate per-bit 1'b1 identities for it.
+        ("top.mixed[4]", ["1'b0", "4'd15", "top.b"]),
         ("top.nested[5]", ["1'b0", "1'b1"]),
         ("top.comb[4]", ["1'b0", "1'b1"]),
         ("top.ff[4]", ["1'b0", "1'b1"]),
@@ -794,9 +797,16 @@ def test_mixed_ternary_signal_arms_survive_materialization(tmp_path, monkeypatch
 endmodule
 """
     sv = _fixture(tmp_path, "mixed_ternary_signal_arms.sv", source)
-    expected = ["1'b0", "1'b1", "top.b"]
-    for signal in ("top.m[4]", "top.r[4]", "top.ac[4]", "top.af[4]",
-                   "top.nm[4]"):
+    # P215.3.2g: constant ternary arms keep a coarse literal node (4'd15 /
+    # 4'd12) instead of the deleted legacy per-bit 1'b1 fabrication.
+    expected_by_signal = {
+        "top.m[4]": ["1'b0", "4'd15", "top.b"],
+        "top.r[4]": ["1'b0", "4'd15", "top.b"],
+        "top.ac[4]": ["1'b0", "4'd15", "top.b"],
+        "top.af[4]": ["1'b0", "4'd15", "top.b"],
+        "top.nm[4]": ["1'b0", "4'd12", "4'd15", "top.b"],
+    }
+    for signal, expected in expected_by_signal.items():
         assert _fanin(monkeypatch, source, signal) == expected, signal
         assert _fanin(monkeypatch, source, signal, depth=1) == expected, signal
         row = _query_fanin(sv, signal)
@@ -858,9 +868,9 @@ def test_always_ternary_arm_conditions_cover_signed_cast_and_select(
     """R-19: every semantic arm shape keeps its branch condition."""
     sv = _fixture(tmp_path, "always_arm_shapes.sv", R19_ALWAYS_TERNARY)
     expected = {
-        "top.ac[4]": (["1'b0", "1'b1", "top.sa"], "top.sa"),
-        "top.af[4]": (["1'b0", "1'b1", "top.sa"], "top.sa"),
-        "top.csu[4]": (["1'b0", "1'b1", "top.b"], "top.b"),
+        "top.ac[4]": (["1'b0", "4'd15", "top.sa"], "top.sa"),
+        "top.af[4]": (["1'b0", "4'd15", "top.sa"], "top.sa"),
+        "top.csu[4]": (["1'b0", "4'd15", "top.b"], "top.b"),
         "top.bitm[5]": (["1'b0", "1'b1", "top.b[0]"], "top.b[0]"),
         "top.psig[4]": (["1'b0", "top.b", "top.sa"], "top.sa"),
         "top.pcast[4]": (["1'b0", "top.b", "top.sa"], "top.b"),
@@ -899,7 +909,7 @@ def test_always_ternary_arm_conditions_cover_signed_cast_and_select(
 def test_always_nested_ternary_arm_conditions_compose(tmp_path, monkeypatch):
     """R-19: nested ternary arm conditions compose for every leaf shape."""
     sv = _fixture(tmp_path, "always_nested_arms.sv", R19_ALWAYS_TERNARY)
-    drivers = ["1'b0", "1'b1", "top.b", "top.sa"]
+    drivers = ["1'b0", "4'd15", "top.b", "top.sa"]
     assert _fanin(monkeypatch, R19_ALWAYS_TERNARY, "top.nst2[4]") == drivers
     assert _fanin(monkeypatch, R19_ALWAYS_TERNARY, "top.nst2[4]",
                   depth=1) == drivers
@@ -952,8 +962,8 @@ def test_system_cast_around_ternary_is_semantically_transparent(
     expected = {
         "top.q[4]": ["1'b0", "top.a", "top.b"],
         "top.cq[4]": ["1'b0", "top.a", "top.b"],
-        "top.qc[4]": ["1'b0", "1'b1"],
-        "top.cqc[4]": ["1'b0", "1'b1"],
+        "top.qc[4]": ["1'b0", "4'd10", "4'd11"],
+        "top.cqc[4]": ["1'b0", "4'd10", "4'd11"],
     }
     for signal, drivers in expected.items():
         assert _fanin(monkeypatch, R20_CAST_TERNARIES, signal) == drivers
@@ -982,7 +992,7 @@ def test_system_cast_around_nested_ternary_arm_is_transparent(
         tmp_path, monkeypatch):
     """R-20: a cast-wrapped nested arm keeps inner conditions, not a driver."""
     sv = _fixture(tmp_path, "cast_wrapped_nested_arm.sv", R20_CAST_TERNARIES)
-    drivers = ["1'b0", "1'b1", "top.a", "top.b"]
+    drivers = ["1'b0", "4'd15", "top.a", "top.b"]
     for signal in ("top.qn[4]", "top.cqn[4]"):
         assert _fanin(monkeypatch, R20_CAST_TERNARIES, signal) == drivers
         assert _fanin(monkeypatch, R20_CAST_TERNARIES, signal,

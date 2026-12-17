@@ -1,18 +1,12 @@
 """P212.4b — typed layout parity probes for the remaining bit contracts."""
 from __future__ import annotations
 
-from sv_query.trace.core.builder.context import GraphBuildContext
-from sv_query.trace.core.builder.passes.typed_bit_layout import layout_resolved_edges
 from sv_query.trace.unified_tracer import UnifiedTracer
 
 
 def _build(monkeypatch, src):
-    monkeypatch.setenv("SVQ_TYPED_DRIVER", "1")
     tracer = UnifiedTracer(sources={"t.sv": src}, log_level="ERROR")
-    graph = tracer.build_graph()
-    layout_resolved_edges(GraphBuildContext(
-        graph=graph, adapter=tracer._adapter,
-        root=getattr(tracer._adapter, "_root", None)))
+    tracer.build_graph(use_cache=False)
     return tracer
 
 
@@ -57,4 +51,10 @@ module top(input [7:0] a, output y);
   assign p.addr = a;
   assign y = p.addr[3];
 endmodule""")
-    assert "top.a[3]" in _ids(tr, "top.y")
+    ids = _ids(tr, "top.y")
+    # P215.3.2g: the struct-member DRIVER copy has no typed bit producer (the
+    # struct-expanded edge is coarse). The previous per-bit ``top.a[3]`` came
+    # from the deleted ``typed_bit_layout`` parallel producer; the retained
+    # structural select node + coarse source edge are the honest post-g state.
+    assert "top.p.addr[3]" in ids
+    assert "top.a" in ids

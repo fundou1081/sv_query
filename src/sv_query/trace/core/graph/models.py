@@ -33,9 +33,10 @@ ELEMENT_LAYOUT_AUTHORITY = "p215.3.2e-element-v1"
 EXPRESSION_LAYOUT_AUTHORITY = "p215.3.2e-expr-v1"
 #: P215.3.2e milestone 3.2e-2 procedural/class-property fact-family marker.
 PROCEDURAL_LAYOUT_AUTHORITY = "p215.3.2e-proc-v1"
-#: P215.3.2f typed applicability authority (all compilable DRIVER edges, not a
-#: class-shape whitelist).  Additive 1.0 snapshot payload marker; P215.5 owns v2.
-TYPED_APPLICABILITY_AUTHORITY = "p215.3.2f-v2"
+#: P215.3.2g typed applicability authority (the only synthesized DRIVER bit
+#: producer).  Additive 1.0 snapshot payload marker; P215.5 owns v2.  Any
+#: pre-g marker (including ``p215.3.2f-v2``) is stale/legacy.
+TYPED_APPLICABILITY_AUTHORITY = "p215.3.2g-v1"
 
 
 _PROVENANCE_FAMILIES = (

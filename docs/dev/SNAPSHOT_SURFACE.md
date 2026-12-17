@@ -29,6 +29,7 @@ source 11/11 丢、node.extra 16 条丢 —— 本迭代已全部补齐。
 | 顶层 payload `port_layout_authority`（P215.3.3d） | ✅ 加法元数据 | 值为 `p215.3.3d-v1` 时端口声明布局可用；缺失/未知/未来值按 legacy 端口声明策略加载（端口相关 claim 拒绝）。不是 `SignalGraph.to_dict` 节点/边字段，`SNAPSHOT_VERSION` 仍为 1.0；v2/re-save 仍属 P215.5 |
 | 顶层 payload `element_layout_authority` / `expression_layout_authority`（P215.3.2e-1） | ✅ 加法元数据 | 值分别为 `p215.3.2e-element-v1` / `p215.3.2e-expr-v1` 时元素/表达式布局可用；缺失/未知/未来值按该 fact family 的 legacy 加载，claim 路径强制元素/选择引用为显式 unknown（`query/verification.py`），不是 inert marker。不是 `SignalGraph.to_dict` 节点/边字段，`SNAPSHOT_VERSION` 仍为 1.0；v2/re-save 属 P215.5 |
 | 顶层 payload `procedural_layout_authority`（P215.3.2e-2） | ✅ 加法元数据 | 值为 `p215.3.2e-proc-v1` 时函数 return/formal 与 class-property 布局可用；缺失/未知/未来值按 legacy 加载，claim 路径对 CLASS_PROPERTY、函数返回节点（`_func_info`）或带 `procedural_layout` 标记的节点强制显式 unknown（`query/verification.py`，STALE-SNAPSHOT-PROC）。不是 `SignalGraph.to_dict` 节点/边字段，`SNAPSHOT_VERSION` 仍为 1.0；v2/re-save 属 P215.5 |
+| 顶层 payload `typed_applicability_authority`（P215.3.2g） | ✅ 加法元数据 | 只有值 `p215.3.2g-v1` 时 `typed_applicability` 的 DRIVER 位生产可视为 fresh；**所有**旧值（含 `p215.3.2f-v2`）与缺失/未知/未来值一律加载为 `legacy_typed_applicability=True`。legacy 状态下**任何 bit 级 DRIVER claim**（无论是否带 `typed_parent`/`typed_applicability_parent` 标记）都强制显式 unknown，绝不 verified（`query/verification.py`，STALE-SNAPSHOT-TYPED）。不是 `SignalGraph.to_dict` 节点/边字段，`SNAPSHOT_VERSION` 仍为 1.0；v2/re-save 属 P215.5 |
 
 **旧格式兼容**：from_dict 对缺少相应键的旧快照（含 2026-11-11 前、P213.1 前）
 保持默认值语义（condition_chain=[]、function 标记 False、typed endpoint=None），

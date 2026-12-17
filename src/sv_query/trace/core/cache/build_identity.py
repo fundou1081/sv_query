@@ -12,7 +12,7 @@ from importlib import metadata
 
 from sv_query.session import PACKAGE_VERSION
 
-GRAPH_SEMANTICS_VERSION = "78"  # P215.3.2f: marker schema split (typed_parent + typed_applicability_*)
+GRAPH_SEMANTICS_VERSION = "79"  # P215.3.2g: legacy DRIVER producer deleted; graph shape delta
 GRAPH_CAPABILITY = "graph"
 
 

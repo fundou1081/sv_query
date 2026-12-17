@@ -406,7 +406,8 @@ def _instrument_pass_widths(monkeypatch, node_id: str) -> dict:
 
     wrap(gb_mod.GraphBuilder, "_extract_all_nodes", "extraction")
     wrap(gb_mod.GraphBuilder, "_create_hierarchical_bit_nodes", "bit_expansion")
-    wrap(gb_mod.GraphBuilder, "_expand_slice_bit_nodes", "slice_expansion")
+    # P215.3.2g deleted the legacy `_expand_slice_bit_nodes` stage; the pass
+    # boundary no longer exists.
     wrap(gb_mod.GraphBuilder, "_fix_array_element_widths", "array_pass")
     wrap(bsh_mod.BitSelectHandler, "_create_hierarchical_bit_nodes", "bit_select")
     return records
@@ -421,8 +422,7 @@ def test_idempotence_width_across_actual_pass_boundaries(monkeypatch):
 endmodule""")
     assert records["extraction:after"] == (7, 0)
     for label in ("extraction:after", "bit_expansion:after",
-                  "slice_expansion:after", "array_pass:after",
-                  "bit_select:after"):
+                  "array_pass:after", "bit_select:after"):
         assert records[label] == (7, 0), (label, records)
 
 

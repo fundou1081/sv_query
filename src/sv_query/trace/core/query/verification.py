@@ -152,37 +152,32 @@ def _legacy_procedural_claim_unknown(graph, node_id: str | None) -> bool:
     return _node_is_function_return(graph, str(node_id))
 
 
-def _applicability_child_marker(extra: dict) -> bool:
-    """Non-class-3 typed child marker (new or legacy universal form)."""
-    if extra.get("typed_kind") is not None:
-        return False
-    return (extra.get("typed_parent") is not None
-            or extra.get("typed_applicability_parent") is not None)
-
-
-def _is_typed_applicability_bit(graph, node_id: str | None) -> bool:
-    """A bit child materialized by the direct-copy typed applicability stage."""
-    node = graph.get_node(node_id) if node_id else None
-    if node is None or not getattr(node, "parent", None):
-        return False
-    return any(
-        _applicability_child_marker(edge.extra or {})
-        for src in graph.predecessors(node_id)
-        for edge in graph.get_edges(src, node_id)
-        if edge.kind == EdgeKind.DRIVER)
-
-
 def _legacy_typed_applicability_claim_unknown(graph, node_id: str | None) -> bool:
-    """Unmarked 1.0 snapshot: a typed-applicability bit claim is unknown.
+    """Stale pre-g snapshot: *any* bit-level DRIVER claim is unknown.
 
-    P215.3.2f widens typed bit production from a class whitelist to every
-    compilable DRIVER edge.  A stale payload without the additive marker may
-    carry direct-copy bit children whose legacy applicability is not the same
-    fact, so the claim must fail closed (P215.5 owns snapshot v2).
+    P215.3.2g made ``typed_applicability`` the only synthesized DRIVER bit
+    producer and bumped the freshness authority to ``p215.3.2g-v1``.  A
+    pre-g payload (``p215.3.2f-v2`` or absent) may therefore contain an
+    *unmarked* legacy bit edge that the deleted producer would have emitted,
+    so the marker-only test is not enough: fail closed on every bit-level
+    DRIVER claim regardless of whether it carries ``typed_parent`` /
+    ``typed_applicability_parent`` (P215.5 owns snapshot v2).
     """
     if not getattr(graph, "legacy_typed_applicability", False):
         return False
-    return _is_typed_applicability_bit(graph, node_id)
+    node = graph.get_node(node_id) if node_id else None
+    if node is None:
+        return False
+    if getattr(node, "parent", None):
+        return True
+    for src in graph.predecessors(node_id):
+        src_node = graph.get_node(src)
+        if src_node is None or not getattr(src_node, "parent", None):
+            continue
+        if any(edge.kind == EdgeKind.DRIVER
+               for edge in graph.get_edges(src, node_id)):
+            return True
+    return False
 
 
 def _provenance_claim_unknown(graph, node_id: str | None) -> bool:

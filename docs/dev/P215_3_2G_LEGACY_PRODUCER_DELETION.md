@@ -82,8 +82,10 @@ G1 / G2 resolution: G1-DELETE + G2-ZERO (one decision, not two alternatives).
       (bit_expansion.py:104-150).
 
   Retain:
-    - `typed_applicability` as the ONLY DRIVER bit producer
-      (typed_applicability.py:28-42; endpoint_compiler.py:438-466)
+    - `typed_applicability` as the only **synthesized** DRIVER bit producer
+      (typed_applicability.py:28-42; endpoint_compiler.py:438-466).
+      Explicit RTL select edges created by the extractor are not synthesized
+      and are not covered by this "only" (see §2.0).
     - `create_hierarchical_bit_nodes` (structural BIT_SELECT/node creation;
       it emits no DRIVER edge)
     - `expand_bus_conn_bit_bridges` (CONNECTION edge kind only)
@@ -612,10 +614,15 @@ Step 0  MUST run BEFORE any deletion. Freeze `e06cc9d6`; in a pyslang
         read-only census on golden_mini, scheduler_minimal, scope_contract,
         generate_forms and every §6 synthetic shape. Record per edge:
         origin/class (§2.0), compiler result, final-graph identity set,
-        plan identity set, legacy emission set, non-applicable reason.
-        No code change in this step. Gate: every DRIVER edge has exactly one
-        classification; Z1/Z2/Z3/Z4 green on the frozen tree. If the census
-        is red, stop and fix/re-scope; deletion is not attempted.
+        plan identity set, legacy emission set, non-applicable reason, and
+        for each deleted non-applicable legacy identity its classification
+        "fabricated/unknown" (declaration-width or Verilator cross-check where
+        cheap). No code change in this step. Gate: every DRIVER edge has
+        exactly one classification; Z1 (applicable plan completeness) green on
+        the frozen tree; every non-applicable legacy emission is recorded as
+        the deletion target (fabricated/unknown), not a retained fact. Z2/Z3/Z4
+        are proven green by the post-deletion census. If Z1 is red, stop and
+        fix/re-scope; deletion is not attempted.
 
 Step 1  Remove the `slice_bits` stage and `expand_slice_bit_nodes` body.
         Keep `create_hierarchical_bit_nodes` and CONNECTION bridges.
@@ -688,12 +695,12 @@ Rollback / controls
 | F-G-CLASS4-COND | `always_comb if(c) q=a; else q=b;` | 2×8 typed, conditions kept | same; `driver_count=2` | branch collapse fails |
 | F-G-CENSUS | corpora + all shapes | no single classification | every DRIVER edge classified by origin; zero unclassified; zero plan/refusal contradiction | reviewer probe; print table |
 | F-G-ZERO-UNMARKED | canonical/scope/generate | synthesized legacy bits exist for `missing_driver` | **synthesized** unmarked DRIVER bit edges == 0; explicit RTL select edges allowed | the census must fail pre-change |
-| F-G-NONAPP-MULTIDIM | `logic [15:0] a; logic [1:0][7:0] p; assign p=a;` | coarse; no flat bits | coarse only; no bit DRIVER | no `p[0]`/`p[1]` fabricated |
-| F-G-NONAPP-ELEMENT | `assign p[0]=8'h5A;` / `assign p[0][7:4]=a;` | typed `[]`; legacy slice may emit for element+range | coarse only; zero DRIVER bit | direct `compile_edge == []` assertion |
+| F-G-NONAPP-MULTIDIM | `logic [15:0] a; logic [1:0][7:0] p; assign p=a;` | coarse; no flat bits | coarse only; no synthesized bit DRIVER (explicit carrier allowed) | no `p[0]`/`p[1]` fabricated |
+| F-G-NONAPP-ELEMENT | `assign p[0]=8'h5A;` / `assign p[0][7:4]=a;` | typed `[]`; legacy slice may emit for element+range | coarse only; zero **synthesized** DRIVER bit (an explicit RTL carrier is allowed) | direct `compile_edge == []` assertion |
 | F-G-NONAPP-DYNAMIC | `q[idx]=a;` / `y=a[idx];` | COARSE; no plan | coarse only | no `[?]`/`_bus_bit` guess |
 | F-G-NONAPP-CONCAT | `assign y[7:4]={a,b};` | no pair plan; legacy string gate may refuse | coarse only | no leaf zip / no fabricated bits |
 | F-G-NONAPP-CAST | `assign y[7:4]=$signed(a[3:0]);` | no plan | coarse only | no cast-stripping guess |
-| F-G-NONAPP-UNARY | `assign y[7:4]=~a[3:0];` | legacy `_unary_slice_expr` emits 4 bits | coarse only; zero DRIVER bit | pre-change build must show 4 legacy bits |
+| F-G-NONAPP-UNARY | `assign y[7:4]=~a[3:0];` | legacy `_unary_slice_expr` emits 4 bits | coarse only; zero **synthesized** DRIVER bit (explicit carrier allowed) | pre-change build must show 4 legacy bits |
 | F-G-NONAPP-PARAMREP | `{N{a[1]}}` / parameterized repeat count | no plan or legacy guess | coarse only | no name/count guess |
 | F-G-NONAPP-UNKNOWN-WIDTH | slice destination with unresolved source width | legacy `_bus_bit` index fallback | coarse only | no `(1,0)`/index fallback |
 | F-G-NONAPP-MISSING-DRIVER | scope_contract `missing_driver` shapes | 8 legacy bit edges | coarse only; no bit DRIVER | `missing_driver` stays explicit |
@@ -788,17 +795,21 @@ New: sim/tests/unit/test_p215_3_2g_legacy_deletion.py
 
 Census implementation (read-only, executable, in a pyslang env; MUST run
 before deletion):
+  P2-A scope: plan/identity/`[]`/`None` checks are evaluated only on
+  **parent/coarse** DRIVER edges (edges not produced by expansion).  Marked
+  per-bit children are the materialization; they may have `compile_edge ==
+  false` and must not be treated as refusals themselves.
   Classify every DRIVER edge by origin (§2.0). For each corpus/fixture:
     - explicit RTL select edges (both endpoints extractor-created width-1/
       range nodes) are allowed unmarked; assert they are retained;
     - every synthesized DRIVER bit edge has `typed_parent` or
       `typed_applicability_parent`;
-    - for every DRIVER edge with non-empty `compile_edge`, the final-graph
-      identity set for that parent == the plan identity set (set equality;
-      the extractor carrier may satisfy the identity, so "typed added ==
-      plan size" is NOT the assertion);
-    - every DRIVER edge with `[]`/`None` has no synthesized DRIVER bit edge
-      (coarse/explicit carrier only).
+    - for every parent DRIVER edge with non-empty `compile_edge`, the
+      final-graph identity set for that parent == the plan identity set (set
+      equality; the extractor carrier may satisfy the identity, so "typed
+      added == plan size" is NOT the assertion);
+    - every parent DRIVER edge with `[]`/`None` has no synthesized DRIVER bit
+      child (coarse/explicit carrier only).
   For the pre-change comparison, invoke the legacy producer on a frozen copy
   (test-only helper) and record its bit set; the test fails on the pre-change
   tree for at least one non-applicable fixture (e.g. `~` slice).
@@ -935,11 +946,13 @@ B6  The design worktree has no `pyslang`, but the review/implementation
     card is only the static branch inventory. If the implementation
     environment lacks pyslang, census execution is blocked and deletion must
     not start.
-B7  If the Step-0 census shows the canonical corpora contain no legacy-only
-    bits at all, the graph delta may be zero and the cache bump could be
-    reconsidered. That is not the expected case (scope_contract
-    `missing_driver` rows), and the bump must be decided from the executed
-    census, not assumed either way.
+B7  The cache/snapshot bump is MANDATORY (§0/§7), not a judgement call: the
+    executed Step-0 census must be used only to *enumerate* the graph delta
+    (which shapes lose which fabricated legacy identities), never to decide
+    whether to bump. The expected case is non-zero (scheduler_minimal's
+    element-only legacy bits; the deleted L4/L5/S1 branches); if a corpus
+    showed no delta the version still moves because the producer set and
+    stage order changed.
 ```
 
 **Readiness**: ready for an independent **design re-review**. P1-1 is closed

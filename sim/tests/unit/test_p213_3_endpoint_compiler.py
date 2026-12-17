@@ -29,7 +29,6 @@ from sv_query.trace.unified_tracer import UnifiedTracer
 
 
 def _build(monkeypatch, src: str):
-    monkeypatch.setenv("SVQ_TYPED_DRIVER", "1")
     tracer = UnifiedTracer(sources={"t.sv": src}, log_level="ERROR")
     graph = tracer.build_graph()
     ctx = GraphBuildContext(graph=graph, adapter=tracer._adapter,

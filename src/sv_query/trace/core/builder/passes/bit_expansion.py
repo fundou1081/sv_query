@@ -1,327 +1,18 @@
 from __future__ import annotations
 
 import logging
-import re
 
 from ...._safe import safe_attr, safe_str
 from ...graph.bit_metadata import apply_element_bit_metadata
-from ...graph.conditional_branch import is_conditional_branch
 from ...graph.models import EdgeKind, NodeKind, TraceEdge, TraceNode
-from ...graph.typed_parent import has_typed_parent_marker
-from ...semantic.driver_contract import get_resolved_driver
 from ...semantic.layout_resolver import (
     declared_port_ids,
     has_authoritative_layout,
-    signal_packed_dims,
 )
 from ..context import GraphBuildContext
 
 logger = logging.getLogger(__name__)
 
-
-def expand_slice_bit_nodes(ctx: GraphBuildContext) -> None:
-    """[iter_291 / PLAN P5.4 F3] 把切片赋值展开成**逐位节点 + 位对位 DRIVER**。
-
-    背景：`assign y[7:4] = a;` 只在图里产生 slice 节点 `y[7:4]` 和一条
-    `a → y[7:4]` 的总线 DRIVER，查询 `y[5]` 只能回答 `a`（粗粒度）。
-    本 pass 对**显式切片**建逐位节点，让查询能回答 `a[1]`：
-
-      低位对齐（SV 声明序，与 iter_143 一致）:
-        LHS 切片 X[hi:lo] (hi>lo)      bit k ← 源 bus/slice 的 bit k
-        RHS 切片 S[hi:lo] (hi>lo)      bus[k] ← S[lo+k]
-
-    约束（避免造假节点 / 爆炸）：
-      - 只处理**显式切片节点**（id 带 `[hi:lo]`、hi>lo、宽度 = 源宽）
-      - 无符号常量源逐位展开；有符号常量/未知宽度 placeholder 保守回退
-      - 窄无符号源高位补 1'b0；有符号窄源暂不扩高位（方向未定）
-      - 逐位节点**不加 BIT_SELECT 聚合边**（iter_143 的教训：避免父总线提升
-        把兄弟位的驱动带回来）
-      - 新节点总量上限 20000；超限显式 warning 并停止（不静默截断）
-    """
-    from ...graph.models import NodeKind, TraceEdge
-
-    MAX_NEW_NODES = 20000
-    import re as _re
-
-    SLICE_RE = _re.compile(r"^(?P<base>.+?)\[(?P<hi>\d+):(?P<lo>\d+)\]$")
-    new_nodes = 0
-
-    def _slice_range(node_id: str):
-        m = SLICE_RE.match(node_id)
-        if not m:
-            return None
-        hi, lo = int(m.group("hi")), int(m.group("lo"))
-        return m.group("base"), hi, lo
-
-    def _ensure_bit(base: str, bit: int):
-        nonlocal new_nodes
-        bit_id = f"{base}[{bit}]"
-        if bit_id in ctx.graph._node_data:
-            return bit_id
-        base_node = ctx.graph.get_node(base)
-        if base_node is None:
-            return None
-        if new_nodes >= MAX_NEW_NODES:
-            logger.warning(
-                "_expand_slice_bit_nodes: 新增位节点达到上限 %d，停止展开（图可能不完整）",
-                MAX_NEW_NODES,
-            )
-            return None
-        ctx.graph.add_trace_node(TraceNode(
-            id=bit_id,
-            name=f"{base.rsplit('.', 1)[-1]}[{bit}]",
-            module=getattr(base_node, "module", ""),
-            kind=NodeKind.SIGNAL,
-            width=(0, 0),
-            parent=base,
-            parent_bit_start=bit,
-            parent_bit_end=bit,
-            bit_range=f"[{bit}]",
-            # [iter_304 / PLAN P13.3] 位节点继承声明 signedness（供输出/扩展判断）
-            is_signed=getattr(base_node, "is_signed", None),
-        ))
-        new_nodes += 1
-        return bit_id
-
-    def _width_of(node) -> int | None:
-        w = getattr(node, "width", None)
-        if isinstance(w, (tuple, list)) and len(w) >= 2:
-            try:
-                return abs(int(w[0]) - int(w[1])) + 1
-            except (TypeError, ValueError):
-                return None
-        return None
-
-    def _slice_bit(msb: int, lsb: int, k: int) -> int:
-        return lsb + k if msb > lsb else lsb - k
-
-    def _bus_bit(node, k: int) -> int:
-        w = getattr(node, "width", None)
-        if isinstance(w, (tuple, list)) and len(w) >= 2:
-            return int(w[1]) + k if int(w[0]) > int(w[1]) else int(w[1]) - k
-        return k
-
-    def _add_driver(src_bit: str, dst_bit: str, *, edge=None) -> None:
-        if src_bit is None or dst_bit is None:
-            return
-        existing = ctx.graph._edge_data.get((src_bit, dst_bit), [])
-        # P215.3.2f expansion-level dedupe: if the typed producer already
-        # materialized this exact (src_bit,dst_bit) for the same (src,dst)
-        # expansion group, the legacy producer must not add a second edge.
-        # Group-level (not full assignment identity) so a mixed applicable/
-        # non-applicable group still yields exactly one producer per identity
-        # (F-MIXED-GROUP); conditional branches are already materialized by the
-        # typed stage, which is branch-aware.
-        if edge is not None and any(
-            e.kind == EdgeKind.DRIVER
-            and (
-                ((e.extra or {}).get("typed_parent") == getattr(edge, "src", None)
-                 and (e.extra or {}).get("typed_parent_dst") == getattr(edge, "dst", None))
-                or ((e.extra or {}).get("typed_applicability_parent") == getattr(edge, "src", None)
-                    and (e.extra or {}).get("typed_applicability_parent_dst") == getattr(edge, "dst", None))
-            )
-            for e in existing
-        ):
-            return
-        same_identity = [e for e in existing
-                         if e.kind == EdgeKind.DRIVER
-                         and not has_typed_parent_marker(e)]
-        conditional = is_conditional_branch(edge)
-        if same_identity:
-            if not conditional:
-                return
-            # Conditional branches can share a source literal but differ by
-            # condition.  Keep each branch edge, skip only an identical one.
-            if any(
-                is_conditional_branch(e)
-                and e.assign_type == (getattr(edge, "assign_type", "continuous") or "continuous")
-                and e.condition == (getattr(edge, "condition", "") or "")
-                and e.condition_chain == list(getattr(edge, "condition_chain", ()) or ())
-                for e in same_identity
-            ):
-                return
-        extra = {"conditional_branch": True} if conditional else {}
-        ctx.graph.add_trace_edge(TraceEdge(
-            src=src_bit, dst=dst_bit, kind=EdgeKind.DRIVER,
-            assign_type=getattr(edge, "assign_type", "continuous") or "continuous",
-            condition=getattr(edge, "condition", "") or "",
-            condition_chain=list(getattr(edge, "condition_chain", ()) or ()),
-            source_location=getattr(edge, "source_location", None),
-            extra=extra))
-
-    for (src, dst), edges in list(ctx.graph._edge_data.items()):
-        if not any(e.kind == EdgeKind.DRIVER for e in edges):
-            continue
-        src_node = ctx.graph.get_node(src)
-        dst_node = ctx.graph.get_node(dst)
-        if src_node is None or dst_node is None:
-            continue
-
-        # [iter_352 / PLAN P51.2] 只有“直接拷贝”边才做位展开。
-        # expression 是整条 RHS 表达式；例如 full = (... && wr_ptr_reg[4:0] ...)
-        # 的 leaf edge expression 仍是长表达式，不能把 wr_ptr_reg[4:0]
-        # 当成 full 的 5 位 RHS 展开（否则会造 full[0..4] 假位节点）。
-        def _direct_expr(e, src=src) -> bool:
-            expr = (getattr(e, "expression", "") or "").strip()
-            if not expr:
-                return True
-            short = src.rsplit(".", 1)[-1]
-            return expr in (src, short)
-
-        def _unary_slice_expr(e, src=src) -> bool:
-            # Exactly `~<src-slice>` / `!<src-slice>` is a bitwise copy of
-            # dependencies.  Comparisons/reductions are not.
-            if ":" not in src:
-                return False
-            expr = (getattr(e, "expression", "") or "").strip()
-            if not expr or expr[0] != "~":
-                return False  # `!` is logical, not bitwise copy
-            operand = expr[1:].strip()
-            return operand in (src, src.rsplit(".", 1)[-1])
-
-        if not any(_direct_expr(e) or _unary_slice_expr(e)
-                   for e in edges if e.kind == EdgeKind.DRIVER):
-            continue
-
-        driver_edge = next(
-            (e for e in edges if e.kind == EdgeKind.DRIVER), None)
-        dst_slice = _slice_range(dst)
-        src_slice = _slice_range(src)
-
-        def _const_literal(token: str):
-            tok = (token or "").strip().replace("_", "")
-            m = re.match(
-                r"^(-?)(\d+)'([sS]?)([bodhBODH])([0-9a-fA-F]+)$", tok)
-            if not m:
-                return None
-            width = int(m.group(2))
-            signed = bool(m.group(3)) or m.group(1) == "-"
-            base = {"b": 2, "o": 8, "d": 10, "h": 16}[m.group(4).lower()]
-            try:
-                value = int(m.group(5), base)
-            except ValueError:
-                return None
-            if m.group(1) == "-":
-                value = (-value) & ((1 << max(width, 1)) - 1)
-            return value, width, signed
-
-        def _const_bit(value: int, width: int, bit: int) -> str:
-            if bit < 0 or bit >= width:
-                return "1'b0"
-            return f"1'b{(value >> bit) & 1}"
-
-        # --- LHS 切片: X[hi:lo] = source ---
-        if dst_slice is not None:
-            base, hi, lo = dst_slice
-            width = abs(hi - lo) + 1
-            if src_slice is not None:
-                sbase, shi, slo = src_slice
-                if (abs(shi - slo) + 1) != width:
-                    continue
-                for k in range(width):
-                    _add_driver(_ensure_bit(sbase, _slice_bit(shi, slo, k)),
-                                _ensure_bit(base, _slice_bit(hi, lo, k)),
-                                edge=driver_edge)
-            elif src_node.kind.name == "CONST":
-                edge_expr = next(
-                    (getattr(e, "expression", "") for e in edges
-                     if e.kind == EdgeKind.DRIVER and getattr(e, "expression", "")),
-                    "")
-                parsed = _const_literal(edge_expr or src)
-                # Signed constants need full SV sign-extension semantics;
-                # do not fabricate zero bits for them.  Unsigned constants
-                # map exactly.
-                if parsed is not None and not parsed[2]:
-                    value, cwidth, _signed = parsed
-                    for k in range(width):
-                        _add_driver(
-                            _const_bit(value, cwidth, k),
-                            _ensure_bit(base, _slice_bit(hi, lo, k)),
-                            edge=driver_edge)
-                continue
-            elif src_node.kind.name in ("OP_TERNARY", "OP_CASE"):
-                continue  # 运算节点：值位映射不在本版
-            else:
-                if (src_node.extra or {}).get("placeholder"):
-                    # Unary/unsized literal placeholders have no trustworthy
-                    # width/sign; keep the coarse edge instead of fabricating.
-                    continue
-                src_w = _width_of(src_node)
-                signed_src = bool(getattr(src_node, "is_signed", False))
-                limit = min(width, src_w) if src_w else width
-                for k in range(limit):
-                    _add_driver(_ensure_bit(src, _bus_bit(src_node, k)),
-                                _ensure_bit(base, _slice_bit(hi, lo, k)),
-                                edge=driver_edge)
-                if width > limit and not signed_src:
-                    # Unsigned zero-extension is exact.  Signed extension is
-                    # deferred until ascending declaration orientation is
-                    # authoritative at this stage.
-                    for k in range(limit, width):
-                        _add_driver(
-                            "1'b0",
-                            _ensure_bit(base, _slice_bit(hi, lo, k)),
-                            edge=driver_edge)
-            continue
-
-        # --- RHS 切片: bus = S[hi:lo] ---
-        if src_slice is not None and "[" not in dst:
-            sbase, shi, slo = src_slice
-            width = abs(shi - slo) + 1
-            dst_width = dst_node.width if isinstance(dst_node.width, tuple) else None
-            if dst_node.kind.name in ("CONST", "OP_TERNARY", "OP_CASE"):
-                continue
-            dst_w = None
-            if dst_width is not None and dst_width[0] != dst_width[1]:
-                dst_w = abs(int(dst_width[0]) - int(dst_width[1])) + 1
-            limit = min(width, dst_w) if dst_w is not None else width
-            for k in range(limit):
-                _add_driver(_ensure_bit(sbase, _slice_bit(shi, slo, k)),
-                            _ensure_bit(dst, _bus_bit(dst_node, k)),
-                            edge=driver_edge)
-
-    logger.debug("_expand_slice_bit_nodes: 新增 %d 个位节点", new_nodes)
-
-
-
-
-def _instance_module_for_node(ctx: GraphBuildContext, node_id: str):
-    """Resolve a graph node id to its instance module and relative path."""
-    best_path = ""
-    best_module = None
-    best_relative = ""
-    for path, module in ctx.instance_paths or []:
-        path = str(path)
-        if node_id == path:
-            relative = ""
-        else:
-            prefix = path + "."
-            if node_id[:len(prefix)] != prefix:
-                continue
-            relative = node_id[len(prefix):]
-        if len(path) >= len(best_path):
-            best_path, best_module, best_relative = path, module, relative
-    return best_module, best_relative
-
-
-def _whole_multidim_packed_endpoint(ctx: GraphBuildContext, node_id: str) -> bool:
-    """Same whole-multidim decision as resolved drivers, using the shared map."""
-    if not node_id or ctx is None or ctx.adapter is None or not ctx.instance_paths:
-        return False
-    module, relative = _instance_module_for_node(ctx, node_id)
-    if module is None or not relative:
-        return False
-    dims = signal_packed_dims(ctx.adapter, module, relative)
-    return bool(dims and dims > 1)
-
-def _whole_multidim_packed_driver(edge) -> bool:
-    """True when a driver carries a whole multidim packed ref (P215.3.2e pending)."""
-    driver = get_resolved_driver(edge)
-    if driver is None:
-        return False
-    refs = (*((driver.dst_ref,) if driver.dst_ref is not None else ()), *driver.refs)
-    return any(getattr(ref, "packed_dims", 1) > 1
-               and getattr(ref, "select", None) is None for ref in refs)
 
 def expand_bus_conn_bit_bridges(ctx: GraphBuildContext):
     """[iter_137 A2 位对位] 同宽同构 bus↔bus CONNECTION 的位级桥边.
@@ -463,6 +154,9 @@ def create_hierarchical_bit_nodes(ctx: GraphBuildContext):
         (top.pkt.addr -> top.pkt) + (top.pkt.addr[3:0] -> top.pkt.addr)
     - 设 RangeSelect 4 属性 (bit_range / parent_bit_start / parent_bit_end / width)
     - ElementSelect 只创 BIT_SELECT 边, 不设 4 属性 (跟路径 A 一致)
+
+    P215.3.2g: this structural pass creates bit nodes and BIT_SELECT edges
+    only; it never emits a DRIVER edge.
     """
     from ...extractors._common import iter_bit_selects
 
@@ -647,12 +341,11 @@ def create_hierarchical_bit_nodes(ctx: GraphBuildContext):
                 ctx.graph.add_trace_edge(agg_edge)
 
 
-
 def synthesize_missing_bit_bridges(ctx: GraphBuildContext) -> None:
-    """[iter_293 / PLAN P5.5 F4] bus↔bus 连接/赋值的位桥（缺位一侧合成位节点）。
+    """[iter_293 / PLAN P5.5 F4] bus↔bus **CONNECTION** 的位桥（缺位一侧合成位节点）。
 
     iter_137/143 的位桥只在**两侧位节点都已存在**时补边；纯总线连接
-    （`sub .y(w)`、`assign y = a`）两侧都没有位节点 → 位查询停在总线。
+    （`sub .y(w)`）两侧都没有位节点 → 位查询停在总线。
 
     本 pass 的两种模式（环境变量 `SVQ_BIT_BRIDGE`）：
       - `one`（默认）: 只处理**一侧已有位节点**的连接 —— 给缺位一侧补位节点，
@@ -660,8 +353,12 @@ def synthesize_missing_bit_bridges(ctx: GraphBuildContext) -> None:
       - `full`: 纯总线连接也两侧合成位节点（`i ↔ i` 同索引），位查询可全贯通；
         图会变大（verilog-axi 实测见迭代记录），需显式开启。
 
-    覆盖两类边：CONNECTION（端口/网络连接）与 DRIVER（`assign bus = bus`）。
-    合成节点**不加 BIT_SELECT 聚合边**（防父总线提升污染），并受总量上限保护。
+    P215.3.2g: only `EdgeKind.CONNECTION` groups are bridged.  The former
+    equal-width DRIVER (`assign bus = bus`) branch was deleted with the legacy
+    DRIVER producer; `SVQ_BIT_BRIDGE` now narrows to CONNECTION synthesis only
+    and can never re-enable a DRIVER producer.  Synthesized nodes never get a
+    BIT_SELECT aggregation edge (avoids parent-bus promotion pollution) and are
+    bounded by the total-node cap.
     """
     import os as _os
 
@@ -728,7 +425,7 @@ def synthesize_missing_bit_bridges(ctx: GraphBuildContext) -> None:
         new_edges += 1
 
     # 最多 3 轮：合成位节点会让"另一侧有位"的 pair 变为可处理（端口/内部
-    # DRIVER 的先后顺序不应影响结果）。稳定或达上限即停。
+    # 的先后顺序不应影响结果）。稳定或达上限即停。
     def _is_bit_like(nid: str) -> bool:
         """[iter_307 / PLAN P13.6] 位节点 vs unpacked array 元素节点。
 
@@ -745,10 +442,7 @@ def synthesize_missing_bit_bridges(ctx: GraphBuildContext) -> None:
         for (src, dst), edges in list(ctx.graph._edge_data.items()):
             if _is_bit_like(src) or _is_bit_like(dst):
                 continue
-            kinds = {e.kind for e in edges}
-            is_conn = EdgeKind.CONNECTION in kinds
-            is_drv = EdgeKind.DRIVER in kinds
-            if not (is_conn or is_drv):
+            if EdgeKind.CONNECTION not in {e.kind for e in edges}:
                 continue
             src_node = ctx.graph.get_node(src)
             dst_node = ctx.graph.get_node(dst)
@@ -769,29 +463,6 @@ def synthesize_missing_bit_bridges(ctx: GraphBuildContext) -> None:
                 if not w or w <= 1 or w != width_of(dst_node):
                     continue
 
-            # DRIVER 只对**直接拷贝**（assign y = a）做同索引位桥：
-            # 算术/逻辑表达式（s = a + b）的位映射不是同索引（进位/移位），
-            # 合成会给出错误的位依赖。CONNECTION 是网络连接，同索引恒成立。
-            if is_drv and not is_conn:
-                src_short = src.rsplit(".", 1)[-1]
-                drv_edges = [e for e in edges if e.kind == EdgeKind.DRIVER]
-                if not drv_edges or any((e.expression or "") != src_short for e in drv_edges):
-                    continue
-                # Whole multidim packed layout is authoritative now, but element
-                # identity/bit expansion waits for P215.3.2e.  Expanding it here
-                # would make element p[0] collide with bit p[0].
-                if any(_whole_multidim_packed_driver(e) for e in drv_edges):
-                    continue
-                if (_whole_multidim_packed_endpoint(ctx, src)
-                        or _whole_multidim_packed_endpoint(ctx, dst)):
-                    continue
-                # dst 已有位级驱动（多驱动/部分赋值）→ 不做，避免把总线拷贝
-                # 混进已有位驱动（语义是多驱动解析，不是同索引覆盖）
-                if any(f"{dst}[{i}]" in ctx.graph._node_data
-                       and any(True for _ in ctx.graph.predecessors(f"{dst}[{i}]"))
-                       for i in range(w)):
-                    continue
-
             src_has = has_bits(src, w)
             dst_has = has_bits(dst, w)
             if src_has and dst_has:
@@ -799,11 +470,10 @@ def synthesize_missing_bit_bridges(ctx: GraphBuildContext) -> None:
             if mode != "full" and not (src_has or dst_has):
                 continue  # one 模式：纯总线不合成
 
-            edge_kind = EdgeKind.CONNECTION if is_conn else EdgeKind.DRIVER
             for i in range(w):
                 sb = ensure_bit(src, i) if (mode == "full" or src_has or dst_has) else None
                 db = ensure_bit(dst, i) if (mode == "full" or src_has or dst_has) else None
-                add_edge(sb, db, edge_kind)
+                add_edge(sb, db, EdgeKind.CONNECTION)
 
         if (new_nodes, new_edges) == (before_nodes, before_edges):
             break

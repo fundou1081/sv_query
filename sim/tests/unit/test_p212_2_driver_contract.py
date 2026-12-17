@@ -54,7 +54,6 @@ def test_select_info_is_optional_json_safe():
 def test_real_assign_edge_carries_driver_when_enabled(monkeypatch):
     from sv_query.trace.unified_tracer import UnifiedTracer
 
-    monkeypatch.setenv("SVQ_TYPED_DRIVER", "1")
     tracer = UnifiedTracer(sources={"t.sv": """
 module top(input logic [3:0] a, output logic [7:0] y);
   assign y = a;

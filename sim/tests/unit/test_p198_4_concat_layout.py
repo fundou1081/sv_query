@@ -117,10 +117,12 @@ def test_descending_packed_concat_maps_correct_bits(tmp_path):
              for e in edges if e.assign_type == "continuous"}
     assert ("top.a[0:1]", "top.y[0:1]") in pairs
     assert ("top.b[0:1]", "top.y[2:3]") in pairs
-    assert ("top.a[0]", "top.y[0]") in pairs
-    assert ("top.a[1]", "top.y[1]") in pairs
-    assert ("top.b[0]", "top.y[2]") in pairs
-    assert ("top.b[1]", "top.y[3]") in pairs
+    # P215.3.2g: concatenation is a non-applicable shape; the segment carriers
+    # are coarse and no synthesized per-bit identity is fabricated for them.
+    assert ("top.a[0]", "top.y[0]") not in pairs
+    assert ("top.a[1]", "top.y[1]") not in pairs
+    assert ("top.b[0]", "top.y[2]") not in pairs
+    assert ("top.b[1]", "top.y[3]") not in pairs
 
 
 def test_single_bit_slice_lhs_concat_has_refs(tmp_path):
@@ -138,7 +140,7 @@ def test_single_bit_slice_lhs_concat_has_refs(tmp_path):
         assert edge.expr_id and edge.assignment_id
 
 
-def test_descending_multi_bit_split_expands_per_bit(tmp_path):
+def test_descending_multi_bit_split_keeps_explicit_bit_and_coarse_segment(tmp_path):
     from sv_query.trace.unified_tracer import UnifiedTracer
     sv = tmp_path / "dsplit.sv"
     sv.write_text(
@@ -147,13 +149,19 @@ def test_descending_multi_bit_split_expands_per_bit(tmp_path):
         "endmodule\n")
     tracer = UnifiedTracer(sources={str(sv): sv.read_text()}, log_level="ERROR")
     graph = tracer.build_graph()
-    assert {r.id for r in tracer.trace_fanin("top.y[1]")} == {"top.a[0]"}
-    assert {r.id for r in tracer.trace_fanin("top.y[2]")} == {"top.a[1]"}
+    # An explicit single-bit concat element (y[3]) stays a real select edge.
     assert {r.id for r in tracer.trace_fanin("top.y[3]")} == {"top.a[2]"}
-    assert graph is not None
+    # P215.3.2g: the multi-bit concat remainder (y[2:0]) is non-applicable and
+    # keeps only coarse segment carriers; no per-bit identity is fabricated.
+    pairs = {(e.src, e.dst) for (_, _), edges in graph._edge_data.items()
+             for e in edges if e.assign_type == "continuous"}
+    assert ("top.a[1:0]", "top.y[2:1]") in pairs
+    assert ("top.b", "top.y[0]") in pairs
+    assert {r.id for r in tracer.trace_fanin("top.y[1]")} == set()
+    assert {r.id for r in tracer.trace_fanin("top.y[2]")} == set()
 
 
-def test_descending_wide_rhs_keeps_per_bit_fanin(tmp_path):
+def test_descending_wide_rhs_keeps_coarse_segment_fanin(tmp_path):
     from sv_query.trace.unified_tracer import UnifiedTracer
     sv = tmp_path / "wide.sv"
     sv.write_text(
@@ -163,10 +171,12 @@ def test_descending_wide_rhs_keeps_per_bit_fanin(tmp_path):
         "endmodule\n")
     tracer = UnifiedTracer(sources={str(sv): sv.read_text()}, log_level="ERROR")
     tracer.build_graph()
-    assert {r.id for r in tracer.trace_fanin("top.y0[0]")} == {"top.a[0]"}
-    assert {r.id for r in tracer.trace_fanin("top.y0[1]")} == {"top.a[1]"}
-    assert {r.id for r in tracer.trace_fanin("top.y1[0]")} == {"top.a[2]"}
-    assert {r.id for r in tracer.trace_fanin("top.y1[1]")} == {"top.a[3]"}
+    # P215.3.2g: concat is non-applicable; a bit lookup resolves through the
+    # coarse segment carrier, not a fabricated per-bit identity.
+    assert {r.id for r in tracer.trace_fanin("top.y0[0]")} == {"top.a[1:0]"}
+    assert {r.id for r in tracer.trace_fanin("top.y0[1]")} == {"top.a[1:0]"}
+    assert {r.id for r in tracer.trace_fanin("top.y1[0]")} == {"top.a[3:2]"}
+    assert {r.id for r in tracer.trace_fanin("top.y1[1]")} == {"top.a[3:2]"}
 
 
 def test_ascending_part_select_bit_fanin_drops_duplicate_aggregate(tmp_path):
