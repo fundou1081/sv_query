@@ -53,9 +53,13 @@ def test_scope_driver_dispositions_account_for_every_edge():
     stats = tracer._endpoint_bind_stats
     assert stats.missing_driver == 0
     assert stats.skipped == 0
-    assert stats.bound == 57
-    assert tags == {"": 57, "function_summary": 9, "missing_driver": 8,
-                    "unresolved_source": 2, "dynamic_source": 1}
+    # P215.3.2e-2 WIP (W-P1-1): the function-return edge `m_usercall.f ->
+    # m_usercall.y` now re-binds with semantic endpoints, moving one edge from
+    # `unresolved_source` to bound (57 -> 58); every other disposition is
+    # unchanged and the invariant above proves no bound edge lacks endpoints.
+    assert stats.bound == 58
+    assert tags == {"": 58, "function_summary": 9, "missing_driver": 8,
+                    "unresolved_source": 1, "dynamic_source": 1}
     assert stats.bound + stats.unsupported == sum(tags.values())
 
 

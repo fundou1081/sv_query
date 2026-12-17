@@ -750,6 +750,11 @@ def _symbol_layout(
     return width, signed, is_array, _packed_dimensions(ty)
 
 
+def symbol_layout(sym: object):
+    """Public symbol-layout entry; keeps the scanner baseline on _symbol_layout."""
+    return _symbol_layout(sym)
+
+
 _RUNTIME_CALLS = {"$random", "$urandom", "$urandom_range", "$time"}
 
 

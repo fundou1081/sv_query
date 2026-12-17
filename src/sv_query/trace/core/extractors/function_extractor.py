@@ -1017,27 +1017,14 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
                             full_expression=func_name,
                             op="Call",
                         )
-                        ret_edge = h.edge_factory.make_edge(
+                        result.edges.append(h.edge_factory.make_edge(
                             src=func_return_id,
                             dst=dst_id,
                             kind=EdgeKind.DRIVER,
                             assign_type="continuous",
                             ctx=ctx,
                             source=func_source,
-                        )
-                        ret_width, ret_signed = _subroutine_return_layout(task_def)
-                        attach_resolved_driver(ret_edge, ResolvedDriver(
-                            dst=dst_id,
-                            refs=(DriverRef.from_node_fact(
-                                node_id=func_return_id,
-                                base_id=func_return_id,
-                                width=ret_width, signed=ret_signed,
-                                array_element=False, select=None,
-                                packed_dims=1),),
-                            source_text=func_name,
-                            direct_copy=True,
                         ))
-                        result.edges.append(ret_edge)
 
                 if rhs_ast:
                     # 用 _get_all_signals 提取所有信号

@@ -16,10 +16,13 @@ explicit unknown.
 """
 from __future__ import annotations
 
+import logging
 from typing import Any, NamedTuple
 
 from ..ast_utils import kind_matches
 from .scope_resolver import _packed_dimensions, _symbol_layout, _symbol_type
+
+logger = logging.getLogger(__name__)
 
 _SYMBOL_CACHE_ATTR = "_signal_symbol_layout_cache"
 _PORT_DECL_CACHE_ATTR = "_port_declaration_cache"
@@ -473,51 +476,91 @@ def apply_procedural_layout(node: Any, layout: tuple[Any, Any], kind: str) -> No
     _write_procedural(node, width, signed, kind)
 
 
+def _return_refresh_driver(driver: Any, edge: Any, graph: Any, node_id: str,
+                           width: tuple[int, int] | None,
+                           signed: bool | None) -> Any:
+    from .driver_contract import DriverRef, ResolvedDriver
+
+    dst = edge.dst
+    dst_node = graph.get_node(dst)
+    dst_extra = getattr(dst_node, "extra", None) or {}
+    dst_ref = DriverRef.from_node_fact(
+        node_id=dst, base_id=dst,
+        width=getattr(dst_node, "width", None),
+        signed=getattr(dst_node, "is_signed", None),
+        array_element=bool(dst_extra.get("array_element", False)),
+        select=None,
+        packed_dims=int(dst_extra.get("packed_dims", 1)))
+    ref = DriverRef.from_node_fact(
+        node_id=node_id, base_id=node_id, width=width, signed=signed,
+        array_element=False, select=None, packed_dims=1)
+    if driver is None:
+        return ResolvedDriver(
+            dst=edge.dst, dst_ref=dst_ref, refs=(ref,), direct_copy=False)
+    return ResolvedDriver(
+        dst=driver.dst, dst_ref=dst_ref, refs=(ref,),
+        constants=driver.constants, condition=driver.condition,
+        source_text=driver.source_text, direct_copy=driver.direct_copy,
+        segments=driver.segments)
+
+
+def _refresh_return_edge(edge: Any, binder: Any, graph: Any, node_id: str,
+                         width: tuple[int, int] | None,
+                         signed: bool | None) -> bool:
+    from .driver_contract import ResolvedDriver, attach_resolved_driver, get_resolved_driver
+
+    driver = get_resolved_driver(edge)
+    if driver is not None and driver.refs:
+        return False
+    if driver is not None and driver.unsupported != "" \
+            and driver.unsupported != "unresolved_source" \
+            and driver.unsupported != "missing_driver":
+        return False
+    refreshed = _return_refresh_driver(driver, edge, graph, node_id, width, signed)
+    attach_resolved_driver(edge, refreshed)
+    binder.bind_edge(edge)
+    if edge.src_end is not None and edge.dst_end is not None:
+        return True
+    # Could not produce endpoints: keep the explicit pre-existing disposition
+    # instead of a refreshed driver with no binding.
+    attach_resolved_driver(
+        edge, driver if driver is not None
+        else ResolvedDriver(dst=edge.dst, unsupported="missing_driver"))
+    return False
+
+
 def _refresh_function_return_drivers(graph: Any, node_id: str,
                                      width: tuple[int, int] | None,
-                                     signed: bool | None) -> None:
-    """Attach a semantic return DriverRef where an edge has none.
+                                     signed: bool | None) -> int:
+    """Attach a semantic return DriverRef and re-bind the edge (W-P1-1).
 
     The continuous-assign pass may record ``unresolved_source`` for the
     function-return node because the call result is not a named signal.  Once
-    the return layout is known, the edge gets the authoritative DriverRef.
+    the return layout is known, the edge gets the authoritative DriverRef and
+    is re-bound through :class:`EndpointBinder`; the refreshed driver is never
+    left with empty ``src_end``/``dst_end`` while claiming no unsupported reason.
     """
-    from .driver_contract import (
-        DriverRef,
-        ResolvedDriver,
-        attach_resolved_driver,
-        get_resolved_driver,
-    )
+    from .endpoint_binder import EndpointBinder
+
+    binder = EndpointBinder()
+    refreshed = 0
     for src, dst in list(graph.edges()):
         if src != node_id:
             continue
         for edge in graph.get_edges(src, dst):
-            driver = get_resolved_driver(edge)
-            if driver is None:
-                continue
-            if driver.unsupported != "" and driver.unsupported != "unresolved_source":
-                continue
-            if driver.refs:
-                continue
-            ref = DriverRef.from_node_fact(
-                node_id=node_id, base_id=node_id, width=width, signed=signed,
-                array_element=False, select=None, packed_dims=1)
-            attach_resolved_driver(edge, ResolvedDriver(
-                dst=driver.dst, dst_ref=driver.dst_ref, refs=(ref,),
-                constants=driver.constants, condition=driver.condition,
-                source_text=driver.source_text,
-                direct_copy=driver.direct_copy,
-                segments=driver.segments))
+            if _refresh_return_edge(edge, binder, graph, node_id, width, signed):
+                refreshed += 1
+    return refreshed
 
 
-def _apply_return_layout(fn: Any, graph: Any, type_layout: Any) -> None:
+def _apply_return_layout(fn: Any, graph: Any, type_layout: Any) -> int:
     width, signed = type_layout(getattr(fn, "returnType", None))
     path = str(getattr(fn, "hierarchicalPath", "") or "")
     node = graph.get_node(path) if path else None
     if node is None:
-        return
+        return 0
     apply_procedural_layout(node, (width, signed), "function_return")
-    _refresh_function_return_drivers(
+    return _refresh_function_return_drivers(
         graph, path, width, signed if width is not None else None)
 
 
@@ -536,26 +579,49 @@ def _apply_formal_layouts(fn: Any, graph: Any, base: str,
         apply_procedural_layout(node, (arg_width, arg_signed), "formal_arg")
 
 
-def apply_subroutine_layouts(adapter: Any, graph: Any) -> None:
+def apply_subroutine_layouts(adapter: Any, graph: Any) -> int:
     """Single procedural authority for function return/formal layout.
 
     Runs after bit/array passes so a placeholder return node created anywhere
     downstream gets the semantic ``returnType``/formal type layout.  Generate
     local functions are covered by the scope-aware declaration walk.
+
+    Scope: functions only.  Task formal-argument/output nodes are not modeled by
+    the pipeline (`top.i`/`top.o` do not exist); F-TASK-OUT layout is therefore
+    the always call-site destination path, an explicit residual owned by later
+    task-producer work, not a claimed formal layout here.
     """
     from .scope_resolver import type_layout
 
     try:
         modules = adapter.get_modules()
-    except Exception:
-        return
+    except (UnicodeDecodeError, TypeError, RuntimeError) as exc:
+        _record_procedural_diagnostic(
+            graph, {"kind": "procedural_layout_scan_failed",
+                    "stage": "get_modules", "detail": str(exc)})
+        return 0
+    refreshed = 0
     for module in modules:
         try:
             funcs = adapter.get_function_declarations(module)
-        except Exception:
+        except (UnicodeDecodeError, TypeError, RuntimeError) as exc:
+            module_name = str(getattr(module, "hierarchicalPath", "") or "")
+            _record_procedural_diagnostic(
+                graph, {"kind": "procedural_layout_scan_failed",
+                        "stage": "get_function_declarations",
+                        "module": module_name, "detail": str(exc)})
             continue
         for fn in funcs:
-            _apply_return_layout(fn, graph, type_layout)
+            refreshed += _apply_return_layout(fn, graph, type_layout)
             base = str(getattr(getattr(fn, "containingInstance", None),
                                 "hierarchicalPath", "") or "")
             _apply_formal_layouts(fn, graph, base, type_layout)
+    return refreshed
+
+
+def _record_procedural_diagnostic(graph: Any, unknown: dict) -> None:
+    """Record a structured, non-silent procedural-layout scan failure."""
+    logger.warning("procedural layout scan incomplete: %s", unknown)
+    add_unknown = getattr(graph, "add_unknown", None)
+    if callable(add_unknown):
+        add_unknown(unknown)

@@ -20,7 +20,7 @@ from .semantic.layout_resolver import (
     LAYOUT_SOURCE_SEMANTIC,
     LAYOUT_SOURCE_UNKNOWN,
 )
-from .semantic.scope_resolver import _symbol_layout
+from .semantic.scope_resolver import symbol_layout
 from .semantic_adapter import SemanticAdapter
 
 logger = logging.getLogger(__name__)
@@ -1708,5 +1708,5 @@ class ClassGraphBuilder:
         The former syntax/``bitWidth`` fallback (and its ``(0,0)`` placeholder)
         is deleted; a real/unknown property resolves to explicit ``None``.
         """
-        width, signed, _is_array, _dims = _symbol_layout(prop)
+        width, signed, _is_array, _dims = symbol_layout(prop)
         return width, (signed if width is not None else None)

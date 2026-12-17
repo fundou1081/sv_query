@@ -7,7 +7,11 @@ from __future__ import annotations
 
 import copy
 
-from sv_query.trace.core.graph.models import SignalGraph, apply_snapshot_provenance
+from sv_query.trace.core.graph.models import (
+    EdgeKind,
+    SignalGraph,
+    apply_snapshot_provenance,
+)
 from sv_query.trace.core.query import verification
 from sv_query.trace.core.semantic.driver_contract import get_resolved_driver
 from sv_query.trace.unified_tracer import UnifiedTracer
@@ -30,6 +34,17 @@ def _driver_between(graph, src, dst):
     return None
 
 
+def _edge_between(graph, src, dst):
+    return next(iter(graph.get_edges(src, dst)), None)
+
+
+def _assert_bound(edge):
+    assert edge is not None
+    assert edge.src_end is not None, f"unbound src_end on {edge.src}->{edge.dst}"
+    assert edge.dst_end is not None, f"unbound dst_end on {edge.src}->{edge.dst}"
+    assert edge.precision is not None, f"unbound precision on {edge.src}->{edge.dst}"
+
+
 FUNC = "  function automatic [7:0] f(input logic [7:0] x); f = x + 1; endfunction\n"
 
 
@@ -46,8 +61,10 @@ endmodule""")
     assert node.extra.get("procedural_layout") == "function_return"
     driver = _driver_between(graph, "top.f", "top.y")
     assert driver is not None
+    assert driver.unsupported == ""
     assert driver.refs and driver.refs[0].width == (7, 0)
     assert driver.refs[0].id == "top.f"
+    _assert_bound(_edge_between(graph, "top.f", "top.y"))
 
 
 def test_f_return_signed_survives():
@@ -102,6 +119,7 @@ endmodule""")
     summary = _driver_between(graph, "top.a", "top.f")
     assert summary is not None
     assert summary.refs and summary.refs[0].width == (7, 0)
+    _assert_bound(_edge_between(graph, "top.a", "top.f"))
 
 
 # --------------------------------------------------------------- F-GEN-FUNC
@@ -123,11 +141,36 @@ endmodule""")
     assert ret_driver is not None
     assert ret_driver.refs and ret_driver.refs[0].id == "top.g.f"
     assert ret_driver.refs[0].width == (7, 0)
+    _assert_bound(_edge_between(graph, "top.g.f", "top.y"))
+    _assert_bound(_edge_between(graph, "top.a", "top.g.f"))
+
+
+def test_f_gen_func_formal_layout():
+    graph = _graph("""module top(input logic [7:0] a, output logic [7:0] y);
+  generate if (1) begin : g
+    function automatic [7:0] f(input logic [7:0] x);
+      if (x[0]) f = x + 1; else f = x - 1;
+    endfunction
+    assign y = f(a);
+  end
+  endgenerate
+endmodule""")
+    assert _node(graph, "top.g.f").width == (7, 0)
+    formal = _node(graph, "top.x")
+    assert formal is not None
+    assert formal.width == (7, 0)
+    assert formal.extra.get("procedural_layout") == "formal_arg"
 
 
 # --------------------------------------------------------------- F-TASK-OUT
 
-def test_f_task_out_not_call_assign_destination():
+def test_f_task_out_always_destination_layout():
+    """F-TASK-OUT (interpretation): task output layout is the always path only.
+
+    The pipeline does not model task formal-argument nodes (``top.i``/``top.o``);
+    only the real call-site destination (``top.b``) carries layout through the
+    always extractor.  This is an explicit residual, not a claimed formal layout.
+    """
     graph = _graph("""module top(input logic [7:0] a);
   logic [7:0] b;
   task automatic t(input logic [7:0] i, output logic [7:0] o); o = i; endtask
@@ -136,8 +179,16 @@ endmodule""")
     driver = _driver_between(graph, "top.a", "top.b")
     assert driver is not None
     assert driver.refs and driver.refs[0].width == (7, 0)
-    # task output is the always destination, not a function return id
+    edge = _edge_between(graph, "top.a", "top.b")
+    if driver.unsupported == "":
+        _assert_bound(edge)
+    else:
+        assert edge.src_end is None and edge.dst_end is None
+    # task output is the always destination, not a function return id, and no
+    # task formal-argument nodes are fabricated.
     assert _node(graph, "top.t") is None
+    assert _node(graph, "top.i") is None
+    assert _node(graph, "top.o") is None
 
 
 # ----------------------------------------------------------------- A-WHOLE
@@ -289,3 +340,41 @@ module top; c obj; endmodule""")
     assert graph.legacy_procedural_layout is False
     assert graph.procedural_layout_authority == "p215.3.2e-proc-v1"
     assert verification._legacy_procedural_claim_unknown(graph, "c.p") is False
+
+
+# ------------------------------------- endpoint/disposition invariant (P1-1)
+
+def test_driver_disposition_invariant_function_fixtures():
+    """No DRIVER edge may claim no unsupported reason while unbound (P1-1)."""
+    fixtures = [
+        """module top(input logic [7:0] a, output logic [7:0] y);
+""" + FUNC + """  assign y = f(a);
+endmodule""",
+        """module top(input logic [7:0] a, output logic [7:0] y);
+  generate if (1) begin : g
+    function automatic [7:0] f(input logic [7:0] x); f = x + 1; endfunction
+    assign y = f(a);
+  end
+  endgenerate
+endmodule""",
+        """module top(input logic [7:0] a, output logic [7:0] y);
+  function automatic [7:0] f(input logic [7:0] x);
+    if (x[0]) f = x + 1; else f = x - 1;
+  endfunction
+  assign y = f(a);
+endmodule""",
+    ]
+    for src in fixtures:
+        graph = _graph(src)
+        for s, t in graph.edges():
+            for edge in graph.get_edges(s, t):
+                if edge.kind is not EdgeKind.DRIVER:
+                    continue
+                driver = get_resolved_driver(edge)
+                assert driver is not None, (s, t)
+                if driver.unsupported == "":
+                    assert edge.src_end is not None and edge.dst_end is not None, \
+                        f"unbound edge without disposition: {s}->{t}"
+                else:
+                    assert edge.src_end is None and edge.dst_end is None, \
+                        f"unsupported edge with partial endpoints: {s}->{t}"
