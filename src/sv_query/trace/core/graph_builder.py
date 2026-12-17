@@ -615,7 +615,7 @@ class GraphBuilder:
         self._fix_array_element_widths()
 
     def _fix_array_element_widths(self):
-        """[iter_307] unpacked array 元素宽度回填（仅占位节点；语义/unknown 只读）。"""
+        """[iter_307 / PLAN P13.6] unpacked array 元素宽度回填（仅占位节点；语义/unknown 只读）。"""
         self._mark_unpacked_arrays()
         for node_id in list(self.graph.nodes()):
             node = self.graph.get_node(node_id)
