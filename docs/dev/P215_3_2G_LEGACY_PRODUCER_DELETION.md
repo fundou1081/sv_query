@@ -1061,7 +1061,7 @@ Legitimacy (matches the design census, not an unexplained delta):
     is byte-identical (sort_keys, indent=2), so no formatting churn.
 
 Verification (clean env, PYTHONPATH pinned to this worktree):
-  PYTHONPATH=$PWD/src /Users/fundou/miniconda3/bin/python3 -m pytest \
+  PYTHONPATH=$PWD/src "$HOME/miniconda3/bin/python3" -m pytest \
       sim/tests/regression/test_graph_baseline.py \
       sim/tests/unit/test_p215_3_2g_legacy_deletion.py -q -p no:randomly
   -> 35 passed (10 graph_baseline incl. 6 baselines + 4 self-checks,
