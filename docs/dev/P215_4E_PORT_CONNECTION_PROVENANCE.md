@@ -1,8 +1,9 @@
 # P215.4e — typed port/instance CONNECTION provenance: R5 connection producer, A02 closure, port endpoint stats
 
-Date: 2026-12-18. Base: `972f02d7` (`docs: add quantified agent workflow baseline`; branch `opencode/p215-4e-design`). PLAN revision 68, current leaf P215.4e (`[前置: P215.4d]`).
-Status: **DESIGN ONLY — pre-implementation design card r1; NOT closed, NOT implementation-authorized.**
-No source/tests/tools/PLAN/CURRENT_TODO/CLAIMS/INDEX edits were made by this design worker; no commit/push.
+Date: 2026-12-18. Base: `972f02d7` (`docs: add quantified agent workflow baseline`); r1 reviewed at `140daa40`; r2 written on `f601af47` (docs-only over `972f02d7`; code/tests/tools identical to base). Branch `opencode/p215-4e-design`. PLAN revision 68, current leaf P215.4e (`[前置: P215.4d]`).
+Status: **DESIGN ONLY — pre-implementation design card r2; NOT closed, NOT implementation-authorized.**
+r1 review: `/tmp/p215_4e_design_review.md` — **NOT READY P0=0/P1=4/P2=7** at `140daa40`. r2 addresses P1-1..P1-4 and disposes P2-1..P2-7; it records scheduler-accepted decisions D1–D8 (§0.3/§11.2). Independent design re-review is still required before implementation.
+No source/tests/tools/PLAN/CURRENT_TODO/CLAIMS/INDEX edits were made by this design worker; no commit/push. Only this card file was edited for r2.
 
 Profile: `arch_update` (multi-producer connection schema/authority, multi-consumer query/claim/stats/projection contract, graph payload impact; REPAIR_PLAYBOOK matrix-first + Semantic Rule Card).
 
@@ -19,21 +20,83 @@ Parent/leaf context:
 
 | Family | In P215.4e? | Scope / owner decision |
 |---|---|---|
-| R5a typed connection producer + schema | **YES** | One connection provenance schema and one producer for instance-port connections: whole signal, part-select/range, constant/literal (supported forms), concat/repeat (complete forms via shared literal/concat authority), unconnected port, positional/named mapping, top-level vs instance port direction; unsupported expression/width mismatch explicit UNKNOWN. |
-| R5b connection bit/range mapping + resulting CONNECTION edges | **YES** | One mapping/materialization pass consuming R5a records; replaces the two divergent bit-bridge producers and ad-hoc interface bridge edges; typed `src_end`/`dst_end`/`precision` + record reference; no endpoint-less `assign_type="continuous"` connection bit edges, no edge-placeholder endpoint for connection targets. |
-| R5c A02 exact claim closure | **YES** | Replace applicability-only blanket A02 guard with shared connection-provenance predicate: exact port connections allow exact driver/bit/path/connection claims; missing/unresolved/unsupported/legacy connection provenance returns deterministic UNKNOWN `port_connection_unresolved` (or legacy kind) before membership/edge/reachability. CLI/session/GraphSession parity. |
-| R5d port endpoint stats | **YES** | `driver_stats`/fanin row stats/conflict/profile/session parity on port endpoints: exact CONNECTION facts counted for port endpoints with whole/bit record dedup; unresolved connection → target-level UNKNOWN with zero exact counts and conflict unknown; never count unknown/conservative as known. |
-| R5e constants / port direction / connection edges | **YES** | Constant/literal and concat port ties are never silently dropped; semantic direction (`input`/`output`/`inout`/`ref`/`interface`) from port declaration authority, including top-level port nodes; no default `input` or `PORT_IN` direction fallback as semantic fact. |
-| R5f interface-modport / array-of-instance / unpacked-array ports | **YES** | Interface link/member connection records with modport direction; whole interface port keeps explicit layout-unknown boundary; array-of-instance port mapping from semantic elaborated connection/bounds (fixes reversed/placeholder mapping and bracket-shaped skip); unpacked array element records; interface-port array explicit boundary. |
-| R5g traversal / projection parity | **YES** | fanin/fanout depth1/default parity, CLI/compact/GraphSession/profile/evidence/consistency/--bits/paths/dataflow/impact all consume the same connection predicate/outcome; no projection-specific guards. |
-| R5h snapshot 1.0 marker / legacy guard | **YES (additive 1.0 only)** | `connection_provenance_authority` additive snapshot metadata + loader legacy flag + existing legacy reason guard; SNAPSHOT_VERSION stays 1.0; P215.5 owns v2/re-save/one-time query golden/contract sync. |
+| R5a typed connection producer + schema + serialized store | **YES** | One connection provenance schema (M1) and one graph-level serialized `connection_records` table (D1) with deterministic `record_id`; one producer for instance-port connections: whole signal, static part-select/range, supported integer literal, concat/repeat (complete static forms via shared literal/concat authority), unconnected port, positional/named mapping, top-level/instance semantic direction; dynamic/unresolved select, unsupported literal/expression, width mismatch explicit UNKNOWN (T5/T17). Edges/port nodes reference `record_id`, no duplicated full record per edge; records exist for unconnected/unresolved. |
+| R5b connection bit/range mapping + resulting CONNECTION edges | **YES** | One mapping/materialization stage (`connection_mapping`) consuming M1 records; replaces the two divergent bit-bridge producers and ad-hoc interface bridge edges; typed `src_end`/`dst_end`/`precision` + `record_id`; whole-level carriers + typed bit/range edges for multi-source/bit-only records (P1-4); no endpoint-less `assign_type="continuous"` connection bit edges, no edge-placeholder endpoint for connection targets; pinned pipeline placement/idempotence (P2-7). |
+| R5c A02 exact claim closure | **YES** | Replace applicability-only blanket A02 guard with shared connection-provenance predicate: exact records (constant/unconnected/internal typed DRIVER) make struct.sv `u.y[3]<-u.a[3]` verified; missing/unresolved/unsupported/legacy/duplicate-conflict connection provenance returns deterministic UNKNOWN `port_connection_unresolved`/legacy kind before membership/edge/reachability. CLI/session/GraphSession/profile/warm-cache parity (D2). |
+| R5d port endpoint stats | **YES** | `driver_stats`/fanin row stats/conflict/profile/session parity on port/port-derived/connection-target endpoints: count exact connection facts + internal drivers with whole/bit record dedup and pinned fact identity/count rules; unresolved → zero exact counts/false/false/unknown + conflict unknown; never count unknown/conservative as known; profile parity (D3/P1-4). |
+| R5e constants / single port direction authority / connection edges | **YES** | Constant/literal/concat port ties are never silently dropped; ONE semantic direction authority (closed `input|output|inout|ref|interface|unknown`) writes node direction fact and feeds PortLayout/direction projections (ports CLI, scope, MIG, module_extractor, driver/assign/connection extractors); no default `input`, no `PORT_IN` as direction proof, no split fallback (P1-2). |
+| R5f interface-modport / array-of-instance / unpacked-array ports | **YES** | Interface link/member connection records with modport direction; whole interface port/array stays `width=None`/`unknown_layout`, no fabricated members; member records only when key/layout/modport resolves; `modport_dir` for module/instance port member nodes from own port modport, shared interface-instance members stay `None` with per-link directions in records; array-of-instance declared bounds/elaborated mapping; unpacked array element records (D6/P2-5). |
+| R5g traversal / projection parity | **YES** | fanin/fanout depth1/default parity incl. CONST/literal sources on CONNECTION and whole-target bit-child/record projection; CLI/compact/GraphSession/profile/evidence/consistency/--bits/paths/dataflow/impact all consume the same connection predicate/outcome; additive consistency/JSON contract fields pinned (D8). |
+| R5h snapshot 1.0 marker / legacy guard | **YES (additive 1.0 only)** | Additive `connection_provenance_authority = "p215.4e-connection-v1"` + `legacy_connection_provenance`; structural legacy predicate + reason text reuse `legacy_snapshot_exactness_layout` (no new closed enum); per-shape old-snapshot fixtures; SNAPSHOT_VERSION stays 1.0; P215.5 owns v2/re-save/one-time query golden/contract sync (D5). |
 | P215.4f task-formal producer | **NO** | Sibling leaf; no fabricated formal nodes; no 4f closure claim. |
 | P215.5 snapshot v2 / old re-save / query golden refresh / contract sync | **NO** | P215.5 owns; 4e only additive 1.0 marker/guard. |
 | P215.6 full canonical / GPGPU / ascending part-select baseline-red cleanup / 3.2f R6 leftovers | **NO** | P215.6/cleanup; no full canonical here. |
 | P215.3.3d port declaration layout authority | **NO (consume only)** | Reuse `layout_resolver.port_layout` / `apply_port_layout`; do not add a second declaration map or alter port layout precedence except where 4e uses its `direction`/array facts. |
 | P215.4d driver contract / bridge endpoint schema / concat/array authority | **NO (consume only)** | Reuse `driver_contract`, `bridge_endpoints` schema, M1 literals/concat, M4 array bounds; do not duplicate or alter 4d semantics. |
 
-### 0.1 Grounding read list and boundary (observed, not inferred)
+### 0.1 Accepted decisions D1–D8 (scheduler accepted reviewer r1 recommendations)
+
+These are **recorded decisions** for r2 (not open alternatives):
+
+```text
+D1 Record schema/storage: graph-level serialized `connection_records` table
+   in SignalGraph.to_dict/from_dict as the single serialized authority; each
+   record has deterministic `record_id`; edges and port nodes reference
+   `record_id` only (no full record/segments duplicated per edge -> avoids
+   O(W^2)); record present for unconnected and unresolved connections
+   (no fabricated edges); endpoints are JSON-native via edge_end_to_dict/
+   edge_end_from_dict; strict from_dict validation; graph lookup indexes
+   (by_port/by_node/by_edge/by_dependency) rebuilt after load/cache hydrate;
+   duplicate/conflicting records index as conflict -> UNKNOWN, never first/last.
+D2 A02 closure: exact records (constant/unconnected/internal typed DRIVER)
+   make struct.sv `u.y[3]<-u.a[3]` verified; unresolved/missing/legacy/
+   duplicate-conflict -> UNKNOWN `port_connection_unresolved`/legacy kind
+   before membership/edge/reachability; connection claim structural identity
+   unchanged; warm-cache A02 test added to supersession list (fresh + cache
+   hit verified; unresolved warm-cache control remains unknown).
+D3 Port endpoint stats: count exact connection facts for port/port-derived/
+   connection-target endpoints + exact internal drivers with whole/bit record
+   dedup; exact target source fact identity = distinct exact source node id
+   after whole/bit record projection; unresolved -> (0,false,false,unknown)
+   and conflict unknown; non-port DRIVER-only controls unchanged; profile/
+   CLI/compact/GraphSession/claim parity pinned in §3.7/§6.
+D4 Width mismatch/expression: whole_status=exact coarse bus fact ONLY when
+   both endpoints are known + bit_map_status=unknown_width_mismatch -> bit/
+   cross-boundary UNKNOWN `port_connection_unresolved`, no extension/truncation
+   guess; supported whole fact precision=bus/claim whole relation verified,
+   stats connection fact count1; unsupported expressions whole+bit UNKNOWN;
+   no "accepted typed IR" escape hatch: accepted 4e connection shapes are
+   only structural signal/static part-select/constant/concat/repeat/
+   Conversion-wrapper/empty/interface/array-instance/array-element/positional;
+   operators/calls/casts(operator)/dynamic selectors unresolved.
+D5 Legacy snapshot: additive 1.0 `connection_provenance_authority =
+   "p215.4e-connection-v1"` + `legacy_connection_provenance`; reuse existing
+   `legacy_snapshot_exactness_layout` (no new closed enum); structural
+   predicate (§3.10) covers port/port-derived/descendant/connection-incident/
+   record-dependency shapes incl. unconnected ports; existing reason text
+   unchanged (contract note records 4e reuse); per-shape old 4c/4d snapshot
+   fixtures; 4c/4d flag precedence retained; P215.5 owns v2/re-save/sync.
+D6 Interface boundary: whole interface port and interface-port array stay
+   width=None/unknown_layout, no promotion/fabricated members; member records
+   only when explicit `<port>.<member>` key/layout/modport resolves; modport_dir
+   materialized on module-definition and instance port member nodes from their
+   own port modport; shared interface-instance member nodes keep modport_dir=
+   None with per-link directions in interface link records (never guessed).
+D7 Adapter API: `get_instance_connection` is a thin compatibility wrapper
+   over the single structured `get_instance_port_connections`; preserves old
+   list-of-(port,signal) pair shape/order for existing callers/tests; no
+   second parser; structured API is sole authority for records/unconnected/
+   direction/unresolved (wrapper returns only resolved legacy pairs and never
+   multi-target; callers needing all ports use structured API).
+D8 Consistency/JSON contract: additive consistency audit fields in same batch
+   (`unknown`: list, `unknown_count`: int, `coverage_complete`: bool; exact
+   names/types/defaults/status semantics in §3.9), additive claim provenance
+   evidence optional field, additive `ports`/`scope` direction enum extension;
+   no breaking rename; registry/JSON contract/capabilities/snapshot surface
+   updated same batch; P215.5 broader sync.
+```
+
+### 0.2 Grounding read list and boundary (observed, not inferred)
 
 Required sources read at `972f02d7`:
 
@@ -69,12 +132,14 @@ Boundary statement: R5 is **not** a second port-layout resolver and **not** a dr
    - Same guard is duplicated at call sites: `cli/core/semantic/verify.py:157–161`, `query/session_ops.py:137–139`, `verification.py:612–622,660–693,766–775`. Root cause is missing connection provenance, not a missing branch in each caller.
 5. **Part-select connection target is an edge-placeholder unknown.** Probe C `.y(oy[15:8])`: node `top.oy[15:8]` is auto-created by `SignalGraph.add_trace_edge` as `width=(15,8)`, `extra={placeholder:True, placeholder_reason:"edge endpoint not declared", kind_origin:"edge_placeholder"}`, classifies `unknown_layout`; fanout `top.u.y` depth default is `[top.oy[15:8], top.u.y]` + `unknown_layout`; fanin `top.oy[15:8]` is `[]` + `unknown_layout`; `top.oy[8]` fanin `[top.u.y[0]]` and driver claim `top.oy[8] <- top.u.y[0]` verified, while bit claim `top.u.y[0] -> top.oy[8]` is unknown `port_connection_unresolved`.
 6. **Width-mismatch connection has depth-dependent parent-bus leakage.** Probe D (`sub` input `[7:0]`, top `ia[3:0]`, `.a(ia)`): only coarse edge `top.ia -> top.u.a`; no bit edges; `top.u.a[0]` fanin depth1 `[]`/unknown None, depth default `[top.ia]`/unknown None; bit claim `top.ia[0] -> top.u.a[0]` unknown `bit_node_missing`.
-7. **Port direction is partially heuristic/wrong.** `get_port_name_and_direction` (`semantic/ports_ifaces.py:152–182`) defaults to `"input"` and maps `ref` to `"input"` (probe: `PORTDECL sub rr ArgumentDirection.Ref` → `('rr','input')`; graph `top.u.rr` is `PORT_IN`, extra `direction:'input'`). `_port_extra` (`connection_extractor.py:439–453`) logs and writes `{"direction":"missing","fallback":"PORT_IN"}` / `{"direction":"unknown","fallback":"PORT_IN"}`; `_symbol_port_direction` (`:562–571`) uses substring `"in"`/`"out"`; interface port declaration `direction` is `None` → adapter returns `"input"` (probe `my_if.slave ifp` → `('ifp','input')`). Top-level ports `top.ia`/`top.oy` have `extra={}` (no direction fact).
-8. **Interface/modport connection is ad hoc and incomplete.** Probe `iface.sv`: `top.u_prod.m` is `PORT_IN`, `width=None`, `extra={'direction':'input','width':None}`; whole interface-port connection has **no CONNECTION edge**; member edges are created by `builder/passes/interface.py:38–107` from an "instance member driven?" heuristic (coarse `CONNECTION` + synth endpoint-less bit edges); `set_interface_modport_dirs` (`:109–214`) only matches module-definition nodes (e.g. `producer.m.data` gets `modport_dir=output`) and misses instance/interface-instance members (custom H2 `top.bf.addr`/`top.u_w.b.addr` `modport_dir=None`). `interface_links` stored in `graph._interface_links` (`graph_builder.py:669–673`) is not typed/serialized provenance.
-9. **Array-of-instance ports produce reversed placeholder targets and false empty drivers.** Probe `sub arr[2] (.a(a), .y(y))`: pyslang `portConnections` elaborates `arr[0].y` to `y[1]` / `arr[1].y` to `y[0]`; graph has `top.arr[0].y -> top.y[1]` and `top.arr[1].y -> top.y[0]`; `top.y[0]`/`top.y[1]` are placeholder nodes (`width=(0,0)`, extra placeholder/edge_placeholder); CLI `drivers top.y` = `count=0, precision=unknown, resolution=exact, query_unknown=unknown_layout, driver_count=0`; `loads top.a --depth 1` = `count=2, precision=bit, resolution=exact, loads=[top.arr[0].a,top.arr[1].a]`; two existing tests FAIL at `972f02d7` (§8).
-10. **Unconnected ports have no explicit record.** Probe `.a(), .y()`: both port nodes exist (width `(7,0)`), no connection edges, inner `top.u.a -> top.u.y` DRIVER exists; `fanin/fanout` of both ports are exact empty with `query_unknown=None` — indistinguishable from a dropped connection (gap 2).
-11. **Port endpoint stats mismatch traversal/claims.** `driver_stats_outcome` (`trace_common.py:715–751`) and `_driver_edge_state` (`:478–490`) count only `DRIVER` edges and never consult A02/connection provenance. Probe A: `top.u.a` fanin `[top.ia]` but stats `(0,false,false,None)`; `top.u.y` stats `(1,false,false,None)`; `top.oy` fanin `[top.u.y]` but stats `(0,false,false,None)`. Struct A02: claim unknown while stats count 1 / profile driver_count 1 / session drivers 1 / CLI fanin driver_count 1, no `query_unknown` anywhere but claim.
+7. **Port direction authority is split across many producers and mislabels `ref`/interface/top-level.** `get_port_name_and_direction` (`semantic/ports_ifaces.py:152–182`) defaults to `"input"` and maps `ArgumentDirection.Ref` to `"input"` (probe: `PORTDECL sub rr ArgumentDirection.Ref` → `('rr','input')`; graph `top.u.rr` is `PORT_IN`, extra `direction:'input'`); interface port declaration `direction` is `None` → adapter returns `"input"` (probe `my_if.slave ifp` → `('ifp','input')`). `layout_resolver.py:195–203 _port_direction` feeds `PortLayout.direction` from that same heuristic; `apply_port_layout` (`:265–309`) never writes direction to nodes. `connection_extractor.py:439–453` writes fallback `{"direction":"missing","fallback":"PORT_IN"}` / `{"direction":"unknown","fallback":"PORT_IN"}`; `_symbol_port_direction` (`:562–571`) matches substrings `"in"`/`"out"`. `driver_extractor.py:436–480` creates top/module port nodes with `get_port_name_and_direction` + `_infer_port_kind` and no direction extra; `assign_extractor.py:746–780` creates port destinations via PortLayout only for kind; `cli/core/semantic/ports.py:21,82–93` maps `NodeKind.PORT_IN -> "input"` first and filters to `{input,output,inout}` (drops `ref`/`interface`/unknown); `session_ops._scope_ports:281–299` uses adapter top directions / MIG directions; `module_instance_graph.py:225–241` normalizes separately (`Ref`→`ref`, interface None→`none`); `module_extractor.py:182–188` uses get_port_name_and_direction. Top-level ports `top.ia`/`top.oy` have `extra={}`.
+8. **Interface/modport connection is ad hoc and context-ambiguous.** Probe `iface.sv`: `top.u_prod.m` is `PORT_IN`, `width=None`, `extra={'direction':'input','width':None}`; whole interface-port connection has **no CONNECTION edge**; member edges are created by `builder/passes/interface.py:38–107` from an "instance member driven?" heuristic (coarse `CONNECTION` + synth endpoint-less bit edges); `set_interface_modport_dirs` (`:109–214`) uses module-name/node-id splitting and only matches module-definition nodes (`producer.m.data` gets `modport_dir=output`), missing instance/interface-instance members (H2 `top.bf.addr`/`top.u_w.b.addr` `modport_dir=None`); a single shared interface-instance node may serve multiple modports, so a single node `modport_dir` would be context-free/guessing. `interface_links` stored in `graph._interface_links` (`graph_builder.py:669–673`) is not typed/serialized provenance.
+9. **Array-of-instance ports produce placeholder targets and false empty drivers.** Probe `sub arr[2] (.a(a), .y(y))`: pyslang `portConnections` elaborates `arr[0].y` to `y[1]` / `arr[1].y` to `y[0]`; graph has `top.arr[0].y -> top.y[1]` and `top.arr[1].y -> top.y[0]`; `top.y[0]`/`top.y[1]` are placeholder nodes (`width=(0,0)`, extra placeholder/edge_placeholder); CLI `drivers top.y` = `count=0, precision=unknown, resolution=exact, query_unknown=unknown_layout, driver_count=0`; `loads top.a --depth 1` = `count=2, precision=bit, resolution=exact, loads=[top.arr[0].a,top.arr[1].a]`; two existing tests FAIL at `972f02d7` (§8).
+10. **Unconnected ports have no explicit record.** Probe `.a(), .y()`: both port nodes exist (width `(7,0)`), no connection edges, inner `top.u.a -> top.u.y` DRIVER exists; `fanin top.u.a=[]` exact empty, `fanin top.u.y=['top.u.a']` internal exact, `fanout top.u.a=['top.u.y']` internal exact, `fanout top.u.y=[]` exact empty, all `query_unknown=None` — indistinguishable from a dropped connection (gap 2).
+11. **Port endpoint stats mismatch traversal/claims.** `driver_stats_outcome` (`trace_common.py:715–751`) and `_driver_edge_state` (`:478–490`) count only `DRIVER` edges and never consult A02/connection provenance. Probe A: `top.u.a` fanin `[top.ia]` but stats `(0,false,false,None)`; `top.u.y` stats `(1,false,false,None)`; `top.oy` fanin `[top.u.y]` but stats `(0,false,false,None)`. Struct A02: claim unknown while stats count 1 / profile driver_count 1 / session drivers 1 / CLI fanin driver_count 1, no `query_unknown` anywhere but claim. `trace_profile.py:499–500` uses `len(fin.nodes)`/`len(fan.nodes)` rather than the shared stats projection, so multi-source records can disagree.
 12. **No connection provenance marker/guard.** `graph/models.py:29–68` has nine authority families (`port`, `element`, `expression`, `procedural`, `typed_applicability`, 4d `concat`, `bridge`, `array`, `driver_contract`) and no connection family; `to_dict` serializes `src_end`/`dst_end`/`precision`/`extra` (`:766–879`), `from_dict` restores them (`:884–1020`); snapshots are version 1.0. Old snapshots with coarse CONNECTION edges would otherwise become "fresh" exact after 4e if no guard/migration decision exists.
+13. **Dynamic/unresolved-select connections fabricate an exact `[?]` endpoint.** `semantic/connections.py:101–104` (`RangeSelect` unresolved bounds → `base[?]`) and `:115–136` (`ElementSelect` non-static selector → `base[?]`) feed `connection_extractor.py:534–560`; probe `sub u(.a(arr[idx]),.y(y))` (`top input [1:0] idx; logic [7:0] arr[0:3]`): `adapter.get_instance_connection` = `[('a','arr[?]'),('y','y')]`; graph creates `top.arr[?]` (`width=(7,0)`, extra `{placeholder:True, placeholder_reason:'edge endpoint not declared', kind_origin:'edge_placeholder', array_element:True, dynamic_element:True}`), 8 bit nodes `top.arr[?][0..7]`, coarse `top.arr[?]->top.u.a` and 8 bit edges `top.arr[?][i]->top.u.a[i]`; `trace_fanin_outcome('top.u.a', depth=1)` returns `['top.arr[?]']` with `unknown=None` — false exact. Existing non-port `top.arr[idx]` dynamic node/`dynamic_index` controls are separate.
+14. **Connection records cannot be held only on edges.** Unconnected/unresolved records have no carrier edge (or must not fabricate one); full per-edge segment copies would be O(W²) and non-JSON objects would be silently dropped by `_filter_json_safe` (`models.py:96–114`); snapshot roundtrip (`test_p158_9_2_snapshot_surface.py`) must preserve table/index semantics; warm-cache A02 behavior is pinned by `test_p215_3_2f_cutover_deletion.py:504–528` (currently expects unknown on fresh+cache hit; superseded by D2).
 
 ---
 
@@ -84,7 +149,9 @@ Boundary statement: R5 is **not** a second port-layout resolver and **not** a dr
 id / profile:        P215.4e / arch_update
 title:               typed port/instance CONNECTION provenance: R5 connection producer,
                      A02 exact closure, port endpoint stats
-iteration:           design r1 (pre-implementation; independent design review required)
+iteration:           design r2 (pre-implementation; r1 NOT READY P0=0/P1=4/P2=7 at
+                     140daa40; r2 closes P1-1..P1-4/disposes P2-1..P2-7; independent
+                     design re-review required before code)
 input / requirement: Close R5 handoff from P215.4d §0.2/§12: typed port/instance
                      CONNECTION provenance (connection record schema/traversal/A02
                      predicate/port endpoint stats), including constants/port direction/
@@ -111,18 +178,30 @@ observed / current:  probes at base 972f02d7 (§2):
                        port stats 0 vs fanin 1.
                      - part-select `.y(oy[15:8])` creates edge-placeholder slice target
                        unknown_layout; width mismatch bit fanin depth1 [] vs default [ia];
-                       unconnected ports exact-empty indistinguishable from dropped;
-                       interface whole-port edge absent, instance modport_dir missing,
-                       member edges heuristic; array-of-instance top.y placeholder
-                       unknown_layout and drivers 0 (2 test_p202 failures at base).
-expected / target:   ONE shared connection provenance authority (M1-M6) produces typed
-                     port/instance connection records + typed CONNECTION bit/range edges
-                     consumed by traversal, A02/claims, stats, consistency, profile,
-                     CLI/compact/GraphSession/session. Every matrix row has one
-                     deterministic exact or explicit UNKNOWN result; missing provenance is
-                     never false exact empty; exact controls unchanged; port endpoint stats
-                     agree with claims/traversal; old snapshots explicit unknown; no
-                     fabricated nodes; snapshot stays 1.0; no 4f/5/6 claims.
+                       unconnected `.a(),.y()` gives fanin u.a=[]/u.y=[u.a] exact with no
+                       record (indistinguishable from dropped); interface whole-port edge
+                       absent, instance modport_dir missing, shared interface member
+                       context ambiguous, member edges heuristic; array-of-instance top.y
+                       placeholder unknown_layout and drivers 0 (2 test_p202 failures at base).
+                     - dynamic/unresolved select `.a(arr[idx])` fabricates top.arr[?] exact
+                       driver unknown=None (false exact); direction authority split across
+                       adapter/PortLayout/connection_extractor/driver_extractor/ports CLI/
+                       scope/MIG/module_extractor; no serialized record store for
+                       edge-less records; profile driver_count from len(outcome.nodes);
+                       constant-on-CONNECTION default-depth traversal drops CONST.
+expected / target:   ONE shared connection provenance authority (M1-M6; D1-D8 recorded)
+                     with graph-level serialized `connection_records` table + deterministic
+                     `record_id`, ONE port direction authority, ONE unified connection
+                     mapping stage with pinned pipeline placement/idempotence, typed
+                     CONNECTION whole carriers + bit/range edges (incl. multi-source/
+                     bit-only/constant/dynamic select rules), consumed by traversal,
+                     A02/claims, stats, consistency, profile, CLI/compact/GraphSession/
+                     session. Every matrix row has one deterministic exact or explicit
+                     UNKNOWN result; missing/dynamic/unsupported provenance never false
+                     exact empty; no `[?]` fabrication; exact controls unchanged; port
+                     endpoint stats/profile agree with claims/traversal; old snapshots
+                     explicit unknown via structural predicate; no fabricated nodes;
+                     snapshot stays 1.0; no 4f/5/6 claims.
 scope:               R5a-R5h; decisions D1-D8 proposed in §11.2; P215.4e only.
 non-goals:           P215.4f task-formal producer; P215.5 snapshot v2/re-save/one-time
                      query golden refresh/contract sync; P215.6 full canonical/GPGPU/
@@ -133,10 +212,11 @@ non-goals:           P215.4f task-formal producer; P215.5 snapshot v2/re-save/on
                      `(1,0)`/`(0,0)` defaults; fabricated nodes/port placeholders.
 acceptance fixture:  §6 rows F-PORT-PASSTHROUGH, F-PORT-A02-EXACT, F-PORT-A02-UNRESOLVED-NEG,
                      F-PORT-CONST, F-PORT-CONST-NEG, F-PORT-CONCAT, F-PORT-EXPR-NEG,
-                     F-PORT-PARTSELECT, F-PORT-WIDTH-MISMATCH, F-PORT-UNCONNECTED,
-                     F-PORT-INOUT-REF, F-PORT-DIRECTION, F-IFACE-MODPORT, F-IFACE-ARRAY-NEG,
-                     F-INST-ARRAY, F-UNPACKED-ARRAY-PORT, F-PORT-STATS, F-PORT-DEPTH-PARITY,
-                     F-PORT-CONSISTENCY, F-PORT-SNAPSHOT-LEGACY, F-PORT-NEG-CONTROLS.
+                     F-PORT-DYNAMIC-SELECT, F-PORT-PARTSELECT, F-PORT-WIDTH-MISMATCH,
+                     F-PORT-UNCONNECTED, F-PORT-INOUT-REF, F-PORT-DIRECTION, F-IFACE-MODPORT,
+                     F-IFACE-ARRAY-NEG, F-INST-ARRAY, F-UNPACKED-ARRAY-PORT, F-PORT-STATS,
+                     F-PORT-DEPTH-PARITY, F-PORT-CONSISTENCY, F-PORT-DUP-RECORD,
+                     F-PORT-SNAPSHOT-LEGACY, F-PORT-NEG-CONTROLS.
 baseline:            base 972f02d7 (PLAN rev68; P215.4d closed ec53331e); cache 5.26 /
                      graph 83 / snapshot 1.0; graph_sha ff2e82f9…; query_sha 7222f1f5…;
                      4d required gate 378 passed / 1 deselected (base-identical P215.6
@@ -161,9 +241,10 @@ version/snapshot:    §9. No preassigned numbers; actual serialized graph payloa
                      delta + graph_baseline/fingerprint recapture; query-only phase no
                      graph bump/graph_sha unchanged/query_sha update allowed; snapshot
                      1.0 additive connection marker + loader guard; P215.5 owns v2/golden.
-design-review req:   independent read-only pre-implementation design review must close
-                     P0/P1 before implementation; then independent WIP review and
-                     frozen-tree closure review; no self-approval.
+design-review req:   independent read-only pre-implementation design re-review of r2
+                     must close P1-1..P1-4 and confirm P2-1..P2-7 dispositions (P0/P1=0)
+                     before implementation; then independent WIP review and frozen-tree
+                     closure review; no self-approval.
 residual risks:      width-mismatch/expression mapping policy; port stats counting
                      connection facts; claim semantics for inout/ref/interface;
                      marker/legacy kind choice; JSON contract additive fields; CC growth.
@@ -236,11 +317,15 @@ All probes used `UnifiedTracer(sources=...)`/`build_graph(use_cache=False)`, `ru
 | P-IFACE | `sim/tests/fixtures/json_contract/iface.sv`; custom H2 `writer/slave` + `bus_if bf()` | `iface.sv`: `top.u_prod.m` `PORT_IN width=None extra={direction:'input', width:None}`; no whole-port CONNECTION edge; member `top.u_prod.m.data->top.u_if.data CONNECTION connection` coarse + `...data[0]->...data[0] CONNECTION continuous` no endpoints; `producer.m.{clk,data,valid}` have `modport_dir=input/output/output` + `port_derived=True`, instance/interface nodes do not. H2: `top.bf.addr`/`top.u_w.b.addr` `modport_dir=None`; edges `top.bf.addr->top.u_s.b.addr`, `top.u_w.b.addr->top.bf.addr` coarse connection + synth endpoint-less bit edges; `top.u_w.b` `PORT_IN width=None extra={direction:'input'}` fanin/fanout unknown `unknown_layout`; claim `top.bf.addr<-top.u_w.b.addr` verified; `top.u_w.b.addr<-top.u_w.a` verified; bit `top.u_w.a[0]->top.bf.addr[0]` contradicted. |
 | P-INST-ARRAY (I) | `sub arr[2] (.a(a), .y(y)); top y[1:0]` / `sub G[2]` in generate | pyslang portConnections for `arr[0]`: `('a','a'),('y','y[1]')`. Graph edges `top.a->top.arr[0].a`, `top.a->top.arr[1].a`, `top.arr[0].y->top.y[1]`, `top.arr[1].y->top.y[0]`; `top.y[0]`/`top.y[1]` `width=(0,0) extra={placeholder:True, placeholder_reason:'edge endpoint not declared', kind_origin:'edge_placeholder'}`; no bit connection edges for instance-array paths. CLI `drivers top.y` = `{count:0, precision:'unknown', resolution:'exact', query_unknown:{kind:'unknown_layout'}, driver_count:0}`; `loads top.a --depth 1` = `{count:2, precision:'bit', resolution:'exact', query_unknown:None, loads:[top.arr[0].a, top.arr[1].a]}`. Exact base failures: `test_p202_connection_scope.py::test_instance_array_instantiation_site_uses_parent_net` (`drivers top.y count 0 == 2` failed) and `::test_instance_array_named_like_generate_block` (`drivers top.y [] != ['top.G.G[0].y','top.G.G[1].y']`). |
 | P-UNPACKED-ARRAY (J) | `sub(input [7:0] a[0:3], output [7:0] y[0:3]); ...` top arrays | Base nodes `top.ia/top.oy/top.u.a/top.u.y` `width=(7,0)` extra `{array_count:4,is_array:True,array_bounds:{lower:0,upper:3,count:4,direction:'ascending'}}` (instance extra also `direction`); elements `array_element` (`top.u.a[0..3]` also `layout_source=semantic/ref_select=element`). Edges coarse `top.ia->top.u.a` + element `top.ia[i]->top.u.a[i]` `CONNECTION continuous` endpoints None; `u.y[0]->oy[0]` same. Queries: `u.y[0]` fanin1 `[u.a[0]]`, faninD `[ia[0],u.a[0]]`, stats `u.y` `(4,true,false,None)`; claim `u.y[0]<-u.a[0]` verified (A02 guard not triggered), bit `ia[0]->u.a[0]` verified, `u.y[0]<-u.a[0][0]` unknown `array_element_missing`. |
-| P-UNCONNECTED | `sub(input [7:0] a, output [7:0] y); assign y=a;` `sub u(.a(),.y())` | `top.u.a`/`top.u.y` nodes exist width `(7,0)` extra `{}`; no connection edges; internal `u.a->u.y` DRIVER; fanin/fanout of `u.a`/`u.y`/bits exact empty, `query_unknown=None` — same as dropped connection. |
-| P-STATS-PORT | probes A + struct + unpacked | `driver_stats_outcome`: input port `u.a` `(0,false,false,None)` though fanin `[top.ia]`; output port `u.y`/`u.y[3]` `(1,false,false,None)` even when A02 claim unknown; top output `oy` `(0,...)` though fanin `[u.y]`; unknown port `top.u_w.b` width None stats `unknown_layout`; `u.y` array port `(4,true,false,None)` (counts four internal element DRIVERs). |
+| P-UNCONNECTED | `sub(input [7:0] a, output [7:0] y); assign y=a;` `sub u(.a(),.y())` | `top.u.a`/`top.u.y` nodes exist width `(7,0)` extra `{}`; no connection edges; internal `u.a->u.y` DRIVER; `fanin u.a=[]`, `fanin u.y=['top.u.a']`, `fanout u.a=['top.u.y']`, `fanout u.y=[]`, bits analogous exact with `query_unknown=None` — `.a()` exact empty indistinguishable from dropped connection while `.y` has internal driver only. |
+| P-DYNAMIC-SELECT | `module sub(input [7:0] a, output [7:0] y); assign y=a; endmodule top(input [1:0] idx, input [7:0] arr[0:3], output [7:0] y); sub u(.a(arr[idx]),.y(y));` | `adapter.get_instance_connection` = `[('a','arr[?]'),('y','y')]`; raw expression `ElementSelect`; graph fabricates `top.arr[?]` (`width=(7,0)`, extra `{placeholder:True, placeholder_reason:'edge endpoint not declared', kind_origin:'edge_placeholder', array_element:True, dynamic_element:True}`), 8 bit nodes `top.arr[?][0..7]`, coarse `top.arr[?]->top.u.a` (`CONNECTION connection`, endpoints None), 8 bit edges `top.arr[?][i]->top.u.a[i]` (`CONNECTION continuous`, endpoints None); separate existing dynamic node `top.arr[idx]` (`dynamic_element:True,dynamic:True`) and `top.arr[idx]->top.arr BIT_SELECT`; `trace_fanin_outcome('top.u.a',depth=1)` returns `['top.arr[?]']` with `unknown=None`; `trace_fanin_outcome('top.u.a[0]',depth=1)` returns `['top.arr[?][0]']` unknown `None` (false exact). |
+| P-DIRECTION-CONSUMERS | `ports` CLI on ref/interface fixtures; `scope`; MIG `PortInfo`; `module_extractor`; adapter | `get_port_name_and_direction(ref)` = `('rr','input')`; interface port `('ifp','input')`; `ports.py:_port_direction` maps `NodeKind.PORT_IN->"input"` before extra and filters to `{input,output,inout}`; `session_ops._scope_ports` uses `port.direction` (MIG string, interface `none`) / adapter for top; `module_extractor.external_ports` uses get_port_name_and_direction; top-level port nodes `extra={}`; `driver_extractor._create_port_nodes` creates module port nodes with `get_port_name_and_direction` + `_infer_port_kind` and no direction extra; `assign_extractor._install_destination_node` uses `PortLayout.direction` only for kind. |
+| P-WARM-CACHE-A02 | `sim/tests/unit/test_p215_3_2f_cutover_deletion.py:504–528` selected at base | 3 selected A02/verify tests passed: fresh GraphSession `struct.sv` claim `u.y[3]<-u.a[3]` returns `unknown`; warm cache hit (`_cache_status=="hit"`) also returns `unknown`; becomes `verified` under D2 (must adapt fresh+warm; add unresolved warm-cache control). |
+| P-STATS-PORT | probes A + struct + unpacked | `driver_stats_outcome`: input port `u.a` `(0,false,false,None)` though fanin `[top.ia]`; output port `u.y`/`u.y[3]` `(1,false,false,None)` even when A02 claim unknown; top output `oy` `(0,...)` though fanin `[u.y]`; unknown port `top.u_w.b` width None stats `unknown_layout`; `u.y` array port `(4,true,false,None)` (counts four internal element DRIVERs); `trace_profile.py:499–500` sets `driver_count=len(fin.nodes)`/`load_count=len(fan.nodes)` (no shared stats authority). |
 | P-BRIDGES | compare A/D/J/iface vs C/E/H | `expand_bus_conn_bit_bridges` produces `CONNECTION` edges with `BridgeEndpointPair(BitRef)` in C/E/H; `synthesize_missing_bit_bridges` produces `CONNECTION assign_type=continuous` with `src_end=None/dst_end=None/precision=None` in A/D/J/iface; interface coarse member edges from `bridge_interface_member_signals`; no record on any. |
-| P-EDGE-PLACEHOLDER | C/I/array | `SignalGraph.add_trace_edge` auto-creates `width=(0,0)` or `(15,8)` placeholder nodes with `extra.placeholder=True/kind_origin=edge_placeholder`; `classify_node` -> `unknown_layout`; no semantic metadata. |
-| P-ENV | `test_connection_extractor.py` (11 passed), `test_p215_3_3d_port_layout.py` (28 passed), `test_p200_01_claim_authority.py + test_p197_12_port_node_missing.py + test_p204_7_4_interface.py + test_p202_connection_scope.py + test_p194_5g_instance_ports.py` (24 passed / 2 failed in p202); `git rev-parse HEAD` = `972f02d77b3822484b9c5b6e207f27909ab6d69f` | Only the 2 p202 failures occurred at base in this targeted probe; 4d closure knows the 2 trace baseline reds and 1 deselected p198_4 ascending red. No repository files modified. |
+| P-EDGE-PLACEHOLDER | C/I/array/DYNAMIC | `SignalGraph.add_trace_edge` auto-creates `width=(0,0)` or `(15,8)` placeholder nodes with `extra.placeholder=True/kind_origin=edge_placeholder`; `classify_node` -> `unknown_layout`; no semantic metadata. Dynamic `.a(arr[idx])` also auto-creates `top.arr[?]` (array_element/dynamic_element) returned exact. |
+| P-PIPELINE | `graph_builder.py:91–241,649–685`; `sweep extract` | `GraphBuilder` calls `extractor.extract()` twice per extractor (`_extract_all_nodes:649–653`, `_extract_all_edges:655–673`); interface modport/bridge passes run inline inside `_extract_all_edges` before pipeline tail; stages `bus_bit_bridges` (`:173–179`) then `bit_bridge_synth` (`:180–188`); `EndpointBinder` runs at `:241`; no connection-record stage. |
+| P-ENV | `test_connection_extractor.py` (11 passed), `test_p215_3_3d_port_layout.py` (28 passed), `test_p200_01_claim_authority.py + test_p197_12_port_node_missing.py + test_p204_7_4_interface.py + test_p202_connection_scope.py + test_p194_5g_instance_ports.py` (24 passed / 2 failed in p202); base `git rev-parse HEAD` = `972f02d77b3822484b9c5b6e207f27909ab6d69f` (r1 reviewed at `140daa40`; r2 HEAD `f601af47` docs-only) | Only the 2 p202 failures occurred at base in this targeted probe; 4d closure knows the 2 trace baseline reds and 1 deselected p198_4 ascending red. Reviewer independently reproduced dynamic `[?]` and warm-cache A02. No repository files modified. |
 
 ---
 
@@ -251,33 +336,40 @@ All probes used `UnifiedTracer(sources=...)`/`build_graph(use_cache=False)`, `ru
 ```text
 nodes:   port node (is_port=True; module-definition/top or instance namespace),
          port-derived member node (extra.port_derived/interface member),
-         bit/range/slice/element/member nodes, literal nodes (width-literal
-         canonical W'dVALUE / 1'b0/1'b1), CONST/OP nodes, structural INSTANCE
-         / GENERATE_BLOCK nodes.
+         bit/range/slice/element/member nodes, literal nodes (canonical
+         W'dVALUE / 1'b0/1'b1), CONST/OP nodes, structural INSTANCE/
+         GENERATE_BLOCK nodes; extra.direction closed enum on port nodes;
+         extra.connection_record_id on port nodes/connection edges.
 edges:   TraceEdge kind (DRIVER/CONNECTION/BIT_SELECT/CLOCK/RESET), assign_type,
          src/dst, source, expression, expr_id/assignment_id, condition/chain,
          source_location, src_end/dst_end (EdgeEnd), precision (BIT/BUS/COARSE),
          extra (typed_parent*/typed_applicability*, resolved_driver, bridge
-         endpoint pair, connection_provenance record).
-metadata: TraceNode.width/is_signed/is_port/modport_dir/parent/pbs/pbe/bit_range/
-          array_element/is_array/array_count/array_bounds/packed_member/
+         endpoint pair, connection_record_id; NO duplicated full connection
+         record).
+metadata: TraceNode.width/is_signed/is_port/modport_dir/direction/parent/pbs/pbe/
+          bit_range/array_element/is_array/array_count/array_bounds/packed_member/
           layout_source/layout_ref/ref_select/placeholder; PortLayout width/
           signed/status/direction/array_count; DriverRef/driver contract.
 graph:   node/edge set, expression_store/assignments/expr_trees, unknowns,
-         authority markers (9 existing families + new connection family).
+         authority markers (9 existing families + connection family),
+         serialized `connection_records` table (sole connection record store;
+         deterministic record_id; JSON-native; ephemoral lookup indexes rebuilt
+         on load/cache hydrate).
 query:   target id (+ relative/aliases), --bits/depth/module, direction
          (fanin/fanout), claim types driver/bit/path/connection, stats,
          projections CLI/compact/GraphSession/profile/evidence/consistency/
-         --bits/paths/dataflow/impact.
+         --bits/paths/dataflow/impact, ports/scope/MIG/module_extractor
+         direction projections.
 ```
 
 ### 3.2 State axes
 
 ```text
-A port direction / role:
-  input | output | inout | ref | interface (whole/modport member) | unknown |
-  missing module definition/declaration | map_incomplete | top-level boundary
-  (external) | port-to-port | positional mapping.
+A port direction / role (single closed enum): input | output | inout | ref |
+  interface | unknown (declaration missing / map_incomplete / unparseable;
+  never defaulted to input). Role: parent_to_port | port_to_parent |
+  bidirectional | unconnected | interface_link | unresolved. Topology:
+  top-level boundary (external) | instance | port-to-port | positional/named.
 
 B port form / layout (consumed from P215.3.3d, not re-owned):
   scalar (0,0) | packed vector descending/ascending/nonzero-LSB | packed
@@ -286,22 +378,32 @@ B port form / layout (consumed from P215.3.3d, not re-owned):
   member | interface-port array | real/shortreal/string unsupported | declared
   missing/map incomplete.
 
-C connection expression shape (semantic AST -> M1):
-  whole declared signal (NamedValue) | part-select/range select | constant
-  literal (supported integral b/o/d/h, optional s) | concatenation/repeat
-  (complete/incomplete/unsupported subrange) | conversion wrapper around
-  supported form | unary/binary/member/call/other expression (unsupported unless
-  existing accepted typed IR maps exactly) | empty/unconnected (.port()) |
-  interface expression | array-of-instance elaborated connection (declared
-  bounds/index) | positional connection | parenthesized/cast forms.
+C connection expression shape (semantic AST -> M1; closed set for 4e):
+  ACCEPTED structural shapes:
+    whole declared signal (NamedValue) | static part-select/range select
+    (declared bounds resolved) | supported integer literal (b/o/d/h, optional s,
+    bounded width; x/z/unsized unsupported) | concatenation/repeat with static
+    operands/widths (complete or explicit unresolved subrange) | Conversion
+    wrapper around one accepted shape | empty/unconnected `.port()` | interface
+    expression/interface link | array-of-instance elaborated connection
+    (declared bounds/index) | unpacked array element | positional/named mapping.
+  EXPLICIT UNRESOLVED shapes (no escape hatch, even if 4d has accepted IR):
+    dynamic/unresolved select: `.a(arr[idx])`, non-static ElementSelect,
+      unresolved `+:`/`-:` bounds, unresolved genvar/index -> T17 state
+      `dynamic_select` (kind port_connection_unresolved);
+    all operators (unary/binary), member/function/system calls, explicit
+      cast operators, ternary/conditional expressions, concat containing
+      unsupported shape, unknown-width unsupported -> T5 state `expression`;
+    unsupported literal x/z/unsized/real -> T5 state `unsupported_literal`.
 
 D connection mapping / provenance state:
   exact whole+bit map (typed range/bit endpoints, record exact) | exact
-  whole-only + bit mapping unknown (width mismatch/unknown range) | unresolved
-  expression/dependency mapping | unconnected explicit exact | unsupported
-  declared port layout/type | unknown direction | missing record (synthetic/
-  stale graph) | legacy snapshot marker absent/unknown/future | duplicate
-  conflicting records.
+  whole_status=exact coarse bus fact + bit_map_status=unknown_width_mismatch
+  (T5 whole/bit split) | unresolved expression/unsupported literal | unresolved
+  dynamic_select (T17) | unconnected explicit exact (T6) | unsupported declared
+  port layout/type | unknown direction (T7) | missing record on fresh graph
+  (unknown) | legacy snapshot marker absent/unknown/future (T15) | duplicate/
+  conflicting records for one (instance_path,port_name) (T18).
 
 E instance/port topology:
   normal named/positional instance | generate/nested instance | array-of-
@@ -310,22 +412,34 @@ E instance/port topology:
   port-to-port copy | inout/ref.
 
 F edge state:
-  coarse CONNECTION carrier | typed bit/range CONNECTION edge with record |
-  endpoint-less continuous CONNECTION edge (forbidden output) | endpoint
-  placeholder node (forbidden for connection targets) | parallel/duplicate
-  edges | DRIVER edge internal to instance (P215.4d contract) | BIT_SELECT
-  structural edge.
+  coarse CONNECTION carrier with connection_record_id (precision COARSE) |
+  typed bit/range CONNECTION edge with endpoints/precision BIT and
+  connection_record_id | endpoint-less continuous CONNECTION edge (forbidden
+  output) | endpoint placeholder node (forbidden for connection targets) |
+  parallel/duplicate edges | DRIVER edge internal to instance (P215.4d
+  contract) | BIT_SELECT structural edge.
 
 G query / claim / projection:
   fanin/fanout depth1 | fanin/fanout default/deep | multi-hop/transitive;
   driver/bit/path/connection claims; driver_stats_outcome/conflict; CLI/compact/
-  GraphSession/profile/evidence/consistency/--bits/paths/dataflow/impact.
+  GraphSession/profile/evidence/consistency/--bits/paths/dataflow/impact;
+  ports CLI / scope / MIG / module_extractor direction projections.
 
 H snapshot state:
-  fresh 4e connection marker | old 4d/4c 1.0 snapshot missing connection marker
-  (port layout fresh or legacy) | unknown/future marker.
+  fresh 4e connection marker + valid table | fresh marker with missing/invalid
+  record (query missing->UNKNOWN; malformed table->ValueError) | duplicate
+  conflicting records (conflict->UNKNOWN) | old 4d/4c 1.0 snapshot missing
+  connection marker (legacy flag; structural predicate) | unknown/future marker.
 
-I outcome:
+I record-store / pipeline state:
+  valid connection_records table (cold build/cache hydrate/from_dict) |
+  deterministic record_id recomputed | duplicate identical record_id malformed
+  (ValueError) | differing same-port records conflict (T18) | pipeline stage
+  order with connection_provenance/connection_mapping (idempotent single
+  extraction) | filtered target pruning | connection endpoint placeholder
+  boundary (none allowed).
+
+J outcome:
   exact | explicit UNKNOWN(kind, reason, dependencies) | exact-subset + unknown
   only where independently proven local exact facts under 4c T6 rules (not used
   to hide unresolved connection target facts).
@@ -334,106 +448,215 @@ I outcome:
 ### 3.3 Shared authoritative mechanisms (one authority per axis)
 
 ```text
-M1 Connection provenance schema + single extraction/producer authority
-   New single authority module (name provisional; one implementation):
-     trace/core/graph/connection_record.py (frozen schema types/serialization)
+M1 Connection provenance schema + graph-level serialized table + single producer
+   (D1/D7) New single authority modules (names provisional; one implementation):
+     trace/core/graph/connection_record.py (frozen schema types/serialization/
+       validation/lookup index)
      trace/core/semantic/connection_provenance.py (producer/record builder/
-     lookup/predicate helpers; or one module if review keeps one file).
-   Record (schema id `p215.4e-connection-v1`) per instance port connection
-   relation, keyed by (instance_path, port_name), and referenced by every
-   connection edge:
-     schema, record_id, instance_path, port_name, port_node_id,
-     direction (input|output|inout|ref|interface|unknown from semantic port
-       declaration/modport; never defaulted),
-     role (parent_to_port|port_to_parent|bidirectional|unconnected|
-       interface_link),
-     port_layout {status,width,signed,array_count,array_bounds} (copied/read
-       from P215.3.3d authority, not re-derived),
-     parent_endpoint (SignalRef|BitRef|RangeRef|LiteralRef|RepeatRef|None),
-     port_endpoint (SignalRef|BitRef|RangeRef|None),
-     segments: ordered list of mapping steps {src_end,dst_end,precision,
-       literal_bits} built by shared literal/concat/array authorities,
-     whole_status: exact|unresolved|unsupported|unknown_direction|legacy,
+       direction/modport/array facts; one implementation location).
+   Serialized store: `SignalGraph.to_dict()` emits top-level
+   `"connection_records": [record, ...]` sorted by `record_id` (JSON-native
+   list; NOT in `_filter_json_safe`); `SignalGraph.from_dict()` parses/validates
+   and rebuilds table+ephemeral indexes. Edges and port nodes reference
+   `record_id` only: `edge.extra["connection_record_id"]`, `node.extra[
+   "connection_record_id"]`; no full record/segments duplicated per edge
+   (segments stored once -> O(W) per port, not O(W²)). Edges still carry the
+   existing typed `src_end`/`dst_end`/`precision` fields (small per-edge
+   typed fact); records carry segments/source mapping once.
+   Record schema `p215.4e-connection-v1` (all fields JSON-native primitives/
+   lists/dicts/nulls; endpoints via edge_end_to_dict, restored only via
+   edge_end_from_dict):
+     schema: str == "p215.4e-connection-v1"
+     record_id: str = "conn:" + sha256(canonical JSON of all fields below
+       excluding record_id, sort_keys=True, separators=(",",":"),
+       ensure_ascii=True)[:16]
+     instance_path: str; port_name: str; port_node_id: str
+     direction: input|output|inout|ref|interface|unknown (M5 authority)
+     role: parent_to_port|port_to_parent|bidirectional|unconnected|
+       interface_link|unresolved
+     port_layout: {status: str, width: [int,int]|null, signed: bool|null,
+       array_count: int|null,
+       array_bounds: {lower:int,upper:int,count:int,direction:str}|null}
+     parent_endpoint: EdgeEnd dict|null (SignalRef/BitRef/RangeRef/LiteralRef/
+       RepeatRef; LiteralRef canonical normalized)
+     port_endpoint: EdgeEnd dict|null
+     segments: list[{src_end: EdgeEnd dict|null, dst_end: EdgeEnd dict|null,
+       precision: "bit"|"bus"|"coarse", literal_bits: list[str]|null,
+       element_index: int|null}] (stored once; ordered canonical)
+     whole_status: exact|unresolved|unsupported|unknown_direction|legacy
      bit_map_status: exact|unknown_width_mismatch|unknown_range|unsupported|
-       unknown_direction|legacy,
-     reason_kind (closed existing kind: port_connection_unresolved /
-       unknown_layout / legacy_snapshot_exactness_layout / ... or None),
-     dependencies (parent signal/port ids for unknown propagation),
-     source_expr_kind (signal|part_select|slice|constant|concat|repeat|
-       expression|unconnected|interface|array_instance|...),
-     source_location/file/line when available,
-     array_index/array_bounds for array-of-instance/unpacked elements.
-   Extraction: extend `semantic/connections.py` with ONE structured
-   `get_instance_port_connections(inst)` returning every port (including
-   unconnected and dropped/unsupported expressions) with semantic expression
-   object; keep existing `get_instance_connection()` as a thin wrapper over
-   that single implementation for compatibility (no duplicate parser).
-   `ConnectionExtractor` consumes it: creates/validates declared port nodes
-   via P215.3.3d port authority + semantic direction (M5); creates one record
-   per port; emits coarse carrier edge (when exact/supported whole endpoint)
-   referencing record; never drops a port connection silently; never emits
-   semantic fallback direction. For interface links, record interface link
-   with explicit member list/directions from semantic modport (M5).
-   Storage: edge.extra["connection_provenance"] JSON-safe record reference/
-   payload + existing TraceEdge.src_end/dst_end/precision for typed mapping;
-   no second hidden table required for query (graph is source of truth), but
-   graph-level record index helper may index records by port/target.
-   Reuse TraceEdge/endpoints/BridgeEndpointPair schemas; no duplicate literal
-   parser or concat plan: literal normalization/bit mapping calls P215.4d M1
-   authority (`endpoint_compiler._parse_literal`/shared literal helper);
-   concat uses `concat_layout`/Expression IR plan; array bounds use P215.4d
-   M4/shared layout resolver.
-M2 One connection mapping materialization pass (typed CONNECTION edges)
-   New/refactored single builder pass (replacing connection branches of
-   `bit_expansion.expand_bus_conn_bit_bridges` and
-   `expand_bus_conn_bit_bridges`/`synthesize_missing_bit_bridges` CONNECTION
-   mapping; keep structural bit-node/BIT_SELECT pass):
-   - consumes M1 records, not raw graph/id strings; for each exact mapping
-     writes typed CONNECTION edge(s) with `src_end/dst_end` (BitRef/RangeRef/
-     SignalRef/LiteralRef/RepeatRef), `precision`, and record pointer; one
-     assignment/connection record identity shared by coarse carrier and bit
-     children (dedup in stats/claims).
-   - materializes missing endpoint bit/range nodes through the shared
-     metadata writer (P215.3.3d/P215.4d M2) with semantic width/parent/pbs/
-     pbe/br; never uses `SignalGraph.add_trace_edge` placeholder as a
-     connection endpoint; unknown/mismatch creates no fabricated nodes.
-   - single array/instance mapping over declared bounds/index sequence
-     (`array_bounds`, semantic instance array declaration), never bracket-in-id
-     heuristic; no `range(lo,hi+1)` raw index assumption.
-   - interface member links consume M1 interface records/modport directions;
-     replace `bridge_interface_member_signals` heuristic with record-driven
-     edges (still `EdgeKind.CONNECTION`, never DRIVER); whole interface port
-     keeps explicit layout-unknown boundary.
-   - preserves `SVQ_BIT_BRIDGE` narrowed CONNECTION-only semantics (no DRIVER
-     producer); bridge endpoint schema remains compatible for P215.4d R2
-     bridge edges (4e must not change 4d bridge contract).
-   - no second producer of CONNECTION bit edges for ports/references; old
-     connection bridge code deleted/reduced to calls into M2.
-M3 Shared query/claim connection predicate + outcome authority
+       unknown_direction|unresolved_select|legacy
+     reason_kind: str|null (closed existing kind: port_connection_unresolved |
+       unknown_layout | legacy_snapshot_exactness_layout | null)
+     dependencies: list[str] (sorted unique graph ids; e.g. dynamic select
+       includes base array node, index signal ids, port node id)
+     source_expr_kind: closed enum signal|part_select|slice|constant|concat|
+       repeat|expression|dynamic_select|unconnected|interface|array_instance|
+       array_element|positional|unknown
+     source_location: {file:str,line_start:int,line_end:int,column:int}|null
+     array: {lower:int,upper:int,count:int,direction:str,index:int|null}|null
+   Deterministic id/conflict/validation:
+     - Producer computes record_id from canonical content; identical records
+       merge idempotently (double extraction safe); differing records with the
+       same (instance_path, port_name) remain distinct table entries and the
+       by_port index marks CONFLICT -> M3 returns UNKNOWN port_connection_unresolved
+       (deps include port id + conflicting record_ids); never pick first/last.
+     - from_dict: reject wrong schema/missing field/wrong type/bad enum/invalid
+       endpoint/record_id recompute mismatch/duplicate identical record_id entry
+       with ValueError (fail loud); preserve differing conflict records;
+       rebuild indexes: by_record_id, by_port (lists), by_node (port_node_id,
+       endpoint signal ids, dependency ids), by_edge (extra id); no serialized
+       index. Fresh graph missing record for a declared port is a missing-record
+       query UNKNOWN (never exact); malformed snapshot table is load error.
+     - Old snapshots without marker are not parsed as fresh table; loader sets
+       legacy flag and M6 predicate handles them.
+   Producer/extraction:
+     - Extend `semantic/connections.py` with ONE structured
+       `get_instance_port_connections(inst)` returning every port connection
+       descriptor in semantic declaration order, including unconnected
+       (expression None), unresolved expression/dynamic select, constants,
+       concats, interface links, array-of-instance elements; descriptors carry
+       semantic expression object, resolved endpoints/dependencies/base/index
+       ids, direction/modport facts, array bounds/index. It MUST NOT return
+       synthetic `base[?]`; dynamic SelectExpression produces descriptor with
+       status unresolved_select and dependency ids [base array node, index
+       signal ids, port node id], no node-id string synthesis.
+     - `get_instance_connection(inst)` (D7) is a thin compatibility wrapper
+       over structured API: preserves old list-of-(port,signal_name) pair shape/
+       order for resolved legacy pairs; omits unconnected and unresolved
+       descriptors (never emits `[?]`); no second parser.
+     - `ConnectionExtractor` consumes ONLY structured API: creates/validates
+       declared port nodes via P215.3.3d authority + M5 single direction;
+       writes one record per port connection relation into graph table (even
+       when no edge exists: unconnected/unresolved); emits coarse carrier edge
+       ONLY when whole_status=exact with typed endpoints/precision COARSE +
+       connection_record_id; never emits edge for unresolved/unconnected;
+       never drops silently; never emits semantic fallback direction. For
+       interface links, records interface link with explicit member list/
+       directions from semantic modport (M5).
+     - Reuse shared authorities only: literal normalization/bit mapping calls
+       P215.4d M1 literal authority; concat uses `concat_layout`/Expression IR
+       plan; array bounds use P215.4d M4/shared layout resolver; bridge
+       endpoint types remain in graph/endpoints.py (4d BridgeEndpointPair
+       contract unchanged).
+M2 One connection mapping stage + pipeline placement/idempotence (D1/P1-4/P2-7)
+   GraphBuilder pipeline (single declarative order; references
+   `graph_builder.py:91–241,649–685`):
+     - eliminate double extraction: cache one `ExtractorResult` per extractor
+       per build (`self._extractor_results`) in `extract_nodes`; `extract_edges`
+       consumes the cached results (ConnectionExtractor.extract() called once;
+       deterministic/idempotent if called twice in tests).
+     - target stage_order (replaces bus_bit_bridges + bit_bridge_synth and
+       moves inline interface calls into stages):
+       configure_instances, extract_nodes, extract_edges,
+       connection_provenance, special_signals, bit_nodes, typed_applicability,
+       array_elements, struct_members, struct_assigns, upgrade_regs,
+       port_ternary, wrapper_passthrough, filter_target, connection_mapping,
+       gen_block_map, expression_ir, packed_member_layout, dynamic_provenance,
+       function_calls, runtime_system_calls.
+     - Stage `connection_provenance` (requires nodes/edges/instances; provides
+       connection_records): validates/normalizes M1 records from cached
+       ConnectionExtractor result + semantic interface links; writes M5 port/
+       member direction facts via single writer; no edge synthesis; replaces
+       inline `_set_interface_modport_dirs`/`_bridge_interface_member_signals`
+       calls in `_extract_all_edges`.
+     - Stage `connection_mapping` (after filter_target/array_elements; requires
+       connection_records, filtered, bit_nodes, array_elements, struct_assigns,
+       wrapper_passthrough, port_ternary; provides connection_mapping):
+       single M2 producer for typed CONNECTION edges/nodes for record-backed
+       connections and for compatibility CONNECTION-only bridge behavior on
+       non-record/synthetic edges (`SVQ_BIT_BRIDGE` one/full retained
+       CONNECTION-only; never DRIVER); replaces `expand_bus_conn_bit_bridges`,
+       `synthesize_missing_bit_bridges` connection mapping, and
+       `bridge_interface_member_signals` heuristic; no second CONNECTION bit
+       edge producer.
+     - `packed_member_layout` requires `connection_mapping` (instead of
+       bus_bit_bridges/bit_bridge_synth); `dynamic_provenance` etc unchanged
+       downstream. `EndpointBinder` at build end binds DRIVER only; it never
+       writes connection records and cannot hash/overwrite connection edges.
+     - Placeholder boundary: M2 materializes endpoint bit/range/slice/element
+       nodes through shared metadata writer BEFORE `add_trace_edge`; connection
+       mapping MUST NOT create an `edge_placeholder` node or add an edge whose
+       endpoint is absent; filtered/out-of-target connection records/edges are
+       pruned deterministically when endpoints are not retained; validation
+       asserts no node referenced by a connection record/edge has
+       `extra.kind_origin=="edge_placeholder"` (unrelated pre-existing
+       placeholders unaffected).
+     - Stage order baseline/fingerprint delta is enumerated in Phase 1/2
+       recapture (new stage names and ordering fingerprinted in
+       `check_graph_fingerprint`/graph_baselines).
+   Mapping representation for multi-source/bit-only records (P1-4):
+     - Every exact record emits whole-level carrier edge(s) with
+       `precision=Precision.COARSE`, `connection_record_id`, and typed whole
+       endpoints, PLUS typed bit/range child edges (`precision=Precision.BIT`)
+       sharing same record_id; whole target fanin/fanout uses carriers/record
+       projection, bit target uses exact child/segment; whole+bit same record
+       never double-counted.
+     - Whole signal connection: carrier parent->port (input) / port->parent
+       (output) SignalRef endpoints + bit edges `parent_bit -> port_bit`.
+     - Constant/repeat: canonical whole literal node (`W'dVALUE`) carrier +
+       canonical bit literal nodes (`1'b0/1'b1`) bit edges (shared literal
+       authority); no synthetic literal parser. Reuse M1 concat plan for
+       multi-range concat: typed bit edges from exact source bits/ranges to port
+       bits + one whole carrier edge from each participating whole source node
+       (`top.p -> top.u.a`, `top.q -> top.u.a`) with `precision=COARSE` and same
+       record_id; no synthetic concat node, no DRIVER edges.
+     - Part-select/slice: whole carrier port<->range endpoint node (semantic
+       range metadata via shared writer, no placeholder) + typed RangeRef/BitRef
+       bit edges mapped by declared parent range.
+     - Unpacked array port: whole carrier + per-element typed edges keyed by
+       declared element bounds/index; array-of-instance port: declared instance
+       array bounds + elaborated semantic portConnections (pyslang mapping
+       `arr[0].y->y[1]`, `arr[1].y->y[0]`), per-element whole carrier/typed
+       edges.
+     - Dynamic/unresolved select: no carrier/edge/nodes fabricated; record
+       unresolved_select with dependencies; port node points to record_id.
+M3 Shared query/claim connection predicate + outcome authority (D2/D4/P1-2/P1-4)
    ONE shared query helper in query/connection_provenance.py (or extension
    of query_provenance imported once; no duplicate conditions in CLI/session/
    verification):
-     connection_record(graph, port_or_edge) -> record | None
-     connection_unknown(graph, target_or_edge, *, context) -> QueryUnknown|None
+     connection_records_for(graph, target_or_edge) -> list[record] (conflict
+       aware)
+     connection_unknown(graph, target_or_edge, context) -> QueryUnknown|None
      connection_claim_unknown(graph, claim_endpoints, path_edges) ->
        QueryUnknown|None
      connection_stats_unknown(graph, target, outcome) -> QueryUnknown|None
-   Decision rules:
-   - fresh graph marker exact + exact record + layout known -> None (exact);
-   - fresh missing/unresolved/width-mismatch/unknown-direction/unsupported
-     record affecting target or traversed connection boundary ->
+   Decision rules (lowest REASON_RANK wins):
+   - fresh graph marker exact + single exact record + layout known -> None
+     (exact); exact record includes constant/unconnected/internal typed DRIVER.
+   - fresh missing/unresolved/width-mismatch(bit target)/unknown-direction/
+     unsupported/expression/dynamic_select/duplicate-conflict record affecting
+     target or traversed connection boundary ->
      `make_unknown("port_connection_unresolved", deps)` (existing closed kind;
-     deps sorted graph ids; no new enum kind);
-   - old snapshot missing connection marker -> `legacy_snapshot_exactness_layout`
-     (existing 4d additive kind) unless an existing higher-rank legacy flag
-     (e.g. legacy_port_layout -> legacy_snapshot_port_layout) wins by 4c
-     precedence; loader flag `legacy_connection_provenance`;
+     deps sorted graph ids; no new enum kind). Dynamic select maps to
+     `port_connection_unresolved` (rank 12 beats existing dynamic_index rank 19);
+     if target node itself is an existing dynamic/layout unknown node (higher
+     rank) existing kind wins by §3.10.
+   - old snapshot missing connection marker -> structural M6 predicate ->
+     `legacy_snapshot_exactness_layout` (existing 4d additive kind) unless a
+     higher-rank existing 4c legacy flag applies; loader flag
+     `legacy_connection_provenance`.
    - node layout unknown (width None/layout_source unknown/placeholder) keeps
-     its existing deterministic kind (`unknown_layout`/etc) by 4c precedence;
-     never widen/backfill;
+     existing deterministic kind (`unknown_layout` etc) by 4c precedence; never
+     widen/backfill.
    - connection unknown absorbed by outcome API (fanin/fanout/profile/session/
      CLI/evidence/consistency/--bits/paths/dataflow/impact) before membership/
      edge/reachability; exact-only lists never include conservative deps.
+   Traversal requirements (P1-4):
+     - CONST/literal source on CONNECTION edge: depth1 and default traversal
+       append exact literal source node (canonical whole/bit literal) and do
+       not drop it at default depth; never recurse into literal; unknown record
+       check first. Covers struct.sv `u.y[3] <- 1'b0` transitive verified.
+     - Whole target bit-child/record projection: exact whole target with
+       bit-only child edges uses record/whole carriers to build depth1/default
+       list (no empty whole fanin); whole target dedups bit children covered by
+       its record/whole carrier; bit target does not fall back to parent bus
+       when bit mapping unknown.
+     - Parent-side dependency: query/fanout/claim on parent signal referenced
+       by unresolved record returns UNKNOWN port_connection_unresolved with deps
+       (connection port id + parent/index/base ids); unrelated signal exact.
+     - Batch/order: traversal returns canonical deterministic order (existing
+       sorted outcome order; pin per fixture); memoized index from M1 table.
    Consumers: SignalTraversal/SignalTracer outcome, query_provenance target/
    classification integration, verification A02 helpers replaced (delete
    `_port_typed_fallback_unknown`, `_port_typed_bit_unknown`,
@@ -441,58 +664,122 @@ M3 Shared query/claim connection predicate + outcome authority
    `cli/core/semantic/verify.py:157-161` and `query/session_ops.py:137-139`),
    driver_stats_outcome, profile, trace evidence, consistency, GraphSession/
    session, CLI trace/verify/--bits/paths/dataflow/impact.
-M4 Port endpoint stats authority
-   Extend shared `driver_stats_outcome`/target facts (same authority as 4d M3
-   + 4c QueryOutcome): consult M3 connection unknown BEFORE counting; if
-   UNKNOWN -> DriverStatsResult(0, false, false, unknown) with conflict
-   unknown, zero exact lists; if exact and target is a port/port-derived
-   endpoint (or connection record attaches at target), exact CONNECTION
-   record facts are target driver facts alongside exact internal DRIVER facts
-   (direction/role aware; whole+bit same record identity dedup; conditional
-   false for connection; multi_driver iff >=2 unconditional distinct target
-   facts; conflict possible iff exact facts overlap without mutual exclusion);
-   non-port signals keep existing DRIVER-only stats semantics (no regression).
-   CLI fanin driver_count/multi_driver/conditional_drivers/conflict_analysis,
-   profile driver_count/load_count, GraphSession count/query_unknown, stats
-   API all consume same result; no conservative/unknown counted as known.
-M5 Port direction / modport / array authority
-   ONE semantic direction/modport/array fact path:
-   - use semantic port declaration `port.direction` (`In`/`Out`/`InOut`/`Ref`/
-     interface/modport) normalized in one helper; extend/consume P215.3.3d
-     `PortLayout.direction` (currently already carries direction in
-     layout_resolver.py:42-47/206-238) and write direction for both
-     top-level and instance port nodes (e.g. extra["direction"]); keep
-     NodeKind/PORT_* compatibility but never treat NodeKind PORT_IN as proof
-     of input direction when `direction` is missing/unknown;
-   - delete `_port_extra` silent fallback to PORT_IN as semantic direction
-     (retain explicit `direction:"unknown"/"missing"` markers), delete
-     `_symbol_port_direction` substring heuristic, replace
-     `get_port_name_and_direction` default input/ref→input use in connection
-     path (adapter compatibility wrapper may normalize for old tests but
-     connection authority uses semantic helper);
-   - interface modport: derive interface link/member direction from semantic
-     port/modport declaration and materialize `modport_dir` for module,
-     instance and interface member nodes/member records (no node-id split
-     matching that misses instances); whole interface port layout None stays
-     explicit unsupported; interface-port array whole None/members keyed-only;
-   - array-of-instance: resolve declared instance array bounds/index order
-     from semantic declaration/elaboration (shared array bounds authority/
-     P215.4d R9) and use semantic portConnections directly, not id bracket
-     slicing; unpacked array port elements use declared element bounds; never
-     guess/order-reverse by name.
-M6 Snapshot 1.0 additive connection marker + legacy guard
+M4 Port endpoint stats authority (D3/P1-4)
+   Shared `driver_stats_outcome`/target facts (same authority as 4d M3 + 4c
+   QueryOutcome): consult M3 connection unknown BEFORE counting; if UNKNOWN ->
+   DriverStatsResult(0, false, false, unknown) with conflict unknown, zero
+   exact lists; if exact and target is a port node, port-derived member node,
+   or connection-target endpoint (any node/endpoint attached as target/port
+   endpoint of a connection record), exact CONNECTION record facts are target
+   driver facts alongside exact internal DRIVER facts (direction/role aware;
+   conditional false for connection).
+   Fact identity/count rule (pinned):
+     driver_count = number of distinct exact target source node ids after
+       whole/bit record dedup (one connection record's carrier + bit children
+       contribute source node ids once; same source node id count once);
+       equals fanin depth1 exact outcome node count for every pinned matrix row.
+     multi_driver = distinct unconditional target source facts >= 2.
+     conditional_drivers = any conditional exact fact.
+     driver_conflict possible iff distinct unconditional source facts overlap
+       in target coverage without mutual exclusion; disjoint multi-source
+       (concat p/q disjoint) => conflict none even though multi_driver true;
+       same-source segments dedup by source id; internal DRIVER facts same
+       existing 4d M3 rules.
+   Non-port/non-connection-target signals keep existing DRIVER-only stats/
+   conflict semantics (no regression).
+   Profile parity: `trace_profile.py` driver_count/load_count must derive from
+   shared `driver_stats_outcome`/exact outcome projection (not independent
+   len(fin.nodes) when multi-source counts differ); precision/query_unknown/
+   resolution same M3; CLI fanin row count/driver_count/multi_driver/
+   conditional_drivers/driver_conflict_analysis, compact row, GraphSession
+   count/precision/query_unknown, driver_stats API, profile all agree on every
+   §6 fixture; no conservative/unknown counted as known.
+M5 ONE port direction / modport / array authority (P1-2/D6)
+   - Single semantic helper (e.g. `semantic/port_direction.py`):
+       `port_direction(adapter, port_or_symbol) -> closed enum
+       {"input","output","inout","ref","interface","unknown"}`
+       reads semantic `ArgumentDirection` / interface symbol/interfaceDef /
+       modport member declaration: In/Input->input; Out/Output->output;
+       InOut->inout; Ref->ref; InterfacePortSymbol/interfaceDef->interface
+       (whole); None/missing declaration/map incomplete/parse failure->unknown;
+       never default input. Modport member helper returns input/output/inout/
+       unknown from member declaration; missing member/modport->unknown.
+   - `layout_resolver.PortLayout.direction` is populated ONLY from this helper
+     (replace `_port_direction` call to `get_port_name_and_direction`).
+     `get_port_name_and_direction(port_decl)` delegates to the same helper and
+     returns `(name, normalized_direction)` for compatibility (no second
+     parser; basic input/output tests unchanged).
+   - Single node-direction write point: `apply_port_layout(node, layout)`
+     writes `node.extra["direction"] = normalized layout.direction or "unknown"`
+     for all port nodes and explicitly-keyed port-derived member nodes
+     (`port_member_layout` carries member direction); all port-node producers
+     (connection_extractor `_build_port_node`, driver_extractor
+     `_create_port_nodes`, assign_extractor `_install_destination_node`,
+     bit_select/interface placeholders) call `apply_port_layout`; delete
+     connection_extractor `_port_extra` fallback/PORT_IN semantic, delete
+     `_symbol_port_direction` substring heuristic, remove driver_extractor
+     independent direction inference/write, remove ports.py NodeKind-first
+     direction mapping.
+   - NodeKind compatibility mapping (documented, never direction proof):
+     input/ref/unknown/interface -> NodeKind.PORT_IN; output->PORT_OUT;
+     inout->PORT_INOUT; `_infer_port_kind`/`_port_kind_for_direction` map from
+     semantic direction only; verify consistency test may assert kind
+     compatibility; projections MUST read `extra["direction"]`/record
+     direction, never NodeKind.
+   - Direction consumers/contracts: node `extra["direction"]` closed enum;
+     `ports` CLI row `direction` closed enum including ref/interface/unknown
+     (unknown ports emitted with "unknown", not dropped; `_DIRECTIONS` removed/
+     deprecated; direction counts include all); `scope` ports direction same;
+     MIG `PortInfo.direction` same closed enum (replace separate string
+     normalization); `module_extractor.external_ports[].direction` same;
+     `get_port_name_and_direction` same; connection record `direction` same.
+     Existing input/output/inout values unchanged.
+   - Interface modport (D6/P2-5): whole interface port/array direction
+     "interface"; `modport_dir` materialized from own port modport on
+     module-definition member nodes (e.g. `producer.m.clk/data/valid`) AND
+     instance port member nodes (`top.u_prod.m.data=output`, H2
+     `top.u_w.b.addr=output`, `top.u_s.b.addr=input`, `top.u_s.b.data=output`);
+     shared interface-instance member nodes (`top.bf.addr`, `top.u_if.data`)
+     keep `modport_dir=None` (never context-free guessed); per-link member
+     directions live in interface link/member records; missing key/layout/
+     modport member -> unresolved record -> UNKNOWN; no fabricated members;
+     whole interface port layout None stays explicit `unknown_layout`.
+   - Array: declared instance array bounds/index from semantic declaration/
+     elaboration + semantic portConnections directly; unpacked array element
+     bounds; no bracket-in-id slicing, no name order reversal.
+M6 Snapshot 1.0 additive connection marker + structural legacy guard (D5/P2-1)
    Add additive 1.0 marker family to models._PROVENANCE_FAMILIES (snapshot
-   payload/object metadata, never a `SignalGraph.to_dict` schema field):
+   payload/object metadata, never a `SignalGraph.to_dict` marker field):
      connection_provenance_authority = "p215.4e-connection-v1"
      legacy flag: legacy_connection_provenance
    Fresh build/cache hydrate sets fresh marker/legacy=False (same three
    producers as 3.3d P1-3); snapshot save emits marker; loader
    `apply_snapshot_provenance` sets legacy true when missing/unknown/future.
-   Shared `evaluate_legacy_unknown`/M3 guard returns existing
-   `legacy_snapshot_exactness_layout` (or higher-rank existing 4c port legacy
-   kind if legacy_port_layout true) for affected port/connection shapes;
-   unrelated old targets unaffected. SNAPSHOT_VERSION stays 1.0; no v2 /
-   re-save / query golden / contract sync (P215.5).
+   Structural legacy predicate (shared `evaluate_legacy_unknown`/M3, no
+   node-id-format guess):
+     legacy_connection_provenance AND target/ref/edge satisfies ANY:
+       (a) node.is_port == True (incl. unconnected instance/top-level ports);
+       (b) extra.port_derived == True;
+       (c) node has ancestor chain to a node with is_port/port_derived;
+       (d) node is an endpoint/child (parent chain) of a CONNECTION edge or
+           its bit/range/slice/element descendant;
+       (e) resolving claim/path endpoint/edge touches condition (a)-(d) or
+           a decisive CONNECTION edge;
+       (f) node is listed in/derived from an old-snapshot connection shape
+           not covered above (e.g. old bridge placeholder endpoint) — predicate
+           conservatively includes any node incident to CONNECTION edge or
+           extra.kind_origin=="edge_placeholder";
+     unrelated non-port signals with no port/connection incidence remain exact.
+   Reason kind/text: reuse existing `legacy_snapshot_exactness_layout` with
+   existing fixed REASON_TEXT "legacy snapshot lacks P215.4d fact-family
+   authority; explicit unknown" unchanged (no new enum; contract note records
+   4e reuses 4d-named exactness fact-family kind/reason; P215.5 sync). 4c/4d
+   flag precedence retained (legacy_port_layout rank1 etc).
+   Per-shape old snapshot fixtures: simple input/output, constant tie,
+   part-select, unconnected port, interface/member, array-of-instance,
+   unpacked array, struct.sv constant/unconnected (all old 4c/4d payloads
+   missing connection marker) plus fresh 4e controls and unrelated exact.
+   SNAPSHOT_VERSION stays 1.0; no v2/re-save/query golden/contract sync (P215.5).
 ```
 
 ### 3.4 Decision table (deterministic; maps §6 matrix rows)
@@ -500,22 +787,24 @@ M6 Snapshot 1.0 additive connection marker + legacy guard
 ```text
 | # | State | Result | Basis | Positive fixture | Negative/control |
 |---|---|---|---|---|---|
-| T1 | known port layout + exact whole-signal connection, same width | one record exact whole+bit map; typed CONNECTION carrier + bit edges with endpoints/precision; fanin/fanout depth1/default exact; port stats count exact connection fact(s); whole/bit driver/bit/path claims exact verified, wrong exact contradicted | M1+M2+M3+M4+M5 | F-PORT-PASSTHROUGH | wrong driver/bit contradicted; non-port stats control unchanged; F-PORT-NEG-CONTROLS |
-| T2 | known layout + exact part-select/range connection, declared range resolves | record exact whole+bit range mapping; typed RangeRef/BitRef endpoints; slice target node semantic metadata through shared writer (no placeholder); no unknown_layout; fanin/fanout/stats/claims exact | M1+M2+M4 | F-PORT-PARTSELECT | unknown/mismatched range explicit unknown; no fabricated slice node; no parent bus fallback |
-| T3 | known layout + supported constant literal tie | record exact using shared literal authority; canonical whole literal node `W'dVALUE` + bit literals `1'b0/1'b1`; exact whole/bit fanin/stats/claims; no dropped edge | M1+M2+M4 | F-PORT-CONST | unsupported x/z/unsized/real literal -> T5 unknown; truly undriven exact-empty control |
-| T4 | known layout + concat/repeat connection with complete shared plan | record exact ordered segments/bits via concat/literal authority; typed endpoints; exact whole/bit fanin/stats/claims; no bogus per-operand whole edges | M1+M2+M4 | F-PORT-CONCAT | incomplete/unsupported subrange -> T5 unknown; direct single-signal control T1 |
-| T5 | connection mapping unresolved: unsupported expression/operator, width mismatch, unknown range, unknown direction, missing record on fresh graph | record unresolved; whole (if endpoints known coarse) retains whole-fact exact only where defined; bit/cross-boundary queries/claims/stats -> target-level UNKNOWN `port_connection_unresolved` both depth1/default, exact lists [], precision unknown, drivers/loads [] stats 0/false/false unknown conflict unknown claims unknown; parent dependency signals fanout/claims unknown with deps; never false exact empty/parent-bus fallback | M1+M3+M4 | F-PORT-EXPR-NEG, F-PORT-WIDTH-MISMATCH, F-PORT-A02-UNRESOLVED-NEG | equal-width exact control T1; unrelated signal exact; no fabricated edge/node; whole-port explicit boundary pinned in matrix |
-| T6 | explicit unconnected port `.p()` | exact_unconnected record; port node/materialized per port authority; no connection edges; fanin/fanout exact empty where no other fact, no query_unknown; internal claim allowed exact (record exact); parent-side absent endpoint unresolved_endpoint only if queried | M1+M3+M5 | F-PORT-UNCONNECTED | synthetic missing-record fixture -> T5 unknown (missing unknown != explicit unconnected exact); wrong-path contradicted only exact |
-| T7 | direction missing/unknown/declared_missing/map_incomplete | record direction unknown/unresolved; no default `input`/PORT_IN semantic; explicit unknown `port_connection_unresolved` (layout diagnostics preserved); queries/claims unknown; node remains structural | M1+M3+M5 | F-PORT-DIRECTION (synthetic unknown direction) | known input/output/inout/ref controls exact; 3.3d declared_missing/map_incomplete controls preserved |
-| T8 | inout / ref / port-to-port | semantic direction/role retained (`inout` bidirectional record with existing graph edge direction; `ref` separate from input); exact mapping/claims for known layouts; inout connection claim/path direction semantics explicit; no reverse fabricated edge; no default ref→input mislabel | M1+M2+M3+M5 | F-PORT-INOUT-REF | wrong direction claim contradicted only exact; missing direction T7 unknown; existing inout control adapted |
-| T9 | interface/modport ports | whole interface port layout None stays explicit layout-unknown boundary (no promotion, no whole-port verified); interface link record with modport directions for members; member records/edges typed and exact where key/member layout+direction resolve; instance/module/interface member `modport_dir` materialized; unresolved member/dir -> T5 unknown | M1+M2+M3+M5 | F-IFACE-MODPORT | whole interface port claim unknown/not verified; interface-port array whole None/members boundary F-IFACE-ARRAY-NEG; hidden/unknown member explicit unknown |
-| T10 | array-of-instance port | declared instance array bounds/index + semantic elaborated portConnections drive records/typed edges; per-element target nodes semantic (no edge placeholder); mapping exact (e.g. arr[0].y->y[1], arr[1].y->y[0] as elaborated, pinned by fixture); drivers/fanin/fanout/stats/claims exact; closes 2 p202 tests | M1+M2+M3+M4+M5 | F-INST-ARRAY | unknown/mismatched array bounds/index -> T5 unknown no fabricated mapping; same-name generate block control; no bracket `"["` skip |
-| T11 | unpacked array port connection | element records/typed endpoints using declared element bounds/order; element driver/bit claims exact; coarse/whole array relation exact; missing element `array_element_missing`; count/bounds mismatch T5 unknown | M1+M2+M3+M5 | F-UNPACKED-ARRAY-PORT | scalar/array/packedmd negatives unchanged; no fabricated elements; 4d R9 controls unchanged |
-| T12 | A02 claim closure (driver/bit/path/connection) | classification by shared M3 predicate: exact connection record(s) for endpoint/path -> evaluate exact graph facts (internal DRIVER + connection records) and return verified/contradicted with exact evidence; any deciding port connection unresolved/missing/legacy -> UNKNOWN `port_connection_unresolved` (fresh) or legacy kind before membership/edge/reachability; top-level port boundary not A02-guarded | M1+M2+M3 | F-PORT-A02-EXACT (struct.sv claim verified) | F-PORT-A02-UNRESOLVED-NEG retains unknown; wrong driver/bit/path exact contradicted; session/CLI/GraphSession parity; no blanket applicability-only unknown |
-| T13 | port endpoint stats/conflict | exact port endpoint stats count exact CONNECTION facts (role/direction aware) + exact internal DRIVER facts, dedup same record whole+bit, deterministic multi/conditional/conflict; unresolved port -> stats 0/false/false + unknown attached, conflict unknown, parity with fanin/claims/profile/session; non-port stats unchanged | M3+M4 | F-PORT-STATS | A02 unresolved stats unknown; exact empty vs unknown distinct; no conservative deps counted; non-port control unchanged |
-| T14 | depth / neighbor parity | unresolved connection target: depth1 and default same UNKNOWN, empty exact lists, no depth-dependent parent-bus answer; exact connection: depth1 immediate neighbor(s), default exact expansion; same query_unknown/precision; no conservative deps in exact lists | M3+M4 | F-PORT-DEPTH-PARITY | width-mismatch bit fixture D both depths unknown; exact passthrough depth parity control; parent-side dependency unknown parity |
-| T15 | old 1.0 snapshot missing connection marker | loader sets legacy_connection_provenance true; affected port/connection shapes -> `legacy_snapshot_exactness_layout` unknown (4c legacy flags precedence retained); exact lists [], stats 0/false/false/conflict unknown, claims unknown; fresh 4e snapshot exact; unrelated old targets exact | M6+M3 | F-PORT-SNAPSHOT-LEGACY | fresh marker exact controls; 4c/4d flags unchanged; no snapshot v2/golden refresh; unknown/future marker legacy |
-| T16 | negative controls / projection parity | missing provenance/fresh unsupported -> explicit unknown (port_connection_unresolved); ordinary exact/unconnected/truly undriven/non-port controls stay exact; all projections report same precision/query_unknown/stats/claim outcome; marker-only dynamic/function/runtime golden rows byte-identical | M3+M4+M6 | F-PORT-NEG-CONTROLS, F-PORT-CONSISTENCY | CLI/compact/GraphSession/profile/evidence/consistency/--bits/paths/dataflow/impact parity; no false verified/contradicted |
+| T1 | known port layout + exact whole-signal connection, same width | one record exact whole+bit map (table entry + carrier + bit edges `connection_record_id`); carrier precision COARSE, bit edges BIT; fanin/fanout depth1/default exact; port stats count exact connection fact; whole/bit driver/bit/path claims exact verified, wrong exact contradicted | M1+M2+M3+M4+M5 | F-PORT-PASSTHROUGH | wrong driver/bit contradicted; non-port stats control unchanged; F-PORT-NEG-CONTROLS |
+| T2 | known layout + exact static part-select/range connection, declared range resolves | record exact whole+bit range mapping; typed RangeRef/BitRef endpoints; slice target node semantic metadata through shared writer (no placeholder); no unknown_layout; fanin/fanout/stats/claims exact; whole stats count1, bit stats count1 | M1+M2+M4 | F-PORT-PARTSELECT | unknown/mismatched range -> T5; no fabricated slice node; no parent bus fallback |
+| T3 | known layout + supported constant literal tie | exact record using shared literal authority; canonical whole literal node `W'dVALUE` carrier + bit literal nodes `1'b0/1'b1` edges; whole fanin1 `[W'dVALUE]` count1 stats `(1,false,false,None)`; bit fanin1/stat1; claims exact; no dropped edge | M1+M2+M4 | F-PORT-CONST | unsupported x/z/unsized literal -> T5 unknown; truly undriven exact-empty control |
+| T4 | known layout + concat/repeat connection with complete static plan | exact record with ordered segments; whole carriers from each participating whole source node (e.g. p/q) + typed bit edges sharing record_id; whole fanin carries distinct source nodes (concat p/q count2, stats `(2,true,false,None)`, conflict none if disjoint); bit edges/claims exact; no synthetic concat node/DRIVER; repeat complete plans analogous | M1+M2+M4 | F-PORT-CONCAT | incomplete/unsupported subrange -> T5 unknown; direct single-signal control T1; literal subrange via shared literal authority |
+| T5 | connection mapping unresolved: unsupported expression/operator/call/cast/ternary, unsupported literal, width-mismatch bit target, unknown range, unknown direction, missing fresh record | record explicit unresolved (`expression`/`unsupported_literal`; width mismatch: whole_status=exact + bit_map_status=unknown_width_mismatch). Unsupported expression whole+bit queries/claims/stats UNKNOWN `port_connection_unresolved` depth1/default, exact lists [], precision unknown, drivers/loads [] stats `(0,false,false,unknown)` conflict unknown claims unknown; parent dependency signals fanout/claims unknown with deps. Width mismatch: whole target exact coarse bus fact (fanin1/default `[parent]`, precision bus, stats `(1,false,false,None)`, whole driver claim verified); all bit/cross-boundary targets UNKNOWN `port_connection_unresolved` both depths, no extension/truncation guess. Never false exact empty/parent-bus fallback | M1+M3+M4 | F-PORT-EXPR-NEG, F-PORT-CONST-NEG, F-PORT-WIDTH-MISMATCH, F-PORT-A02-UNRESOLVED-NEG | equal-width exact T1; unrelated signal exact; no fabricated edge/node; no escape hatch accepted IR; missing fresh record -> UNKNOWN |
+| T6 | explicit unconnected port `.p()` | exact_unconnected record in table, port node materialized per port authority + record_id, no connection edges; fanin/fanout exact internal/absent facts, no query_unknown; internal claim exact; parent-side absent endpoint unresolved_endpoint only if queried | M1+M3+M5 | F-PORT-UNCONNECTED | synthetic missing-record fixture -> T5 unknown (missing unknown != explicit unconnected exact); wrong-path contradicted only exact |
+| T7 | direction unknown/missing/declared_missing/map_incomplete | record direction "unknown"/unresolved; node extra["direction"]="unknown" (M5); no default input/PORT_IN semantic/fallback key; explicit UNKNOWN `port_connection_unresolved` (layout diagnostics preserved); queries/claims/stats unknown; node remains structural | M1+M3+M5 | F-PORT-DIRECTION (synthetic unknown direction) | known input/output/inout/ref/interface controls exact; 3.3d declared_missing/map_incomplete diagnostics preserved |
+| T8 | inout / ref / port-to-port | semantic direction/role retained: `inout` record bidirectional + existing graph edge direction preserved; `ref` direction "ref" separate from input; exact mapping/claims for known layouts; no reverse fabricated edge; whole/bit claims pinned §6; stats parity | M1+M2+M3+M5 | F-PORT-INOUT-REF | wrong direction claim contradicted only exact; missing direction T7 unknown; existing inout control adapted to explicit record/direction |
+| T9 | interface/modport ports | whole interface port layout None stays `unknown_layout` boundary (no promotion/whole-port verified/fabricated members); interface link record with per-member directions; member records/edges typed exact only where explicit key/layout/modport resolves; `modport_dir` on module/instance port member nodes from own port modport; shared interface-instance member nodes modport_dir=None; unresolved member/key/direction -> T5/T9 unknown | M1+M2+M3+M5 | F-IFACE-MODPORT | whole interface port claim unknown_layout; interface-port array whole None/no members F-IFACE-ARRAY-NEG; record keeps per-link directions |
+| T10 | array-of-instance port | declared instance array bounds/index + semantic elaborated portConnections drive records/carriers/typed edges; per-element target nodes semantic (no edge placeholder); mapping exact per elaborated `arr[0].y->y[1]`, `arr[1].y->y[0]`; drivers/fanin/fanout/stats/profile counts pinned; closes 2 p202 tests | M1+M2+M3+M4+M5 | F-INST-ARRAY | unknown/mismatched array bounds/index -> `port_connection_unresolved` no fabricated mapping; same-name generate block control; no bracket `"["` skip |
+| T11 | unpacked array port connection | element records/typed endpoints using declared element bounds/order; whole carrier + per-element edges; element/whole claims exact; stats whole output count4 multi true conflict none pinned; missing element `array_element_missing`; count/bounds mismatch -> `port_connection_unresolved` | M1+M2+M3+M5 | F-UNPACKED-ARRAY-PORT | scalar/array/packedmd negatives unchanged; no fabricated elements; 4d R9 controls unchanged |
+| T12 | A02 claim closure (driver/bit/path/connection) | M3 predicate: exact records (constant/unconnected/internal typed DRIVER) for endpoints/path -> exact graph facts verified/contradicted (struct.sv `u.y[3]<-u.a[3]` verified fresh+warm cache); any deciding unresolved/missing/legacy/duplicate-conflict -> UNKNOWN before membership/edge/reachability; top-level port boundary not A02-guarded; connection claim structural identity contract preserved | M1+M2+M3 | F-PORT-A02-EXACT | F-PORT-A02-UNRESOLVED-NEG retains unknown; wrong exact contradicted; CLI/session/GraphSession/profile parity; warm-cache adapted fresh+cache verified, unresolved warm-cache unknown |
+| T13 | port/port-derived/connection-target stats/conflict/profile parity | exact target stats: shared M4 fact identity = distinct exact source node ids after whole/bit record dedup; connection facts + internal drivers; counts equal fanin depth1 list lengths; multi iff >=2 unconditional distinct sources; conflict possible only overlapping coverage; unresolved -> `(0,false,false,unknown)` conflict unknown; profile driver_count/load_count from same projection; non-port unchanged | M3+M4 | F-PORT-STATS | pinned per-fixture counts §3.7; A02 unresolved stats unknown; no conservative deps; non-port controls unchanged |
+| T14 | depth / neighbor parity | unresolved connection target: depth1/default same UNKNOWN/empty lists/precision unknown/query_unknown; exact connection: depth1 immediate neighbor(s), default exact expansion includes depth1 neighbors, same query_unknown/precision; CONST/literal source on CONNECTION preserved at both depths; whole target bit-child/record projection non-empty; no depth-dependent parent-bus/placeholder | M3+M4 | F-PORT-DEPTH-PARITY | width-mismatch bit D both depths unknown; exact passthrough depth parity; constant-on-CONNECTION default-depth control |
+| T15 | old 1.0 snapshot missing connection marker | loader sets legacy_connection_provenance true; structural predicate (port/port_derived/ancestor/connection-incident/placeholder/record dependency) -> `legacy_snapshot_exactness_layout` unknown (existing reason text unchanged; higher 4c/4d flags win); exact lists [], stats 0/false/false/conflict unknown, claims unknown; fresh 4e snapshot exact; unrelated old non-port signals exact | M6+M3 | F-PORT-SNAPSHOT-LEGACY | per-shape old fixtures (simple/const/part-select/unconnected/interface/array/struct); fresh marker exact; 4c/4d precedence; no snapshot v2/golden refresh |
+| T16 | negative controls / projection parity | missing/dynamic/unsupported/duplicate-conflict provenance -> explicit unknown (`port_connection_unresolved`); ordinary exact/unconnected/truly-undriven/top-level known/non-port controls exact; all projections agree precision/query_unknown/stats/claim; marker-only golden rows byte-identical | M3+M4+M6 | F-PORT-NEG-CONTROLS, F-PORT-CONSISTENCY | CLI/compact/GraphSession/profile/evidence/consistency/--bits/paths/dataflow/impact parity; no false verified/contradicted |
+| T17 | dynamic/unresolved select connection: `.a(arr[idx])`, non-static ElementSelect, unresolved `+:`/`-:` bounds, unresolved genvar/index | M1 structured descriptor unresolved_select (no `base[?]` string, no fabricated node/edge); record dependency ids base array + index signals + port id; no edge/nodes fabricated; port query/claim/stats UNKNOWN `port_connection_unresolved` both depth1/default exact lists [], stats `(0,false,false,unknown)` conflict unknown; parent base/index fanout/claims UNKNOWN with deps; precedence: port_connection_unresolved (rank12) > existing dynamic_index (rank19) when both apply; existing non-port dynamic expression controls unchanged | M1+M3+M4+M5 | F-PORT-DYNAMIC-SELECT | no `top.arr[?]` node/bit/edge; assigned index constant `.a(arr[0])` exact control T1; non-port dynamic control unchanged |
+| T18 | duplicate/conflicting connection records for one `(instance_path,port_name)` | table retains distinct content records; by_port index marks conflict; queries/claims/stats UNKNOWN `port_connection_unresolved` with deps incl. port id + conflicting record_ids; never pick first/last; identical extraction duplicate merges by identical record_id; malformed table (bad schema/type/record_id mismatch/duplicate identical record_id) -> from_dict ValueError | M1+M3+M4 | F-PORT-DUP-RECORD | fresh marker synthetic two-record conflict; roundtrip preserves both; single exact record control T1 |
 ```
 
 ### 3.5 Invariants, negative controls, forbidden patterns
@@ -537,91 +826,142 @@ I3 Missing/dropped/unsupported/unknown connection provenance is never exact
    edge/reachability/counting. Exact explicit `unconnected` is distinct.
 I4 No fabricated nodes/placeholders for connection endpoints: semantic bit/
    range/slice/element nodes materialized through shared metadata writer;
-   no `edge_placeholder` width (0,0)/(15,8) target; no virtual nodes; no
-   `(1,0)/(0,0)` defaults; no port-node fabrication outside port authority.
+   no `edge_placeholder` width (0,0)/(15,8) target; no `base[?]` synthetic
+   dynamic-select node/bit/edge; no virtual nodes; no `(1,0)/(0,0)` defaults;
+   no port-node fabrication outside port authority.
 I5 Port layout stays P215.3.3d (width/signed/status/direction/array facts from
-   `port_layout`/`apply_port_layout`); port direction is semantic declaration/
-   modport fact, never default input/PORT_IN/name substring; top-level and
-   instance ports both carry direction fact.
+   `port_layout`/`apply_port_layout`); ONE M5 direction authority closed enum
+   `input|output|inout|ref|interface|unknown` writes node.extra["direction"]
+   for top/instance/module/member port nodes; `get_port_name_and_direction`
+   delegates; no default input/PORT_IN semantic/name substring; NodeKind is
+   compatibility only and never direction proof; `ports` CLI/scope/MIG/
+   module_extractor agree.
 I6 Constants/concats/repeats consume P215.4d shared literal/concat authorities;
    no second literal parser/formatter; unsupported literal/subrange explicit
-   unknown; existing canonical ids `W'dVALUE`/`1'b0/1'b1` preserved.
-I7 Interface/modport: whole interface port explicit unsupported/layout unknown
-   boundary; member mapping keyed explicitly; modport direction materialized
-   for module/instance/interface members; no member→whole promotion; interface-
-   port array whole None/members keyed-only boundary preserved.
+   unknown; existing canonical ids `W'dVALUE`/`1'b0/1'b1` preserved; exact
+   multi-source whole carriers + bit edges share record_id with no synthetic
+   concat node/DRIVER; CONST/literal sources survive default-depth CONNECTION
+   traversal.
+I7 Interface/modport: whole interface port/array explicit `width=None`/
+   `unknown_layout` boundary (no promotion/whole-port verified/fabricated
+   members); member records only when explicit key/layout/modport resolves;
+   `modport_dir` materialized for module-definition and instance port member
+   nodes from own port modport; shared interface-instance member nodes keep
+   `modport_dir=None` (per-link directions in records); no member→whole
+   promotion.
 I8 Array-of-instance/unpacked-array mapping uses declared array bounds/index
    and semantic elaborated connection expressions; no bracket-in-id heuristics;
    no order reversal/name guess; mismatch explicit unknown.
 I9 A02 exact closure: exact claimed relation allowed only when every deciding
    connection record is exact (or explicit unconnected where relation does not
-   require parent binding); unresolved/missing/legacy -> unknown before
-   membership/edge/reachability; no blanket applicability-only unknown and no
-   false verified/contradicted; CLI/session/GraphSession/profile/evidence/
-   consistency parity.
-I10 Port endpoint stats agree with fanin/claims: exact target facts include
-   exact connection facts for port endpoints with whole+bit record dedup;
-   unresolved -> zero exact counts + unknown + conflict unknown; non-port
-   driver/conflict/conditional controls unchanged.
-I11 Snapshot 1.0: additive connection marker + loader flag/guard; old 1.0
-   snapshots missing marker explicit unknown for affected shapes; fresh
-   snapshots exact; 4c five flags + 4d four markers precedence retained;
+   require parent binding); unresolved/missing/legacy/duplicate-conflict ->
+   unknown before membership/edge/reachability; no blanket applicability-only
+   unknown and no false verified/contradicted; CLI/session/GraphSession/
+   profile/evidence/consistency/warm-cache parity.
+I10 Port/port-derived/connection-target stats agree with fanin/claims: exact
+   target facts include exact connection facts + internal drivers with
+   whole+bit record dedup; fact identity = distinct exact source node ids;
+   count equals fanin depth1 exact list count; unresolved -> zero exact counts
+   + unknown + conflict unknown; profile driver_count/load_count use same
+   projection; non-port driver/conflict/conditional controls unchanged.
+I11 Snapshot 1.0: additive connection marker + loader flag + structural
+   legacy predicate; old 1.0 snapshots missing marker explicit unknown for
+   affected shapes including unconnected ports; fresh snapshots exact; 4c five
+   flags + 4d four markers precedence retained; existing reason text unchanged;
    SNAPSHOT_VERSION stays 1.0; P215.5 owns v2/re-save/golden/contract sync.
 I12 Version/baseline: query-only phase no cache/graph bump, graph_sha unchanged,
    query_sha update allowed enumerated; any actual serialized graph payload
-   change bumps CACHE_VERSION+GRAPH_SEMANTICS_VERSION together with enumerated
-   delta + graph_baseline/fingerprint recapture; no preassigned numbers; no
-   P215.5 golden refresh; no full canonical (P215.6).
+   change (connection_records table, node/edge payload, stage_order) bumps
+   CACHE_VERSION+GRAPH_SEMANTICS_VERSION together with enumerated delta +
+   graph_baseline/fingerprint recapture; no preassigned numbers; no P215.5
+   golden refresh; no full canonical (P215.6).
 I13 Exact controls (4c/4d/3.3d/3.3b/3.2*/P197.12/P215.2.6/SPI) unchanged
-   except enumerated superseded A02/inout/interface/array rows with before-fail
-   proof; no skip/xfail/golden hiding.
+   except enumerated superseded A02/inout/interface/array/ports rows with
+   before-fail proof; no skip/xfail/golden hiding.
 I14 Consumer inventory §7 complete; touched functions must not add new CC debt
    (P215.4d closure P2-3); if over-threshold functions change, keep delta
    explained/reviewed, no hidden ratchet bypass.
+I15 Record store: graph-level `connection_records` table sole serialized
+   authority; deterministic content-hash record_id; edges/port nodes reference
+   id only; JSON-native schema; from_dict strict validation/recompute;
+   indexes rebuilt; duplicate identical record_id malformed ValueError;
+   differing same-port records conflict -> UNKNOWN; no O(W²) duplication.
+I16 Pipeline: single cached extractor result per build; exact stage_order
+   `connection_provenance` after extract_edges and `connection_mapping` after
+   filter_target replacing bus_bit_bridges/bit_bridge_synth; connection
+   mapping materializes endpoints before add_trace_edge and never creates
+   edge_placeholder connection targets; no second producer; stage_order delta
+   fingerprinted.
+I17 Expression scope closed: only structural signal/static part-select/constant/
+   concat/repeat/Conversion-wrapper/empty/interface/array-instance/
+   array-element/positional accepted; operators/calls/casts(operator)/dynamic
+   selectors unresolved (no typed-IR escape hatch); duplicate/conflicting
+   record state T18 deterministic.
 
 N1 no fabricated ids; every returned id exists in graph or is canonical
-   literal node; no placeholder connection target returned as exact.
+   literal node; no placeholder/`arr[?]` connection target returned as exact.
 N2 no new string/regex semantic decisions in new code (semantic regex scanner
-   clean; allowed dynamic query regex registry unchanged).
-N3 missing/unsupported/width-mismatch/unknown-direction/missing-record ->
-   explicit UNKNOWN, never false exact empty/parent-bus/width/name/array-index
-   guess; parent-side dependency queries also unknown.
+   clean; allowed dynamic query regex registry unchanged); removal of existing
+   `[?]` fabrication/name heuristics registered.
+N3 missing/unsupported/width-mismatch(bit)/unknown-direction/dynamic-select/
+   missing-record/duplicate-conflict -> explicit UNKNOWN, never false exact
+   empty/parent-bus/width/name/array-index guess; parent-side dependency
+   queries also unknown.
 N4 exact unconnected/truly-undriven/top-level known port controls stay exact
-   empty/verified; missing record synthetic negative explicitly unknown.
+   empty/verified; missing record synthetic negative explicitly unknown;
+   unconnected `.a()`/`.y()` internal fanin/fanout semantics pinned.
 N5 non-connection driver/bit/path controls unchanged; real conflict controls
    preserved; single assignment chain CF none; conditional/multi controls pinned.
-N6 interface/modport negative: whole interface port claim not verified; missing
-   member/modport direction unknown; interface-port array no promotion.
-N7 array negatives: array-of-instance unknown bounds/mismatch unknown; same-name
-   generate block control; unpacked missing element/mismatch unchanged.
-N8 snapshot old/new per shape: old 4d/4c missing marker unknown; fresh marker
-   exact; unknown/future marker legacy; unrelated old signal exact.
+N6 interface/modport negative: whole interface port claim unknown_layout not
+   verified; missing member/modport direction unknown; interface-port array no
+   promotion; shared interface-instance modport_dir None; per-link directions
+   only in records.
+N7 array negatives: array-of-instance unknown bounds/mismatch unknown
+   (`port_connection_unresolved`); same-name generate block control; unpacked
+   missing element `array_element_missing`/mismatch `port_connection_unresolved`.
+N8 snapshot old/new per shape: old 4d/4c missing marker unknown (structural
+   predicate); fresh marker exact; unknown/future marker legacy; unrelated old
+   non-port signal exact.
 N9 projection parity negative: CLI/compact/GraphSession/profile/evidence/
    consistency/--bits/paths/dataflow/impact all report same unknown kind/reason/
-   precision/stats/claim; no surface-specific fallback; marker-only golden rows
-   byte-identical.
+   precision/stats/claim; profile counts match stats projection; no surface-
+   specific fallback; marker-only golden rows byte-identical.
 N10 no conditionals/disjunction in matrix expected cells; exact ids/order/
-   fields pinned.
+   fields/counts/kind pinned.
+N11 dynamic-select negative: `.a(arr[idx])` creates NO `top.arr[?]` node/bit/
+   edge; target/port and parent dependency queries UNKNOWN
+   `port_connection_unresolved`; non-port dynamic controls unchanged.
+N12 duplicate record negative: two differing records same port with fresh
+   marker -> UNKNOWN `port_connection_unresolved`; malformed table raises
+   ValueError; identical extraction does not duplicate.`
 
 F1 Name/suffix/bracket/regex/width heuristics; default input/PORT_IN direction;
-   `(1,0)`/`(0,0)` defaults; fabricated/virtual nodes; placeholder endpoints.
-F2 Second connection parser/record builder/bridge producer/predicate/resolver;
-   call-site special case in verification/CLI/session/profile/stats for one
-   fixture; patching A02 helpers without M1.
+   `(1,0)`/`(0,0)` defaults; fabricated/virtual nodes; `base[?]`/placeholder
+   connection endpoints; duplicate ledger records per edge.
+F2 Second connection parser/record builder/bridge producer/predicate/direction
+   helper/resolver; call-site special case in verification/CLI/session/profile/
+   stats/ports/scope/MIG for one fixture; patching A02 helpers without M1.
 F3 Re-enable legacy DRIVER bridge/producer; add range_lift/R7-old; change 3.3d
    port layout authority or 4d driver/bridge/array contracts; task-formal
    producer in 4e.
 F4 Treat UNKNOWN as exact empty/verified/contradicted; conservative deps in
-   exact lists; count unknown/connection placeholder as known; hide dropped
-   connections as unconnected.
+   exact lists; count unknown/connection placeholder as known; hide dropped/
+   dynamic connections as unconnected; accept typed-IR expression escape hatch.
 F5 Promote interface member width to whole interface port; fabricate interface
-   array members; array order reversal/name guess; map mismatch by parent bus.
+   array members; guess shared interface-instance modport_dir; array order
+   reversal/name guess; map mismatch by parent bus.
 F6 Snapshot v2/SNAPSHOT_VERSION bump; old snapshots silently exact; refresh
-   query golden/skip/xfail; omit graph_baseline deltas; preassign version numbers.
+   query golden/skip/xfail; omit graph_baseline/stage_order deltas; preassign
+   version numbers.
 F7 Claim 4f/4e closure before review; claim P215.4 parent closed; claim P215.5/
    P215.6 work done here.
 F8 Add new closed unknown enum/kind without contract/registry/P215.5 decision;
-   alter 4c/4d legacy flag semantics/reasons; delete 4c legacy guards.
+   alter 4c/4d legacy flag semantics/reasons or reason text; delete 4c legacy
+   guards.
+F9 Duplicate extraction/records or record store only on edges; missing record
+   for unconnected/unresolved; malformed table silently repaired; first/last
+   conflict resolution; connection_mapping placeholders created by
+   add_trace_edge for filtered/failed connection edges.
 ```
 
 ### 3.6 Exact claim / verify rules
@@ -643,35 +983,46 @@ merge_unknown):
      any claim endpoint is an instance port/port-derived node/descendant
      whose connection record status is not exact/unconnected-as-allowed, OR
      any decisive CONNECTION edge/record on the claimed relation/path has
-     unresolved bit_map_status/unsupported/unknown_direction/missing record
+     unresolved bit_map_status/unsupported/unknown_direction/unresolved_select/
+     missing record, OR by_port lookup returns duplicate conflict records
      -> UNKNOWN port_connection_unresolved (fresh) with query_unknown kind/
-     reason/deps; never verified/contradicted.
+     reason/deps; never verified/contradicted. Dynamic select record maps to
+     port_connection_unresolved (outranks dynamic_index); duplicate conflict
+     deps include port id + conflicting record_ids.
   4. existing node layout/driver-contract/expression/member guards (4c/4d).
   5. exact membership/edge/reachability using exact graph facts:
      - driver claim: non-transitive checks direct exact data facts (DRIVER or
        exact connection fact) at depth1; transitive checks reachable exact
        graph facts/paths; cross-boundary transitive requires every traversed
-       connection record exact; exact absence may contradict (proven negative).
+       connection record exact; CONST/literal source on CONNECTION is an exact
+       driver fact at both depths (struct.sv `u.y[3]<-1'b0` transitive
+       verified); exact absence may contradict (proven negative). Width
+       mismatch whole relation `u.a<-parent` non-transitive verified as whole
+       fact; bit driver claims on `u.a[k]` unknown.
      - bit claim: direct exact data edge/fact between exact bit endpoints;
        exact connection bit mapping required for cross-boundary bits; exact
-       absence contradicted only when all deciding connections exact.
+       absence contradicted only when all deciding connections exact; width
+       mismatch bit target unknown not contradicted; dynamic select unknown.
      - path claim: explicit nodes/endpoints all exact; each data edge on path
        exact; each connection edge on path has exact matching record; missing
        data edge contradicted only exact; unresolved any segment -> UNKNOWN.
      - connection claim (instance+port+internal): structural identity/
        internal_signal contract preserved (test_p215_3_3b
        test_connection_claim_is_not_width_gated; test_verify verified/
-       contradicted controls); exact small provenance (direction/endpoints/
-       schema) exposed in evidence when record exists; unresolved record on
-       adjacent parent binding does not make structural internal identity
-       claim unknown unless claim asks parent binding (parent-binding is
-       covered by driver/bit/path claims via exact connection facts).
-Evidence: existing evidence kinds retained; exact claims may include
-connection record id/schema/direction/endpoints in evidence dict (additive
-JSON fields; contract docs updated same batch, P215.5 sync). Unknown claims
-emit machine.unknown_kind == query_unknown.kind in
-NEW_QUERY_UNKNOWN_KINDS (existing closed 22-kind set; no new kind assumed);
-reason exact from REASON_TEXT; dependencies sorted.
+       contradicted controls); exact small provenance exposed when record
+       exists; unresolved record on adjacent parent binding does not make
+       structural internal identity claim unknown unless claim asks parent
+       binding (parent-binding is covered by driver/bit/path claims via exact
+       connection facts).
+Evidence (D8 exact additive names/types): existing evidence kinds retained;
+exact connection claim evidence adds optional `"provenance"` object with
+fields `record_id: str`, `schema: str`, `direction: str`, `role: str`,
+`whole_status: str`, `bit_map_status: str` (present only when a unique exact
+record exists; omitted on unresolved/conflict; types str; default absent).
+JSON contract/evidence schema updated same batch; no existing evidence field
+renamed; P215.5 sync. Unknown claims emit machine.unknown_kind ==
+query_unknown.kind in NEW_QUERY_UNKNOWN_KINDS (existing closed 22-kind set; no
+new kind assumed); reason exact from REASON_TEXT; dependencies sorted.
 ```
 
 A02-specific predicate replacement (single M3 helper; remove duplicates):
@@ -684,9 +1035,13 @@ Fresh graph exact connection closure:
   exact -> claim verified; fanin/fanout/stats/profile/session exact with no
   query_unknown.
 Fresh unresolved:
-  missing record / unsupported expression / width mismatch / unknown
-  direction / legacy snapshot -> claim unknown port_connection_unresolved
-  (or legacy kind) before membership, regardless of internal DRIVER presence.
+  missing record / unsupported expression / width mismatch bit target /
+  unknown direction / dynamic select / duplicate-conflict legacy snapshot ->
+  claim unknown port_connection_unresolved (or legacy kind) before membership,
+  regardless of internal DRIVER presence.
+Warm cache (D2): fresh build and cache hit produce identical provenance/claim
+  verified result for struct.sv; unresolved expression fixture remains unknown
+  on both cold and warm cache.
 Top-level port boundary:
   top.ia / top.oy are not instance ports; no A02 connection record needed;
   existing exact empty/verified controls remain.
