@@ -46,20 +46,22 @@ def packed_unknown_nodes(graph, signal_id):
     return tuple(direct_driver_nodes(graph, signal_id))
 
 
-def project_whole_target_overrides(graph, target_id, result):
-    """Whole target = base source(s) + explicit bit/slice override facts."""
-    target = graph.get_node(target_id)
+def _is_whole_override_target(target) -> bool:
     if target is None:
-        return result
+        return False
     width = getattr(target, "width", None)
     extra = target.extra or {}
-    if (not isinstance(width, (tuple, list))
-            or abs(int(width[0]) - int(width[1])) + 1 <= 1
-            or extra.get("packed_member") or extra.get("array_element")):
-        return result
+    return (isinstance(width, (tuple, list))
+            and abs(int(width[0]) - int(width[1])) + 1 > 1
+            and not extra.get("packed_member") and not extra.get("array_element"))
+
+
+def _drop_base_children(result):
     base_ids = {n.id for n in result}
-    kept = [n for n in result if getattr(n, "parent", None) not in base_ids]
-    seen = {n.id for n in kept}
+    return [n for n in result if getattr(n, "parent", None) not in base_ids]
+
+
+def _override_source_nodes(graph, target_id):
     prefix = target_id + "["
     for node_id in list(graph.nodes()):
         if node_id == target_id or node_id[:len(prefix)] != prefix:
@@ -68,13 +70,30 @@ def project_whole_target_overrides(graph, target_id, result):
         if node is None or getattr(node, "parent", None) != target_id:
             continue
         for src in graph.predecessors(node_id):
-            for edge in graph.get_edges(src, node_id):
-                if edge.kind != EdgeKind.DRIVER:
-                    continue
-                if (edge.extra or {}).get("typed_applicability_parent"):
-                    continue
+            if _is_override_edge(graph, src, node_id):
                 src_node = graph.get_node(src)
-                if src_node is not None and src not in seen:
-                    kept.append(src_node)
-                    seen.add(src)
+                if src_node is not None:
+                    yield src_node
+
+
+def _is_override_edge(graph, src, dst) -> bool:
+    for edge in graph.get_edges(src, dst):
+        if edge.kind != EdgeKind.DRIVER:
+            continue
+        if not (edge.extra or {}).get("typed_applicability_parent"):
+            return True
+    return False
+
+
+def project_whole_target_overrides(graph, target_id, result):
+    """Whole target = base source(s) + explicit bit/slice override facts."""
+    target = graph.get_node(target_id)
+    if not _is_whole_override_target(target):
+        return result
+    kept = _drop_base_children(result)
+    seen = {n.id for n in kept}
+    for src_node in _override_source_nodes(graph, target_id):
+        if src_node.id not in seen:
+            kept.append(src_node)
+            seen.add(src_node.id)
     return kept
