@@ -13,6 +13,11 @@ from sv_query.trace.core.graph.models import (
     BRIDGE_LAYOUT_AUTHORITY,
     CONCAT_LAYOUT_AUTHORITY,
     DRIVER_CONTRACT_AUTHORITY,
+    ELEMENT_LAYOUT_AUTHORITY,
+    EXPRESSION_LAYOUT_AUTHORITY,
+    PORT_LAYOUT_AUTHORITY,
+    PROCEDURAL_LAYOUT_AUTHORITY,
+    TYPED_APPLICABILITY_AUTHORITY,
     EdgeKind,
     NodeKind,
     SignalGraph,
@@ -21,6 +26,7 @@ from sv_query.trace.core.graph.models import (
     apply_snapshot_provenance,
 )
 from sv_query.trace.core.query import query_provenance as qp
+from sv_query.trace.core.query.signal import SignalTracer
 from sv_query.trace.core.semantic.layout_resolver import (
     LAYOUT_SOURCE,
     LAYOUT_SOURCE_SEMANTIC,
@@ -29,6 +35,7 @@ from sv_query.trace.core.semantic.layout_resolver import (
 )
 from sv_query.trace.core.semantic.scope_resolver import RefMeta
 from sv_query.trace.core.snapshot_manager import SnapshotManager
+from sv_query.trace.unified_tracer import UnifiedTracer
 
 
 def _node(node_id: str, *, width=(7, 0), extra=None, kind=NodeKind.SIGNAL):
@@ -326,3 +333,88 @@ def test_snapshot_roundtrip_preserves_markers(tmp_path):
                     restored.legacy_driver_contract_layout))
     # The new kind is part of the serialized JSON contract.
     assert json.loads(json.dumps(data))["version"] == "1.0"
+
+
+# ---------------------------------------------------------------------------
+# Real old-4c snapshot fixtures per 4d fact family (P1-1/P2-4)
+# ---------------------------------------------------------------------------
+
+
+
+def _old_payload(src: str) -> dict:
+    graph = UnifiedTracer(sources={"t.sv": src}, log_level="ERROR").build_graph(
+        use_cache=False)
+    payload = graph.to_dict()
+    payload.update({
+        "port_layout_authority": PORT_LAYOUT_AUTHORITY,
+        "element_layout_authority": ELEMENT_LAYOUT_AUTHORITY,
+        "expression_layout_authority": EXPRESSION_LAYOUT_AUTHORITY,
+        "procedural_layout_authority": PROCEDURAL_LAYOUT_AUTHORITY,
+        "typed_applicability_authority": TYPED_APPLICABILITY_AUTHORITY,
+    })
+    return payload
+
+
+def _load_old(payload: dict) -> SignalGraph:
+    graph = SignalGraph.from_dict(payload)
+    apply_snapshot_provenance(graph, payload)
+    return graph
+
+
+def _legacy_kind(graph, target):
+    out = SignalTracer(graph).trace_fanin_outcome(target)
+    return out.nodes, out.unknown
+
+
+def test_old_4c_snapshot_net_init_const_is_legacy_unknown():
+    payload = _old_payload("module top; wire [7:0] w = 8'hAA; assign y = w; endmodule")
+    # Simulate a 4c payload: no 4d net-init literal edge/bit nodes.
+    payload["edges"] = [e for e in payload["edges"]
+                        if not (e.get("src") == "8'd170" or e.get("dst") == "top.w")]
+    payload["nodes"] = [n for n in payload["nodes"]
+                        if n.get("id") not in ("8'd170", "1'b0", "1'b1")
+                        and not str(n.get("id", "")).startswith("top.w[")]
+    graph = _load_old(payload)
+    assert graph.legacy_driver_contract_layout is True
+    nodes, unknown = _legacy_kind(graph, "top.w")
+    assert nodes == ()
+    assert unknown is not None
+    assert unknown.kind == "legacy_snapshot_exactness_layout"
+
+
+def test_old_4c_snapshot_concat_is_legacy_unknown():
+    payload = _old_payload(
+        "module top(input logic [3:0] c, output logic [15:8] h);"
+        " assign h = {c, 4'hA}; endmodule")
+    graph = _load_old(payload)
+    nodes, unknown = _legacy_kind(graph, "top.h")
+    assert nodes == ()
+    assert unknown is not None
+    assert unknown.kind == "legacy_snapshot_exactness_layout"
+
+
+def test_old_4c_snapshot_bridge_is_legacy_unknown():
+    payload = _old_payload(
+        "module sub(input logic [3:0] a, output logic [3:0] y); assign y=a; endmodule"
+        " module top(input logic [3:0] a, output logic [7:0] y);"
+        " sub u(.a(a), .y(y[7:4])); endmodule")
+    for node in payload["nodes"]:
+        if node.get("id") == "top.y[4]":
+            node["width"] = None
+            node.setdefault("extra", {})["placeholder"] = True
+    graph = _load_old(payload)
+    nodes, unknown = _legacy_kind(graph, "top.y[4]")
+    assert nodes == ()
+    assert unknown is not None
+    assert unknown.kind == "legacy_snapshot_exactness_layout"
+
+
+def test_old_4c_snapshot_array_is_legacy_unknown():
+    payload = _old_payload(
+        "module sub(output logic [31:0] o[0:3]); assign o[0]=32'h1; endmodule"
+        " module top(output logic [31:0] mem[0:3]); sub u(.o(mem)); endmodule")
+    graph = _load_old(payload)
+    nodes, unknown = _legacy_kind(graph, "top.mem[0]")
+    assert nodes == ()
+    assert unknown is not None
+    assert unknown.kind == "legacy_snapshot_exactness_layout"

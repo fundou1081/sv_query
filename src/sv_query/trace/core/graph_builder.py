@@ -650,6 +650,18 @@ class GraphBuilder:
             struct_layouts=self._struct_layouts))
         from .extractors.concat_materialize import materialize_concat_member_facts
         materialize_concat_member_facts(self.graph)
+        # P1-2: a complete member layout (known width + declared span) supersedes
+        # a stale extraction-time selection unknown written before this pass.
+        for nid in list(self.graph.nodes()):
+            node = self.graph.get_node(nid)
+            if node is None or not (node.extra or {}).get("packed_member"):
+                continue
+            if (node.extra or {}).get("layout_source") != "unknown":
+                continue
+            if (getattr(node, "width", None) is not None
+                    and getattr(node, "parent_bit_start", None) is not None
+                    and getattr(node, "parent_bit_end", None) is not None):
+                node.extra["layout_source"] = "semantic"
 
     def _expand_struct_assignments(self):
         expand_struct_assignments(GraphBuildContext(

@@ -413,11 +413,7 @@ endmodule
 
 
 def test_whole_bus_override_boundary_keeps_conflict(tmp_path):
-    """P215.4b correction: whole w keeps base-derived a[3], not explicit a[4].
-
-    The bit query retains both override sources; whole-target override exposure
-    remains a registered P215.4 boundary.
-    """
+    """P215.4d F-WHOLE-OVERRIDE: whole w = base a + explicit override a[4]."""
     sv = _fixture(tmp_path, "whole_conflict.sv", """module top();
   logic [7:0] a;
   logic [7:0] w;
@@ -426,16 +422,15 @@ def test_whole_bus_override_boundary_keeps_conflict(tmp_path):
 endmodule
 """)
     row = _fanin(sv, "top.w")
-    assert {d["id"] for d in row["drivers"]} == {"top.a", "top.a[3]"}
+    assert {d["id"] for d in row["drivers"]} == {"top.a", "top.a[4]"}
     assert row["driver_conflict"] == "possible"
     row = _fanin(sv, "top.w[3]")
     assert {d["id"] for d in row["drivers"]} == {"top.a[3]", "top.a[4]"}
     assert row["driver_conflict"] == "possible"
     assert _claim(sv, type="driver", signal="top.w",
                   driver="top.a[3]", transitive=True)["status"] == "verified"
-    # Known boundary: explicit a[4] is missing from the whole-target fact set.
     assert _claim(sv, type="driver", signal="top.w",
-                  driver="top.a[4]", transitive=True)["status"] == "contradicted"
+                  driver="top.a[4]", transitive=True)["status"] == "verified"
 
 
 def test_literal_target_resolution_and_claim_residual(tmp_path):

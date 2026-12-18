@@ -230,7 +230,7 @@ endmodule
 
 
 def test_whole_bus_override_remains_registered_boundary(tmp_path):
-    """Whole-target slice override exposure is not claimed by P215.4b."""
+    """P215.4d F-WHOLE-OVERRIDE: whole target includes the explicit override."""
     sv = _fixture(tmp_path, "whole_override.sv", """module top();
   logic [7:0] a;
   logic [7:0] w;
@@ -239,7 +239,7 @@ def test_whole_bus_override_remains_registered_boundary(tmp_path):
 endmodule
 """)
     row = _fanin(sv, "top.w")
-    assert {d["id"] for d in row["drivers"]} == {"top.a", "top.a[3]"}
+    assert {d["id"] for d in row["drivers"]} == {"top.a", "top.a[4]"}
     assert row["driver_conflict"] == "possible"
     row = _fanin(sv, "top.w[3]")
     assert {d["id"] for d in row["drivers"]} == {"top.a[3]", "top.a[4]"}

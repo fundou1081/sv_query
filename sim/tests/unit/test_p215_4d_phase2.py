@@ -55,5 +55,25 @@ def test_concat_struct_member_literal_facts():
     assert _fanin(t, "top.p.a")[0] == ["top.x"]
     assert _fanin(t, "top.p.b")[0] == ["8'd0"]
     assert _fanin(t, "top.p.b[0]")[0] == ["1'b0"]
-    assert _fanin(t, "top.p.a[0]")[0] == ["top.x[7]"]
+    # P0-1: packed member a[0] is parent bit 8 = x[0] (declared LSB order).
+    assert _fanin(t, "top.p.a[0]")[0] == ["top.x[0]"]
+    assert _fanin(t, "top.p.a[7]")[0] == ["top.x[7]"]
     assert _fanin(t, "top.p")[0] == ["top.x", "8'd0"]
+
+
+def test_concat_lhs_literal_rhs_materialized():
+    _g, t = _t("module top(input logic [1:0] c, output logic [1:0] a, b);\n"
+               "  assign {a,b} = {2'b10, c};\nendmodule")
+    assert _fanin(t, "top.a[0]") == (["1'b0"], None)
+    assert _fanin(t, "top.a[1]") == (["1'b1"], None)
+    assert _fanin(t, "top.b[0]") == (["top.c[0]"], None)
+    assert _fanin(t, "top.b[1]") == (["top.c[1]"], None)
+
+
+def test_one_bit_whole_destination_uses_whole_source_not_fabricated_bit():
+    graph, t = _t("module top(input logic a, b, output logic [1:0] y);\n"
+                  "  assign y = {a, b};\nendmodule")
+    assert _fanin(t, "top.y[0]")[0] == ["top.b"]
+    assert _fanin(t, "top.y[1]")[0] == ["top.a"]
+    assert "top.a[0]" not in graph.nodes()
+    assert "top.b[0]" not in graph.nodes()

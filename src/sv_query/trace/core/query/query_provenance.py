@@ -350,7 +350,12 @@ def _expr_has_op(tree, op: str) -> bool:
 
 
 def _signal_matches(node_id: str, signal: str) -> bool:
-    """Conservative suffix/equality match used only by legacy guards."""
+    """Conservative suffix/equality match used only by legacy guards.
+
+    Iron rule 15 note: this is a string judgment, but it is confined to legacy
+    snapshot evidence where a false positive only adds an explicit UNKNOWN
+    (never an exact answer); no new semantics are derived from it.
+    """
     if not node_id or not signal:
         return False
     tail = "." + signal
@@ -462,9 +467,15 @@ def _legacy_driver_pred(graph, node_id, ref) -> bool:
             if any(_driver_ref_incomplete(r) for r in refs):
                 return True
     # Initializer target evidenced in the typed IR with no resolved driver edge.
+    # Net-init has no assignment whose LHS is the target; its initializer is
+    # recorded only in ``_expr_trees`` (design M7/T15 requires this evidence).
     if not list(graph.predecessors(node_id)):
         for _assignment in _assignment_reaches(graph, node_id):
             return True
+        trees = getattr(graph, "_expr_trees", None) or {}
+        for key in trees:
+            if _signal_matches(node_id, key):
+                return True
     return False
 
 
@@ -513,9 +524,10 @@ def driver_contract_unknown(edge) -> QueryUnknown | None:
     if edge is None:
         return None
     driver = get_resolved_driver(edge)
-    # A missing ``resolved_driver`` on a frozen/synthetic graph keeps the prior
-    # source-layout classification (4c closed-placeholder control).  Fresh
-    # builds always attach an explicit ``missing_driver`` disposition.
+    # Q7 exception (documented): a missing ``resolved_driver`` on a frozen or
+    # synthetic graph keeps the prior source-layout classification (the 4c
+    # closed-placeholder control).  Fresh builds always attach an explicit
+    # ``missing_driver`` disposition, so this is not a fresh-build bypass.
     if driver is None:
         return None
     if driver.unsupported == "missing_driver":

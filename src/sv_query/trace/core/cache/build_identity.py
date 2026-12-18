@@ -12,7 +12,7 @@ from importlib import metadata
 
 from sv_query.session import PACKAGE_VERSION
 
-GRAPH_SEMANTICS_VERSION = "82"  # P215.4d Phase 0B: typed-edge/net-init driver contracts
+GRAPH_SEMANTICS_VERSION = "83"  # P215.4d Phase 0B: typed-edge/net-init driver contracts
 GRAPH_CAPABILITY = "graph"
 
 

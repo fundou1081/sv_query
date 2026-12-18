@@ -639,17 +639,47 @@ def _has_exact_direct_member_fact(graph, member) -> bool:
     return False
 
 
+def _source_owner(node_id: str) -> str:
+    cut = -1
+    for index, char in enumerate(node_id):
+        if char == ".":
+            cut = index
+    return node_id[:cut] if cut >= 0 else node_id
+
+
+def _direct_member_edges(graph, member):
+    from ..semantic.driver_contract import get_resolved_driver
+    parent = getattr(member, "parent", None)
+    out = []
+    for src in graph.predecessors(member.id):
+        if src == parent:
+            continue
+        for edge in graph.get_edges(src, member.id):
+            if edge.kind != EdgeKind.DRIVER:
+                continue
+            driver = get_resolved_driver(edge)
+            if driver is not None and not driver.unsupported:
+                out.append((src, edge))
+    return out
+
+
 def _packed_member_parent_mapping_unknown(graph, member) -> bool:
     parent = getattr(member, "parent", None)
     if not parent or parent not in graph:
         return False
-    if _has_exact_direct_member_fact(graph, member):
-        return False
+    direct = _direct_member_edges(graph, member)
     for src in graph.predecessors(parent):
         for edge in graph.get_edges(src, parent):
             if (edge.kind == EdgeKind.DRIVER
                     and packed_member_source_participates(
                         graph, edge, member) is None):
+                # Suppress only when the direct fact is the same assignment
+                # (same source owner); a distinct undecidable parent remains.
+                prefix = src + "."
+                if any(_source_owner(dsrc) == src
+                       or dsrc[:len(prefix)] == prefix
+                       for dsrc, _de in direct):
+                    continue
                 return True
     return False
 

@@ -4,6 +4,7 @@ import logging
 
 from ...._safe import safe_attr, safe_str
 from ...graph.bit_metadata import apply_element_bit_metadata
+from ...graph.bridge_endpoints import BridgeEndpointPair
 from ...graph.endpoints import BitRef
 from ...graph.models import EdgeKind, NodeKind, TraceEdge, TraceNode
 from ...semantic.layout_resolver import (
@@ -63,10 +64,11 @@ def expand_bus_conn_bit_bridges(ctx: GraphBuildContext):
                 continue  # 已有
             conn_e = next((e for e in edges
                            if e.kind == EdgeKind.CONNECTION), None)
+            pair = BridgeEndpointPair(BitRef(src_i, i), BitRef(dst_i, i))
             ctx.graph.add_trace_edge(TraceEdge(
                 src=src_i, dst=dst_i, kind=EdgeKind.CONNECTION,
                 assign_type=getattr(conn_e, "assign_type", "connection"),
-                src_end=BitRef(src_i, i), dst_end=BitRef(dst_i, i),
+                src_end=pair.src, dst_end=pair.dst,
             ))
             added += 1
 
@@ -138,10 +140,11 @@ def expand_bus_conn_bit_bridges(ctx: GraphBuildContext):
             if ctx.graph.get_edge(e_src, e_dst) is None:
                 si = (slo + off) if s_br else (blo + off)
                 di = (blo + off) if s_br else (slo + off)
+                pair = BridgeEndpointPair(BitRef(e_src, si), BitRef(e_dst, di))
                 ctx.graph.add_trace_edge(TraceEdge(
                     src=e_src, dst=e_dst, kind=EdgeKind.CONNECTION,
                     assign_type=getattr(conn_e, "assign_type", "connection"),
-                    src_end=BitRef(e_src, si), dst_end=BitRef(e_dst, di),
+                    src_end=pair.src, dst_end=pair.dst,
                 ))
                 added += 1
     if added:

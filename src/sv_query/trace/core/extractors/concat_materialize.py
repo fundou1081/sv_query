@@ -152,6 +152,8 @@ def _segment_expr_bit(seg: Segment, offset: int):
         width = expr.width
         if width is None:
             return None
+        if width == 1:
+            return ("whole", expr.signal)
         return ("signal", expr.signal, width - 1, 0, offset)
     if expr.op == "Slice" and expr.bit_range is not None and expr.children:
         msb, lsb = expr.bit_range
@@ -182,7 +184,7 @@ def _dest_target(result, dst_node_id: str, dst_msb: int, dst_lsb: int,
         lo, hi = sorted((int(pbs), int(pbe)))
         if lo <= index <= hi:
             width_len = abs(int(width[0]) - int(width[1])) + 1
-            rel = index - lo if int(pbs) <= int(pbe) else hi - index
+            rel = index - lo
             if 0 <= rel < width_len:
                 return node.id, int(width[0]), int(width[1]), rel
     return dst_node_id, dst_msb, dst_lsb, offset
@@ -196,6 +198,10 @@ def _engage_bit(result, kind, dst_bit_id, dst_parent, module_name):
         src_id = token
         return _emit_edge(result, src_id, dst_bit_id, module_name=module_name,
                           constants=(token,))
+    if kind[0] == "whole":
+        src_id = _qual(module_name, kind[1])
+        return _emit_edge(result, src_id, dst_bit_id, module_name=module_name,
+                          refs=(src_id,))
     _tag, signal, msb, lsb, off = kind
     src_id = _bit_node(result, signal, msb, lsb, off, module_name)
     return _emit_edge(result, src_id, dst_bit_id, module_name=module_name,
@@ -333,23 +339,41 @@ def materialize_concat_pair(raw_lhs, raw_rhs, module_name: str,
     for (lseg, lk), (rseg, rk) in zip(left_bits, right_bits, strict=True):
         lbase = _segment_expr_bit(lseg, lk)
         rbase = _segment_expr_bit(rseg, rk)
-        if lbase is None or rbase is None:
-            continue
-        # lhs base: signal segment -> declared bit node
-        if lbase[0] != "signal" or rbase[0] != "signal":
+        if lbase is None or rbase is None or lbase[0] != "signal":
             continue
         _lt, lsignal, lmsb, llsb, loff = lbase
-        _rt, rsignal, rmsb, rlsb, roff = rbase
         dst_bit = _bit_node(result, lsignal, lmsb, llsb, loff, module_name)
-        src_bit = _bit_node(result, rsignal, rmsb, rlsb, roff, module_name)
-        _emit_edge(result, src_bit, dst_bit, module_name=module_name,
-                   refs=(src_bit,))
-        # mark the coarse parent segment edges as already materialized
+        if rbase[0] == "literal":
+            _ensure_node(result, rbase[1], rbase[1], "", width=(0, 0),
+                         kind=NodeKind.CONST)
+            _emit_edge(result, rbase[1], dst_bit, module_name=module_name,
+                       constants=(rbase[1],))
+        elif rbase[0] == "whole":
+            src_id = _qual(module_name, rbase[1])
+            _emit_edge(result, src_id, dst_bit, module_name=module_name,
+                       refs=(src_id,))
+        else:
+            _rt, rsignal, rmsb, rlsb, roff = rbase
+            src_bit = _bit_node(result, rsignal, rmsb, rlsb, roff, module_name)
+            _emit_edge(result, src_bit, dst_bit, module_name=module_name,
+                       refs=(src_bit,))
+    bases = set()
+    for lseg, _lk in left_bits:
+        lb = _segment_expr_bit(lseg, 0)
+        if lb is not None and lb[0] == "signal":
+            bases.add(_qual(module_name, lb[1]))
+    for base in bases:
+        group = f"concat:{base}:{len(result.edges)}"
         for edge in result.edges:
-            dst_prefix = f"{module_name}.{lsignal}"
-            if (edge.kind == EdgeKind.DRIVER
-                    and edge.dst[:len(dst_prefix)] == dst_prefix):
+            if edge.kind != EdgeKind.DRIVER:
+                continue
+            if not (edge.dst == base or edge.dst[:len(base) + 1] == base + "["):
+                continue
+            if not (edge.extra or {}).get("concat_materialized"):
                 edge.extra["concat_materialized"] = True
+                edge.extra["concat_group"] = group
+            else:
+                edge.extra.setdefault("concat_group", group)
     return True
 
 
@@ -375,16 +399,24 @@ def materialize_concat_lhs_nonconcat(raw_lhs, raw_rhs, module_name: str,
     for (lseg, lk), (rseg, rk) in zip(left_bits, right_bits, strict=True):
         lbase = _segment_expr_bit(lseg, lk)
         rbase = _segment_expr_bit(rseg, rk)
-        if lbase is None or rbase is None:
-            continue
-        if lbase[0] != "signal" or rbase[0] != "signal":
+        if lbase is None or rbase is None or lbase[0] != "signal":
             continue
         _lt, lsignal, lmsb, llsb, loff = lbase
-        _rt, rsignal, rmsb, rlsb, roff = rbase
         dst_bit = _bit_node(result, lsignal, lmsb, llsb, loff, module_name)
-        src_bit = _bit_node(result, rsignal, rmsb, rlsb, roff, module_name)
-        _emit_edge(result, src_bit, dst_bit, module_name=module_name,
-                   refs=(src_bit,))
+        if rbase[0] == "literal":
+            _ensure_node(result, rbase[1], rbase[1], "", width=(0, 0),
+                         kind=NodeKind.CONST)
+            _emit_edge(result, rbase[1], dst_bit, module_name=module_name,
+                       constants=(rbase[1],))
+        elif rbase[0] == "whole":
+            src_id = _qual(module_name, rbase[1])
+            _emit_edge(result, src_id, dst_bit, module_name=module_name,
+                       refs=(src_id,))
+        else:
+            _rt, rsignal, rmsb, rlsb, roff = rbase
+            src_bit = _bit_node(result, rsignal, rmsb, rlsb, roff, module_name)
+            _emit_edge(result, src_bit, dst_bit, module_name=module_name,
+                       refs=(src_bit,))
     return True
 
 
@@ -503,7 +535,7 @@ def materialize_concat_member_facts(graph) -> int:
             continue
         rel_of = {}
         for index in range(lo, hi + 1):
-            rel = (index - lo) if int(pbs) <= int(pbe) else (hi - index)
+            rel = index - lo
             rel_of[index] = rel
             bit_node = _graph_ensure(
                 graph, f"{member.id}[{rel}]", module=getattr(member, "module", ""),

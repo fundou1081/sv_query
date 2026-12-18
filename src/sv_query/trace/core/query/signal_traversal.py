@@ -79,11 +79,26 @@ class SignalTraversal(ExprBitMapper):
         if target_id is not None:
             target = self.graph.get_node(target_id)
             if target is not None and (node_width(target) or 0) > 1:
-                return drivers
+                ids = {d.id for d in drivers}
+                return [d for d in drivers
+                        if not self._concat_child_covered_by_parent(d, ids)]
         ids = {d.id for d in drivers}
         origins = self._driver_origins(target_id) if target_id else {}
         return [d for d in drivers
                 if not self._is_redundant_child(d, ids, origins)]
+
+    def _concat_child_covered_by_parent(self, driver: TraceNode, ids: set) -> bool:
+        """A materialized base bit covered by its whole parent driver is redundant."""
+        node = self.graph.get_node(driver.id)
+        parent = getattr(node, "parent", None) if node is not None else None
+        if not parent or parent not in ids:
+            return False
+        for dst in self.graph.successors(driver.id):
+            for edge in self.graph.get_edges(driver.id, dst):
+                if (edge.kind == EdgeKind.DRIVER
+                        and (edge.extra or {}).get("concat_materialized")):
+                    return True
+        return False
 
     def _is_redundant_child(self, driver: TraceNode, ids: set,
                             origins: dict[str, set]) -> bool:
@@ -524,8 +539,14 @@ class SignalTraversal(ExprBitMapper):
         if bit_filter is None:
             return "exact", [src], None
         src_node = self.graph.get_node(src)
-        # An exact literal/synthesized bit source is already the bit fact.
+        # An exact literal/synthesized/single-bit source is already the bit fact.
         if src_node is not None and src_node.kind == NodeKind.CONST:
+            return "exact", [src], None
+        if (src_node is not None
+                and getattr(src_node, "parent", None) is not None
+                and getattr(src_node, "parent_bit_start", None) is not None
+                and getattr(src_node, "parent_bit_start", None)
+                == getattr(src_node, "parent_bit_end", None)):
             return "exact", [src], None
         if src_node is not None:
             src_layout = classify_node(self.graph, src_node)

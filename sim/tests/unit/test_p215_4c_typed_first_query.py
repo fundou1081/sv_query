@@ -975,14 +975,13 @@ def test_f_whole_bus_residual_boundaries(tmp_path):
 endmodule
 """)
     row = _fanin(sv, "top.w")
-    assert {d["id"] for d in row["drivers"]} == {"top.a", "top.a[3]"}
+    assert {d["id"] for d in row["drivers"]} == {"top.a", "top.a[4]"}
     assert row["driver_conflict"] == "possible"
     bit = _fanin(sv, "top.w[3]")
     assert {d["id"] for d in bit["drivers"]} == {"top.a[3]", "top.a[4]"}
     assert bit["driver_conflict"] == "possible"
     assert _claim(sv, type="driver", signal="top.w",
-                  driver="top.a[4]", transitive=True)["status"] in (
-        "contradicted", "unknown")
+                  driver="top.a[4]", transitive=True)["status"] == "verified"
     # scalar parent-None declaration control stays exact
     scalar = _fixture(tmp_path, "scalar.sv", """module top(input logic a, output logic q);
   assign q = a;

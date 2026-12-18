@@ -507,6 +507,14 @@ def verify_driver(tracer, graph, claim: dict, resolve) -> dict:
         return claim_result(claim, "verified", evidence=[
             {"kind": "fanin", "signal": sid, "driver": did,
              "transitive": depth is None}])
+    # Q3 base coverage: a bit/slice source under an exact base driver is a
+    # verified claim through that base assignment (e.g. w<-a[3] when w=a).
+    dnode = graph.get_node(did)
+    dparent = getattr(dnode, "parent", None) if dnode is not None else None
+    if dparent and dparent in drivers and getattr(dnode, "parent_bit_start", None) is not None:
+        return claim_result(claim, "verified", evidence=[
+            {"kind": "fanin_coverage", "signal": sid, "driver": did,
+             "base": dparent}])
     if _subdriver_claim_unknown(graph, starget.node, dtarget.node, drivers):
         unknown = make_unknown("coarse_non_applicable_edge")
         return claim_result(claim, "unknown", reason=unknown.reason,

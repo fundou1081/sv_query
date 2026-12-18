@@ -53,14 +53,14 @@ def test_scope_driver_dispositions_account_for_every_edge():
     stats = tracer._endpoint_bind_stats
     assert stats.missing_driver == 0
     assert stats.skipped == 0
-    # P215.4d Phase 0B (enumerated delta): the M5 contract writer attaches a
-    # complete DriverRef/endpoints contract to every synthesized typed child
-    # edge, so the 19 former ``missing_driver`` typed children bind
-    # (58 -> 77 bound, 19 -> 0 missing_driver).  Unsupported-specific reasons
-    # (function_summary 9, unresolved_source 1, dynamic_source 1) are unchanged.
-    assert stats.bound == 77
-    assert tags == {"": 77, "function_summary": 9,
-                    "unresolved_source": 3, "dynamic_source": 1}
+    # P215.4d enumerated delta: the M5 contract writer binds the former typed
+    # children, and 1-bit concat operands now use the whole signal node
+    # (77 -> 79 bound; no fabricated [0] aliases).  Unsupported-specific
+    # reasons are unchanged: function_summary 9, unresolved_source 1,
+    # dynamic_source 1.
+    assert stats.bound == 79
+    assert tags == {"": 79, "function_summary": 9,
+                    "unresolved_source": 1, "dynamic_source": 1}
     assert stats.bound + stats.unsupported == sum(tags.values())
 
 

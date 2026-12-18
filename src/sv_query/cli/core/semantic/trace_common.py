@@ -598,6 +598,8 @@ def _whole_target_driver_sets(graph, stats_nodes: set[str], node_id: str,
     legacy_unconditional: set[str] = set()
     typed_keys: set[tuple] = set()
     typed_unconditional: set[tuple] = set()
+    override_srcs: set[str] = set()
+    override_unconditional: set[str] = set()
     conditional = False
     for src, dst in graph.edges():
         if dst not in stats_nodes or src in (node_id, parent):
@@ -620,12 +622,36 @@ def _whole_target_driver_sets(graph, stats_nodes: set[str], node_id: str,
                 conditional = True
             else:
                 legacy_unconditional.add(src)
+    node = graph.get_node(node_id)
+    width = getattr(node, "width", None) if node is not None else None
+    extra = (node.extra or {}) if node is not None else {}
+    if (node is not None and parent is None and isinstance(width, (tuple, list))
+            and abs(int(width[0]) - int(width[1])) + 1 > 1
+            and not extra.get("packed_member") and not extra.get("array_element")):
+        # M3: explicit bit/slice override facts are distinct target assignments
+        # (base-derived typed children carry typed_applicability_parent).
+        for nid in list(graph.nodes()):
+            cnode = graph.get_node(nid)
+            if cnode is None or getattr(cnode, "parent", None) != node_id:
+                continue
+            for osrc in graph.predecessors(nid):
+                for oedge in graph.get_edges(osrc, nid):
+                    if oedge.kind != EdgeKind.DRIVER:
+                        continue
+                    if (oedge.extra or {}).get("typed_applicability_parent"):
+                        continue
+                    override_srcs.add(osrc)
+                    if getattr(oedge, "condition", ""):
+                        conditional = True
+                    else:
+                        override_unconditional.add(osrc)
     legacy_srcs = _without_covered_bits(graph, legacy_srcs)
     legacy_unconditional = _without_covered_bits(graph, legacy_unconditional)
+    legacy_srcs |= override_srcs
+    legacy_unconditional |= override_unconditional
     return (len(legacy_srcs) + len(typed_keys),
             len(legacy_unconditional) + len(typed_unconditional),
             conditional)
-
 
 @dataclass(frozen=True)
 class DriverStatsResult:
