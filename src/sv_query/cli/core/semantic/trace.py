@@ -543,11 +543,6 @@ def _trace_signal_facts(tracer, direction, sig, query_sig, depth,
     if (meta["dynamic_index"] or meta["function_call"]
             or meta["runtime_system_call"]):
         precision = "unknown"
-    from sv_query.trace.core.query.expr_bit_mapping import (
-        packed_member_has_unknown_parent_mapping,
-    )
-    if packed_member_has_unknown_parent_mapping(graph, meta["root"]):
-        precision = "unknown"
     return _TraceFacts(
         items=items, count=len(items), pre_filter_count=pre_filter_count,
         precision=precision, coarse_fallback=coarse_fallback,

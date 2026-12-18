@@ -4,6 +4,7 @@ import logging
 
 from ...._safe import safe_attr, safe_str
 from ...graph.bit_metadata import apply_element_bit_metadata
+from ...graph.endpoints import BitRef
 from ...graph.models import EdgeKind, NodeKind, TraceEdge, TraceNode
 from ...semantic.layout_resolver import (
     declared_port_ids,
@@ -65,6 +66,7 @@ def expand_bus_conn_bit_bridges(ctx: GraphBuildContext):
             ctx.graph.add_trace_edge(TraceEdge(
                 src=src_i, dst=dst_i, kind=EdgeKind.CONNECTION,
                 assign_type=getattr(conn_e, "assign_type", "connection"),
+                src_end=BitRef(src_i, i), dst_end=BitRef(dst_i, i),
             ))
             added += 1
 
@@ -96,14 +98,14 @@ def expand_bus_conn_bit_bridges(ctx: GraphBuildContext):
                 continue
             base = _m2.group(1)
             slo = shi = int(_m2.group(2))
-        if (bhi - blo) != (shi - slo):
-            continue  # 宽度不匹配 → 不能序对齐 (防错桥)
+        if (bhi - blo) < (shi - slo):
+            continue  # 切片比总线宽 → 不能序对齐 (防错桥)
         edges = ctx.graph.get_edges(src, dst)
         conn_e = next((e for e in edges
                        if e.kind == EdgeKind.CONNECTION), None)
         if conn_e is None:
             continue
-        for off in range(0, bhi - blo + 1):
+        for off in range(0, shi - slo + 1):
             bus_i = f"{bus}[{blo + off}]"
             if bus_i not in ctx.graph.nodes():
                 continue  # bus 侧无位节点 → 不造 (bus 直通保持粒度)
@@ -116,6 +118,7 @@ def expand_bus_conn_bit_bridges(ctx: GraphBuildContext):
                 # BIT_SELECT 子递归) 收到这些位驱动 → 污染 (iter_143 实测
                 # top.y[3] 悬空位 fanin 串入 a[0..3])。位查询本身经桥可达,
                 # 无需聚合边。
+                base_node = ctx.graph.get_node(base)
                 ctx.graph.add_trace_node(TraceNode(
                     id=sl_i,
                     name=sl_i.rsplit(".", 1)[-1],
@@ -123,14 +126,22 @@ def expand_bus_conn_bit_bridges(ctx: GraphBuildContext):
                             if "." in base
                             else (ctx.target_module or "")),
                     kind=NodeKind.SIGNAL,
-                    width=None,
+                    width=(0, 0),
+                    parent=base,
+                    parent_bit_start=slo + off,
+                    parent_bit_end=slo + off,
+                    bit_range=f"[{slo + off}]",
+                    is_signed=getattr(base_node, "is_signed", None),
                 ))
             # 桥方向 = 原 CONNECTION 方向 (切片 src → bus dst, 反之亦然)
             e_src, e_dst = ((sl_i, bus_i) if s_br else (bus_i, sl_i))
             if ctx.graph.get_edge(e_src, e_dst) is None:
+                si = (slo + off) if s_br else (blo + off)
+                di = (blo + off) if s_br else (slo + off)
                 ctx.graph.add_trace_edge(TraceEdge(
                     src=e_src, dst=e_dst, kind=EdgeKind.CONNECTION,
                     assign_type=getattr(conn_e, "assign_type", "connection"),
+                    src_end=BitRef(e_src, si), dst_end=BitRef(e_dst, di),
                 ))
                 added += 1
     if added:
@@ -415,6 +426,16 @@ def synthesize_missing_bit_bridges(ctx: GraphBuildContext) -> None:
         new_nodes += 1
         return bit_id
 
+    def _declared_array_indices(node, count: int) -> list[int]:
+        bounds = (node.extra or {}).get("array_bounds") or {}
+        lower = bounds.get("lower")
+        upper = bounds.get("upper")
+        if isinstance(lower, int) and isinstance(upper, int):
+            if bounds.get("direction") == "descending":
+                return [upper - k for k in range(count)]
+            return [lower + k for k in range(count)]
+        return list(range(count))
+
     def add_edge(a: str | None, b: str | None, kind) -> None:
         nonlocal new_edges
         if a is None or b is None:
@@ -458,6 +479,13 @@ def synthesize_missing_bit_bridges(ctx: GraphBuildContext) -> None:
                 if not src_count or src_count != dst_count:
                     continue
                 w = src_count
+                src_idx = _declared_array_indices(src_node, w)
+                dst_idx = _declared_array_indices(dst_node, w)
+                for k in range(w):
+                    sb = ensure_bit(src, src_idx[k])
+                    db = ensure_bit(dst, dst_idx[k])
+                    add_edge(sb, db, EdgeKind.CONNECTION)
+                continue
             else:
                 w = width_of(src_node)
                 if not w or w <= 1 or w != width_of(dst_node):

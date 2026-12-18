@@ -97,11 +97,14 @@ class SignalTracer(SignalTraversal):
         unknown = merge_unknown(fin.unknown, fan.unknown)
         target = resolve_target(self.graph, signal_id)
         layout = classify_node(self.graph, target.resolved_signal or signal_id)
-        precision = layout.precision
+        # M6/P2-7: an outcome-level unknown wins over the node layout precision.
+        precision = "unknown" if unknown is not None else layout.precision
         confidence = self._confidence(
             signal_id, list(fin.nodes), fin, precision=precision)
         if unknown is not None:
             confidence = "uncertain"
+            # M6/P2-7: an outcome unknown always wins over layout precision.
+            precision = "unknown"
         return SignalChain(root=signal_id, drivers=list(fin.nodes),
                            loads=list(fan.nodes), confidence=confidence,
                            precision=precision, query_unknown=unknown)
@@ -136,6 +139,10 @@ class SignalTracer(SignalTraversal):
         signal_id, _target, early = self._resolve_fanout_target(signal, module)
         if early is not None:
             return early
+        # M6/Q2: a target-level packed-member (or other) unknown absorbs every
+        # projected load; fanout returns exact-only empty + the target unknown.
+        if _target is not None and _target.unknown is not None:
+            return QueryOutcome((), _target.unknown)
         _orig_bit = semantic_bit_index(self.graph, signal_id)
         allowed_kinds = self._fanout_allowed_kinds(
             include_clock, include_reset, include_conditional)
@@ -166,14 +173,12 @@ class SignalTracer(SignalTraversal):
         signal_id = target.resolved_signal or signal_id
         pm_parent = packed_member_unknown_parent(self.graph, signal_id)
         if pm_parent is not None:
-            target = type(target)(
-                requested=target.requested,
-                resolved_signal=target.resolved_signal,
-                resolution=target.resolution, ok=target.ok,
-                node=target.node,
-                unknown=merge_unknown(
-                    target.unknown,
-                    make_unknown("packed_member_unknown_mapping", [pm_parent])))
+            # Q2/M6: target-level packed-member unknown absorbs parent-derived
+            # loads; exact-only empty list + explicit unknown.
+            unknown = merge_unknown(
+                target.unknown,
+                make_unknown("packed_member_unknown_mapping", [pm_parent]))
+            return signal_id, target, QueryOutcome((), unknown)
         return signal_id, target, None
 
     @staticmethod

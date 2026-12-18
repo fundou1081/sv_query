@@ -20,6 +20,7 @@ from .expr_bit_mapping import (
 )
 from .query_provenance import (
     classify_node,
+    driver_contract_unknown,
     make_unknown,
     semantic_bit_index,
     semantic_rel_bit,
@@ -523,6 +524,9 @@ class SignalTraversal(ExprBitMapper):
         if bit_filter is None:
             return "exact", [src], None
         src_node = self.graph.get_node(src)
+        # An exact literal/synthesized bit source is already the bit fact.
+        if src_node is not None and src_node.kind == NodeKind.CONST:
+            return "exact", [src], None
         if src_node is not None:
             src_layout = classify_node(self.graph, src_node)
             if src_layout.unknown is not None:
@@ -546,6 +550,11 @@ class SignalTraversal(ExprBitMapper):
     def _trace_direct_driver_edge(self, src, edge, signal_id, bit_filter,
                                   drivers, seen_ids, current_depth, max_depth,
                                   allow_cross_module, unknowns=None):
+        contract = driver_contract_unknown(edge)
+        if contract is not None:
+            if unknowns is not None:
+                unknowns.append(contract)
+            return
         plan, ids, kind = self._direct_source_plan(src, edge, signal_id, bit_filter)
         if plan == "none":
             return
@@ -743,7 +752,12 @@ class SignalTraversal(ExprBitMapper):
         bus_parent = src.rsplit("[", 1)[0] if "[" in src else None
         bus_node = self.graph.get_node(bus_parent) if bus_parent else None
         if (bus_node is not None and bus_node.kind.name == "PORT_OUT"
-                and src in self.graph.nodes() and src not in seen_ids):
+                and src in self.graph.nodes()):
+            # Arrays keep the element identity (u.o[0]) as an exact node; a
+            # plain bridge bit follows the bus parent (no intermediate noise).
+            if (node.extra or {}).get("array_element") and node.id not in seen_ids:
+                drivers.append(node)
+                seen_ids.add(node.id)
             self._trace_drivers_recursive(src, drivers, seen_ids, current_depth + 1,
                                           max_depth, allow_cross_module,
                                           unknowns=unknowns)
@@ -832,6 +846,11 @@ class SignalTraversal(ExprBitMapper):
             if _edge is not None and _edge.kind == EdgeKind.DRIVER:
                 for driver_edge in (_direct if _direct else [_edge]):
                     if direct_edge_superseded(self.graph, signal_id, driver_edge):
+                        continue
+                    contract = driver_contract_unknown(driver_edge)
+                    if contract is not None:
+                        _record_unknown(unknowns, contract.kind,
+                                        contract.dependencies)
                         continue
                     plan, ids, kind = self._direct_source_plan(
                         src, driver_edge, signal_id, want_bit)

@@ -91,10 +91,14 @@ def _graph(src: str) -> SignalGraph:
 # ---------------------------------------------------------------------------
 
 def test_reason_table_closed_and_merge_rank():
-    assert len(qp.REASON_TEXT) == 21
-    assert len(qp.NEW_QUERY_UNKNOWN_KINDS) == 18
+    # P215.4d adds one additive closed kind (21 -> 22).  Existing kinds keep
+    # their semantics; the new kind ranks after the five 4c legacy kinds and
+    # before bit_node_missing.
+    assert len(qp.REASON_TEXT) == 22
+    assert len(qp.NEW_QUERY_UNKNOWN_KINDS) == 19
     assert qp.MARKER_ONLY_KINDS == {
         "dynamic_index", "function_call", "runtime_system_call"}
+    assert "legacy_snapshot_exactness_layout" in qp.NEW_QUERY_UNKNOWN_KINDS
     a = qp.make_unknown("legacy_expression_mapping", ["top.b", "top.a"])
     b = qp.make_unknown("bit_node_missing")
     assert a.dependencies == ("top.a", "top.b")
@@ -102,6 +106,10 @@ def test_reason_table_closed_and_merge_rank():
     merged = qp.merge_unknown(a, b)
     assert merged.kind == "bit_node_missing"
     assert qp.merge_unknown(b, a).kind == "bit_node_missing"
+    legacy = qp.make_unknown("legacy_snapshot_port_layout")
+    exactness = qp.make_unknown("legacy_snapshot_exactness_layout")
+    assert qp.merge_unknown(legacy, exactness).kind == "legacy_snapshot_port_layout"
+    assert qp.merge_unknown(exactness, b).kind == "legacy_snapshot_exactness_layout"
 
 
 def test_node_metadata_precedence_shapes():
@@ -286,18 +294,19 @@ def test_f_concat_unknown_and_direct_literal_control(tmp_path):
   assign d = 12'hA5B;
 endmodule
 """)
-    for sig in ("top.h[8]", "top.h[11]", "top.h[12]", "top.h[15]"):
+    # P215.4d R1/M1 supersedes the F-CONCAT-UNKNOWN row: exact declared bits.
+    expected = {"top.h[8]": "1'b0", "top.h[11]": "1'b1",
+                "top.h[12]": "top.c[0]", "top.h[15]": "top.c[3]"}
+    for sig, driver in expected.items():
         row = _fanin(sv, sig)
-        assert row["resolution"] == "bit_unknown"
-        assert row["bit_fallback"] is True
-        assert row["drivers"] == []
-        assert row["precision"] == "unknown"
-        assert row["driver_count"] == 0
-        assert row["driver_conflict"] == "unknown"
-        assert row["query_unknown"]["kind"] == "bit_node_missing"
-        assert row["query_unknown"]["dependencies"] == []
+        assert row["resolution"] == "exact"
+        assert row["bit_fallback"] is False
+        assert [d["id"] for d in row["drivers"]] == [driver]
+        assert row["precision"] == "bit"
+        assert row["driver_count"] == 1
+        assert row["driver_conflict"] == "none"
         assert _claim(sv, type="driver", signal=sig,
-                      driver="top.c")["status"] == "unknown"
+                      driver=driver)["status"] == "verified"
     direct = _fanin(sv, "top.d[11]")
     assert [d["id"] for d in direct["drivers"]] == ["1'b1"]
     assert direct["resolution"] == "exact"
@@ -316,11 +325,11 @@ module top(input logic [7:0] x, output logic [7:0] ya);
   assign ya = p.a;
 endmodule
 """)
+    # P215.4d R1/M1 supersedes the P215.3.2g virtual-node negative: p.b[0] is
+    # the exact canonical literal bit and the id exists in the graph.
     row = _fanin(sv, "top.p.b[0]")
-    assert row["resolution"] == "bit_unknown"
-    assert row["drivers"] == []
-    assert row["query_unknown"]["kind"] == "bit_node_missing"
-    # every returned id exists in graph (no virtual 1'b0 ids outside graph)
+    assert row["resolution"] == "exact"
+    assert [d["id"] for d in row["drivers"]] == ["1'b0"]
     graph = _graph(sv.read_text())
     for d in row["drivers"]:
         assert d["id"] in graph.nodes()

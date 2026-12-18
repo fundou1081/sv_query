@@ -369,11 +369,10 @@ endmodule
         _assert_single(_fanin(sv, f"top.e[{bit}]"), ["1'b1"])
     for bit in (12, 15):
         _assert_single(_fanin(sv, f"top.e[{bit}]"), ["1'b0"])
-    for sig in ("top.h[8]", "top.h[11]"):
-        row = _fanin(sv, sig)
-        assert row["drivers"] == []
-        assert row["resolution"] == "bit_unknown"
-        assert row["query_unknown"]["kind"] == "bit_node_missing"
+    # P215.4d R1/M1 supersedes the old concat-remainder residual: the literal
+    # segment materializes exact canonical bits.
+    for bit, value in ((8, 0), (9, 1), (10, 0), (11, 1)):
+        _assert_single(_fanin(sv, f"top.h[{bit}]"), [f"1'b{value}"])
 
 
 def test_known_residuals_remain_explicit(tmp_path):
@@ -405,11 +404,12 @@ endmodule
   assign h = {c, 4'hA};
 endmodule
 """)
+    # P215.4d R1/M1 supersedes the concat-remainder residual (exact bit).
     row = _fanin(concat_residual, "top.h[12]")
-    assert row["drivers"] == []
-    assert row["resolution"] == "bit_unknown"
-    assert row["precision"] == "unknown"
-    assert row["query_unknown"]["kind"] == "bit_node_missing"
+    assert [d["id"] for d in row["drivers"]] == ["top.c[0]"]
+    assert row["resolution"] == "exact"
+    assert row["precision"] == "bit"
+    assert row["driver_count"] == 1
 
 
 def test_whole_bus_override_boundary_keeps_conflict(tmp_path):
@@ -458,13 +458,13 @@ endmodule
         assert row["driver_conflict"] == "none"
         assert _claim(sv, type="driver", signal=signal,
                       driver=expected)["status"] == "verified"
+    # P215.4d R1/M1 supersedes the concat literal residual (exact bits).
     for signal, expected in (("top.h[8]", "1'b0"), ("top.h[11]", "1'b1")):
         row = _fanin(sv, signal)
-        assert row["drivers"] == []
-        assert row["resolution"] == "bit_unknown"
-        assert row["query_unknown"]["kind"] == "bit_node_missing"
+        assert [d["id"] for d in row["drivers"]] == [expected]
+        assert row["resolution"] == "exact"
         assert _claim(sv, type="driver", signal=signal,
-                      driver=expected)["status"] == "unknown"
+                      driver=expected)["status"] == "verified"
 
 
 def test_read_member_struct_concat_parent_lift_blocked(tmp_path):
@@ -481,9 +481,11 @@ module top(input logic [7:0] x, output logic [7:0] ya, output logic [7:0] yb);
   assign yb = p.b;
 endmodule
 """)
+    # P215.4d R1/M1 closes the concat struct-member residual: p.b is literal
+    # zero, p.a is x, and the nonparticipating x<-p.b claim stays contradicted.
     row = _fanin(sv, "top.p.b")
-    assert row["drivers"] == []
-    assert row["driver_count"] == 0
+    assert [d["id"] for d in row["drivers"]] == ["8'd0"]
+    assert row["driver_count"] == 1
     assert row["precision"] == "bus"
     assert _claim(sv, type="driver", signal="top.p.b",
                   driver="top.x", transitive=True)["status"] == "contradicted"

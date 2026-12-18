@@ -313,6 +313,36 @@ def _handle_concat_assign(assign, raw_lhs, raw_rhs, module, result, module_name,
     if raw_lhs is None or raw_rhs is None:
         return False
     lhs_ir, rhs_ir = _concat_roots(raw_lhs, raw_rhs)
+    if lhs_ir.op == "Concat" and rhs_ir.op != "Concat":
+        # A function-call RHS has no concat IR layout and stays the P215.3.3c
+        # synthetic placeholder boundary (handled by _handle_call_assign).
+        if rhs_ir.op == "Call":
+            return False
+        from .concat_materialize import materialize_concat_lhs_nonconcat
+        if materialize_concat_lhs_nonconcat(raw_lhs, raw_rhs, module_name, result):
+            return True
+        # incompatible/dynamic LHS concat: explicit unknown, no fabrication.
+        # Keep declared destination identities but mark them refused so a bit
+        # query maps to unresolved_layout (never a synthetic exact node).
+        for op in (getattr(raw_lhs, "operands", None)
+                   or getattr(raw_lhs, "expressions", None) or ()):
+            name = h.get_signal(op) if not isinstance(op, str) else None
+            if not name:
+                continue
+            dst_id = f"{module_name}.{name}"
+            width, signed = _declared_layout(h, module, name)
+            _install_destination_node(result, dst_id, name, module_name,
+                                      width, signed,
+                                      preserve_existing=False)
+            node = _existing_node(result, dst_id)
+            if node is not None:
+                node.extra["layout_source"] = "unknown"
+        result.unknowns.append({
+            "kind": "concat_layout", "module": module_name,
+            "lhs": str(raw_lhs), "rhs": str(raw_rhs),
+            "reason": "concat LHS width mismatch/dynamic/unsupported",
+        })
+        return True
     if lhs_ir.op != "Concat" or rhs_ir.op != "Concat":
         return False
     # 提取 LHS 拼接中的所有位选信号
@@ -377,6 +407,8 @@ def _handle_concat_assign(assign, raw_lhs, raw_rhs, module, result, module_name,
             h.append_edge(result, src=src_id, dst=dst_id,
                           kind=EdgeKind.DRIVER, assign_type="continuous",
                           expression="")
+        from .concat_materialize import materialize_concat_pair
+        materialize_concat_pair(raw_lhs, raw_rhs, module_name, result)
         if raw_lhs is not None:
             lst = h.get_signal(raw_lhs)
             if lst and raw_rhs is not None:
@@ -568,6 +600,11 @@ def _handle_normal_assign(assign, module, result, module_name, genvar_ctx: dict 
             rhs_signals, ternary_condition, expr_str, rhs_expr,
             dst_node_id, module_name, module, result, h=h, ref_meta=ref_meta,
         )
+    # P215.4d M1: a concat RHS materializes canonical declared destination
+    # bits and shared literal/signal facts (one concat plan authority).
+    if raw_rhs is not None:
+        from .concat_materialize import materialize_concat_rhs
+        materialize_concat_rhs(raw_rhs, dst_node_id, module_name, result)
     # [REFACTOR 2026-08-07 A计划] 从完整 rhs 构建表达式树 (assign y = rhs)
     # rhs_expr 是完整 semantic 表达式，.syntax 建整棵树（含三元/嵌套运算）
     if lhs and rhs_expr is not None:

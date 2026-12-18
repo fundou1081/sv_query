@@ -37,6 +37,13 @@ PROCEDURAL_LAYOUT_AUTHORITY = "p215.3.2e-proc-v1"
 #: producer).  Additive 1.0 snapshot payload marker; P215.5 owns v2.  Any
 #: pre-g marker (including ``p215.3.2f-v2``) is stale/legacy.
 TYPED_APPLICABILITY_AUTHORITY = "p215.3.2g-v1"
+#: P215.4d additive fact-family markers (snapshot 1.0 only; P215.5 owns v2).
+#: A family marker is only emitted by the phase that materializes that family's
+#: facts, so a not-yet-produced family stays legacy-unknown.
+CONCAT_LAYOUT_AUTHORITY = "p215.4d-concat-v1"
+BRIDGE_LAYOUT_AUTHORITY = "p215.4d-bridge-v1"
+ARRAY_ELEMENT_AUTHORITY = "p215.4d-array-v1"
+DRIVER_CONTRACT_AUTHORITY = "p215.4d-driver-v1"
 
 
 _PROVENANCE_FAMILIES = (
@@ -50,6 +57,14 @@ _PROVENANCE_FAMILIES = (
      "procedural_layout_authority", "legacy_procedural_layout"),
     ("typed_applicability_authority", TYPED_APPLICABILITY_AUTHORITY,
      "typed_applicability_authority", "legacy_typed_applicability"),
+    ("concat_layout_authority", CONCAT_LAYOUT_AUTHORITY,
+     "concat_layout_authority", "legacy_concat_layout"),
+    ("bridge_layout_authority", BRIDGE_LAYOUT_AUTHORITY,
+     "bridge_layout_authority", "legacy_bridge_layout"),
+    ("array_element_authority", ARRAY_ELEMENT_AUTHORITY,
+     "array_element_authority", "legacy_array_element_layout"),
+    ("driver_contract_authority", DRIVER_CONTRACT_AUTHORITY,
+     "driver_contract_authority", "legacy_driver_contract_layout"),
 )
 
 
@@ -484,6 +499,17 @@ class SignalGraph(nx.DiGraph):
         # authority.  Unmarked 1.0 payloads are legacy (claim path stays unknown).
         self.typed_applicability_authority: str | None = TYPED_APPLICABILITY_AUTHORITY
         self.legacy_typed_applicability: bool = False
+        # P215.4d fact families.  Fresh defaults carry the current schema id;
+        # the emitting phase clears the marker for a family it has not yet
+        # produced so an intermediate snapshot cannot claim it exact.
+        self.concat_layout_authority: str | None = CONCAT_LAYOUT_AUTHORITY
+        self.legacy_concat_layout: bool = False
+        self.bridge_layout_authority: str | None = BRIDGE_LAYOUT_AUTHORITY
+        self.legacy_bridge_layout: bool = False
+        self.array_element_authority: str | None = ARRAY_ELEMENT_AUTHORITY
+        self.legacy_array_element_layout: bool = False
+        self.driver_contract_authority: str | None = DRIVER_CONTRACT_AUTHORITY
+        self.legacy_driver_contract_layout: bool = False
 
     def add_unknown(self, unknown: dict) -> None:
         self._unknowns.append(dict(unknown))
@@ -1064,6 +1090,14 @@ class SignalGraph(nx.DiGraph):
             data["procedural_layout_authority"] = self.procedural_layout_authority
         if self.typed_applicability_authority:
             data["typed_applicability_authority"] = self.typed_applicability_authority
+        if self.concat_layout_authority:
+            data["concat_layout_authority"] = self.concat_layout_authority
+        if self.bridge_layout_authority:
+            data["bridge_layout_authority"] = self.bridge_layout_authority
+        if self.array_element_authority:
+            data["array_element_authority"] = self.array_element_authority
+        if self.driver_contract_authority:
+            data["driver_contract_authority"] = self.driver_contract_authority
 
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)

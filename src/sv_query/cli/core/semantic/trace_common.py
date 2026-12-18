@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 from sv_query.cli.core.semantic.condition_analysis import analyze_condition
 from sv_query.trace.core.graph.endpoints import LiteralRef, RepeatRef
+from sv_query.trace.core.graph.models import EdgeKind
 from sv_query.trace.core.graph.typed_parent import (
     identity_key,
     typed_parent_identities,
@@ -468,6 +469,19 @@ def _driver_edge_state(graph, edge, dst: str, node_id: str, parent: str | None,
         return None
     if parent is None or dst != parent or node_id == parent:
         return bool(getattr(edge, "condition", ""))
+    # A parent edge exactly represented by a materialized/typed bit child is
+    # not a separate target assignment fact for that bit.
+    if has_typed_child_from(graph, node_id, edge, parent=parent):
+        return None
+    # A packed member with its own exact member fact (concat materialization)
+    # makes the whole-parent coarse assignment redundant for stats.
+    member_node = graph.get_node(node_id)
+    if member_node is not None and (member_node.extra or {}).get("packed_member"):
+        for msrc in graph.predecessors(node_id):
+            for medge in graph.get_edges(msrc, node_id):
+                if medge.kind == EdgeKind.DRIVER and (
+                        medge.extra or {}).get("concat_materialized"):
+                    return None
     if not _parent_edge_counts(graph, edge, parent, target_bit, member_id):
         return None
     return bool(getattr(edge, "condition", ""))

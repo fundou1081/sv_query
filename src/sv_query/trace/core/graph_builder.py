@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from re import match
+from typing import NamedTuple
 
 from .builder.context import GraphBuildContext
 from .builder.graph_pipeline import GraphPipeline, Stage
@@ -38,6 +39,27 @@ from .semantic_adapter import SemanticAdapter
 
 logger = logging.getLogger(__name__)
 __all__ = ["GraphBuilder"]
+class ArrayInfo(NamedTuple):
+    elem: object
+    bounds: dict | None = None
+
+
+def _array_bounds(typ) -> dict | None:
+    """Declared unpacked-array bounds metadata (lower/upper/count/direction)."""
+    rng = getattr(typ, "range", None)
+    if rng is None:
+        return None
+    try:
+        left = int(getattr(rng.left, "value", rng.left))
+        right = int(getattr(rng.right, "value", rng.right))
+    except (TypeError, ValueError, AttributeError):
+        return None
+    lower, upper = sorted((left, right))
+    direction = "ascending" if left <= right else "descending"
+    return {"lower": lower, "upper": upper, "count": upper - lower + 1,
+            "direction": direction}
+
+
 def _array_element_meta(node_id, node):
     if node is not None and node.parent:
         return node.parent, not node_id.rsplit("[", 1)[-1].rstrip("]").isdigit()
@@ -45,8 +67,9 @@ def _array_element_meta(node_id, node):
     return (m.group(1), not m.group(2).isdigit()) if m else (None, False)
 def _backfill_array_element_width(node, parent) -> None:
     """Only a non-authoritative placeholder may take the array parent width."""
-    if (node.width in (None, (1, 0)) and not has_authoritative_layout(node)
-            and parent.width not in (None, (1, 0))):
+    if (node.width in (None, (1, 0), (0, 0))
+            and not has_authoritative_layout(node)
+            and parent.width not in (None, (1, 0), (0, 0))):
         node.width, node.is_signed = parent.width, parent.is_signed
         node.bit_range = node.parent_bit_start = node.parent_bit_end = None
 class GraphBuilder:
@@ -545,7 +568,8 @@ class GraphBuilder:
         declared = getattr(getattr(member, "declaredType", None), "type", None)
         for candidate in (typ, declared):
             if candidate is not None and bool(getattr(candidate, "isUnpackedArray", False)):
-                return getattr(candidate, "elementType", None)
+                return ArrayInfo(getattr(candidate, "elementType", None),
+                                 _array_bounds(candidate))
         return None
 
     def _semantic_array_symbols(self) -> dict[str, dict[str, object]]:
@@ -569,8 +593,13 @@ class GraphBuilder:
         return arrays
 
     @staticmethod
-    def _mark_array_base(node, elem, *, set_width: bool = True) -> None:
+    def _mark_array_base(node, info, *, set_width: bool = True) -> None:
+        elem = getattr(info, "elem", info)
+        bounds = getattr(info, "bounds", None)
         node.extra["is_array"] = True
+        if bounds:
+            node.extra["array_bounds"] = dict(bounds)
+            node.extra["array_count"] = bounds["count"]
         if getattr(node, "is_port", False):  # 3.3d: authority owns port width
             return
         if set_width and isinstance((bw := getattr(elem, "bitWidth", None)), int) and bw > 0:
@@ -619,6 +648,8 @@ class GraphBuilder:
         apply_packed_member_layout(GraphBuildContext(
             self.graph, self.adapter, struct_members=self._struct_members,
             struct_layouts=self._struct_layouts))
+        from .extractors.concat_materialize import materialize_concat_member_facts
+        materialize_concat_member_facts(self.graph)
 
     def _expand_struct_assignments(self):
         expand_struct_assignments(GraphBuildContext(

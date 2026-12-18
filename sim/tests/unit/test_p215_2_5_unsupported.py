@@ -7,18 +7,33 @@ from sv_query.trace.unified_tracer import UnifiedTracer
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures/scope_contract/scope_contract.sv"
 
 
-def test_concat_lhs_is_explicitly_unsupported():
-    src = """
+def test_concat_lhs_nonconcat_compatible_exact_and_mismatch_unknown():
+    from sv_query.trace.core.query.signal import SignalTracer
+
+    ok = UnifiedTracer(sources={"t.sv": """
+module top(input logic [3:0] c, output logic [1:0] a, b);
+  assign {a,b} = c;
+endmodule
+"""}, log_level="ERROR").build_graph(use_cache=False)
+    assert not any("{" in nid for nid in ok.nodes())
+    tracer = SignalTracer(ok)
+    for bit, expected in (("top.a[0]", "top.c[2]"), ("top.a[1]", "top.c[3]"),
+                          ("top.b[0]", "top.c[0]"), ("top.b[1]", "top.c[1]")):
+        out = tracer.trace_fanin_outcome(bit)
+        assert [n.id for n in out.nodes] == [expected], bit
+
+    bad = UnifiedTracer(sources={"t.sv": """
 module top(input logic [1:0] c, output logic [1:0] a, b);
   assign {a,b} = c;
 endmodule
-"""
-    tracer = UnifiedTracer(sources={"t.sv": src}, log_level="ERROR")
-    graph = tracer.build_graph(use_cache=False)
-    edge = graph.get_edge("top.c", "top.{a, b}")
-    assert get_resolved_driver(edge).unsupported == "lhs_not_single_ref"
-    assert edge.src_end is None
-    assert tracer._endpoint_bind_stats.unsupported >= 1
+"""}, log_level="ERROR").build_graph(use_cache=False)
+    assert not any("{" in nid for nid in bad.nodes())
+    tracer = SignalTracer(bad)
+    for bit in ("top.a[0]", "top.b[1]"):
+        out = tracer.trace_fanin_outcome(bit)
+        assert out.nodes == ()
+        assert out.unknown is not None
+        assert out.unknown.kind == "unresolved_layout"
 
 
 def test_struct_member_edges_carry_drivers():

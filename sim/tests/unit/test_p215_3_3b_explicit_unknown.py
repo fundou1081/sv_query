@@ -424,10 +424,12 @@ endmodule
             "transitive": True})
     finally:
         session.close()
+    # An ordinary assign carries a resolved driver with an incomplete real
+    # DriverRef (width None): the R8/T13 incomplete-ref guard maps it to
+    # ``unknown_layout`` (distinct from the contractless net-init case).
     assert direct["status"] == "unknown"
-    assert direct["reason"] == "node layout is unknown; explicit unknown"
+    assert direct["machine"]["unknown_kind"] == "unknown_layout"
     assert transitive["status"] == "unknown"
-    assert transitive["reason"] == "node layout is unknown; explicit unknown"
 
 
 def test_structural_path_claim_stays_verified_with_width_none_nodes():
@@ -560,10 +562,12 @@ endmodule
             "transitive": True})
     finally:
         session.close()
+    # P215.4d Q7: a contractless net-init driver maps to the deterministic
+    # ``missing_driver_contract`` explicit unknown (graph edge stays
+    # missing_driver, as asserted by the graph-level control elsewhere).
     assert direct["status"] == "unknown"
-    assert direct["reason"] == "node layout is unknown; explicit unknown"
+    assert direct["machine"]["unknown_kind"] == "missing_driver_contract"
     assert transitive["status"] == "unknown"
-    assert transitive["reason"] == "node layout is unknown; explicit unknown"
 
 
 def test_unrelated_target_port_does_not_taint_known_driver_claim(tmp_path):

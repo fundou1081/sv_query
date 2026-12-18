@@ -856,6 +856,35 @@ def _is_direct_ref(expr: object) -> bool:
                         "RangeSelect", "ElementSelect")
 
 
+def _is_array_interface_member(r: _AstResolver, expr: object) -> bool:
+    """True for a member of an unpacked-array interface port (explicit unknown).
+
+    Port array membership is a declaration fact; the member symbol itself is a
+    scalar packed value, so this must look at the interface port declaration and
+    never infer array-ness from the member name.
+    """
+    sym = getattr(expr, "symbol", None)
+    decl_name = str(safe_attr(
+        getattr(sym, "declaringDefinition", None), "name", "") or "")
+    module = r.ctx.module
+    if not decl_name or module is None:
+        return False
+    for port in getattr(module, "body", None) or []:
+        if not kind_matches(port, "InterfacePort"):
+            continue
+        idef = getattr(port, "interfaceDef", None)
+        if idef is None or str(safe_attr(idef, "name", "") or "") != decl_name:
+            continue
+        port_ty = getattr(port, "type", None)
+        if bool(getattr(port_ty, "isUnpackedArray", False)):
+            return True
+        # Interface ports expose their unpacked dimensions as ``declaredRange``
+        # even though ``type`` is not an unpacked-array type object.
+        if bool(getattr(port, "declaredRange", None)):
+            return True
+    return False
+
+
 def _collect_leaf_metas(r: _AstResolver, expr: object,
                         out: dict[str, RefMeta]) -> None:
     """One recursive walk giving every data leaf its own RefMeta.
@@ -874,6 +903,23 @@ def _collect_leaf_metas(r: _AstResolver, expr: object,
         return
     if kind_matches(expr, "ElementSelect", "RangeSelect"):
         meta = r.layout(expr)
+        if meta.id and meta.id not in out:
+            out[meta.id] = meta
+        return
+    if kind_matches(expr, "HierarchicalValue"):
+        # R8: hierarchical instance signals and non-array interface-member keys
+        # take their declared layout from the same symbol authority as whole
+        # identifiers (no width/name guess).  An unpacked-array interface port
+        # member stays explicit unknown (3.3b/3.3d control).
+        if _is_array_interface_member(r, expr):
+            return
+        meta = r.layout(expr)
+        if meta.packed_dims == 0 and not meta.array_element:
+            meta = RefMeta(id=meta.id, base_id=meta.base_id,
+                           width=meta.width, signed=meta.signed,
+                           array_element=meta.array_element,
+                           dynamic=meta.dynamic, select=meta.select,
+                           packed_dims=1, parents=meta.parents)
         if meta.id and meta.id not in out:
             out[meta.id] = meta
         return

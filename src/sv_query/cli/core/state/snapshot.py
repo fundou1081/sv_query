@@ -152,13 +152,25 @@ def save(
                                 else getattr(graph, "procedural_layout_authority", None))
         typed_authority = (None if getattr(graph, "legacy_typed_applicability", False)
                            else getattr(graph, "typed_applicability_authority", None))
+        concat_authority = (None if getattr(graph, "legacy_concat_layout", False)
+                            else getattr(graph, "concat_layout_authority", None))
+        bridge_authority = (None if getattr(graph, "legacy_bridge_layout", False)
+                            else getattr(graph, "bridge_layout_authority", None))
+        array_authority = (None if getattr(graph, "legacy_array_element_layout", False)
+                           else getattr(graph, "array_element_authority", None))
+        driver_authority = (None if getattr(graph, "legacy_driver_contract_layout", False)
+                            else getattr(graph, "driver_contract_authority", None))
         saved_path = manager.save(
             tag, graph_data, git_commit=git_commit, files=files,
             port_layout_authority=authority,
             element_layout_authority=element_authority,
             expression_layout_authority=expression_authority,
             procedural_layout_authority=procedural_authority,
-            typed_applicability_authority=typed_authority)
+            typed_applicability_authority=typed_authority,
+            concat_layout_authority=concat_authority,
+            bridge_layout_authority=bridge_authority,
+            array_element_authority=array_authority,
+            driver_contract_authority=driver_authority)
         snapshot_bytes = Path(saved_path).stat().st_size
 
         if json_output:

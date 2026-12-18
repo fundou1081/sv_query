@@ -374,16 +374,50 @@ def _write_ref_width(node: Any, width: tuple[int, int] | None,
         node.is_signed = signed
 
 
+def _has_complete_typed_layout(node: Any, extra: dict) -> bool:
+    """True for a complete typed member/port/array layout already on the node."""
+    if getattr(node, "width", None) is None:
+        return False
+    return bool(extra.get("packed_member")
+                or extra.get("array_element")
+                or extra.get("port_derived")
+                or extra.get("ref_select") is not None)
+
+
 def _apply_meta_to_node(node: Any, meta: Any, width: Any) -> None:
+    """Sole writer of element/select layout facts (§3.6 both directions).
+
+    Precedence:
+      * explicit authoritative unknown is never widened/backfilled;
+      * a complete typed member/port/array layout survives width-None meta;
+      * a placeholder ``None``/``(1,0)`` is filled by known semantic meta;
+      * a known layout is never overwritten by a different known width;
+      * width-None meta only creates explicit unknown when the node has no
+        authority and no existing known width.
+    """
     signed = getattr(meta, "signed", None)
+    extra = _ensure_extra(node)
+    existing_source = extra.get(LAYOUT_SOURCE)
+    existing_width = getattr(node, "width", None)
+
+    if existing_source == LAYOUT_SOURCE_UNKNOWN:
+        # Explicit unknown stays authoritative (4c D9): no silent backfill.
+        return
+    if width is None:
+        if _has_complete_typed_layout(node, extra) or existing_width is not None:
+            return
+        extra[LAYOUT_SOURCE] = LAYOUT_SOURCE_UNKNOWN
+        meta_id = getattr(meta, "id", "")
+        if meta_id:
+            extra[LAYOUT_REF] = meta_id
+        return
+
     _write_ref_width(node, width, signed)
     base_id = getattr(meta, "base_id", "") or ""
     if (base_id and base_id != getattr(node, "id", None)
             and not getattr(node, "parent", None)):
         node.parent = base_id
-    extra = _ensure_extra(node)
-    extra[LAYOUT_SOURCE] = (LAYOUT_SOURCE_SEMANTIC if width is not None
-                            else LAYOUT_SOURCE_UNKNOWN)
+    extra[LAYOUT_SOURCE] = LAYOUT_SOURCE_SEMANTIC
     meta_id = getattr(meta, "id", "")
     if meta_id:
         extra[LAYOUT_REF] = meta_id

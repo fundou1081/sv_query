@@ -31,6 +31,19 @@ def _edge_location_dict(edge):
     return loc.to_dict() if loc is not None else None
 
 
+def _concat_matches_parent(marker: dict, edge) -> bool:
+    """A concat-materialized child represents its own concat assignment."""
+    extra = marker or {}
+    if not extra.get("concat_materialized"):
+        return False
+    if extra.get("concat_parent_src") == getattr(edge, "src", None) \
+            and extra.get("concat_parent_dst") == getattr(edge, "dst", None):
+        return True
+    group = extra.get("concat_group")
+    return bool(group) and group == (getattr(edge, "extra", None) or {}).get(
+        "concat_group")
+
+
 def _applicability_matches_parent(marker: dict, edge) -> bool:
     extra = marker or {}
     if not _applicability_scalar_matches(extra, edge):
@@ -47,9 +60,10 @@ def has_typed_child_from(graph, node_id: str, parent_edge, *,
         if src in (node_id, parent):
             continue
         for edge in graph.get_edges(src, node_id):
-            if edge.kind != EdgeKind.DRIVER:
+            if edge.kind != EdgeKind.DRIVER or edge is parent_edge:
                 continue
-            if (marker_matches_parent(edge.extra, parent_edge)
+            if (_concat_matches_parent(edge.extra, parent_edge)
+                    or marker_matches_parent(edge.extra, parent_edge)
                     or _applicability_matches_parent(edge.extra, parent_edge)):
                 return True
     return False
@@ -61,9 +75,10 @@ def has_typed_child_for_load(graph, src_node_id: str, parent_edge) -> bool:
         if dst == src_node_id:
             continue
         for edge in graph.get_edges(src_node_id, dst):
-            if edge.kind != EdgeKind.DRIVER:
+            if edge.kind != EdgeKind.DRIVER or edge is parent_edge:
                 continue
-            if (marker_matches_parent(edge.extra, parent_edge)
+            if (_concat_matches_parent(edge.extra, parent_edge)
+                    or marker_matches_parent(edge.extra, parent_edge)
                     or _applicability_matches_parent(edge.extra, parent_edge)):
                 return True
     return False
@@ -584,7 +599,17 @@ def packed_member_source_participates(graph, edge, member_node) -> bool | None:
         return None
     src_node = graph.get_node(edge.src)
     if src_node is not None and src_node.kind == NodeKind.CONST:
-        return True
+        # A concat literal whole-edge participates only where it has a
+        # materialized child in the member span.
+        prefix = member_node.id + "["
+        has_child = False
+        for dst in graph.successors(edge.src):
+            if dst[:len(prefix)] == prefix:
+                return True
+            if (graph.get_node(dst) is not None
+                    and (graph.get_node(dst).extra or {}).get("concat_materialized")):
+                has_child = True
+        return not has_child
     mapper = _GraphBitMapper(graph)
     source_base = mapper._bit_base(edge.src)
     if source_base is None:
@@ -593,9 +618,32 @@ def packed_member_source_participates(graph, edge, member_node) -> bool | None:
     return _member_source_scan(graph, mapper, edge, source_base, lo, hi)
 
 
+def _has_exact_direct_member_fact(graph, member) -> bool:
+    """True when ``member`` has an independently proven exact DRIVER fact.
+
+    M2 direct-member precedence: an exact direct member/structural-child edge
+    targeting this member makes a whole-parent coarse assignment redundant for
+    the member, so it is not an undecidable parent mapping.
+    """
+    from ..semantic.driver_contract import get_resolved_driver
+    member_id = getattr(member, "id", None)
+    if not member_id:
+        return False
+    for src in graph.predecessors(member_id):
+        for edge in graph.get_edges(src, member_id):
+            if edge.kind != EdgeKind.DRIVER:
+                continue
+            driver = get_resolved_driver(edge)
+            if driver is not None and not driver.unsupported:
+                return True
+    return False
+
+
 def _packed_member_parent_mapping_unknown(graph, member) -> bool:
     parent = getattr(member, "parent", None)
     if not parent or parent not in graph:
+        return False
+    if _has_exact_direct_member_fact(graph, member):
         return False
     for src in graph.predecessors(parent):
         for edge in graph.get_edges(src, parent):
