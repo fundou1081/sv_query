@@ -150,36 +150,16 @@ class PortsIfacesMixin:
 
 
     def get_port_name_and_direction(self, port_decl) -> tuple:
-        """获取端口名称和方向
+        """获取端口名称和方向 (P215.4e: delegates to the single M5 authority).
 
         Returns:
-            (name: str, direction: str) - direction: 'input', 'output', 'inout'
+            (name: str, direction: str) - closed enum
+            ``input|output|inout|ref|interface|unknown``.  Never defaults to
+            ``input``; missing/unparseable is ``unknown``.
         """
-        name = None
-        direction = "input"  # 默认
+        from .port_direction import get_name_and_direction
 
-        try:
-            if hasattr(port_decl, "name"):
-                # [Bug-fix 2026-06-13] safe_str() 防 binary garbage
-                name = _safe_str(port_decl.name)
-        except (UnicodeDecodeError, TypeError):
-            name = None
-
-        # 检查端口方向
-        if hasattr(port_decl, "direction"):
-            dir_val = port_decl.direction
-            if hasattr(dir_val, "name"):
-                # [Bug-fix 2026-06-13] safe_str() 防 binary garbage
-                dir_str = _safe_str(dir_val.name).lower()
-                # [FIX] Check inout BEFORE output, since 'inout' contains 'out'
-                if "inout" in dir_str:
-                    direction = "inout"
-                elif "out" in dir_str:
-                    direction = "output"
-                else:
-                    direction = "input"
-
-        return (name, direction)
+        return get_name_and_direction(port_decl)
 
 
 

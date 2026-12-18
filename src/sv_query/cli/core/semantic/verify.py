@@ -153,12 +153,12 @@ def consistency_cmd(
                     if layout.unknown is not None:
                         resolution_error = layout.unknown.kind
                 if not resolution_error:
-                    from sv_query.trace.core.query.verification import (
-                        _port_typed_bit_unknown,
+                    from sv_query.trace.core.query.connection_provenance import (
+                        connection_unknown,
                     )
-                    if _port_typed_bit_unknown(
-                            graph, r["resolved"], instance_only=True):
-                        resolution_error = "port_connection_unresolved"
+                    conn_unknown = connection_unknown(graph, r["resolved"])
+                    if conn_unknown is not None:
+                        resolution_error = conn_unknown.kind
             signals = [r["resolved"]]
         if not wanted:
             raise ValueError("no checks selected (use --checks reciprocity,bit,connection)")

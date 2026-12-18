@@ -14,6 +14,10 @@ import networkx as nx
 # coverage_models 不反向依赖 graph.models, 无循环 import 风险
 from ..coverage_models import SourceLocation
 from ..expression_ir import AssignmentExpr, ExpressionStore
+from .connection_record import (
+    ConnectionRecordTable,
+    record_from_dict,
+)
 from .endpoints import (
     EdgeEnd,
     Precision,
@@ -44,6 +48,8 @@ CONCAT_LAYOUT_AUTHORITY = "p215.4d-concat-v1"
 BRIDGE_LAYOUT_AUTHORITY = "p215.4d-bridge-v1"
 ARRAY_ELEMENT_AUTHORITY = "p215.4d-array-v1"
 DRIVER_CONTRACT_AUTHORITY = "p215.4d-driver-v1"
+#: P215.4e typed port/instance connection provenance authority (additive 1.0).
+CONNECTION_PROVENANCE_AUTHORITY = "p215.4e-connection-v1"
 
 
 _PROVENANCE_FAMILIES = (
@@ -65,6 +71,8 @@ _PROVENANCE_FAMILIES = (
      "array_element_authority", "legacy_array_element_layout"),
     ("driver_contract_authority", DRIVER_CONTRACT_AUTHORITY,
      "driver_contract_authority", "legacy_driver_contract_layout"),
+    ("connection_provenance_authority", CONNECTION_PROVENANCE_AUTHORITY,
+     "connection_provenance_authority", "legacy_connection_provenance"),
 )
 
 
@@ -517,6 +525,17 @@ class SignalGraph(nx.DiGraph):
         self.legacy_array_element_layout: bool = False
         self.driver_contract_authority: str | None = DRIVER_CONTRACT_AUTHORITY
         self.legacy_driver_contract_layout: bool = False
+        # P215.4e connection provenance: graph-level serialized record table.
+        self.connection_provenance_authority: str | None = CONNECTION_PROVENANCE_AUTHORITY
+        self.legacy_connection_provenance: bool = False
+        self._connection_records = ConnectionRecordTable()
+
+    @property
+    def connection_records(self) -> ConnectionRecordTable:
+        return self._connection_records
+
+    def add_connection_record(self, record) -> None:
+        self._connection_records.add(record)
 
     def add_unknown(self, unknown: dict) -> None:
         self._unknowns.append(dict(unknown))
@@ -878,6 +897,10 @@ class SignalGraph(nx.DiGraph):
             "assignments": {aid: a.to_ref_dict()
                             for aid, a in sorted(self._assignments.items())},
             "unknowns": [dict(u) for u in self._unknowns],
+            # P215.4e: graph-level connection provenance table (sole serialized
+            # authority; sorted by record_id).  Edges/nodes reference the id
+            # only (no per-edge record duplication).
+            "connection_records": self._connection_records.to_list(),
         }
 
     @classmethod
@@ -1028,6 +1051,14 @@ class SignalGraph(nx.DiGraph):
                 for aid, a in raw_assignments.items()
             }
         graph.set_expression_ir(store, assignments)
+        # P215.4e connection provenance table (strict; malformed -> ValueError).
+        raw_records = data.get("connection_records", [])
+        if raw_records is None:
+            raw_records = []
+        if not isinstance(raw_records, list):
+            raise ValueError("SignalGraph.from_dict: connection_records must be a list")
+        for raw in raw_records:
+            graph._connection_records.add(record_from_dict(raw))
         for edge_list in graph._edge_data.values():
             for edge in edge_list:
                 has_expr = bool(edge.expr_id)

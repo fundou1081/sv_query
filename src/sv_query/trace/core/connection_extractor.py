@@ -9,7 +9,17 @@ import re  # [iter_117] get_path 父路径索引段检测 (去重 gen_block)
 
 from .._safe import _safe_str, safe_attr
 from .extractor_models import ExtractorResult
+from .graph.connection_record import make_connection_record
+from .graph.endpoints import (
+    BitRef,
+    LiteralRef,
+    Precision,
+    RangeRef,
+    SignalRef,
+    edge_end_to_dict,
+)
 from .graph.models import EdgeKind, NodeKind, TraceEdge, TraceNode
+from .semantic.connection_provenance import OperandKind
 from .semantic.layout_resolver import (
     STATUS_NOT_DECLARED,
     apply_port_layout,
@@ -18,6 +28,44 @@ from .semantic.layout_resolver import (
 from .semantic_adapter import SemanticAdapter
 
 logger = logging.getLogger(__name__)
+
+
+def _endpoint_dict(endpoint):
+    return edge_end_to_dict(endpoint)
+
+
+def _segment_dict(segment) -> dict:
+    src_id, dst_id, src_end, dst_end = segment
+    return {
+        "src_end": edge_end_to_dict(src_end),
+        "dst_end": edge_end_to_dict(dst_end),
+        "precision": "bit",
+        "literal_bits": None,
+        "element_index": None,
+    }
+
+
+def _add_segment(segments, out, parent_bit, port_bit, parent_end, port_end) -> None:
+    if out:
+        segments.append((port_bit, parent_bit, port_end, parent_end))
+    else:
+        segments.append((parent_bit, port_bit, parent_end, port_end))
+
+
+def _add_carrier(carriers, out, port_id, parent_node, parent_end) -> None:
+    if out:
+        carriers.append((port_id, parent_node, SignalRef(port_id), parent_end))
+    else:
+        carriers.append((parent_node, port_id, parent_end, SignalRef(port_id)))
+
+
+def _add_whole_carriers(carriers, out, port_id, whole_sources) -> None:
+    seen = set()
+    for src_id, src_end in whole_sources:
+        if src_id in seen:
+            continue
+        seen.add(src_id)
+        _add_carrier(carriers, out, port_id, src_id, src_end)
 
 
 def _instance_decl_name(inst) -> str:
@@ -427,87 +475,27 @@ class ConnectionExtractor:
             id=inst_path, name=inst_name, module=inst_module_name,
             kind=NodeKind.INSTANTIATED_MODULE, width=(1, 0), is_port=False))
 
+    _DIRECTIONS = ("input", "output", "inout", "ref", "interface", "unknown")
+
     @staticmethod
     def _port_kind(direction: str):
-        if "inout" in direction.lower():
+        if direction == "inout":
             return NodeKind.PORT_INOUT
-        if "output" in direction.lower():
+        if direction == "output":
             return NodeKind.PORT_OUT
         return NodeKind.PORT_IN
-
-    @staticmethod
-    def _port_extra(port_name: str, module_ports: dict, direction: str,
-                    inst_module_name: str) -> dict:
-        if port_name not in module_ports:
-            logger.warning(
-                "[connection_extractor] port '%s' not in module_ports for %s; "
-                "falling back to PORT_IN (likely ref port or missing module def)",
-                port_name, inst_module_name)
-            return {"direction": "missing", "fallback": "PORT_IN"}
-        if direction == "unknown":
-            logger.warning(
-                "[connection_extractor] port '%s' direction unknown for %s; "
-                "falling back to PORT_IN (likely ref port or unparsed direction)",
-                port_name, inst_module_name)
-            return {"direction": "unknown", "fallback": "PORT_IN"}
-        return {"direction": direction.lower()}
-
-    def _connect_input(self, result, inst_path: str, inst_port_id: str,
-                       port_name: str, signal_name: str, parent_path: str,
-                       gen_parent_path: str, gen_locals: set[str],
-                       sig_scope: str | None, gen_block: str = "") -> None:
-        sig_parent = self._resolve_signal_scope(
-            parent_path, signal_name, gen_parent_path, gen_locals, gen_block)
-        parent_sig = f"{sig_parent}.{signal_name}"
-        if parent_sig != inst_port_id:
-            result.edges.append(TraceEdge(
-                src=parent_sig, dst=inst_port_id,
-                kind=EdgeKind.CONNECTION, assign_type="connection"))
-        child_signal_id = f"{inst_path}.{port_name}"
-        if child_signal_id != inst_port_id:
-            result.edges.append(TraceEdge(
-                src=inst_port_id, dst=child_signal_id,
-                kind=EdgeKind.CONNECTION, assign_type="internal"))
-
-    def _connect_output(self, result, inst_path: str, inst_port_id: str,
-                        port_name: str, signal_name: str, parent_path: str,
-                        gen_parent_path: str, gen_locals: set[str],
-                        sig_scope: str | None, gen_block: str = "") -> None:
-        child_signal_id = f"{inst_path}.{port_name}"
-        sig_parent = self._resolve_signal_scope(
-            parent_path, signal_name, gen_parent_path, gen_locals, gen_block)
-        parent_signal = f"{sig_parent}.{signal_name}"
-        if child_signal_id != inst_port_id:
-            result.edges.append(TraceEdge(
-                src=child_signal_id, dst=inst_port_id,
-                kind=EdgeKind.DRIVER, assign_type="internal"))
-        if parent_signal != inst_port_id:
-            result.edges.append(TraceEdge(
-                src=inst_port_id, dst=parent_signal,
-                kind=EdgeKind.CONNECTION, assign_type="connection"))
-
-    def _connect_inout(self, result, inst_port_id: str, signal_name: str,
-                       parent_path: str, gen_parent_path: str,
-                       gen_locals: set[str], sig_scope: str | None,
-                       gen_block: str = "") -> None:
-        scope = self._resolve_signal_scope(
-            parent_path, signal_name, gen_parent_path, gen_locals, gen_block)
-        parent = f"{scope}.{signal_name}"
-        if parent != inst_port_id:
-            result.edges.append(TraceEdge(
-                src=inst_port_id, dst=parent,
-                kind=EdgeKind.CONNECTION, assign_type="connection"))
 
     def _build_port_node(self, result, inst_path: str, inst_module_name: str,
                          port_name: str, direction: str, module_ports: dict,
                          owning_scope):
         """Create one connection port node from the declaration authority."""
+        if direction not in self._DIRECTIONS:
+            direction = "unknown"
         kind = self._port_kind(direction)
-        extra = self._port_extra(port_name, module_ports, direction, inst_module_name)
         node = TraceNode(
             id=f"{inst_path}.{port_name}", name=port_name, module=inst_path,
             kind=kind, width=None, is_port=True, is_clock=False, is_reset=False,
-            is_signed=None, extra={**extra, "width": None})
+            is_signed=None, extra={"direction": direction, "width": None})
         layout = port_layout(self.adapter, owning_scope, port_name)
         if layout.status == STATUS_NOT_DECLARED:
             # Missing module definition / undeclared connection target: explicit
@@ -515,49 +503,501 @@ class ConnectionExtractor:
             node.width = None
             node.is_signed = None
             node.extra["width"] = None
+            node.extra["direction"] = direction if direction != "unknown" else "unknown"
         else:
             diagnostic = apply_port_layout(node, layout)
             if diagnostic is not None:
                 result.unknowns.append(diagnostic)
+            # M5 is authoritative; keep the node direction closed-enum even if
+            # the declaration map was incomplete.
+            if node.extra.get("direction") not in self._DIRECTIONS:
+                node.extra["direction"] = direction
         if layout.array_count is not None:
             node.extra["array_count"] = layout.array_count
         return node
 
-    def _extract_port(self, result, inst_path: str, inst_module_name: str,
-                      signal_name: str, port_name: str, direction: str,
-                      module_ports: dict, owning_scope,
-                      iface_info, parent_path: str, gen_parent_path: str,
-                      gen_locals: set[str], sig_scope: str | None,
-                      gen_block: str = "") -> None:
-        port_name = self.adapter.clean_name(port_name)
-        signal_name = self.adapter.clean_name(signal_name)
-        direction = module_ports.get(port_name, "unknown").strip()
-        iface = (iface_info or {}).get(port_name)
-        if iface is not None:
-            iface_name, iface_members = iface
-            iface_scope = sig_scope if sig_scope else parent_path
-            result.interface_links.append(
-                (inst_path, port_name, iface_name, list(iface_members),
-                 f"{iface_scope}.{signal_name}"))
+    # -- connection record materialization ------------------------------------
+
+    @staticmethod
+    def _edge(src, dst, src_end, dst_end, record_id: str, precision) -> TraceEdge:
+        return TraceEdge(
+            src=src, dst=dst, kind=EdgeKind.CONNECTION, assign_type="connection",
+            src_end=src_end, dst_end=dst_end, precision=precision,
+            extra={"connection_record_id": record_id})
+
+    def _orient(self, direction: str) -> bool:
+        """True when the port is the source side (output/inout)."""
+        return direction == "output" or direction == "inout"
+
+    def _build_signal_mapping(self, desc, port_id, port_width):
+        base = desc.operands[0].signal_name if desc.operands else None
+        return base
+
+    def _plan_segments(self, desc, parent_id: str, port_id: str,
+                       port_width: int | None, direction: str):
+        """Dispatch to the per-shape connection mapping planner."""
+        out = self._orient(direction)
+        segments: list[tuple] = []
+        carriers: list[tuple] = []
+        kind = desc.source_expr_kind
+        if kind == "signal":
+            return self._plan_signal(desc, parent_id, port_id, port_width,
+                                     direction, out, segments, carriers)
+        if kind == "constant":
+            return self._plan_constant(desc, port_id, port_width, out,
+                                       segments, carriers)
+        if kind == "part_select":
+            return self._plan_part_select(desc, parent_id, port_id, port_width,
+                                          out, segments, carriers)
+        if kind == "array_element":
+            return self._plan_array_element(desc, parent_id, port_id, port_width,
+                                            out, segments, carriers)
+        if kind == "concat" or kind == "repeat":
+            return self._plan_concat(desc, port_id, port_width, out,
+                                     segments, carriers)
+        return segments, carriers, "unresolved", "unsupported", None
+
+    def _plan_signal(self, desc, parent_id, port_id, port_width, direction,
+                     out, segments, carriers):
+        parent_endpoint = SignalRef(parent_id)
+        if desc.unpacked_count and desc.unpacked_lower is not None:
+            return self._plan_unpacked_signal(
+                desc, parent_id, port_id, direction, parent_endpoint)
+        src_w = desc.width
+        if port_width is None or src_w is None:
+            _add_carrier(carriers, out, port_id, parent_id, parent_endpoint)
+            return segments, carriers, "exact", "unknown_range", parent_endpoint
+        if src_w != port_width:
+            _add_carrier(carriers, out, port_id, parent_id, parent_endpoint)
+            return segments, carriers, "exact", "unknown_width_mismatch", parent_endpoint
+        for i in range(port_width):
+            _add_segment(segments, out, f"{parent_id}[{i}]", f"{port_id}[{i}]",
+                         BitRef(f"{parent_id}[{i}]", i), BitRef(f"{port_id}[{i}]", i))
+        _add_carrier(carriers, out, port_id, parent_id, parent_endpoint)
+        return segments, carriers, "exact", "exact", parent_endpoint
+
+    def _plan_constant(self, desc, port_id, port_width, out, segments, carriers):
+        bits = desc.literal_bits or []
+        if not bits or (port_width is not None and len(bits) != port_width):
+            return segments, carriers, "unsupported", "unsupported", None
+        text = desc.literal_text or bits[0]
+        parent_endpoint = LiteralRef(text)
+        for i, bit in enumerate(bits):
+            _add_segment(segments, out, bit, f"{port_id}[{i}]",
+                         LiteralRef(bit), BitRef(f"{port_id}[{i}]", i))
+        _add_carrier(carriers, out, port_id, text, parent_endpoint)
+        return segments, carriers, "exact", "exact", parent_endpoint
+
+    def _plan_part_select(self, desc, parent_id, port_id, port_width, out,
+                          segments, carriers):
+        base = desc.range_base
+        hi, lo = desc.range_msb, desc.range_lsb
+        if base is None or hi is None or lo is None:
+            return segments, carriers, "unsupported", "unknown_range", None
+        width = abs(hi - lo) + 1
+        # A declared part-select may connect fewer bits than the port
+        # (P215.4d R2 slice offset contract): map low-aligned exact bits.
+        mapped = width if port_width is None else min(width, port_width)
+        low = min(hi, lo)
+        parent_endpoint = RangeRef(parent_id, hi, lo)
+        for k in range(mapped):
+            _add_segment(segments, out, f"{parent_id}[{low + k}]",
+                         f"{port_id}[{k}]",
+                         BitRef(f"{parent_id}[{low + k}]", low + k),
+                         BitRef(f"{port_id}[{k}]", k))
+        _add_carrier(carriers, out, port_id, f"{parent_id}[{hi}:{lo}]",
+                     parent_endpoint)
+        return segments, carriers, "exact", "exact", parent_endpoint
+
+    def _plan_array_element(self, desc, parent_id, port_id, port_width, out,
+                            segments, carriers):
+        if parent_id is None:
+            return segments, carriers, "unsupported", "unsupported", None
+        parent_endpoint = SignalRef(parent_id)
+        if getattr(desc, "element_packed", False):
+            index = desc.element_index
+            src_bit = f"{parent_id}[{index}]"
+            _add_segment(segments, out, src_bit, f"{port_id}[0]",
+                         BitRef(src_bit, index), BitRef(f"{port_id}[0]", 0))
+            _add_carrier(carriers, out, port_id, parent_id, parent_endpoint)
+            return segments, carriers, "exact", "exact", parent_endpoint
+        width = port_width or desc.width or 1
+        for i in range(width):
+            _add_segment(segments, out, f"{parent_id}[{i}]", f"{port_id}[{i}]",
+                         BitRef(f"{parent_id}[{i}]", i), BitRef(f"{port_id}[{i}]", i))
+        _add_carrier(carriers, out, port_id, parent_id, parent_endpoint)
+        return segments, carriers, "exact", "exact", parent_endpoint
+
+    def _plan_concat(self, desc, port_id, port_width, out, segments, carriers):
+        operands = desc.operands
+        total = sum((op.width or 0) for op in operands)
+        if port_width is not None and total != port_width:
+            return segments, carriers, "exact", "unknown_width_mismatch", None
+        offset = 0
+        whole_sources: list[tuple[str, object]] = []
+        for op in reversed(operands):
+            offset = self._plan_concat_operand(
+                op, port_id, offset, out, segments, whole_sources)
+        _add_whole_carriers(carriers, out, port_id, whole_sources)
+        return segments, carriers, "exact", "exact", None
+
+    def _plan_concat_operand(self, op, port_id, offset, out, segments,
+                             whole_sources) -> int:
+        handlers = {
+            OperandKind.SIGNAL: self._concat_signal,
+            OperandKind.RANGE: self._concat_range,
+            OperandKind.LITERAL: self._concat_literal,
+            OperandKind.ELEMENT: self._concat_element,
+        }
+        handler = handlers.get(op.kind)
+        if handler is not None:
+            handler(op, port_id, offset, out, segments, whole_sources)
+        return offset + (op.width or 0)
+
+    def _concat_signal(self, op, port_id, offset, out, segments, whole_sources) -> None:
+        if not op.signal_name:
+            return
+        src_base = self._descriptor_signal_id(op.signal_name)
+        self._add_whole_concat(whole_sources, src_base, SignalRef(src_base),
+                               segments, out, port_id, offset, op.width or 0, 0)
+
+    def _concat_range(self, op, port_id, offset, out, segments, whole_sources) -> None:
+        if not op.signal_name:
+            return
+        src_base = self._descriptor_signal_id(op.signal_name)
+        self._add_whole_concat(whole_sources, src_base,
+                               RangeRef(src_base, op.msb, op.lsb),
+                               segments, out, port_id, offset, op.width or 0,
+                               min(op.msb, op.lsb))
+
+    def _concat_literal(self, op, port_id, offset, out, segments, whole_sources) -> None:
+        if op.literal_bits:
+            self._add_literal_concat(segments, out, port_id, offset, op.literal_bits)
+
+    def _concat_element(self, op, port_id, offset, out, segments, whole_sources) -> None:
+        if not op.signal_name or op.index is None:
+            return
+        element_id = self._descriptor_signal_id(f"{op.signal_name}[{op.index}]")
+        self._add_whole_concat(whole_sources, element_id, SignalRef(element_id),
+                               segments, out, port_id, offset, op.width or 0, 0)
+
+    def _add_whole_concat(self, whole_sources, src_id, src_end, segments, out,
+                          port_id, offset, width, low) -> None:
+        whole_sources.append((src_id, src_end))
+        self._add_concat_bits(segments, out, src_id, port_id, offset, width, low)
+
+    @staticmethod
+    def _add_literal_concat(segments, out, port_id, offset, literal_bits) -> None:
+        for k, bit in enumerate(literal_bits):
+            _add_segment(segments, out, bit, f"{port_id}[{offset + k}]",
+                         LiteralRef(bit), BitRef(f"{port_id}[{offset + k}]", offset + k))
+
+    @staticmethod
+    def _add_concat_bits(segments, out, src_base, port_id, offset, width, low):
+        for k in range(width):
+            _add_segment(segments, out, f"{src_base}[{low + k}]",
+                         f"{port_id}[{offset + k}]",
+                         BitRef(f"{src_base}[{low + k}]", low + k),
+                         BitRef(f"{port_id}[{offset + k}]", offset + k))
+
+    def _plan_unpacked_signal(self, desc, parent_id, port_id, direction,
+                              parent_endpoint):
+        """Per-element mapping for an unpacked-array port connection.
+
+        Element order follows the declared bounds/direction: the first declared
+        element of the port maps to the first declared element of the parent
+        (ascending ``lower+i``, descending ``upper-i``).
+        """
+        out = self._orient(direction)
+        count = desc.unpacked_count or 0
+        if desc.port_array_count:
+            count = min(count, desc.port_array_count)
+        carriers = []
+        descending = desc.unpacked_direction == "descending"
+        for i in range(count):
+            parent_index = ((desc.unpacked_upper - i) if descending
+                            else (desc.unpacked_lower + i))
+            port_el = f"{port_id}[{i}]"
+            parent_el = f"{parent_id}[{parent_index}]"
+            if out:
+                carriers.append((port_el, parent_el,
+                                 SignalRef(port_el), SignalRef(parent_el)))
+            else:
+                carriers.append((parent_el, port_el,
+                                 SignalRef(parent_el), SignalRef(port_el)))
+        return [], carriers, "exact", "exact", parent_endpoint
+
+    def _descriptor_signal_id(self, name: str) -> str:
+        scope = getattr(self, "_current_signal_scope", None)
+        if scope:
+            return f"{scope}.{name}"
+        return name
+
+    def _extract_descriptor(self, result, desc, inst_path: str,
+                            inst_module_name: str, module_ports: dict,
+                            owning_scope, parent_path: str,
+                            gen_parent_path: str, gen_locals: set[str],
+                            sig_scope: str | None, gen_block: str,
+                            iface) -> None:
+        port_name = self.adapter.clean_name(desc.port_name)
+        direction = desc.direction if desc.direction in self._DIRECTIONS else "unknown"
         inst_port_id = f"{inst_path}.{port_name}"
         node = self._build_port_node(
             result, inst_path, inst_module_name, port_name, direction,
             module_ports, owning_scope)
         result.nodes.append(node)
+
+        layout = port_layout(self.adapter, owning_scope, port_name)
+        desc.port_array_count = getattr(layout, "array_count", None)
+        port_width = self._resolve_port_width(desc, layout)
+
         if iface is not None:
+            self._extract_interface(
+                result, desc, inst_path, port_name, inst_port_id, node, layout,
+                sig_scope, parent_path, iface)
             return
-        direction_clean = direction.strip()
-        if direction_clean == "input":
-            self._connect_input(result, inst_path, inst_port_id, port_name,
-                                signal_name, parent_path, gen_parent_path,
-                                gen_locals, sig_scope, gen_block)
-        elif direction_clean == "output":
-            self._connect_output(result, inst_path, inst_port_id, port_name,
-                                 signal_name, parent_path, gen_parent_path,
-                                 gen_locals, sig_scope, gen_block)
-        elif "inout" in direction_clean:
-            self._connect_inout(result, inst_port_id, signal_name, parent_path,
-                                gen_parent_path, gen_locals, sig_scope, gen_block)
+
+        parent_id = self._parent_id_for(desc, parent_path, gen_parent_path,
+                                        gen_locals, gen_block)
+        self._current_signal_scope = parent_id[0] if isinstance(parent_id, tuple) else None
+        try:
+            record = self._special_record(
+                result, desc, inst_path, port_name, inst_port_id, direction,
+                layout, parent_id)
+            if record is not None:
+                node.extra["connection_record_id"] = record.record_id
+                return
+            record = self._mapped_record(
+                result, desc, inst_path, port_name, inst_port_id, direction,
+                layout, parent_id, port_width)
+            node.extra["connection_record_id"] = record.record_id
+        finally:
+            self._current_signal_scope = None
+
+    @staticmethod
+    def _resolve_port_width(desc, layout) -> int | None:
+        if layout.width is not None:
+            return abs(layout.width[0] - layout.width[1]) + 1
+        mapped_kinds = ("signal", "constant", "part_select")
+        if desc.source_expr_kind in mapped_kinds and desc.width is not None:
+            return desc.width
+        return None
+
+    def _extract_interface(self, result, desc, inst_path, port_name,
+                           inst_port_id, node, layout, sig_scope, parent_path,
+                           iface) -> None:
+        iface_name, iface_members = iface
+        iface_scope = sig_scope if sig_scope else parent_path
+        parent_iface = desc.operands[0].signal_name if desc.operands else None
+        if parent_iface is None and desc.element_base is not None:
+            parent_iface = desc.element_base
+        if parent_iface:
+            link_prefix = f"{iface_scope}.{parent_iface}"
+        else:
+            link_prefix = f"{iface_scope}.{port_name}"
+        result.interface_links.append(
+            (inst_path, port_name, iface_name, list(iface_members), link_prefix))
+        record = make_connection_record(
+            instance_path=inst_path, port_name=port_name,
+            port_node_id=inst_port_id, direction="interface",
+            role="interface_link", port_layout=self._layout_dict(layout),
+            parent_endpoint=SignalRef(link_prefix),
+            port_endpoint=SignalRef(inst_port_id),
+            segments=[], whole_status="unsupported", bit_map_status="unsupported",
+            reason_kind=None, dependencies=[link_prefix, inst_port_id],
+            source_expr_kind="interface")
+        result.connection_records.append(record)
+        result.edges.append(self._edge(
+            inst_port_id, link_prefix, SignalRef(inst_port_id),
+            SignalRef(link_prefix), record.record_id, Precision.COARSE))
+        node.extra["connection_record_id"] = record.record_id
+
+    def _special_record(self, result, desc, inst_path, port_name,
+                        inst_port_id, direction, layout, parent_id):
+        kind = desc.source_expr_kind
+        if kind == "unconnected":
+            record = make_connection_record(
+                instance_path=inst_path, port_name=port_name,
+                port_node_id=inst_port_id, direction=direction,
+                role="unconnected", port_layout=self._layout_dict(layout),
+                parent_endpoint=None, port_endpoint=SignalRef(inst_port_id),
+                segments=[], whole_status="exact", bit_map_status="exact",
+                reason_kind=None, dependencies=[inst_port_id],
+                source_expr_kind="unconnected")
+        elif kind == "dynamic_select":
+            record = make_connection_record(
+                instance_path=inst_path, port_name=port_name,
+                port_node_id=inst_port_id, direction=direction,
+                role="unresolved", port_layout=self._layout_dict(layout),
+                parent_endpoint=None, port_endpoint=SignalRef(inst_port_id),
+                segments=[], whole_status="unresolved",
+                bit_map_status="unresolved_select",
+                reason_kind="port_connection_unresolved",
+                dependencies=self._dynamic_dependencies(desc, parent_id, inst_port_id),
+                source_expr_kind="dynamic_select")
+        elif kind == "expression" or kind == "unknown":
+            record = make_connection_record(
+                instance_path=inst_path, port_name=port_name,
+                port_node_id=inst_port_id, direction=direction,
+                role="unresolved", port_layout=self._layout_dict(layout),
+                parent_endpoint=None, port_endpoint=SignalRef(inst_port_id),
+                segments=[], whole_status="unsupported",
+                bit_map_status="unsupported",
+                reason_kind="port_connection_unresolved",
+                dependencies=self._expression_dependencies(desc, parent_id, inst_port_id),
+                source_expr_kind="expression")
+        elif direction == "unknown":
+            record = make_connection_record(
+                instance_path=inst_path, port_name=port_name,
+                port_node_id=inst_port_id, direction="unknown",
+                role="unresolved", port_layout=self._layout_dict(layout),
+                parent_endpoint=None, port_endpoint=SignalRef(inst_port_id),
+                segments=[], whole_status="unknown_direction",
+                bit_map_status="unknown_direction",
+                reason_kind="port_connection_unresolved",
+                dependencies=[inst_port_id], source_expr_kind=kind)
+        else:
+            return None
+        result.connection_records.append(record)
+        return record
+
+    def _mapped_record(self, result, desc, inst_path, port_name, inst_port_id,
+                       direction, layout, parent_id, port_width):
+        mapping_parent = self._mapping_parent_id(desc, parent_id)
+        try:
+            segments, carriers, whole_status, bit_status, parent_endpoint = \
+                self._plan_segments(desc, mapping_parent, inst_port_id,
+                                    port_width, direction)
+        finally:
+            self._current_signal_scope = None
+        record = make_connection_record(
+            instance_path=inst_path, port_name=port_name,
+            port_node_id=inst_port_id, direction=direction,
+            role=self._role_for(direction),
+            port_layout=self._layout_dict(layout),
+            parent_endpoint=_endpoint_dict(parent_endpoint),
+            port_endpoint=SignalRef(inst_port_id),
+            segments=[_segment_dict(seg) for seg in segments],
+            whole_status=whole_status, bit_map_status=bit_status,
+            reason_kind=self._reason_for(whole_status, bit_status),
+            dependencies=self._record_dependencies(desc, mapping_parent,
+                                                   inst_port_id, young=False),
+            source_expr_kind=desc.source_expr_kind,
+            array=self._array_fact(layout))
+        result.connection_records.append(record)
+        self._emit_mapping_edges(result, record, carriers, segments,
+                                 whole_status, bit_status)
+        return record
+
+    @staticmethod
+    def _role_for(direction: str) -> str:
+        if direction == "inout":
+            return "bidirectional"
+        if direction == "output":
+            return "port_to_parent"
+        return "parent_to_port"
+
+    @staticmethod
+    def _reason_for(whole_status: str, bit_status: str) -> str | None:
+        if whole_status == "exact" and (bit_status == "exact"
+                                        or bit_status == "unknown_width_mismatch"):
+            return None
+        return "port_connection_unresolved"
+
+    def _emit_mapping_edges(self, result, record, carriers, segments,
+                            whole_status, bit_status) -> None:
+        for src_id, dst_id, src_end, dst_end in carriers:
+            if src_id == dst_id:
+                continue
+            result.edges.append(self._edge(
+                src_id, dst_id, src_end, dst_end, record.record_id,
+                Precision.COARSE))
+        if whole_status != "exact" or bit_status != "exact":
+            return
+        for src_id, dst_id, src_end, dst_end in segments:
+            if src_id == dst_id:
+                continue
+            result.edges.append(self._edge(
+                src_id, dst_id, src_end, dst_end, record.record_id,
+                Precision.BIT))
+
+    @staticmethod
+    def _layout_dict(layout) -> dict:
+        bounds = None
+        return {
+            "status": layout.status if hasattr(layout, "status") else "not_declared",
+            "width": list(layout.width) if getattr(layout, "width", None) else None,
+            "signed": getattr(layout, "signed", None),
+            "array_count": getattr(layout, "array_count", None),
+            "array_bounds": bounds,
+        }
+
+    @staticmethod
+    def _array_fact(layout):
+        count = getattr(layout, "array_count", None)
+        if count is None:
+            return None
+        return {"lower": 0, "upper": count - 1, "count": count,
+                "direction": "ascending", "index": None}
+
+    def _parent_scope_and_name(self, signal_name: str, parent_path: str,
+                               gen_parent_path: str, gen_locals: set[str],
+                               gen_block: str):
+        scope = self._resolve_signal_scope(
+            parent_path, signal_name, gen_parent_path, gen_locals, gen_block)
+        return scope, signal_name
+
+    def _parent_id_for(self, desc, parent_path, gen_parent_path, gen_locals,
+                       gen_block):
+        name = None
+        if desc.operands:
+            name = desc.operands[0].signal_name
+        if name is None:
+            name = desc.element_base or desc.range_base or desc.dynamic_base
+        if name is None:
+            return None
+        return self._parent_scope_and_name(
+            name, parent_path, gen_parent_path, gen_locals, gen_block)
+
+    def _mapping_parent_id(self, desc, parent_info):
+        if parent_info is None:
+            return None
+        scope, name = parent_info
+        if desc.source_expr_kind == "array_element" and desc.element_base:
+            if getattr(desc, "element_packed", False):
+                return f"{scope}.{desc.element_base}"
+            idx = desc.element_index
+            return f"{scope}.{desc.element_base}[{idx}]"
+        if desc.source_expr_kind == "part_select" and desc.range_base:
+            return f"{scope}.{desc.range_base}"
+        return f"{scope}.{name}"
+
+    def _dynamic_dependencies(self, desc, parent_info, port_id):
+        deps = [port_id]
+        if parent_info is not None:
+            scope, name = parent_info
+            deps.append(f"{scope}.{name}")
+        for idx in desc.dynamic_index_names:
+            scope = parent_info[0] if parent_info else None
+            deps.append(f"{scope}.{idx}" if scope else idx)
+        return sorted(set(deps))
+
+    def _expression_dependencies(self, desc, parent_info, port_id, young=False):
+        deps = [port_id]
+        if parent_info is not None:
+            scope, name = parent_info
+            deps.append(f"{scope}.{name}")
+        for op in desc.operands:
+            if op.signal_name:
+                scope = parent_info[0] if parent_info else None
+                deps.append(f"{scope}.{op.signal_name}" if scope else op.signal_name)
+        return sorted(set(deps))
+
+    def _record_dependencies(self, desc, mapping_parent, port_id, young=False):
+        deps = {port_id}
+        if mapping_parent:
+            deps.add(mapping_parent)
+        return sorted(deps)
 
     @staticmethod
     def _symbol_port_direction(port, fallback: str) -> str:
@@ -622,12 +1062,10 @@ class ConnectionExtractor:
             gen_block = info.get("gen_block")
             sig_scope = self._instance_signal_scope(inst_path)
             owning_scope = getattr(inst, "_symbol", inst)
-            module_ports, _instance_widths = self._instance_port_metadata(
-                inst, all_ports.get(inst_module_name, {}), {})
-            conns = self.adapter.get_instance_connection(inst)
-            if not module_ports and conns and not self._module_source_known(inst_module_name):
+            module_ports = all_ports.get(inst_module_name, {})
+            descriptors = self.adapter.get_instance_port_connections(inst)
+            if not module_ports and descriptors and not self._module_source_known(inst_module_name):
                 self._missing_module_warning(inst_module_name, inst_name)
-            named_conns = self._normalise_connections(module_ports, conns)
             parent_path = self._connection_parent_scope(inst_path)
             gen_parent_path = parent_path
             gen_locals = self._gen_local_names(gen_parent_path)
@@ -636,12 +1074,13 @@ class ConnectionExtractor:
             self._add_instance_node(result, inst_path, inst_name, inst_module_name)
             self._module_paths = self._build_module_paths(paths, infos)
             iface_info = all_iface.get(inst_module_name, {})
-            for port_name, signal_name in named_conns.items():
-                self._extract_port(
-                    result, inst_path, inst_module_name, signal_name, port_name,
-                    module_ports.get(port_name, "unknown"), module_ports,
-                    owning_scope, iface_info, parent_path, gen_parent_path,
-                    gen_locals, sig_scope, gen_block or "")
+            for desc in descriptors:
+                clean_port = self.adapter.clean_name(desc.port_name)
+                iface = iface_info.get(clean_port)
+                self._extract_descriptor(
+                    result, desc, inst_path, inst_module_name, module_ports,
+                    owning_scope, parent_path, gen_parent_path, gen_locals,
+                    sig_scope, gen_block or "", iface)
 
     def extract(self) -> ExtractorResult:
         result = ExtractorResult()

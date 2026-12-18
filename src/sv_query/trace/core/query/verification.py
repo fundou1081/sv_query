@@ -13,6 +13,7 @@ import networkx as nx
 from ..graph import contracts
 from ..graph.models import EdgeKind, NodeKind
 from ..semantic.driver_contract import get_resolved_driver
+from .connection_provenance import connection_claim_unknown, connection_unknown
 from .expr_bit_mapping import packed_member_has_unknown_parent_mapping
 from .query_provenance import (
     NEW_QUERY_UNKNOWN_KINDS,
@@ -374,9 +375,9 @@ def _claim_unknown_info(graph, sid: str, did: str, drivers: set[str]):
     legacy = evaluate_legacy_unknown(graph, None, edges=edges)
     if legacy is not None:
         return legacy.reason, legacy.kind, legacy
-    if _instance_port_typed_fallback_unknown(graph, sid, did):
-        unknown = make_unknown("port_connection_unresolved")
-        return unknown.reason, unknown.kind, unknown
+    connection = connection_claim_unknown(graph, [sid, did])
+    if connection is not None:
+        return connection.reason, connection.kind, connection
     if _claim_has_missing_driver_contract(graph, sid, did):
         unknown = make_unknown("missing_driver_contract")
         return unknown.reason, unknown.kind, unknown
@@ -617,9 +618,7 @@ def _port_typed_unknown_claim(claim: dict) -> dict:
 
 
 def _path_has_port_typed_fallback(graph, resolved) -> bool:
-    return any(
-        _port_typed_fallback_unknown(graph, a, b, instance_only=False)
-        for a, b in zip(resolved, resolved[1:], strict=False))
+    return connection_claim_unknown(graph, list(resolved)) is not None
 
 
 def _resolve_path_nodes(graph, nodes, resolve):
@@ -658,9 +657,10 @@ def _path_missing_claim(claim, missing):
 
 
 def _direct_path_unknown(claim, graph, sid, did):
-    if (_port_typed_bit_unknown(graph, sid, instance_only=False)
-            or _port_typed_bit_unknown(graph, did, instance_only=False)):
-        return _port_typed_unknown_claim(claim)
+    conn = connection_claim_unknown(graph, [sid, did])
+    if conn is not None:
+        return claim_result(claim, "unknown", reason=conn.reason,
+                            unknown_kind=conn.kind, query_unknown=conn)
     return _unknown_layout_claim(claim, graph, (sid, did))
 
 
@@ -767,10 +767,10 @@ def verify_bit(tracer, graph, claim: dict, resolve) -> dict:
     sid, tid, error = _bit_endpoints(claim, graph, resolve)
     if error is not None:
         return error
-    if (_port_typed_fallback_unknown(graph, sid, tid, instance_only=True)
-            or _port_typed_bit_unknown(graph, sid, instance_only=True)
-            or _port_typed_bit_unknown(graph, tid, instance_only=True)):
-        return _port_typed_unknown_claim(claim)
+    conn = connection_claim_unknown(graph, [sid, tid])
+    if conn is not None:
+        return claim_result(claim, "unknown", reason=conn.reason,
+                            unknown_kind=conn.kind, query_unknown=conn)
     for nid in (sid, tid):
         unknown = _bit_node_unknown(claim, graph, nid)
         if unknown is not None:

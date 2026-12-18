@@ -693,14 +693,15 @@ def test_f_legacy_snapshot_unknown_per_flag(tmp_path):
 def test_f_port_a02_unknown_cli_and_session():
     struct = ROOT / "sim/tests/fixtures/json_contract/struct.sv"
     claim = {"type": "driver", "signal": "top.u.y[3]", "driver": "top.u.a[3]"}
-    assert _claim(struct, **claim)["status"] == "unknown"
+    # P215.4e A02 exact closure (supersedes the P215.4c unknown expectation).
+    assert _claim(struct, **claim)["status"] == "verified"
     r = _claim(struct, **claim)
-    assert r["machine"]["unknown_kind"] == "port_connection_unresolved"
-    assert r["machine"]["query_unknown"]["kind"] == "port_connection_unresolved"
+    assert r["machine"]["unknown_kind"] is None
+    assert r["machine"].get("query_unknown") is None
     with _session(struct) as gs:
         session = gs.verify_claim(claim)
-    assert session["status"] == "unknown"
-    assert session["machine"]["unknown_kind"] == "port_connection_unresolved"
+    assert session["status"] == "verified"
+    assert session["machine"]["unknown_kind"] is None
 
 
 def test_f_unknown_claim_negative_driver_bit_path(tmp_path):

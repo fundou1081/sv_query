@@ -54,6 +54,8 @@ def expand_bus_conn_bit_bridges(ctx: GraphBuildContext):
         edges = ctx.graph.get_edges(src, dst)
         if not any(e.kind == EdgeKind.CONNECTION for e in edges):
             continue
+        if any((e.extra or {}).get("connection_record_id") for e in edges):
+            continue  # P215.4e record-backed mapping owns its bit edges
         for i in range(lo, hi + 1):
             src_i = f"{src}[{i}]"
             dst_i = f"{dst}[{i}]"
@@ -107,6 +109,8 @@ def expand_bus_conn_bit_bridges(ctx: GraphBuildContext):
                        if e.kind == EdgeKind.CONNECTION), None)
         if conn_e is None:
             continue
+        if any((e.extra or {}).get("connection_record_id") for e in edges):
+            continue  # P215.4e record-backed mapping owns its bit edges
         for off in range(0, shi - slo + 1):
             bus_i = f"{bus}[{blo + off}]"
             if bus_i not in ctx.graph.nodes():
@@ -468,6 +472,8 @@ def synthesize_missing_bit_bridges(ctx: GraphBuildContext) -> None:
                 continue
             if EdgeKind.CONNECTION not in {e.kind for e in edges}:
                 continue
+            if any((e.extra or {}).get("connection_record_id") for e in edges):
+                continue  # P215.4e record-backed mapping owns its bit edges
             src_node = ctx.graph.get_node(src)
             dst_node = ctx.graph.get_node(dst)
             if src_node is None or dst_node is None:
