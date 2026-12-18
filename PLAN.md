@@ -28,17 +28,17 @@
 
 ## 计划修订
 
-plan revision : 54
+plan revision : 55
 last update : 2026-12-18
 last changed item : P215.4c
 
 ## 当前项
 
-current item : P215.4c typed-first query fallback removal: explicit unknown only (目的: 移除 query legacy fallback paths，查询不再依赖旧图兜底) [前置: P215.3.2e, P215.3.2f, P215.3.2g, P215.4a, P215.4b] [复核: r54] <进行中>
+current item : P215.4c typed-first query fallback removal: explicit unknown only (目的: 移除 query legacy fallback paths，查询不再依赖旧图兜底) [前置: P215.3.2e, P215.3.2f, P215.3.2g, P215.4a, P215.4b] [复核: r55] <进行中>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P215.4c typed-first query fallback removal: explicit unknown only（进行中；implementation merged at 8c106862；WIP round2 READY WITH CAVEATS P0=0/P1=0/P2=2；required gate/final closure pending）。**
+**P215.4c typed-first query fallback removal: explicit unknown only（进行中；implementation 569d6e06；WIP round2 READY P0=0/P1=0/P2=2；required gate 398 passed/2 deselected + static pass；final closure review pending）。**
 
 ```text
 前置     P215.3.2e, P215.3.2f, P215.3.2g, P215.4a, P215.4b 均已完成
@@ -59,8 +59,9 @@ current item : P215.4c typed-first query fallback removal: explicit unknown only
 选择理由 P215.3.2g 已完成；P215.4a/b 已完成；P215.4c 是剩余 typed-first query 叶子
 详细卡   [P215_4C_TYPED_FIRST_QUERY.md](docs/dev/P215_4C_TYPED_FIRST_QUERY.md)
          （design review r1 NOT READY P1=5；design re-review r2 NOT READY P1=1；
-         implementation 8c106862（275cef10→8c106862），WIP round2 READY；
-         且 P0=0/P1=0/P2=2；required gate/final closure pending；输入：
+         implementation 569d6e06（…→8c106862→a014927d→569d6e06），WIP
+         round2 READY P0=0/P1=0/P2=2；required gate 398 passed/2 deselected +
+         static pass；final closure review pending；输入：
          [P215_3_2G_LEGACY_PRODUCER_DELETION.md](docs/dev/P215_3_2G_LEGACY_PRODUCER_DELETION.md)、
          [P215_3_2F_CUTOVER_DELETION.md](docs/dev/P215_3_2F_CUTOVER_DELETION.md)、
          [P215_3_2E_CLASS4_LAYOUT.md](docs/dev/P215_3_2E_CLASS4_LAYOUT.md)
@@ -411,6 +412,17 @@ current item : P215.4c typed-first query fallback removal: explicit unknown only
 > instance-array residual 登记、两处旧文档段）。无 cache/graph/snapshot bump；
 > fingerprint graph_sha 02d725af5728，query_sha 更新。required gate/final
 > closure pending；P215.4d/P215.5/P215.6 未开始。
+
+> **计划修正（2026-12-18，P215.4c gate green）**：P215.4c 的 static gate
+> 修复：`a014927d` 给 trace_profile node 加 TraceNode 注解，令 pyslang attr
+> ratchet 归零（非 baseline 抑制）；`569d6e06` 行为保持地拆分 28 处 CRAP
+> 复杂度（query_provenance/expr_bit_mapping/trace_common/signal/verification/
+> consistency 等），无 noqa/阈值上调。required gate 在 main `569d6e06`：
+> 398 passed / 2 deselected（`test_trace_lookup::test_exact_root_and_bit_parent`、
+> `test_trace_manifest::test_manifest_bit_parent_and_missing`，WIP 复核确认在
+> base 0cde27f9 同样失败）+ static no-pytest gate 全通过；log sha
+> `52d87edf…`。no cache/graph/snapshot version bump；fingerprint graph_sha
+> 02d725af5728；query_sha 更新。final closure review pending。
 
 ## 计划树
 
@@ -989,7 +1001,7 @@ P194.2c local session/server reuse + snapshot persistence <已完成>
 -- P194.5a compact capabilities + compact result/evidence surface <已完成>
 -- P194.5b controlflow semantic labeling + claim schema discoverability <已完成>
 -- P194.5c session/CLI paths parity + JSON-mode quiet default <已完成>
--- P194.5d defensible external benchmark harness + real token measurement (blocked by external benchmark + charter acceptance gates) [前置: P194.5h] [复核: r54] <阻塞>
+-- P194.5d defensible external benchmark harness + real token measurement (blocked by external benchmark + charter acceptance gates) [前置: P194.5h] [复核: r55] <阻塞>
 -- P194.5e compact trace must preserve uncertainty/truncation markers <已完成>
 -- P194.5f controlflow mixed-driver labeling + semantic inline classification <已完成>
 -- P194.5g session paths endpoint validation + failure parity <已完成>
@@ -1195,10 +1207,10 @@ P215 root typed graph replacement (2026-12-13) (目的: 让 typed endpoint compi
 -- P215.4a query provenance root fix: relative parent-BUS bit mapping + scalar extension + semantic driver_stats (目的: 关闭 P215.3.2c 复审 P2-1/P2-2 query 残差) <已完成>
 -- P215.4b P215.4a review P2 closure: literal-target claim/resolution, bit-chain conflict dedup, read-member struct concat, bridge chain metadata, slice-override/1-bit-target boundary, residual tests (目的: 系统性关闭 P215.4a 复审 P2 残余) <已完成>
 -- P215.4 typed-first query: remove legacy fallback paths; explicit unknown only (目的: 查询不再依赖旧图兜底) [前置: P215.3.2e, P215.3.2f, P215.3.2g] <进行中>
--- P215.4c typed-first query fallback removal: explicit unknown only (目的: 移除 query legacy fallback paths，查询不再依赖旧图兜底) [前置: P215.3.2e, P215.3.2f, P215.3.2g, P215.4a, P215.4b] [复核: r54] <进行中>
--- P215.4d typed-first query semantic exactness residuals: graph-producer/target-fact gaps (目的: typed concat/bridge/packed-member/whole-target/port-connection exactness) [前置: P215.4c] [复核: r54] <待做>
--- P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync, including invalidation/re-save of pre-5.13 expression-IR snapshots (目的: 版本与契约跟随唯一 producer) [前置: P215.3.2g, P215.4] [复核: r54] <待做>
--- P215.6 end-to-end acceptance + independent review (目的: 用 GPGPU/scope/CLI 证明 issue 真修好) [前置: P215.5] [复核: r54] <待做>
+-- P215.4c typed-first query fallback removal: explicit unknown only (目的: 移除 query legacy fallback paths，查询不再依赖旧图兜底) [前置: P215.3.2e, P215.3.2f, P215.3.2g, P215.4a, P215.4b] [复核: r55] <进行中>
+-- P215.4d typed-first query semantic exactness residuals: graph-producer/target-fact gaps (目的: typed concat/bridge/packed-member/whole-target/port-connection exactness) [前置: P215.4c] [复核: r55] <待做>
+-- P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync, including invalidation/re-save of pre-5.13 expression-IR snapshots (目的: 版本与契约跟随唯一 producer) [前置: P215.3.2g, P215.4] [复核: r55] <待做>
+-- P215.6 end-to-end acceptance + independent review (目的: 用 GPGPU/scope/CLI 证明 issue 真修好) [前置: P215.5] [复核: r55] <待做>
 
 P212 typed edge/layout contract (2026-12-11) (superseded by P215) <放弃>
 -- P212.1 RefMeta semantic layout: width/signed/select/array/dynamic <已完成>
@@ -1227,7 +1239,7 @@ P211 root-cause scoped-signal resolver (2026-12-09) <已完成>
 -- P211.7 independent review + full gate + CLAIMS/INDEX closure (目的: 独立 review 收口 scope issue) <已完成>
 
 P210 opensource deferred-suite triage (2026-12-08) <进行中>
--- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) [前置: 无] [复核: r54] <阻塞>
+-- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) [前置: 无] [复核: r55] <阻塞>
 -- P210.2 triage strict_uart/prim_arbiter goldens and pico/serv ground truth <已完成>
 -- P210.3 rerun 126 and update opensource counts/claims <已完成>
 -- P210.4 generate-block RHS scoping for prim_fifo reachability <已完成>
@@ -1242,7 +1254,7 @@ P193 external trial readiness (2026-11-21 review) <进行中>
 -- P193.7 desensitized miss-report template + local redaction guide <已完成>
 -- P193.8 local-only logs + no-telemetry statement <已完成>
 -- P193.9 external beta contract page（稳定/不承诺/冷启动预期） <已完成>
--- P193.10 first 2–3 heterogeneous trial users + feedback loop [前置: P193.1, P193.2, P193.3, P193.4, P193.5, P193.6, P193.7, P193.8, P193.9] [复核: r54] <待做>
+-- P193.10 first 2–3 heterogeneous trial users + feedback loop [前置: P193.1, P193.2, P193.3, P193.4, P193.5, P193.6, P193.7, P193.8, P193.9] [复核: r55] <待做>
 
 P190 diagnose timescale trigger investigation (2026-11-18 review) <已完成>
 -- P190.1 reproduce MissingTimeScale conditions + fix or retire claim <已完成>
