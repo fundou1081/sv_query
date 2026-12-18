@@ -329,6 +329,7 @@
 | [validation/reviews/2026-12-18_8c8547bd_design_rereview.md](validation/reviews/2026-12-18_8c8547bd_design_rereview.md) | **P215.4d design re-review r2**: NOT READY; P0=0/P1=2/P2=7; matrix determinism + M7 naming conflict; r3 revision pending |
 | [validation/reviews/2026-12-18_77961ddb_design_rereview3.md](validation/reviews/2026-12-18_77961ddb_design_rereview3.md) | **P215.4d design re-review r3**: NOT READY; P0=0/P1=1/P2=4; two matrix cells inconsistent with Q3; r4 revision pending |
 | [validation/reviews/2026-12-18_9d410f2f_design_rereview4.md](validation/reviews/2026-12-18_9d410f2f_design_rereview4.md) | **P215.4d design re-review r4**: READY WITH CAVEATS; P0=0/P1=0/P2=2; implementation gate open |
+| [validation/reviews/2026-12-18_b0c941ce_wip.md](validation/reviews/2026-12-18_b0c941ce_wip.md) | **P215.4d WIP round 1**: NOT READY; P0=1/P1=3/P2=7; bit-order reversal, old snapshot false exact, member wipe, literal RHS concat; fix pending |
 | [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |
