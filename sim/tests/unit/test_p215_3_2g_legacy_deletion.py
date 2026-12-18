@@ -467,7 +467,9 @@ def _legacy_element_bit_graph(legacy: bool) -> SignalGraph:
     edge = TraceEdge(
         src="top.a[0]", dst="top.p[0][0]", kind=EdgeKind.DRIVER)
     from sv_query.trace.core.semantic.driver_contract import (
-        DriverRef, ResolvedDriver, attach_resolved_driver,
+        DriverRef,
+        ResolvedDriver,
+        attach_resolved_driver,
     )
     attach_resolved_driver(edge, ResolvedDriver(
         dst="top.p[0][0]", direct_copy=True,

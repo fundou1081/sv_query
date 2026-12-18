@@ -383,8 +383,9 @@ def _target_from_resolve(graph, raw, resolve):
         return target
     try:
         rid, _ = resolve(graph, raw)
-    except Exception:
-        rid, _ = None, None
+    except Exception as exc:
+        logger.debug("target fallback resolve failed for %s: %s", raw, exc)
+        rid = None
     if rid and graph.get_node(rid) is not None:
         return resolve_target(graph, rid)
     return target

@@ -72,7 +72,6 @@ def test_ascending_slice_destination_preserves_dependencies(tmp_path):
     assert st._expr_source_bits(edge, "top.y[2:5]", 1) == ["top.a[0]"]
     assert st._expr_source_bits(edge, "top.y[2:5]", 2) == []
     # missing bit target is explicit unknown (no parent-bus fallback)
-    tracer._signal_tracer.__class__  # keep tracer graph available
     outcome = tracer._signal_tracer.trace_fanin_outcome("top.y[2]")
     assert outcome.nodes == ()
     assert outcome.unknown is not None

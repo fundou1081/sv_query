@@ -560,7 +560,7 @@ endmodule""")
 # ---------------------------------------------------------------------------
 
 def test_f_typed_exact_controls_declarations(tmp_path):
-    sv = _fixture(tmp_path, "decl.sv", """module top(input logic [3:0] d, input logic [1:0] a);
+    _fixture(tmp_path, "decl.sv", """module top(input logic [3:0] d, input logic [1:0] a);
   logic [1:0] q;
   output logic [1:0] sel;
   logic [1:0] fsm_state;
@@ -929,6 +929,7 @@ endmodule
 
 def test_covergroup_sampling_unknown_payload():
     from types import SimpleNamespace
+
     from sv_query.trace.core.query.covergroup import CovergroupTracer
 
     class _Tracer:

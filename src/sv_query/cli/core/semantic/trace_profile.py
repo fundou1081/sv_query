@@ -15,6 +15,7 @@ from sv_query.cli.core.semantic.trace_common import (
     resolve_signal,
 )
 from sv_query.trace.core.compiler import CompilationError
+from sv_query.trace.core.graph.models import TraceNode
 from sv_query.trace.core.query.query_provenance import (
     candidate_bit_meta,
     classify_node,
@@ -321,7 +322,7 @@ def _profile_signal(tracer, graph, sig: str, evidence_resolver=None, type_lookup
             suggestions=res.get("suggestions"),
         )
     node_id = res["resolved"]
-    node = graph.get_node(node_id) if node_id else None
+    node: TraceNode | None = graph.get_node(node_id) if node_id else None
     if node is None:
         if res["status"] in (
                 "bit_unknown", "packed_element_missing",
