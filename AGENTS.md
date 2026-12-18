@@ -85,6 +85,9 @@ tag 前必须通过 `tools/release_preflight.py --tag <tag> --review <artifact> 
 
 ## 4. 工作流程
 
+> 多 agent 的现行分工与协作流程（独立、非规范性记录，复盘/优化依据）：
+> [AGENT_WORKFLOW_RECORD](docs/dev/AGENT_WORKFLOW_RECORD.md)。
+
 0. 任何变更先走 [dev loop](docs/dev/dev_loop.md)，并选择 profile：issue_fix /
    new_feature / arch_update；先定 profile，再按对应门禁执行。多变量语义修复
    还必须先按 [REPAIR_PLAYBOOK](docs/dev/REPAIR_PLAYBOOK.md) 写变体矩阵和

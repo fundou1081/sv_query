@@ -50,6 +50,7 @@
 | [dev/ISSUE_HISTORY_DYNAMIC_SCOPE_BIT_LAYOUT.md](dev/ISSUE_HISTORY_DYNAMIC_SCOPE_BIT_LAYOUT.md) | **Complete issue history** P208.1→P212.4: commits, reviews, attempts |
 | [dev/GRAPH_ENDPOINT_ARCHITECTURE.md](dev/GRAPH_ENDPOINT_ARCHITECTURE.md) | **P213**: typed graph endpoints (SignalRef/BitRef/RangeRef + Precision) |
 | [dev/PLANNING_DISCIPLINE.md](dev/PLANNING_DISCIPLINE.md) | **计划纪律**: 目的字段 / 当前主任务 / replan / 垂直切片 |
+| [dev/AGENT_WORKFLOW_RECORD.md](dev/AGENT_WORKFLOW_RECORD.md) | **Agent 职责与现行协作流程（独立记录）**: lead / design / implementation / review 角色、gate 与证据流程、量化观察与优化候选 |
 | [dev/dev_loop.md](dev/dev_loop.md) | **通用变更循环**: 识别→上下文→计划→执行→验证→回退；所有修复/功能/架构变更的引擎 |
 | [dev/REPAIR_PLAYBOOK.md](dev/REPAIR_PLAYBOOK.md) | **语义修复流程**: 变体矩阵 / consumer inventory / 批量复审 / 预审与收口 |
 | [process_components/README.md](process_components/README.md) | **新项目流程组件参考**: DSH 之外的纪律/loop/记录/gate 导航（以本仓库为例） |
