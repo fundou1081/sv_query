@@ -489,10 +489,24 @@ def _classify_packed_member(graph, node) -> NodeLayout:
         return NodeLayout("unknown", make_unknown("unknown_layout"))
     p_width = _width_tuple(parent)
     if p_width is not None:
-        parent_max = abs(p_width[0] - p_width[1])
-        lo, hi = sorted((pbs, pbe))
-        if lo < 0 or hi > parent_max:
-            return NodeLayout("unknown", make_unknown("unknown_layout"))
+        # Apply parent-bounds only when the parent is a validated packed
+        # aggregate.  Degenerate producer metadata (e.g. unpacked-struct nested
+        # members carry bitWidth==0 / bitOffset==-1 -> negative parent offsets)
+        # is a P215.4d producer residual: treat the parent width as absent and
+        # accept the child on its own complete member metadata instead of
+        # inventing an unknown.
+        p_pbs = getattr(parent, "parent_bit_start", None)
+        p_pbe = getattr(parent, "parent_bit_end", None)
+        parent_valid = (p_pbs is None and p_pbe is None) or (
+            isinstance(p_pbs, int) and isinstance(p_pbe, int)
+            and p_pbs >= 0 and p_pbe >= 0
+            and _width_len(p_width) is not None
+            and _width_len(p_width) == abs(p_pbs - p_pbe) + 1)
+        if parent_valid:
+            parent_max = abs(p_width[0] - p_width[1])
+            lo, hi = sorted((pbs, pbe))
+            if lo < 0 or hi > parent_max:
+                return NodeLayout("unknown", make_unknown("unknown_layout"))
     return NodeLayout("bit" if wlen == 1 else "bus")
 
 

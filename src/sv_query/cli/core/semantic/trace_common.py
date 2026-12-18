@@ -290,6 +290,11 @@ def has_dynamic_index(graph, node_id: str | None, incoming: bool = True) -> bool
 
 def node_precision(node, graph=None) -> str:
     """Shared semantic node precision (bit | bus | constant | unknown)."""
+    if node is None:
+        return "unknown"
+    if (node_is_function_call(node) or node_is_runtime_system_call(node)
+            or node_is_dynamic(node)):
+        return "unknown"
     return semantic_node_precision(node, graph)
 
 
@@ -315,6 +320,8 @@ def query_precision(signal: str, items: list[dict], graph=None,
     if target is not None:
         if target.unknown is not None or not target.ok or target.node is None:
             return "unknown", False
+        if node_is_dynamic(target.node):
+            return "unknown", False
         layout = classify_node(graph, target.node)
         if layout.precision == "unknown":
             return "unknown", False
@@ -328,6 +335,8 @@ def query_precision(signal: str, items: list[dict], graph=None,
         return "bus", False
     node = graph.get_node(signal) if graph is not None else None
     if node is not None:
+        if node_is_dynamic(node):
+            return "unknown", False
         layout = classify_node(graph, node)
         if layout.precision == "unknown":
             return "unknown", False

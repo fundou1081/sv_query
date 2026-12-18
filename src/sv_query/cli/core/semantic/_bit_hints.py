@@ -37,10 +37,18 @@ def descendant_bit_nodes(graph, bus_id: str) -> list[dict]:
         if node is None:
             continue
         extra = getattr(node, "extra", None) or {}
+        # Packed/array elements are not bit-selects; exclude them explicitly.
+        if extra.get("array_element") or extra.get("packed_member"):
+            continue
+        # A range entry (``bus[hi:lo]``) is a bit-range road sign; keep it.
+        inner = str(node_id)[len(bus_id) + 1:-1]
+        is_range = ":" in inner
         is_sem_bit = (
-            semantic_bit_index(graph, str(node_id)) is not None
+            is_range
+            or semantic_bit_index(graph, str(node_id)) is not None
             or extra.get("ref_select") in ("bit", "range")
-            or getattr(node, "bit_range", None) is not None)
+            or getattr(node, "bit_range", None) is not None
+            or bool(extra.get("dynamic")))
         if not is_sem_bit:
             continue
         rows.append({

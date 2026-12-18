@@ -564,6 +564,10 @@ class SignalTraversal(ExprBitMapper):
             node = self.graph.get_node(sid)
             if node is None:
                 continue
+            sid_layout = classify_node(self.graph, node)
+            if sid_layout.unknown is not None:
+                _record_unknown(unknowns, sid_layout.unknown.kind, [sid])
+                continue
             drivers.append(node)
             seen_ids.add(sid)
             self._trace_drivers_recursive(
