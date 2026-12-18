@@ -28,8 +28,8 @@
 
 ## 计划修订
 
-plan revision : 53
-last update : 2026-12-17
+plan revision : 54
+last update : 2026-12-18
 last changed item : P215.4c
 
 ## 当前项
@@ -38,7 +38,7 @@ current item : P215.4c typed-first query fallback removal: explicit unknown only
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P215.4c typed-first query fallback removal: explicit unknown only（进行中；design re-review r5 READY WITH CAVEATS P0=0/P1=0/P2=3；实现 gate 打开；implementation pending；移除 query legacy fallback paths）。**
+**P215.4c typed-first query fallback removal: explicit unknown only（进行中；implementation merged at 8c106862；WIP round2 READY WITH CAVEATS P0=0/P1=0/P2=2；required gate/final closure pending）。**
 
 ```text
 前置     P215.3.2e, P215.3.2f, P215.3.2g, P215.4a, P215.4b 均已完成
@@ -59,8 +59,8 @@ current item : P215.4c typed-first query fallback removal: explicit unknown only
 选择理由 P215.3.2g 已完成；P215.4a/b 已完成；P215.4c 是剩余 typed-first query 叶子
 详细卡   [P215_4C_TYPED_FIRST_QUERY.md](docs/dev/P215_4C_TYPED_FIRST_QUERY.md)
          （design review r1 NOT READY P1=5；design re-review r2 NOT READY P1=1；
-         design re-review r5 READY WITH CAVEATS P0=0/P1=0/P2=3；实现 gate
-         打开，implementation pending；输入：[P215_3_2G_LEGACY_PRODUCER_DELETION.md](docs/dev/P215_3_2G_LEGACY_PRODUCER_DELETION.md)、
+         implementation 8c106862（275cef10→8c106862），WIP round2 READY
+         P0=0/P1=0/P2=2；required gate/final closure pending；输入：[P215_3_2G_LEGACY_PRODUCER_DELETION.md](docs/dev/P215_3_2G_LEGACY_PRODUCER_DELETION.md)、
          [P215_3_2F_CUTOVER_DELETION.md](docs/dev/P215_3_2F_CUTOVER_DELETION.md)、
          [P215_3_2E_CLASS4_LAYOUT.md](docs/dev/P215_3_2E_CLASS4_LAYOUT.md)
 ```
@@ -399,6 +399,17 @@ current item : P215.4c typed-first query fallback removal: explicit unknown only
 > control 等 carry into implementation batch。Review breadth limited to
 > type_taxonomy/sync_fifo/json_contract + inline shapes (SVQ_OPENRTL_ROOT unset);
 > 未跑 full canonical。P215.4c implementation 尚未开始。
+
+> **计划修正（2026-12-18，P215.4c implementation/WIP）**：P215.4c 实现已
+> fast-forward 合并 main（`8c106862`；前序 checkpoint 30a6cecf→626d775f→
+> f127a0c0→275cef10→8c106862）。新增 query_provenance 共享 authority，
+> 删除 endpoint_fallback.py 与 legacy fallback 路径。WIP round1 NOT READY
+> P1=3：GraphSession module-qualified 解析、`verify consistency --signal`
+> missing bit 误 fail、fanout 丢 mapped missing bit 仍 exact；fix 8c106862 关闭
+> 三 P1 + 五 P2，WIP round2 READY WITH CAVEATS P0=0/P1=0/P2=2（connected
+> instance-array residual 登记、两处旧文档段）。无 cache/graph/snapshot bump；
+> fingerprint graph_sha 02d725af5728，query_sha 更新。required gate/final
+> closure pending；P215.4d/P215.5/P215.6 未开始。
 
 ## 计划树
 
