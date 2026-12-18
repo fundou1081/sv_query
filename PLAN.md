@@ -28,17 +28,17 @@
 
 ## 计划修订
 
-plan revision : 56
+plan revision : 57
 last update : 2026-12-18
-last changed item : P215.4c
+last changed item : P215.4d
 
 ## 当前项
 
-current item : P215.4d typed-first query semantic exactness residuals: graph-producer/target-fact gaps (目的: typed concat/bridge/packed-member/whole-target/port-connection exactness) [前置: P215.4c] [复核: r56] <待做>
+current item : P215.4d typed-first query semantic exactness residuals: graph-producer/target-fact gaps (目的: typed concat/bridge/packed-member/whole-target/port-connection exactness) [前置: P215.4c] [复核: r57] <进行中>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P215.4d typed-first query semantic exactness residuals: graph-producer/target-fact gaps（待做；typed concat/bridge/packed-member/whole-target/port-connection exactness）。**
+**P215.4d typed-first query semantic exactness residuals: graph-producer/target-fact gaps（进行中；设计阶段；typed concat/bridge/packed-member/whole-target/port-connection exactness）。**
 
 ```text
 前置     P215.4c 已完成
@@ -59,7 +59,9 @@ current item : P215.4d typed-first query semantic exactness residuals: graph-pro
          在 P215.4d 中提前做 snapshot v2、每次小改动都重跑 full gate
 下一步   P215.5 → P215.6
 选择理由 P215.4c 已完成；P215.4d 前置满足；P215.4 parent 仍进行中
-详细卡   待建；输入：[P215_4C_TYPED_FIRST_QUERY.md](docs/dev/P215_4C_TYPED_FIRST_QUERY.md)、
+详细卡   [P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md](docs/dev/P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md)
+         （OpenCode MiniMax design worker 设计稿；独立 design review pending）；
+         输入：[P215_4C_TYPED_FIRST_QUERY.md](docs/dev/P215_4C_TYPED_FIRST_QUERY.md)、
          [P215_4_QUERY_PROVENANCE.md](docs/dev/P215_4_QUERY_PROVENANCE.md)、
          [P215_3_2G_LEGACY_PRODUCER_DELETION.md](docs/dev/P215_3_2G_LEGACY_PRODUCER_DELETION.md)
 ```
@@ -431,6 +433,18 @@ current item : P215.4d typed-first query semantic exactness residuals: graph-pro
 > Session unknown projection、latent predicate refactor）、P215.5（contract/
 > snapshot v2/golden）、P215.6（full canonical/GPGPU）。full canonical 仍留
 > P215.6。未完成叶依赖不变。
+
+> **计划修正（2026-12-18，P215.4d 开始）**：P215.4d 进入设计阶段；
+> `docs/dev/P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md` 由 OpenCode MiniMax design
+> worker（session `ses_d78af20c6ffeVk6AkPY3rIoahk`）产出。覆盖 11 个 residual
+> families（R1 concat、R2 bridge、R3 packed-member、R4 whole-target、R5 port/
+> connection、R6 range lift、R7 driver contract、R8 per-ref DriverRef、R9
+> instance-array、R10 packed-member fanout/Session parity、R11 legacy predicate）
+> 与 phases A–E；任务 formal producer 建模仍 defer（不伪造 formal 节点）。
+> 提出 Q1–Q7 待设计 review 确认；可能把 Phase E 拆 P215.4e（待 review 判定）。
+> 版本策略未预分配：query-only phase 不 bump；真实 graph payload 改动需成对
+> bump cache/graph 并枚举 fingerprint 变更；snapshot 1.0 不变，v2/golden 留
+> P215.5。当前无代码/测试；待独立 design review。
 
 ## 计划树
 
@@ -1009,7 +1023,7 @@ P194.2c local session/server reuse + snapshot persistence <已完成>
 -- P194.5a compact capabilities + compact result/evidence surface <已完成>
 -- P194.5b controlflow semantic labeling + claim schema discoverability <已完成>
 -- P194.5c session/CLI paths parity + JSON-mode quiet default <已完成>
--- P194.5d defensible external benchmark harness + real token measurement (blocked by external benchmark + charter acceptance gates) [前置: P194.5h] [复核: r56] <阻塞>
+-- P194.5d defensible external benchmark harness + real token measurement (blocked by external benchmark + charter acceptance gates) [前置: P194.5h] [复核: r57] <阻塞>
 -- P194.5e compact trace must preserve uncertainty/truncation markers <已完成>
 -- P194.5f controlflow mixed-driver labeling + semantic inline classification <已完成>
 -- P194.5g session paths endpoint validation + failure parity <已完成>
@@ -1216,9 +1230,9 @@ P215 root typed graph replacement (2026-12-13) (目的: 让 typed endpoint compi
 -- P215.4b P215.4a review P2 closure: literal-target claim/resolution, bit-chain conflict dedup, read-member struct concat, bridge chain metadata, slice-override/1-bit-target boundary, residual tests (目的: 系统性关闭 P215.4a 复审 P2 残余) <已完成>
 -- P215.4 typed-first query: remove legacy fallback paths; explicit unknown only (目的: 查询不再依赖旧图兜底) [前置: P215.3.2e, P215.3.2f, P215.3.2g] <进行中>
 -- P215.4c typed-first query fallback removal: explicit unknown only (目的: 移除 query legacy fallback paths，查询不再依赖旧图兜底) [前置: P215.3.2e, P215.3.2f, P215.3.2g, P215.4a, P215.4b] [复核: r55] <已完成>
--- P215.4d typed-first query semantic exactness residuals: graph-producer/target-fact gaps (目的: typed concat/bridge/packed-member/whole-target/port-connection exactness) [前置: P215.4c] [复核: r56] <待做>
--- P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync, including invalidation/re-save of pre-5.13 expression-IR snapshots (目的: 版本与契约跟随唯一 producer) [前置: P215.3.2g, P215.4] [复核: r56] <待做>
--- P215.6 end-to-end acceptance + independent review (目的: 用 GPGPU/scope/CLI 证明 issue 真修好) [前置: P215.5] [复核: r56] <待做>
+-- P215.4d typed-first query semantic exactness residuals: graph-producer/target-fact gaps (目的: typed concat/bridge/packed-member/whole-target/port-connection exactness) [前置: P215.4c] [复核: r57] <进行中>
+-- P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync, including invalidation/re-save of pre-5.13 expression-IR snapshots (目的: 版本与契约跟随唯一 producer) [前置: P215.3.2g, P215.4] [复核: r57] <待做>
+-- P215.6 end-to-end acceptance + independent review (目的: 用 GPGPU/scope/CLI 证明 issue 真修好) [前置: P215.5] [复核: r57] <待做>
 
 P212 typed edge/layout contract (2026-12-11) (superseded by P215) <放弃>
 -- P212.1 RefMeta semantic layout: width/signed/select/array/dynamic <已完成>
@@ -1247,7 +1261,7 @@ P211 root-cause scoped-signal resolver (2026-12-09) <已完成>
 -- P211.7 independent review + full gate + CLAIMS/INDEX closure (目的: 独立 review 收口 scope issue) <已完成>
 
 P210 opensource deferred-suite triage (2026-12-08) <进行中>
--- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) [前置: 无] [复核: r56] <阻塞>
+-- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) [前置: 无] [复核: r57] <阻塞>
 -- P210.2 triage strict_uart/prim_arbiter goldens and pico/serv ground truth <已完成>
 -- P210.3 rerun 126 and update opensource counts/claims <已完成>
 -- P210.4 generate-block RHS scoping for prim_fifo reachability <已完成>
@@ -1262,7 +1276,7 @@ P193 external trial readiness (2026-11-21 review) <进行中>
 -- P193.7 desensitized miss-report template + local redaction guide <已完成>
 -- P193.8 local-only logs + no-telemetry statement <已完成>
 -- P193.9 external beta contract page（稳定/不承诺/冷启动预期） <已完成>
--- P193.10 first 2–3 heterogeneous trial users + feedback loop [前置: P193.1, P193.2, P193.3, P193.4, P193.5, P193.6, P193.7, P193.8, P193.9] [复核: r56] <待做>
+-- P193.10 first 2–3 heterogeneous trial users + feedback loop [前置: P193.1, P193.2, P193.3, P193.4, P193.5, P193.6, P193.7, P193.8, P193.9] [复核: r57] <待做>
 
 P190 diagnose timescale trigger investigation (2026-11-18 review) <已完成>
 -- P190.1 reproduce MissingTimeScale conditions + fix or retire claim <已完成>
