@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.4c typed-first query fallback removal: explicit unknown only** `[前置: P215.3.2e, P215.3.2f, P215.3.2g, P215.4a, P215.4b]` `<进行中>`（设计阶段：design review r1 NOT READY P1=5；implementation merged at 8c106862；WIP round2 READY P0=0/P1=0/P2=2；required gate/final closure pending；design card [P215_4C_TYPED_FIRST_QUERY.md](docs/dev/P215_4C_TYPED_FIRST_QUERY.md)；P215.4d leaf 待做）
+- **当前 item**: **P215.4d typed-first query semantic exactness residuals: graph-producer/target-fact gaps** `[前置: P215.4c]` `<待做>`（先建 task card / consumer inventory / 变体矩阵；范围见 [P215_4C_TYPED_FIRST_QUERY.md](docs/dev/P215_4C_TYPED_FIRST_QUERY.md) §12/§13；P215.4 parent `<进行中>`）
 - **前置与选择**: P215.4c 已收口；P215.4d 前置满足，是当前 typed-first query exactness 叶子；P215.4 parent 仍 `<进行中>`；P215.5 继续等待 P215.4。
 - **刚完成**: **P215.4c typed-first query fallback removal** `<已完成>`（required gate 398 passed / 2 deselected + static pass；C-253 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=4 at 623320be；cache 5.22/graph 79；详见 [P215_4C_TYPED_FIRST_QUERY.md](docs/dev/P215_4C_TYPED_FIRST_QUERY.md)）
 - **阶段结论**:

@@ -2091,5 +2091,7 @@ residuals:       P215.4d connected instance-array producer metadata;
                  P215.4d latent _legacy_element_pred refactor note;
                  P215.5 snapshot v2/contract sync/golden; P215.6 full canonical
                  (+GPGPU); P2 doc cleanup done
+final addendum:  READY WITH CAVEATS P0=0/P1=0/P2=1 (CURRENT_TODO one-line stale current fixed);
+                 docs/validation/reviews/2026-12-18_ed17f9a2_final_addendum.md
 next:            PLAN current item P215.4d; P215.4 parent remains <进行中>
 ```
