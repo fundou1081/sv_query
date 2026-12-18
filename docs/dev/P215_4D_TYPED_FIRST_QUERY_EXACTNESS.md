@@ -1,180 +1,239 @@
 # P215.4d — typed-first query semantic exactness residuals: graph-producer/target-fact gaps
 
-Date: 2026-12-18. Base: `f3d3a327` (`docs(p215): record 4c final addendum`).
-Status: **design-only, pending independent read-only design review**. No source,
-test, tool, PLAN, CURRENT_TODO, CLAIMS or INDEX edit; no commit/push.
+Date: 2026-12-18. Base: `a52fa9ed` (`docs(p215): record 4d design review and add 4e leaf`).
+Code/test/tool tree at this base is identical to `f3d3a327`/`569d6e06`; P215.4e is an
+added PLAN leaf only. Status: **design r2, design-only, pending independent read-only
+design re-review**. No source, test, tool, PLAN, CURRENT_TODO, CLAIMS or INDEX
+edit; no commit/push.
 Profile: `arch_update` (multi-producer, multi-consumer semantic exactness
-residuals with one shared target-fact/layout authority; every P215 remaining
-item uses REPAIR_PLAYBOOK).
+residuals with shared metadata/target-fact authorities; REPAIR_PLAYBOOK).
 
-Parent/leaf context: P215.4 is the parent item (`进行中`); P215.4a/P215.4b/
-P215.4c are closed; P215.4c closed fallback deletion and explicit UNKNOWN at
-`623320be` (required gate 398 passed / 2 baseline-identical deselected + static
-no-pytest gate; cache 5.22 / graph semantics 79 / snapshot 1.0; graph
-fingerprint `02d725af5728`; closure review
-`docs/validation/reviews/2026-12-18_623320be_closure.md` READY WITH CAVEATS
-P0=0/P1=0/P2=4; C-253 verified). P215.5/P215.6 are not started. Per user
-incremental-series guidance, the required targeted tests/static gates are the
-stage gate and full canonical is deferred to P215.6.
+Parent/leaf context: P215.4 is the parent (`进行中`); P215.4a/b/c are closed;
+P215.4c closed fallback deletion and explicit UNKNOWN at `623320be` (required
+gate 398 passed / 2 baseline-identical deselected + static pass; cache 5.22 /
+graph semantics 79 / snapshot 1.0; graph fingerprint `02d725af5728`).
+P215.4e is now a sibling leaf for R5 typed port/instance CONNECTION provenance
+(precondition P215.4d). P215.5/P215.6 not started. Per user incremental-series
+guidance, targeted tests/static gates are the stage gate; full canonical is
+deferred to P215.6.
 
-## 0. Scope decision and split summary
+## 0. Scope decisions, accepted Q1–Q7 decisions and phase order
 
-P215.4c §12/§13 split assigns every remaining graph-producer/target-fact
-residual to P215.4d; §5/§4.7 of the 4c card plus the 4c closure review P2s add
-the connected instance-array, packed-member fanout/Session projection and
-latent legacy-predicate items. This card inventories **all** of them and makes
-the following scope decisions:
+r1 design review at `be74b81d` returned **NOT READY P0=0 / P1=6 / P2=7**. This
+r2 revision records the scheduler-accepted Q decisions and resolves P1-1..P1-6
+and P2-1..P2-7 in the card. **P215.4d owns R1–R4 and R6–R11 only. R5/Phase E
+(typed port/instance CONNECTION provenance, A02 exact closure, port endpoint
+stats) is moved to P215.4e** and is not in 4d scope, phases, matrix or
+dependencies.
+
+### 0.1 Accepted decisions Q1–Q7 (recorded)
+
+| Q | Decision recorded in P215.4d | Consequence in this card |
+|---|---|---|
+| Q1 | **Reject `range_lift` / no new resolution token / remove M7.** R6 closes via M1 typed concat materialization. Remaining covering-range-only cases remain explicit `bit_unknown`/`unresolved_layout`; no coarse-for-bit answer. | M7 removed; T2 deterministic; F-CONCAT-REMAINDER rows replaced by exact M1 rows + deterministic covering-range-only UNKNOWN negative; no JSON contract token change for range lift. |
+| Q2 | Packed-member target-level unknown returns **empty exact-only loads + precision unknown + query_unknown** (mirror fanin/I3 absorption); no conservative/direct ids in exact lists; CLI `trace.py` special-case removed; CLI/compact/GraphSession/profile/evidence/consistency/`SignalTracer.trace()` parity. | T7/M6/F-PACKED-FANOUT-PARITY; P2-7 `trace()` parity added. |
+| Q3 | Canonical whole-target driver list `[base_source, override_source]` (base then override; e.g. `w -> [top.a, top.a[4]]`, `u -> [top.a, top.a[7:6]]`); whole edge + typed bit children = one assignment; explicit slice/bit overrides separate facts; `driver_count` = distinct target assignment facts (base+override = 2); `multi_driver` true iff ≥2 unconditional target facts; conflict possible only when target facts overlap without mutual exclusion; base bit-source claims verified via base coverage; override-source claims verified; no redundant base-derived `a[3]` as separate whole driver. | M3/T8/T9; F-WHOLE-* deterministic; P2-3 procedural/conditional/same-location controls added. |
+| Q4 | Task-formal/output formal-node producer modeling stays **documented limitation**: no fabricated formal nodes; `task_formal_unmodeled` reserved/unproduced; always call-site destination exact where extractor produces it; absent formal names `not_found` (never verified); 4d does **not** claim task-formal producer closed; scheduler records owner (new leaf or limitation) before parent/P215.5 closure. | R7 scope; F-TASK-FORMAL-NEG; C9/§12 blocker note. |
+| Q5 | **Split R5/Phase E to new leaf P215.4e** (precondition P215.4d): typed port/instance CONNECTION provenance, A02 exact closure, port endpoint stats. P215.4d owns R1–R4,R6–R11 only. | R5 removed from §0/§1/§2/§3/§5/§6/§7/§8/§10/§11; only out-of-scope handoff note in §0.2/§12. 4d readiness is for 4d scope only, no 4e/task-formal closure claim. |
+| Q6 | Version strategy: no preassigned bump numbers for whole 4d; **query-only phases do not bump**; every actual graph payload change bumps `CACHE_VERSION`+`GRAPH_SEMANTICS_VERSION` together and recaptures `graph_sha` with enumerated node/edge/field delta; `SNAPSHOT_VERSION` stays 1.0; P215.5 owns snapshot v2/old snapshot re-save/one-time query golden refresh/contract sync. Phase 1 query-only may update `query_sha` baseline only (as 4c did); `sim/tests/golden/graph_baseline/*.json` recapture is per-producer-phase with enumerated delta (distinct from P215.5 query-golden refresh). | §10 per-phase table + P2-5; test_graph_baseline.py in required/affected list. |
+| Q7 | Closed 21-kind enum unchanged for driver contracts: every contractless/`missing_driver` DRIVER edge maps deterministically to **`missing_driver_contract`** (target/claim explicit unknown, no verify through known source); **`no_resolved_driver` reserved/unproduced** like `task_formal_unmodeled`; unsupported-specific reasons/markers (`function_summary`, `dynamic_source`, `unresolved_source`, `dynamic_index`, `function_call`, `runtime_system_call`) retain existing behavior/marker-only golden rows; synthesized typed edges and supported net-init get complete contracts so no longer `missing_driver`; truly undriven/no-driver-edge signal stays exact known-empty. | M5/T11/T12; R7 reason table; hardcoded disposition tests enumerated §9. |
+
+### 0.2 Scope table and R5 handoff
 
 | Family | In P215.4d? | Decision / owner |
 |---|---|---|
-| R1 typed concat endpoints/segments/literals + exact claims | **YES** | Shared typed concat plan producer + query/claims exactness; also supplies concat-to-struct member source/literal facts. |
-| R2 outer bridge semantic width/parent/bit metadata + typed bridge endpoints | **YES** | Producer metadata + typed CONNECTION endpoints (shared with R5). |
-| R3 positive/nested/known packed-member layout, member stats/claims | **YES** | Fix metadata-overwrite collision, nested/member stats/claims/depth parity, literal member projection, unknown-mapping stats; fanout/Session parity (R10) folded here as query outcome work. |
-| R4 target-level whole-target override / whole-bus chain driver facts | **YES** | One shared target driver-fact resolver (query/stat/conflict/claims); no graph-shape change. |
-| R5 typed port/instance CONNECTION provenance (A02 exact claim closure) | **YES (largest phase)** | Connection-core producer + A02 guard narrowing; candidate to split to a new leaf P215.4e if scheduler/reviewer judges Phase E too large. PLAN current-item purpose explicitly names port-connection exactness, so default is 4d with Phase E gate; not silently dropped. |
-| R6 concat-remainder empty-fanin bit→range lift | **YES** | Typed concat plan makes representable remainder exact first; shared range-lift projection covers remaining exact covering range carriers; unresolved/ambiguous stay UNKNOWN. |
-| R7 task-formal / no-resolved-driver producer ownership | **YES for contract/query ownership; task-formal producer modeling DEFERRED** | Finish producer contracts for synthesized typed edges + net-init supported shapes and map contractless edges to explicit unknown; task-formal/output formal-node modeling stays an explicit documented limitation (no fabricated nodes; `task_formal_unmodeled` reserved/unproduced). Scheduler must either open a dedicated task-producer leaf or keep it as a documented limitation; 4d does not claim task-formal producer closed. |
-| R8 expression/per-ref DriverRef metadata completeness (3.3b) | **YES** | Complete per-ref metadata through shared scope/layout resolver + guard incomplete refs as explicit unknown; no call-site guessing. |
-| R9 connected instance-array producer metadata (closure P2-1) | **YES** | Bridge/array element producer metadata; restore connected-array exact query with `array_element` contract; missing element stays `array_element_missing`. |
-| R10 packed-member fanout/Session UNKNOWN projection (closure P2-3) | **YES** | Fanout outcome propagates target unknown; CLI special-case removed; GraphSession/compact parity. |
-| R11 latent `_legacy_element_pred` refactor note (closure P2-4) | **YES** | Restore original per-candidate semantic-skip semantics + unit test. |
-| Snapshot v2 / old snapshot re-save / one-time golden refresh / contract sync | **NO** | P215.5. 4c guards remain; no snapshot v2; any request/JSON contract field added by 4d implementation is updated in the same batch and P215.5 verifies docs/sync. |
-| Full canonical / GPGPU pinned smoke / 3.2f R6 cleanup leftovers | **NO** | P215.6/cleanup (not claimed closed by 4d). |
+| R1 typed concat endpoints/segments/literals + exact claims | **YES** | M1 shared typed concat plan + literal authority; includes concat LHS with non-concat RHS and struct literal member facts. |
+| R2 outer bridge semantic width/parent/bit metadata + typed bridge endpoints | **YES** | M4 bridge producer metadata + bridge CONNECTION edge endpoints/record; standalone, no port-connection producer. |
+| R3 positive/nested/known packed-member layout, member stats/claims | **YES** | M2/M3 projection + direct-member-edge precedence over parent unknown; literal member projection via M1; unknown stats; R10 parity. |
+| R4 target-level whole-target override / whole-bus chain driver facts | **YES** | M3 shared target driver-fact resolver; Q3 canonical rules; P2-3 procedural/conditional controls. |
+| R5 typed port/instance CONNECTION provenance (A02 exact closure, port endpoint stats) | **NO — P215.4e** | Moved to new leaf P215.4e `[前置: P215.4d]`; not owned or claimed by 4d. 4d keeps 4c A02 guard/token unchanged (F-PORT-A02-UNKNOWN remains unchanged control). |
+| R6 concat-remainder empty-fanin | **YES** | Closed by M1 typed concat materialization only (Q1); no M7/range_lift; remaining covering-range-only stays explicit bit_unknown/unresolved_layout. |
+| R7 task-formal / no-resolved-driver producer ownership | **YES for contract/query ownership; task-formal producer DEFERRED** | Finish typed-edge contract ownership, supported net-init contracts, Q7 reason mapping; task-formal formal-node modeling documented limitation (owner recorded by scheduler); no claim closed. |
+| R8 expression/per-ref DriverRef metadata completeness (3.3b) | **YES** | M5 per-ref metadata authority + both-direction metadata-writer precedence + incomplete-ref query guard. |
+| R9 connected instance-array producer metadata (closure P2-1) | **YES** | M4 array-element contract with declared bounds/lower-bound/index authority (P2-1); connected array exact; missing remains array_element_missing. |
+| R10 packed-member fanout/Session UNKNOWN projection (closure P2-3) | **YES** | M6 Q2 empty loads+unknown parity incl. SignalTracer.trace(). |
+| R11 latent `_legacy_element_pred` refactor note (closure P2-4) | **YES** | Restore semantic-candidate skip + unit test. |
+| Snapshot v2 / old snapshot re-save / one-time query golden refresh / contract sync | **NO** | P215.5. 4d adds additive 1.0 fact-family markers + loader guards + one new closed legacy reason kind; SNAPSHOT_VERSION stays 1.0; P215.5 owns v2/re-save/contract sync. |
+| Full canonical / GPGPU / 3.2f R6 cleanup leftovers | **NO** | P215.6/cleanup. |
 
-Implementation is blocked until an independent read-only design review closes
-P0/P1 (see §12 open questions + §13 readiness). A blocker for any claim that
-"all task-formal residuals are closed" is the deferred task-producer scope in
-R7; this does not block the other families.
+R5 handoff boundary: P215.4e owns typed port/instance CONNECTION provenance
+(connection record schema/traversal/A02 predicate/port endpoint stats); this
+card does not define or claim those facts. 4d bridge CONNECTION edges carry
+bridge-local endpoint provenance only (R2); 4e extends connection producer
+without changing 4d bridge contract. P215.4 parent remains open until 4d+4e
+close; P215.4d readiness means complete for R1–R4/R6–R11 only.
+
+### 0.3 Acyclic phase order (P1-1)
+
+```text
+Phase 0A (shared metadata/snapshot/legacy prerequisites; no later helper):
+  metadata-writer precedence both directions + per-ref DriverRef metadata
+  completion (R8 producer) + R11 _legacy_element_pred + additive 4d snapshot
+  fact-family markers/loader flags/new legacy reason kind + old-snapshot guards.
+Phase 0B (shared driver-contract + bridge endpoint prerequisites):
+  synthesized typed edge contract writer + supported net-init contracts (R7
+  producer) + Q7 query reason mapping contract + standalone bridge CONNECTION
+  edge endpoint schema/helper (M4 schema only; no bridge/port producer yet).
+  Depends 0A (metadata/ref authority + snapshot marker types).
+Phase 1 (query core; query-only):
+  R4 M3 target driver facts; R3 M2 member/range projection + direct-member
+  precedence + stats/claims/depth; R10 M6 fanout/Session/trace parity; R8 M5
+  incomplete-ref query guard; R7 contractless/missing_driver query mapping.
+  Depends 0A+0B. No new graph shape; graph_sha unchanged; query_sha baseline
+  update allowed/enumerated.
+Phase 2 (concat producer; payload change):
+  R1 M1 concat plan materialization + literal authority + struct literal
+  member facts; R6 via M1 only. Depends 0A+0B metadata/edge contract + Phase 1
+  member/target projection. Cache/graph bump + graph_baseline/fingerprint
+  recapture + concat snapshot marker.
+Phase 3 (bridge/array producer; payload change):
+  R2 M4 bridge metadata/typed bridge endpoints; R9 M4 array-element contract
+  incl. declared bounds. Depends 0A+0B bridge endpoint schema/metadata + Phase 1
+  target facts. Cache/graph bump + recapture + bridge/array snapshot markers.
+P215.4e (separate leaf, precondition P215.4d): R5 connection producer/A02.
+```
+
+Phase 2 and Phase 3 are independent of each other after Phase 0/1; execute
+sequentially 2 then 3 for freeze discipline (or parallel branches only if both
+rebased on Phase 1 and reviewed independently). No phase consumes a helper
+introduced by a later phase; each phase/commit set is revertable to the
+previous closed tree.
+
+Implementation remains blocked until independent design re-review closes P0/P1
+and scheduler records the Q/scope decisions (this card records them).
 
 ## 1. Task card
 
 ```text
 id / profile:        P215.4d / arch_update
-iteration:           design r1 (pre-implementation)
-input / requirement: Close P215.4c's remaining graph-producer/target-fact
-                     exactness residuals so typed-first query returns exact
-                     graph facts or explicit UNKNOWN only, for concat endpoints/
-                     segments/literals, bridge bit metadata/endpoints,
-                     packed-member positive/nested layout + member stats/claims,
-                     whole-target override/whole-bus chain facts, typed
-                     port/instance CONNECTION provenance (A02 exact claim
-                     closure), concat-remainder bit->range lift, synthesized/
-                     net-init driver-contract ownership, expression/per-ref
-                     DriverRef metadata, connected instance-array metadata,
-                     packed-member fanout/Session UNKNOWN parity, and the
-                     latent legacy-element predicate. Every residual is owned,
-                     no name/width/(1,0) guess, no silent fallback.
-observed / current:  fresh probes at f3d3a327 (read-only, see §2):
-                     - concat h={c,4'hA}: no h bit nodes; h[8]/h[11]/h[12]/h[15]
-                       all bit_unknown bit_node_missing; claims unknown.
-                     - LHS concat remainder: y[1]/y[2] bit_unknown while covering
-                       segment carrier top.y[2:1] exists; verify unknown.
-                     - concat-to-struct p={x,8'h00}: p.b exact empty (literal
-                       8'h00 missing), p.b[0] bit_unknown; explicit p.a[0]=y
-                       wipes p.a to layout_source unknown -> unknown_layout.
+iteration:           design r2 (pre-implementation; r1 review NOT READY P1=6/P2=7 fixed here)
+input / requirement: Close P215.4c remaining graph-producer/target-fact
+                     exactness residuals for P215.4d scope R1-R4, R6-R11:
+                     concat endpoints/segments/literals + exact claims,
+                     bridge bit metadata/typed bridge endpoints, packed-member
+                     positive/nested layout + member stats/claims + direct
+                     member precedence, whole-target override/whole-bus chain
+                     driver facts, concat remainder exactness via materialization,
+                     synthesized/net-init driver-contract ownership + Q7 mapping,
+                     expression/per-ref DriverRef metadata, connected
+                     instance-array metadata, packed-member fanout/Session
+                     UNKNOWN parity, and latent legacy predicate. R5/port
+                     connection is P215.4e (not 4d).
+observed / current:  fresh probes at base a52fa9ed (code tree = f3d3a327; see §2):
+                     - concat h={c,4'hA}: h[8..15] bit_unknown/bit_node_missing;
+                       direct literal control exact; concat LHS remainder y[1]/
+                       y[2] bit_unknown; concat-to-struct p.b exact empty/
+                       p.b[0] bit_unknown; explicit p.a[0]=y wipes p.a layout
+                       unknown; struct whole copy p2=p1 query p2.data returns []
+                       + packed_member_unknown_mapping though direct member edge
+                       top.p1.other->top.p2.data exists (9 p200_03 failures).
                      - outer slice bridge top.y[4]/[7] width=None -> unknown_layout;
-                       local u_sub bridge exact; pure bus bridge bit unknown.
-                     - nested whole packed member top.s.i: depth1 [] vs default
-                       [top.d], stats 0, claim top.d contradicted.
-                     - unknown packed parent mapping: raw driver_stats count 1/2
-                       no unknown; fanout loads exact no query_unknown; GraphSession
-                       precision bus no query_unknown.
-                     - whole override w=a;w[3]=a[4]: default [top.a, top.a[3]],
-                       hides a[4], conflict possible; w<-a[4] transitive contradicted;
-                       wire_ext whole b [4'b1010, top.a] conflict possible;
-                       slice override whole u hides override.
-                     - struct.sv A02 claim top.u.y[3]<-top.u.a[3] unknown
-                       port_connection_unresolved even though internal typed direct
-                       assign exists; internal edge carries missing_driver contract;
-                       constant/empty port ties unmodeled.
-                     - synthesized typed bit edges carry resolved_driver
-                       unsupported=missing_driver; net-init const wire w=8'hAA has no
-                       edge and top.w is exact known empty; net-init expression edge
-                       is contractless missing_driver.
-                     - hierarchical/interface DriverRefs width/signed None while
-                       nodes are known; transitive claims verify through them;
-                       class-property node/ref unknown.
-                     - connected instance array top.mem[0] width (0,0) vs root
-                       (31,0) -> unknown_layout; P197.24 connected fixture de-scoped.
-                     - _legacy_element_pred returns True for semantic node + ref.select
-                       (latent; production passes ref=None).
-expected / target:   One shared mechanism per semantic axis (concat plan,
-                     target driver-fact resolver, packed-member/range projection,
-                     bridge/connection typed producer, per-ref metadata authority,
-                     array-element producer contract, outcome projection). All
-                     changed matrix rows exact with exact claims or explicit
-                     UNKNOWN; exact controls unchanged; no false verified/
-                     contradicted; no fabricated nodes; no duplicate resolver.
-scope:               R1-R11 above; internal phases A-E (§6); query JSON/contract
-                     deltas only where a new field/token is unavoidable.
-non-goals:           snapshot v2/old-snapshot re-save/one-time golden refresh
-                     (P215.5); full canonical/GPGPU (P215.6); task-formal/output
-                     formal-node modeling (deferred/limitation, see R7);
-                     class-property syntax fallback cleanup, extract_port_width,
-                     shadow-node cleanup, trailing-parser scanner visibility,
-                     (1,0) sentinel provenance cleanup (P215.6/cleanup);
-                     adding a fallback or re-enabling legacy producers.
-acceptance fixture:  §7 variant matrix rows F-CONCAT-RHS-LITERAL,
-                     F-CONCAT-LHS-REMAINDER, F-CONCAT-STRUCT-MEMBER,
+                       local bridge exact; pure bus bridge bit unknown.
+                     - nested whole packed member top.s.i depth1 [] vs default
+                       [top.d], stats 0, claim contradicted; raw unknown mapping
+                       stats count 1/2 no unknown; fanout loads exact no
+                       query_unknown; GraphSession precision bus no query_unknown.
+                     - whole override hides a[4]; wire_ext whole b conflict
+                       possible; chain/procedural/conditional controls observed.
+                     - synthesized typed edges missing_driver; net-init const
+                       top.w exact empty; net-init expression contractless
+                       missing_driver; scope_contract census {owned 58,
+                       missing_driver 19, function_summary 9, dyn 1, unresolved 1}.
+                     - hier/interface DriverRefs None while nodes known; class
+                       property unknown; multi-ref concat/select widths present.
+                     - connected array top.mem[0] (0,0) vs root (31,0) ->
+                       unknown_layout; P197.24 connected fixture de-scoped.
+                     - _legacy_element_pred semantic+ref.select latent bug.
+                     - old 4c snapshot lacks any 4d markers; net-init const
+                       snapshot top.w exact empty with no unknown.
+expected / target:   One shared mechanism per axis (M1-M7): concat plan/literal
+                     authority; member/range projection + metadata writer
+                     precedence; target driver-fact resolver; bridge/array
+                     producer; driver contract/per-ref metadata; outcome/
+                     UNKNOWN projection; additive 4d snapshot markers/guards.
+                     All changed matrix rows have one deterministic exact or
+                     explicit UNKNOWN result with exact claims; controls stable;
+                     no fabricated nodes; no snapshot v2; no port/connection exact
+                     claims in 4d.
+scope:               R1-R4, R6-R11; phases 0A,0B,1,2,3; Q1-Q7 decisions
+                     recorded; P215.4e excluded.
+non-goals:           R5/P215.4e port/connection producer/A02 closure/port
+                     endpoint stats; snapshot v2/re-save/one-time query golden
+                     refresh/contract sync (P215.5); full canonical/GPGPU
+                     (P215.6); task-formal formal-node producer modeling
+                     (limitation; owner recorded separately); class-property
+                     syntax fallback cleanup, extract_port_width, shadow nodes,
+                     trailing parser, (1,0) cleanup (P215.6/cleanup); adding
+                     fallback/legacy producer; range_lift/M7/new range token.
+acceptance fixture:  §7 rows F-CONCAT-RHS-LITERAL, F-CONCAT-LHS-REMAINDER,
+                     F-CONCAT-LHS-NONCONCAT, F-CONCAT-STRUCT-MEMBER,
                      F-BRIDGE-SLICE, F-BRIDGE-BUS-LSB, F-BRIDGE-NEG,
                      F-PACKED-MEMBER-CONCAT, F-PACKED-MEMBER-BITCHILD,
-                     F-PACKED-MEMBER-NESTED-WHOLE, F-PACKED-UNKNOWN-STATS,
-                     F-PACKED-FANOUT-PARITY, F-WHOLE-OVERRIDE,
-                     F-WHOLE-SLICE-OVERRIDE, F-WHOLE-CHAIN, F-CONFLICT-CONTROL,
-                     F-CONCAT-REMAINDER-LIFT, F-RANGE-LIFT-NEG, F-PORT-A02-FRESH,
-                     F-PORT-CONN-UNRESOLVED-NEG, F-PORT-CONST-TIE,
-                     F-ARRAY-CONNECTED, F-ARRAY-NEG, F-DRIVERREF-META,
-                     F-DRIVERREF-INCOMPLETE-NEG, F-DRIVER-CONTRACT-TYPED,
-                     F-NET-INIT, F-TASK-FORMAL-NEG, F-LEGACY-PRED,
+                     F-PACKED-MEMBER-NESTED-WHOLE, F-STRUCT-COPY-DIRECT-MEMBER,
+                     F-PACKED-UNKNOWN-STATS, F-PACKED-FANOUT-PARITY,
+                     F-WHOLE-OVERRIDE, F-WHOLE-SLICE-OVERRIDE, F-WHOLE-CHAIN,
+                     F-PROCEDURAL-COND-CONTROLS, F-CONFLICT-CONTROL,
+                     F-CONCAT-REMAINDER-EXACT, F-COVERING-RANGE-ONLY-NEG,
+                     F-ARRAY-CONNECTED, F-ARRAY-BOUNDS, F-ARRAY-NEG,
+                     F-DRIVERREF-META, F-DRIVERREF-INCOMPLETE-NEG,
+                     F-DRIVER-CONTRACT-TYPED, F-NET-INIT-CONST,
+                     F-NET-INIT-EXPR, F-NET-INIT-UNSUPPORTED,
+                     F-TASK-FORMAL-NEG, F-SNAPSHOT-4D-LEGACY, F-LEGACY-PRED,
                      F-4C-CONTROLS.
-baseline:            HEAD f3d3a327; 4c required gate 398 passed / 2
-                     baseline-identical deselected + static pass; cache 5.22 /
-                     graph semantics 79 / snapshot 1.0; graph fingerprint
-                     02d725af5728. No full canonical; design-only has no test
-                     delta.
-variant matrix:      §7.
+baseline:            base a52fa9ed (code/test/tool = 4c gate tree); 4c required
+                     gate 398 passed / 2 baseline-identical deselected + static
+                     pass; cache 5.22 / graph 79 / snapshot 1.0; graph_sha
+                     02d725af5728; query_sha 7222f1f5...; known baseline-red
+                     inventory: 2 trace known reds (test_trace_lookup::
+                     test_exact_root_and_bit_parent, test_trace_manifest::
+                     test_manifest_bit_parent_and_missing), 2 failures in
+                     test_p198_4_concat_layout (one concat row superseded by 4d,
+                     one ascending part-select pre-existing red), 9 failures in
+                     test_p200_03_struct_layout (closed by R3/M2 precedence);
+                     see §9. No full canonical; design-only no test delta.
+variant matrix:      §7 (every changed row deterministic; no disjunctive cells).
 consumer inventory:  §8.
-shared mechanism:    §3 Semantic Rule Card M1-M8; one authority per axis, no
-                     call-site patches, no copy of concat layout/member range/
-                     whole-target/target-fact logic.
-version/snapshot:    §10. Query-only phases do not assume a bump; every actual
-                     graph payload change bumps cache/graph semantics together
-                     and recaptures graph fingerprint with enumerated delta.
-                     SNAPSHOT_VERSION stays 1.0; P215.5 owns v2/golden/contract
-                     sync.
-closure dependency:  P215.4c closed; P215.5 blocked on P215.4 parent completion
-                     (P215.4d must close or explicitly split/reassign R7 task-
-                     producer limitation and Phase E if split); P215.6 after
-                     P215.5. Design review -> implementation phases -> targeted
-                     tests + static gate -> independent WIP -> closure review ->
-                     P215.4 parent status decided by scheduler (not by 4d worker).
-design-review req:   independent read-only pre-implementation design review
-                     (P0/P1 closed before coding), independent WIP review, and
-                     frozen-tree closure review; P0/P1 cannot merge/open.
+shared mechanism:    §3 M1-M7 + metadata precedence table + snapshot marker/
+                     reason mapping; one authority per axis.
+version/snapshot:    §10. Query-only Phase 1 no bump (query_sha may update);
+                     actual graph payload changes (Phase 0A/0B/2/3 as applicable)
+                     bump cache+graph together with enumerated delta; snapshot
+                     1.0 + additive 4d markers; P215.5 v2/golden/contract sync.
+closure dependency:  P215.4c closed; P215.4d closes R1-R4,R6-R11 only; P215.4e
+                     blocked on P215.4d; P215.4 parent open until 4d+4e close;
+                     P215.5 after parent; P215.6 last.
+design-review req:   independent read-only pre-implementation design re-review
+                     (r2) must close P0/P1 before code; then independent WIP
+                     review and frozen-tree closure review.
 ```
 
-## 2. Observed baseline probes (read-only, base `f3d3a327`)
+## 2. Observed baseline probes (read-only, base `a52fa9ed`, code = `f3d3a327`)
 
-All probes were read-only temp-fixture runs via `UnifiedTracer`/CLI/GraphSession
-(no repository writes; temp files only). They establish the current behavior
-quoted in §3/§5 and the "Before" column of §7.
+All probes are read-only temp-fixture runs via UnifiedTracer/CLI/GraphSession;
+no repository writes. Reviewer r1 also independently confirmed these at
+`be74b81d` (see `/tmp/p215_4d_design_review.md` §4).
 
-| Probe | Observed at `f3d3a327` |
+| Probe | Observed |
 |---|---|
-| `concat_rhs`: `logic [3:0] c; logic [15:8] h; assign h = {c, 4'hA};` | graph has one coarse edge `top.c -> top.h` (`expr_id` to IR `Concat(SignalRef(c,wide4), Literal(4'b1010))`), no `top.h[8..15]` nodes; fanin `top.h[8]/[11]/[12]/[15]` all `[]`, resolution `bit_unknown`, precision `unknown`, `query_unknown.kind=bit_node_missing`; whole `top.h` drivers `[top.c]`; direct literal `assign d=8'hAB` control: whole `top.d` `[8'd171]`, bits `[1'b0]/[1'b1]`, exact/verified. |
-| `concat_lhs`: `assign {y[3], y[2:0]} = {a[2:0], b};` | intermediate nodes `top.y[3]`, `top.y[2:0]` (parent top.y pbs0 pbe2), `top.y[2:1]` (width (1,0), parent None, no metadata), `top.y[0]`; edges `top.a[2]->top.y[3]`, `top.b->top.y[0]`, `top.a[1:0]->top.y[2:1]`; fanin `top.y[3]=[top.a[2]]`, `top.y[0]=[top.b]` exact; `top.y[1]/[2]` `[]` `bit_unknown`. `test_p198_4_concat_layout.py:154-177` pins `y[1]/y[2]` empty (superseded by 4d). |
-| `concat_struct`: `typedef struct packed {logic [7:0] a,b;} t_t; t_t p; assign p={x,8'h00};` | `top.p.a` width (7,0) pbs15 pbe8 `[15:8]` packed_member; `top.p.b` width (7,0) pbs7 pbe0 `[7:0]` packed_member; only edge `top.x -> top.p` (expr `{x,8'h00}`, no literal node); fanin `top.p.a=[top.x]` exact, `top.p.b=[]` exact bus stats count0, claim `p.b<-top.x` contradicted, `top.p.b[0]` `bit_unknown`, whole `top.p` `[top.x]` (no literal 8'h00); Verilator expectation `p.b == 0` is absent. |
-| `packed_bit_child`: same + `assign p.a[0]=y;` | `apply_ref_layout` writes `top.p.a.extra.layout_source="unknown"` (width preserved (7,0), packed_member true) -> classify `unknown_layout`; fanin `top.p` depth1 `[top.x]` vs default `[top.x,top.y]` + `unknown_layout`; `top.p.a` `[]` + `unknown_layout`; `top.p.a[0]` `[top.y]` exact (parent base `x` bit missing); `top.p.b` still empty exact. |
-| `packed_member_direct/nested`: `always_comb s.i.f=d;` | `top.s.i` `(2,0)` member exact depth1 `[]`, default `[top.d]`; stats count0; claim `s.i<-d` contradicted. `top.s.i.f` exact bus `[top.d]` dc1 claim verified; `top.s.i.g` empty exact. `top.s` default `[top.d]`, depth1 `[]`, stats0. |
-| `packed_unknown_mapping`: `assign p=ext(x)` where `ext` function returns `{8'h00,v}` / `{v,8'h00}` | fanin `top.p.a`/`top.p.b` `[]` + `packed_member_unknown_mapping` deps `[top.p]`; raw `driver_stats_outcome(graph,sig)` count1/2, multi true, **no unknown** (outcome path would report unknown); `top.p.a[0]`/`[b0]` `bit_unknown`; fanout `top.p.a`/`top.p.b` loads `[top.ya]/[top.yb]`, **unknown None**; CLI forces `precision=unknown` via `trace.py:547-550` but emits no `query_unknown`; GraphSession loads `precision=bus`, no `query_unknown`. |
-| `whole_override`: `w=a; w[3]=a[4];` | `top.w` depth1 `[top.a]`, depth2/default `[top.a, top.a[3]]` conflict `possible`, dc1 multi false; `top.w[3]` `[top.a[3], top.a[4]]` conflict `possible`; claim `top.w<-top.a[4]` transitive **contradicted**; `top.w<-top.a[3]` verified. Slice override `u=a; u[1:0]=a[7:6]`: whole `top.u=[top.a]` hides override; `top.u[0]=[top.a[0],top.a[6]]` conflict possible; `top.u[1:0]=[top.a[7:6]]`. |
-| `wire_chain`: `a=4'b1010; b=a;` / `m=4'hA;x=m;y=x;` | whole `top.b` depth1 `[top.a]`, default `[4'b1010, top.a]` conflict `possible`, dc1 multi false; claim `b<-4'b1010` transitive verified; whole `top.y` `[4'b1010,top.m,top.x]` conflict? single assignment chain but multiple nodes; bit `top.y[0]` `[1'b0,top.m[0],top.x[0]]` dc1 conflict none (4b behavior). |
-| `port_a02`: `sim/tests/fixtures/json_contract/struct.sv` (`child u(.a(4'd0), .y())`) and `portbus` | struct: `top.u.a`/`top.u.y` ports (3,0); internal typed edge `top.u.a[3]->top.u.y[3]` with `typed_applicability_*`, no `typed_kind`, `resolved_driver.unsupported="missing_driver"`; no edge from `4'd0` or empty `.y()`; fanin `top.u.y[3]=[top.u.a[3]]` exact; claim `top.u.y[3]<-top.u.a[3]` **unknown** `port_connection_unresolved`; portbus `top.u.y[3]->top.y[3]` CONNECTION untyped, bit claim unknown; path `top.a[3]->top.y[3]` verified; `top.y[3]<-top.a[3]` transitive verified. |
-| `driver_contract` | synthesized typed bit edges from `endpoint_compiler` (e.g. `top.a[0]->top.z[0]`) carry `resolved_driver.unsupported="missing_driver"` (EndpointBinder `mark_unsupported=True`); `scope_contract.sv` unsupported categories: 58 owned, 19 missing_driver, 9 function_summary, 1 dynamic_source, 1 unresolved_source; `m_const.y[0]` (1'b0 source) and `m_bit.y[0]` claims verify despite missing_driver; runtime `$random` node marker exact/no query_unknown; function return node marker exact but claims unknown function_call. |
-| `net_init`: `wire [7:0] w=8'hAA; assign y=w;` vs `wire [7:0] w=a+8'h1;` | const init: no DRIVER edge into `top.w`; fanin `top.w=[]` exact known-empty (false absence), `top.y=[top.w]` exact; expression init: contractless `top.a -> top.w` expr `a + 8'd1` unsupported missing_driver; fanin `top.w=[top.a]` exact, claim `top.w<-top.a` transitive verified; bit query `top.y[0]` `[top.w[0]]` + `legacy_expression_mapping` unknown. |
-| `driverref_meta`: hierarchical/interface/class/cast/select | `assign y=u.q`: node `top.u.q` width (7,0), DriverRef ref `top.u.q` width/signed **None**; claim `top.y<-top.u.q` transitive verified. Interface `bus.data` node (7,0), refs/dst_ref width/signed None; claim verified. Class property `top.c.p` width None kind CLASS_INSTANCE_PROPERTY, refs None, query `unknown_layout`. Multi-ref concat `{a,b}`, ternary, range/bit selects have per-ref widths; `$signed(a)` leaf ref width (3,0) signed False (leaf declaration signedness, not cast result). |
-| `array_bridge`: `sub(output logic [31:0] o[0:3]); assign o[0]=32'h1; top(output logic [31:0] mem[0:3]); sub u(.o(mem));` | root `top.mem` `(31,0)` `array_count=4,is_array`; `top.mem[0..3]` width `(0,0)`, parent `top.mem`, `pbs=0..3,pbe=0..3,br="[i]"`, extra `array_element`; `top.u.o[0]` `(31,0)` pbs/pbe/br None array_element, `top.u.o[1..3]` `(0,0)` pbs/pbe/br bit-shaped; element CONNECTION edges `top.u.o[i]->top.mem[i]`; fanin `top.mem=[top.u.o]` exact, `top.mem[0]=[]` `unknown_layout`, `top.mem[9]=[]` `array_element_missing`. |
-| `legacy_pred`: direct unit call | graph `legacy_element_layout=True`, node `top.m[0]` semantic element, `ref=SimpleNamespace(id='top.m[0]', select=('element',0,None))`: `_legacy_element_node` False but `_legacy_element_pred` True; `evaluate_legacy_unknown` returns `legacy_snapshot_element_layout`. Production callers pass `ref=None` (grep `evaluate_legacy_unknown(`). |
+| `concat_rhs`: `logic [3:0] c; logic [15:8] h; assign h={c,4'hA};` | one coarse edge `top.c->top.h` with Concat IR (`SignalRef(c,4)+Literal(4'b1010)`); no h bit nodes; fanin h[8]/[11]/[12]/[15] `[]` `bit_unknown` `bit_node_missing`; whole h `[top.c]`; direct `assign d=8'hAB` whole `[8'd171]`, d[11] `1'b1` exact; `12'hA5B` whole `[12'd2651]`, d[11] `1'b1`. |
+| `concat_lhs`: `assign {y[3],y[2:0]}={a[2:0],b};` | nodes y[3] (0,0) pbs3 br[3], y[2:0] (2,0) parent top.y pbs0 pbe2 br[2:0], intermediate y[2:1] width(1,0) parent None no metadata, y[0]; edges a[2]->y[3], b->y[0], a[1:0]->y[2:1]; fanin y[3]=a[2], y[0]=b exact; y[1]/[2] `[]` bit_unknown. |
+| `concat_lhs_nonconcat`: `input [3:0] c; output [1:0] a,b; assign {a,b}=c;` | edge `top.c -> top.{a, b}` DRIVER synthetic node; top.a/top.b no drivers; synthetic `unknown_layout`; `test_p215_2_5_unsupported.py::test_concat_lhs_is_explicitly_unsupported` pins lhs_not_single_ref synthetic node. |
+| `concat_struct`: `t_t p; assign p={x,8'h00};` | p.a (7,0) pbs15 pbe8 [15:8] packed_member; p.b (7,0) pbs7 pbe0 [7:0] packed_member; only x->p coarse concat edge; p.a `[top.x]` exact; p.b `[]` exact bus stats0 claim p.b<-x contradicted; p.b[0] bit_unknown; whole p `[top.x]` missing literal. |
+| `packed_bit_child`: same + `assign p.a[0]=y;` | `apply_ref_layout` writes p.a `layout_source="unknown"` (width preserved) -> p.a unknown_layout; p whole depth1 `[top.x]` vs default `[top.x,top.y]`+unknown_layout; p.a[0] `[top.y]` only; p.b still empty exact. |
+| `struct_copy`: `a_t p1; b_t p2; assign p2=p1;` | graph has direct exact member edge `top.p1.other -> top.p2.data`, yet `trace_fanin_outcome("top.p2.data")` returns `[]` + `packed_member_unknown_mapping` because parent coarse edge `top.p1->top.p2` participation scan `None`; 9 tests in `test_p200_03_struct_layout.py` fail (6 pass). |
+| `packed_member_nested`: `outer_t s; always_comb s.i.f=d;` | s.i (2,0) member; depth1 `[]`, default `[top.d]`, stats 0, claim s.i<-d contradicted; s.i.f exact bus `[top.d]` dc1 claim verified; s.i.g empty exact; s whole default `[top.d]`, depth1 `[]`, stats0. |
+| `packed_unknown_mapping`: `p=ext(x)` function/unknown parent | fanin p.a/p.b `[]` + `packed_member_unknown_mapping` deps `[top.p]`; raw driver_stats count1/2 multi true no unknown; fanout loads `[top.ya]/[top.yb]` unknown None; CLI precision unknown via special-case no query_unknown; GraphSession precision bus no query_unknown; p.a[0]/p.b[0] bit_unknown. |
+| `whole_override`: `w=a; w[3]=a[4];` | top.w depth1 `[top.a]`, default `[top.a,top.a[3]]` CF possible dc1 multi false; w[3] `[top.a[3],top.a[4]]` CF possible; claim w<-a[4] transitive contradicted; w<-a[3] verified; `u=a;u[1:0]=a[7:6]` whole `[top.a]` hides override; u[1:0]=`[top.a[7:6]]`; u[0]=`[top.a[0],top.a[6]]`. |
+| `whole_chain`: `a=4'b1010;b=a;` / `m=4'hA;x=m;y=x;` | top.b depth1 `[top.a]`, default `[4'b1010,top.a]` CF possible dc1 multi false; claim b<-4'b1010 verified; top.y default `[4'b1010,top.m,top.x]`; top.y[0] `[1'b0,top.m[0],top.x[0]]` dc1 CF none. |
+| `procedural/conditional` controls | `always_comb q=1'b0;q=1'b1;` q `[1'b0,1'b1]` stats(2,multi=true,cond=false); `q=a+b;q=c;` q `[a,b,c]` (3,true,false); `if(sel) q=a+b; else q=c;` q `[a,b,c]` (3,false,true); `assign y=a; always_comb if(sel) y=b;` y/y[0] `[a,b]`/`[a0,b0]` (2,false,true); `assign y=a; assign y=b;` y (2,true,false). |
+| `driver_contract` / `scope_contract` | synthesized typed bit edges (endpoint_compiler) carry resolved_driver unsupported missing_driver; scope_contract tags `{"":58,"function_summary":9,"missing_driver":19,"unresolved_source":1,"dynamic_source":1}`; stats bound58; `test_p215_2_6_parity` pins; m_const.y[0]/m_bit.y[0] claims verify despite missing_driver; runtime `$random` marker exact. |
+| `net_init` | `wire [7:0] w=8'hAA; assign y=w;`: no edge into top.w; fanin top.w `[]` exact known-empty; `wire [7:0] v=a+8'h1;`: contractless top.a->top.v expr `a+8'd1` unsupported missing_driver; whole v `[top.a]` exact; top.y[0] unknown legacy_expression_mapping; `wire [7:0] w=r` real source contractless missing_driver (test_p215_3_3b control). |
+| `driverref_meta` | hier `assign y=u.q`: node top.u.q (7,0) known, DriverRef ref width/signed None, claim top.y<-top.u.q transitive verified; interface `bus.data` node (7,0), refs/dst_ref None, claim verified; class property top.c.p width None kind CLASS_INSTANCE_PROPERTY refs None query unknown_layout; multi-ref concat/ternary/select per-ref widths present; `$signed(a)` leaf width present signed False (leaf declaration). |
+| `array_bridge` | root top.mem (31,0) array_count4 is_array; elements top.mem[0..3] width(0,0) parent top.mem pbs/pbe 0..3 br `[i]` array_element; top.u.o[0] (31,0) pbs None array_element, top.u.o[1..3] (0,0) pbs i; element CONNECTION edges u.o[i]->mem[i]; fanin top.mem `[top.u.o]`, top.mem[0] `[]` unknown_layout, top.mem[9] array_element_missing; P197.22 pins unknown. |
+| `legacy_pred` | semantic node top.m[0] (`layout_source=semantic`) + ref.select: `_legacy_element_node` False but `_legacy_element_pred` True; evaluate_legacy_unknown returns `legacy_snapshot_element_layout`; production callers pass ref=None. |
+| `snapshot_1.0` | 4c snapshot for `wire w=8'hAA` carries five 4c markers, no 4d marker, edges into top.w `[]`, unknowns `[]`; under current loader top.w stays exact empty (false absence). 4c snapshot concat h has coarse edge and no 4d marker; whole h exact `[top.c]`. |
+| Known baseline reds | `test_p198_4_concat_layout.py`: 2 failed/13 passed at baseline: `test_descending_wide_rhs_keeps_coarse_segment_fanin` (`top.y0[0]` set() vs old expected top.a[1:0]) and `test_ascending_part_select_bit_fanin_drops_duplicate_aggregate` (top.y0[0] top.a[4] vs expected top.a[5], pre-existing non-concat). `test_p200_03_struct_layout.py`: 9 failed/6 passed (P1-3). `test_trace_lookup::test_exact_root_and_bit_parent`, `test_trace_manifest::test_manifest_bit_parent_and_missing`: baseline reds (4c closure). |
+| R5 handing off | A02/port/const-tie probes are out of P215.4d scope; moved to P215.4e. 4d retains 4c A02 explicit-unknown guard/tests unchanged. |
 
 ## 3. Semantic Rule Card
 
@@ -183,1682 +242,1249 @@ quoted in §3/§5 and the "Before" column of §7.
 ```text
 nodes:   TraceNode id/kind/width(parent,parent_bit_start,parent_bit_end,
          bit_range)/extra(layout_source,layout_ref,ref_select,array_element,
-         is_array,array_count,packed_member,placeholder,port_derived,
-         procedural_layout,dynamic,function_call,runtime_system_call)
+         is_array,array_count,array_bounds,packed_member,placeholder,
+         port_derived,procedural_layout,dynamic,function_call,
+         runtime_system_call)
 edges:   TraceEdge kind (DRIVER/CONNECTION/BIT_SELECT/...), assign_type,
          src_end/dst_end (SignalRef/BitRef/RangeRef/LiteralRef/RepeatRef),
          source, expression, expr_id + ExpressionStore Expr, extra
-         resolved_driver, typed_parent*, typed_applicability*, typed_kind,
+         resolved_driver/typed_parent*/typed_applicability*/typed_kind,
          condition/condition_chain, assignment_id, source_location
-graph:   node/edge set, expression_store, assignments, legacy snapshot flags
-         (5 flags P215.4c §3.5), authority markers (p215.3.2f-v2,
-         p215.3.2g-v1, port/procedural markers)
-query:   requested id + optional --bits / depth / module scope; CLI/compact/
-         GraphSession/profile/evidence/consistency/--bits/paths/dataflow/
-         impact/claims (driver/bit/path/connection)
+graph:   node/edge set, expression_store, assignments, expr_trees, legacy 5
+         flags (4c), new 4d legacy fact-family flags, authority markers
+query:   requested id + optional --bits/depth/module; CLI/compact/GraphSession/
+         profile/evidence/consistency/--bits/paths/dataflow/impact/claims
 ```
 
 ### 3.2 State axes
 
 ```text
-A. producer shape / fact state
-   concat RHS literal-concat | concat RHS signal-concat | concat LHS concat |
-   concat LHS remainder | concat-to-struct whole | nested concat |
-   concat layout complete | refused/unknown width or unsupported subrange
-   bridge bus<->bus | bridge bus<->slice | bridge pure-bus-no-bit-nodes |
-   bridge slice width/offset known | unknown width/unsupported offset
-   packed member direct whole/slice assignment | concat/function parent |
-   nested packed member | unpacked struct | packed bit | explicit bit child |
-   member layout complete | parent mapping unknown | parent layout overwritten
-   whole target direct | whole target with slice/bit override |
-   whole target chain | bit target | range/slice target | member target
-   port connection: signal | constant/literal | expression | empty/unconnected |
-   interface | unknown/unsupported
-   connection edge: typed endpoints | coarse no endpoints |
-   bridge bit edge | internal instance edge
-   driver contract: complete ResolvedDriver+endpoints | typed synthesized
-   edge without DriverRef | contractless/missing_driver | unsupported |
-   task-formal | net-init const/expression
-   DriverRef metadata: per-ref width/signed/select/array_element complete |
-   width/signed None on known or unknown node | unresolved symbol
-   array element: semantic-marked | unmarked/inherited authoritative root |
-   bridge-synthesized wrong width/metadata | missing element | scalar array
-   legacy snapshot flag: false | legacy_port/element/expression/procedural/
-   typed_applicability true
-B. query / projection
-   trace fanin/fanout depth1/default; CLI/compact/GraphSession/profile/
-   evidence/consistency/--bits/paths/dataflow/impact; claim driver/bit/path/
-   connection
-C. outcome state
-   exact | exact-coarse (range-lift) | explicit UNKNOWN(kind, deps)
-D. version/snapshot state
-   fresh graph | legacy snapshot | pre-producer snapshot missing new facts
+A producer/fact state:
+  concat RHS literal-concat | RHS signal-concat | LHS concat + concat RHS |
+  LHS concat + non-concat RHS (compatible width) | LHS concat mismatch |
+  concat-to-struct whole | nested concat | concat layout complete | refused/
+  unknown width/dynamic/unsupported subrange
+  bridge bus<->bus | bus<->slice | pure-bus-no-bit-nodes | slice offset known |
+  unknown width/offset mismatch
+  packed member direct whole/slice | nested | bit child | concat/function parent |
+  direct member edge from parent expansion | parent mapping undecidable |
+  explicit partial child plus unknown parent | complete layout | layout
+  overwritten attempt
+  whole target direct | whole + slice/bit override | whole chain | bit/range/
+  member/array-element target | procedural/conditional assignment arm |
+  same-location duplicate assignment
+  driver contract: complete ResolvedDriver+endpoints | synthesized typed edge
+  without DriverRef | contractless/missing_driver | unsupported specific |
+  task-formal | net-init const | net-init direct copy | net-init expression |
+  net-init unsupported/real/unknown | truly undriven no-edge
+  DriverRef metadata: complete | width/signed None deciding ref | unresolved
+  array element: semantic-marked | unmarked under authoritative parent |
+  bridge-produced wrong width/bit-metadata | declared bounds non-zero-lower/
+  descending/mismatch | missing element | scalar array
+  snapshot state: fresh 4d | old 4c missing 4d markers | unknown/future marker |
+  4c legacy flag true/false
+B query/projection: trace depth1/default; CLI/compact/GraphSession/profile/
+  evidence/consistency/--bits/paths/dataflow/impact; claims driver/bit/path
+C outcome: exact | explicit UNKNOWN(kind,deps) | exact-subset + unknown (only
+  for independently proven direct graph facts under an additional unknown, per
+  T6/precedence)
 ```
 
 ### 3.3 Shared authoritative mechanisms
 
 ```text
-M1 Concat plan authority (R1/R6)
+M1 Concat plan + literal authority (R1/R6; P2-4)
    ONE flatten/pair/layout implementation from `concat_layout` + Expression IR
-   `Concat`/`Slice`/`Literal`/`Cast` leaves. Do not add a second concat parser
-   or call-site regex. `assign_extractor._handle_concat_assign` and
-   `expression_ir._concat_targets` both consume the same plan; typed endpoint
-   materialization reuses `endpoint_compiler._compile_literal/_compile_repeat`
-   for literal/repeat segments and the single edge-marker factory
-   (`_typed_parent_extra` + resolved-driver contract) for typed edges.
-   Canonical destination bits use declared parent/base physical indices
-   (`parent_bit_start/end`, declared LSB), never synthetic "pair" node ids as
-   the only identity. Literal segment nodes use shared literal parser/bit
-   mapping (`1'b0`/`1'b1` bit nodes, canonical literal node for whole-segment
-   fact) — never a second literal formatter.
-M2 Packed-member/range projection authority (R1/R3/R4/R6)
-   ONE member/range fact projection over exact graph facts: member [pbs..pbe]
-   in parent p maps to parent bit facts (or direct member edges when present);
-   literal/typed parent facts yield member/bit facts; member stats/claims and
-   whole-target facts read this projection. `apply_ref_layout`/metadata
-   precedence must not overwrite an already-authoritative complete
-   packed_member/port layout with unknown; shared scope/layout resolver fills
-   missing struct/interface/hierarchical metadata.
-M3 Target driver-fact resolver (R4)
-   ONE `resolve_target_driver_facts(graph, target)` over nearest-hop direct
-   DRIVER facts and target structural children (bit/slice/member/array):
+   `Concat`/`Slice`/`Literal`/`Cast` leaves. `assign_extractor` concat handling
+   and `expression_ir._concat_targets`/attach consume the SAME plan. Destination
+   bits use canonical declared parent/physical indices (parent_bit_start/end,
+   declared LSB/ascending orientation); no synthetic pair-only node as sole
+   identity. Source/target segments reuse the single literal/repeat producer
+   (`endpoint_compiler._compile_literal/_compile_repeat`) and one literal
+   helper.
+   Literal authority: `endpoint_compiler._parse_literal` is the sole literal
+   parser for accepted SV literals (b/o/d/h, optional s, bounded width); whole
+   literal node id uses canonical normalized decimal `W'dVALUE` as already
+   produced by extractor/adapter (`4'd10`, `8'd0`, `8'd170`, `12'd2651`);
+   bit literal nodes are only `1'b0`/`1'b1`; `bit_algebra.const_bit_id` and
+   `_literal_mappings` share one bit value/id helper; `query/bit_algebra.
+   parse_const_token` remains query-side node-id parser for precision. No
+   second parser/formatter; unsupported unsized/x/z -> no plan explicit
+   unknown.
+   Scope boundary: call-assign multi-target concat LHS whose RHS is a function
+   return (`assign {y0,y1}=f(...)`) has no concat IR layout and stays P215.3.3c
+   synthetic placeholder boundary (test_p215_3_3c control unchanged). Regular
+   concat LHS with compatible single RHS (`assign {a,b}=c`) is in M1 and
+   materializes canonical bits; width mismatch/dynamic/unsupported explicit
+   unknown with no synthetic exact node.
+M2 Packed-member/range projection + direct-member precedence + metadata writer
+   precedence (R1/R3; P1-3/P2-6)
+   ONE member/range projection over exact graph facts: member span [pbs..pbe]
+   in parent maps to direct exact member/bit edges first, then parent typed bit/
+   literal facts, then legacy participation; outputs/claims/stats use same
+   result.
+   Direct-member precedence (P1-3): an exact direct member/structural-child
+   DRIVER edge/typed expansion targeting member M (e.g. `top.p1.other ->
+   top.p2.data` from `assign p2=p1`, struct chains, struct ports, block/named/
+   generate structs) is an exact target fact for M. A parent coarse assignment
+   exactly represented for M by such direct member edges is NOT an undecidable
+   parent mapping; it is redundant/covered (no unknown). If a different whole-
+   parent assignment remains truly undecidable for M/bit:
+     - if M has no independently proven exact fact -> UNKNOWN
+       packed_member_unknown_mapping, empty exact lists;
+     - if M has independently proven direct complete-contract facts -> outcome
+       keeps those exact source nodes in exact-only list (never conservative
+       parent-derived ids) AND unknown packed_member_unknown_mapping with
+       dependencies [parent]; precision unknown; claims unknown; fanout still
+       returns empty exact-only loads + unknown per Q2.
+   If parent assignment is exactly represented by direct member edges -> exact,
+   no unknown (closes 9 test_p200_03 cases).
+   Metadata writer precedence both directions (P2-6, `apply_ref_layout`/
+   `_apply_meta_to_node`):
+     existing explicit authoritative unknown (`layout_source=="unknown"`) +
+     later known meta -> keep explicit unknown (4c D9 never widened/backfilled);
+     existing complete typed member/port/array layout + width-None meta ->
+     preserve existing layout (do not write layout_source unknown);
+     existing placeholder None/(1,0) + known semantic meta -> fill known;
+     existing known layout + conflicting different-width meta -> keep existing
+     known (no silent overwrite; diagnostic if needed);
+     parent materialization with width-None meta -> never downgrade an existing
+     authoritative parent node; only create/keep explicit unknown if parent
+     node absent and no authority; complete struct/interface/hier parent
+     metadata resolved through shared scope/layout resolver before writer.
+M3 Target driver-fact resolver (R4/Q3/P2-3)
+   ONE `resolve_target_driver_facts(graph,target)` over nearest-hop direct
+   DRIVER facts plus structural bit/slice/member/array children:
    facts keyed by (coverage bit range, source node/ref, assignment identity,
-   condition). Whole-edge and its typed bit children dedup as one assignment;
-   explicit slice/bit override assignments are separate facts and are composed
-   per bit (base fact + override fact both retained). No transitive upstream
-   node is a target fact (transitive traversal remains separate provenance for
-   default-depth lists/claims). Stats/conflict/claims/whole-target projection
-   and GraphSession consume this single resolver; `_without_covered_bits`
-   hiding of explicit overrides is removed/replaced.
-M4 Bridge/connection typed producer (R2/R5/R9)
-   ONE bridge endpoint/node builder over declared layout/port facts:
-   - bus<->bus mapping is positional from declared LSB (not raw 0..w-1) and
-     requires both declared widths numeric/equal and known bit nodes/typed plan;
-   - bus<->slice mapping uses declared slice offset/parent range metadata;
+   condition, condition_chain). Whole-edge + typed bit children carrying the
+   same assignment dedup as one assignment; explicit slice/bit override
+   assignments are separate facts composed per bit.
+   Q3 rules: whole output list base then override (w `[top.a, top.a[4]]`,
+   u `[top.a, top.a[7:6]]`); base-derived a[3] not separate whole driver;
+   driver_count = distinct target assignment facts; multi_driver true iff >=2
+   unconditional target facts; conflict possible iff distinct target facts
+   overlap without mutual exclusion; base bit-source claims verified via base
+   coverage, override claims verified; transitive recursive nodes are not target
+   facts/conflict counts.
+   Assignment identity (P2-3): continuous/always assignment key uses
+   edge.assignment_id where present; same-location duplicate assignments with
+   distinct source nodes/edges remain distinct facts (edge identity/provenance
+   key = assignment_id + source node/expression + condition/chain + assign_type
+   + source_location; must not merge same-location procedural assignments);
+   conditional branch arms grouped per existing C-243/conditional_branch
+   grouping/condition_chain; unconditional vs conditional counts preserved.
+   Stats/conflict/claims/whole-target list/GraphSession consume M3; remove
+   `_without_covered_bits` override hiding and `precision=="bit"` conflict gate;
+   keep 4a/4b real-conflict/same-root controls.
+M4 Bridge/array producer (R2/R9; P2-1)
+   ONE bridge builder over declared layout/array authority:
+   - bus<->bus mapping positional from declared LSB: src_lo+off -> dst_lo+off
+     for equal numeric widths; bus<->slice uses semantic slice parent/range
+     metadata; ascending/nonzero-LSB supported by declared layout; no raw
+     0..w-1 or name parsing for declaration layout;
    - bridge bit node metadata width (0,0), parent declared bus, pbs/pbe
-     physical index, br="[i]", inherited signedness;
-   - CONNECTION edges carry typed endpoint provenance (src_end/dst_end or
-     equivalent typed connection record) consistent with port layout;
-   - array_count bridge uses the array-element contract (§ below), never the
-     packed-bit node helper;
-   - unconnected/constant/expression/unsupported port connections emit typed
-     connection facts or explicit `port_connection_unresolved`/unsupported,
-     never dropped silently.
-   Array-element contract: parent=array base; width/signed = declared element
-   packed width/signed; bit_range/pbs/pbe=None; extra.array_element=True;
-   index identity from structural connection/selection, never pbs/pbe.
-M5 Driver contract + per-ref metadata authority (R7/R8)
-   ONE edge contract writer: synthesized typed edges get explicit typed
-   DriverRef/endpoints/markers so EndpointBinder does not label them
-   missing_driver; supported net-init shapes go through the same contract
-   builder; per-ref DriverRef metadata for hierarchical/interface/class/expr
-   leaves comes from shared scope/layout resolver (no symbol-declaredType-only
-   None), with width/signed None meaning explicit unknown and guarded in
-   query/claims (no silent node-authority verify through an incomplete ref).
-M6 Outcome/UNKNOWN projection authority (R3/R10)
-   `query_provenance.QueryOutcome` + `TargetOutcome` remain the sole outcome
-   authority. Target-level unknown (including packed_member_unknown_mapping)
-   must be carried in both fanin and fanout outcomes and every projection
-   (CLI/compact/profile/evidence/consistency/GraphSession/--bits). Remove
-   CLI's `packed_member_has_unknown_parent_mapping` precision-only special
-   case once the outcome carries the unknown.
-M7 Range-lift projection (R6, only after M1/M3)
-   For a missing bit query with no exact bit node, find existing covering
-   range/slice node(s) under the declared base with semantic range metadata
-   (bit_range/pbs/pbe) and exact target facts. Single covering range -> coarse
-   range answer (resolution token/contract decision Q1; resolved_signal =
-   covering range node; precision bus; coarse_fallback true; exact range
-   drivers; no UNKNOWN); overlapping/ambiguous/no covering/unknown-layout
-   carrier -> explicit UNKNOWN (existing taxonomy). Bit-level claims never
-   verify from range-lift; claim guard returns unknown
-   `coarse_non_applicable_edge` for a lifted bit target.
-M8 Legacy snapshot/predicate retention (all phases)
-   Five 4c legacy snapshot predicates/reasons remain applied to every consumer;
-   no snapshot v2; old snapshots lacking new producer facts must be classified
-   legacy/explicit unknown, never silently exact from node authority. Fix R11
-   predicate semantics (semantic candidate skips ref.select check) without
-   changing fresh behavior.
+     physical index, br="[i]"/range, inherited signedness; no fabricated nodes
+     when width/offset unknown/mismatch;
+   - bridge CONNECTION edges carry standalone typed bridge endpoint provenance
+     (`src_end`/`dst_end` BitRef/RangeRef or shared bridge record schema); this
+     schema is a 4d-local prerequisite helper, NOT a port-connection producer;
+     P215.4e extends connection provenance separately; 4c A02 guard unchanged;
+   - pure bus no-bit-node mode-one stays no fabricated nodes/explicit unknown;
+   - array-element contract: parent=array base; width/signed from declared
+     element packed width/signed; `bit_range/parent_bit_start/parent_bit_end =
+     None`; `extra.array_element=True` (dynamic marker if dynamic); array index
+     identity/bounds from declared unpacked array range authority (lower/upper
+     bounds, descending/ascending, count) via shared semantic declaration/
+     port layout resolver, exposed as additive `array_bounds` metadata; never
+     pbs/pbe; unknown/missing bounds or count mismatch -> explicit unknown no
+     fabricated elements.
+M5 Driver contract + per-ref metadata authority (R7/R8/Q7)
+   ONE edge contract writer: synthesized typed DRIVER edges get explicit
+   DriverRef/endpoints/provenance/typed_kind so EndpointBinder does not label
+   them missing_driver; supported net-init shapes use same writer/edge factory;
+   per-ref DriverRef metadata for hierarchical/interface/struct/expression/
+   class leaves comes from shared scope/layout resolver (complete width/signed/
+   select/array_element/packed_dims); truly unresolved symbols stay width/signed
+   None explicit unknown; query/claims treat incomplete deciding refs as
+   explicit unknown (no node-authority verify through incomplete ref).
+   Q7 reason mapping table (deterministic, closed 21 enum unchanged):
+     - contractless DRIVER edge / resolved_driver unsupported=="missing_driver"
+       -> target/claim UNKNOWN `missing_driver_contract` (drivers/loads empty,
+         precision unknown; no verify through known source);
+     - `no_resolved_driver` -> reserved/unproduced (like task_formal_unmodeled);
+     - unsupported-specific reasons (function_summary/dynamic_source/
+       unresolved_source -> existing function_call/dynamic_index/runtime_system_
+       call marker/unknown; binding_unavailable/lhs_not_single_ref preserved
+       as existing contract reasons; marker-only golden rows byte-identical);
+     - no incoming DRIVER edge and no contractless edge (truly undriven/input)
+       -> exact known empty control, never missing_driver_contract;
+     - supported synthesized typed edges and supported net-init contracts no
+       longer carry `missing_driver`; unsupported net-init (real/unknown type,
+       unsupported expression/arrays unresolved) keeps graph contractless
+       missing_driver + query missing_driver_contract explicit unknown.
+M6 Outcome/UNKNOWN projection authority (R3/R10/Q2/P2-7)
+   QueryOutcome/TargetOutcome remain sole outcome authority. Target-level
+   packed_member_unknown_mapping returns exact-only empty loads + precision
+   unknown + query_unknown in fanout (mirror fanin absorption); remove CLI
+   trace.py special-case; all projections including `SignalTracer.trace()`
+   report the outcome unknown/precision/query_unknown consistently.
+M7 Snapshot 1.0 additive fact-family markers + legacy guards (P1-2)
+   Additive 1.0 markers (not SNAPSHOT_VERSION bump): 
+     concat_layout_authority        = "p215.4d-concat-v1"
+     bridge_layout_authority        = "p215.4d-bridge-v1"
+     array_element_authority        = "p215.4d-array-v1"
+     driver_contract_authority      = "p215.4d-driver-v1"
+   Graph fresh defaults carry current schema ids/legacy flags False; loader
+   `apply_snapshot_provenance` sets legacy flags true when marker missing/
+   unknown/future: legacy_concat_layout, legacy_bridge_layout,
+   legacy_array_element_layout, legacy_driver_contract_layout. Shared
+   `evaluate_legacy_unknown` predicates (used by trace/profile/stats/evidence/
+   consistency/claims/--bits/GraphSession) detect affected target shapes from
+   graph/expression_store/assignments/expr_trees evidence (no source re-
+   derivation):
+     concat: target/parent/member depends on concat IR/LHS-concat/struct literal
+       shape;
+     bridge: target/edge is bridge placeholder/node/edge produced by bridge
+       family (width None/placeholder CONNECTION bridge shape);
+     array: target is array root/element/array_count shape;
+     driver: deciding DRIVER edge is contractless/missing_driver, synthesized
+       typed edge lacking contract, incomplete DriverRef width/signed None, or
+       initializer target evidenced in expr_trees/assignments with missing
+       typed facts (catches old net-init const no-edge).
+   Missing marker + affected shape => identity resolution preserved where node
+   exists, precision unknown, query_unknown {kind:"legacy_snapshot_exactness_
+   layout", reason:"legacy snapshot lacks P215.4d fact-family authority;
+   explicit unknown"}, drivers/loads [], stats 0/false/conflict unknown,
+   profile bit null, claims unknown; no false exact. If marker missing and
+   shape cannot be proven outside a 4d fact family, loader/guard is conservative
+   explicit unknown (never silently exact). Reason-kind mapping: one new closed
+   kind `legacy_snapshot_exactness_layout` (existing 5 legacy kinds rank before
+   it; existing 21-kind driver-contract mapping unchanged); update REASON_TEXT/
+   RANK, NEW_QUERY_UNKNOWN_KINDS, claim unknown_kind closed set, JSON contract/
+   registry/capabilities, snapshot surface docs/tests in Phase 0A same batch;
+   P215.5 contract sync/v2/re-save. `SNAPSHOT_VERSION` stays 1.0; old 4c
+   snapshots must re-save in P215.5; fresh 4d snapshots with markers exact.
 ```
 
-### 3.4 Decision table
+### 3.4 Decision table (deterministic; maps §7 rows)
 
 ```text
-| # | State | Result | Basis / mechanism | Positive fixture | Negative/control |
+| # | State | Result | Basis | Positive fixture | Negative/control |
 |---|---|---|---|---|---|
-| T1 | concat plan complete (RHS/LHS/literals/nested/slices, declared widths numeric) | typed bit endpoints/edges + literal CONST facts materialized; bit queries exact; claims exact verified/contradicted; whole target facts include segment sources | M1+M3; `concat_layout` full flatten/pair; shared literal/edge factory | F-CONCAT-RHS-LITERAL (h bits), F-CONCAT-LHS-REMAINDER (y bits), F-CONCAT-STRUCT-MEMBER | direct literal d[11] control unchanged; wrong claim contradicted |
-| T2 | concat plan refused/unknown width/subrange or unsupported segment | no fabricated bit nodes; coarse carrier remains only as explicit fact; bit query UNKNOWN existing kind; if covering exact range carrier exists use M7 range-lift | M1 refusal + M7 | F-CONCAT-REMAINDER-LIFT (coarse carrier), F-RANGE-LIFT-NEG | overlap/ambiguous/no carrier -> unknown; no bit claim verified |
-| T3 | bridge bit node/edge produced with known declared layout/offset | node width/parent/pbs/pbe/br set; CONNECTION edge typed endpoints; bit query/claim exact if chain has exact sources | M4 | F-BRIDGE-SLICE, F-BRIDGE-BUS-LSB | F-BRIDGE-NEG unknown-width/offset mismatch -> unknown_layout/bit_node_missing, no node fabrication |
-| T4 | bridge pure bus with no bit nodes (mode one) / unknown widths | keep no fabricated nodes; bit query explicit bit_unknown/unresolved_layout unless typed connection plan (R5) supplies exact bit facts | M4/M5 | pure-bus unknown control | no parent-bus fallback |
-| T5 | packed member complete metadata (direct/nested/unpacked/bit/struct-array) | known member/bit; member/whole target facts via M2/M3; depth1/default parity for direct target facts; stats/claims agree | M2+M3 | F-PACKED-MEMBER-CONCAT, F-PACKED-MEMBER-NESTED-WHOLE, F-PACKED-MEMBER-BITCHILD | internal packedmd `arr[1]` placeholder remains unknown_layout; scalar array `(0,0)` known scalar |
-| T6 | explicit bit child on known packed member | parent authoritative layout preserved (never layout_source unknown from missing meta); child has own exact fact + projected parent source; conflicts counted | M2+M5 | F-PACKED-MEMBER-BITCHILD | unknown parent mapping child still explicit unknown claims; no layout overwrite |
-| T7 | packed member parent mapping unknown (function/operator/unknown parent) | target-level UNKNOWN `packed_member_unknown_mapping`; drivers/loads [], stats exact-subset unknown (both raw/outcome), conflict unknown, claims unknown; CLI/compact/GraphSession parity incl. query_unknown | M2+M3+M6 | F-PACKED-UNKNOWN-STATS, F-PACKED-FANOUT-PARITY | exact member controls no unknown; no conservative deps in exact lists |
-| T8 | whole target with slice/bit override | target facts compose base whole assignment + explicit override assignment; whole driver list exposes override source; conflict possible; claims for base bit source and override source verified; hidden override removed | M3 | F-WHOLE-OVERRIDE, F-WHOLE-SLICE-OVERRIDE | single assignment/none; real conflict control; wrong driver contradicted |
-| T9 | whole-bus chain (b=a; a=const) | target facts nearest-hop direct (driver_count=1, conflict none); recursive provenance may still show upstream node at depth>1 but is not a target driver/conflict fact; transitive claim verified | M3 | F-WHOLE-CHAIN | real target conflict stays possible; depth1 exact |
-| T10 | port/connection typed facts complete (signal/const/expression/unconnected/interface known) | A02 guard narrowed: internal typed direct edge + resolved connection facts allow exact claims/bit/path; unconnected explicit fact known; port layout/typed endpoints agree | M4+M5 | F-PORT-A02-FRESH, F-PORT-CONST-TIE | stale snapshot legacy_port -> unknown; missing/unknown layout or unsupported connection -> `port_connection_unresolved` |
-| T11 | port/connection unresolved/unknown/legacy snapshot | explicit UNKNOWN `port_connection_unresolved` with query_unknown, no verified/contradicted, parity CLI/session/consistency | M4+M8 | F-PORT-CONN-UNRESOLVED-NEG | fresh resolved control exact |
-| T12 | connected unpacked array elements produced by bridge/connection | element nodes width/signed=declared element width, parent=array base, bit metadata None, array_element true; exact element bus queries, claims exact; missing element array_element_missing | M4 | F-ARRAY-CONNECTED | F-ARRAY-NEG missing/scalar/packedmd; no fabricated element nodes |
-| T13 | synthesized typed edge / supported net-init | explicit typed DriverRef/endpoints contract attached; query/claims exact as graph facts; no `missing_driver` label on typed edges | M5 | F-DRIVER-CONTRACT-TYPED, F-NET-INIT | contractless synthetic edge -> explicit `missing_driver_contract` unknown; unsupported function/dynamic marker rules unchanged |
-| T14 | DriverRef metadata complete vs incomplete | complete per-ref metadata exact; incomplete ref (width/signed None on deciding ref) => explicit unknown (`unknown_layout`/`missing_driver_contract`), no transitive verify through it; known node authority controls preserved for complete refs | M5 | F-DRIVERREF-META | F-DRIVERREF-INCOMPLETE-NEG unknown; class property unknown; no width guess |
-| T15 | task-formal/output shape | call-site always destination exact graph fact; formal-only names absent -> identity not_found (never verified); `task_formal_unmodeled` reserved, no fabricated formal nodes; documented limitation (producer deferred) | M5/R7 | F-TASK-FORMAL-NEG | no false verified; no formal node fabrication; golden always-destination control unchanged |
-| T16 | legacy snapshot flag true | 4c legacy predicate/reason UNKNOWN on affected targets; fresh/unrelated exact; R11 semantic candidate skip | M8 | F-LEGACY-PRED + 4c per-flag controls | fresh control exact; semantic node with ref.select not legacy |
+| T1 | concat plan complete (RHS/LHS/literals/nested/slices/struct, compatible non-concat RHS) | typed bit endpoints/edges + canonical literal facts; exact bit/whole/member/stats/claims | M1+M3 | F-CONCAT-RHS-LITERAL, F-CONCAT-LHS-REMAINDER, F-CONCAT-LHS-NONCONCAT, F-CONCAT-STRUCT-MEMBER | direct literal control; wrong claim contradicted |
+| T2 | concat refused/unknown width/dynamic/unsupported/mismatch | no fabricated bits; existing explicit UNKNOWN (`bit_node_missing`/`unresolved_layout`); no range lift/coarse-for-bit | M1 refusal + Q1 | F-COVERING-RANGE-ONLY-NEG | F-MISSING-BIT control; bit claim unknown |
+| T3 | bridge known declared layout/offset | bridge node width/parent/pbs/pbe/br set; CONNECTION edge typed bridge endpoints; bit query exact via direct chain; claims exact | M4 | F-BRIDGE-SLICE, F-BRIDGE-BUS-LSB | F-BRIDGE-NEG unknown width/mismatch no fabricated nodes; no BIT_SELECT pollution |
+| T4 | pure bus no-bit bridge / unknown widths | no fabricated nodes; explicit bit_unknown/unresolved_layout | M4 | F-BRIDGE-NEG | no parent-bus fallback |
+| T5 | packed member complete layout or direct member edge expansion (struct copy/chain/ports/block/generate) | exact member/bit facts from direct member edges/typed parent facts; stats/claims/depth agree; parent coarse edge exactly represented no unknown | M2+M3 | F-PACKED-MEMBER-CONCAT, F-PACKED-MEMBER-NESTED-WHOLE, F-STRUCT-COPY-DIRECT-MEMBER | internal packedmd arr[1] unknown_layout; unequal/widen negative no fabricated member exact; scalar array scalar |
+| T6 | explicit bit child / partial member plus undecidable different parent assignment | direct exact node facts retained (complete contract) with unknown packed_member_unknown_mapping + parent deps; precision unknown; claims unknown; fanout empty+unknown; if no direct fact empty+unknown | M2+M6 | F-PACKED-MEMBER-BITCHILD | parent layout never wiped; 4b unknown-parent negative preserved |
+| T7 | packed-member target parent mapping unknown, no direct exact fact (or fanout) | fanin/fanout empty exact lists + precision unknown + query_unknown packed_member_unknown_mapping; stats raw/outcome 0/false unknown conflict unknown; all projections parity incl trace() | M2+M3+M6/Q2 | F-PACKED-UNKNOWN-STATS, F-PACKED-FANOUT-PARITY | exact member controls no unknown |
+| T8 | whole target base + slice/bit override | whole list [base_source, override_source]; driver_count=distinct target assignment facts; multi true iff >=2 unconditional; conflict possible overlap; claims base/override verified | M3/Q3 | F-WHOLE-OVERRIDE, F-WHOLE-SLICE-OVERRIDE | single assignment none; real conflict control; wrong driver contradicted |
+| T9 | whole-bus chain/procedural/conditional/same-location | nearest-hop target facts for stats/conflict/whole projection; chain single assignment CF none; conditional arms grouped; same-location distinct sources preserved; pin counts §7 | M3/Q3/P2-3 | F-WHOLE-CHAIN, F-PROCEDURAL-COND-CONTROLS | real conflict possible; depth1 exact |
+| T10 | connected array element with declared bounds/authoritative parent | element width/signed=declared element width; parent=base; pbs/pbe/br None; array_element true; bounds metadata; exact element query/claims; missing array_element_missing | M4 | F-ARRAY-CONNECTED, F-ARRAY-BOUNDS | F-ARRAY-NEG scalar/packedmd/mismatch/no fabricated |
+| T11 | synthesized typed edge / supported net-init | complete contract attached; exact graph facts; no missing_driver; net-init const whole canonical literal + bits exact; expression whole dependency exact + bit legacy_expression_mapping unknown | M5/Q7 | F-DRIVER-CONTRACT-TYPED, F-NET-INIT-CONST, F-NET-INIT-EXPR | contractless negative T12; marker golden rows unchanged |
+| T12 | contractless/missing_driver DRIVER edge | explicit UNKNOWN `missing_driver_contract`; empty exact lists; precision unknown; no verify through known source; `no_resolved_driver` unproduced | M5/Q7 | F-NET-INIT-UNSUPPORTED | truly undriven empty exact control; unsupported-specific reasons preserved |
+| T13 | DriverRef metadata complete vs incomplete | complete per-ref metadata exact; incomplete deciding ref -> explicit unknown (`missing_driver_contract`/`unknown_layout` deterministic), no node-authority verify through it | M5 | F-DRIVERREF-META | F-DRIVERREF-INCOMPLETE-NEG unknown; class property unknown |
+| T14 | task-formal/output shape | call-site destination exact where produced; absent formals `not_found` never verified; no formal nodes; token reserved; limitation owner recorded | R7/Q4 | F-TASK-FORMAL-NEG | no fabricated formal nodes; golden control unchanged |
+| T15 | old snapshot missing 4d fact-family marker + affected shape | identity resolution preserved if node exists; precision unknown; query_unknown legacy_snapshot_exactness_layout; drivers/loads [], stats 0/conflict unknown, claims unknown; no false exact | M7 | F-SNAPSHOT-4D-LEGACY | fresh 4d marker snapshot exact; 4c legacy flags unchanged/precedence |
+| T16 | legacy 4d predicate semantic candidate + ref.select | semantic candidate skipped -> not legacy; non-semantic/ref.select -> legacy token; production ref=None unchanged | R11/M7 | F-LEGACY-PRED | no other legacy flag drift |
+| T17 | metadata writer both directions | explicit unknown stays unknown; known complete member/port preserved vs None meta; placeholder filled by known; parent authoritative never downgraded | M2/P2-6 | unit table in §3.6 | 3.3b/2e/3.3c/3.3d controls unchanged |
+| T18 | DriverRef incomplete-ref query guard | deciding ref width/signed None -> explicit unknown; complete known controls exact; no false unknown | M5 | F-DRIVERREF-INCOMPLETE-NEG | known controls exact |
 ```
 
-### 3.5 Invariants, unknown propagation and negative controls
+### 3.5 Invariants, negative controls, forbidden patterns
 
 ```text
-I1 One authority per axis (M1-M8); no second concat/member/whole/connection
-   resolver, no call-site special case (e.g. remove trace.py packed-member
-   special-case), no name/width/(1,0)/(0,0) guess or virtual node.
-I2 Exact results contain only graph facts: every driver/load id exists in
-   graph; conservative/unknown dependencies live only in
-   query_unknown.dependencies; exact-only lists/stats never include them.
-I3 UNKNOWN absorbs results per 4c: target-level UNKNOWN (packed member mapping,
-   port connection unresolved, unknown layout, legacy snapshot) yields empty
-   exact lists and precision unknown; claims consult target/outcome UNKNOWN
-   before membership/edge/reachability. Recursive/partial unknown may keep
-   exact subset nodes as in 4c F-LEGACY controls; target-level unknown does not.
-I4 Membership/claim guard: a driver/bit/path claim is verified only from exact
-   target facts (or exact explicit range fact for range queries, not lifted
-   bit); wrong driver is contradicted only when negatives are exact (not when
-   UNKNOWN); declared range-lift bit claims are unknown
-   `coarse_non_applicable_edge`, never verified/contradicted.
-I5 Layout precedence: explicit typed complete metadata (packed_member, array
-   element with authoritative parent, port layout, parented slice) is never
-   overwritten by unknown meta from a parent-chain walk; unknown only if no
-   authority exists. Existing 4c closed placeholder shapes stay unknown_layout.
-I6 Stats/conflict agree with target facts and claims: driver_count/multi/
-   conditional/conflict derive from nearest-hop target assignment facts for all
-   precisions (not only bit); exact-known-empty differs from target-unknown.
-I7 Every producer fact has a producer precondition: missing/unsupported -> 
-   explicit unknown reason (closed enum, no silent skip); no contractless edge
-   silently verified; no net-init false empty.
-I8 Legacy snapshot flags retained and projected everywhere; R11 semantic
-   candidate skip does not affect fresh semantics.
-I9 No snapshot v2/cache version assumption; any graph payload change bumps
-   cache/graph semantics together and recaptures fingerprint with enumerated
-   delta; query-only changes leave graph fingerprint/golden unchanged.
-I10 Golden-covered dynamic/function/runtime rows remain byte-identical (no
-   query_unknown marker addition); exact 4c/4b/4a/3.2d/3.2g controls unchanged
-   unless explicitly superseded by §7 rows.
-N1 no fabricated bit/element/formal nodes; every returned id in graph.
-N2 no name/suffix/regex semantic decisions in new code (scanner clean; any new
-   structural syntax allowance registered per iron rule 15).
-N3 unknown/open/ambiguous/legacy/unsupported -> explicit UNKNOWN, no base
-   parent-bus or width/name fallback.
-N4 negative controls: matching negative for each T row (wrong driver
-   contradicted only when exact; unresolved/ambiguous/legacy stays unknown;
-   non-overlap/participation false blocks parent; scalar array/packedmd
-   placeholder not promoted; pure bus bridge no fabricated nodes; complete
-   refs exact vs incomplete refs unknown).
-N5 real conflicts preserved (x=m;x[0]=m[1] possible; multiple assignment
-   conflicts; explicit override overlap possible); no conflict noise on
-   single-assignment chains.
-N6 snapshot/legacy controls: pre-producer snapshot missing new facts must not
-   become exact; fresh unrelated signals exact; no stale legacy flag poisoning.
+I1 One authority per axis M1-M7; no duplicate concat/member/target-fact/
+   bridge/array resolver; no call-site special case (remove trace.py packed-
+   member case); no name/width/(1,0)/(0,0)/suffix guess; no virtual/fabricated
+   bit/element/formal nodes.
+I2 Exact lists contain only graph ids/facts; conservative/unknown deps only in
+   query_unknown.dependencies; exact-only stats never count conservative.
+I3 Target-level UNKNOWN (packed mapping, missing_driver_contract, unknown
+   layout, legacy snapshot, etc.) yields empty exact lists + precision unknown +
+   query_unknown; claims unknown before membership/edge/reachability. Exception
+   only T6: independently proven exact direct member/bit facts may remain exact-
+   only nodes under an additional parent unknown (never conservative parent ids);
+   fanout still empty+unknown per Q2.
+I4 Claims verified only from exact target facts; contradicted only when
+   negatives are exact (not UNKNOWN); no verify through incomplete DriverRef or
+   contractless edge; wrong driver exact controls.
+I5 Layout/metadata precedence both directions per §3.6; complete typed member/
+   port/array layout not overwritten; explicit unknown never widened; closed
+   placeholder shapes stay unknown_layout.
+I6 Stats/conflict/claims agree with M3 target facts and M2 projection; driver_count
+   distinct target assignment facts; multi/unconditional/conditional deterministic;
+   nearest-hop conflict for all precisions; exact-empty vs unknown distinct.
+I7 Every producer fact has producer precondition; missing/unsupported -> closed
+   enum explicit UNKNOWN (Q7 mapping); contractless edge never silently verified;
+   supported net-init never false empty; task-formal producer limitation explicit.
+I8 Snapshot 1.0: additive 4d markers + loader flags/guards; old snapshots
+   missing markers explicit unknown for affected projections (no false exact);
+   fresh snapshots exact; 4c legacy flags retained; SNAPSHOT_VERSION stays 1.0.
+I9 Version/golden: query-only Phase 1 no cache/graph bump, graph_sha unchanged,
+   query_sha update allowed; actual graph payload change (Phase 0A/0B/2/3 as
+   applicable) bumps cache+graph together with enumerated delta; graph_baseline
+   JSON recapture in producer phase with delta; no P215.5 query-golden refresh;
+   dynamic/function/runtime marker golden rows byte-identical.
+I10 R5/port connection A02 unchanged in 4d; P215.4e owns; no 4e/task-formal
+   closure claims.
+I11 Exact 4c/4b/4a/3.2*/3.3* positive controls unchanged unless explicitly
+   superseded in §7/§9 with before-fail proof; no skip/xfail/golden hiding.
+I12 Required targeted tests + static gates only; full canonical P215.6.
+N1 no fabricated ids; every returned id in graph.
+N2 no string/regex semantic decision in new code (scanner clean; iron rule 15).
+N3 unknown/legacy/ambiguous/overlap/incomplete/contractless -> explicit UNKNOWN,
+   never parent-bus/width/name fallback.
+N4 per-row negative controls: non-overlap/participation false blocks parent;
+   wrong driver contradicted only when exact; unresolved stays unknown; packedmd
+   placeholder/scalar array not promoted; pure-bus bridge no fabricated nodes;
+   array bounds mismatch unknown; snapshot old guard unknown.
+N5 real conflicts preserved (4a/4b/2e controls); single-assignment chain CF none;
+   same-location/conditional controls pinned.
+N6 snapshot/legacy controls per marker family; fresh 4d snapshot exact; old 4c
+   snapshot affected legacy unknown; 4c five flags precedence retained.
+N7 no conditionals/disjunction in matrix expected cells; exact ids/order/fields.
+N8 operation gate: Phase 0A/0B before Phase 1 before Phase 2/3; no phase depends
+   on later helper; each phase revertable.
+F1 Name/suffix/regex/width guesses; virtual nodes; defaults (1,0)/(0,0).
+F2 Second concat/literal/member/target/bridge/array implementation; call-site
+   patch in trace/profile/verification for one fixture.
+F3 Re-enable legacy DRIVER producer; add range_lift/M7/new range token (Q1
+   rejected); port-connection producer in 4d (P215.4e).
+F4 Treat UNKNOWN as empty/verified/contradicted; conservative deps in exact
+   list; verify through incomplete/contractless edge.
+F5 Hide overrides via parent dedup; count chain nodes as target facts;
+   conflict possible on single target assignment.
+F6 Fabricate task-formal nodes; claim task-formal closed; claim 4e/A02 closed.
+F7 Snapshot v2/SNAPSHOT_VERSION bump; old snapshots silently exact; refresh
+   query golden/skip/xfail; omit graph_baseline deltas from producer phases.
+F8 Alter 4c legacy flags/reasons/A02 guard/enum mapping without contract tests.
 ```
 
-### 3.6 Forbidden patterns
+### 3.6 Metadata-writer precedence and snapshot marker tables
 
-```text
-F1 Print/regex/name-suffix parsing of node ids to infer bit/element/member/
-   port/connection identity or width.
-F2 Second concat layout/parser, second member range projection, second
-   whole-target stats/conflict path, second connection/bridge builder.
-F3 Call-site patch such as adding a special case in trace.py/profile/
-   verification for one fixture shape instead of fixing the producer/outcome.
-F4 Re-enable legacy DRIVER producer or add defaults (1,0)/(0,0)/parent-bus
-   fallback; fabricate nodes for non-existent bits/elements/formals.
-F5 Treat UNKNOWN as empty/verified/contradicted; put conservative deps in
-   exact drivers/stats; verify through incomplete DriverRef.
-F6 Hide overrides via parent-bus dedup or count transitive chain nodes as
-   target drivers; conflict possible on single target assignment.
-F7 Rewrite/refresh golden or snapshot v2; add skip/xfail; claim task-formal
-   producer closed without formal-node producer.
-F8 Alter unrelated legacy guard/reason behavior (4c A02 token, legacy flags,
-   marker-only dynamic/function/runtime golden rows).
-```
+Metadata-writer precedence (`apply_ref_layout`/`_apply_meta_to_node`; both
+directions, P2-6):
+
+| Existing node state | Incoming meta | Action | Reason |
+|---|---|---|---|
+| explicit authoritative unknown (`layout_source=="unknown"`, no member/port authority) | known width/signed | **keep unknown** (no backfill) | 4c D9 explicit unknown authoritative |
+| complete typed packed_member / port / array-element semantic layout | width-None meta from parent chain | **preserve existing layout/extra**; do not write `layout_source` unknown | R3 P1-3 / 3.3d port authority |
+| placeholder `None` or `(1,0)` non-authoritative | known semantic width/signed | write known + `layout_source="semantic"` | sole writer fills placeholder |
+| known semantic/known declaration | conflicting different known width | keep existing known; emit diagnostic if needed | 3.3b known preserves |
+| parent node absent | width-None meta | create explicit unknown node (`width=None`, `layout_source="unknown"`) only if no authority; never fabricate default width | explicit unknown |
+| parent node existing authoritative | width-None meta | preserve parent, no sibling downgrade | parent materialization rule |
+| complete packed_member parent | later complete struct layout | preserve/refresh only if matching semantic layout (struct pass authority) | p.a/p.b positive controls |
+
+Snapshot marker/fact-family mapping (P1-2; additive 1.0, SNAPSHOT_VERSION 1.0):
+
+| Snapshot marker | Fresh value | Legacy flag | Affected predicate (shared) | Fresh reason | Old-marker-missing reason |
+|---|---|---|---|---|---|
+| `concat_layout_authority` | `p215.4d-concat-v1` | `legacy_concat_layout` | target/parent/member depends on concat IR/LHS concat/struct literal shape | none (exact/unknown per graph) | `legacy_snapshot_exactness_layout` |
+| `bridge_layout_authority` | `p215.4d-bridge-v1` | `legacy_bridge_layout` | target/edge is bridge node/placeholder/CONNECTION bridge shape | none | `legacy_snapshot_exactness_layout` |
+| `array_element_authority` | `p215.4d-array-v1` | `legacy_array_element_layout` | target is array root/element/array_count shape | none | `legacy_snapshot_exactness_layout` |
+| `driver_contract_authority` | `p215.4d-driver-v1` | `legacy_driver_contract_layout` | deciding edge contractless/missing_driver/synthesized-no-contract/incomplete ref, or initializer target evidenced in expr_trees/assignments with missing typed facts | `missing_driver_contract` (fresh contractless) / unknown_layout (incomplete ref) | `legacy_snapshot_exactness_layout` |
+
+New closed reason kind: `legacy_snapshot_exactness_layout` (one new kind, total
+22; existing 21 + 5 legacy kinds semantics unchanged; response enum/rank/
+`NEW_QUERY_UNKNOWN_KINDS`/claim unknown_kind/JSON contract/registry/capabilities/
+snapshot surface tests updated in Phase 0A same batch; P215.5 docs sync).
+Precedence: existing 5 4c legacy kinds higher priority than new kind; legacy
+marker kinds before bit_node_missing/unknown_layout/missing_driver_contract.
+Old 4c snapshot fixtures per family prove explicit UNKNOWN; fresh 4d snapshots
+with current markers prove exact controls.
 
 ## 4. Task/design review requirement
 
-```text
-Independent read-only design review MUST review this task card, Rule Card
-(§3), residual inventory (§5), sequencing (§6), matrix (§7), cache/snapshot
-plan (§10) and closure criteria (§11) before any implementation. Design
-reviewer must be a separate worker/session (CODE_REVIEW_PROTOCOL). P0/P1 must
-be closed and re-reviewed before implementation; implementation then requires
-independent WIP review and frozen-tree closure review. The design worker does
-not self-approve.
-```
+Independent read-only **design re-review** must review this r2 card before any
+implementation; P0/P1 must be closed and re-reviewed (P1-1..P1-6 + P2-1..P2-7
+disposition). Implementation then requires independent WIP review and
+frozen-tree closure review per CODE_REVIEW_PROTOCOL; design worker does not
+self-approve. No code/tests/tools/PLAN/CURRENT_TODO/CLAIMS/INDEX edits in this
+design-only phase.
 
-## 5. Exhaustive residual-family inventory
+## 5. Exhaustive residual-family inventory (P215.4d scope)
 
-Ordering legend: Phase A (query/outcome/target-fact/cleanup), Phase B (concat),
-Phase C (bridge/array producer), Phase D (driver contract/per-ref metadata),
-Phase E (port/connection provenance). Dependencies are listed per family.
+R5 is intentionally absent (P215.4e handoff, §0.2). Ordering links to §6.2.
 
 ### R1 — Typed concat endpoints/segments/literals and exact claims
 
-Files / lines (current at `f3d3a327`):
+Files/lines:
 
-- `src/sv_query/trace/core/concat_layout.py:27-134` — sole typed IR flatten/
-  pair/signal_part machinery today; `_subexpr` returns None for unknown/literal
-  subrange (`:73-92`), `pair` returns None for unknown/mismatched widths
-  (`:95-122`).
-- `src/sv_query/trace/core/extractors/assign_extractor.py:300-395`
-  `_handle_concat_assign`: only when both LHS/RHS IR are `Concat`; emits
-  pairwise intermediate nodes `width=(width-1,0)`, parent None (`:367-376`) and
-  coarse DRIVER edges (`:377-380`); no typed markers, no literal node
-  materialization; safe-layout branch returns True (`:383-387`); old leaf zip
+- `src/sv_query/trace/core/concat_layout.py:27-134` — sole IR flatten/pair/
+  signal_part; `_subexpr` (`:73-92`) returns None for literal/unknown subrange;
+  `pair` None for width mismatch/unknown (`:95-122`).
+- `assign_extractor.py:300-395` `_handle_concat_assign`: only both sides IR
+  `Concat`; intermediate nodes `width=(width-1,0)`, parent None (`:367-376`);
+  coarse DRIVER edges (`:377-380`); no typed markers/literals; old leaf zip
   unreachable (`:392+`).
 - `assign_extractor.py:539-592` `_handle_normal_assign`: `assign h={c,4'hA}`
-  takes normal path; `_resolve_rhs_signals` yields signal `c` only, one edge
-  `top.c -> top.h` with expr IR; `_ref_meta_map` (`:593-604`) per-leaf map
-  unused for literal segment facts.
-- `src/sv_query/trace/core/builder/passes/expression_ir.py:6-24`
-  `_concat_targets` (LHS concat only), `:42-67` assignment IR storage,
-  `:92-118` per-location attach.
-- `src/sv_query/trace/core/builder/passes/endpoint_compiler.py:286-310`
-  `_compile_edge`: concat parent edge has `SignalRef(top.c)/SignalRef(top.h)`
-  endpoints and COARSE precision (width 4 vs 8) -> returns None; no typed bit
-  plan. `:357-389` markers only set `typed_parent` for literal/repeat; `:438-466`
-  `apply_endpoint_edge` creates nodes/edges but no ResolvedDriver.
-- `src/sv_query/trace/core/query/query_provenance.py:898-928`
-  `_missing_target_unknown`/`_resolve_from_base`: missing `h[8]` -> `bit_unknown`
-  `bit_node_missing`; never consults expression IR `Concat` or parent segment
-  facts.
-- `src/sv_query/trace/core/query/expr_bit_mapping.py:400-480` IR bit mapping
-  exists (`_map_source_ir`, `_expr_dst_bits_outcome`) but requires the target/
-  source bit node to exist and an edge with matching src/dst; unreachable for
-  unmaterialized h bits.
-- `src/sv_query/trace/core/query/signal_traversal.py:521-571` direct source
-  plan uses IR only once a bit target exists.
+  normal path yields single coarse `top.c->top.h` edge with Concat IR; non-
+  concat RHS concat LHS (`assign {a,b}=c`) goes through normal/concat handlers
+  creating synthetic `top.{a,b}` node + `lhs_not_single_ref` unsupported
+  contract (probe §2; test_p215_2_5_unsupported.py:10-22; test_p215_3_3c:347-359
+  call-assign separate boundary).
+- `assign_extractor.py:593-663` `_ref_meta_map/_ensure_source_node`; `:664-698`
+  selected destination meta.
+- `builder/passes/expression_ir.py:6-24` `_concat_targets` (LHS concat only),
+  `:42-67` assignment IR storage, `:92-118` per-location attach.
+- `builder/passes/endpoint_compiler.py:120-230` `_parse_literal/_literal_
+  mappings/_compile_literal/_compile_repeat`; `:286-310` `_compile_edge` sees
+  coarse endpoints (SignalRef(c)/SignalRef(h) width mismatch) -> None;
+  `:357-389` markers; `:438-466` apply_endpoint_edge no ResolvedDriver.
+- `query/query_provenance.py:898-928` missing target -> `bit_unknown`
+  `bit_node_missing`; never consults concat IR/segments.
+- `expr_bit_mapping.py:400-480` IR mapping only when target/source nodes exist.
+- `query/bit_algebra.py:44-88` `parse_const_token/const_bit_id` (query-side
+  parser/helper; see M1 literal authority).
+- Tests: `test_p215_4a_query_provenance.py:354-475` concat/literal/struct
+  residuals; `test_p215_4c_typed_first_query.py:280-315` F-CONCAT-UNKNOWN;
+  `test_p198_4_concat_layout.py:120-180` (2 baseline reds noted §9);
+  `test_p198_11_concat_ir.py`; `test_p215_3_3c_call_assign_layout.py:347-359`.
 
-Current behavior / proof gap:
+Current/proof gap (probe §2): h bit queries all bit_unknown; direct literal
+control exact; LHS remainder y[1]/y[2] bit_unknown with intermediate y[2:1]
+parent-None/no metadata; p={x,8'h00} p.b exact empty (literal missing), p.b[0]
+bit_unknown; concat LHS non-concat synthetic `top.{a,b}` unsupported; literal
+canonicalization split across adapter/get_signal, endpoint_compiler parser and
+bit_algebra helper (P2-4).
 
-- `assign h={c,4'hA}`: no `top.h[8..15]` nodes; `top.h[8]/[11]/[12]/[15]`
-  all `[]`/`bit_unknown`/`bit_node_missing`; literal `4'hA` and signal segment
-  `c` both lost to bit queries and claims (probe §2).
-- `assign p={x,8'h00}` (packed struct destination): `top.p.a` gets parent source
-  `top.x` (true participation), `top.p.b` is exact empty with stats 0/claim
-  `top.x` contradicted, but the literal `8'h00` is not a graph fact; `p.b[0]`
-  absent; whole `top.p` misses literal segment; member stats/literal claims
-  wrong (false empty, not UNKNOWN).
-- `assign {y[3],y[2:0]}={a[2:0],b}`: `top.y[2:1]` intermediate width (1,0)
-  parent None; `top.y[1]/[2]` absent -> bit_unknown (see R6).
+Target: M1 shared concat plan covers complete layouts (RHS/LHS/literals/nested/
+slices; compatible non-concat RHS) using canonical declared destination bits
+and shared literal authority (whole literal `W'dVALUE` e.g. `4'd10`, `8'd0`,
+`8'd170`, `12'd2651`; bits `1'b0/1'b1`; unsupported x/z/unsized no plan).
+h[8]=`1'b0`, h[11]=`1'b1`, h[12]=`top.c[0]`, h[15]=`top.c[3]` exact; whole h
+facts include `top.c` + literal `4'd10` segment; LHS remainder y[3]=a[2],
+y[2]=a[1], y[1]=a[0], y[0]=b exact; concat-to-struct p.a exact x segment,
+p.b exact literal `8'd0`/bits `1'b0`; `assign {a,b}=c` (4-bit c -> 2+2) exact
+b=c[1:0], a=c[3:2]; width-mismatch/dynamic/unsupported explicit unknown no
+synthetic exact node. P215.3.3c call-assign concat synthetic placeholder stays
+unchanged control (no concat IR layout).
 
-Target behavior:
-
-- One typed concat plan over `concat_layout` + Expression IR covers concat RHS/
-  LHS with complete layout: materialize canonical destination/source bit nodes
-  and literal/repeat CONST facts through the existing literal/repeat + typed
-  edge factory; attach typed provenance + complete ResolvedDriver contract
-  (R7). `h[8..15]` exact: `h[8]=1'b0`, `h[11]=1'b1`, `h[12]=c[0]`,
-  `h[15]=c[3]`; exact driver/conflict/stats/claims; whole `top.h` target facts
-  include `top.c` and literal `4'hA` segment/source (canonical literal id)
-  without duplicate transitive facts.
-- LHS concat/remainder: canonical destination bits `y[3], y[2], y[1], y[0]`
-  under declared `top.y` (parent/pbs/pbe/br) driven by `a[2],a[1],a[0],b`
-  respectively; fanin y[1]/y[2] exact; claims verified/contradicted exactly.
-- Concat-to-struct: typed parent bit facts + M2 member range projection gives
-  `p.a` exact `x` segment and `p.b` exact literal `8'h00` (bits `1'b0`);
-  `p.b[0]` exact `1'b0` (not virtual/absent); member stats count literal
-  source; claims `p.b<-top.x` still contradicted (proven nonparticipation),
-  `p.b<-8'h00`/bit claims verified; whole `p` includes both segment facts.
-- Refused/unknown concat shape: explicit unknown existing kind; no fabricated
-  nodes; M7 range-lift may return covering exact range facts only as coarse
-  range answer (R6).
-
-Owner boundary: producer (`assign_extractor`/`concat_layout`/
-`expression_ir`/`endpoint_compiler`/typed edge factory) owns concat facts;
-query (M2/M3/M7) consumes exact facts; no query-side concat parsing.
-
-Negative controls: direct literal whole/bit target `d` unchanged exact;
-class-3 repeat/literal controls unchanged; concat width mismatch/dynamic/
-unsupported subrange stays unknown, no partial fabricated node; nested concat
-with known widths exact; empty literal segment nonexistent; wrong driver
-claims contradicted only when exact.
-
-Ordering/dependency: Phase B, depends on R8 metadata authority (M5) for
-`_ref_meta_map`/parent layout not overwritten and R7 typed edge contract; M1
-plan shared with R6; R5 bridge may consume concat connection expressions later.
+Owner: producer M1; query consumes exact facts. Negative controls: direct
+literal controls unchanged; repeat/cast controls; mismatch/dynamic unknown; no
+fabricated bits; wrong claims contradicted only exact. Ordering/dependency:
+**Phase 2**, depends Phase 0A metadata/literal authority + 0B edge contract +
+Phase 1 M2/M3 projection; shares M1 with R6.
 
 ### R2 — Outer bridge semantic width/parent/bit metadata and typed bridge endpoints
 
-Files / lines:
+Files/lines:
 
-- `src/sv_query/trace/core/builder/passes/bit_expansion.py:17-137`
-  `expand_bus_conn_bit_bridges`: bus<->bus only when both sides have bit nodes
-  (`:53-65`); loops `range(lo,hi+1)` by same index without LSB offset alignment
-  (`:55-67`); no edge endpoints/provenance (`:64-69`). Slice branch `:71-137`:
-  parses slice endpoint with regex, aligns by declared LSB (`:93-121`), creates
-  slice-side bit node with `width=None` and no parent/bit metadata
-  (`:119-129`), adds CONNECTION edge with no endpoints (`:131-135`); explicitly
-  does not add BIT_SELECT aggregation edge.
-- `bit_expansion.py:344-482` `synthesize_missing_bit_bridges`: mode `one`
-  partial bit synthesis; `ensure_bit` (`:388-413`) creates width (0,0),
-  parent=base, `parent_bit_start=bit`, `parent_bit_end=bit`, `bit_range=[bit]`;
-  loops `for i in range(w)` (`:464-470`) using w as width but raw 0..w-1, wrong
-  for nonzero-LSB buses; array_count branch (`:455-466`) routes array elements
-  through `ensure_bit` (see R9).
-- `src/sv_query/trace/core/connection_extractor.py:455-500` coarse CONNECTION
-  edges (`assign_type="connection"`) with no endpoint refs/provenance.
-- `src/sv_query/trace/core/query/query_provenance.py:639-667` classifies
-  width-None bridge node unknown_layout; placeholder range node `top.y[7:4]`
-  extra `{placeholder:True, placeholder_reason:'edge endpoint not declared',
-  kind_origin:'edge_placeholder'}` (probe §2).
+- `bit_expansion.py:17-137` `expand_bus_conn_bit_bridges`: bus<->bus only both
+  have bit nodes (`:53-65`), same-index loop (no LSB offset alignment), no edge
+  endpoints; slice branch `:71-137` regex parse, LSB align, creates slice bit
+  node `width=None` no parent/pbs/pbe/br (`:119-129`), CONNECTION edge no
+  endpoints (`:131-135`), no BIT_SELECT aggregation.
+- `bit_expansion.py:344-482` `synthesize_missing_bit_bridges`: mode `one`;
+  `ensure_bit` (`:388-413`) width(0,0), parent/pbs/pbe/br; loops `range(w)`
+  raw 0..w-1 (`:464-470`, wrong nonzero-LSB); array_count branch `:455-466`
+  (R9).
+- `connection_extractor.py:455-500` coarse CONNECTION edges no endpoints.
+- `query_provenance.py:639-667` width-None bridge -> unknown_layout; placeholder
+  range `top.y[7:4]` extra placeholder edge_placeholder.
+- Tests: `test_p215_4b_residuals.py:208-227` local/outer bridge;
+  `test_accuracy_a1_a2.py` (slice/bus bridge controls, including old pure-bus
+  expectation note §9); `test_p198_4_concat_layout.py` not bridge.
 
-Current behavior:
+Current/proof gap: slice bridge top.y[4]/[7]/whole unknown_layout empty; local
+u_sub.y[0] exact `[top.a[0],top.u_sub.a[0]]` depth default/depth1
+`[top.u_sub.a[0]]`; pure bus mode-one no bit nodes bit_unknown; nonzero-LSB
+mapping wrong raw indices.
 
-- Slice bridge `sub u_sub(.y(y[7:4]))`: `top.y[4]/[5]/[6]/[7]` width None,
-  parent None, extra {}; edge `top.u_sub.y[0] -> top.y[4]` CONNECTION;
-  `top.y[4]/[7]/top.y` fanin `[]` `unknown_layout`; local
-  `top.u_sub.y[0]` exact `[top.a[0],top.u_sub.a[0]]` dc1 conflict none.
-- Pure bus connection `sub u(.y(y))` mode one: no bit bridge nodes; fanin
-  `top.y[3]/top.u.y[3]` `[]` `bit_node_missing`; whole `top.y=[top.u.y]` exact.
-- Nonzero-LSB bus bridge would map raw indices/incorrect offset (probe not
-  covered by existing tests; structural code).
+Target: M4 bridge builder sets semantic node metadata `(0,0)`/parent declared
+bus/pbs/pbe physical index/br/signedness; positional LSB mapping `src_lo+off ->
+dst_lo+off` (bus<->bus) and declared slice parent/range offset (bus<->slice);
+ascending/nonzero-LSB by declared layout; standalone typed bridge CONNECTION
+endpoints (`src_end`/`dst_end` BitRef/RangeRef or bridge record helper) authored
+in Phase 0B; no fabricated nodes when width/offset unknown/mismatch. For slice
+fixture: top.y[4] node parent top.y pbs/pbe4 br[4]; depth1 fanin `[top.u_sub.
+y[0]]`, default `[top.u_sub.a[0], top.a[0]]`, resolution exact precision bit,
+no query_unknown; claim top.y[4]<-top.u_sub.y[0] verified depth1, transitive
+top.y[4]<-top.a[0] verified default; local bridge unchanged. Nonzero-LSB
+fixture `logic [15:8] y` slice `.y(y[15:12])`: top.y[12] pbs/pbe12 etc driven
+by u.y[0] mapped from top.a[0]. Pure bus mode-one no fabricated nodes remains
+explicit bit_unknown/unresolved_layout; P215.4e later may add port connection
+facts but 4d does not.
 
-Target behavior:
+Owner: M4 producer; query consumes metadata/bridge edges. Negative controls:
+pure bus/unknown width/mismatch no nodes/unknown; placeholder range no exact;
+no BIT_SELECT pollution; local bridge exact; 4c A02 guard unchanged (out of
+scope). Ordering/dependency: **Phase 3**, depends Phase 0A metadata + Phase 0B
+bridge endpoint schema + Phase 1 target facts; shares M4 with R9.
 
-- M4 bridge builder sets semantic node metadata for every created bridge bit:
-  width `(0,0)`, `parent=declared_base`, `parent_bit_start/end=physical
-  index`, `bit_range="[i]"` (or slice range for range nodes), signed inherited;
-  no placeholder/unknown layout for known declared bus+slice offset.
-- Bus<->bus and bus<->slice mapping uses declared LSB offsets/widths: equal
-  width positional mapping `off=0..w-1` from each side's declared LSB
-  (`src_lo+off -> dst_lo+off`), matching Verilog connection semantics; slice
-  connection uses declared slice parent base/range from semantic endpoint or
-  placeholder range metadata (not node-name parsing for declaration layout);
-  nonzero-LSB and ascending ranges handled by declared layout.
-- CONNECTION bridge edges carry typed endpoint provenance (src_end/dst_end
-  BitRef/RangeRef or shared typed connection record) and deterministic mapping
-  identity; no invented bit nodes when either declared width/layout unknown or
-  width mismatch (explicit unknown).
-- Slice bridge top.y[4] exact query/claim chain:
-  `top.y[4] -> top.u_sub.y[0] -> top.u_sub.a[0], top.a[0]` (exact drivers
-  `[top.u_sub.a[0], top.a[0]]` or per traversal semantics, dc/conflict clean,
-  claim `top.y[4]<-top.u_sub.a[0]`/`top.u_sub.y[0]<-top.a[0]` verified); no
-  alias duplicate dc=0/false conflict; whole `top.y` target facts via M3.
-- Pure bus mode-one no bit nodes remains explicit unknown (no fabricated
-  nodes); if R5 typed connection plan materializes exact bit facts for known
-  port connection, query becomes exact via that plan (not legacy bridge).
-- Nonzero-LSB bus bridge (`logic [7:0] a; logic [15:8] b; ...` or slice
-  `u.y(y[15:12])`) maps physical declared indices correctly; unknown/mismatch
-  negative stays unknown.
+### R3 — Positive/nested/known packed-member layout, member stats/claims, direct-member precedence
 
-Owner boundary: producer `bit_expansion`/connection typed plan (M4); query
-metadata precedence unchanged; legacy snapshot flags retain unknown.
+Files/lines:
 
-Negative controls: `top.y[7:4]` placeholder range node remains non-exact
-placeholder where no semantic node created; unknown-width/width-mismatch bus
-or slice -> no fabricated bridge node, explicit unknown; internal local bridge
-control exact; no BIT_SELECT aggregation edge pollution for slice bridge bits
-(parent-bus query remains exact graph facts, not polluted by bridge bits);
-pure-bus no fabricated nodes.
+- `builder/passes/struct_layout.py:53-285` member layout creation;
+  `:189-225` `_sync_member_refs`; `:361-384` expand_struct_assignments manual
+  ResolvedDriver.
+- `semantic/layout_resolver.py:359-420` `_write_ref_width/_apply_meta_to_node/
+  apply_ref_layout` (`:376-388` unconditional layout_source semantic/unknown);
+  `:395-402` parent materialization.
+- `semantic/scope_resolver.py:140-146` `_layout_named_value` symbol-based
+  member meta width None -> p.a wipe.
+- `assign_extractor.py:620-698` source/destination apply_ref_layout.
+- `query_provenance.py:531-562` `_classify_packed_member`; `:601-667` typed/
+  unmarked/closed placeholder.
+- `signal_traversal.py:67-119` dedup; `:121-269` recursive; `:283-303` child
+  expansion; `:353-413` member participation/lift; `:573-616` parent bit
+  drivers; `:796-899` depth1 `_find_drivers`.
+- `expr_bit_mapping.py:578-631` `packed_member_source_participates`,
+  `_packed_member_parent_mapping_unknown`, `packed_member_unknown_parent`.
+- `trace_common.py:369-414` `_stats_nodes/_parent_edge_counts`; `:439-461`
+  `_without_covered_bits/_aggregate_covered`; `:489-619` driver sets;
+  `:651-683` `driver_stats_outcome` raw path no target unknown check.
+- `signal.py:158-177` fanout target unknown ignored; `:271-276` fanin early
+  unknown; `:83-107` `trace()` precision uses classify_node even when unknown
+  (P2-7); `graph_session.py:215-266`; `trace.py:545-552` CLI special-case.
+- Tests: `test_p215_4b_residuals.py:117-235,320-480`;
+  `test_p215_4c_typed_first_query.py:367-420` packed controls;
+  `test_p200_03_struct_layout.py` (9 baseline failures P1-3: lines 37,63,89,
+  107,119,170,185,201,273).
 
-Ordering/dependency: Phase C, depends R5 typed connection provenance for
-connection edge contract; R9 shares bridge builder; R8 metadata for declared
-bus/port layout; R1/M1 maybe for slice expressions? No.
+Current/proof gap (probe §2): direct/nested known member controls exact, but
+nested whole s.i/s depth1 [] vs default [d], stats0, claim contradicted; p={x,
+8'h00} p.b false exact empty/p.b[0] bit_unknown; explicit p.a[0]=y wipes p.a
+layout_source unknown; struct copy p2=p1 direct member edge p1.other->p2.data
+but query p2.data []+unknown (9 p200_03 failures); unknown mapping raw stats
+1/2 no unknown; fanout/Session parity missing; metadata writer overwrites/
+backfills directions undefined.
 
-### R3 — Positive/nested/known packed-member layout, member stats/claims
+Target: M2 direct-member precedence (T5/T6 details): exact direct member/bit
+facts and exact parent-expansion member edges dominate redundant whole-parent
+coarse edge (no unknown; fixes 9 p200_03 cases: p2.data exact `[top.p1.other]`,
+p2<-p1.data contradicted, chain p3.data includes p2.data/p1.data/din, port
+structs, block/named/generate, single member, nested recursion; unequal
+partition/widening negatives stay empty/unknown not verified). If distinct
+undecidable parent assignment remains: no direct fact -> empty+unknown; direct
+complete fact present -> direct exact nodes retained + unknown+parent deps,
+precision unknown, claims unknown; fanout empty+unknown per Q2. M2 projection
++ M3 stats/claims/depth parity for nested/whole members; literal member facts
+via R1; metadata writer both-direction precedence §3.6; raw driver_stats
+target unknown check; remove trace.py special-case; SignalTracer.trace()
+outcome precision parity.
 
-Files / lines:
-
-- `src/sv_query/trace/core/builder/passes/struct_layout.py:53-285`
-  `apply_packed_member_layout`: creates member nodes width/bit_range/parent/pbs/
-  pbe/extra `packed_member=True`; `_sync_member_refs` (`:189-225`) updates refs
-  when width known; `:361-384` expand_struct_assignments manual ResolvedDriver.
-- `src/sv_query/trace/core/semantic/layout_resolver.py:359-420`
-  `_write_ref_width/_apply_meta_to_node/apply_ref_layout`: `_apply_meta_to_node`
-  unconditionally sets `extra.layout_source = semantic if width is not None
-  else unknown` (`:376-388`); `apply_ref_layout` materializes parent metas
-  (`:395-402`).
-- `src/sv_query/trace/core/semantic/scope_resolver.py:140-146`
-  `_layout_named_value` uses symbol `_symbol_layout`; struct member NamedValue
-  meta width None -> overwrites parent member layout to unknown in
-  `packed_bit_child` probe.
-- `assign_extractor.py:620-698` `_apply_source_layout`/`_selected_destination_meta`
-  apply selected meta to destination/source parent chain (`:664-698`).
-- `src/sv_query/trace/core/query/query_provenance.py:531-562`
-  `_classify_packed_member`; `:601-667` typed/unmarked classification.
-- `signal_traversal.py:67-119` `_dedup_child_drivers`; `:121-269` recursive
-  driver traversal; `:283-303` `_expand_bit_children`; `:353-413` member
-  participation/lift; `:573-616` `_trace_parent_bit_drivers`; `:796-899`
-  `_find_drivers` (depth1 does not expand member/bit children -> nested whole
-  member depth1 [] while default [d]).
-- `src/sv_query/cli/core/semantic/trace_common.py:369-383` `_stats_nodes`;
-  `:392-414` `_parent_edge_counts` (member participation); `:439-461`
-  `_without_covered_bits/_aggregate_covered`; `:489-619` `_driver_sets`/
-  `_bit_driver_sets`/`_whole_target_driver_sets`; `:651-683`
-  `driver_stats_outcome` raw path does not check target-level packed-member
-  unknown.
-- `expr_bit_mapping.py:578-631` `packed_member_source_participates`/
-  `packed_member_unknown_parent`/`packed_member_has_unknown_parent_mapping`.
-- `src/sv_query/trace/core/query/signal.py:158-177` `_resolve_fanout_target`
-  merges packed-member unknown into `target.unknown` but `trace_fanout_outcome`
-  (`:136-156`) ignores it; `trace_fanin_outcome` (`:271-276`) returns early
-  unknown.
-- `src/sv_query/cli/core/semantic/trace.py:545-552` CLI special-case sets
-  precision unknown for packed-member mapping without query_unknown.
-- `src/sv_query/graph_session.py:215-266` projection uses outcome; no fanout
-  unknown today.
-- `docs/dev/P215_4B_RESIDUALS.md:160-176` residual list; 4c F-PACKED-MEMBER
-  controls.
-
-Current behavior (probes §2):
-
-- Direct/nested known member basic controls exact (`top.s.f`/`top.s.g`/
-  `top.s.i.f`), but `top.s.i`/`top.s` whole member depth1 `[]` vs default
-  `[top.d]`, stats 0, claim `top.d` contradicted (fanin/claim/stats disagree).
-- `p={x,8'h00}`: `p.b` exact empty/stats 0 (literal fact absent); `p.b[0]`
-  bit_unknown; `p.a` explicit bit child wipe to `layout_source unknown` ->
-  entire member and parent become `unknown_layout`; depth1/default diverge.
-- Unknown parent mapping: fanin unknown `packed_member_unknown_mapping`, but raw
-  `driver_stats_outcome` count 1/2 no unknown; fanout unknown absent; CLI/compact
-  no query_unknown; GraphSession loads precision bus no query_unknown.
-- Packed member stats `_driver_sets` uses whole-target accounting for multi-bit
-  member; `_backfill`/`_without_covered_bits` hides overrides (R4 overlap);
-  nested/whole member target facts incomplete.
-
-Target behavior:
-
-- M2/M3 shared member/range projection: member/whole member target facts map
-  member range to parent typed bit/segment facts or direct member facts;
-  literal member facts from M1; explicit bit child keeps parent layout and adds
-  its own fact (base + child sources, conflict possible where overlapping);
-  depth1/default direct target facts agree on member/whole nested target
-  (nested `top.s.i` direct drivers `[top.d]` dc1 conflict none, stats 1,
-  claim `top.s.i<-top.d` verified when fully driven? If partial member `s.g`
-  undriven, whole `s` drives only `d` bits; direct driver dependency fact
-  `top.d` still exact participation; stats/conflict rule must match M3; pin
-  with fixtures).
-- `p={x,8'h00}`: `p.a` exact `x` segment/participation; `p.b` exact literal
-  `8'h00` (bits `1'b0`), stats counts literal, `p.b[0]=1'b0` exact; p whole
-  target facts include both; claims correct.
-- Explicit `p.a[0]=y` with known parent: `p.a` stays known member bus; `p.a[0]`
-  exact drivers from explicit `y` and parent base `x[0]` (fanin, stats/conflict),
-  claims verified/conflict; no `layout_source unknown` overwrite; parent `p`
-  whole remains known (not unknown_layout).
-- Unknown parent mapping: M6 target-level unknown for fanin and fanout; stats
-  from raw or outcome both return exact-subset counts with unknown; conflict
-  unknown; CLI/compact/GraphSession/profile parity with query_unknown
-  `packed_member_unknown_mapping`; no conservative ids in exact lists; explicit
-  bit child under unknown parent remains unknown claims, resolution identity.
-- Remove CLI precision-only special-case by consuming outcome unknown; no
-  duplicate guard.
-
-Owner boundary: query metadata/stats/claims (M2/M3/M6) + metadata writer fix
-(`layout_resolver`/`scope_resolver`) + concat producer literal facts (R1);
-graph producer struct layout retains layout ownership; no new query fallback.
-
-Negative controls: internal packedmd `top.arr[1]` stays unknown_layout;
-unknown mapping stays unknown; partial member doesn't fabricate absent driver;
-known direct member control exact; nonparticipating member `p.b<-x`
-contradicted (not unknown); no parent layout wipe; scalar array/unpacked
-struct controls exact; golden marker rows unchanged.
-
-Ordering/dependency: Phase A (query/stat/projection/metadata writer), depends
-R8 for metadata precedence and R1 for literal facts; R10 merged here; R5
-doesn't block.
+Owner: M2/M3/M6 + metadata writer; graph struct layout owner retains layout.
+Negative controls: internal packedmd arr[1] unknown_layout; unknown parent
+mapping stays unknown/empty; explicit partial under unknown retains direct
+facts but unknown claims; nonparticipating p.b<-x contradicted; parent layout
+not wiped; scalar/unpacked struct/array controls exact; marker golden rows
+unchanged. Ordering/dependency: **Phase 1** (query/projection) + writer part
+**Phase 0A**; literal facts Phase 2; p200_03 controls pass after Phase 1.
 
 ### R4 — Target-level whole-target override / whole-bus chain driver facts
 
-Files / lines:
+Files/lines:
 
-- `trace_common.py:369-383` `_stats_nodes` (includes BIT_SELECT children?);
-  `:439-461` `_without_covered_bits`/`_aggregate_covered`; `:489-496`
-  `_driver_sets`; `:533-619` `_bit_driver_sets`/`_whole_target_driver_sets`;
-  `:668-683` `driver_stats_outcome`.
-- `src/sv_query/cli/core/semantic/condition_analysis.py:262-320`
-  `_nearest_driver_distance`, `_dedup_conflict_items`, `driver_conflict_facts`,
-  `driver_conflict_analysis`.
-- `trace.py:581-598` conflict items gated by `facts.precision == "bit"` (whole
-  bus uses full list).
-- `signal_traversal.py:39-119` `_collect_all_drivers`/`_dedup_child_drivers`;
-  `:121-269` recursive whole target; `:283-303` child expansion;
-  `:370-413` parent bus lift.
-- `verification.py:450-490` `verify_driver` depth1/transitive; `_subdriver_claim_unknown`
-  `:430-448`.
-- `docs/dev/P215_4_QUERY_PROVENANCE.md:140-193` residual wording; 4a/4b
-  residual tests `test_p215_4a_query_provenance.py:415-440`,
-  `test_p215_4b_residuals.py:229-248`, `test_p215_4a_query_provenance.py:381-400`.
+- `trace_common.py:369-461,489-683` stats/driver sets/without_covered_bits/
+  driver_stats_outcome; `condition_analysis.py:262-320` conflict facts/analysis;
+  `trace.py:581-598` conflict gated by precision bit.
+- `signal_traversal.py:39-119,121-269,283-303,370-413` recursive/dedup/child.
+- `verification.py:450-490` verify_driver; `_subdriver_claim_unknown`.
+- `test_p215_4a_query_provenance.py:381-440`; `test_p215_4b_residuals.py:
+  208-248,452-480`; `scope_contract` modules m_same_const/m_same_cond/
+  m_multi_branch/m_always_comb/m_always_ff (probe §2 values); `test_p215_2_drivers.
+  py` driver contract controls.
 
-Current behavior (probe §2):
+Current/proof gap (probe §2): whole w depth1 `[top.a]`/default `[top.a,top.a[3]]`
+hides explicit a[4], w<-a[4] transitive contradicted; slice override whole u
+hides override; wire_ext b conflict possible chain noise; procedural/conditional
+counts currently as probed.
 
-- `w=a; w[3]=a[4]`: whole `top.w` depth1 `[top.a]`, default `[top.a,top.a[3]]`
-  conflict possible, hides explicit `a[4]`; `w[3]` `[a[3],a[4]]` conflict
-  possible; claim `w<-a[4]` transitive contradicted; `w<-a[3]` verified.
-- `u=a; u[1:0]=a[7:6]`: whole `top.u=[top.a]` hides override; bit `u[0]`
-  `[a0,a6]` conflict possible; `u[1:0]=[a7:6]`.
-- `a=4'b1010; b=a`: whole `top.b` depth1 `[top.a]`, default `[4'b1010,top.a]`
-  conflict possible, dc1 multi false; single target assignment falsely
-  conflict; chain `m->x->y` whole y `[const,m,x]`; whole stats/conflict
-  inconsistent with nearest-hop bit behavior.
-- `test_known_residuals_remain_explicit`/4b tests pin old behavior as boundary.
+Target: M3 target-fact resolver + Q3 canonical rules: whole w `[top.a,
+top.a[4]]`, whole u `[top.a,top.a[7:6]]`; depth1/default both include explicit
+target override facts; driver_count=distinct target assignment facts (base+
+override = 2; conditional branch groups as one assignment where existing C-243
+grouping applies; unconditional counts as existing semantics); multi true iff
+>=2 unconditional; conflict possible overlap; claims base/override verified;
+wire_ext whole b target fact top.a dc1 multi false CF none (recursive upstream
+node at distance>1 allowed but not counted/conflict; claim b<-top.a verified,
+b<-4'b1010 transitive verified); chain m/x/y no false CF. Pin Q3/procedural
+controls in F-PROCEDURAL-COND-CONTROLS: same_const [1'b0,1'b1] (2,true,false);
+same_cond [a,b,c] (3,true,false); multi_branch [a,b,c] (3,false,true);
+conditional override y/y[0] [a,b]/[a0,b0] (2,false,true); continuous double
+assign y/y[0] [a,b]/[a0,b0] (2,true,false). Remove `_without_covered_bits`
+override hiding/`precision=="bit"` gate; rename/document `_legacy_driver_sets`.
+Owner query-only. Negative controls: real conflict x=m;x[0]=m[1] possible;
+single assignment none; same-root overlap dedup; scalar fills; no fabricated
+nodes. Ordering/dependency: **Phase 1**, M3 prerequisite for R3 stats/claims
+and R1/R2/R9 target-fact tests.
 
-Target behavior:
+### R6 — Concat-remainder empty-fanin (closed via M1 materialization ONLY; Q1)
 
-- M3 shared target driver-fact resolver computes direct target assignment facts
-  for whole/bus/slice/bit/member/element targets from graph edges covering
-  target bits (target whole edge + typed child bit/slice/member edges), keyed
-  by assignment identity/coverage/condition/source ref:
-  * whole assignment `w=a` yields base source fact top.a over full range;
-    explicit `w[3]=a[4]` yields override source fact top.a[4] at bit3; whole
-    target output drivers `[top.a, top.a[4]]` (canonical order base then
-    override; base-derived redundant a[3] not emitted as separate target
-    driver); whole `u` `[top.a, top.a[7:6]]` (override slice source); bit
-    queries keep exact per-bit sources `[a[3],a[4]]`/`[a[0],a[6]]`.
-  * conflict/stats from target facts for all precisions: `w`/`u` conflict
-    possible (base+override overlap); driver_count/multi per field rule (two
-    distinct target assignment facts; pin exact count/multi semantics in
-    tests: base+override = 2 / multi_driver true if both unconditional; at
-    minimum no hiding; real-conflict control preserved).
-  * wire_ext `b=a` whole target fact only direct assignment source top.a
-    (dc1 multi false conflict none); recursive provenance may still include
-    upstream `4'b1010` at distance>1 but never as target driver/conflict fact;
-    claims `b<-top.a` verified and `b<-4'b1010` transitive verified via chain;
-    `a` `[4'b1010]`; whole chain `m->x->y` no false conflict from chain.
-  * whole target with base assignment + explicit bit override claims: base
-    source bit claim and override source claim both verified (target fact
-    expansion supports bit source membership within base coverage or M2 member
-    projection), wrong driver contradicted only when no fact covers it.
-  * `trace.py` conflict gating by `precision=="bit"` removed; `driver_stats`
-    / GraphSession/CLI/claims all consume M3; `_without_covered_bits` hiding
-    override removed/replaced by target facts; rename `_legacy_driver_sets`
-    / retire duplicate accounting (4c §4.7 note).
-- Affected existing tests are deliberately superseded (§9 lists).
+Files/lines: `query_provenance.py:898-928` missing bit; `concat_layout.py:
+73-92`; `assign_extractor.py:311-395`; tests `test_p215_3_2g_legacy_deletion.
+py:502-520`; `test_p198_4_concat_layout.py:120-180`.
 
-Owner boundary: query-only shared resolver/stats/conflict/claims/traversal;
-no graph node/edge shape change; exact graph facts only.
+Current/proof gap: y[1]/[2] bit_unknown while covering segment y[2:1] (width
+(1,0), parent None) or P2-7 y[2:0] exact carrier exists; verify unknown; 3.2g
+R3 assigned bit→range lift to P215.4; Q1 **rejects** range_lift/M7.
 
-Negative controls: real target conflict `x=m; x[0]=m[1]` stays possible with
-both drivers; single assignment none; same-root overlap dedup controls 4a
-remain; scalar extension/fill exact; whole `p` struct/packed member facts
-consistent; no transitive chain node counted; claim wrong driver contradicted.
+Target: M1 materializes exact canonical bits for representable concat/remainder
+(P2-7 `assign {y[3],y[2:0]}={a[3],a[2:0]}` -> y[0]=a[0], y[1]=a[1], y[2]=a[2],
+y[3]=a[3] exact; wide RHS `assign {y1,y0}={a[3:0]}` -> y0[0]=a[0], y0[1]=a[1],
+y1[0]=a[2], y1[1]=a[3] exact); unrepresentable/refused concat (width mismatch,
+dynamic, unsupported subrange) creates no fabricated bits and queries remain
+explicit `bit_unknown` (`bit_node_missing`) or `unresolved_layout`; even if a
+metadata-valid covering range node exists, no range-lift/coarse-for-bit answer
+(unit synthetic F-COVERING-RANGE-ONLY-NEG stays bit_unknown drivers[] claims
+unknown). No M7, no new resolution token, no JSON contract range token.
 
-Ordering/dependency: Phase A, independent of producers except R1/R3/R5 facts
-feed M3; depends R8/M5? no; must land before R3 claims/stats and R6 range lift.
+Owner M1 producer/query; negative: F-MISSING-BIT y[3] remains bit_unknown;
+covering-range-only synthetic stays bit_unknown; refused concat unknown.
+Ordering/dependency: **Phase 2** with R1 (same M1); no range-lift phase.
 
-### R5 — Typed port/instance CONNECTION provenance (A02 exact claim closure)
+### R7 — Task-formal / no-resolved-driver producer ownership (Q4/Q7)
 
-Files / lines:
+Files/lines:
 
-- `src/sv_query/trace/core/connection_extractor.py:455-500` `_connect_output`/
-  `_connect_input`/`_connect_inout` emit coarse CONNECTION edges
-  (`TraceEdge(src=parent, dst=inst_port, kind=CONNECTION)` / internal edge
-  `inst_port -> inst_path.port`) with no endpoints/typed provenance; constant/
-  expression port connections (`_conn_expr_to_signal` in semantic connections
-  or extractor) not turned into edge when RHS literal/unsupported; empty `.y()`
-  yields no connection fact; `_build_port_node` `:501-525`; `_extract_port`
-  `:526-572`; `_instance_port_metadata` `:574-590` (bitWidth legacy, P2-8
-  census P215.3.3d).
-- `bit_expansion.py:17-137`/`344-482` create untyped bit CONNECTION bridges
-  (R2).
-- `src/sv_query/trace/core/query/verification.py:276-334`
-  `_typed_applicability_only_edge` treats any DRIVER edge with
-  `typed_applicability_parent != None`, `typed_parent == None`, no
-  `typed_kind` as applicability-only; `_port_typed_fallback_unknown` (both
-  bit-port parents instance-scoped, side edge typed applicability-only),
-  `_instance_port_typed_fallback_unknown`, `_port_typed_bit_unknown` (any
-  incoming applicability-only edge on port bit). `_claim_unknown_info`
-  `:346-361`, `_port_typed_unknown_claim` `:544-548`, `verify_driver`
-  `:450-490`, `verify_path` `:592-625`, `verify_bit` `:698-710`.
-- `src/sv_query/trace/core/builder/passes/endpoint_compiler.py:357-389`
-  `_typed_parent_extra`: `typed_kind` only for LiteralRef/RepeatRef, `typed_parent`
-  only class-3; direct-copy typed edge has only `typed_applicability_*`.
-- `src/sv_query/trace/core/graph_builder.py:239` `EndpointBinder(mark_unsupported=True)`
-  attaches `resolved_driver unsupported=missing_driver` to typed edges lacking
-  driver contract.
-- `src/sv_query/trace/core/semantic/connections.py` / `connection_extractor`
-  connection endpoint facts; `src/sv_query/trace/core/semantic/layout_resolver.py`
-  `port_layout` authority (3.3d).
-- Tests pinning A02 unknown: `test_p200_01_claim_authority.py:84-180`
-  (`test_a02_driver_bit_fallback_is_unknown`, session parity, consistency),
-  `test_p215_4c_typed_first_query.py:681-696` F-PORT-A02-UNKNOWN; fixture
-  `sim/tests/fixtures/json_contract/struct.sv` (child port `a` tied `4'd0`,
-  `y()` empty, child `assign y=a`).
+- `query_provenance.py:16-64` declares missing_driver_contract (`:31`),
+  task_formal_unmodeled (`:32`), no_resolved_driver (`:33`); no producer today.
+- `layout_resolver.py:582-596` task formals not modeled; always destination.
+- `function_extractor.py` task/function invocation; always_extractor task
+  flattening; probe task call edge top.a->top.y unsupported function_summary
+  exact/claim verified; top.i/o/t not_found; top.y[0] bit_unknown.
+- `net_decl_extractor.py:120-264` net-init edges no ResolvedDriver attach;
+  const init `8'hAA` emits no edge; var init `a+1` contractless missing_driver;
+  real/unknown `wire w=r` contractless missing_driver.
+- `graph_builder.py:239` EndpointBinder(mark_unsupported=True) labels all
+  driverless edges missing_driver incl endpoint_compiler typed bit edges
+  (`endpoint_compiler.py:438-466` no ResolvedDriver attach).
+- `verification.py:211-248` missing_driver guard only source node layout;
+  known source continues -> m_const/m_bit claims verify despite missing_driver.
+- Tests: `test_p215_2_6_parity.py:64-81` hardcoded counts; `test_p215_2_5_
+  unsupported.py:10-22`; `test_p215_3_3b_explicit_unknown.py:108-123`;
+  `test_p215_3_2e_function_always_layout.py:165-200,295-303`; `test_p215_3_2g_
+  legacy_deletion.py:547-560`.
 
-Current behavior (probe §2):
+Current/proof gap (probe §2): synthesized typed edges carry missing_driver;
+net-init const false known-empty; expression contractless missing_driver exact
+whole; real/unknown net-init contractless; task formals absent not_found/token
+unproduced; Q7 mapping not implemented; hardcoded census counts.
 
-- `struct.sv`: internal typed edge `top.u.a[3] -> top.u.y[3]` with
-  `typed_applicability_*`, no `typed_kind`, `resolved_driver.unsupported=
-  missing_driver`; external tie `4'd0`/empty `.y()` unmodeled (no edges);
-  fanin `top.u.y[3]=[top.u.a[3]]` exact; claim `top.u.y[3]<-top.u.a[3]` unknown
-  `port_connection_unresolved`; portbus bit claim `top.u.y[3]->top.y[3]`
-  unknown; path `top.a[3]->top.y[3]` verified; top-level known port control
-  exact.
-- Why A02 guard exists (commit `d3400658` rationale): typed applicability bit
-  inside port copied internal port but external tie/CONNECTION still coarse;
-  guard keyed on absence of `typed_kind`/`typed_parent`; all direct-copy typed
-  edges lack `typed_kind`, so even proven internal direct copy is treated as
-  applicability-only.
+Target:
+- M5 synthesized typed edges attach complete DriverRef/endpoints/markers ->
+  no missing_driver label; exact graph facts/claims remain exact.
+- Supported net-init shapes through shared contract writer: const whole/bit
+  (`wire [7:0] w=8'hAA` -> canonical literal driver `8'd170`, bits exact
+  `1'b0/1'b1`, whole/bit claims exact); direct copy (`wire w=a` -> direct
+  contract/endpoints/typed bits exact); accepted expression IR where mapping
+  supported exact bits; unsupported/real/unknown/array-unresolved net-init
+  (e.g. `wire w=r` real, `wire [15:0] w=arr[0]` unpacked element unresolved)
+  stay contractless graph `missing_driver` (preserve test_p215_3_3b control) and
+  query/claims map explicit UNKNOWN `missing_driver_contract`; expression
+  `wire v=a+8'h1` (Add not accepted IR) contract attaches complete whole
+  dependency/endpoints but bit query explicit UNKNOWN `legacy_expression_mapping`
+  deps `[top.a]`; whole v `[top.a]` exact dependency verified (no missing_driver
+  label).
+- Q7 deterministic mapping (closed 21 kinds): contractless/missing_driver
+  DRIVER edge -> `missing_driver_contract` target/claim unknown, empty exact
+  lists, precision unknown; `no_resolved_driver` reserved/unproduced; unsupported
+  specific reasons/markers unchanged (function_summary/dynamic_source/
+  unresolved_source/runtime/function/dynamic marker rows byte-identical);
+  truly undriven no-edge signal exact known-empty control.
+- Task-formal Q4: documented limitation; no fabricated formal nodes; call-site
+  destination exact where extractor produces; absent formal queries not_found
+  never verified; `task_formal_unmodeled` reserved/unproduced; negative tests;
+  scheduler records owner before parent/P215.5 closure; 4d does not claim closed.
+- Adapt hardcoded tests §9 (test_p215_2_6_parity counts/predicates, scope
+  census, test_p215_2_5_unsupported concat synth, test_p215_3_3b real net-init
+  control, function always if needed).
 
-Target behavior:
+Owner producer M5 + query Q7; task-formal owner scheduler/limitation. Negative
+controls: contractless synthetic edge unknown missing_driver_contract; truly
+undriven empty exact; unsupported marker rows unchanged; task-formal negative;
+old snapshot driver marker legacy kind. Ordering/dependency: contracts **Phase
+0B** (producer) + Q7 query mapping **Phase 1**; P1-2 marker **Phase 0A**.
 
-- M4 connection producer emits typed CONNECTION provenance for every instance
-  port connection:
-  * signal/port/bit/range connections carry typed endpoint refs/DriverRef
-    consistent with port layout authority, and typed mapping identity (parent
-    signal -> instance port -> child internal port/signal) with physical
-    offsets; bridge bit edges (R2) carry typed endpoints.
-  * constant/literal ties (e.g. `u.a(4'd0)`) produce typed connection driver
-    fact from literal bit/whole CONST to input port (or explicit
-    supported/unsupported reason); empty/unconnected port connection produces
-    explicit unconnected fact marker on port/connection record, not silently
-    absent; interface connections use port/interface member layout authority;
-    unsupported/unknown connection expressions emit explicit
-    `port_connection_unresolved`/unknown provenance (no dropped edge).
-  * typed internal edge provenance: `_typed_parent_extra` records
-    explicit class/direct-copy contract either via typed edge provenance
-    (typed_kind/direct copy flag/DriverRef endpoints attached by M5) so the
-    query guard can distinguish complete typed edge from applicability-only
-    fallback; no reliance on absence markers.
-- Query A02 guard narrowing (M4+M5):
-  * `_typed_applicability_only_edge` must mean truly applicability-only
-    (edge lacks complete typed endpoint/driver provenance or its producing
-    parent edge is only applicability marker without typed semantic fact);
-    once M5 attaches contract + typed_kind/provenance to direct-copy typed
-    child, the guard recognizes it as complete. External connection
-    resolved (typed connection or explicit unconnected) -> port bit/path/
-    driver claims exact where graph facts support:
-    - `struct.sv` fresh: `top.u.y[3]<-top.u.a[3]` **verified**; fanin
-      `top.u.y[3]` includes `top.u.a[3]` (and upstream tie `1'b0` through
-      top.u.a[3] if connection fact modeled; direct target fact top.u.a[3]);
-      `top.u.a[3]` driven by `1'b0` exact through connection; claim
-      `top.u.y[3]<-1'b0` transitive verified; path/bit claims across known
-      portbus verified where data edges exist; top-level known port control
-      unchanged exact.
-  * Retain unknown `port_connection_unresolved` when connection fact
-    unresolved/unknown/unsupported/legacy snapshot, or port layout unknown,
-    or edge truly applicability-only; both machine.unknown_kind and
-    query_unknown.kind aligned; CLI/GraphSession/consistency parity.
-  * `verify_connection` (claim type connection) continues MIG structural
-    internal_signal check (unchanged) unless typed connection record needed
-    for unknown parity; document if extended.
-  * Legacy `port_connection_unresolved` tests updated only for resolved fresh
-    shapes; add new unresolved negative fixture and stale snapshot control.
-- Port endpoint stats `P-ENDPOINT-STATS` (3.3d residual): with typed
-  connection endpoints and target driver facts, port target stats use M3
-  (no stale parent/source accounting); known port stats unchanged, unknown
-  explicit; add regression.
+### R8 — Expression/per-ref DriverRef metadata completeness (3.3b)
 
-Owner boundary: connection_extractor/bit_expansion bridge/producer (M4) +
-endpoint_compiler/M5 contract; query verification guard/target facts/ports
-stats; snapshot legacy port guard retained; P215.5 owns snapshot/contract sync.
+Files/lines:
 
-Negative controls: stale port snapshot/legacy_port_layout -> unknown
-`legacy_snapshot_port_layout`; unknown port layout -> unknown_layout/
-port_connection_unresolved, no inference; unmodeled/unsupported connection
-expression -> unknown port_connection_unresolved, no false verified; missing
-port -> unknown; real/whole interface port -> unknown (3.3d controls);
-unrelated top-level exact controls unchanged; connection only structural
-consistency check behavior unchanged except signal unknown statuses.
+- `scope_resolver.py:140-146` `_layout_named_value` symbol declaredType; `:286-
+  298` hierarchical/interface/MemberAccess layout symbol-based; `:861-910`
+  `_collect_leaf_metas/_resolved_ref_meta/resolve_expr` fallback width/signed
+  None.
+- `layout_resolver.py:359-420` writer precedence (R3/P2-6).
+- `driver_contract.py:1-145` DriverRef fields/factory.
+- `assign_extractor.py:593-663`; `always_extractor.py:219-310`;
+  `struct_layout.py:189-225`; `function_extractor.py:845-860`.
+- `verification.py:196-261` ref layout/unknown-driver-ref guard.
+- `docs/dev/P215_3_3B_EXPLICIT_UNKNOWN.md:432-460`; `P215_3_2E_CLASS4_LAYOUT.md`
+  per-leaf metadata (closed) residual moved 4d.
 
-Ordering/dependency: Phase E, depends R2 bridge typed endpoints, R8/M5 driver
-contract/ref metadata, R4 target facts; schema/version coordination with
-P215.5. Blocker if connection constant/expression/interface surface proves
-larger than one leaf: scheduler may split P215.4e; design card still specifies
-full target/negative matrix.
+Current/proof gap (probe §2): hierarchical/interface refs/dst_refs width+/
+signed None while nodes known (transitive claims verified through them);
+class property unknown; multi-ref concat/ternary/select widths present; cast
+leaf signed declaration; p.a writer wipe (R3); missing_driver real net-init
+control; no complete both-direction writer table.
 
-### R6 — Concat-remainder empty-fanin bit→range lift
+Target: M5 shared scope/layout resolver completes per-ref metadata for
+hierarchical instance signals/ports/members via port/declaration authority,
+interface member keys via interface/port layout authority, struct/union/packed
+members via struct layout, expression leaves/selects/casts/ternary via semantic
+leaf/select result layout (packed_dims/select/array_element); class property via
+semantic class authority when available; unresolved symbols remain width/signed
+None explicit unknown. Writer precedence both directions per §3.6 (existing
+unknown never widened; known complete member/port preserved against None meta;
+placeholder filled by known; parent never downgraded). Query incomplete-ref
+guard: deciding ref width/signed None => explicit UNKNOWN
+`missing_driver_contract` (contractless) or `unknown_layout` (layout unknown)
+deterministic rule; no node-authority verify through incomplete ref; complete
+known controls remain exact (P215.3.2d/SPI/4a/4b/3.3b/2e/3.3c/3.3d unchanged).
+No width/name guessing; cast leaf signed declaration documented; expression
+cast result handled by IR mapping.
 
-Files / lines:
+Owner shared resolver/writer/query guard. Negative controls: F-DRIVERREF-META
+known exact; F-DRIVERREF-INCOMPLETE-NEG unknown never verified; class property
+unknown; legacy snapshot driver marker; 3.3b/2e controls unchanged. Ordering/
+dependency: resolver/writer **Phase 0A**; query guard **Phase 1**; snapshot
+driver marker Phase 0A/0B.
 
-- `query_provenance.py:898-928` `_missing_target_unknown/_resolve_from_base`;
-  `:941-969` `resolve_target`; missing suffix returns `bit_unknown` without
-  checking covering existing range/slice nodes.
-- `expr_bit_mapping.py` `_expr_dst_bits_outcome` / `_expr_source_bits_outcome`
-  only operate on source/dest node ids; `signal_traversal.py:521-571`
-  `_direct_source_plan/_trace_direct_driver_edge`; `:796-899` `_find_drivers`.
-- `assign_extractor.py:311-395` concat coarse carriers (R1); segment node
-  `top.y[2:1]` width (1,0) parent None (no semantic parent/range metadata);
-  `concat_layout.py:73-92` `_subexpr` returns Slice with bit_range.
-- Test pinning empty: `sim/tests/unit/test_p215_3_2g_legacy_deletion.py:502-520`
-  P2-7 concat remainder verify unknown; `test_p198_4_concat_layout.py:120-180`
-  empty y[1]/y[2]; 3.2g R3 (`docs/dev/P215_3_2G_LEGACY_PRODUCER_DELETION.md:925-934`)
-  assigns bit→range lift to P215.4.
+### R9 — Connected instance-array producer metadata (closure P2-1; P2-1 array bounds)
 
-Current behavior:
+Files/lines:
 
-- `assign {y[3], y[2:0]} = {a[2:0], b}`: `top.y[1]`/`top.y[2]` `[]`
-  `bit_unknown`/`bit_node_missing` despite `top.y[2:1]` carrier and source
-  `top.a[1:0]`; verify claim unknown; 4c deleted legacy bit recovery, so empty
-  cannot verify but answer missing.
-- `assign y0,y1` wide fixture `top.y0[0]` sometimes returns coarse segment
-  carrier via existing node; behavior inconsistent with missing y[1].
-
-Target behavior:
-
-- Primary (M1): typed concat plan materializes canonical bit nodes for
-  representable concat/remainder (`y[3..0]`), so bit queries exact and claims
-  exact; no range lift needed for these rows.
-- M7 range-lift fallback for non-materialized covering range carriers:
-  * Preconditions: missing bit query; base target declared bus known; a
-    covering existing range/slice node under same declared parent has
-    semantic bit_range/parent_bit_start/end covering requested physical bit and
-    exact target facts (no unknown/legacy); single unique covering range; no
-    overlapping ambiguous covering ranges.
-  * Result: coarse range-level answer, not bit-exact: resolution token
-    decision Q1 (`range_lift` proposed; alternative keep explicit unknown with
-    open question), resolved_signal = covering range node, precision `bus`,
-    coarse_fallback true (target/range exact facts may be bus/constant),
-    drivers = exact range target facts, no query_unknown; stats exact range
-    facts; profile/evidence/--bits/GraphSession share TargetOutcome.
-  * Claim guard: bit-level driver/bit/path claims on lifted bit target return
-    unknown `coarse_non_applicable_edge` (requested bit != exact range node
-    fact; no verified/contradicted); claims explicitly about the range node
-    (if resolved) use normal range exact facts; stats/consistency treat
-    range-lift precision bus not bit.
-  * Unknown/ambiguous/no covering range -> existing `bit_unknown` /
-    `unresolved_layout` explicit unknown; no parent-bus fallback; F-MISSING-BIT
-    `y[3]` with no covering segment remains bit_unknown.
-- Producer side ensures coarse segment carriers carry semantic parent/range
-  metadata when created from concat layout (no fabricated parent/range);
-  only metadata-valid range nodes eligible; no id-suffix parsing.
-
-Owner boundary: query target resolution/range projection (M7) + concat
-producer metadata (M1); no legacy bit recovery resurrection.
-
-Negative controls: F-MISSING-BIT no covering range -> unknown; overlapping
-ambiguous segments -> unknown; legacy/layout-unknown range carrier -> unknown;
-no bit claim verified/contradicted from range lift; exact bit nodes dominate
-range lift; unresolved concat width -> unknown.
-
-Ordering/dependency: Phase B after R1 typed concat plan; uses M3 range facts
-(R4) and R8 range metadata; Q1 contract decision needed.
-
-### R7 — Task-formal / no-resolved-driver producer ownership
-
-Files / lines:
-
-- `src/sv_query/trace/core/query/query_provenance.py:16-64` declares
-  `missing_driver_contract` (`:31`), `task_formal_unmodeled` (`:32`),
-  `no_resolved_driver` (`:33`) in REASON_TEXT/REASON_RANK; grep at base shows
-  only definitions in this file (no producer emits them).
-- `src/sv_query/trace/core/semantic/layout_resolver.py:582-596`
-  `apply_subroutine_layouts`: functions only; task formal-argument/output nodes
-  not modeled; task output is always call-site destination path; explicit
-  residual.
-- `src/sv_query/trace/core/extractors/function_extractor.py` task/function
-  invocation handling; `always_extractor.py` task call flattening; probe task
-  output `always_comb copy(a,y)` yields `top.a->top.y` edge with
-  `resolved_driver.unsupported="function_summary"`, fanin exact, claim
-  `top.y<-top.a` verified; `top.i/top.o/top.t` absent (`not_found`);
-  `top.y[0]` `bit_unknown`.
-- `src/sv_query/trace/core/extractors/net_decl_extractor.py:120-264` net-init
-  edges: `_emit_driver_edges` creates TraceEdge with expression/source but no
-  `ResolvedDriver` attach (`:220-263`); const initializer with no real signal
-  (`8'hAA`) emits no edge; variable initializer `a+1` emits contractless edge
-  `top.a->top.w` expr `a + 8'd1`.
-- `src/sv_query/trace/core/graph_builder.py:239` `EndpointBinder(
-  mark_unsupported=True)` labels all DRIVER edges without ResolvedDriver
-  `unsupported="missing_driver"`, including `endpoint_compiler.apply_endpoint_edge`
-  typed synthesized bit edges (which never attach ResolvedDriver).
-- `src/sv_query/trace/core/query/verification.py:211-248`
-  `_driver_edge_target_refs_unknown/_driver_edge_source_refs_unknown` on
-  `missing_driver`: only checks source node layout authority unknown; known
-  source continues -> exact/verified through missing_driver edge.
-- `src/sv_query/trace/core/query/query_provenance.py:16-38` closed 21-kind
-  reason table; 4c `F-DYNAMIC-REGEX`/marker-only golden no-delta for
-  dynamic/function/runtime; 4c §5 residuals task-formal/no-resolved.
-
-Current behavior (probe §2/§10):
-
-- Task call shape `always_comb copy(a,y)`: exact graph edge a->y with
-  unsupported function_summary; fanin exact/claim verified; formal names absent
-  not found; `task_formal_unmodeled` never emitted; no false verified on absent
-  formal names, but no explicit unknown token for task-formal semantics.
-- Synthesized typed bit edges all carry `resolved_driver.unsupported=
-  missing_driver` (probe typed bits top.a[0]->top.z[0]); exact queries work via
-  known source node; claims verify despite missing contract; contract state
-  not owned.
-- Net-init const `wire [7:0] w = 8'hAA`: no edge into top.w; `top.w` fanin `[]`
-  resolution exact known-empty (false absence; no query_unknown); `top.y[0]`
-  no w driver.
-- Net-init expression `wire [7:0] w = a+8'h1`: contractless missing_driver
-  edge; whole `top.w` fanin `[top.a]` exact/claim top.w<-top.a transitive
-  verified; bit `top.y[0]` unknown legacy_expression_mapping; contract missing.
-- Scope contract unsupported edges: categories missing_driver 19,
-  function_summary 9, dynamic_source 1, unresolved_source 1; claims m_const/
-  m_bit verified despite missing_driver; runtime `$random` marker exact/no
-  query_unknown preserved.
-
-Target behavior:
-
-- M5 producer contract ownership:
-  * `endpoint_compiler.apply_endpoint_edge` attaches explicit typed
-    DriverRef/endpoints/provenance (edge factory) to synthesized typed edges,
-    so `EndpointBinder` no longer labels them `missing_driver`; exact facts
-    remain exact; markers/typed_parent contract preserved.
-  * `net_decl_extractor` emits ResolvedDriver + endpoints/DriverRef for
-    supported net-init shapes through shared assign/expression contract:
-    literal whole init (`wire w=8'hAA`) gets literal driver edge + typed bit
-    facts (whole `top.w` driver canonical literal, bits exact `1'b0/1'b1`),
-    claims exact; direct copy net-init (`wire w=a`) gets direct driver
-    contract/endpoints/typed bits; expression net-init (`wire w=a+1`) gets
-    expression IR/DriverRef via shared resolver; if accepted IR supports mapping
-    bit facts exact where defined, otherwise explicit unknown
-    `legacy_expression_mapping`/`unsupported_expression_mapping`/
-    `missing_driver_contract` per shape; never a false contractless verified.
-  * Contractless/missing_driver edges remaining (unsupported producers,
-    synthetic stale graphs): query/verification map to explicit
-    `missing_driver_contract` (target/claim unknown) instead of silently
-    verifying through known source; `no_resolved_driver` used where an edge
-    legitimately has no resolved driver contract and no more specific
-    unsupported/marker reason applies (define deterministic mapping table in
-    implementation; keep closed enum no new kinds unless review approves).
-    `function_summary`/`dynamic_source`/`unresolved_source` retain existing
-    4c marker/unknown behavior (function_call/dynamic_index/UNKNOWN) and
-    golden marker-only rows remain byte-identical; runtime `$random` exact
-    marker row unchanged.
-  * Empty/no-driver existing signal (input port or truly undriven) remains
-    explicit known empty control, not `no_resolved_driver`; distinguish
-    "no driver edge" vs "driver edge without contract".
-- Task-formal scope decision:
-  * Accepted limitation: no task formal/output nodes are fabricated; task
-    call always-destination path remains exact graph fact when extractor
-    produces it; queries of non-existent formal names remain identity
-    `not_found` (never verified). `task_formal_unmodeled` remains reserved
-    for a future task-producer; 4d does not claim task-formal producer closed.
-  * Reassign/blocker: task-formal/output formal-node producer modeling is
-    outside 4d (new task-producer leaf or documented limitation/P215.6).
-    Add negative regression pinning no fabricated formal nodes and no false
-    verified; if scheduler requires 4d close producer, design review must
-    expand scope/block first (open question Q4).
-- Tests: net-init const/var/supported/unsupported; synthesized typed edge
-  contract no missing_driver; contractless synthetic edge unknown; runtime/
-  function no-delta controls; task-formal negative; no unsupported edge
-  silently verified.
-
-Owner boundary: producer contract (endpoint_compiler/net_decl_extractor/
-driver_contract) + query unknown classification; task-producer deferred owner
-scheduler/P215.6/new leaf; no task formal node fabrication.
-
-Negative controls: `wire w=8'hAA` not empty; unsupported expression bit query
-unknown; function/runtime golden rows unchanged; contractless claim unknown;
-task formal absent not found no false verified; truly undriven input known
-empty control; stale snapshot legacy guard unchanged.
-
-Ordering/dependency: Phase D (synthesized edge contract + net-init + query
-mapping), depends R8 metadata/ref completeness and R5 connection if port ties;
-R1 concat may reuse literal/expression edge factory; R7 query mapping should
-land before R3/R5 claims rely on complete contracts.
-
-### R8 — Expression/per-ref DriverRef metadata completeness residual (3.3b)
-
-Files / lines:
-
-- `src/sv_query/trace/core/semantic/scope_resolver.py:140-146`
-  `_layout_named_value` uses `_symbol_layout(sym)`; `:170-221`
-  `_layout_element_select/_layout_range_select`; `:286-298` `layout` for
-  `HierarchicalValue/MemberAccess/ScopedName` uses `_symbol_layout(sym)`;
-  `:861-893` `_collect_leaf_metas/_resolved_ref_meta` fallback
-  `RefMeta(id=ref, base_id=ref)` width/signed None; `:896-910` `resolve_expr`.
-- `layout_resolver.py:359-420` `_write_ref_width/_apply_meta_to_node/
-  apply_ref_layout` (also R3 collision; width None meta overwrites
-  `layout_source` unknown).
-- `driver_contract.py:1-145` DriverRef fields/factory/serialization
-  (packed_dims roundtrip).
-- `assign_extractor.py:593-663` `_ref_meta_map/_ensure_source_node`;
-  `always_extractor.py:219-310` apply_ref_layout_result/always driver;
-  `function_extractor.py:845-860` manual ResolvedDriver function_summary;
-  `struct_layout.py:189-225` ref sync.
-- `verification.py:196-261` `_ref_layout_unknown`, `_driver_edge_target_refs_unknown`,
-  `_driver_edge_source_refs_unknown`, `_claim_has_unknown_driver_ref`.
-- `docs/dev/P215_3_3B_EXPLICIT_UNKNOWN.md:432-460` residual; P215.3.2e card
-  per-leaf metadata ownership (closed) / 4d split.
-
-Current behavior (probe §2):
-
-- Multi-ref concat/ternary/select/simple refs have per-ref widths; system/user
-  casts leaf ref width present (signed leaf declaration not cast result).
-- Hierarchical instance signal/port ref (`u.q`) width/signed None while node
-  known (7,0); interface member `bus.data` refs/dst_ref width/signed None while
-  node known (7,0); transitive claims verify through them.
-- Struct member parent NamedValue `p.a` meta width None overwrites known
-  packed_member layout to `layout_source unknown` (R3 probe).
-- Class property ref/node None/unknown (query unknown_layout) accepted unknown;
-  unknown symbols fallback RefMeta width/signed None.
-- 3.3b guard narrowed to declaration-authority endpoints; known-node
-  authority lets transitive claim through width-None intermediate DriverRef.
-
-Target behavior:
-
-- M5 shared scope/layout resolver completes per-ref metadata:
-  * hierarchical instance signals/ports/members resolve via semantic
-    symbol/port layout authority (3.3d layout_resolver port_layout / scope
-    map) rather than missing declaredType; interface member keys use shared
-    interface/port layout authority (explicit member key; no name guess);
-    packed struct/union member paths use struct layout/type authority;
-    expression leaves/selects/casts/ternary use semantic leaf/select result
-    layout (existing RefMeta) with `packed_dims`/array_element/select correct;
-    class property uses semantic class layout authority if available; truly
-    unresolved symbol remains width/signed None explicit unknown.
-  * `_apply_meta_to_node` preserves existing authoritative typed member/port
-    layout when meta width None (never overwrite complete packed_member/port/
-    array element with `layout_source unknown`); explicit unknown written only
-    when no existing authority and fact unresolved; parent materialization
-    must not downgrade known parents. Shared precedence table update + unit
-    tests (R3/R8).
-  * Query/verification incomplete ref guard: deciding/claim-relevant DriverRef
-    width/signed None is incomplete; if node authority known, claim/bit query
-    must return explicit unknown (`unknown_layout` or `missing_driver_contract`
-    deterministic rule) instead of verifying through it; however known controls
-    whose refs resolve complete remain exact (P215.3.2d/SPI/P215.4a/b/3.3b
-    controls; no false unknown). Update `_ref_layout_unknown`/
-    `_driver_edge_target_refs_unknown` to use shared ref completeness instead
-    of node-authority short-circuit; add direct/transitive negative fixtures.
-  * No width/signed guessing from node width or names; cast result signedness
-    not copied to leaf declaration (document; expression-level cast handled by
-    IR mapping).
-
-Owner boundary: shared semantic scope/layout resolver + metadata writer +
-verification ref guard; no new nodes; snapshot old refs None remain explicit
-unknown/legacy; graph payload changes if ref metadata serialized (cache/graph
-bump per §10).
-
-Negative controls: hierarchical/interface/struct/select/cast known refs exact
-(claims/controls); unresolved symbol/class property width None -> unknown, no
-verified; known-node claim through incomplete synthetic ref -> unknown (update
-target test); packed member explicit bit child doesn't wipe layout; port
-layout authority unchanged; legacy snapshot guards unchanged.
-
-Ordering/dependency: Phase D, before R3 metadata writer claims and R5
-connection/port refs; shares M5 with R7; design must ensure 3.3b/2e/3.3c/3.3d
-controls unchanged.
-
-### R9 — Connected instance-array producer metadata (closure P2-1)
-
-Files / lines:
-
-- `bit_expansion.py:455-466` array_count bridge branch; `ensure_bit`
-  `:388-413` width (0,0), parent bit index fields; `expand_bus_conn_bit_bridges`
-  `:17-137` skips array nodes (`:42-45`) so element connections come from
-  `synthesize_missing_bit_bridges` array branch / connection? Probe: element
-  edges `top.u.o[i] -> top.mem[i]` created with assign_type continuous.
+- `bit_expansion.py:455-466` array_count bridge; `ensure_bit` `:388-413`
+  width(0,0)/parent/pbs/pbe/br raw i; `:464-470` loop raw 0..w-1.
 - `graph_builder.py:41-51` `_array_element_meta/_backfill_array_element_width`
-  only backfills width `None`/`(1,0)`, not `(0,0)`; `:551-617`
-  `_semantic_array_symbols/_mark_array_base/_mark_unpacked_arrays/
-  _fix_array_element_widths` sets parent is_array/array_count and marks child
-  `array_element`/dynamic_element; `_backfill_array_element_width` private
-  helper.
-- `connection_extractor.py:501-525` `_build_port_node`: `array_count` extra
-  from port layout (3.3d); array port node width root packed width (31,0),
-  `top.u.o[i]` element nodes created by assign/select path widths vary.
-- Tests: `sim/tests/unit/test_p197_22_array_range.py:78-92`
-  `test_connected_instance_array_keeps_drivers` pins `top.mem[0]` unknown_layout;
-  `sim/tests/unit/test_p197_24_array_precision.py` direct-array fixture only
-  (closure P2-1 notes).
+  only repairs None/(1,0), not (0,0); `:551-617` `_semantic_array_symbols/
+  _mark_array_base/_mark_unpacked_arrays/_fix_array_element_widths`.
+- `connection_extractor.py:501-525` `_build_port_node` array_count extra only;
+  no array bounds metadata; `layout_resolver.py` port/array layout authority
+  currently exposes array_count, not lower/upper bounds.
+- Tests: `test_p197_22_array_range.py:78-92` pins connected array unknown;
+  `test_p197_24_array_precision.py` direct-array only; closure P2-1.
 
-Current behavior (probe §2):
+Current/proof gap (probe §2): top.mem[0..3] width(0,0) parent top.mem pbs/pbe
+0..3 br[i] array_element; top.u.o[0] (31,0)/[1..3](0,0) pbs i; query
+top.mem[0] unknown_layout; P197.24 connected fixture de-scoped; array index/
+bounds authority absent (P2-1 nonzero-lower/descending/mismatch not handled).
 
-- `top.mem` `(31,0)` array_count4 is_array; `top.mem[0..3]` width `(0,0)`
-  parent top.mem pbs/pbe 0..3 br `[i]` array_element; `top.u.o[0]` `(31,0)`
-  array_element pbs None; `top.u.o[1..3]` `(0,0)` pbs/pbe/br bit-shaped;
-  element CONNECTION edges `top.u.o[i]->top.mem[i]`.
-- fanin `top.mem` `[top.u.o]` exact; `top.mem[0]` `[]` `unknown_layout` (3b.2
-  width mismatch child (0,0) vs root (31,0)); `top.mem[9]` `[]`
-  `array_element_missing`; old exact driver `top.u.o[0]` chain lost; P197.24
-  connected fixture replaced by direct array.
+Target: M4 array-element contract: declared unpacked array bounds/lower bound/
+direction/count resolved from shared declaration/port layout authority
+(additive `array_bounds` metadata; e.g. `[0:3]` count4 lower0, `[1:4]` lower1,
+`[3:0]` descending); array element node parent=array base, width/signed=declared
+element width, `bit_range/parent_bit_start/parent_bit_end=None`,
+`extra.array_element=True` (dynamic marker if dynamic), index identity from
+structural connection/selection and declared bounds mapping (never pbs/pbe);
+bridge/connection array mapping uses declared index sequence (e.g. connection
+order maps to declared elements; lower-bound/descending mapping by declared
+indices; no raw 0..w-1). Existing element top.u.o[0] normalized to same
+contract. `_fix_array_element_widths`/shared helper repairs bridge placeholder
+(0,0) only with declared element width, clears bit metadata for array elements,
+preserves semantic element width; bounds/width/count mismatch -> explicit
+unknown no fabricated elements. Queries: top.mem[0] exact element bus precision
+bus coarse false, drivers connection/target facts (`top.u.o[0]`, `32'd1` or
+canonical literal `32'd1`? fixture `32'h1` normalizes `32'd1`; pin exact literal
+in matrix), claim mem[0]<-u.o[0] verified; whole mem `[top.u.o]`; mem[9]
+array_element_missing; P197.22 updated exact, P197.24 connected CLI precision
+control restored. Array bounds tests: `logic [31:0] mem [1:4]` lower1 element
+mapping; `logic [31:0] mem [3:0]` descending; count mismatch bridge -> unknown.
+Owner M4 producer/graph builder/connection metadata; query precedence unchanged.
+Negative controls: missing element array_element_missing; scalar `(0,0)` array
+known scalar; packedmd arr[1] placeholder unknown_layout; output-port width
+None unknown; bounds unavailable/count mismatch explicit unknown no fabricated.
+Ordering/dependency: **Phase 3** with R2; depends Phase 0A metadata/array
+authority + Phase 0B bridge endpoint schema + Phase 1 target facts; graph
+payload change bump/recapture; old snapshot array marker guard.
 
-Target behavior:
+### R10 — Packed-member fanout/Session UNKNOWN projection (closure P2-3; Q2; P2-7)
 
-- M4 array-element contract: bridge/connection producer creates element nodes
-  with parent=array base, width/signed=declared element width (root parent
-  `width`/signed: logic [31:0] mem [0:3] -> element width (31,0); packed
-  multidim element flat width; scalar (0,0)), `bit_range/pbs/pbe=None`,
-  `extra.array_element=True` (dynamic index marker if dynamic), array index
-  identity from structural connection ordering/selection (never pbs/pbe).
-  `ensure_bit` not used for array elements; separate shared helper.
-  Normalize existing element node top.u.o[0] to same contract (no pbs/pbe/
-  bit metadata for array elements); element edges typed CONNECTION endpoints
-  with array index provenance.
-- `_fix_array_element_widths` / shared producer helper uses declared root
-  element width, repairs bridge-created placeholder `(0,0)` only when no
-  semantic authority/declared width conflict, clears bit metadata for array
-  elements, preserves semantic element width/signed; no overwrite of known
-  semantic width differing from root? If element declared type differs, use
-  element declaration authority; mismatch/unknown -> explicit unknown, not
-  backfill guess.
-- Queries: `top.mem[0]` resolution exact precision bus element; drivers via
-  connection element `top.u.o[0]` and sub driver `32'h1` (exact target facts
-  per M3); claims`top.mem[0]<-top.u.o[0]`/`<-32'h1` exact; whole `top.mem`
-  `[top.u.o]` exact; `top.mem[9]` array_element_missing; original P197.24
-  connected-instance-array CLI precision control restored (bus, coarse false,
-  no unknown); P197.22 updated to exact connected element.
-- Negative controls: missing element remains array_element_missing; scalar
-  `logic s[0:3]` root/element `(0,0)` known scalar; packedmd `top.arr[1]`
-  placeholder still unknown_layout; output-port width None element still
-  unknown_layout/unknown; no fabricated elements; array count mismatch bridge
-  no synthesis -> unknown.
+Files/lines:
 
-Owner boundary: bit_expansion array bridge + graph_builder array metadata
-helper/connection producer; query metadata precedence (4c) already supports
-authoritative parent root; no new query fallback.
+- `signal.py:158-177` `_resolve_fanout_target` merges packed-member unknown
+  into target.unknown; `trace_fanout_outcome` `:119-156` ignores it; `:83-107`
+  `trace()` computes precision from classify_node even when unknown; `:271-276`
+  fanin early unknown.
+- `graph_session.py:215-266` uses outcome unknown (fanout outcome lacks it);
+  `trace.py:545-552` CLI special-case precision only; compact trace row.
+- Tests: `test_p215_4c_typed_first_query.py` F-PACKED/F-TRACE-DETAILED/
+  F-PROFILE; `test_p215_4b_residuals.py:320-480`.
 
-Ordering/dependency: Phase C with R2 bridge builder; changes graph node
-width/metadata/edges -> cache/graph bump + fingerprint/golden delta; old
-snapshots with (0,0) elements remain unknown_layout (safe explicit unknown),
-not false exact.
+Current/proof gap (probe §2): fanin p.a/p.b unknown packed_member_unknown_
+mapping; fanout loads `[top.ya]/[top.yb]` unknown None; CLI precision unknown
+special-case no query_unknown; GraphSession precision bus no query_unknown;
+`trace()` precision classify layout even when unknown.
 
-### R10 — Packed-member fanout/Session UNKNOWN projection (closure P2-3)
-
-Files / lines:
-
-- `signal.py:158-177` `_resolve_fanout_target` constructs merged `target`
-  with `packed_member_unknown_mapping` unknown; `:136-156`
-  `trace_fanout_outcome` uses `_resolve_fanout_target` but ignores
-  `target.unknown` after `early is None`, returns `QueryOutcome(tuple(main),
-  _merge_unknowns(unknowns))` only recursive unknowns.
-- `graph_session.py:215-266` `_query_projection/_projection_meta` uses
-  outcome unknown; since fanout outcome lacks unknown Session reports
-  precision from outcome_precision (bus) no query_unknown.
-- `trace.py:545-552` CLI special-case sets precision unknown when
-  `packed_member_has_unknown_parent_mapping(graph, meta["root"])`; emits no
-  query_unknown (single authority violation).
-- `compiled/compact` trace rows; `query_provenance.py` outcome/unknown dict;
-  4c F-PACKED/F-TRACE-DETAILED controls.
-
-Current behavior (probe §2):
-
-- `p=ext(x)` function/unknown parent mapping: fanin p.a/p.b unknown
-  packed_member_unknown_mapping deps [top.p]; fanout loads [top.ya]/[top.yb],
-  unknown None; CLI row precision unknown via special-case, no query_unknown;
-  GraphSession loads precision bus, no query_unknown; stats raw in R3 bug.
-
-Target behavior:
-
-- M6: `trace_fanout_outcome` propagates target-level unknown
-  (`target.unknown`) into QueryOutcome and absorbs parent-derived loads; policy
-  decision: for target-level packed-member unknown return exact-only empty
-  nodes + unknown (mirroring `trace_fanin_outcome` early unknown at
-  `signal.py:271-276`), because parent mapping completeness is unresolved and
-  cannot guarantee exact fanout; direct graph edges remain inspectable via
-  graph edges. (Alternative "keep direct exact loads with unknown precision"
-  is explicitly rejected unless design review selects it, Q2; if selected,
-  must still emit query_unknown + Session parity and document exact-only
-  direct loads policy.)
-- CLI `trace.py` packed-member special-case deleted; precision/unknown from
-  outcome; compact includes query_unknown; profile counts/unknown from outcome;
-  GraphSession drivers/loads same resolution/precision/query_unknown as CLI;
-  evidence/consistency consume outcome.
-- Positive exact packed-member fanout control (`top.s.f -> top.o`) stays
-  exact/no unknown; unknown parent bit child parity; no false verified/
-  contradicted; golden marker rows no-delta.
-
-Owner boundary: query outcome/fanout/Session/CLI projection; no producer;
-cache/graph unchanged; query_sha changes.
-
-Ordering/dependency: Phase A, can land with R3 stats/projection; depends R3
-outcome target unknown semantics (M6 shared).
+Target: M6 Q2: `trace_fanout_outcome` propagates target unknown
+`packed_member_unknown_mapping` absorbing parent-derived loads and returns
+exact-only empty nodes + unknown (mirror fanin); exact direct graph edges remain
+inspectable via graph API; remove trace.py special-case; compact/profile/
+evidence/consistency/GraphSession/CLI/SignalTracer.trace() all report precision
+unknown + query_unknown parity; `trace()` precision uses outcome unknown (if
+unknown -> precision unknown) and preserves exact controls. Positive exact
+packed-member fanout (`top.s.f -> top.o`) exact no unknown; unknown parent child
+p.a[0] parity; no verified/contradicted; golden marker rows no-delta.
+Owner M6 query projection; no graph producer; Phase 1 query_sha update; no
+cache/graph bump. Negative controls: exact member fanout exact; no marker-only
+query_unknown on golden rows; GraphSession vs CLI parity.
 
 ### R11 — Latent `_legacy_element_pred` refactor note (closure P2-4)
 
-Files / lines:
+Files/lines: `query_provenance.py:238-253` `_legacy_element_node/_legacy_
+element_pred`; `:315-338` evaluate_legacy_unknown; production callers grep pass
+ref=None (query_provenance 390/399/497/628/988, verification 350/355,
+session_ops via resolver); `569d6e06` refactor note.
 
-- `query_provenance.py:238-253` `_legacy_element_node/_legacy_element_pred`;
-  `:315-338` `_LEGACY_CHECKS/evaluate_legacy_unknown`; production callers grep
-  `evaluate_legacy_unknown(` pass `ref=None` (all sites in query_provenance.py
-  390/399/497/628/988, verification.py 350/355, session_ops via resolver).
-  `569d6e06` replaced original per-candidate `continue` on
-  `layout_source=="semantic"` with `_legacy_element_node` + unconditional
-  `ref.select` check in same loop iteration.
+Current/proof gap (probe §2): semantic element node + ref.select returns True
+and legacy_snapshot_element_layout; pre-refactor returned false; latent only.
 
-Current behavior: semantic element node + `ref.select` returns True
-(probe: `_legacy_element_pred` True and evaluate returns
-`legacy_snapshot_element_layout`); pre-refactor helper returned false; no
-production caller passes ref today (latent API trap/refactor non-preservation).
-
-Target behavior: restore original per-candidate skip semantics: iterate
-candidates `(node_id, ref.id)`; for candidate node with semantic
-`layout_source=="semantic"` skip that candidate's ref.select check
-(`continue`); evaluate `_legacy_element_node` and ref.select only for
-non-semantic/missing candidates; if all candidates semantic -> False. Add unit
-tests for semantic node + ref.select -> None/False; non-semantic node/ref
-select -> legacy; semantic node + unrelated ref? skip candidate per original
-behavior; no fresh behavior change; legacy snapshot flags/reasons unchanged.
-
-Owner boundary: query_provenance cleanup; no graph/cache/snapshot impact.
-
-Ordering/dependency: Phase A (small independent fix), no dependency; can land
-first with regression.
+Target: restore per-candidate skip semantics: iterate candidates `(node_id,
+ref.id)`; if candidate node has semantic `layout_source=="semantic"` skip that
+candidate's ref.select check (`continue`); check `_legacy_element_node`/ref.
+select only non-semantic/missing candidates; all semantic -> False; add unit
+tests semantic+ref.select None/False, non-semantic/ref.select legacy, fresh
+flags false unchanged; production ref=None unchanged. Owner query_provenance;
+Phase 0A independent; no version impact.
 
 ## 6. Deletion/change strategy and sequencing
 
-### 6.1 What changes and what remains
+### 6.1 What changes/remains (scope R1–R4/R6–R11)
 
 ```text
-Producers to change/add (one authoritative mechanism each):
-  M1 concat: concat_layout (shared plan) + assign_extractor concat handling +
-      expression_ir targets/attach + endpoint_compiler typed concat
-      materialization/edge factory (reuse literal/repeat producer).
-      Remove/replace old safe-layout intermediate segment pairing and
-      unreachable leaf-zip; no second concat parser.
-  M2 metadata precedence/member projection: scope_resolver/layout_resolver
-      (complete member/hier/interface metadata; no unknown overwrite of
-      authoritative member/port); query member/range projection module/API
-      shared by traversal/stats/claims/target facts.
-  M3 target driver-fact resolver: new shared query module/API (e.g.
-      query_provenance TargetDriverFacts or query/target_facts.py imported by
-      query_provenance) consumed by signal_traversal, trace_common driver_stats,
-      condition_analysis conflict, verification claims, session/CLI; retire
-      `_without_covered_bits` override-hiding and duplicate whole-target
-      accounting; rename/document `_legacy_driver_sets` residual per 4c.
-  M4 bridge/connection/array producer: bit_expansion bridge builder (slice
-      metadata, physical LSB mapping, typed endpoints), array element helper;
-      connection_extractor typed connection endpoints/facts (signal/const/
-      expression/unconnected/interface); no legacy DRIVER producer; keep
-      CONNECTION-only bridge semantics and SVQ_BIT_BRIDGE narrowing.
-  M5 driver contract/per-ref metadata: endpoint_compiler/typed edge factory
-      attaches DriverRef/endpoints/markers; net_decl_extractor uses shared
-      contract; scope_resolver per-ref metadata completeness; query incomplete-
-      ref guard; resolved_driver/missing_driver state mapping.
-  M6 outcome projection: signal fanout unknown propagation; remove trace.py
-      packed-member special-case; GraphSession/compact/profile/evidence/consistency
-      consume QueryOutcome.
-  M7 range-lift projection in target resolution/target facts (after M1/M3);
-      new resolution decision Q1 if approved; no legacy bit recovery.
-  M8 predicate fix: _legacy_element_pred per-candidate semantic skip.
-
-Consumers to update:
-  query_provenance (TargetOutcome/QueryOutcome/reason mapping/range lift),
-  signal_traversal, signal, expr_bit_mapping, bit_drivers, verification,
-  session_ops, consistency, load, covergroup, trace_common, trace, trace_profile,
-  trace_evidence, _bit_args, paths, dataflow, constraints, covergroups,
-  frontier, cli/core/locate/graph, GraphSession, session/_session_ops,
-  unified_tracer, _registry/capabilities, snapshot_manager/graph models
-  (metadata/markers if additive), cache/build_identity (only on graph payload
-  change), tools/graph_fingerprint_baseline (only recapture with delta),
-  tests enumerated §9.
-
-What must remain:
-  - 4c shared QueryOutcome/QueryUnknown/TargetOutcome authority, closed reason
-    rank/merge, exact-only lists, UNKNOWN-first claims, legacy 5-flag guards,
-    A02 token `port_connection_unresolved` for unresolved cases, marker-only
-    dynamic/function/runtime golden behavior, no snapshot v2.
-  - single synthesized DRIVER bit producer (`typed_applicability` over
-    endpoint_compiler) from 3.2f/3.2g; no legacy bit_expansion DRIVER
-    resurrection; CONNECTION bridges stay CONNECTION.
-  - exact controls of 4c/4b/4a/3.2d/3.2e/3.2f/3.2g/3.3a-d (direct copy,
-    fills/truncation/nonzero LSB, literal/repeat, conditional branches,
-    declarations/placeholders/array elements/packed members/parented slices,
-    generate scopes, dynamic/function/runtime marker rows, A02 unresolved stale
-    controls, consistency/--bits unknown shapes).
-  - P215.5 snapshot v2/contract sync/golden; P215.6 full canonical/GPGPU.
+Producers/authorities changed:
+  M1 concat_layout + assign_extractor/expression_ir/endpoint_compiler literal/
+     repeat/edge factory (one plan/literal authority; remove synthetic concat
+     exact identity; call-assign 3.3c synthetic boundary retained).
+  M2 scope_resolver/layout_resolver metadata writer precedence + per-ref
+     metadata; query member/range projection; no unknown overwrite.
+  M3 new shared target driver-fact resolver in query (query_provenance or
+     query/target_facts.py imported by query_provenance) consumed by traversal/
+     stats/conflict/claims/session; retire _without_covered_bits override
+     hiding/precision-bit conflict gate; document _legacy_driver_sets.
+  M4 bit_expansion bridge node/metadata/typed bridge endpoints + array element
+     contract/array bounds authority; graph_builder array metadata helper;
+     connection_extractor array_count/bounds only (no port connection producer).
+  M5 endpoint_compiler typed edge contract writer + net_decl_extractor net-init
+     contracts + scope_resolver per-ref metadata + verification/query incomplete-
+     ref/contractless reason mapping (Q7).
+  M6 signal fanout unknown propagation/trace() parity; remove trace.py special-
+     case; projections consume QueryOutcome.
+  M7 graph/models.py + snapshot_manager.py additive 4d markers/legacy flags +
+     query_provenance evaluate_legacy_unknown predicates/new reason kind +
+     registry/JSON contract tests.
+  R11 _legacy_element_pred skip fix.
+Consumers: query_provenance/signal_traversal/signal/expr_bit_mapping/bit_drivers/
+  verification/session_ops/consistency/load/covergroup; trace_common/trace/
+  trace_profile/trace_evidence/_bit_args/paths/dataflow/constraints/covergroups/
+  frontier/locate_graph; graph_session/session/_session_ops/unified_tracer;
+  _registry/capabilities; tests/baselines.
+Must remain: 4c QueryOutcome/QueryUnknown/TargetOutcome authority, exact-only
+  lists, UNKNOWN-first claims, 5 legacy flags, A02 token/guards unchanged (R5
+  P215.4e), marker-only dynamic/function/runtime golden behavior, no snapshot
+  v2, single synthesized DRIVER producer/ CONNECTION-only bridges from 3.2f/g,
+  all exact 4c/4b/4a/3.2*/3.3* controls except enumerated superseded rows.
 ```
 
-### 6.2 Sequencing (executable gates, incremental series)
+### 6.2 Phases/gates (P1-1 fixed; acyclic)
 
 ```text
-Step 0 (before code, design gate):
-  Freeze f3d3a327; write per-row baseline probes in test plan; independent
-  design review of this card (P0/P1 closed) BEFORE implementation.
-  Gate: design review READY (P0/P1=0) + scheduler confirms scope/split Q1-Q6.
+Step 0 design gate: independent design re-review of r2 closes P0/P1; scheduler
+confirms Q1-Q7/scope split (recorded in PLAN). No implementation before.
 
-Phase A (query/outcome/target-fact/cleanup; no graph shape):
-  A1 R11 _legacy_element_pred semantic skip + unit regression.
-  A2 R4 M3 target driver-fact resolver; wire trace/stats/conflict/claims/
-     GraphSession; supersede whole override/whole chain residual rows; keep
-     exact conflict/same-root controls.
-  A3 R3 M2/M3 member/range projection + metadata writer preservation +
-     nested whole member depth/stats/claims; raw driver_stats target unknown;
-     remove trace.py packed-member special-case; R10 fanout/Session UNKNOWN
-     projection parity (unless M6 split review).
-  Gate: new Phase A tests + affected 4c/4b/4a/3.3/2e/3.2*/json tests; no graph
-  fingerprint change; query_sha only; static gates. Full canonical not run.
+Phase 0A — Shared metadata/snapshot/legacy prerequisites:
+  M2/M5 metadata-writer precedence §3.6 both directions + per-ref DriverRef
+  metadata completion (R8 producer) + R11 legacy predicate + M7 additive 4d
+  snapshot markers/loader flags/new legacy reason kind/old-snapshot predicates
+  (+ JSON contract/registry/capability tests for new kind if approved).
+  Gate: writer precedence unit table, per-ref hier/interface/struct/class/
+  select controls, legacy pred unit, old 4c snapshot fixtures per fact family
+  -> legacy_snapshot_exactness_layout unknown; fresh marker controls exact;
+  3.3b/2e/3.3c/3.3d controls; static gates. Version: if serialized metadata/
+  snapshot payload changes are graph payload changes, record actual diff and
+  bump cache/graph together only if graph payload changes; additive snapshot
+  keys alone keep SNAPSHOT_VERSION 1.0.
 
-Phase B (typed concat producer + range lift):
-  B1 M1 concat plan materialization for RHS/LHS/literals/struct destinations
-     through shared literal/edge factory; update assign/expression_ir/
-     endpoint_compiler consumers; exact concat claims + struct member literal
-     facts; remove old coarse-safe segment path only after typed replacement
-     (keep explicit coarse carriers for refused shapes/metadata).
-  B2 R6 M7 covering range lift (if Q1 approved) or explicit unknown policy;
-     concat-remainder exact/coarse tests.
-  Gate: F-CONCAT-* / F-REMAINDER / struct member / controls; graph delta
-  enumerated; decide cache/graph bump + fingerprint recapture in same commit
-  batch (or keep producer behind no-cross-shape? no runtime switch; actual
-  payload change requires bump); static gates.
+Phase 0B — Driver-contract + bridge-endpoint prerequisites:
+  M5 synthesized typed edge contract writer + supported net-init const/direct/
+  accepted-expression contracts + Q7 reason mapping implementation; M4
+  standalone bridge CONNECTION endpoint schema/helper (no bridge/port producer).
+  Gate: synthesized typed edges no missing_driver; net-init const/expr/
+  unsupported controls; contractless synthetic edge -> missing_driver_contract;
+  disposition count tests updated/enumerated; bridge endpoint schema unit
+  roundtrip; marker golden rows unchanged; static. Version: actual graph edge
+  extra/net-init payload change -> bump cache/graph + fingerprint delta.
 
-Phase C (bridge + array producer):
-  C1 R2 M4 bridge node metadata + physical LSB/offset mapping + typed
-     CONNECTION endpoints for bus/slice bridges; keep pure-bus explicit unknown
-     unless R5 typed plan.
-  C2 R9 array element producer contract in bridge/array pass; update P197.22/
-     P197.24 controls; exact connected array + negative missing/scalar/packedmd.
-  Gate: F-BRIDGE-* / F-ARRAY-* + A2/oracle regressions; graph payload change ->
-  version/fingerprint delta; static gates.
+Phase 1 — Query core (depends 0A+0B; query-only):
+  R4 M3 target facts/Q3/P2-3 controls; R3 M2 projection/direct-member
+  precedence/nested stats/claims/depth (p200_03 9 controls); R10 M6 Q2
+  fanout/Session/trace parity; R8 incomplete-ref query guard; R7 contractless
+  query mapping.
+  Gate: F-WHOLE-*, F-PROCEDURAL-COND-CONTROLS, F-PACKED-*, F-STRUCT-COPY-*,
+  F-ARRAY? (pre-producer controls), F-DRIVERREF-INCOMPLETE-NEG, F-NET-INIT-
+  UNSUPPORTED query; p200_03 all pass; 4a/4b/4c/2e/3.2/3.3 affected; static.
+  Version: query-only, no cache/graph bump, graph_sha unchanged; query_sha
+  baseline update allowed/enumerated (P2-5); no P215.5 golden refresh.
 
-Phase D (driver contract + per-ref metadata):
-  D1 R8 M5 scope/layout per-ref metadata completion (hier/interface/struct/
-     class/expression); `_apply_meta_to_node` precedence; query incomplete-ref
-     guard; 3.3b/2e controls unchanged except explicit unknown negative.
-  D2 R7 M5 synthesized typed edge contract (no missing_driver label);
-     net-init supported const/direct/expression contract + query unknown
-     mapping for contractless/unsupported; task-formal negative pin; marker
-     golden rows no-delta.
-  Gate: F-DRIVERREF-* / F-NET-INIT / F-TASK-FORMAL-NEG / contract controls;
-  graph payload change (edge extra/DriverRef/net-init edges) -> version/
-  fingerprint delta; static gates.
+Phase 2 — Concat producer (depends 0A+0B+Phase 1; payload change):
+  R1 M1 concat plan materialization/literal authority/struct literal member
+  facts/concat LHS non-concat compatible/mismatch unknown; R6 exact via M1
+  only (no M7); adapt p198_4 concat row, p215_2_5 concat synthetic, p215_3_3c
+  boundary control documented; old snapshot concat marker guards.
+  Gate: F-CONCAT-*, F-NET-INIT-CONST/EXPR (literal facts), F-STRUCT-COPY?; direct
+  literal controls; P2-7 exact; F-COVERING-RANGE-ONLY-NEG; graph_baseline
+  recapture enumerated delta; cache+graph bump together; fingerprint graph_sha+
+  query_sha; static.
 
-Phase E (port/instance CONNECTION provenance + A02 closure):
-  E1 M4 typed connection producer: signal/constant/expression/unconnected/
-     interface port connection facts, typed endpoints, connection element
-     mapping; port endpoint stats via M3; integrate R2 bridge endpoints.
-  E2 A02 guard narrowing + query claims/bit/path exact on resolved fresh
-     connections; retain unknown unresolved/stale; update A02 resolved tests,
-     add unresolved negative/parity.
-  Gate: F-PORT-* / A02 / conn unknown / portbus / GraphSession consistency /
-  golden no unauthorized delta; graph payload change -> version/fingerprint
-  delta; coordinate P215.5 docs/contract sync; static gates.
+Phase 3 — Bridge/array producer (depends 0A+0B+Phase 1; payload change):
+  R2 M4 bridge metadata/endpoints/LSB mapping; R9 array-element contract/
+  bounds/index authority; P197.22/24 updates.
+  Gate: F-BRIDGE-*, F-ARRAY-*; local bridge controls; pure-bus negative;
+  array bounds lower/descending/mismatch; graph_baseline enumerated delta;
+  cache+graph bump; fingerprint graph_sha+query_sha; static.
 
-Step final (before closure review):
-  Re-run affected targeted tests + all static gates; freeze tree; independent
-  WIP review -> closure review (P0/P1 closed); scheduler updates PLAN/
-  CURRENT_TODO/CLAIMS/INDEX (design/implementation worker does not).
-  Full canonical remains P215.6.
+Final: freeze; independent WIP review; frozen-tree closure review; scheduler
+bookkeeping only. P215.4e starts after 4d closure (separate design review/gate).
+No full canonical (P215.6).
 ```
 
-Rollback/regression controls:
+Rollback/proof obligations:
 
 ```text
-R1 Phase-local batches; each phase independently revertable to previous
-   closed tree; no runtime/env switch selects producer/semantics.
-R2 Freeze 4c exact controls + 4a/4b/3.2*/3.3* controls as positive baselines;
-   each intentionally superseded row enumerated in §7/§9 with before-fail
-   proof, never silent golden/skip.
-R3 Every changed matrix row must fail at f3d3a327 (non-vacuity) or be a
-   positive/negative control; record pre-fix results.
-R4 No deletion of coarse carriers until typed replacement exists and explicit
-   unknown handles refused shapes; no fallback resurrection.
-R5 Producer changes enumerated with per-field graph delta before fingerprint
-   recapture; no golden refresh; snapshot 1.0; no v2.
-R6 Conservative deps never enter exact drivers/loads/stats; unknown projection
-   parity CLI/GraphSession/profile/compact/evidence/consistency/--bits.
-R7 Any newly discovered producer/target fact need outside 4d -> explicit
-   residual/split, not call-site guess.
+R1 Phase/commit-local revert to previous closed tree (no phase consumes later
+   helper; 0A->0B->1->2->3; 2/3 independent after 1).
+R2 Freeze r1-corrected exact controls + 4a/4b/4c/3.2*/3.3* controls; enumerated
+   superseded rows only with before-fail proof; no skip/xfail/golden hiding.
+R3 Every changed matrix row fails at a52fa9ed/f3d3a327 (non-vacuity) and has one
+   deterministic expected value; controls pass before/after.
+R4 No deletion of coarse carriers until M1 replacement exists; refused concat
+   explicit unknown; no range_lift; no legacy producer resurrection.
+R5 Producer payload change: per-field graph delta before baseline recapture/
+   bump; query-only Phase 1 leaves graph_sha unchanged, may update query_sha;
+   snapshot SNAPSHOT_VERSION 1.0; old snapshot guard tests.
+R6 Conservative deps never in exact drivers/loads/stats; T6 direct exact facts
+   only when complete contract; unknown parity all projections.
+R7 New producer/target need outside 4d -> explicit residual/P215.4e/P215.5/
+   P215.6, no call-site guess.
+P1 inventory grep: one M1-M7 authority each, no duplicate fallback/resolver.
+P2 every id in graph; no fabricated nodes; deps only query_unknown.dependencies.
+P3 all §7 rows exact/unknown projections parity CLI/compact/GraphSession/
+   profile/evidence/consistency/--bits/paths/dataflow/impact/claims.
+P4 exact controls unchanged unless superseded; no false unknown/verified.
+P5 old snapshot 4d markers/guards per family; fresh exact.
+P6 versions/baselines/snapshot as §10; marker rows byte-identical.
+P7 targeted tests + static gates pass; no full canonical.
 ```
 
-Root-cause proof obligations:
+## 7. Variant matrix (deterministic; Before at base a52fa9ed = f3d3a327)
 
-```text
-P1 grep/code inventory: one concat plan/materializer; one member/range
-   projection; one target driver-fact resolver; one bridge/connection builder;
-   one per-ref metadata authority; no duplicate fallback/name/width guess; no
-   query compile_graph/virtual nodes/legacy DRIVER producer.
-P2 every returned id exists in graph; no fabricated bit/element/formal nodes;
-   no conservative deps in exact lists.
-P3 all §7 rows match expected exact/range-lift/UNKNOWN fields across CLI,
-   compact, GraphSession, profile, evidence, consistency, --bits/paths/
-   dataflow/impact; claims match target/outcome UNKNOWN guard.
-P4 exact 4c/4b/4a/3.2*/3.3* positive controls unchanged unless explicitly
-   superseded row; no false unknown on known controls.
-P5 unknown/legacy/unresolved/ambiguous/overlap negative controls remain
-   explicit UNKNOWN with deterministic kind/reason; no false verified or
-   contradicted.
-P6 cache/graph/snapshot: only actual graph payload changes bump versions;
-   fingerprint delta enumerated; snapshot 1.0; old snapshots explicit unknown
-   not false exact; golden marker rows byte-identical.
-P7 targeted tests + static gates pass; full canonical deferred P215.6.
-```
+Every changed row has one exact expected outcome; no "if/else/pin later".
+Literal ids canonical decimal `W'dVALUE` whole, `1'b0/1'b1` bit. Fields:
+resolution/precision/coarse/drivers order/DC/MD/conditional/CF/query_unknown/
+claims/depth1/default/projection parity.
 
-## 7. Variant matrix (executable fixture ideas; Before at `f3d3a327`, After P215.4d)
-
-`Before` is observed from §2/current tests. Each changed row must fail at
-`f3d3a327`; controls must remain exact. Exact extra JSON fields follow P215.4c
-§3.6/§3.7 unless noted (Q1 range lift token). `DC` = driver_count, `MD` =
-multi_driver, `CF` = driver_conflict.
-
-| ID | RTL / setup / query | Before | Expected after | Control / negative assertions |
+| ID | RTL / setup / query | Before | Expected after (deterministic) | Controls/assertions |
 |---|---|---|---|---|
-| F-CONCAT-RHS-LITERAL | `logic [3:0] c; logic [15:8] h; assign h={c,4'hA};` fanin h[8],h[11],h[12],h[15], whole h, claims; direct `logic [11:0] d; assign d=12'hA5B;` d[11] control | h[8]/[11] `[]` bit_unknown; h[12]/[15] `[]` bit_unknown; whole h `[top.c]`; claims unknown; d[11] exact `1'b1` verified | h[8]=`1'b0`, h[11]=`1'b1`, h[12]=`top.c[0]`, h[15]=`top.c[3]` exact bit precision, DC1 CF none, no query_unknown; claims exact verified/contradicted; whole h facts include top.c + literal 4'hA; d[11] unchanged exact/verified | direct literal control unchanged; wrong literal claim contradicted; no fabricated ids outside graph |
-| F-CONCAT-LHS-REMAINDER | `assign {y[3],y[2:0]}={a[2:0],b};` fanin y[3],y[2],y[1],y[0], whole y, claims; negative width mismatch/dynamic concat | y[3]=a[2], y[0]=b exact; y[1]/[2] `[]` bit_unknown; no canonical y[1]/[2] nodes; verify unknown | y[3]=a[2], y[2]=a[1], y[1]=a[0], y[0]=b exact bits; whole y target facts; correct claims verified/wrong contradicted; no segment-only parent-None nodes needed | unknown/mismatch concat remains explicit unknown; no fabricated bits; direct explicit bit-select controls unchanged |
-| F-CONCAT-STRUCT-MEMBER | `t_t p; assign p={x,8'h00}; assign ya=p.a; yb=p.b;` fanin/claim/stats p, p.a, p.b, p.b[0], p.b[1] | p.a `[top.x]` exact; p.b `[]` exact bus DC0, claim p.b<-x contradicted, p.b[0]/[1] bit_unknown; p whole missing literal | p.a exact x segment; p.b exact literal `8'h00`/bits `1'b0` exact, DC1 CF none stats consistent, p.b[0]=`1'b0` verified; whole p includes top.x + literal; p.b<-top.x still contradicted; p.b<-literal verified | literal member precise; no virtual/absent ids; nonparticipating claim stays contradicted; negative p.b<-wrong driver contradicted |
-| F-BRIDGE-SLICE | `sub u_sub(.y(y[7:4]))` with sub bits `assign y[i]=~a[i]`; fanin top.y[4]/[7], whole top.y, claims; local u_sub.y[0] control | top.y[4]/[7]/whole `[]` `unknown_layout`; local u_sub.y[0] exact `[a0,u_sub.a0]` DC1 CF none | top.y[4] exact chain `[u_sub.a[0], top.a[0], top.b?]` (exact graph source set; pin exact ids per fixture), resolution exact precision bit/bit? (bit), no query_unknown; node width (0,0) parent top.y pbs/pbe 4/7 br [4]/[7]; claim top.y[4]<-u_sub.y[0]/u_sub.a[0] verified; local control unchanged | placeholder range `top.y[7:4]` not emitted as exact bit if no metadata; wrong bit claim contradicted; no dc=0/false conflict; no BIT_SELECT pollution for top.y[3] |
-| F-BRIDGE-BUS-LSB | nonzero-LSB/ascending bus bridge `logic [7:0] a; logic [15:8] b;` `sub u(.a(a), .y(b))` or `.y(y[15:12])`; fanin b[8]/b[15]/whole b | current mapping raw 0..w-1 / mode one unknown; bit queries bit_unknown/unknown_layout | physical declared indices b[8]<-a[0] etc by declared LSB/positional offset; node metadata parent/pbs/pbe/br exact; claims exact; whole b target facts exact; slice offset mapping uses declared ranges | width mismatch/unknown width -> no bridge node, explicit unknown; ascending range mapping declared layout; control same-LSB bit bridge exact |
-| F-BRIDGE-NEG | pure bus `sub u(.a(a), .y(y))` mode one; unknown-width bus; mismatched slice width | top.y[3]/top.u.y[3] bit_unknown; whole exact | keep no fabricated bit nodes; bit queries explicit bit_unknown/unresolved_layout; no parent-bus fallback; if R5 typed connection plan materializes exact known connection, route via typed plan not legacy guess (pin whichever applies; negative unknown remains for unsupported/unknown) | no fabricated nodes; exact whole bus control; legacy snapshot flags unknown |
-| F-PACKED-MEMBER-BITCHILD | `p={x,8'h00}; assign p.a[0]=y;` fanin p, p.a, p.a[0], p.b; claims/stats | p.a extra layout_source unknown -> p.a and p unknown_layout; p.a[0] `[top.y]` only; p whole default `[top.x,top.y]`+unknown | p.a remains known member bus; p.a[0] exact drivers top.y + parent base top.x[0] (per overlap/participation), stats/conflict consistent; p whole known drivers include base/literal/override; claims top.y and x[0] verified; no unknown_layout wipe | unknown parent mapping child still unknown claims; p.b literal control; no layout overwrite; wrong driver contradicted |
-| F-PACKED-MEMBER-NESTED-WHOLE | nested `s.i.f=d`, fanin s, s.i, s.i.f depth1/default stats/claims | s.i/s depth1 `[]` vs default `[top.d]`; stats 0; claim s.i<-d contradicted; s.i.f exact | depth1/default direct target facts consistent for whole member `s.i`/`s` (`[top.d]` exact direct fact, precision bus, stats count consistent, CF none), claims verified; `s.i.f` exact bus unchanged; no child/claim mismatch | partial member/undriven bit negative (e.g. only s.i.g driven -> s.i/s facts only g source or partial explicit semantics pinned; no fabricated absent driver); internal packedmd arr[1] unknown_layout control |
-| F-PACKED-UNKNOWN-STATS | `p=ext(x)` function/unknown parent mapping; queries p.a,p.b, claim; raw `driver_stats_outcome(graph,sig)` and CLI stats | fanin unknown packed_member_unknown_mapping; raw stats count1/2 no unknown; CLI conflict? unknown via outcome maybe; claims unknown | fanin unknown packed_member_unknown_mapping; raw/outcome stats both exact-subset counts with unknown (conflict unknown); precision unknown; no exact deps; claims unknown; CLI/compact/GraphSession/profile parity | exact member controls no unknown; marker-only function golden no query_unknown? (function call marker row unchanged); no conservative ids counted |
-| F-PACKED-FANOUT-PARITY | same fixture fanout p.a/p.b, GraphSession loads/drivers, CLI compact/profile | fanin unknown; fanout loads `[ya]/[yb]` unknown absent; CLI precision unknown no query_unknown; GraphSession precision bus no query_unknown | fanout outcome carries target unknown `packed_member_unknown_mapping`; policy Q2 (proposed) exact-only empty loads + precision unknown + query_unknown; CLI/compact/GraphSession/profile agree; fanin/fanout parity; exact member fanout control `s.f->o` exact no unknown | no false verified/contradicted; exact direct graph edge still inspectable; no marker-only query_unknown on golden rows |
-| F-WHOLE-OVERRIDE | `w=a; w[3]=a[4];` fanin whole w depth1/default, w[3], stats/conflict, claims w<-a[4], w<-a[3], w<-a[0] | whole depth1 `[top.a]`, default `[top.a,top.a[3]]` CF possible hides a[4]; w[3] `[a3,a4]` CF possible; claim w<-a[4] transitive contradicted | whole w target facts include base `top.a` + explicit override `top.a[4]` (pin canonical order), CF possible, DC/MD consistent (base+override distinct target assignments; no hidden override); depth1/default target fact parity; claim w<-a[4] verified, w<-a[3] verified via base coverage, wrong driver contradicted; w[3] unchanged `[a3,a4]` | single-assignment none; real conflict control; no base-derived a[3] as separate whole driver duplicate; no fabricated nodes |
-| F-WHOLE-SLICE-OVERRIDE | `u=a; u[1:0]=a[7:6];` whole u, u[1:0], u[0], claims/stats | whole u `[top.a]` hides override; u[0] `[a0,a6]`; u[1:0] `[a7:6]` | whole u target facts include base top.a + override top.a[7:6] (or exact override source fact), CF possible; claim u<-a[7:6]/u<-a[6] verified; bit u[0] unchanged `[a0,a6]`; slice exact | wrong driver contradicted; single assignment none; overlap condition controls |
-| F-WHOLE-CHAIN | `a=4'b1010; b=a;` whole a,b depth1/default stats/conflict/claims; `m=4'hA;x=m;y=x;` | whole b default `[4'b1010,top.a]` CF possible DC1 MD false; depth1 `[top.a]`; claim b<-4'b1010 transitive verified; chain y `[const,m,x]` | whole b target driver fact `top.a` DC1 MD false CF none; recursive provenance may show 4'b1010 at distance>1 but not target driver/conflict; claim b<-top.a verified, b<-4'b1010 transitive verified; chain no false CF; whole a `[4'b1010]` | real chain conflict `x=m;x[0]=m[1]` stays CF possible; depth1 exact; bit `y[0]` 4b control `[1'b0,m0,x0]` dc1 CF none |
-| F-CONFLICT-CONTROL | `m=a; x=m; x[0]=m[1];` x[0] fanin/stats/conflict; `y=a; y[12]=c;` etc | real conflict possible preserved | unchanged CF possible, both drivers/claims; no target-fact regression | 4a/4b exact controls unchanged; no hidden conflict |
-| F-CONCAT-REMAINDER-LIFT | fixture where typed concat refused but covering range node `top.y[2:1]` exists with exact range fact (e.g. `assign {y[3],y[2:0]}={a[3],a[2:0]}` variant / old P2-7); query y[1], y[2] | `y[1]/[2]` `[]` bit_unknown; verify unknown | if typed concat materializes -> exact bit (F-CONCAT-LHS-REMAINDER); else covering range fact -> coarse range answer per Q1 (`range_lift` token proposed): resolved range node, precision bus, coarse_fallback true, exact range drivers, no query_unknown; claims on bit unknown `coarse_non_applicable_edge`; stats range facts | F-MISSING-BIT `y[3]` no covering range stays bit_unknown; ambiguous overlap -> unknown; legacy/unknown range carrier -> unknown; no bit claim verified from range lift |
-| F-RANGE-LIFT-NEG | missing bit with no covering segment; two overlapping range carriers; range carrier unknown layout | currently bit_unknown (no fallback) | all explicit UNKNOWN (`bit_unknown`/`unresolved_layout`), drivers [], no fabricated nodes; no parent-bus fallback | exact bit control unchanged |
-| F-PORT-A02-FRESH | `struct.sv` CLI+GraphSession claim top.u.y[3]<-top.u.a[3]; portbus bit/driver/path claims; top-level port control | claim unknown `port_connection_unresolved`; internal edge missing_driver | fresh resolved connection + typed contract: claim verified; fanin y[3] includes exact internal/tie facts (pin exact [top.u.a[3],1'b0 transitive depending depth]); bit/path claims exact where data edges; port endpoint stats via M3; top-level control unchanged; machine no unknown | unresolved fixture below still unknown; wrong port claim contradicted only when exact connection facts prove absence; stale port snapshot unknown |
-| F-PORT-CONN-UNRESOLVED-NEG | unknown/unmodeled port connection expression, unknown port layout, stale legacy_port snapshot, truly applicability-only edge | unknown `port_connection_unresolved` | remains explicit UNKNOWN `port_connection_unresolved` with query_unknown, precision unknown, drivers [] exact-only, CLI/session/consistency parity; no false verified; machine.unknown_kind == query_unknown.kind | fresh resolved control exact; unrelated exact control |
-| F-PORT-CONST-TIE | `sub u(.a(4'd0), .y())`; fanin top.u.a[3]/top.u.y[3], claims y<-a[3], y<-1'b0, whole port; unconnected y fact | top.u.a[3] `[]` (constant tie unmodeled); y[3] `[u.a3]`; claim y<-a3 unknown | top.u.a[3] driven by `1'b0` exact through typed connection/constant fact; y[3] includes internal a[3] + tie transitive; claims y<-a3 verified, y<-1'b0 transitive verified; unconnected y explicit known fact no fabricated edge; whole port facts exact | missing/unknown tie shape remains unknown; no false path across unconnected; no fabricated node |
-| F-ARRAY-CONNECTED | `sub(output logic [31:0] o[0:3]); assign o[0]=32'h1; top(output logic [31:0] mem[0:3]); sub u(.o(mem));` fanin mem, mem[0], mem[9], claims; CLI precision | mem[0] node width (0,0) parent pbs0 br[0] -> `[]` unknown_layout; whole mem `[u.o]`; mem[9] array_element_missing; P197.22 pins unknown; P197.24 direct fixture only | mem[0] element node width (31,0) parent top.mem pbs/pbe/br None extra array_element; u.o[0..3] same contract; mem[0] exact element bus precision bus coarse false drivers connection/32'h1 exact, claim mem[0]<-u.o[0]/<-32'h1 verified; whole mem `[u.o]`; mem[9] array_element_missing; P197.22/24 updated/restored connected CLI control | scalar array root/elements (0,0) exact; packedmd arr[1] placeholder unknown_layout; output-port width None unknown; no fabricated elements; array count mismatch -> explicit unknown |
-| F-ARRAY-NEG | missing element `mem[9]`, scalar array, packedmd internal `arr[1]`, output-port packedmd width None, array_count mismatch bridge | existing explicit unknown/missing reasons | unchanged explicit UNKNOWN/missing taxonomy; no parent-bus fallback; no `(0,0)`/pbs-as-bit mismatch promoted; exact scalar array control | exact scalar element control if supported; missing remains array_element_missing |
-| F-DRIVERREF-META | hierarchical `assign y=u.q`, interface `bus.data`, struct member/select/cast/ternary refs; claims/queries | hier/interface refs width/signed None while node known; transitive claims verified only via node authority; struct explicit-bit-child wipes parent layout | DriverRef refs/dst_ref complete width/signed/select/packed_dims for hier/interface/struct/select/expr leaves; known controls exact/verified; claims exact; p.a explicit child keeps layout; external port/interface/class unresolved still unknown | unresolved symbol/class property ref None -> claim unknown, never verified; no width guessing from node/name; 3.3b/2e controls unchanged |
-| F-DRIVERREF-INCOMPLETE-NEG | synthetic/fresh shape with DriverRef width/signed None deciding ref on known node (or unresolved class property) | claim may verify through width-None intermediate/none; node authority fallback | explicit UNKNOWN (`unknown_layout`/`missing_driver_contract`) for claims/bit queries through incomplete ref; no verified/contradicted; resolution identity preserved; CLI/session parity | complete refs exact control; stale legacy flags unknown; no false unknown for known complete refs |
-| F-DRIVER-CONTRACT-TYPED | synthesized typed bit edges from endpoint_compiler/typed_applicability e.g. `assign z=a[3:0]`/port direct; inspect edge contract + claims | typed bit edges `resolved_driver.unsupported=missing_driver`; claims exact via known source; missing_driver label unowned | typed bit edges carry explicit ResolvedDriver/DriverRef/endpoints/provenance; no missing_driver label; claims exact; contract consistent; scope_contract unsupported census re-enumerated with remaining reasons owned | contractless synthetic edge negative -> `missing_driver_contract` unknown; marker-only runtime/function golden rows unchanged |
-| F-NET-INIT | const init `wire [7:0] w=8'hAA; assign y=w;` and expr init `wire [7:0] w=a+8'h1;` queries whole/bit/claims; unsupported net-init | const: top.w `[]` exact known-empty false absence; expr: contractless edge top.a->top.w missing_driver, whole `[top.a]` verified, bit unknown legacy_expression_mapping | const: whole top.w canonical literal `8'hAA` driver exact, bits w[i]=1'b0/1'b1 exact, y/bit claims exact; expr: contract/IR/DriverRef via shared resolver; supported bit mapping exact or explicit unknown `legacy_expression_mapping`/`unsupported`/`missing_driver_contract`; no false empty/verified; task call destination child exact | truly undriven input known empty control; runtime/function marker golden no-delta; contractless edge unknown negative |
-| F-TASK-FORMAL-NEG | `task automatic copy(input [7:0] i, output logic [7:0] o); o=i; endtask always_comb copy(a,y);`; queries top.i/top.o/top.t/y/y[0]; claims | top.i/o/t not_found; y exact `[top.a]` verified; y[0] bit_unknown; no `task_formal_unmodeled` emitted | documented limitation: no fabricated formal nodes; absent formal queries identity not_found (never verified); call-site destination exact fact preserved (or explicit unknown if producer cannot prove); `task_formal_unmodeled` reserved/unproduced documented; negative tests pin; no false exact | no formal node allocation; claim wrong/absent not verified; golden always-destination control unchanged |
-| F-LEGACY-PRED | unit: legacy_element_layout=True; semantic element node + ref.select; non-semantic node/ref.select; evaluation via evaluate_legacy_unknown | semantic node + ref.select returns legacy_snapshot_element_layout (latent bug) | semantic candidate skipped -> None/False; non-semantic legacy element/ref.select -> legacy_snapshot_element_layout; fresh flags false unchanged; production ref=None behavior unchanged | unit regression + no other legacy flag drift; graph/query behavior unchanged |
-| F-4C-CONTROLS | 4c exact/unknown control suite (F-MISSING-BIT, F-DEPTH-PARITY, F-LEGACY-EXPR-UNKNOWN, F-VIRTUAL-NODE, F-PACKEDMD-PRECISION, F-PACKED-MEMBER, F-ENDPOINT-FALLBACK-GONE, F-TYPED-EXACT-CONTROLS, F-LEGACY-SNAPSHOT-UNKNOWN, F-STATS-UNKNOWN, F-EXACT-EMPTY-VS-UNKNOWN, F-PROFILE-PARITY, F-BITS-ARGS, F-NAME-NONBIT, F-ARRAY-MISSING, F-DYNAMIC-REGEX, F-BIT-HINT-ELEMENT, F-CONFIDENCE-UNKNOWN, F-TRACE-DETAILED-UNKNOWN, F-EVIDENCE-UNKNOWN, F-CONSISTENCY-UNKNOWN, F-UNKNOWN-CLAIM-NEG) | all 4c pinned behavior; specific rows explicitly superseded by §7 (F-CONCAT-UNKNOWN, F-VIRTUAL-NODE p.b[0], F-PORT-A02-UNKNOWN, F-WHOLE-BUS-RESIDUALS, P197.22) updated with rationale | all non-superseded controls unchanged; superseded rows updated deliberately with before-fail proof; no golden refresh/skip; dynamic/function/runtime marker golden byte-identical | N1-N6 controls; static inventory |
+| F-CONCAT-RHS-LITERAL | `logic [3:0] c; logic [15:8] h; assign h={c,4'hA};` fanin h[8],h[11],h[12],h[15], whole h; direct `logic [11:0] d; assign d=12'hA5B;` d[11] control; `logic [7:0] d8; assign d8=8'hAB;` whole d8 control | h all `[]` bit_unknown bit_node_missing; whole h `[top.c]`; claims unknown; d[11]=`1'b1` exact/verified; d8 `[8'd171]` | h[8]=`1'b0`, h[11]=`1'b1`, h[12]=`top.c[0]`, h[15]=`top.c[3]` exact bit precision coarse false no query_unknown DC1 MD false CF none; claims exact driver verified/wrong contradicted; whole h exact target facts `[top.c, 4'd10]` (canonical order source refs then literal segment; pin [top.c,4'd10]) precision bus; d[11]/d8 controls exact unchanged | direct literal controls unchanged; no fabricated ids; literal `4'd10`; wrong claim contradicted |
+| F-CONCAT-LHS-REMAINDER | `assign {y[3],y[2:0]}={a[2:0],b};` fanin y[3],y[2],y[1],y[0], claims; wide `assign {y1,y0}={a[3:0]};` | y[3]=a[2], y[0]=b exact; y[1]/[2] `[]` bit_unknown; intermediate y[2:1] parent None; wide test expects old coarse `a[1:0]` | y[3]=`top.a[2]`, y[2]=`top.a[1]`, y[1]=`top.a[0]`, y[0]=`top.b` exact bits parent y pbs/br canonical, DC1 CF none; claims exact; wide y0[0]=`top.a[0]`, y0[1]=`top.a[1]`, y1[0]=`top.a[2]`, y1[1]=`top.a[3]` exact | mismatch/dynamic concat explicit unknown; no fabricated bits; test_p198_4 wide row superseded |
+| F-CONCAT-LHS-NONCONCAT | `input logic [3:0] c; output logic [1:0] a,b; assign {a,b}=c;` fanin a,b,a[0],b[0]; width mismatch `output [1:0] a,b; input [1:0] c; assign {a,b}=c;` negative | synthetic edge top.c->top.{a,b}; a/b `[]`; synthetic unknown_layout | compatible: `top.b[0]=c[0]`, `top.b[1]=c[1]`, `top.a[0]=c[2]`, `top.a[1]=c[3]`; whole a/b target facts exact slices; claims exact; no synthetic `top.{a, b}` exact node; mismatch: resolution/query UNKNOWN (`unresolved_layout`/appropriate explicit unknown), drivers `[]`, no synthetic node exact, claim unknown | test_p215_2_5_unsupported adapted with mismatch explicit unknown; test_p215_3_3c call-assign synthetic control unchanged (different RHS function boundary); no fabricated segment nodes |
+| F-CONCAT-STRUCT-MEMBER | `t_t p; assign p={x,8'h00}; ya=p.a; yb=p.b;` fanin/stats/claims p,p.a,p.b,p.b[0]; control p.a<-top.x | p.a `[top.x]` exact; p.b `[]` exact bus stats0 claim p.b<-x contradicted; p.b[0] bit_unknown; p whole `[top.x]` | p.a exact `[top.x]` precision bus DC1 CF none; p.b exact `[8'd0]` (whole literal) or bits `1'b0`: whole target facts `[8'd0]`, p.b[0]=`1'b0` exact bit DC1 CF none stats1; claim p.b<-8'd0/1'b0 verified; p.b<-top.x still contradicted; whole p `[top.x, 8'd0]`; p.b[1..7] `1'b0` | literal canonical 8'd0/1'b0; no virtual ids; nonparticipation contradiction preserved; stats consistent |
+| F-BRIDGE-SLICE | `sub u_sub(.a(a),.y(y[7:4]))`, sub `assign y[i]=~a[i]`; query top.y[4] depth1/default, metadata, claims; local u_sub.y[0] control | top.y[4] widthNone parentNone -> `[]` unknown_layout; local depth1 `[top.u_sub.a[0]]`, default `[top.a[0],top.u_sub.a[0]]` | top.y[4] node width(0,0) parent top.y pbs=pbe=4 br`[4]`; depth1 drivers `[top.u_sub.y[0]]`, default `[top.u_sub.a[0],top.a[0]]`; resolution exact precision bit coarse false no query_unknown; claim top.y[4]<-top.u_sub.y[0] depth1 verified; transitive top.y[4]<-top.a[0] verified default; local control unchanged | placeholder top.y[7:4] no exact bit if no semantic metadata; wrong bit claim contradicted; top.y[3] no pollution |
+| F-BRIDGE-BUS-LSB | `input [7:0] a; output [15:8] y; sub u(.a(a[3:0]),.y(y[15:12]))` with sub `assign y=a`; query top.y[12] metadata/depth1/default/claim; negative width mismatch/unknown slice | top.y[12] widthNone -> unknown_layout; top.a slice carrier? mapping raw/wrong | top.y[12] node width(0,0) parent top.y pbs=pbe=12 br`[12]`; mapping y[12]<->u.y[0], ..., y[15]<->u.y[3]; depth1 `[top.u.y[0]]`; default `[top.u.a[0],top.a[0]]`; exact bit precision; claim y[12]<-u.y[0] depth1 verified, y[12]<-top.a[0] transitive verified; width mismatch/unknown -> no bridge node, explicit bit_unknown/unresolved_layout | positional declared LSB/offset; ascending control included in unit mapping; no fabricated nodes on mismatch |
+| F-BRIDGE-NEG | pure bus `sub u(.a(a),.y(y))` mode one; unknown-width bus; mismatched slice width | pure bus bit y[3]/u.y[3] bit_unknown; whole y `[top.u.y]` | no fabricated bit nodes; bit queries `[]` bit_unknown (or unresolved_layout for unknown base) drivers[] claims unknown; whole exact `[top.u.y]` unchanged; no parent-bus fallback | no node synthesis; legacy snapshot bridge marker guard test separate |
+| F-PACKED-MEMBER-CONCAT | same as F-CONCAT-STRUCT-MEMBER via packed member direct/nested? also direct `s.f=d; s.g=d[0];` | direct s.f/s.g exact; p.b empty | direct s.f bus/s.g bit exact unchanged; concat p member exact literal as above; stats/claims exact | no regression direct/nested unpacked/struct-array controls |
+| F-PACKED-MEMBER-BITCHILD | `p={x,8'h00}; assign p.a[0]=y;` fanin p,p.a,p.a[0],p.b, stats/claims; unknown parent `p=ext(x); assign p.a[0]=y;` | p.a wiped layout_source unknown -> p.a/p unknown_layout; p.a[0] `[top.y]` only; unknown parent p.a[0] precision unknown claim unknown | known parent: p.a remains known member bus (extra layout_source preserved/complete), p.a[0] exact drivers `[top.y, top.x[0]]` or both direct+base facts (pin graph target facts order: direct explicit y then base x[0]? if deterministic M3 order; assert set {top.y, top.x[0]}, DC/MD/CF consistent possible if two assignments), claims both verified, p whole known; unknown parent: p.a[0] drivers exact direct `[top.y]` + query_unknown packed_member_unknown_mapping deps `[top.p]` precision unknown claims unknown; fanout empty+unknown; no wipe | known parent layout preserved; unknown parent direct exact fact retained+nknown T6; p.b literal control; no false verified/contradicted |
+| F-PACKED-MEMBER-NESTED-WHOLE | nested `s.i.f=d; s.i.g=d[0];` fanin s,s.i,s.i.f depth1/default stats/claims; partial only g driven control | s.i/s depth1 [] vs default [d]; stats0; claim contradicted; s.i.f exact | s.i/s depth1 and default direct target facts consistent `[top.d]` (or exact facts per M2/M3, precision bus, DC/MD/CF consistent); stats count matches target facts, claims top.d verified; s.i.f/s.i.g exact unchanged; partial g-only member facts only g source, no fabricated f driver | internal packedmd arr[1] unknown_layout; no depth/claim/stats mismatch; exact controls |
+| F-STRUCT-COPY-DIRECT-MEMBER | `a_t p1; b_t p2; assign p1.data=din; p1.other=8'hAA; assign p2=p1; dout=p2.data;` fanin p2.data depth1/default claims/stats; chain p3=p2; struct ports; block/named/generate; unequal partition/widen negatives | p2.data `[]` + packed_member_unknown_mapping (9 p200_03 failures) | p2.data drivers include `top.p1.other` exact (direct member edge), excludes `top.p1.data`; depth1/default consistent; claim p2.data<-p1.data contradicted, p2.data<-p1.other verified; chain p3.data includes p2.data/p1.data/din; port struct q.data includes p.data; block/generate b.data includes din; unequal/widen d.a/b.data empty + claim not verified (unchanged negative) | closes 9 p200_03 tests; direct member edge survives parent unknown per M2; no fabricated exact on unequal/widen; stats/claims consistent |
+| F-PACKED-UNKNOWN-STATS | `p=ext(x)` unknown parent mapping; fanin p.a/p.b, raw driver_stats_outcome(graph,sig), CLI/stats/claims | fanin unknown packed_member_unknown_mapping; raw stats count1/2 multi true no unknown | fanin unknown packed_member_unknown_mapping deps [top.p], drivers[] exact-only, precision unknown; raw/outcome stats count0 multi false conditional false unknown same kind; CF unknown; claims unknown; profile counts0/unknown | exact member controls no unknown; no conservative ids counted; marker function golden row unchanged |
+| F-PACKED-FANOUT-PARITY | same fixture fanout p.a/p.b, CLI/compact/profile/GraphSession loads/drivers, SignalTracer.trace() | fanout loads [ya]/[yb] unknown None; CLI precision unknown no query_unknown; GraphSession precision bus; trace precision layout | fanout outcome empty loads `[]` + precision unknown + query_unknown packed_member_unknown_mapping deps [top.p]; CLI/compact/profile/GraphSession/SignalTracer.trace() parity; exact member fanout `s.f->o` exact loads [o] no unknown | direct graph edge p.a->ya still via graph API; no false verified/contradicted; exact parity |
+| F-WHOLE-OVERRIDE | `w=a; w[3]=a[4];` whole w depth1/default, w[3], stats/conflict, claims w<-a[4],w<-a[3],w<-a[0],w<-wrong | whole depth1 [top.a], default [top.a,top.a[3]] CF possible hides a[4]; w[3] [a3,a4] CF possible; w<-a[4] contradicted | whole w depth1/default `[top.a, top.a[4]]` (base then override), DC2, MD true (both unconditional), CF possible; claim w<-a[4] verified, w<-a[3] verified (base coverage), w<-a[0] verified, w<-wrong contradicted; w[3] `[top.a[3],top.a[4]]` CF possible unchanged | canonical base/override order; no redundant a[3] whole driver; single assignment none control; real conflict control |
+| F-WHOLE-SLICE-OVERRIDE | `u=a; u[1:0]=a[7:6];` whole u depth1/default, u[1:0], u[0], claims/stats | whole u `[top.a]` hides override; u[0] `[a0,a6]`; u[1:0] `[a7:6]` | whole u `[top.a, top.a[7:6]]` (base then override), DC2 MD true CF possible; claim u<-a[7:6] verified, u<-a[6] verified via override coverage, u<-a[0] verified via base, wrong contradicted; u[0] `[a0,a6]` unchanged; u[1:0] `[a7:6]` exact | fixed base/override order; overlap conflict; single assignment none |
+| F-WHOLE-CHAIN | `a=4'b1010; b=a;` whole a,b depth1/default stats/conflict/claims; `m=4'hA;x=m;y=x;` | whole b default [4'b1010,top.a] CF possible DC1 MD false; depth1 [top.a]; claim b<-4'b1010 verified; chain y [const,m,x] | whole b depth1 `[top.a]`, default `[4'b1010, top.a]` with 4'b1010 distance2 provenance; DC1 MD false CF none; claim b<-top.a verified, b<-4'b1010 transitive verified; whole a `[4'b1010]` DC1 CF none; chain y DC1 MD false CF none; bit y[0] `[1'b0,top.m[0],top.x[0]]` DC1 CF none unchanged | real conflict x=m;x[0]=m[1] CF possible; depth1/default provenance pinned; chain nodes not counted target facts |
+| F-PROCEDURAL-COND-CONTROLS | scope shapes same_const, same_cond, multi_branch, conditional override, continuous double assign (probe §2) | current counts/lists as probe | same_const q `[1'b0,1'b1]` conversion result list, stats count2 multi true cond false CF possible; same_cond q `[top.a,top.b,top.c]` count3 multi true cond false CF possible; multi_branch q `[top.a,top.b,top.c]` count3 multi false cond true CF possible? conditions sel/!sel mutually exclusive -> CF none? pin: two conditional branches mutually exclusive -> conflict none; same_cond unconditional q=a+b then q=c -> possible; conditional override y `[top.a,top.b]` count2 multi false cond true; cont override y `[top.a,top.b]` count2 multi true cond false CF possible; bit y[0] same counts/lists | deterministic M3 grouping; no merged same-location assignments; conditional arms group; real conflict controls |
+| F-CONFLICT-CONTROL | `m=a; x=m; x[0]=m[1];` x[0]; real overlap `w=a;w[0]=a[1]` etc | real conflict possible preserved | unchanged CF possible drivers/claims; target facts distinct assignments counted; single assignment chain none | 4a/4b conflict controls unchanged; no hidden conflict |
+| F-CONCAT-REMAINDER-EXACT | P2-7 `assign {y[3],y[2:0]}={a[3],a[2:0]};` fanin y[0..3], whole y, claims; old wide `assign {y1,y0}={a[3:0]}` | y[0..2]/y[1]/[2] `[]` bit_unknown; verify unknown; old wide expects coarse a[1:0] | y[0]=`top.a[0]`, y[1]=`top.a[1]`, y[2]=`top.a[2]`, y[3]=`top.a[3]` exact bits DC1 CF none; claims exact; wide y0/y1 bits exact as F-CONCAT-LHS-REMAINDER; no range_lift | direct missing-bit control F-MISSING-BIT unchanged; no legacy coarse answer |
+| F-COVERING-RANGE-ONLY-NEG | unit synthetic graph: parent top.y br[2:0] pbs0 pbe2 exact range node with edge top.a[2:0]->top.y[2:0] but no y[1] bit node; resolve/query y[1]; plus refused width-mismatch/dynamic concat y[1] | y[1] `[]` bit_unknown | y[1] resolution bit_unknown precision unknown drivers[] query_unknown bit_node_missing (or unresolved_layout if base unknown), no range lift/drivers; claims unknown; no new resolution token/JSON field | deterministic Q1 negative; exact bit y[0] control |
+| F-ARRAY-CONNECTED | sub `output logic [31:0] o[0:3]; assign o[0]=32'h1;` top `output logic [31:0] mem[0:3]; sub u(.o(mem));` fanin mem, mem[0], mem[9], claims, CLI precision | mem[0] width(0,0) pbs0 br[0] -> `[]` unknown_layout; whole mem `[top.u.o]`; P197.22 pins unknown; P197.24 direct fixture only | mem[0] element node width(31,0) parent top.mem pbs/pbe/br None extra array_element + array_bounds count4 lower0; u.o[0..3] same contract; mem[0] resolution exact precision bus coarse false query_unknown none drivers `[top.u.o[0]]` (depth1) / transitive target facts include `32'd1`? pin depth1 `[top.u.o[0]]`, default `[top.u.o[0], 32'd1]`; claim mem[0]<-u.o[0] verified, transitive mem[0]<-32'd1 verified; whole mem `[top.u.o]`; mem[9] array_element_missing; P197.22/24 updated | scalar/packedmd/output-port widthNone controls; no fabricated elements; exact literal normalization 32'd1 |
+| F-ARRAY-BOUNDS | `logic [31:0] mem [1:4]` lower1; `logic [31:0] mem [3:0]` descending; `sub(output [31:0] o[0:3]); top mem[1:4]` count mismatch/connection order; nonexistent bounds metadata | current array_count only, raw raw i loops, width(0,0) | declared bounds metadata lower1/upper4/count4; descending bounds3..0; bridge maps declared index sequence (e.g. o[0]->mem[1] for connect order with lower1; descending declared mapping deterministic by declaration ELEMENT order? pin: array declaration order LSB index mapping using array_bounds order as declared left-to-right; tests assert declared bounds metadata and mapped element index; no raw pbs/pbe); count mismatch/no bounds -> explicit unknown no fabricated element | lower/descending/mismatch negatives; scalar array control; P2-1 |
+| F-ARRAY-NEG | missing mem[9], scalar array `logic s[0:3]`, packedmd internal arr[1], output-port packedmd width None, array_count mismatch | explicit unknown/missing taxonomy | unchanged explicit unknown (array_element_missing/unknown_layout) drivers[]; scalar array (0,0) known scalar; no parent-bus fallback; no fabricated from mismatch | missing/scalar/packedmd controls; exact scalar element control if supported |
+| F-DRIVERREF-META | hierarchical `assign y=u.q`, interface `bus.data`, struct member/select/cast/ternary; claims/queries | hier/interface refs width/signed None while nodes known; transitive claims verified via node authority; struct bit child wipes p.a layout | DriverRef refs/dst_ref complete width/signed/select/array_element/packed_dims for hier/interface/struct/select/expr leaves; known claims exact verified; p.a layout preserved; external unresolved class property unknown_layout | no width guess; 3.3b/2e controls unchanged; complete refs exact |
+| F-DRIVERREF-INCOMPLETE-NEG | synthetic/fresh shape with deciding DriverRef width/signed None on known node (e.g. unresolved class property/unknown symbol ref); claim driver/bit/path | claim may verify through incomplete ref/node authority | explicit UNKNOWN kind `missing_driver_contract` (contractless) or `unknown_layout` (layout unknown) per deterministic rule, resolution identity preserved, drivers/loads exact-only, precision unknown, claims unknown never verified/contradicted; CLI/session parity | complete refs exact control; stale driver marker legacy test; no false unknown for complete controls |
+| F-DRIVER-CONTRACT-TYPED | synthesized typed bit edges `assign z=a[3:0]`/port direct; inspect edge resolved_driver/refs/endpoints; claims | typed bit edges resolved_driver.unsupported=missing_driver; claims exact via known source | every synthesized typed edge has complete ResolvedDriver/DriverRef/endpoints/typed_kind; unsupported None; claims exact; scope_contract disposition counts updated/enumerated; test_p215_2_6_parity updated | contractless synthetic negative -> missing_driver_contract; marker golden rows unchanged |
+| F-NET-INIT-CONST | `wire [7:0] w=8'hAA; assign y=w;` fanin whole w, w[0..7] (pin w[0]=1'b0,w[1]=1'b1,w[2]=1'b0,w[3]=1'b1,w[4]=1'b0,w[5]=1'b1,w[6]=1'b0,w[7]=1'b1), y claims | top.w `[]` exact known-empty false absence; y[0] no w driver | whole w driver canonical literal `8'd170` exact precision constant/bit? (constant node precision bus? pin precision constant per 4c? whole bus precision bus? existing whole d8 `[8'd171]` precision constant? test F-TYPED; assert resolution exact drivers [8'd170] DC1 CF none claims w<-8'd170 verified); w[0..7] exact `1'b0/1'b1` DC1 CF none claims verified; y whole `[top.w]`, y[0] `[top.w[0]]` depth1 / transitive includes 1'b0; no false empty | truly undriven input empty exact control; contractless real negative below; no fabricated nodes |
+| F-NET-INIT-EXPR | `wire [7:0] v=a+8'h1; assign y=v;` whole v depth1/default, v[0], claims v<-top.a verified/bit | contractless edge top.a->top.v unsupported missing_driver; whole v `[top.a]` exact; y[0] unknown legacy_expression_mapping | producer attaches complete DriverRef/endpoints/provenance for expression relation -> graph no longer missing_driver; whole v exact dependency `[top.a]` precision bus DC1 MD false CF none (expression source dependency), claim v<-top.a verified; bit v[0]/y[0] explicit UNKNOWN legacy_expression_mapping deps `[top.a]` drivers[] precision unknown claims unknown; no missing_driver contract on whole | Add not accepted IR preserved legacy_expression_mapping; whole exact dependency vs bit unknown deterministic; no false verified for bit |
+| F-NET-INIT-UNSUPPORTED | `real r; wire [7:0] w=r;` graph edge + query whole/bit/claim; unpacked element `wire [15:0] w=arr[0]` unknown element/bounds | edge contractless missing_driver driver.dst_ref None refs(); whole w `[top.r]`? probe current contractless whole exact maybe; test_p215_3_3b pins graph missing_driver | graph edge stays `missing_driver` (test_p215_3_3b control unchanged); query whole/bit target resolution exact identity precision unknown drivers[] query_unknown missing_driver_contract deps [top.r]; claims unknown missing_driver_contract; no verified; unpacked unresolved same/legacy_expression_mapping deterministic; no fabricated bits | truly undriven no-edge exact empty control; unsupported-specific markers unchanged; no_resolved_driver unproduced |
+| F-TASK-FORMAL-NEG | task `copy(input [7:0] i, output logic [7:0] o); o=i; endtask always_comb copy(a,y);` queries top.i/top.o/top.t/y/y[0]/claims | top.i/o/t not_found; y `[top.a]` exact verified; y[0] bit_unknown; task token unproduced | no fabricated formal nodes (top.i/o/t absent not_found, never verified); call-site destination y exact `[top.a]` claim y<-top.a verified (function_summary contract/marker existing behavior: note current claim verified because function_summary not marker? preserve exact for this always-destination shape; if marker function_call? current y has no function_call marker; pin current exact); y[0] bit_unknown; task_formal_unmodeled reserved/unproduced; documented limitation owner scheduler; no 4d closure claim | no formal node allocation; absent claim unresolved_endpoint/not_found never verified; golden always-destination control unchanged |
+| F-SNAPSHOT-4D-LEGACY | old 4c 1.0 snapshot payloads (no 4d markers) for: net-init const top.w, concat h whole, concat struct p.b, bridge top.y[4], array top.mem[0], hier/interface DriverRef refs None; query/claims; fresh 4d snapshot controls | old snapshot top.w exact empty; h whole `[top.c]` exact; bridge top.y[4] unknown_layout; array mem[0] unknown_layout; claims may verify via incomplete refs; no 4d markers | loader flags legacy_concat/bridge/array/driver true; affected targets existing node resolution preserves identity (exact/relative) + precision unknown + query_unknown {kind:"legacy_snapshot_exactness_layout"} drivers/loads[] stats 0/false/conflict unknown claims unknown; missing bit target bit_unknown/unresolved_layout with legacy kind; no false exact; fresh 4d snapshot with markers exact controls (concat h bits, p.b literal, bridge top.y[4], array mem[0], DriverRef claims) | per-family old-snapshot fixtures; 4c five legacy flags precedence retained; unrelated old exact if provably outside 4d fact families; snapshot surface/JSON contract updated for new kind |
+| F-LEGACY-PRED | unit semantic node + ref.select, non-semantic/ref.select, flags false | semantic+ref.select returns legacy_snapshot_element_layout (latent) | semantic candidate skipped -> None/False; non-semantic legacy element/ref.select -> legacy_snapshot_element_layout; fresh flags false unchanged; production ref=None behavior unchanged | unit regression; no other legacy flag drift |
+| F-4C-CONTROLS | 4c exact/unknown controls (F-MISSING-BIT, F-DEPTH-PARITY, F-LEGACY-EXPR-UNKNOWN, F-VIRTUAL-NODE, F-PACKEDMD-PRECISION, F-PACKED-MEMBER, F-ENDPOINT-FALLBACK-GONE, F-TYPED-EXACT-CONTROLS, F-LEGACY-SNAPSHOT-UNKNOWN, F-PORT-A02-UNKNOWN, F-STATS-UNKNOWN, F-EXACT-EMPTY-VS-UNKNOWN, F-PROFILE-PARITY, F-BITS-ARGS, F-NAME-NONBIT, F-ARRAY-MISSING, F-DYNAMIC-REGEX, F-BIT-HINT-ELEMENT, F-CONFIDENCE-UNKNOWN, F-TRACE-DETAILED-UNKNOWN, F-EVIDENCE-UNKNOWN, F-CONSISTENCY-UNKNOWN, F-UNKNOWN-CLAIM-NEG) | all 4c pinned behavior; enumerated superseded rows: F-CONCAT-UNKNOWN, F-VIRTUAL-NODE p.b[0], F-WHOLE-BUS-RESIDUALS (R4 rows), F-PACKED-MEMBER nested/stats, P197.22/24; A02 remains unchanged unknown | all non-superseded controls unchanged; superseded rows updated with before-fail proof; A02 untouched (P215.4e); dynamic/function/runtime marker golden rows byte-identical | N controls; static inventory; no golden hiding |
 
-## 8. Consumer inventory
+## 8. Consumer inventory (P215.4d scope)
 
 ```text
-Producers / graph:
-  trace/core/extractors/assign_extractor.py       concat layout handling, LHS/RHS,
-                                                  selected destination meta, ref map
-  trace/core/extractors/always_extractor.py       always driver contract/apply_ref_layout
-  trace/core/extractors/net_decl_extractor.py     net-init edges/contract
-  trace/core/extractors/function_extractor.py     task/function driver contract
-  trace/core/extractors/_common.py                signal/literal/select helpers
-  trace/core/builder/passes/expression_ir.py      assignment IR/targets/attach
-  trace/core/builder/passes/endpoint_compiler.py  typed plan/refusals/edge factory
-  trace/core/builder/passes/typed_applicability.py sole synthesized DRIVER producer
-  trace/core/builder/passes/struct_layout.py      packed member layout/ref sync
-  trace/core/builder/passes/bit_expansion.py      bridge/structural/array bridge
-  trace/core/concat_layout.py                     shared concat flatten/pair/slice
-  trace/core/connection_extractor.py              connection edges/port nodes/array count
-  trace/core/semantic/connections.py              connection expression parsing
-  trace/core/semantic/scope_resolver.py           per-leaf RefMeta/expr layout
-  trace/core/semantic/layout_resolver.py          declaration/port/member layout,
-                                                  apply_ref_layout precedence
-  trace/core/semantic/driver_contract.py          DriverRef/ResolvedDriver contract
-  trace/core/semantic/endpoint_binder.py          endpoint writer/binding stats
-  trace/core/semantic/exprs_drivers.py            packed member tree/symbol layouts
-  trace/core/graph_builder.py                     pipeline/array element fixing/
-                                                  endpoint bind mark_unsupported
-  trace/core/graph/models.py, snapshot_manager.py graph/snapshot markers
-  trace/core/cache/ast_cache.py, build_identity.py version bump only on payload delta
+Producers/graph:
+  concat_layout.py, extractors/assign_extractor.py (concat/normal/selected/
+  ref map), extractors/_common.py (literal/select helpers), extractors/
+  always_extractor.py (driver contract/apply_ref_layout), extractors/
+  net_decl_extractor.py (net-init contract), extractors/function_extractor.py
+  (task/function contract), builder/passes/expression_ir.py, passes/
+  endpoint_compiler.py, passes/typed_applicability.py, passes/struct_layout.py,
+  passes/bit_expansion.py, semantic/scope_resolver.py, semantic/layout_resolver.py,
+  semantic/driver_contract.py, semantic/endpoint_binder.py, semantic/
+  exprs_drivers.py, connection_extractor.py (array_count/bounds metadata only),
+  graph_builder.py (array metadata/endpoint bind), graph/models.py,
+  snapshot_manager.py, cache/ast_cache.py, cache/build_identity.py.
 Query core:
-  trace/core/query/query_provenance.py            TargetOutcome/QueryOutcome/
-                                                  metadata precedence/target facts/
-                                                  range lift/legacy pred
-  trace/core/query/signal_traversal.py            traversal/depth1/recursive/member/
-                                                  bridge/connection handling
-  trace/core/query/signal.py                      outcome APIs/fanout target unknown
-  trace/core/query/expr_bit_mapping.py            IR bit mapping/member participation/
-                                                  unknown parent mapping
-  trace/core/query/bit_drivers.py                 candidate resolution/coverage
-  trace/core/query/verification.py                claims/A02/ref guard/connection/path/bit
-  trace/core/query/session_ops.py                 session target/consistency/verify
-  trace/core/query/consistency.py                 reciprocity/bit mapping/unknown
-  trace/core/query/load.py, covergroup.py, frontier.py structural consumers
-CLI / projections:
-  cli/core/semantic/trace.py                      trace facts/rows/stats/compact/impact
-  cli/core/semantic/trace_common.py               precision/stats/conflict/signal resolve
-  cli/core/semantic/condition_analysis.py         conflict facts/analysis
-  cli/core/semantic/trace_profile.py              profile/bit meta/counts
-  cli/core/semantic/trace_evidence.py             evidence unknown rows
-  cli/core/semantic/verify.py                     claims/consistency statuses
-  cli/core/semantic/_bit_args.py, _bit_hints.py   --bits endpoint/unknown/hints
-  cli/core/semantic/paths.py, dataflow.py, impact cli/core/semantic/trace.py
-                                                  unknown/range-lift projections
-  cli/core/semantic/constraints.py, covergroups.py, frontier.py, locate/graph.py
-                                                  resolve_signal/outcome consumers
-  cli/_registry.py                                JSON contract/token/field updates
-                                                  (if Q1/new fields approved)
-Session / API:
-  graph_session.py                                drivers/loads/claims/consistency parity
-  session.py, _session_ops.py                     facade parity
-  trace/unified_tracer.py                         outcome delegation/range lift
-Contracts/docs (implementation updates only where behavior changes; no design
-edits to PLAN/CURRENT_TODO/CLAIMS/INDEX):
-  SEMANTIC_CONTRACTS, GRAPH_ENDPOINT_ARCHITECTURE, JSON contract docs,
-  CAPABILITIES_GENERATED, SNAPSHOT_SURFACE, CACHE_CONTRACT,
+  query_provenance.py (TargetOutcome/QueryOutcome/metadata precedence/target
+  facts/new legacy predicate/reason), signal_traversal.py, signal.py,
+  expr_bit_mapping.py, bit_drivers.py, verification.py (ref/contract/A02
+  unchanged), session_ops.py, consistency.py, load.py, covergroup.py, frontier.py.
+CLI/projections:
+  trace.py, trace_common.py, condition_analysis.py, trace_profile.py,
+  trace_evidence.py, verify.py, _bit_args.py, _bit_hints.py, paths.py,
+  dataflow.py, constraints.py, covergroups.py, frontier.py, locate/graph.py,
+  _registry.py (new legacy kind/JSON contract/capabilities if approved).
+Session/API: graph_session.py, session.py, _session_ops.py, unified_tracer.py,
+  SignalTracer.trace() parity.
+Contracts/docs (behavior changes only; no design edits PLAN/CURRENT_TODO/
+  CLAIMS/INDEX): SEMANTIC_CONTRACTS, GRAPH_ENDPOINT_ARCHITECTURE, JSON contract
+  docs, CAPABILITIES_GENERATED, SNAPSHOT_SURFACE, CACHE_CONTRACT,
   P215_4_QUERY_PROVENANCE, P215_4B_RESIDUALS, P215_4C_TYPED_FIRST_QUERY,
   P215_3_2E/F/G, P215_3_3A-D linkage; P215.5 contract sync.
-Tests / baselines:
-  new test_p215_4d_typed_first_query_exactness.py (+ phase files if split);
-  adapted 4a/4b/4c, P197.22/24, P200.01, P198.4/11, P215_3_2*/3_3*/2e tests;
-  json contract/compact/golden/fingerprint tests; tools/graph_fingerprint_baseline
-  only with enumerated delta; full list §9.
+Tests/baselines: new test_p215_4d_typed_first_query_exactness.py (+ phase files
+  if useful); adapted tests §9; graph_baseline JSON + test_graph_baseline.py;
+  tools/graph_fingerprint_baseline.json only with enumerated graph_sha/query_sha.
 ```
 
-## 9. Test plan (required stage gate; full canonical deferred to P215.6)
+## 9. Test plan (required stage gate; full canonical deferred P215.6)
+
+New tests: `sim/tests/unit/test_p215_4d_typed_first_query_exactness.py` (or
+phase files) covering §7 rows, metadata writer precedence table, snapshot marker
+old/new fixtures, Q7 mapping, p200_03 direct-member precedence, procedural/
+conditional controls, p2-7 exact, covering-range-only unknown, array bounds,
+SignalTracer.trace() parity, negative controls.
+
+Baseline-red / known-red inventory (verified at target tree; exact failures):
 
 ```text
-New tests:
-  sim/tests/unit/test_p215_4d_typed_first_query_exactness.py (or phase split
-  files if reviewer requests) covering every §7 row and controls:
-  - concat RHS/LHS/literal/struct member/nested/unknown refusal
-  - bridge slice/bus LSB/slice offset/pure-bus/negative/placeholder
-  - packed member direct/nested/whole/bit-child/unknown stats/fanout/Session
-  - whole override/slice override/whole chain/real conflict/claims/stats
-  - concat remainder range lift/negative/claims guard
-  - port A02 fresh/portbus/const tie/unconnected/unresolved/stale snapshot
-  - connected array exact/missing/scalar/packedmd/array_count mismatch/P197.24
-  - DriverRef metadata hier/interface/struct/class/select/cast/ternary +
-    incomplete-ref negative + metadata writer precedence
-  - typed edge contract/net-init const/expression/contractless/task-formal neg
-  - _legacy_element_pred unit
-  - projections CLI/compact/GraphSession/profile/evidence/consistency/--bits/
-    paths/dataflow/impact parity; golden marker no-delta assertions.
-Adapt existing tests only for rows deliberately superseded (enumerate every
-changed expected value in implementation record; no skip/xfail):
-  test_p215_4a_query_provenance.py (concat literal/signal, literal claim,
-    read-member struct concat, whole-bus override/wire_ext known residuals)
-  test_p215_4b_residuals.py (whole override, local/outer bridge, packed member
-    unknown mapping, depth boundaries)
+Pre-existing baseline-identical reds (4c required gate deselected):
+  test_trace_lookup::test_exact_root_and_bit_parent (resolution exact vs bit_parent)
+  test_trace_manifest::test_manifest_bit_parent_and_missing (same)
+Pre-existing baseline reds found at target code tree (review r1 + baseline):
+  test_p198_4_concat_layout.py: 2 failed / 13 passed:
+    - test_descending_wide_rhs_keeps_coarse_segment_fanin (:165-180): old
+      3.2g coarse expectation top.a[1:0] -> actual set(); SUPERSEDED by R1/M1
+      exact concat bits; update expected to exact bit drivers.
+    - test_ascending_part_select_bit_fanin_drops_duplicate_aggregate (:183-192):
+      pre-existing non-concat red; current top.y0[0]=top.a[4] vs expected
+      top.a[5]. Root cause in declared ascending range source offset mapping
+      (expr_bit_mapping._node_source_offset/source_physical_bit/bit_algebra);
+      NOT in 4d matrix/concat scope. Documented baseline-identical red; owner
+      P215.6 cleanup/acceptance (or separate fix) unless design review expands
+      4d scope; 4d does not claim it closed or hide it.
+  test_p200_03_struct_layout.py: 9 failed / 6 passed (P1-3 direct-member
+    precedence; closed by R3/M2/Phase 1):
+    test_a03_packed_member_offsets, test_a03_chained_struct_assignments,
+    test_a03_net_and_port_structs, test_a03_block_local_struct,
+    test_a03_single_member_struct, test_a03_named_block_struct,
+    test_a03_nested_struct_recursive_expansion, test_a03_instance_struct_ports_
+    expand, test_a03_unused_generate_local_does_not_hijack_module_struct.
+    Target: all pass (or if any row deliberately superseded, enumerate exact
+    changed expectation in implementation record; no silent drop); unequal/
+    widen negatives remain pass.
+```
+
+Affected/adapted tests (enumerate every changed expected value in implementation
+record; no skip/xfail):
+
+```text
+  test_p215_4a_query_provenance.py (concat/literal/known residual rows)
+  test_p215_4b_residuals.py (whole override/bridge/packed member/unknown)
   test_p215_4c_typed_first_query.py (F-CONCAT-UNKNOWN, F-VIRTUAL-NODE p.b[0],
-    F-PORT-A02-UNKNOWN fresh resolved, F-WHOLE-BUS-RESIDUALS, F-PACKED-MEMBER
-    nested/whole/stats, F-STATS-UNKNOWN raw stats, F-PROFILE/BITS if range-lift)
-  test_p197_22_array_range.py (connected instance array unknown -> exact)
-  test_p197_24_array_precision.py (restore connected instance-array CLI control)
-  test_p200_01_claim_authority.py (A02 fresh vs unresolved)
-  test_p215_3_2g_legacy_deletion.py P2-7 concat remainder verify unknown ->
-    exact/range-lift; legacy census/no unmarked bits controls unchanged
-  test_p198_4_concat_layout.py, test_p198_11_concat_ir.py (concat remainder/
-    IR exact controls)
-  test_p215_3_2f_cutover_deletion.py port driver/A02 typed markers
-  test_p215_3_3b_explicit_unknown.py, test_p215_3_2e_element_select_layout.py,
-  test_p215_3_2e_function_always_layout.py (task formal negative, DriverRef/
-  layout precedence, nested member controls)
-  test_p215_3_3d_port_layout.py (port layout/connection parity)
-  json contract/compact/capabilities/--bits/paths/dataflow/impact tests if new
-  resolution/field approved (Q1) or behavior changes; test_trace_batch/filters/
-  snapshot golden no-delta assertions; test_trace_driver_stats.py /
-  test_trace_precision_markers.py / test_signal_resolution.py /
-  test_agent_reliability.py / test_trace_profile.py / test_bit_endpoint_args.py
-  affected rows enumerated; baseline fixtures (golden_mini/scheduler_minimal/
-  generate_forms/scope_contract) updated ONLY with enumerated graph delta and
-  fingerprint recapture where producer phases change graph payload.
-  Known-red baseline policy: existing two baseline-identical reds
-  (test_trace_lookup::test_exact_root_and_bit_parent,
-  test_trace_manifest::test_manifest_bit_parent_and_missing) remain documented
-  as pre-existing unless separately fixed; do not hide new failures.
-Non-vacuity:
-  Each changed §7 row must fail at f3d3a327 (record pre-fix failures); controls
-  pass before/after; no skip/xfail; unit predicate/test maps to Rule Card rows
-  T1-T16; negative-space controls included.
-Static gates (required stage gate; no full canonical):
-  targeted pytest (new + affected + exact controls); tools/check_semantic_regex.py
-  (no new unregistered string/regex semantics; new structural allowances
-  registered per iron rule 15); tools/check_docs.py --strict; ./svq-plan check;
-  ./svq-ledger check --base process-2026-12-15.3; mypy/ruff touched;
-  tools/check_graph_fingerprint.py --check (recapture only with delta);
-  check_cli_layers/check_command_surface/check_test_hygiene as applicable;
-  JSON contract/schema generator check if contract fields changed.
-Full canonical / GPGPU: P215.6 only.
+    F-WHOLE-BUS-RESIDUALS, F-PACKED-MEMBER nested/stats, stats/fanout; A02
+    unchanged control)
+  test_p197_22_array_range.py (connected array unknown -> exact)
+  test_p197_24_array_precision.py (restore connected array CLI precision control)
+  test_p200_03_struct_layout.py (9 direct-member/predecessor controls; all in
+    required affected run)
+  test_p198_4_concat_layout.py (descending-wide-rhs concat row updated; keep
+    ascending part-select baseline-red documented)
+  test_p198_11_concat_ir.py (concat materialization controls)
+  test_p215_2_5_unsupported.py (concat LHS synthetic node -> compatible exact/
+    mismatch unknown; struct member direct edge control unchanged)
+  test_p215_2_6_parity.py (hardcoded disposition counts 58/9/19/1/1 and
+    struct 6/16 -> update enumerated after contracts; _assert_dispositioned
+    invariant stays)
+  test_p215_2_drivers.py / test_p211_scope_contract.py (affected driver/
+    scope expectations if disposition/unknown changes; enumerate)
+  test_p215_3_3b_explicit_unknown.py (real net-init missing_driver control
+    kept; new contract/incomplete-ref/query cases; net-init supported controls)
+  test_p215_3_3c_call_assign_layout.py (call-assign concat synthetic control
+    kept as 3.3c boundary; verify no change)
+  test_p215_3_2g_legacy_deletion.py (P2-7 exact via M1; scope census
+    _unmarked_synthesized_bits remains; disposition adapter enumerated)
+  test_p215_3_2e_element_select_layout.py / test_p215_3_2e_function_always_
+    layout.py (metadata precedence, task formal negative, function/struct)
+  test_p215_3_3d_port_layout.py (port layout controls; no connection changes)
+  test_p215_2_3_binder.py (bind stats remain 3/0/missing 0; typed contracts)
+  test_json_contract.py/_registry/capabilities tests if new legacy kind/
+    contract enum updated; test_trace_batch/filters/snapshot query golden
+    no-delta; test_trace_driver_stats.py/test_trace_precision_markers.py/
+    test_signal_resolution.py/test_agent_reliability.py/test_trace_profile.py/
+    test_bit_endpoint_args.py affected rows.
+  Graph baselines: sim/tests/regression/test_graph_baseline.py and six
+    sim/tests/golden/graph_baseline/*.json (inst_demo, minimal_3module,
+    minimal_arbiter, wrapper_chain, generate_forms, scheduler_minimal) MUST be
+    in required/affected tests; producer phases recapture with enumerated
+    node/edge/field delta; query-only Phase 1 does not change them.
+  Snapshot tests: test_p158_9_2_snapshot_surface.py + new 4d marker/old-snapshot
+    fixtures (per family); SNAPSHOT_VERSION 1.0 stays.
+  tools/check_graph_fingerprint.py: Phase 1 graph_sha unchanged/query_sha update
+    allowed enumerated; producer phases update graph_sha+query_sha with delta;
+    no P215.5 query-golden refresh.
 ```
 
-## 10. Cache, snapshot, version and build-identity impact
+Non-vacuity: each changed §7 row fails at base (record pre-fix failures);
+controls pass before/after; unit tables map to T1-T18; negative-space controls
+included. Static gates (required stage gate; no full canonical):
+targeted pytest (new + affected + exact controls + p200_03 + test_graph_baseline
+where changed), tools/check_semantic_regex.py (no new unregistered regex
+allowances), check_docs --strict, svq-plan check, svq-ledger check --base
+process-2026-12-15.3, mypy/ruff touched, graph fingerprint check, CLI layers/
+command surface/test hygiene, schema/contract generator if JSON changed.
 
-Baseline: cache `5.22`, graph semantics `79`, snapshot `1.0`, graph fingerprint
-`02d725af5728` (from P215.4c closure). **Do not assume a bump for P215.4d as a
-whole**; decide per phase based on actual graph payload change. Snapshot v2 /
-old snapshot re-save / pre-5.13 IR invalidation / one-time golden refresh /
-contract sync remain **P215.5**.
+## 10. Cache, snapshot, version and build-identity impact (Q6/P1-2/P2-5)
+
+Baseline: cache 5.22 / graph 79 / snapshot 1.0; graph_sha `02d725af5728`;
+query_sha `7222f1f5...`. No bump assumed for whole 4d; decide per actual phase
+payload. **No snapshot v2 / SNAPSHOT_VERSION change**; P215.5 owns snapshot v2,
+old snapshot re-save, one-time **query** golden refresh, contract/docs sync.
+`sim/tests/golden/graph_baseline/*.json` are graph baselines, separate from
+query goldens: producer phases recapture them with enumerated delta; P215.5
+query-golden refresh is distinct.
+
+| Phase | Graph payload / snapshot / version impact |
+|---|---|
+| Phase 0A metadata/snapshot/legacy | If metadata/ref completion or additive snapshot marker serialization changes graph payload -> bump cache+graph together + enumerated graph_sha delta at implementation freeze; additive snapshot keys keep version 1.0; new legacy reason kind updates JSON contract/registry/tests in same batch (P215.5 sync). If only query/resolver internals and snapshot-only keys change without graph payload, record no graph bump; no preassigned numbers. |
+| Phase 0B driver contract/bridge schema | Synthesized typed edge contracts / net-init edges change edge extra/edges -> graph payload change -> bump cache+graph together + graph_baseline/fingerprint recapture with delta; snapshot 1.0; driver_contract marker written; old 4c snapshots missing marker -> legacy_snapshot_exactness_layout explicit unknown; golden marker rows byte-identical. |
+| Phase 1 query core | Query-only: no graph shape/metadata payload change; no CACHE/GRAPH_SEMANTICS bump; graph_sha unchanged; query_sha may update baseline `tools/graph_fingerprint_baseline.json` enumerated (P2-5, as 4c 275cef10 did); snapshot 1.0; no query-golden refresh; exact marker rows byte-identical. |
+| Phase 2 concat producer | New concat bit nodes/CONST/literal metadata/edges/struct member literal facts -> graph payload change -> bump cache+graph together + graph_baseline recapture with enumerated delta + graph_sha/query_sha update; concat_layout marker written; snapshot 1.0; old snapshots missing marker -> legacy kind unknown; no P215.5 query-golden refresh. |
+| Phase 3 bridge/array producer | Bridge node metadata/edges/typed endpoints + array element width/signed/bounds metadata/edges -> graph payload change -> bump cache+graph together + baseline recapture enumerated delta + graph_sha/query_sha update; bridge_layout + array_element markers written; snapshot 1.0; old snapshots missing markers -> legacy kind unknown. |
+| P215.4e (not in 4d) | Own design/version impact after 4d. |
+
+Build identity: no new env/runtime switch; SVQ_BIT_BRIDGE remains CONNECTION-
+only per 3.2g; only actual BuildIdentity inputs changed by payload get normal
+version bump; record exact final cache/graph version values and bump history in
+implementation record (design does not preassign numbers).
+
+## 11. Closure criteria (P215.4d scope only)
 
 ```text
-Phase A (R3 query/target-facts/stats/fanout/claims, R4 whole target, R10,
-  R11): query-only, no graph node/edge metadata shape change.
-  Cache/graph semantics: no bump required; query_sha changes.
-  Snapshot: SNAPSHOT_VERSION 1.0 unchanged; no re-save; legacy flags unchanged.
-  Fingerprint/golden: graph fingerprint 02d725af5728 unchanged; golden exact
-  rows must remain byte-identical (assert no-delta); superseded query rows
-  updated in tests, not golden refresh.
-Phase B (M1 concat producer, M7 range metadata if producer changes; R6):
-  Graph nodes/edges/CONST/literal metadata change -> graph payload change.
-  Cache/graph semantics: implementation freeze MUST bump CACHE_VERSION and
-  GRAPH_SEMANTICS_VERSION together (reject warm old cache); no fixed number
-  assumed in design; record exact values in implementation record.
-  Fingerprint: recapture tools/graph_fingerprint_baseline with per-field delta
-  enumeration (counts/nodes/edges/metadata) before commit; graph_sha moves.
-  Snapshot: version stays 1.0; old snapshots lacking new concat facts must be
-  classified legacy/explicit unknown by existing guards/node checks (no false
-  exact); P215.5 owns v2/re-save/golden refresh.
-  Golden: no refresh in 4d; if graph baseline fixtures change, recapture
-  enumeration only, defer one-time golden refresh to P215.5.
-  Contract: if Q1 range_lift resolution token or new optional fields accepted,
-  update _registry/JSON contract/tests/capabilities in same implementation
-  batch; P215.5 verifies docs/contract sync.
-Phase C (M4 bridge metadata/typed endpoints + array element producer R2/R9):
-  Graph node width/parent/pbs/pbe/br/extra and CONNECTION edge
-  metadata/endpoints change -> payload change; bump cache/graph semantics +
-  fingerprint recapture with enumerated delta; snapshot 1.0; old snapshot
-  wrong-width/None elements remain explicit unknown, never exact; golden
-  refresh P215.5.
-Phase D (M5 driver contracts/net-init/per-ref metadata R7/R8):
-  Edge extra resolved_driver/endpoints/typed_kind/DriverRef ref width/signed
-  changes and net-init edges -> payload change if serialized; bump cache/graph
-  semantics + fingerprint recapture with delta; snapshot 1.0; old snapshots
-  missing DriverRef metadata/old missing_driver edges must yield explicit
-  unknown not false exact; runtime/function/dynamic marker golden rows must
-  remain byte-identical; golden refresh P215.5.
-Phase E (M4 connection producer/A02 closure R5):
-  New/updated CONNECTION edges, endpoint refs, constant/expression/unconnected
-  connection facts, port stats metadata -> payload change; bump cache/graph
-  semantics + fingerprint recapture with delta; snapshot 1.0; legacy
-  snapshot port guards retained (legacy_port_layout/port_connection_unresolved
-  unknown, never false exact); P215.5 owns snapshot v2/re-save/contract/golden.
-Build identity: no new env/runtime switch selects producer or semantics;
-SVQ_BIT_BRIDGE remains CONNECTION-only per 3.2g; BuildIdentity includes any
-existing hash input that actually changes (handled by version bump), no
-key-name change.
+C1 All §7 matrix rows implemented/passing; each changed row fails at base
+   a52fa9ed/f3d3a327 or is documented control; no disjunctive expectations;
+   no skip/xfail.
+C2 One shared authority per M1-M7 verified by inventory/grep; no duplicate
+   concat/literal/member/target/bridge/array resolver; no call-site patch/name/
+   width/(1,0) guess/virtual/fabricated nodes; R2/R5 split boundary respected.
+C3 Exact controls unchanged except enumerated superseded rows; no false unknown/
+   verified/contradicted; p200_03 9 baseline failures closed (or enumerated
+   superseded); p198_4 concat row updated; ascending part-select pre-existing
+   red documented/owned (no hiding); two trace baseline reds documented.
+C4 Projections/claims parity: CLI/compact/GraphSession/profile/evidence/
+   consistency/--bits/paths/dataflow/impact/SignalTracer.trace() agree exact/
+   UNKNOWN; Q2 empty loads+unknown; T6 direct exact facts+unknown rule;
+   Q7 deterministic reason mapping; no conservative deps in exact lists.
+C5 Snapshot 1.0: additive 4d markers + loader flags/guards; new legacy reason
+   kind contract/registry/JSON updated in Phase 0A same batch; old 4c snapshot
+   fixtures explicit unknown per family; fresh 4d snapshot exact; 4c 5 flags
+   retained; SNAPSHOT_VERSION 1.0; no v2/re-save/query-golden refresh.
+C6 Versions/baselines: query-only Phase 1 no cache/graph bump, graph_sha
+   unchanged, query_sha update allowed; producer phases bump cache+graph
+   together with enumerated graph_baseline/fingerprint delta; marker rows
+   byte-identical; P215.5 contract sync not claimed done here.
+C7 R7 task-formal documented limitation/negative pinned; 4d does not claim
+   task-formal producer closed; scheduler records owner before parent/P215.5.
+C8 R5/P215.4e explicit handoff: 4d makes no port/connection/A02 closure claim;
+   P215.4e precondition P215.4d; A02 4c guard/tests unchanged in 4d.
+C9 Required targeted tests + static gates pass; p200_03 + graph_baseline
+   (where changed) included; no full canonical (P215.6).
+C10 Independent design re-review r2 P0/P1=0 before code; WIP review P0/P1=0;
+   frozen-tree closure review P0/P1=0; scheduler PLAN/CLAIMS/CURRENT_TODO/
+   INDEX updates only at closure (design worker no edits).
+C11 Every §5 family R1-R4/R6-R11 closed or explicit owned limitation/split;
+   no silent drop; readiness complete for 4d scope without claiming 4e/task-
+   formal.
 ```
 
-## 11. Closure criteria
+## 12. Residual ownership, resolved decisions, blockers
 
 ```text
-C1 All §7 matrix rows implemented and passing; each changed row proven to fail
-   at f3d3a327 or documented positive/control; no skip/xfail.
-C2 One shared authority per axis M1-M8 verified by code inventory/grep; no
-   duplicate concat/member/target-fact/connection resolver; no call-site
-   patches; no name/width/(1,0)/(0,0) guess; no virtual/fabricated nodes.
-C3 Exact 4c/4b/4a/3.2*/3.3* controls unchanged except explicitly superseded
-   rows; no false unknown on known controls; no false verified/contradicted
-   on unknown/legacy/ambiguous/overlap/incomplete refs.
-C4 Claims/stats/conflict/clients parity: CLI/compact/GraphSession/profile/
-   evidence/consistency/--bits/paths/dataflow/impact all agree on exact/
-   range-lift/UNKNOWN; target unknown carried in fanout/fanin and projections;
-   no conservative deps in exact lists.
-C5 Producer contract completeness: synthesized typed edges no missing_driver;
-   net-init supported shapes contract; contractless remaining edges explicit
-   unknown; task-formal documented limitation/negative pinned (not claimed
-   producer closed unless scope expanded by scheduler/review).
-C6 Cache/snapshot/version: no bump for query-only phases; every actual graph
-   payload change bumps cache/graph semantics together with enumerated
-   fingerprint delta; SNAPSHOT_VERSION 1.0 unchanged; no snapshot v2/re-save;
-   old snapshots explicit unknown; golden marker rows no-delta; P215.5 golden/
-   contract sync not claimed done here.
-C7 Required targeted tests + static gates pass (no full canonical; full P215.6);
-   no P215.5/P215.6 implementation or claims.
-C8 Independent design review pre-implementation (P0/P1=0), WIP review (P0/P1=0),
-   frozen-tree closure review (P0/P1=0); design/code/tool/review artifacts
-   recorded per protocol; PLAN/CLAIMS/CURRENT_TODO/INDEX updates by scheduler
-   only at closure (this design worker does not edit them).
-C9 Residual ownership explicit: R7 task-producer deferral/limitation and any
-   Phase E split decision recorded; no silent drop of any §5 family.
+P215.4d owns/closes: R1,R2,R3,R4,R6,R7(contract/query only),R8,R9,R10,R11.
+P215.4e (new leaf, precondition P215.4d) owns: R5 typed port/instance
+  CONNECTION provenance, A02 exact claim closure, port endpoint stats.
+P215.5 owns: snapshot v2/old re-save/pre-5.13 IR invalidation/one-time query
+  golden refresh/contract/docs sync.
+P215.6/cleanup owns: full canonical/GPGPU/end-to-end acceptance; task-formal
+  formal-node producer owner (scheduler records new leaf or documented
+  limitation); 3.2f R6 leftovers; ascending part-select baseline red if not
+  folded into a separate fix.
+Task-formal limitation (Q4): no fabricated formal nodes; call-site destination
+  exact where produced; absent formal names not_found never verified; token
+  reserved/unproduced; no closure claim; owner to be recorded by scheduler.
 ```
 
-## 12. Residual ownership, blockers, open questions
+Resolved decisions: Q1–Q7 recorded §0.1 and embedded throughout; P1-1..P1-6 and
+P2-1..P2-7 dispositions:
+- P1-1 fixed: acyclic Phase 0A→0B→1→2/3; shared metadata-writer/typed edge/
+  bridge endpoint prerequisites before consumers; all family ordering/§6.2/§10
+  updated; no R2↔R5 cycle (R5 moved 4e).
+- P1-2 fixed: M7 additive 4d snapshot markers + loader legacy flags + shared
+  predicates + one new closed legacy reason kind + old-snapshot fixtures +
+  contract update in Phase 0A/P215.5 sync; no silent exact.
+- P1-3 fixed: M2/T5/T6 direct-member-edge precedence over redundant parent
+  unknown; 9 p200_03 controls target exact; matrix F-STRUCT-COPY-DIRECT-MEMBER;
+  partial direct+unknown rule explicit.
+- P1-4 fixed: exact baseline-red inventory (2 trace reds, 2 p198_4 failures with
+  ownership, 9 p200_03) + adapted tests enumerated (p215_2_5/2_6/3_3b/3_3c/
+  scope census/graph_baseline/test_graph_baseline.py); graph baseline vs query
+  golden boundary explicit.
+- P1-5 fixed by Q5 split R5/Phase E to P215.4e; 4d bridge endpoint schema only;
+  remaining contract dependencies consistent; no port/connection contract in 4d.
+- P1-6 fixed: every §7 row deterministic single expected; removed range_lift/M7;
+  F-CONCAT-REMAINDER exact via M1 + deterministic covering-range-only unknown;
+  canonical literal ids pinned.
+- P2-1 fixed in R9/M4 array bounds/lower/descending/mismatch authority+fixtures.
+- P2-2 fixed in R7/M5 Q7 mapping + net-init form table (const/direct/expression/
+  real/unknown/array-element) and test adaptations.
+- P2-3 fixed in M3/R4/F-PROCEDURAL-COND-CONTROLS pinned values.
+- P2-4 fixed in M1 literal authority + F-CONCAT-LHS-NONCONCAT + test adaptations
+  (3.3c call-assign boundary retained).
+- P2-5 fixed §10 query_sha/graph_baseline boundary.
+- P2-6 fixed writer precedence table both directions + T17 unit controls.
+- P2-7 fixed M6/trace() parity/F-PACKED-FANOUT-PARITY.
 
-Residual ownership summary:
-
-```text
-P215.4d owns/closes: R1 concat, R2 bridge, R3 packed-member stats/claims/
-  fanout parity, R4 whole-target target facts, R5 A02 port/connection exact
-  closure (default; possible split), R6 range lift, R7 driver contract/query
-  unknown mapping (task-producer modeling deferred), R8 DriverRef metadata,
-  R9 array connected producer, R10 fanout/Session parity, R11 legacy predicate.
-P215.5 owns: snapshot v2 payload/version/normalization, old snapshot re-save/
-  pre-5.13 IR invalidation, one-time golden refresh, contract sync, legacy
-  marker migration; no v2 in 4d.
-P215.6/cleanup owns: full canonical, GPGPU pinned smoke, end-to-end acceptance,
-  3.2f R6 leftovers (extract_port_width/shadow nodes/trailing parser/(1,0)
-  cleanup/class-property syntax fallback).
-Task-producer deferral: task-formal/output formal-node modeling remains
-  explicit documented limitation (always-destination interpretation, no
-  fabricated formal nodes, task_formal_unmodeled reserved/unproduced); needs
-  scheduler decision to open dedicated leaf or keep as limitation. If 4d is
-  required to close task-producer, design/scope must expand/block first.
-```
-
-Open questions for design review/scheduler:
-
-```text
-Q1 Range-lift output contract (R6): propose new resolution token `range_lift`
-   (resolved_signal=covering range node, precision bus, coarse_fallback true,
-   drivers exact range facts, no query_unknown, bit claims unknown
-   coarse_non_applicable_edge) and update registry/JSON contract/tests in the
-   implementation batch; alternative is no range-lift token (representable
-   concat exact via M1, non-representable stays bit_unknown). Which does
-   design review accept? Contract/schema impact must be explicit (P215.5 sync).
-Q2 Packed-member fanout policy (R10): proposed target-level unknown returns
-   exact-only empty loads + precision unknown + query_unknown
-   packed_member_unknown_mapping mirroring fanin; alternative retain exact
-   direct outgoing loads with explicit unknown/precision parity. Design review
-   confirm; both require CLI/GraphSession/compact parity.
-Q3 Whole-target override driver semantics (R4): confirm expected canonical
-   whole-target driver list `[base_source, override_source]` (e.g. w
-   `[top.a, top.a[4]]`, u `[top.a, top.a[7:6]]`), driver_count/multi_driver
-   rules (two distinct target assignment facts, overlap conflict possible),
-   and claim membership for base-covered bit sources; does reviewer prefer
-   retaining base-derived bit child in list or hiding as redundant?
-Q4 Task-formal producer ownership (R7): accept documented limitation + negative
-   pin (no fabricated formal nodes; task_formal_unmodeled reserved) with owner
-   scheduler/P215.6/new leaf, or require explicit new leaf/split now? This is
-   the main scope blocker for claiming all residuals closed.
-Q5 A02 Phase E scope: accept constant/expression/unconnected/interface port
-   connection producer facts in P215.4d Phase E, or split Phase E to P215.4e
-   (scheduler replan) because graph/snapshot/contract surface is large? If
-   split, R5 remains open residual and P215.4 parent/4d closure must record it.
-Q6 Version strategy: accept "no bump for query-only phases; per-producer
-   payload change bumps cache/graph semantics + fingerprint recapture with
-   delta; snapshot stays 1.0; P215.5 owns v2/golden/contract sync" without
-   preassigning version numbers in this design?
-Q7 Net-init/task/unsupported reason mapping: confirm closed-enum mapping for
-   contractless/missing_driver edges (`missing_driver_contract`,
-   `no_resolved_driver` reserved), preserving dynamic/function/runtime
-   marker-only golden rows and exact controls.
-```
-
-Blockers:
-
-```text
-B1 Pre-implementation independent design review P0/P1 must close before any
-   code/test/tool edit (design-only phase boundary).
-B2 R7 task-producer limitation/split decision (Q4) must be confirmed before
-   claiming task-formal residuals closed/P215.4 parent closure.
-B3 Phase E port/connection producer scope (Q5) must be confirmed; if not
-   accepted in 4d, scheduler split required and residual remains explicit.
-B4 Q1-Q3/Q6/Q7 contract/semantics decisions must be recorded in implementation
-   card/design addendum if changed; no hidden schema/token changes.
-B5 No snapshot v2, no full canonical in 4d; P215.5/P215.6 dependencies remain.
+Remaining blockers/open items for design re-review:
+B1 Independent design re-review of r2 must close P1-1..P1-6 and P2 dispositions;
+   implementation must not start before.
+B2 New closed kind `legacy_snapshot_exactness_layout` (total 22) requires
+   contract/registry/JSON/capabilities/snapshot-surface tests in Phase 0A same
+   batch + P215.5 sync; if design re-review rejects a new kind, the explicit
+   alternative is narrow unsupported policy: pre-4d 1.0 snapshots unsupported
+   for all 4d fact families until P215.5 re-save (rewrite M7/I8/N6/C5 accordingly).
+B3 Task-formal producer owner scheduling (Q4) must be recorded before P215.4
+   parent/P215.5 closure; 4d does not claim closed.
+B4 P215.4e leaf scope/precondition (P215.4d) already in PLAN; P215.4e must have
+   its own design review/gate; 4d makes no 4e/A02 claim.
+B5 Ascending part-select baseline red ownership: document as P215.6/cleanup
+   (default) or open separate fix; must not be hidden.
 ```
 
 ## 13. Design-review readiness
 
-This card is ready for independent read-only pre-implementation design review.
-Reviewer should verify: (a) every P215.4c split residual + closure P2 is in §5
-with files/lines/current behavior/proof gap/target/owner/negative/order;
-(b) Semantic Rule Card state axes/decision table T1-T16, invariants/negative
-controls/forbidden patterns cover tri-state/unknown/metadata/legacy axes and
-producer preconditions; (c) each shared mechanism M1-M8 is one authority with
-no call-site patch/duplicate resolver/guess; (d) §6 sequencing gates,
-deletion/retention, rollback/proof obligations are executable; (e) §7 matrix
-rows have executable fixtures, before/after, controls; (f) §10 cache/snapshot/
-version impact does not assume a bump and preserves snapshot 1.0/P215.5;
-(g) §11 closure criteria + §12 ownership/blockers/open questions resolve scope
-split decisions explicitly; (h) no source/tests/tools/PLAN/CURRENT_TODO/
-CLAIMS/INDEX edit in this design-only deliverable. Implementation remains
-blocked until design review closes P0/P1 and scheduler confirms Q1-Q7.
+This r2 card is ready for independent read-only pre-implementation design
+re-review. It closes P1-1..P1-6 and addresses P2-1..P2-7 with: deterministic
+phase dependencies (Phase 0A/0B prerequisites → Phase 1 query core → Phase 2
+concat / Phase 3 bridge+array); explicit snapshot 1.0 additive 4d markers/
+loader guards/new legacy kind/contract sync; direct-member-edge precedence
+closing p200_03; corrected known-red/test-adaptation/graph-baseline inventory;
+R5/Phase E removed to P215.4e; Q1-Q7 decisions recorded; deterministic matrix
+rows (no range_lift/disjunction) with canonical literal ids; and explicit scope
+readiness for R1–R4/R6–R11 only without claiming 4e or task-formal closure.
+Implementation remains blocked until design re-review closes P0/P1 and scheduler
+records the Q/scope/owner decisions (Q4 task-formal owner, Q5 4e leaf, Q6
+versions at implementation freeze, new legacy kind contract if accepted). No
+source/tests/tools/PLAN/CURRENT_TODO/CLAIMS/INDEX/process/review artifacts edited
+by this design worker; no commit/push.

@@ -3,13 +3,13 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-18（P215.4d 设计阶段：design review r1 NOT READY P1=6；设计 r2 修订/re-review pending；新增 P215.4e leaf；当前叶子 P215.4d）
+> **最后更新**: 2026-12-18（P215.4d 设计阶段：design review r1 NOT READY P1=6；设计 r2 已修订；design re-review pending；新增 P215.4e/P215.4f leaves；当前叶子 P215.4d）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.4d typed-first query semantic exactness residuals: graph-producer/target-fact gaps** `[前置: P215.4c]` `<进行中>`（设计阶段：design review r1 NOT READY P1=6；design card [P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md](docs/dev/P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md) r2 修订/re-review pending；新增 P215.4e leaf；尚未实现代码/测试）
+- **当前 item**: **P215.4d typed-first query semantic exactness residuals: graph-producer/target-fact gaps** `[前置: P215.4c]` `<进行中>`（设计阶段：design review r1 NOT READY P1=6；design card [P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md](docs/dev/P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md) r2 已修订；design re-review pending；新增 P215.4e/P215.4f leaves；尚未实现代码/测试）
 - **前置与选择**: P215.4c 已收口；P215.4d 前置满足，是当前 typed-first query exactness 叶子；P215.4 parent 仍 `<进行中>`；P215.5 继续等待 P215.4。
 - **刚完成**: **P215.4c typed-first query fallback removal** `<已完成>`（required gate 398 passed / 2 deselected + static pass；C-253 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=4 at 623320be；cache 5.22/graph 79；详见 [P215_4C_TYPED_FIRST_QUERY.md](docs/dev/P215_4C_TYPED_FIRST_QUERY.md)）
 - **阶段结论**:
@@ -24,7 +24,7 @@
   - bit layout CLI：signed/zero/truncation 目标路径 PASS。
   - P211 scope matrix：**19 pass / 0 xfail**；root scope 行已收口，P211.6/P211.7 未完成前仍不宣称 issue 完成。
 - **执行顺序（按前置）**:
-  - P215.3.3b（已完成）→ P215.3.3c（已完成）→ P215.3.3d（已完成）→ P215.3.2e（已完成）→ P215.3.2f（已完成）→ P215.3.2g（已完成）→ P215.4c（已完成）→ **P215.4d**（当前）→ P215.4e → P215.5 → P215.6
+  - P215.3.3b（已完成）→ P215.3.3c（已完成）→ P215.3.3d（已完成）→ P215.3.2e（已完成）→ P215.3.2f（已完成）→ P215.3.2g（已完成）→ P215.4c（已完成）→ **P215.4d**（当前）→ P215.4e → P215.4f → P215.5 → P215.6
   - P215.3.2e 前置：P215.3.3a/b/c/d；P215.3.2f 前置：P215.3.2e；P215.3.2g 前置：P215.3.2f；P215.4c 前置：P215.3.2e/f/g + P215.4a/b；P215.4d 前置：P215.4c
   - P215.4c 已完成；P215.4（父项）4a/4b/4c 已完成，P215.4d 承载剩余 graph-producer/target-fact exactness，当前项
   - P215.4d 是当前叶子；`stash@{0}`（c359d7fe…）中的 WIP query slice 不在 main，不算当前计划进展，也不能算闭环
