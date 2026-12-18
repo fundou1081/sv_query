@@ -416,29 +416,35 @@ def _target_unknown_claim(claim, target) -> dict | None:
     return None
 
 
+def _subdriver_composite_target(target_node, extra) -> bool:
+    return bool(getattr(target_node, "parent", None)
+                or extra.get("array_element")
+                or extra.get("packed_member")
+                or extra.get("ref_select") is not None)
+
+
+def _bus_driver_in_list(graph, drivers) -> bool:
+    return any(semantic_node_precision(graph.get_node(d), graph) == "bus"
+               for d in drivers if graph.get_node(d) is not None)
+
+
 def _subdriver_claim_unknown(graph, target_node, driver_node,
                              drivers: set[str]) -> bool:
     if target_node is None or driver_node is None:
         return False
-    t_layout = classify_node(graph, target_node)
-    if t_layout.precision != "bus":
+    if classify_node(graph, target_node).precision != "bus":
         return False
-    t_extra = target_node.extra or {}
-    if (not getattr(target_node, "parent", None)
-            and not t_extra.get("array_element")
-            and not t_extra.get("packed_member")
-            and t_extra.get("ref_select") is None):
+    if not _subdriver_composite_target(
+            target_node, target_node.extra or {}):
         return False
-    d_layout = classify_node(graph, driver_node)
-    if d_layout.precision != "bit":
+    if classify_node(graph, driver_node).precision != "bit":
         return False
     if driver_node.id in drivers:
         return False
     parent = getattr(driver_node, "parent", None)
     if parent and parent in drivers:
         return True
-    return any(semantic_node_precision(graph.get_node(d), graph) == "bus"
-               for d in drivers if graph.get_node(d) is not None)
+    return _bus_driver_in_list(graph, drivers)
 
 
 def verify_driver(tracer, graph, claim: dict, resolve) -> dict:
@@ -564,6 +570,32 @@ def _resolve_path_nodes(graph, nodes, resolve):
     return resolved, None
 
 
+def _unknown_layout_claim(claim, graph, nids):
+    for nid in nids:
+        if _node_layout_unknown(graph, nid):
+            unknown = make_unknown("unknown_layout")
+            return claim_result(claim, "unknown", reason=unknown.reason,
+                                unknown_kind=unknown.kind, query_unknown=unknown)
+    return None
+
+
+def _path_missing_claim(claim, missing):
+    name, rstat, unknown = missing
+    if unknown is not None:
+        return claim_result(claim, "unknown", reason=unknown.reason,
+                            unknown_kind=unknown.kind, query_unknown=unknown)
+    return claim_result(claim, "unknown",
+                        reason=f"path node {name!r} {rstat}",
+                        unknown_kind="unresolved_endpoint")
+
+
+def _direct_path_unknown(claim, graph, sid, did):
+    if (_port_typed_bit_unknown(graph, sid, instance_only=False)
+            or _port_typed_bit_unknown(graph, did, instance_only=False)):
+        return _port_typed_unknown_claim(claim)
+    return _unknown_layout_claim(claim, graph, (sid, did))
+
+
 def verify_path(tracer, graph, claim: dict, resolve) -> dict:
     src, dst, nodes = claim.get("from"), claim.get("to"), claim.get("nodes")
     if not src or not dst:
@@ -578,31 +610,18 @@ def verify_path(tracer, graph, claim: dict, resolve) -> dict:
         return error
     sid, did = starget.node.id, dtarget.node.id
     if not nodes:
-        if (_port_typed_bit_unknown(graph, sid, instance_only=False)
-                or _port_typed_bit_unknown(graph, did, instance_only=False)):
-            return _port_typed_unknown_claim(claim)
-        if _node_layout_unknown(graph, sid) or _node_layout_unknown(graph, did):
-            unknown = make_unknown("unknown_layout")
-            return claim_result(claim, "unknown", reason=unknown.reason,
-                                unknown_kind=unknown.kind, query_unknown=unknown)
+        unknown = _direct_path_unknown(claim, graph, sid, did)
+        if unknown is not None:
+            return unknown
         return _reachable_path(tracer, claim, sid, did)
     resolved, missing = _resolve_path_nodes(graph, nodes, resolve)
     if missing is not None:
-        name, rstat, unknown = missing
-        if unknown is not None:
-            return claim_result(claim, "unknown", reason=unknown.reason,
-                                unknown_kind=unknown.kind,
-                                query_unknown=unknown)
-        return claim_result(claim, "unknown",
-                            reason=f"path node {name!r} {rstat}",
-                            unknown_kind="unresolved_endpoint")
+        return _path_missing_claim(claim, missing)
     if _path_has_port_typed_fallback(graph, resolved):
         return _port_typed_unknown_claim(claim)
-    for nid in resolved:
-        if _node_layout_unknown(graph, nid):
-            unknown = make_unknown("unknown_layout")
-            return claim_result(claim, "unknown", reason=unknown.reason,
-                                unknown_kind=unknown.kind, query_unknown=unknown)
+    unknown = _unknown_layout_claim(claim, graph, resolved)
+    if unknown is not None:
+        return unknown
     return _explicit_path(claim, graph, resolved, sid, did)
 
 
@@ -659,6 +678,23 @@ def _bit_endpoints(claim: dict, graph, resolve):
     return starget.node.id, ttarget.node.id, None
 
 
+def _bit_node_unknown(claim, graph, nid):
+    if _node_layout_unknown(graph, nid):
+        unknown = make_unknown("unknown_layout")
+        return claim_result(claim, "unknown", reason=unknown.reason,
+                            unknown_kind=unknown.kind, query_unknown=unknown)
+    node = graph.get_node(nid)
+    if node is None:
+        return None
+    is_function = _node_has_function_call(node)
+    if not (is_function or (node.extra or {}).get("dynamic")):
+        return None
+    unknown = make_unknown(
+        "function_call" if is_function else "dynamic_index")
+    return claim_result(claim, "unknown", reason=unknown.reason,
+                        unknown_kind=unknown.kind)
+
+
 def verify_bit(tracer, graph, claim: dict, resolve) -> dict:
     sid, tid, error = _bit_endpoints(claim, graph, resolve)
     if error is not None:
@@ -668,19 +704,9 @@ def verify_bit(tracer, graph, claim: dict, resolve) -> dict:
             or _port_typed_bit_unknown(graph, tid, instance_only=True)):
         return _port_typed_unknown_claim(claim)
     for nid in (sid, tid):
-        if _node_layout_unknown(graph, nid):
-            unknown = make_unknown("unknown_layout")
-            return claim_result(claim, "unknown", reason=unknown.reason,
-                                unknown_kind=unknown.kind, query_unknown=unknown)
-        node = graph.get_node(nid)
-        if node is not None and (
-                _node_has_function_call(node)
-                or (node.extra or {}).get("dynamic")):
-            unknown = make_unknown(
-                "function_call" if _node_has_function_call(node)
-                else "dynamic_index")
-            return claim_result(claim, "unknown", reason=unknown.reason,
-                                unknown_kind=unknown.kind)
+        unknown = _bit_node_unknown(claim, graph, nid)
+        if unknown is not None:
+            return unknown
     return _bit_edge_result(claim, graph, sid, tid)
 
 

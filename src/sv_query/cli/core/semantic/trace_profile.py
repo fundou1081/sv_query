@@ -277,24 +277,33 @@ def _type_meta(node, type_lookup, adapter=None) -> dict:
     }
 
 
+def _unknown_profile_node_fields(node) -> dict:
+    if node is None:
+        return {"width": None, "is_signed": None, "kind": "", "module": ""}
+    return {
+        "width": list(node.width) if node.width else None,
+        "is_signed": getattr(node, "is_signed", None),
+        "kind": getattr(getattr(node, "kind", None), "name", ""),
+        "module": getattr(node, "module", ""),
+    }
+
+
 def _unknown_profile_row(sig: str, res: dict, *, node=None,
                          unknown=None) -> dict:
     if unknown is None:
         unknown = res.get("query_unknown")
     node_id = res.get("resolved")
     resolution = res.get("status", "exact")
-    if node is not None:
-        resolution = res.get("status", "exact")
     payload = unknown_dict(unknown)
+    fields = _unknown_profile_node_fields(node)
     row = {
         "signal": sig, "index": 0,
         "resolved_signal": node_id if node is not None or node_id else None,
         "resolution": resolution,
-        "aliases": [], "width": (list(node.width) if node is not None and node.width else None),
-        "is_signed": getattr(node, "is_signed", None) if node is not None else None,
-        "kind": (getattr(getattr(node, "kind", None), "name", "")
-                 if node is not None else ""),
-        "module": getattr(node, "module", "") if node is not None else "",
+        "aliases": [], "width": fields["width"],
+        "is_signed": fields["is_signed"],
+        "kind": fields["kind"],
+        "module": fields["module"],
         "type": {}, "bit": None, "source": {}, "role": {},
         "clock_domains": [], "clocks": [], "resets": [],
         "sequential": {"is_sequential": False, "assign_types": [],

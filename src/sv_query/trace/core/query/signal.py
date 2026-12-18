@@ -133,13 +133,36 @@ class SignalTracer(SignalTraversal):
                 "include_control is unsupported: graph builder emits no CONTROL edges; "
                 "use include_conditional (Python API) or `graph subgraph --edge-kinds branch` for branch conditions"
             )
+        signal_id, _target, early = self._resolve_fanout_target(signal, module)
+        if early is not None:
+            return early
+        _orig_bit = semantic_bit_index(self.graph, signal_id)
+        allowed_kinds = self._fanout_allowed_kinds(
+            include_clock, include_reset, include_conditional)
+        allow_cross = (module is None) if allow_cross_module is None else allow_cross_module
+        scope_prefix = self._scope_prefix_for(signal_id, allow_cross)
+        unknowns: list = []
+        extra = self._fanout_extra_loads(
+            signal_id, _orig_bit, depth, allowed_kinds, allow_cross,
+            scope_prefix, unknowns)
+        main = self._collect_loads(
+            signal_id, depth, allowed_kinds, allow_cross, scope_prefix,
+            _orig_bit, unknowns)
+        seen = {n.id for n in main}
+        for n in extra:
+            if n.id not in seen:
+                main.append(n)
+                seen.add(n.id)
+        return QueryOutcome(tuple(main), _merge_unknowns(unknowns))
+
+    def _resolve_fanout_target(self, signal, module):
         signal_id, target = self._resolve_query_target(signal, module)
         if target.unknown is not None:
-            return QueryOutcome((), target.unknown)
+            return signal_id, target, QueryOutcome((), target.unknown)
         if not target.ok or target.node is None:
-            if target.resolution in ("ambiguous", "not_found"):
-                return QueryOutcome((), None)
-            return QueryOutcome((), target.unknown)
+            unknown = (None if target.resolution in ("ambiguous", "not_found")
+                       else target.unknown)
+            return signal_id, target, QueryOutcome((), unknown)
         signal_id = target.resolved_signal or signal_id
         pm_parent = packed_member_unknown_parent(self.graph, signal_id)
         if pm_parent is not None:
@@ -151,58 +174,57 @@ class SignalTracer(SignalTraversal):
                 unknown=merge_unknown(
                     target.unknown,
                     make_unknown("packed_member_unknown_mapping", [pm_parent])))
-        _orig_bit = semantic_bit_index(self.graph, signal_id)
-        allowed_kinds = set(DATA_EDGE_KINDS)
+        return signal_id, target, None
+
+    @staticmethod
+    def _fanout_allowed_kinds(include_clock, include_reset, include_conditional):
+        allowed = set(DATA_EDGE_KINDS)
         if include_clock:
-            allowed_kinds.add(EdgeKind.CLOCK)
+            allowed.add(EdgeKind.CLOCK)
         if include_reset:
-            allowed_kinds.add(EdgeKind.RESET)
+            allowed.add(EdgeKind.RESET)
         if include_conditional:
-            allowed_kinds.update(CONDITIONAL_EDGE_KINDS)
-        allow_cross = (module is None) if allow_cross_module is None else allow_cross_module
-        scope_prefix = self._scope_prefix_for(signal_id, allow_cross)
-        unknowns: list = []
-        _member_top = (self._packed_top_bit(signal_id, _orig_bit)
-                       if _orig_bit is not None else None)
-        extra = []
-        extra_seen = set()
-        if _member_top is not None:
-            t_id, t_bit = _member_top
-            targets = [t_id]
-            bit_child = f"{t_id}[{t_bit}]"
-            if bit_child in self.graph.nodes() and bit_child != t_id:
-                targets.append(bit_child)
-            for tgt in targets:
-                if depth == 1:
-                    got = self._find_loads(
-                        tgt, allowed_kinds=allowed_kinds,
-                        allow_cross_module=allow_cross, scope_prefix=scope_prefix,
-                        bit_index=t_bit, unknowns=unknowns)
-                else:
-                    got = self._collect_all_loads(
-                        tgt, max_depth=depth, allowed_kinds=allowed_kinds,
-                        allow_cross_module=allow_cross, scope_prefix=scope_prefix,
-                        bit_index=t_bit, unknowns=unknowns)
-                for n in got:
-                    if n.id not in extra_seen:
-                        extra.append(n)
-                        extra_seen.add(n.id)
+            allowed.update(CONDITIONAL_EDGE_KINDS)
+        return allowed
+
+    def _collect_loads(self, target_id, depth, allowed_kinds, allow_cross,
+                       scope_prefix, bit_index, unknowns):
         if depth == 1:
-            main = self._find_loads(
-                signal_id, allowed_kinds=allowed_kinds,
+            return self._find_loads(
+                target_id, allowed_kinds=allowed_kinds,
                 allow_cross_module=allow_cross, scope_prefix=scope_prefix,
-                bit_index=_orig_bit, unknowns=unknowns)
-        else:
-            main = self._collect_all_loads(
-                signal_id, max_depth=depth, allowed_kinds=allowed_kinds,
-                allow_cross_module=allow_cross, scope_prefix=scope_prefix,
-                bit_index=_orig_bit, unknowns=unknowns)
-        seen = {n.id for n in main}
-        for n in extra:
-            if n.id not in seen:
-                main.append(n)
-                seen.add(n.id)
-        return QueryOutcome(tuple(main), _merge_unknowns(unknowns))
+                bit_index=bit_index, unknowns=unknowns)
+        return self._collect_all_loads(
+            target_id, max_depth=depth, allowed_kinds=allowed_kinds,
+            allow_cross_module=allow_cross, scope_prefix=scope_prefix,
+            bit_index=bit_index, unknowns=unknowns)
+
+    def _fanout_member_targets(self, signal_id, orig_bit):
+        if orig_bit is None:
+            return []
+        step = self._packed_top_bit(signal_id, orig_bit)
+        if step is None:
+            return []
+        t_id, t_bit = step
+        targets = [t_id]
+        bit_child = f"{t_id}[{t_bit}]"
+        if bit_child in self.graph.nodes() and bit_child != t_id:
+            targets.append(bit_child)
+        return [(tgt, t_bit) for tgt in targets]
+
+    def _fanout_extra_loads(self, signal_id, orig_bit, depth, allowed_kinds,
+                            allow_cross, scope_prefix, unknowns):
+        extra = []
+        seen = set()
+        for tgt, t_bit in self._fanout_member_targets(signal_id, orig_bit):
+            got = self._collect_loads(
+                tgt, depth, allowed_kinds, allow_cross, scope_prefix,
+                t_bit, unknowns)
+            for n in got:
+                if n.id not in seen:
+                    extra.append(n)
+                    seen.add(n.id)
+        return extra
 
     def trace_fanout(
         self,
@@ -320,35 +342,43 @@ class SignalTracer(SignalTraversal):
             if node.id in seen_ids:
                 continue
             seen_ids.add(node.id)
-            edge = self.graph.get_edge(node.id, signal_id)
-            expression, condition, clock_domain, assign_type = (
-                self._driver_detail_metadata(node, signal_id))
-            driver_info = DriverInfo(
-                node=node,
-                source=edge.source if edge else None,
-                condition=condition,
-                clock_domain=clock_domain,
-                assign_type=assign_type,
-                distance=1,
-                _expression_override=expression if not (edge and edge.source) else "",
-                target_signal=signal_id,
-            )
-            expr_trees = getattr(self.graph, '_expr_trees', None)
-            if expr_trees is not None:
-                tree_dict = expr_trees.get(signal_id)
-                if tree_dict is not None:
-                    driver_info.expression_tree = tree_dict
-            if edge is not None and edge.expr_id:
-                store = getattr(self.graph, "expression_store", None)
-                if store is not None:
-                    try:
-                        driver_info.expression_ir = store.get(edge.expr_id).to_dict()
-                    except KeyError:
-                        driver_info.expression_ir = None
-            driver_infos.append(driver_info)
+            driver_infos.append(self._driver_info_for_node(node, signal_id))
         if signal_id in self.graph:
             self._infer_clock_reset_for_drivers(signal_id, driver_infos)
         return driver_infos, outcome
+
+    def _driver_info_for_node(self, node, signal_id):
+        edge = self.graph.get_edge(node.id, signal_id)
+        expression, condition, clock_domain, assign_type = (
+            self._driver_detail_metadata(node, signal_id))
+        driver_info = DriverInfo(
+            node=node,
+            source=edge.source if edge else None,
+            condition=condition,
+            clock_domain=clock_domain,
+            assign_type=assign_type,
+            distance=1,
+            _expression_override=expression if not (edge and edge.source) else "",
+            target_signal=signal_id,
+        )
+        self._attach_expression_metadata(driver_info, edge, signal_id)
+        return driver_info
+
+    def _attach_expression_metadata(self, driver_info, edge, signal_id):
+        expr_trees = getattr(self.graph, '_expr_trees', None)
+        if expr_trees is not None:
+            tree_dict = expr_trees.get(signal_id)
+            if tree_dict is not None:
+                driver_info.expression_tree = tree_dict
+        if edge is None or not edge.expr_id:
+            return
+        store = getattr(self.graph, "expression_store", None)
+        if store is None:
+            return
+        try:
+            driver_info.expression_ir = store.get(edge.expr_id).to_dict()
+        except KeyError:
+            driver_info.expression_ir = None
 
     def trace_fanin_detailed(self, signal: str, module: str = None,
                              depth: int | None = None,

@@ -11,26 +11,37 @@ from sv_query.cli.core.semantic.trace_common import _load_tracer_from_snapshot, 
 from sv_query.trace.core.compiler import CompilationError
 from sv_query.trace.core.query.frontier import analyze_frontier
 
+_UNKNOWN_SIGNAL_STATUSES = (
+    "bit_unknown", "packed_element_missing",
+    "array_element_missing", "unresolved_layout")
 
-def _frontier_payload(signal, direction, max_depth, max_frontier, max_visits,
-                      file, filelist, from_snapshot) -> dict:
-    if direction not in {"fanin", "fanout", "both"}:
-        raise ValueError("--direction must be fanin | fanout | both")
+
+def _frontier_tracer(file, filelist, from_snapshot):
     if from_snapshot and (file or filelist):
         raise ValueError("--from-snapshot is mutually exclusive with --file/--filelist")
     tracer = (_load_tracer_from_snapshot(from_snapshot)
               if from_snapshot else _build_tracer(
                   file=file, filelist=filelist, log_level="ERROR"))
-    graph = tracer.get_graph() or tracer.build_graph()
+    return tracer, (tracer.get_graph() or tracer.build_graph())
+
+
+def _frontier_target(graph, signal) -> dict:
     r = resolve_signal(graph, signal)
-    if r.get("query_unknown") is not None or r.get("status") in (
-            "bit_unknown", "packed_element_missing",
-            "array_element_missing", "unresolved_layout"):
+    if r.get("query_unknown") is not None or r.get("status") in _UNKNOWN_SIGNAL_STATUSES:
         unknown = r.get("query_unknown")
         reason = unknown.reason if unknown is not None else r.get("status")
         raise ValueError(f"signal unknown: {reason}")
     if not r.get("ok") or r.get("resolved") not in graph:
         raise ValueError(f"signal {signal!r} not found")
+    return r
+
+
+def _frontier_payload(signal, direction, max_depth, max_frontier, max_visits,
+                      file, filelist, from_snapshot) -> dict:
+    if direction not in {"fanin", "fanout", "both"}:
+        raise ValueError("--direction must be fanin | fanout | both")
+    tracer, graph = _frontier_tracer(file, filelist, from_snapshot)
+    r = _frontier_target(graph, signal)
     suffix = f" --from-snapshot {from_snapshot}" if from_snapshot else ""
     return analyze_frontier(graph, r["resolved"], direction=direction,
                             max_depth=max_depth, max_frontier=max_frontier,

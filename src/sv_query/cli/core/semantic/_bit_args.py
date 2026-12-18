@@ -114,6 +114,20 @@ def _unknown_endpoint(requested_bit, requested_range, target, kind: str) -> dict
     }
 
 
+def _unknown_target_endpoint(target, layout, requested_bit, requested_range):
+    from sv_query.trace.core.query.query_provenance import make_unknown
+    unknown_target = target
+    if unknown_target.unknown is None:
+        unknown_target = type(target)(
+            requested=target.requested,
+            resolved_signal=target.resolved_signal,
+            resolution=target.resolution, ok=target.ok,
+            node=target.node,
+            unknown=layout.unknown or make_unknown("unknown_layout"))
+    return _unknown_endpoint(requested_bit, requested_range,
+                             unknown_target, "unresolved_layout")
+
+
 def _endpoint_for_target(graph, requested_bit, requested_range, signal, span_kind):
     from sv_query.trace.core.query.query_provenance import (
         classify_node,
@@ -130,21 +144,8 @@ def _endpoint_for_target(graph, requested_bit, requested_range, signal, span_kin
         return _unknown_endpoint(requested_bit, requested_range, target, kind)
     layout = classify_node(graph, target.node)
     if target.unknown is not None or layout.unknown is not None:
-        unknown_target = target
-        if unknown_target.unknown is None:
-            from sv_query.trace.core.query.query_provenance import make_unknown
-            unknown_target = type(target)(
-                requested=target.requested,
-                resolved_signal=target.resolved_signal,
-                resolution=target.resolution, ok=target.ok,
-                node=target.node,
-                unknown=layout.unknown or make_unknown("unknown_layout"))
-        return _unknown_endpoint(requested_bit, requested_range,
-                                 unknown_target, "unresolved_layout")
-    if layout.precision == "bit" and span_kind == "bit":
-        return {"requested_bit": requested_bit, "requested_range": None,
-                "resolved": target.resolved_signal, "precision": "bit",
-                "coarse_fallback": False, "kind": "bit"}
+        return _unknown_target_endpoint(
+            target, layout, requested_bit, requested_range)
     if layout.precision == "bit":
         return {"requested_bit": requested_bit, "requested_range": None,
                 "resolved": target.resolved_signal, "precision": "bit",

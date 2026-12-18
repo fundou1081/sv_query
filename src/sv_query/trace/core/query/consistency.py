@@ -101,6 +101,78 @@ def _trace_outcome(tracer, direction: str, n: str, **kwargs) -> QueryOutcome:
     return QueryOutcome(tuple(x for x in rows if hasattr(x, "id")), None)
 
 
+def _reciprocity_record_unknown(unknown_nodes, n, outcome):
+    if outcome.unknown is not None and n not in unknown_nodes:
+        unknown_nodes[n] = {
+            "node": n,
+            "kind": outcome.unknown.kind,
+            "reason": outcome.unknown.reason,
+        }
+
+
+def _reciprocity_fanin_out(tracer, n, cache):
+    if n not in cache:
+        cache[n] = _trace_outcome(tracer, "fanin", n, depth=1)
+    return cache[n]
+
+
+def _reciprocity_fanout_out(tracer, n, cache):
+    if n not in cache:
+        cache[n] = _trace_outcome(
+            tracer, "fanout", n, depth=1, include_clock=True,
+            include_reset=True, include_conditional=True)
+    return cache[n]
+
+
+def _reciprocity_ids(outcome, unknown_nodes, n):
+    if outcome.unknown is not None:
+        _reciprocity_record_unknown(unknown_nodes, n, outcome)
+        return None
+    return {x.id for x in outcome.nodes}
+
+
+def _reciprocity_excluded(node, graph, excluded) -> bool:
+    kind_name = getattr(getattr(node, "kind", None), "name", "")
+    if kind_name not in ("SIGNAL", "WIRE", "REG", "PORT_IN",
+                         "PORT_OUT", "PORT_INOUT"):
+        excluded["non_signal"] += 1
+        return True
+    if _is_bit_like(node, graph):
+        excluded["bit_like"] += 1
+        return True
+    return False
+
+
+def _reciprocity_check_node(n, node, graph, finin_ids, fanout_ids,
+                            excluded, violations) -> bool:
+    try:
+        fanin = finin_ids(n)
+        fanout = fanout_ids(n)
+    except Exception as e:
+        violations.append({"check": "reciprocity", "kind": "query_error",
+                           "node": n, "error": str(e)})
+        return False
+    if fanin is None or fanout is None:
+        return False
+    _reciprocity_fanin(n, node, fanin, graph, fanout_ids, excluded, violations)
+    _reciprocity_fanout(n, node, fanout, graph, finin_ids, excluded, violations)
+    return True
+
+
+def _reciprocity_skipped(nodes, checked, violations, excluded) -> int:
+    missing = len([v for v in violations if v.get("kind") == "node_missing"])
+    return max(0, len(nodes) - checked - missing
+               - excluded["non_signal"] - excluded["bit_like"])
+
+
+def _reciprocity_status(violations, unknown_nodes, truncated, checked) -> str:
+    if violations:
+        return "fail"
+    if unknown_nodes or truncated:
+        return "unknown"
+    return _check_status(checked, violations)
+
+
 def _check_reciprocity(tracer, graph, signals: list[str] | None,
                        max_nodes: int, full: bool = False) -> dict:
     """全图/抽样 reciprocity；UNKNOWN 结果不参与 violation 推导。"""
@@ -112,80 +184,27 @@ def _check_reciprocity(tracer, graph, signals: list[str] | None,
     fanin_cache: dict[str, QueryOutcome] = {}
     fanout_cache: dict[str, QueryOutcome] = {}
 
-    def _record_unknown(n: str, outcome: QueryOutcome):
-        if outcome.unknown is not None and n not in unknown_nodes:
-            unknown_nodes[n] = {
-                "node": n,
-                "kind": outcome.unknown.kind,
-                "reason": outcome.unknown.reason,
-            }
+    def finin_ids(n):
+        return _reciprocity_ids(
+            _reciprocity_fanin_out(tracer, n, fanin_cache), unknown_nodes, n)
 
-    def _finin_out(n):
-        if n not in fanin_cache:
-            fanin_cache[n] = _trace_outcome(tracer, "fanin", n, depth=1)
-        return fanin_cache[n]
-
-    def _fanout_out(n):
-        if n not in fanout_cache:
-            fanout_cache[n] = _trace_outcome(
-                tracer, "fanout", n, depth=1, include_clock=True,
-                include_reset=True, include_conditional=True)
-        return fanout_cache[n]
-
-    def _fanin(n):
-        outcome = _finin_out(n)
-        if outcome.unknown is not None:
-            _record_unknown(n, outcome)
-            return None
-        return {x.id for x in outcome.nodes}
-
-    def _fanout(n):
-        outcome = _fanout_out(n)
-        if outcome.unknown is not None:
-            _record_unknown(n, outcome)
-            return None
-        return {x.id for x in outcome.nodes}
+    def fanout_ids(n):
+        return _reciprocity_ids(
+            _reciprocity_fanout_out(tracer, n, fanout_cache), unknown_nodes, n)
 
     for n in nodes:
         if n not in graph:
             violations.append({"check": "reciprocity", "kind": "node_missing", "node": n})
             continue
         node = graph.get_node(n)
-        kind_name = getattr(getattr(node, "kind", None), "name", "")
-        if kind_name not in ("SIGNAL", "WIRE", "REG", "PORT_IN", "PORT_OUT", "PORT_INOUT"):
-            excluded["non_signal"] += 1
+        if _reciprocity_excluded(node, graph, excluded):
             continue
-        if _is_bit_like(node, graph):
-            excluded["bit_like"] += 1
-            continue
-        try:
-            fanin_out = _finin_out(n)
-            fanout_out = _fanout_out(n)
-        except Exception as e:
-            violations.append({"check": "reciprocity", "kind": "query_error",
-                               "node": n, "error": str(e)})
-            continue
-        if fanin_out.unknown is not None or fanout_out.unknown is not None:
-            if fanin_out.unknown is not None:
-                _record_unknown(n, fanin_out)
-            if fanout_out.unknown is not None:
-                _record_unknown(n, fanout_out)
-            continue
-        fanin_ids = {x.id for x in fanin_out.nodes}
-        fanout_ids = {x.id for x in fanout_out.nodes}
-        _reciprocity_fanin(n, node, fanin_ids, graph, _fanout, excluded, violations)
-        _reciprocity_fanout(n, node, fanout_ids, graph, _fanin, excluded, violations)
-        checked += 1
+        if _reciprocity_check_node(
+                n, node, graph, finin_ids, fanout_ids, excluded, violations):
+            checked += 1
     excluded["unknown"] = len(unknown_nodes)
-    skipped = max(0, len(nodes) - checked - len([
-        v for v in violations if v.get("kind") == "node_missing"])
-        - excluded["non_signal"] - excluded["bit_like"])
-    if violations:
-        status = "fail"
-    elif unknown_nodes or truncated:
-        status = "unknown"
-    else:
-        status = _check_status(checked, violations)
+    skipped = _reciprocity_skipped(nodes, checked, violations, excluded)
+    status = _reciprocity_status(violations, unknown_nodes, truncated, checked)
     result = {"check": "reciprocity", "status": status,
               "checked": checked, "skipped": skipped, "violations": violations,
               "truncated": truncated, "mode": mode,

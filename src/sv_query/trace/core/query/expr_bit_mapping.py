@@ -12,22 +12,32 @@ from .bit_algebra import (
 from .query_provenance import canonical_child_id, semantic_rel_bit
 
 
+def _applicability_scalar_matches(extra: dict, edge) -> bool:
+    return (extra.get("typed_applicability_parent") == edge.src
+            and extra.get("typed_applicability_parent_dst") == edge.dst
+            and extra.get("typed_applicability_assign_type", "")
+            == (edge.assign_type or "")
+            and (extra.get("typed_applicability_condition", "") or "")
+            == (edge.condition or ""))
+
+
+def _applicability_chain_matches(extra: dict, edge) -> bool:
+    return list(extra.get("typed_applicability_condition_chain") or ()) == list(
+        getattr(edge, "condition_chain", ()) or ())
+
+
+def _edge_location_dict(edge):
+    loc = getattr(edge, "source_location", None)
+    return loc.to_dict() if loc is not None else None
+
+
 def _applicability_matches_parent(marker: dict, edge) -> bool:
     extra = marker or {}
-    if extra.get("typed_applicability_parent") != edge.src:
+    if not _applicability_scalar_matches(extra, edge):
         return False
-    if extra.get("typed_applicability_parent_dst") != edge.dst:
+    if not _applicability_chain_matches(extra, edge):
         return False
-    if extra.get("typed_applicability_assign_type", "") != (edge.assign_type or ""):
-        return False
-    if (extra.get("typed_applicability_condition", "") or "") != (edge.condition or ""):
-        return False
-    if list(extra.get("typed_applicability_condition_chain") or ()) != list(
-            getattr(edge, "condition_chain", ()) or ()):
-        return False
-    loc = getattr(edge, "source_location", None)
-    edge_loc = loc.to_dict() if loc is not None else None
-    return extra.get("typed_applicability_source_location") == edge_loc
+    return extra.get("typed_applicability_source_location") == _edge_location_dict(edge)
 
 
 def has_typed_child_from(graph, node_id: str, parent_edge, *,
@@ -179,17 +189,30 @@ class ExprBitMapper:
         parent = getattr(node, "parent", None)
         return parent or node_id
 
+    @staticmethod
+    def _width_is_ascending(width) -> bool:
+        if not (isinstance(width, (tuple, list)) and len(width) >= 2):
+            return False
+        return int(width[0]) < int(width[1])
+
+    @staticmethod
+    def _range_is_ascending(bit_range) -> bool:
+        if not (isinstance(bit_range, str) and bit_range.startswith("[")
+                and bit_range.endswith("]")):
+            return False
+        parts = bit_range[1:-1].split(":")
+        if len(parts) != 2:
+            return False
+        if not (parts[0].lstrip("-").isdigit() and parts[1].lstrip("-").isdigit()):
+            return False
+        return int(parts[0]) < int(parts[1])
+
     def _slice_is_ascending(self, node) -> bool:
         parent = self.graph.get_node(getattr(node, "parent", "") or "")
         width = getattr(parent, "width", None) if parent is not None else None
         if isinstance(width, (tuple, list)) and len(width) >= 2:
-            return int(width[0]) < int(width[1])
-        bit_range = getattr(node, "bit_range", None) or ""
-        if isinstance(bit_range, str) and bit_range.startswith("[") and bit_range.endswith("]"):
-            parts = bit_range[1:-1].split(":")
-            if len(parts) == 2 and parts[0].lstrip("-").isdigit() and parts[1].lstrip("-").isdigit():
-                return int(parts[0]) < int(parts[1])
-        return False
+            return self._width_is_ascending(width)
+        return self._range_is_ascending(getattr(node, "bit_range", None))
 
     def _dst_ir_bit(self, dst_node, dst_id: str, want_bit: int, ir) -> int:
         if is_whole_bus_node(dst_node):
@@ -357,27 +380,28 @@ class ExprBitMapper:
             return False
         return self._ir_input_in_range(root, pos, self._edge_source_bounds(edge))
 
-    def _expr_source_bits_outcome(self, edge, dst_id: str, want_bit: int):
-        """Return (mapped ids | None, unknown kind | None) for source mapping."""
-        src_node = self.graph.get_node(edge.src)
-        dst_node = self.graph.get_node(dst_id)
-        if dst_node is None:
-            return None, "unresolved_layout"
+    def _source_fastpath(self, edge, src_node, dst_layout):
         from .query_provenance import classify_node
-        dst_layout = classify_node(self.graph, dst_node)
-        if src_node is not None and src_node.kind == NodeKind.CONST:
-            if dst_layout.precision == "bit":
-                return [edge.src], None
         if src_node is not None and dst_layout.precision == "bit":
+            if src_node.kind == NodeKind.CONST:
+                return [edge.src]
             src_layout = classify_node(self.graph, src_node)
             if src_layout.precision in ("bit", "constant"):
-                return [edge.src], None
+                return [edge.src]
+        return None
+
+    @staticmethod
+    def _source_bus_ids(mapped, src_node, base: str):
+        if src_node is None:
+            return None
+        return [f"{base}[{lsb_offset_to_physical(src_node, b.bit)}]"
+                for b in mapped]
+
+    def _map_source_ir(self, edge, src_node, dst_node, dst_id, want_bit,
+                       src_is_bus):
         ir, kind = self._edge_ir_disposition(edge)
         if ir is None:
             return None, kind
-        src_array = bool(src_node is not None
-                         and (src_node.extra or {}).get("array_element"))
-        src_is_bus = is_whole_bus_node(src_node) or src_array
         ir_bit = self._dst_ir_bit(dst_node, dst_id, want_bit, ir)
         from ..bit_mapping import output_source_bits
         mapped = output_source_bits(ir, ir_bit, edge.src)
@@ -388,16 +412,48 @@ class ExprBitMapper:
         base = self._bit_base(edge.src)
         if base is None:
             return None, "unsupported_expression_mapping"
-        if src_is_bus:
-            if src_node is None:
-                return None, "unsupported_expression_mapping"
-            return [f"{base}[{lsb_offset_to_physical(src_node, b.bit)}]"
-                    for b in mapped], None
-        return [f"{base}[{b.bit}]" for b in mapped], None
+        if not src_is_bus:
+            return [f"{base}[{b.bit}]" for b in mapped], None
+        ids = self._source_bus_ids(mapped, src_node, base)
+        if ids is None:
+            return None, "unsupported_expression_mapping"
+        return ids, None
+
+    def _expr_source_bits_outcome(self, edge, dst_id: str, want_bit: int):
+        """Return (mapped ids | None, unknown kind | None) for source mapping."""
+        src_node = self.graph.get_node(edge.src)
+        dst_node = self.graph.get_node(dst_id)
+        if dst_node is None:
+            return None, "unresolved_layout"
+        from .query_provenance import classify_node
+        dst_layout = classify_node(self.graph, dst_node)
+        fast = self._source_fastpath(edge, src_node, dst_layout)
+        if fast is not None:
+            return fast, None
+        return self._map_source_ir(
+            edge, src_node, dst_node, dst_id, want_bit,
+            self._source_is_bus(src_node))
 
     def _expr_source_bits(self, edge, dst_id: str, want_bit: int):
         mapped, _kind = self._expr_source_bits_outcome(edge, dst_id, want_bit)
         return mapped
+
+    @staticmethod
+    def _source_is_bus(src_node) -> bool:
+        src_array = bool(src_node is not None
+                         and (src_node.extra or {}).get("array_element"))
+        return is_whole_bus_node(src_node) or src_array
+
+    @staticmethod
+    def _src_ir_bit(src_node, src_bit: int) -> int:
+        if src_node is not None and is_whole_bus_node(src_node):
+            return physical_to_lsb_offset(src_node, src_bit)
+        return src_bit
+
+    @staticmethod
+    def _dst_bits_from_mapped(dst_id: str, dst_node, dst_w: int, mapped):
+        return [f"{dst_id}[{lsb_offset_to_physical(dst_node, b)}]"
+                for b in mapped if 0 <= b < dst_w]
 
     def _expr_dst_bits_outcome(self, edge, src_bit: int):
         """Return (mapped ids | None, unknown kind | None) for load mapping."""
@@ -411,24 +467,17 @@ class ExprBitMapper:
             return [dst_id], None
         dst_w = node_width(dst_node) or 0
         src_node = self.graph.get_node(edge.src)
-        src_array = bool(src_node is not None
-                         and (src_node.extra or {}).get("array_element"))
-        src_is_bus = is_whole_bus_node(src_node) or src_array
+        src_is_bus = self._source_is_bus(src_node)
         ir, kind = self._edge_ir_disposition(edge)
         if ir is None:
             return None, kind
         if not self._ir_matches_edge_input(edge, ir, src_is_bus, src_bit):
             return None, "unsupported_expression_mapping"
         from ..bit_mapping import input_output_bits
-        if src_node is not None and is_whole_bus_node(src_node):
-            ir_bit = physical_to_lsb_offset(src_node, src_bit)
-        else:
-            ir_bit = src_bit
-        mapped = input_output_bits(ir, edge.src, ir_bit)
+        mapped = input_output_bits(ir, edge.src, self._src_ir_bit(src_node, src_bit))
         if mapped is None:
             return None, "unsupported_expression_mapping"
-        return [f"{dst_id}[{lsb_offset_to_physical(dst_node, b)}]"
-                for b in mapped if 0 <= b < dst_w], None
+        return self._dst_bits_from_mapped(dst_id, dst_node, dst_w, mapped), None
 
     def _expr_dst_bits(self, edge, src_bit: int):
         mapped, _kind = self._expr_dst_bits_outcome(edge, src_bit)

@@ -235,15 +235,19 @@ def _legacy_port_pred(graph, node_id, ref) -> bool:
     return False
 
 
+def _legacy_element_node(node) -> bool:
+    extra = _extra(node)
+    if extra.get("layout_source") == "semantic":
+        return False
+    return bool(extra.get("array_element")
+                or getattr(node, "parent", None) is not None)
+
+
 def _legacy_element_pred(graph, node_id, ref) -> bool:
     for cand_id in (node_id, getattr(ref, "id", None) if ref is not None else None):
         node = _get_node(graph, cand_id) if graph is not None and cand_id else None
-        if node is not None:
-            extra = _extra(node)
-            if extra.get("layout_source") == "semantic":
-                continue
-            if extra.get("array_element") or getattr(node, "parent", None) is not None:
-                return True
+        if node is not None and _legacy_element_node(node):
+            return True
         if ref is not None and getattr(ref, "select", None) is not None:
             return True
     return False
@@ -407,50 +411,68 @@ def _structural_wrapper(graph, node) -> bool:
     return False
 
 
-def _classify_array_chain(graph, node) -> NodeLayout | None:
-    extra = _extra(node)
+def _array_chain_candidate(node, extra, target_width) -> bool:
     if extra.get("packed_member"):
-        return None
+        return False
     if extra.get("layout_source") == "semantic" or extra.get("layout_ref") or extra.get("ref_select"):
-        return None
-    target_width = _width_tuple(node)
+        return False
     if target_width is None:
-        return None
-    has_selector_flag = bool(extra.get("array_element"))
-    if not has_selector_flag and getattr(node, "parent", None) is None:
-        return None
-    if not has_selector_flag and (
-            getattr(node, "bit_range", None) is not None
-            or getattr(node, "parent_bit_start", None) is not None
-            or getattr(node, "parent_bit_end", None) is not None):
-        return None
-    parent_id = getattr(node, "parent", None)
-    if not parent_id or parent_id not in graph:
-        return None
+        return False
+    if extra.get("array_element"):
+        return True
+    if getattr(node, "parent", None) is None:
+        return False
+    return not (getattr(node, "bit_range", None) is not None
+                or getattr(node, "parent_bit_start", None) is not None
+                or getattr(node, "parent_bit_end", None) is not None)
+
+
+def _walk_array_root(graph, parent_id):
+    """Return (root, intermediates) or (None, None) for a broken chain."""
     intermediates = []
     cur = _get_node(graph, parent_id)
     seen = set()
     while cur is not None and cur.id not in seen:
         seen.add(cur.id)
         if _root_authoritative(graph, cur):
-            root_width = _width_tuple(cur)
-            if root_width is None or root_width != target_width:
-                return NodeLayout("unknown", make_unknown("unknown_layout"))
-            for mid in intermediates:
-                mid_width = _width_tuple(mid)
-                if mid_width is not None and mid_width != root_width:
-                    return NodeLayout("unknown", make_unknown("unknown_layout"))
-                if not _structural_wrapper(graph, mid):
-                    return NodeLayout("unknown", make_unknown("unknown_layout"))
-            return NodeLayout("bus")
+            return cur, intermediates
         if not _structural_wrapper(graph, cur):
-            return NodeLayout("unknown", make_unknown("unknown_layout"))
+            return None, None
         intermediates.append(cur)
         parent_id = getattr(cur, "parent", None)
         if not parent_id or parent_id not in graph:
-            return NodeLayout("unknown", make_unknown("unknown_layout"))
+            return None, None
         cur = _get_node(graph, parent_id)
-    return NodeLayout("unknown", make_unknown("unknown_layout"))
+    return None, None
+
+
+def _array_chain_valid(graph, root, intermediates, target_width) -> bool:
+    root_width = _width_tuple(root)
+    if root_width is None or root_width != target_width:
+        return False
+    for mid in intermediates:
+        mid_width = _width_tuple(mid)
+        if mid_width is not None and mid_width != root_width:
+            return False
+        if not _structural_wrapper(graph, mid):
+            return False
+    return True
+
+
+def _classify_array_chain(graph, node) -> NodeLayout | None:
+    extra = _extra(node)
+    target_width = _width_tuple(node)
+    if not _array_chain_candidate(node, extra, target_width):
+        return None
+    parent_id = getattr(node, "parent", None)
+    if not parent_id or parent_id not in graph:
+        return None
+    root, intermediates = _walk_array_root(graph, parent_id)
+    if root is None:
+        return NodeLayout("unknown", make_unknown("unknown_layout"))
+    if not _array_chain_valid(graph, root, intermediates, target_width):
+        return NodeLayout("unknown", make_unknown("unknown_layout"))
+    return NodeLayout("bus")
 
 
 def is_array_element_node(graph, node) -> bool:
@@ -465,49 +487,60 @@ def is_array_element_node(graph, node) -> bool:
     return chain is not None and chain.unknown is None
 
 
-def _classify_packed_member(graph, node) -> NodeLayout:
+def _packed_member_parent(graph, node):
     parent_id = getattr(node, "parent", None)
     parent = _get_node(graph, parent_id) if parent_id else None
     if parent is None:
-        return NodeLayout("unknown", make_unknown("unknown_layout"))
-    p_extra = _extra(parent)
-    if p_extra.get("layout_source") == "unknown":
-        return NodeLayout("unknown", make_unknown("unknown_layout"))
+        return None
+    if _extra(parent).get("layout_source") == "unknown":
+        return None
     if evaluate_legacy_unknown(graph, parent.id) is not None:
-        return NodeLayout("unknown", make_unknown("unknown_layout"))
-    width = _width_tuple(node)
-    bit_range = getattr(node, "bit_range", None)
-    pbs = getattr(node, "parent_bit_start", None)
-    pbe = getattr(node, "parent_bit_end", None)
+        return None
+    return parent
+
+
+def _packed_member_span_ok(width, bit_range, pbs, pbe) -> bool:
     if width is None or bit_range is None or pbs is None or pbe is None:
-        return NodeLayout("unknown", make_unknown("unknown_layout"))
+        return False
     if not isinstance(pbs, int) or not isinstance(pbe, int):
-        return NodeLayout("unknown", make_unknown("unknown_layout"))
+        return False
     wlen = _width_len(width)
-    span = abs(pbs - pbe) + 1
-    if wlen is None or wlen != span:
-        return NodeLayout("unknown", make_unknown("unknown_layout"))
-    p_width = _width_tuple(parent)
-    if p_width is not None:
-        # Apply parent-bounds only when the parent is a validated packed
-        # aggregate.  Degenerate producer metadata (e.g. unpacked-struct nested
-        # members carry bitWidth==0 / bitOffset==-1 -> negative parent offsets)
-        # is a P215.4d producer residual: treat the parent width as absent and
-        # accept the child on its own complete member metadata instead of
-        # inventing an unknown.
-        p_pbs = getattr(parent, "parent_bit_start", None)
-        p_pbe = getattr(parent, "parent_bit_end", None)
-        parent_valid = (p_pbs is None and p_pbe is None) or (
-            isinstance(p_pbs, int) and isinstance(p_pbe, int)
+    return wlen is not None and wlen == abs(pbs - pbe) + 1
+
+
+def _parent_bounds_trusted(parent, p_width) -> bool:
+    p_pbs = getattr(parent, "parent_bit_start", None)
+    p_pbe = getattr(parent, "parent_bit_end", None)
+    if p_pbs is None and p_pbe is None:
+        return True
+    return (isinstance(p_pbs, int) and isinstance(p_pbe, int)
             and p_pbs >= 0 and p_pbe >= 0
             and _width_len(p_width) is not None
             and _width_len(p_width) == abs(p_pbs - p_pbe) + 1)
-        if parent_valid:
-            parent_max = abs(p_width[0] - p_width[1])
-            lo, hi = sorted((pbs, pbe))
-            if lo < 0 or hi > parent_max:
-                return NodeLayout("unknown", make_unknown("unknown_layout"))
-    return NodeLayout("bit" if wlen == 1 else "bus")
+
+
+def _packed_member_parent_bounds_ok(parent, pbs, pbe) -> bool:
+    p_width = _width_tuple(parent)
+    if p_width is None or not _parent_bounds_trusted(parent, p_width):
+        return True
+    parent_max = abs(p_width[0] - p_width[1])
+    lo, hi = sorted((pbs, pbe))
+    return lo >= 0 and hi <= parent_max
+
+
+def _classify_packed_member(graph, node) -> NodeLayout:
+    parent = _packed_member_parent(graph, node)
+    if parent is None:
+        return NodeLayout("unknown", make_unknown("unknown_layout"))
+    width = _width_tuple(node)
+    pbs = getattr(node, "parent_bit_start", None)
+    pbe = getattr(node, "parent_bit_end", None)
+    if not _packed_member_span_ok(
+            width, getattr(node, "bit_range", None), pbs, pbe):
+        return NodeLayout("unknown", make_unknown("unknown_layout"))
+    if not _packed_member_parent_bounds_ok(parent, pbs, pbe):
+        return NodeLayout("unknown", make_unknown("unknown_layout"))
+    return NodeLayout("bit" if _width_len(width) == 1 else "bus")
 
 
 def _has_semantic_marker(extra: dict) -> bool:
@@ -539,6 +572,20 @@ def _semantic_classification(node, extra: dict) -> NodeLayout:
     return NodeLayout("bus")
 
 
+def _has_no_bit_metadata(node) -> bool:
+    return (getattr(node, "bit_range", None) is None
+            and getattr(node, "parent_bit_start", None) is None
+            and getattr(node, "parent_bit_end", None) is None)
+
+
+def _is_residual_bit_placeholder(node, extra) -> bool:
+    if _width_tuple(node) != (1, 0):
+        return False
+    if getattr(node, "parent", None) is None:
+        return False
+    return _has_no_bit_metadata(node) and not _has_semantic_marker(extra)
+
+
 def _closed_placeholder_unknown(graph, node, extra: dict) -> bool:
     if extra.get("layout_source") == "unknown":
         return True
@@ -548,13 +595,45 @@ def _closed_placeholder_unknown(graph, node, extra: dict) -> bool:
         return True
     if extra.get("array_element") or extra.get("packed_member"):
         return True
-    if _width_tuple(node) == (1, 0) and getattr(node, "parent", None) is not None:
-        if (getattr(node, "bit_range", None) is None
-                and getattr(node, "parent_bit_start", None) is None
-                and getattr(node, "parent_bit_end", None) is None):
-            if not _has_semantic_marker(extra):
-                return True
-    return False
+    return _is_residual_bit_placeholder(node, extra)
+
+
+def _classify_typed_element(graph, node, extra):
+    if extra.get("array_element") and _has_semantic_marker(extra):
+        if _width_tuple(node) is None:
+            return NodeLayout("unknown", make_unknown("unknown_layout"))
+        return NodeLayout("bus")
+    if extra.get("packed_member"):
+        return _classify_packed_member(graph, node)
+    return None
+
+
+def _classify_unmarked(graph, node, extra) -> NodeLayout:
+    width = _width_tuple(node)
+    if width is None:
+        return NodeLayout("unknown", make_unknown("unknown_layout"))
+    if _closed_placeholder_unknown(graph, node, extra):
+        return NodeLayout("unknown", make_unknown("unknown_layout"))
+    pbs = getattr(node, "parent_bit_start", None)
+    pbe = getattr(node, "parent_bit_end", None)
+    if pbs is not None and pbe is not None and pbs == pbe:
+        return NodeLayout("bit")
+    if _width_len(width) == 1:
+        return NodeLayout("bit")
+    return NodeLayout("bus")
+
+
+def _classify_pre_typed(graph, node, extra):
+    """Legacy/CONST/authoritative-unknown checks before typed layout."""
+    legacy = evaluate_legacy_unknown(graph, node.id, edges=None)
+    marker = node_marker_kind(node)
+    if legacy is not None:
+        return NodeLayout("unknown", legacy, marker), marker
+    if _node_kind_name(node) == "CONST":
+        return NodeLayout(_const_precision(node)), marker
+    if extra.get("layout_source") == "unknown":
+        return NodeLayout("unknown", make_unknown("unknown_layout")), marker
+    return None, marker
 
 
 def classify_node(graph, node_or_id) -> NodeLayout:
@@ -563,27 +642,14 @@ def classify_node(graph, node_or_id) -> NodeLayout:
         return NodeLayout("unknown", make_unknown("unresolved_layout"))
     extra = _extra(node)
 
-    legacy = evaluate_legacy_unknown(graph, node.id, edges=None)
-    if legacy is not None:
-        return NodeLayout("unknown", legacy, node_marker_kind(node))
-
-    marker = node_marker_kind(node)
-    if _node_kind_name(node) == "CONST":
-        return NodeLayout(_const_precision(node))
-
-    # 3a explicit authoritative unknown marker.
-    if extra.get("layout_source") == "unknown":
-        return NodeLayout("unknown", make_unknown("unknown_layout"))
+    pre, marker = _classify_pre_typed(graph, node, extra)
+    if pre is not None:
+        return pre
 
     # 3b typed element/member resolution.
-    if extra.get("array_element") and _has_semantic_marker(extra):
-        width = _width_tuple(node)
-        if width is None:
-            return NodeLayout("unknown", make_unknown("unknown_layout"))
-        return NodeLayout("bus")
-
-    if extra.get("packed_member"):
-        return _classify_packed_member(graph, node)
+    typed = _classify_typed_element(graph, node, extra)
+    if typed is not None:
+        return typed
 
     chain = _classify_array_chain(graph, node)
     if chain is not None and chain.unknown is not None:
@@ -594,23 +660,38 @@ def classify_node(graph, node_or_id) -> NodeLayout:
         return chain
 
     # 3c semantic marker or known numeric width.
-    width = _width_tuple(node)
     if _has_semantic_marker(extra):
         return _semantic_classification(node, extra)
 
     # 3d unmarked existing node.
-    if width is None:
-        return NodeLayout("unknown", make_unknown("unknown_layout"))
-    if _closed_placeholder_unknown(graph, node, extra):
-        return NodeLayout("unknown", make_unknown("unknown_layout"))
+    return _classify_unmarked(graph, node, extra)
 
+
+def _metadata_ref_precision(extra):
+    if extra.get("array_element") or extra.get("ref_select") in ("element", "range"):
+        return "bus"
+    if extra.get("ref_select") == "bit":
+        return "bit"
+    return None
+
+
+def _metadata_only_precision(node) -> str:
+    extra = _extra(node)
+    width = _width_tuple(node)
+    if _node_kind_name(node) == "CONST":
+        return _const_precision(node)
+    if extra.get("layout_source") == "unknown" or width is None:
+        return "unknown"
+    ref = _metadata_ref_precision(extra)
+    if ref is not None:
+        return ref
     pbs = getattr(node, "parent_bit_start", None)
     pbe = getattr(node, "parent_bit_end", None)
     if pbs is not None and pbe is not None and pbs == pbe:
-        return NodeLayout("bit")
+        return "bit"
     if _width_len(width) == 1:
-        return NodeLayout("bit")
-    return NodeLayout("bus")
+        return "bit"
+    return "bus"
 
 
 def semantic_node_precision(node, graph=None) -> str:
@@ -623,24 +704,7 @@ def semantic_node_precision(node, graph=None) -> str:
         graph = getattr(node, "_graph", None)
     if graph is not None:
         return classify_node(graph, node).precision
-    extra = _extra(node)
-    if _node_kind_name(node) == "CONST":
-        return _const_precision(node)
-    if extra.get("layout_source") == "unknown" or _width_tuple(node) is None:
-        return "unknown"
-    if extra.get("array_element") or extra.get("ref_select") == "element":
-        return "bus"
-    if extra.get("ref_select") == "range":
-        return "bus"
-    if extra.get("ref_select") == "bit":
-        return "bit"
-    pbs = getattr(node, "parent_bit_start", None)
-    pbe = getattr(node, "parent_bit_end", None)
-    if pbs is not None and pbe is not None and pbs == pbe:
-        return "bit"
-    if _width_len(_width_tuple(node)) == 1:
-        return "bit"
-    return "bus"
+    return _metadata_only_precision(node)
 
 
 def semantic_bit_index(graph, node_id: str) -> int | None:
@@ -680,6 +744,48 @@ def semantic_rel_bit(graph, node_id: str, bit: int) -> int | None:
     return bit
 
 
+def _candidate_parent_width(graph, parent_id):
+    if not parent_id:
+        return None
+    pnode = _get_node(graph, parent_id)
+    if pnode is not None and getattr(pnode, "width", None):
+        return list(pnode.width)
+    return None
+
+
+def _select_from_bit_range(bit_range, pbs, pbe=None) -> str | None:
+    if isinstance(bit_range, str) and bit_range.startswith("[") and bit_range.endswith("]"):
+        return bit_range[1:-1]
+    if pbs is not None and (pbe is None or pbs == pbe):
+        return str(pbs)
+    return None
+
+
+def _candidate_is_range(bit_range, pbs, pbe) -> bool:
+    if ":" in str(bit_range or ""):
+        return True
+    return pbs is not None and pbe is not None and int(pbs) != int(pbe)
+
+
+def _candidate_member_kind(node, bit_range, pbs):
+    if _width_len(_width_tuple(node)) != 1:
+        return None, None, None
+    return "bit", _select_from_bit_range(bit_range, pbs), pbs
+
+
+def _candidate_kind(graph, node, extra, layout, bit_range, pbs, pbe):
+    """Return (kind, select, offset) from semantic metadata only."""
+    if is_array_element_node(graph, node):
+        return "element", None, None
+    if extra.get("packed_member"):
+        return _candidate_member_kind(node, bit_range, pbs)
+    if _candidate_is_range(bit_range, pbs, pbe):
+        return "range", None, None
+    if extra.get("ref_select") == "bit" or layout.precision == "bit":
+        return "bit", _select_from_bit_range(bit_range, pbs, pbe), pbs
+    return None, None, None
+
+
 def candidate_bit_meta(graph, node) -> dict | None:
     """Semantic bit metadata for profile rows (no suffix-derived synthesis)."""
     if node is None:
@@ -689,39 +795,11 @@ def candidate_bit_meta(graph, node) -> dict | None:
     if layout.unknown is not None or layout.precision == "unknown":
         return None
     parent_id = getattr(node, "parent", None)
-    parent_width = None
-    if parent_id:
-        pnode = _get_node(graph, parent_id)
-        if pnode is not None and getattr(pnode, "width", None):
-            parent_width = list(pnode.width)
     bit_range = getattr(node, "bit_range", None)
     pbs = getattr(node, "parent_bit_start", None)
     pbe = getattr(node, "parent_bit_end", None)
-    kind = None
-    select = None
-    offset = None
-    if is_array_element_node(graph, node):
-        kind = "element"
-    elif extra.get("packed_member"):
-        if _width_len(_width_tuple(node)) == 1:
-            kind = "bit"
-            if isinstance(bit_range, str) and bit_range.startswith("[") and bit_range.endswith("]"):
-                select = bit_range[1:-1]
-            elif pbs is not None:
-                select = str(pbs)
-            offset = pbs
-        else:
-            kind = None
-    elif (":") in str(bit_range or "") or (
-            pbs is not None and pbe is not None and int(pbs) != int(pbe)):
-        kind = "range"
-    elif extra.get("ref_select") == "bit" or layout.precision == "bit":
-        kind = "bit"
-        if isinstance(bit_range, str) and bit_range.startswith("[") and bit_range.endswith("]"):
-            select = bit_range[1:-1]
-        elif pbs is not None and pbe is not None and pbs == pbe:
-            select = str(pbs)
-        offset = pbs if pbs is not None else None
+    kind, select, offset = _candidate_kind(
+        graph, node, extra, layout, bit_range, pbs, pbe)
     return {
         "bit_range": bit_range,
         "parent": parent_id,
@@ -730,7 +808,7 @@ def candidate_bit_meta(graph, node) -> dict | None:
         "select": select,
         "kind": kind,
         "offset": offset,
-        "parent_width": parent_width,
+        "parent_width": _candidate_parent_width(graph, parent_id),
     }
 
 
@@ -785,23 +863,30 @@ def _is_packed_element_base(graph, node) -> bool:
     return False
 
 
-def _missing_target_unknown(graph, base_node, suffix: str) -> tuple[str, QueryUnknown]:
+def _missing_element_unknown(graph, base_node, suffix):
     if suffix.startswith("[") and _suffix_kind(suffix) == "dynamic":
         return "unresolved_layout", make_unknown("dynamic_index")
     if _is_unpacked_array_base(graph, base_node):
         return "array_element_missing", make_unknown("array_element_missing")
     if _is_packed_element_base(graph, base_node):
         return "packed_element_missing", make_unknown("packed_element_missing")
+    return None
+
+
+def _missing_layout_unknown(graph, base_node):
     layout = classify_node(graph, base_node)
     if layout.unknown is not None:
-        kind = layout.unknown.kind
-        if kind.startswith("legacy_snapshot_"):
+        if layout.unknown.kind.startswith("legacy_snapshot_"):
             return "unresolved_layout", layout.unknown
         # A missing child of an unresolved base is itself `unresolved_layout`;
         # the base's own reason is not the missing-target reason (§3.3 2e).
         return "unresolved_layout", make_unknown("unresolved_layout")
     if layout.precision == "unknown":
         return "unresolved_layout", make_unknown("unresolved_layout")
+    return None
+
+
+def _missing_bit_unknown(base_node, suffix):
     extra = _extra(base_node)
     if extra.get("ref_select") is not None and extra.get("ref_select") != "element":
         return "bit_unknown", make_unknown("bit_node_missing")
@@ -810,12 +895,47 @@ def _missing_target_unknown(graph, base_node, suffix: str) -> tuple[str, QueryUn
     return "unresolved_layout", make_unknown("unresolved_layout")
 
 
+def _missing_target_unknown(graph, base_node, suffix: str) -> tuple[str, QueryUnknown]:
+    for result in (
+            _missing_element_unknown(graph, base_node, suffix),
+            _missing_layout_unknown(graph, base_node)):
+        if result is not None:
+            return result
+    return _missing_bit_unknown(base_node, suffix)
+
+
 def _existing_target(graph, raw: str, node_id: str, resolution: str) -> TargetOutcome:
     node = _get_node(graph, node_id)
     layout = classify_node(graph, node_id) if node is not None else NodeLayout("unknown")
     return TargetOutcome(
         requested=raw, resolved_signal=node_id, resolution=resolution,
         ok=True, node=node, unknown=layout.unknown)
+
+
+def _resolve_from_base(graph, text, suffix, base_outcome, nodes):
+    """Resolve ``base+suffix`` from a resolved base; None means try suffix lookup."""
+    if base_outcome.resolution == "ambiguous":
+        return TargetOutcome(text, None, "ambiguous", False, None, None)
+    if not (base_outcome.ok and base_outcome.resolved_signal):
+        return None
+    candidate = base_outcome.resolved_signal + suffix
+    if candidate in nodes:
+        return _existing_target(graph, text, candidate, "relative")
+    base_node = _get_node(graph, base_outcome.resolved_signal)
+    if base_node is None:
+        return TargetOutcome(text, None, "not_found", False, None, None)
+    resolution, unknown = _missing_target_unknown(graph, base_node, suffix)
+    return TargetOutcome(text, candidate, resolution, True, None, unknown)
+
+
+def _resolve_suffix_lookup(graph, text, nodes):
+    suffix = "." + text
+    matches = sorted(n for n in nodes if n.endswith(suffix))
+    if len(matches) == 1:
+        return _existing_target(graph, text, matches[0], "relative")
+    if len(matches) > 1:
+        return TargetOutcome(text, None, "ambiguous", False, None, None)
+    return None
 
 
 def resolve_target(graph, raw: str, *, accept_unique_segment_gap: bool = False) -> TargetOutcome:
@@ -829,31 +949,20 @@ def resolve_target(graph, raw: str, *, accept_unique_segment_gap: bool = False) 
     if text in nodes:
         return _existing_target(graph, text, text, "exact")
 
-    split = _split_suffix(text)
     base_outcome: TargetOutcome | None = None
+    split = _split_suffix(text)
     if split is not None:
         base_raw, suffix = split
         base_outcome = resolve_target(
             graph, base_raw,
             accept_unique_segment_gap=accept_unique_segment_gap)
-        if base_outcome.resolution == "ambiguous":
-            return TargetOutcome(text, None, "ambiguous", False, None, None)
-        if base_outcome.ok and base_outcome.resolved_signal:
-            candidate = base_outcome.resolved_signal + suffix
-            if candidate in nodes:
-                return _existing_target(graph, text, candidate, "relative")
-            base_node = _get_node(graph, base_outcome.resolved_signal)
-            if base_node is None:
-                return TargetOutcome(text, None, "not_found", False, None, None)
-            resolution, unknown = _missing_target_unknown(graph, base_node, suffix)
-            return TargetOutcome(text, candidate, resolution, True, None, unknown)
+        resolved = _resolve_from_base(graph, text, suffix, base_outcome, nodes)
+        if resolved is not None:
+            return resolved
 
-    suffix = "." + text
-    matches = sorted(n for n in nodes if n.endswith(suffix))
-    if len(matches) == 1:
-        return _existing_target(graph, text, matches[0], "relative")
-    if len(matches) > 1:
-        return TargetOutcome(text, None, "ambiguous", False, None, None)
+    lookup = _resolve_suffix_lookup(graph, text, nodes)
+    if lookup is not None:
+        return lookup
     if base_outcome is not None and base_outcome.resolution in (
             "segment_gap_accepted",):
         return base_outcome

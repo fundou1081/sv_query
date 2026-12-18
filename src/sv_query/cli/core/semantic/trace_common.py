@@ -309,6 +309,26 @@ def _is_scalar_node(node) -> bool:
             and int(width[0]) == int(width[1]))
 
 
+def _precision_from_layout(layout, items: list[dict]) -> tuple[str, bool]:
+    if layout.precision == "unknown":
+        return "unknown", False
+    if layout.precision != "bit":
+        return "bus", False
+    if not items:
+        return "bit", False
+    if {it.get("precision", "bus") for it in items} <= {"bit"}:
+        return "bit", False
+    return "bus", True
+
+
+def _target_precision(graph, target, items: list[dict]) -> tuple[str, bool]:
+    if target.unknown is not None or not target.ok or target.node is None:
+        return "unknown", False
+    if node_is_dynamic(target.node):
+        return "unknown", False
+    return _precision_from_layout(classify_node(graph, target.node), items)
+
+
 def query_precision(signal: str, items: list[dict], graph=None,
                     *, target=None, unknown: QueryUnknown | None = None
                     ) -> tuple[str, bool]:
@@ -318,36 +338,13 @@ def query_precision(signal: str, items: list[dict], graph=None,
     if target is None and graph is not None:
         target = resolve_target(graph, signal)
     if target is not None:
-        if target.unknown is not None or not target.ok or target.node is None:
-            return "unknown", False
-        if node_is_dynamic(target.node):
-            return "unknown", False
-        layout = classify_node(graph, target.node)
-        if layout.precision == "unknown":
-            return "unknown", False
-        if layout.precision == "bit":
-            if not items:
-                return "bit", False
-            precs = {it.get("precision", "bus") for it in items}
-            if precs <= {"bit"}:
-                return "bit", False
-            return "bus", True
-        return "bus", False
+        return _target_precision(graph, target, items)
     node = graph.get_node(signal) if graph is not None else None
-    if node is not None:
-        if node_is_dynamic(node):
-            return "unknown", False
-        layout = classify_node(graph, node)
-        if layout.precision == "unknown":
-            return "unknown", False
-        if layout.precision == "bit":
-            if not items:
-                return "bit", False
-            precs = {it.get("precision", "bus") for it in items}
-            if precs <= {"bit"}:
-                return "bit", False
-            return "bus", True
-    return "bus", False
+    if node is None:
+        return "bus", False
+    if node_is_dynamic(node):
+        return "unknown", False
+    return _precision_from_layout(classify_node(graph, node), items)
 
 
 def resolve_node_id(graph, signal_id: str) -> str | None:
@@ -360,19 +357,26 @@ def resolve_node_id(graph, signal_id: str) -> str | None:
     return None
 
 
+def _is_bit_node_for_stats(graph, node, node_id: str) -> bool:
+    if semantic_bit_index(graph, node_id) is not None:
+        return True
+    return (node is not None
+            and getattr(node, "parent_bit_start", None) is not None
+            and getattr(node, "parent_bit_end", None) is not None
+            and node.parent_bit_start == node.parent_bit_end)
+
+
 def _stats_nodes(graph, node_id: str) -> set[str]:
     """Node ids whose DRIVER edges contribute to a bit/parent stats answer."""
     nodes = {node_id}
     node = graph.get_node(node_id)
-    parent = getattr(node, "parent", None) if node is not None else None
-    is_bit_node = (semantic_bit_index(graph, node_id) is not None
-                   or (node is not None
-                       and getattr(node, "parent_bit_start", None) is not None
-                       and getattr(node, "parent_bit_end", None) is not None
-                       and node.parent_bit_start == node.parent_bit_end))
-    is_member = bool(node is not None and (node.extra or {}).get("packed_member"))
-    if (parent in graph and not (node.extra or {}).get("array_element")
-            and (is_bit_node or is_member)):
+    if node is None:
+        return nodes
+    parent = getattr(node, "parent", None)
+    if parent not in graph or (node.extra or {}).get("array_element"):
+        return nodes
+    is_member = bool((node.extra or {}).get("packed_member"))
+    if _is_bit_node_for_stats(graph, node, node_id) or is_member:
         nodes.add(parent)
     return nodes
 
@@ -617,6 +621,16 @@ class DriverStatsResult:
     unknown: QueryUnknown | None = None
 
 
+def _driver_is_conditional(graph, node_id: str, nid: str) -> bool:
+    for prev in graph.predecessors(node_id):
+        if prev != nid:
+            continue
+        for edge in graph.get_edges(prev, node_id):
+            if getattr(edge, "condition", ""):
+                return True
+    return False
+
+
 def _exact_subset_stats(graph, node_id: str, exact_nodes) -> tuple[int, bool, bool]:
     ids = []
     for node in exact_nodes:
@@ -626,18 +640,29 @@ def _exact_subset_stats(graph, node_id: str, exact_nodes) -> tuple[int, bool, bo
     conditional = False
     unconditional = 0
     for nid in ids:
-        node = graph.get_node(nid)
-        cond = False
-        if node is not None:
-            for prev in graph.predecessors(node_id):
-                for edge in graph.get_edges(prev, node_id):
-                    if prev == nid and getattr(edge, "condition", ""):
-                        cond = True
-        if cond:
+        if graph.get_node(nid) is not None and _driver_is_conditional(
+                graph, node_id, nid):
             conditional = True
         else:
             unconditional += 1
     return len(ids), unconditional >= 2, conditional
+
+
+def _stats_target_or_early(graph, node_id):
+    """Return (stable_id, early_result); early_result set when no exact target."""
+    if graph is None or node_id is None:
+        return None, DriverStatsResult(0, False, False, None)
+    target = resolve_target(graph, node_id)
+    if target.unknown is not None:
+        return None, DriverStatsResult(0, False, False, target.unknown)
+    if not target.ok or target.node is None:
+        if target.resolution in ("ambiguous", "not_found"):
+            return None, DriverStatsResult(0, False, False, None)
+        return None, DriverStatsResult(0, False, False, target.unknown)
+    layout = classify_node(graph, target.node)
+    if layout.unknown is not None:
+        return None, DriverStatsResult(0, False, False, layout.unknown)
+    return target.node.id, None
 
 
 def driver_stats_outcome(graph, node_id: str | None, outcome=None) -> DriverStatsResult:
@@ -645,23 +670,13 @@ def driver_stats_outcome(graph, node_id: str | None, outcome=None) -> DriverStat
     if outcome is not None and outcome.unknown is not None:
         count, multi, cond = _exact_subset_stats(graph, node_id or "", outcome.nodes)
         return DriverStatsResult(count, multi, cond, outcome.unknown)
-    if graph is None or node_id is None:
-        return DriverStatsResult(0, False, False, None)
-    target = resolve_target(graph, node_id)
-    if target.unknown is not None:
-        return DriverStatsResult(0, False, False, target.unknown)
-    if not target.ok or target.node is None:
-        if target.resolution in ("ambiguous", "not_found"):
-            return DriverStatsResult(0, False, False, None)
-        return DriverStatsResult(0, False, False, target.unknown)
-    layout = classify_node(graph, target.node)
-    if layout.unknown is not None:
-        return DriverStatsResult(0, False, False, layout.unknown)
-    stable_id = target.node.id
-    node = graph.get_node(stable_id)
+    stable, early = _stats_target_or_early(graph, node_id)
+    if early is not None:
+        return early
+    node = graph.get_node(stable)
     parent = getattr(node, "parent", None) if node is not None else None
     srcs, unconditional, conditional = _driver_sets(
-        graph, _stats_nodes(graph, stable_id), stable_id, parent)
+        graph, _stats_nodes(graph, stable), stable, parent)
     return DriverStatsResult(srcs, unconditional >= 2, conditional,
                              outcome.unknown if outcome is not None else None)
 
@@ -772,6 +787,18 @@ def _hierarchy_kind(raw: str, candidate: str) -> str:
     return "segment_gap" if _one_segment_gap(req_parent, cand_parent) else "leaf_only"
 
 
+def _skip_bit_hint_suggestion(graph, node_id, node, all_nodes) -> bool:
+    if node is None:
+        return False
+    parent = getattr(node, "parent", None)
+    if parent not in all_nodes:
+        return False
+    extra = getattr(node, "extra", None) or {}
+    return (semantic_bit_index(graph, node_id) is not None
+            or bool(extra.get("array_element"))
+            or extra.get("ref_select") in ("bit", "range"))
+
+
 def signal_suggestions(graph, raw: str, max_suggestions: int = 10) -> list[dict]:
     """Rank leaf-name suggestions by hierarchy closeness (P202.3).
 
@@ -791,14 +818,8 @@ def signal_suggestions(graph, raw: str, max_suggestions: int = 10) -> list[dict]
         if leaf.lower() not in node_id.lower():
             continue
         node = graph.get_node(node_id) if hasattr(graph, "get_node") else None
-        if node is not None:
-            parent = getattr(node, "parent", None)
-            extra = getattr(node, "extra", None) or {}
-            if parent in all_nodes and (
-                    semantic_bit_index(graph, node_id) is not None
-                    or extra.get("array_element")
-                    or extra.get("ref_select") in ("bit", "range")):
-                continue
+        if _skip_bit_hint_suggestion(graph, node_id, node, all_nodes):
+            continue
         kind = _hierarchy_kind(norm, node_id)
         rows.append({
             "id": node_id,
