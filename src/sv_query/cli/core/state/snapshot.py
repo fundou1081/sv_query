@@ -160,6 +160,9 @@ def save(
                            else getattr(graph, "array_element_authority", None))
         driver_authority = (None if getattr(graph, "legacy_driver_contract_layout", False)
                             else getattr(graph, "driver_contract_authority", None))
+        connection_authority = (
+            None if getattr(graph, "legacy_connection_provenance", False)
+            else getattr(graph, "connection_provenance_authority", None))
         saved_path = manager.save(
             tag, graph_data, git_commit=git_commit, files=files,
             port_layout_authority=authority,
@@ -170,7 +173,8 @@ def save(
             concat_layout_authority=concat_authority,
             bridge_layout_authority=bridge_authority,
             array_element_authority=array_authority,
-            driver_contract_authority=driver_authority)
+            driver_contract_authority=driver_authority,
+            connection_provenance_authority=connection_authority)
         snapshot_bytes = Path(saved_path).stat().st_size
 
         if json_output:

@@ -21,6 +21,10 @@ from sv_query.trace.core.graph.typed_parent import (
     typed_parent_identities,
     typed_parent_identity,
 )
+from sv_query.trace.core.query.connection_provenance import (
+    connection_facts,
+    connection_stats_unknown,
+)
 from sv_query.trace.core.query.bit_drivers import (
     bit_driver_candidates,
     conditional_branch_key,
@@ -726,6 +730,9 @@ def _stats_target_or_early(graph, node_id):
     layout = classify_node(graph, target.node)
     if layout.unknown is not None:
         return None, DriverStatsResult(0, False, False, layout.unknown)
+    conn_unknown = connection_stats_unknown(graph, target.node.id)
+    if conn_unknown is not None:
+        return None, DriverStatsResult(0, False, False, conn_unknown)
     return target.node.id, None
 
 
@@ -741,6 +748,10 @@ def driver_stats_outcome(graph, node_id: str | None, outcome=None) -> DriverStat
     parent = getattr(node, "parent", None) if node is not None else None
     srcs, unconditional, conditional = _driver_sets(
         graph, _stats_nodes(graph, stable), stable, parent)
+    facts = connection_facts(graph, stable)
+    if facts:
+        srcs += len(facts)
+        unconditional += len(facts)
     return DriverStatsResult(srcs, unconditional >= 2, conditional,
                              outcome.unknown if outcome is not None else None)
 

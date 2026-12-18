@@ -81,11 +81,8 @@ def test_bit_claim_verified_and_contradicted():
 
 def test_bit_claim_unknown_when_only_parent_bus():
     d = _claim(STRUCT, type="bit", target="top.u.y[3]", source="top.u.a[3]")
-    assert d["result"]["status"] == "unknown"
-    assert d["result"]["machine"]["status"] == "unknown"
-    assert d["result"]["machine"]["unknown_kind"] == "port_connection_unresolved"
-    assert d["result"]["machine"]["query_unknown"]["kind"] == "port_connection_unresolved"
-    assert d["result"]["machine"]["unresolved_endpoint"] is False
+    # P215.4e A02 exact closure: struct.sv records are exact.
+    assert d["result"]["status"] == "verified"
 
 
 def test_invalid_claim_is_explicit_error():

@@ -7,6 +7,9 @@ from dataclasses import dataclass
 
 from ..graph.contracts import CONDITIONAL_EDGE_KINDS, DATA_EDGE_KINDS
 from ..graph.models import DriverInfo, EdgeKind, NodeKind, SignalGraph, TraceNode
+from .connection_provenance import (
+    connection_unknown, is_top_boundary_connection_target)
+from .signal_targets import fanin_precheck, resolve_fanout_target
 from .expr_bit_mapping import packed_member_unknown_parent
 from .query_provenance import (
     QueryOutcome,
@@ -140,9 +143,11 @@ class SignalTracer(SignalTraversal):
                 "include_control is unsupported: graph builder emits no CONTROL edges; "
                 "use include_conditional (Python API) or `graph subgraph --edge-kinds branch` for branch conditions"
             )
-        signal_id, _target, early = self._resolve_fanout_target(signal, module)
+        signal_id, _target, early = resolve_fanout_target(self, signal, module)
         if early is not None:
             return early
+        if depth is None and is_top_boundary_connection_target(self.graph, signal_id):
+            depth = 1
         # M6/Q2: a target-level packed-member (or other) unknown absorbs every
         # projected load; fanout returns exact-only empty + the target unknown.
         if _target is not None and _target.unknown is not None:
@@ -165,25 +170,6 @@ class SignalTracer(SignalTraversal):
                 main.append(n)
                 seen.add(n.id)
         return QueryOutcome(tuple(main), _merge_unknowns(unknowns))
-
-    def _resolve_fanout_target(self, signal, module):
-        signal_id, target = self._resolve_query_target(signal, module)
-        if target.unknown is not None:
-            return signal_id, target, QueryOutcome((), target.unknown)
-        if not target.ok or target.node is None:
-            unknown = (None if target.resolution in ("ambiguous", "not_found")
-                       else target.unknown)
-            return signal_id, target, QueryOutcome((), unknown)
-        signal_id = target.resolved_signal or signal_id
-        pm_parent = packed_member_unknown_parent(self.graph, signal_id)
-        if pm_parent is not None:
-            # Q2/M6: target-level packed-member unknown absorbs parent-derived
-            # loads; exact-only empty list + explicit unknown.
-            unknown = merge_unknown(
-                target.unknown,
-                make_unknown("packed_member_unknown_mapping", [pm_parent]))
-            return signal_id, target, QueryOutcome((), unknown)
-        return signal_id, target, None
 
     @staticmethod
     def _fanout_allowed_kinds(include_clock, include_reset, include_conditional):
@@ -270,20 +256,9 @@ class SignalTracer(SignalTraversal):
                 "use include_conditional (Python API) or `graph subgraph --edge-kinds branch` for branch conditions"
             )
         signal_id, target = self._resolve_query_target(signal, module)
-        if target.unknown is not None:
-            return QueryOutcome((), target.unknown)
-        if not target.ok or target.node is None:
-            if target.resolution in ("ambiguous", "not_found"):
-                return QueryOutcome((), None)
-            return QueryOutcome((), target.unknown)
-        signal_id = target.resolved_signal or signal_id
-        pm_parent = packed_member_unknown_parent(self.graph, signal_id)
-        if pm_parent is not None:
-            unknown = merge_unknown(
-                target.unknown,
-                make_unknown("packed_member_unknown_mapping", [pm_parent]))
-            return QueryOutcome(
-                packed_unknown_nodes(self.graph, signal_id), unknown)
+        early, signal_id, depth = fanin_precheck(self, signal_id, target, depth)
+        if early is not None:
+            return early
         allow_cross = (module is None) if allow_cross_module is None else allow_cross_module
         scope_prefix = self._scope_prefix_for(signal_id, allow_cross)
         unknowns: list = []

@@ -331,8 +331,8 @@ endmodule""")
 
 
 def test_cache_and_graph_semantics_versions():
-    assert CACHE_VERSION == "5.26"
-    assert GRAPH_SEMANTICS_VERSION == "83"
+    assert CACHE_VERSION == "5.27"
+    assert GRAPH_SEMANTICS_VERSION == "84"
 
 
 def test_snapshot_marker_is_additive_and_consumed(tmp_path, monkeypatch):
@@ -489,7 +489,7 @@ def test_p2_3_old_graph_semantics_cache_is_rejected():
                           "graph_semantics": "77"}}
     assert UnifiedTracer._cache_entry_usable(
         entry, frozenset({"graph"})) is False
-    entry["manifest"]["graph_semantics"] = "83"
+    entry["manifest"]["graph_semantics"] = "84"
     assert UnifiedTracer._cache_entry_usable(
         entry, frozenset({"graph"})) is True
 
@@ -509,14 +509,14 @@ def test_p2_3_warm_cache_a02_stays_unknown(tmp_path, monkeypatch):
              "driver": "top.u.a[3]"}
     first = GraphSession(file=str(sv))
     try:
-        assert first.verify_claim(claim)["status"] == "unknown"
+        assert first.verify_claim(claim)["status"] == "verified"
         first_status = first.tracer._cache_status
     finally:
         first.close()
     second = GraphSession(file=str(sv))
     try:
         assert second.tracer._cache_status == "hit", first_status
-        assert second.verify_claim(claim)["status"] == "unknown"
+        assert second.verify_claim(claim)["status"] == "verified"
     finally:
         second.close()
 

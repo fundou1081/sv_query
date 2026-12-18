@@ -212,3 +212,146 @@ def set_interface_modport_dirs(ctx: GraphBuildContext) -> None:
             ctx.graph.add_trace_node(placeholder)
 
 
+
+
+def _instance_symbol(adapter, inst_path: str):
+    try:
+        instances = adapter.get_module_instances()
+    except Exception:
+        return None
+    for inst in instances:
+        symbol = getattr(inst, "_symbol", inst)
+        try:
+            hp = str(getattr(symbol, "hierarchicalPath", "") or "")
+        except (UnicodeDecodeError, TypeError):
+            continue
+        if hp == inst_path:
+            return inst, symbol
+    return None
+
+
+def _instance_definition_name(adapter, inst_path: str) -> str | None:
+    found = _instance_symbol(adapter, inst_path)
+    if found is None:
+        return None
+    inst, symbol = found
+    definition = getattr(inst, "definition", None) or getattr(symbol, "definition", None)
+    name = getattr(definition, "name", None)
+    if name:
+        return str(name)
+    typ = getattr(inst, "type", None)
+    value = getattr(typ, "value", None)
+    return str(value) if value else None
+
+
+def _instance_port_modport(adapter, inst_path: str, port_name: str) -> str | None:
+    found = _instance_symbol(adapter, inst_path)
+    if found is None:
+        return None
+    _inst, symbol = found
+    for conn in getattr(symbol, "portConnections", ()) or ():
+        port = getattr(conn, "port", None)
+        if port is None or str(getattr(port, "name", "")) != port_name:
+            continue
+        modport = getattr(port, "modport", None)
+        return str(modport) if modport is not None else None
+    return None
+
+
+def _definition_member_dirs(graph, definition_name: str, port_name: str) -> dict[str, str]:
+    prefix = f"{definition_name}.{port_name}."
+    directions = {}
+    for node_id, node in graph._node_data.items():
+        if node_id[:len(prefix)] != prefix or not node.modport_dir:
+            continue
+        directions[node_id[len(prefix):]] = node.modport_dir
+    return directions
+
+
+def materialize_interface_provenance(ctx: GraphBuildContext) -> None:
+    """P215.4e R5f: instance member nodes + modport_dir + member records."""
+    from ...graph.connection_record import make_connection_record
+    from ...graph.endpoints import SignalRef
+    from ...graph.models import EdgeKind
+
+    graph = ctx.graph
+    for (inst_path, port_name, iface_name, members, parent_prefix) in list(
+            getattr(graph, "_interface_links", [])):
+        modport = _instance_port_modport(ctx.adapter, inst_path, port_name)
+        definition = _instance_definition_name(ctx.adapter, inst_path)
+        directions = {}
+        if definition:
+            directions.update(_definition_member_dirs(graph, definition, port_name))
+        if not directions:
+            try:
+                directions.update(ctx.adapter.get_interface_modport_signals(
+                    iface_name, modport))
+            except Exception:
+                directions = {}
+        for member in list(dict.fromkeys(list(members) + list(directions))):
+            direction = directions.get(member, "unknown")
+            inst_member = f"{inst_path}.{port_name}.{member}"
+            parent_member = f"{parent_prefix}.{member}"
+            _ensure_member_node(ctx, graph, inst_member, member, inst_path,
+                                direction, port_derived=True)
+            _ensure_member_node(ctx, graph, parent_member, member, parent_prefix,
+                                "unknown", port_derived=True)
+            node = graph.get_node(inst_member)
+            if node is not None:
+                node.modport_dir = direction
+                node.extra["modport_dir"] = direction
+            record = _member_record(
+                make_connection_record, SignalRef, graph, inst_path, port_name,
+                member, direction, inst_member, parent_member)
+            if record is None:
+                continue
+            graph.add_connection_record(record)
+            _tag_member_edges(graph, record, inst_member, parent_member, EdgeKind)
+
+
+def _ensure_member_node(ctx, graph, node_id, member, module, direction,
+                        *, port_derived: bool) -> None:
+    from ...graph.models import NodeKind, TraceNode
+    node = graph.get_node(node_id)
+    if node is not None:
+        return
+    width, signed = signal_layout(ctx.adapter, module, member)
+    extra = {"port_derived": True} if port_derived else {}
+    extra["modport_dir"] = direction
+    graph.add_trace_node(TraceNode(
+        id=node_id, name=member, module=module, kind=NodeKind.SIGNAL,
+        width=width, is_signed=signed, modport_dir=direction, extra=extra))
+
+
+def _member_record(make_connection_record, SignalRef, graph, inst_path, port_name,
+                   member, direction, inst_member, parent_member):
+    inst_node = graph.get_node(inst_member)
+    parent_node = graph.get_node(parent_member)
+    if inst_node is None or parent_node is None:
+        return None
+    width = inst_node.width
+    unknown = width is None or parent_node.width is None
+    status = "unsupported" if unknown else "exact"
+    record = make_connection_record(
+        instance_path=inst_path, port_name=f"{port_name}.{member}",
+        port_node_id=inst_member, direction=direction,
+        role="interface_link",
+        port_layout={"status": "known" if not unknown else "declared_unsupported",
+                     "width": list(width) if width else None,
+                     "signed": inst_node.is_signed, "array_count": None,
+                     "array_bounds": None},
+        parent_endpoint=SignalRef(parent_member),
+        port_endpoint=SignalRef(inst_member),
+        segments=[], whole_status=status,
+        bit_map_status="unsupported" if unknown else "exact",
+        reason_kind="port_connection_unresolved" if unknown else None,
+        dependencies=[inst_member, parent_member],
+        source_expr_kind="interface")
+    return record
+
+
+def _tag_member_edges(graph, record, inst_member, parent_member, EdgeKind) -> None:
+    for src, dst in ((inst_member, parent_member), (parent_member, inst_member)):
+        for edge in graph._edge_data.get((src, dst), ()):
+            if edge.kind == EdgeKind.CONNECTION:
+                edge.extra["connection_record_id"] = record.record_id

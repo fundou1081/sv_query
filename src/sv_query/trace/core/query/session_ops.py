@@ -134,9 +134,10 @@ def _consistency_signal_target(graph, signal):
         layout = classify_node(graph, node)
         if layout.unknown is not None:
             return [resolved], layout.unknown.kind
-    if shared_verify._port_typed_bit_unknown(
-            graph, resolved, instance_only=True):
-        return [resolved], "port_connection_unresolved"
+    from .connection_provenance import connection_unknown
+    conn_unknown = connection_unknown(graph, resolved)
+    if conn_unknown is not None:
+        return [resolved], conn_unknown.kind
     return [resolved], ""
 
 

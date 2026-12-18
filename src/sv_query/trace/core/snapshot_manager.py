@@ -167,7 +167,8 @@ class SnapshotManager:
              concat_layout_authority: str | None = None,
              bridge_layout_authority: str | None = None,
              array_element_authority: str | None = None,
-             driver_contract_authority: str | None = None) -> str:
+             driver_contract_authority: str | None = None,
+             connection_provenance_authority: str | None = None) -> str:
         """[Golden] 保存快照
 
         Args:
@@ -206,6 +207,8 @@ class SnapshotManager:
         _set_marker(data, "bridge_layout_authority", bridge_layout_authority)
         _set_marker(data, "array_element_authority", array_element_authority)
         _set_marker(data, "driver_contract_authority", driver_contract_authority)
+        _set_marker(data, "connection_provenance_authority",
+                    connection_provenance_authority)
 
         payload = json.dumps(data, indent=2, ensure_ascii=False)
         size_bytes = len(payload.encode("utf-8"))

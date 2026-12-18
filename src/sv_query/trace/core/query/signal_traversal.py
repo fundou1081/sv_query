@@ -723,6 +723,14 @@ class SignalTraversal(ExprBitMapper):
         kind = node.kind.name if node is not None else None
         args = (src, drivers, seen_ids, current_depth, max_depth,
                 allow_cross_module, unknowns)
+        if kind == "CONST" or (node is not None and node.kind == NodeKind.CONST):
+            # P215.4e: a canonical literal source on a CONNECTION edge is an
+            # exact driver fact at both depth1 and default depth (never recurse
+            # into a literal).
+            if node.id not in seen_ids:
+                drivers.append(node)
+                seen_ids.add(node.id)
+            return
         if kind == "PORT_OUT" and src.count(".") >= 2:
             self._handle_port_out_source(*args)
         elif kind == "PORT_IN":

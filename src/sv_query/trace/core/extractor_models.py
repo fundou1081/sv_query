@@ -37,3 +37,5 @@ class ExtractorResult:
     # members, parent_member_prefix) — graph_builder 后处理据此建成员级桥。
     # 例: writer u_w(.b(bf)) → ('top.u_w', 'b', 'bus_if', ['addr','data'], 'top.bf')
     interface_links: list[tuple] = field(default_factory=list)
+    # [P215.4e] typed connection provenance records (graph-level table source).
+    connection_records: list = field(default_factory=list)

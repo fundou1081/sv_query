@@ -195,12 +195,13 @@ def _array_count(decl: Any) -> int | None:
 def _port_direction(adapter: Any, decl: Any) -> str | None:
     if decl is None:
         return None
+    # P215.4e M5: the single semantic direction authority (closed enum).
+    from .port_direction import port_direction
+
     try:
-        _name, direction = adapter.get_port_name_and_direction(decl)
+        return port_direction(decl)
     except Exception:
         return None
-    # get_port_name_and_direction already returns a normalized lowercase value.
-    return direction or None
 
 
 def port_layout(adapter: Any, scope: Any, port_name: str) -> PortLayout:
@@ -275,15 +276,14 @@ def apply_port_layout(node: Any, layout: PortLayout) -> dict | None:
     """
     if node is None:
         return None
-    if not getattr(node, "is_port", False):
-        # Explicitly-keyed port-derived member nodes (interface placeholders)
-        # are tagged so the legacy snapshot policy can refuse their claims too
-        # (P2-2), without parsing node ids.
-        extra = getattr(node, "extra", None)
-        if not isinstance(extra, dict):
-            extra = {}
-            node.extra = extra
-        extra["port_derived"] = True
+    is_port = getattr(node, "is_port", False)
+    if not is_port:
+        _tag_port_derived(node)
+    # P215.4e M5: the sole node-direction writer.  Port nodes always carry the
+    # closed enum; a missing/unknown declaration is explicit ``unknown`` (never
+    # a default ``input``).  Port-derived members write the helper's direction.
+    if is_port or layout.direction is not None:
+        _write_direction(node, layout.direction)
     status = layout.status
     if status == STATUS_KNOWN:
         node.width = layout.width
@@ -307,6 +307,25 @@ def apply_port_layout(node: Any, layout: PortLayout) -> dict | None:
         return {"kind": kind, "node": getattr(node, "id", None)}
     _mirror_extra_width(node)
     return None
+
+
+def _node_extra(node: Any) -> dict:
+    extra = getattr(node, "extra", None)
+    if not isinstance(extra, dict):
+        extra = {}
+        node.extra = extra
+    return extra
+
+
+def _tag_port_derived(node: Any) -> None:
+    # Explicitly-keyed port-derived member nodes (interface placeholders) are
+    # tagged so the legacy snapshot policy can refuse their claims too (P2-2),
+    # without parsing node ids.
+    _node_extra(node)["port_derived"] = True
+
+
+def _write_direction(node: Any, direction: str | None) -> None:
+    _node_extra(node)["direction"] = direction or "unknown"
 
 
 def repair_known_layout(node: Any, width: tuple[int, int] | None,

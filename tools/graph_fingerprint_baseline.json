@@ -1,7 +1,7 @@
 {
   "fixtures": {
     "golden_mini": {
-      "graph_sha": "ff2e82f9b2fc4c190832429d83a0636b1df3f7b1f5d5d2f3947ff37dc56a231c",
+      "graph_sha": "3864e016aeb8d97e32d309c15530a34674839a29ce26fb718acb5c2edf7d9b00",
       "query_sha": "7222f1f5cf810ffd7e16c2c8055fbf2cfff2416956fec8001343bc6eabc3f833",
       "stage_order": [
         "configure_instances",
@@ -16,7 +16,9 @@
         "upgrade_regs",
         "port_ternary",
         "wrapper_passthrough",
+        "connection_provenance",
         "filter_target",
+        "connection_mapping",
         "bus_bit_bridges",
         "bit_bridge_synth",
         "gen_block_map",
