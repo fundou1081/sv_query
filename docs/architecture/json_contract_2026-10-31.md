@@ -705,7 +705,7 @@ fanin signal 新增：
 - `mode=full`：遍历所有信号节点，不抽样；`truncated=false`；
 - 排除范围显式：
   - `non_signal`：实例/class/表达式节点；
-  - `bit_like`：位/切片节点（使用父总线 fallback，严格 edge reciprocity 不适用）；
+  - `bit_like`：位/切片节点（P215.4c 起不使用父总线 fallback；UNKNOWN 时显式 unknown，严格 edge reciprocity 不适用）；
   - `constant`：字面量驱动/负载；
 - `coverage.bit_level_reciprocity = not_applicable`；
 - 全图完整检查的是**非位信号节点**；位级一致性由 `bit_mapping` 单独检查。

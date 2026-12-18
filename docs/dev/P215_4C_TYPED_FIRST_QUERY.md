@@ -1,10 +1,9 @@
 # P215.4c — typed-first query fallback removal: explicit unknown only
 
-> **Status**: design **r5**, design-only. No source/test/tool/PLAN/CURRENT_TODO/
-> CLAIMS/INDEX edit, no commit, no push. Implementation must wait for an
-> independent read-only design re-review that closes P0/P1 (delta re-review of
-> §3.3 + F-PACKED-MEMBER/F-TYPED-EXACT-CONTROLS/F-ARRAY-MISSING + P2
-> dispositions suffices for r5).
+> **Status**: **CLOSED** as a PLAN item at `623320be` (implementation
+> `8c106862` plus gate fixes `a014927d`/`569d6e06`; WIP round2 READY;
+> closure review READY WITH CAVEATS P0=0/P1=0/P2=4). See §18 for closure
+> evidence and residual ownership.
 > **Branch / base**: `opencode/p215-4c-design-free` at `501a335b`; r1 reviewed
 > at `d7b5a704` (`/tmp/p215_4c_design_review.md`, NOT READY P0=0/P1=5/P2=6);
 > r2 reviewed at `14c882cc` (`/tmp/p215_4c_design_rereview_free.md`, NOT READY
@@ -2064,4 +2063,33 @@ Readiness: r5 resolves r4 P1-1 and P2-1/P2-2; final delta design re-review of
 dispositions (§17) suffices; implementation remains blocked until that delta
 re-review closes P0/P1. No source/test/tool/PLAN/CURRENT_TODO/CLAIMS/INDEX
 edit; no commit.
+```
+
+## 18. P215.4c final closure
+
+```text
+status:          CLOSED as a PLAN item
+target HEAD:     623320be
+base:            0cde27f9
+required gate:   /tmp/gate_p215_4c_required3.log sha256 52d87edf…
+                 398 passed / 2 deselected (baseline-identical pre-existing
+                 test_trace_lookup::test_exact_root_and_bit_parent,
+                 test_trace_manifest::test_manifest_bit_parent_and_missing)
+                 static no-pytest gate all pass
+fingerprint:      graph_sha 02d725af5728; query_sha updated
+versions:        cache 5.22 / graph semantics 79 / snapshot 1.0 (unchanged)
+closure review:  READY WITH CAVEATS P0=0/P1=0/P2=4 at 623320be
+                 docs/validation/reviews/2026-12-18_623320be_closure.md
+                 sha256 275f4c00…
+tree binding:    0cde27f9..623320be code/test/tool d26441cd…; full 738f0587…
+WIP:             round1 NOT READY P1=3 at 275cef10 → fix 8c106862 → round2
+                 READY WITH CAVEATS P0=0/P1=0/P2=2; gate fixes a014927d,
+                 569d6e06
+C-253:           verified
+residuals:       P215.4d connected instance-array producer metadata;
+                 P215.4d packed-member fanout/Session unknown projection;
+                 P215.4d latent _legacy_element_pred refactor note;
+                 P215.5 snapshot v2/contract sync/golden; P215.6 full canonical
+                 (+GPGPU); P2 doc cleanup done
+next:            PLAN current item P215.4d; P215.4 parent remains <进行中>
 ```

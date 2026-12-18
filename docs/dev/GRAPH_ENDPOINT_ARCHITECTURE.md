@@ -202,14 +202,12 @@ no typed BIT mapping -> last_endpoint_fallback = bus_fallback / no_bit_driver
 > parent-bus answer; the `endpoint_fallback`/`last_endpoint_fallback` fields are
 > historical (P213.4 era) and no longer emitted.
 
-`SignalTracer.last_endpoint_fallback` is the explicit metadata object; P213.4.2
-surfaces it in `trace fanin/fanout --json` as `endpoint_fallback`
-(`{precision, reason}`) when a depth=1 bit fallback is used; non-empty legacy
-rows do not gain the key. `--compact` omits the field; JSON_CONTRACT registration
-is deferred to the release that stabilizes it. Since P213.5.2 the producer is
-default-on, so depth=1 bit fallback is active on default graphs; recursive/
-depth>1 typed fallback remains legacy. COARSE literal/repeat mappings are never
-used as BIT fallback.
+**Historical (P213.4 era, removed by P215.4c)**: `SignalTracer.last_endpoint_fallback`
+was the explicit metadata object; P213.4.2 surfaced it in `trace fanin/fanout
+--json` as `endpoint_fallback` (`{precision, reason}`) when a depth=1 bit
+fallback was used. Since P215.4c query fallbacks are removed: missing bit/range/
+element/layout targets return explicit `unknown` (`precision="unknown"` +
+`query_unknown`) and never a parent-bus answer. This paragraph is historical.
 
 ## 5. Migration phases
 
