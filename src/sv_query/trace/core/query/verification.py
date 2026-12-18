@@ -382,9 +382,9 @@ def _target_from_resolve(graph, raw, resolve):
     if target.ok or target.resolution in UNKNOWN_RESOLUTIONS:
         return target
     try:
-        rid, rstat = resolve(graph, raw)
+        rid, _ = resolve(graph, raw)
     except Exception:
-        rid, rstat = None, None
+        rid, _ = None, None
     if rid and graph.get_node(rid) is not None:
         return resolve_target(graph, rid)
     return target

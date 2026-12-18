@@ -26,16 +26,16 @@ from sv_query.cli.core.semantic.trace_common import (
     resolution_fields,
     resolve_signal,
 )
+from sv_query.trace.core.query.query_provenance import (
+    UNKNOWN_RESOLUTIONS,
+    classify_node,
+    unknown_dict,
+)
 from sv_query.trace.core.source_assignment import (
     find_functional_assignment as _find_functional_assignment,
 )
 from sv_query.trace.core.source_assignment import (
     line_is_lhs as _line_is_lhs,
-)
-from sv_query.trace.core.query.query_provenance import (
-    UNKNOWN_RESOLUTIONS,
-    classify_node,
-    unknown_dict,
 )
 from sv_query.trace.core.source_assignment import signal_token_present
 

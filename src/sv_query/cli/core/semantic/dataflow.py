@@ -12,8 +12,8 @@ from sv_query.cli._paths import PROJECT_ROOT, ensure_on_path  # noqa: E402
 from sv_query.cli.core.semantic._bit_args import normalize_endpoint, parse_bits  # [iter_309 P15]
 from sv_query.cli.core.semantic._bit_hints import dataflow_bit_paths
 from sv_query.cli.core.semantic.trace_common import _load_tracer_from_snapshot  # [ADD 2026-06-11 Req-9]
-from sv_query.trace.core.query.query_provenance import combine_unknown_payloads
 from sv_query.trace.core.compiler import CompilationError  # [ADD 2026-06-11 任务3]
+from sv_query.trace.core.query.query_provenance import combine_unknown_payloads
 
 ensure_on_path(PROJECT_ROOT)
 

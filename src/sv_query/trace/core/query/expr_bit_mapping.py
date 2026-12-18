@@ -1,17 +1,15 @@
 """Expression-level bit mapping helpers (P215.4c: accepted typed IR only)."""
 from __future__ import annotations
 
-from ..graph.conditional_branch import is_conditional_branch
 from ..graph.endpoints import BitRef, RangeRef, SignalRef
 from ..graph.models import EdgeKind, NodeKind
 from ..graph.typed_parent import marker_matches_parent
 from .bit_algebra import (
-    is_ternary_branch_edge,
     lsb_offset_to_physical,
     node_width,
     physical_to_lsb_offset,
 )
-from .query_provenance import canonical_child_id, semantic_bit_index, semantic_rel_bit
+from .query_provenance import canonical_child_id, semantic_rel_bit
 
 
 def _applicability_matches_parent(marker: dict, edge) -> bool:

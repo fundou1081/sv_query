@@ -2,11 +2,10 @@
 from __future__ import annotations
 
 import logging
-import re
 
 from ..graph.contracts import CONTROL_EDGE_KINDS, DATA_EDGE_KINDS
 from ..graph.models import EdgeKind, NodeKind, TraceNode
-from .bit_algebra import declared_width_pair, node_width
+from .bit_algebra import node_width
 from .bit_drivers import (
     assignment_identity,
     bit_driver_candidates,
@@ -20,12 +19,8 @@ from .expr_bit_mapping import (
     packed_member_source_participates,
 )
 from .query_provenance import (
-    QueryOutcome,
-    QueryUnknown,
     classify_node,
     make_unknown,
-    merge_unknown,
-    resolve_target,
     semantic_bit_index,
     semantic_rel_bit,
 )
@@ -994,7 +989,6 @@ class SignalTraversal(ExprBitMapper):
 
         if bit_index is not None:
             for _succ, pedge in self._parent_driver_loads(signal_id):
-                parent_id = getattr(self.graph.get_node(signal_id), "parent", None)
                 if has_typed_child_for_load(self.graph, signal_id, pedge):
                     continue
                 _node = self.graph.get_node(signal_id)

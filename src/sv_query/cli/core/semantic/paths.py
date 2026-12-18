@@ -19,8 +19,8 @@ import typer
 from sv_query.cli.core.semantic._bit_args import normalize_endpoint, parse_bits
 from sv_query.cli.core.semantic._common import build_tracer, emit, fail
 from sv_query.cli.core.semantic.trace_common import _load_tracer_from_snapshot, edge_evidence_dict
-from sv_query.trace.core.query.query_provenance import combine_unknown_payloads
 from sv_query.errors import E_SIGNAL_NOT_FOUND
+from sv_query.trace.core.query.query_provenance import combine_unknown_payloads
 
 
 def paths_cmd(

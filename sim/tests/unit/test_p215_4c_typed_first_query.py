@@ -973,3 +973,195 @@ endmodule
     assert row["resolution"] == "exact"
     assert row["precision"] == "bit"
     assert [d["id"] for d in row["drivers"]] == ["top.a"]
+
+
+# ---------------------------------------------------------------------------
+# r5 P2 coverage: bounds refinement, adjacent shapes, pinned controls
+# ---------------------------------------------------------------------------
+
+def test_r5_nested_unpacked_member_bounds_refinement(tmp_path):
+    # Degenerate parent metadata (br='[-1:0]' pbs=-1) is a P215.4d producer
+    # residual; the child is accepted on its own complete member metadata.
+    sv = _fixture(tmp_path, "nested_unpacked.sv", """typedef struct { logic [1:0] f; logic g; } su_t;
+typedef struct { su_t i; logic z; } ou_t;
+module top(input logic [3:0] d);
+  ou_t s;
+  always_comb s.i.f=d;
+endmodule
+""")
+    graph = _graph("""typedef struct { logic [1:0] f; logic g; } su_t;
+typedef struct { su_t i; logic z; } ou_t;
+module top(input logic [3:0] d);
+  ou_t s;
+  always_comb s.i.f=d;
+endmodule
+""")
+    parent = graph.get_node("top.s.i")
+    assert parent.parent_bit_start == -1
+    assert qp.classify_node(graph, "top.s.i").precision == "unknown"
+    assert qp.classify_node(graph, "top.s.i.f").precision == "bus"
+    assert qp.classify_node(graph, "top.s.i.g").precision == "bit"
+    row = _fanin(sv, "top.s.i.f")
+    assert row["resolution"] == "exact" and row["precision"] == "bus"
+    assert [d["id"] for d in row["drivers"]] == ["top.d"]
+    assert "query_unknown" not in row
+    assert _claim(sv, type="driver", signal="top.s.i.f",
+                  driver="top.d")["status"] == "verified"
+
+
+def test_r5_struct_array_member_both_shapes(tmp_path):
+    wo = _fixture(tmp_path, "struct_arr_wo.sv", """typedef struct packed { logic [1:0] f; logic g; } s_t;
+module top(input logic [3:0] d);
+  s_t s [0:3];
+  always_comb s[0].f=d;
+endmodule
+""")
+    row = _fanin(wo, "top.s[0].f")
+    assert row["resolution"] == "exact" and row["precision"] == "bus"
+    assert [d["id"] for d in row["drivers"]] == ["top.d"]
+    assert "query_unknown" not in row
+    assert _claim(wo, type="driver", signal="top.s[0].f",
+                  driver="top.d")["status"] == "verified"
+
+    rw = _fixture(tmp_path, "struct_arr_rw.sv", """typedef struct packed { logic [1:0] f; logic g; } s_t;
+module top(input logic [3:0] d, output logic [1:0] o);
+  s_t s [0:3];
+  always_comb s[0].f=d;
+  assign o = s[0].f;
+endmodule
+""")
+    graph = _graph("""typedef struct packed { logic [1:0] f; logic g; } s_t;
+module top(input logic [3:0] d, output logic [1:0] o);
+  s_t s [0:3];
+  always_comb s[0].f=d;
+  assign o = s[0].f;
+endmodule
+""")
+    # Read variant stores width=None at the producer; closed width-None rule.
+    assert graph.get_node("top.s[0].f").width is None
+    assert qp.classify_node(graph, "top.s[0].f").precision == "unknown"
+    row = _fanin(rw, "top.s[0].f")
+    assert row["resolution"] == "exact" and row["precision"] == "unknown"
+    assert row["drivers"] == []
+    assert row["query_unknown"]["kind"] == "unknown_layout"
+
+
+def test_r5_mixed_unpacked_packed_mdim_negative():
+    graph = _graph("""module top(input logic [3:0] d);
+  logic [1:0][3:0] p [0:1];
+  always_comb p[0][0]=d;
+endmodule
+""")
+    # Equality is against the authoritative ROOT declared width (7 bits), not
+    # the nearest ancestor, so the 1-bit packed-mdim leaf stays unknown.
+    assert graph.get_node("top.p").width == (7, 0)
+    layout = qp.classify_node(graph, "top.p[0][0]")
+    assert layout.precision == "unknown"
+    assert layout.unknown.kind == "unknown_layout"
+
+
+def test_r5_packed_union_members_exact():
+    graph = _graph("""typedef union packed { logic [1:0] f; logic [1:0] g; } u_t;
+module top(input logic [1:0] d);
+  u_t u;
+  always_comb u.f=d;
+  always_comb u.g=d;
+endmodule
+""")
+    for member in ("top.u.f", "top.u.g"):
+        node = graph.get_node(member)
+        assert node.extra.get("packed_member") is True
+        assert (node.parent_bit_start, node.parent_bit_end) == (1, 0)
+        assert qp.classify_node(graph, member).precision == "bus"
+
+
+def test_r5_generate_scope_bus_control():
+    graph = _graph("""module top(input logic [1:0] d);
+genvar i;
+generate for (i=0;i<2;i=i+1) begin : g
+  logic [1:0] q;
+  always_comb q=d;
+end endgenerate
+endmodule
+""")
+    assert qp.classify_node(graph, "top.g[0].q").precision == "bus"
+    assert qp.semantic_bit_index(graph, "top.g[0].q") is None
+    assert qp.classify_node(graph, "top.g[0].q[0]").precision == "bit"
+
+
+def test_r5_output_port_width_none_placeholder(tmp_path):
+    # A fixture that really produces a width-None output-port element
+    # (2D struct array), pinned as unknown_layout, not an exact 2-bit bus.
+    sv = _fixture(tmp_path, "out2d.sv", """typedef struct packed { logic [1:0] f; logic g; } s_t;
+module top(output s_t s [0:3][0:3], input logic [1:0] d);
+  always_comb s[1][1].f=d;
+endmodule
+""")
+    graph = _graph("""typedef struct packed { logic [1:0] f; logic g; } s_t;
+module top(output s_t s [0:3][0:3], input logic [1:0] d);
+  always_comb s[1][1].f=d;
+endmodule
+""")
+    assert graph.get_node("top.s[1][1]").width is None
+    assert qp.classify_node(graph, "top.s[1][1]").precision == "unknown"
+    row = _fanin(sv, "top.s[1][1]")
+    assert row["resolution"] == "exact" and row["precision"] == "unknown"
+    assert row["query_unknown"]["kind"] == "unknown_layout"
+    profile = _profile(sv, "top.s[1][1]")
+    assert profile["precision"] == "unknown"
+    assert profile["bit"] is None
+
+
+def test_f_name_nonbit_heuristics():
+    graph = _graph("""module top(input logic [3:0] a, output logic [7:0] y);
+  logic [1:0] mem [0:3];
+  always_comb mem[0] = a[1:0];
+  assign y[7:4] = a;
+endmodule
+""")
+    # A metadata-less bracketed id is not a semantic bit.
+    assert qp.semantic_bit_index(graph, "top.b[9]") is None
+    # Known unpacked array element stays a bus, never a bit.
+    assert qp.classify_node(graph, "top.mem[0]").precision == "bus"
+    # Internal packed-mdim residual placeholder is unknown, never a bit.
+    arr_graph = _graph("""module top(input logic [3:0] a);
+  logic [1:0][3:0] arr;
+  always_comb arr[1] = a;
+endmodule
+""")
+    arr_layout = qp.classify_node(arr_graph, "top.arr[1]")
+    assert arr_layout.precision == "unknown"
+    assert arr_layout.unknown.kind == "unknown_layout"
+    # Missing packed bit is bit_unknown; generate scope is a real bus.
+    assert qp.resolve_target(graph, "top.y[3]").resolution == "bit_unknown"
+    scope = _graph("""module top(input logic [1:0] d);
+genvar i;
+generate for (i=0;i<2;i=i+1) begin : g
+  logic [1:0] q;
+  always_comb q=d;
+end endgenerate
+endmodule
+""")
+    assert qp.classify_node(scope, "top.g[0].q").precision == "bus"
+    assert qp.semantic_bit_index(scope, "top.g[0].q") is None
+
+
+def test_f_dynamic_regex_marker_only():
+    from sv_query.cli.core.semantic.trace_common import node_precision
+    semantic = TraceNode(id="top.mem[0]", name="m", module="top",
+                         kind=NodeKind.SIGNAL, width=(1, 0),
+                         extra={"dynamic": True})
+    regex_only = TraceNode(id="top.mem[idx]", name="m", module="top",
+                          kind=NodeKind.SIGNAL, width=(1, 0))
+    # extra.dynamic is primary; the registered regex fallback also marks
+    # dynamic_index/unknown without fabricating an exact bit.
+    assert node_precision(semantic) == "unknown"
+    assert node_precision(regex_only) == "unknown"
+    # Marker-only dynamic rows are not semantic bits and emit no query_unknown
+    # from the shared resolver (golden row stays byte-identical).
+    graph = _graph("""module top(input logic [1:0] d);
+  logic [1:0] mem [0:3];
+  always_comb mem[0]=d;
+endmodule
+""")
+    assert qp.classify_node(graph, "top.mem[0]").precision == "bus"

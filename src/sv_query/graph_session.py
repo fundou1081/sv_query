@@ -14,8 +14,6 @@ from .trace.core.graph.dataflow import DataFlowGraph
 from .trace.core.query import session_ops
 from .trace.core.query.query_provenance import (
     QueryOutcome,
-    classify_node,
-    merge_unknown,
     outcome_precision,
     resolve_target,
     semantic_node_precision,

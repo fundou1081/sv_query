@@ -25,12 +25,12 @@ from sv_query.trace.core.query.consistency import (
     _check_bit_mapping,
     _check_reciprocity,
 )
-from sv_query.trace.core.query.structural import StructuralError, symmetry_findings
 from sv_query.trace.core.query.query_provenance import (
     UNKNOWN_RESOLUTIONS,
     classify_node,
     resolve_target,
 )
+from sv_query.trace.core.query.structural import StructuralError, symmetry_findings
 from sv_query.trace.core.query.verification import ClaimValidationError
 
 verify_app = typer.Typer(help="客观检查：双向一致性 + claim verification (只读, JSON-first)")

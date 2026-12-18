@@ -19,7 +19,6 @@ from sv_query.trace.core.query.query_provenance import (
     candidate_bit_meta,
     classify_node,
     merge_unknown,
-    resolve_target,
     unknown_dict,
 )
 from sv_query.trace.core.source_assignment import (
@@ -279,10 +278,6 @@ def _type_meta(node, type_lookup, adapter=None) -> dict:
 
 def _unknown_profile_row(sig: str, res: dict, *, node=None,
                          unknown=None) -> dict:
-    from sv_query.trace.core.query.query_provenance import (
-        classify_node,
-        merge_unknown,
-    )
     if unknown is None:
         unknown = res.get("query_unknown")
     node_id = res.get("resolved")

@@ -33,9 +33,7 @@ from sv_query.cli._output import emit_json
 from sv_query.trace.core.covergroup_extractor import CovergroupExtractor
 from sv_query.trace.core.graph.models import EdgeKind
 from sv_query.trace.core.query.query_provenance import (
-    NEW_QUERY_UNKNOWN_KINDS,
     QueryOutcome,
-    QueryUnknown,
     merge_unknown,
     resolve_target,
     unknown_dict,
@@ -64,13 +62,11 @@ from sv_query.cli.core.semantic.trace_common import (
     attach_edge_conditions,  # [iter_318 P22.1]
     attach_edge_evidence,  # [iter_333 P37.1]
     detect_cycles,  # [iter_321 P26.1]
-    driver_stats,
     driver_stats_outcome,
     node_has_dynamic_control,
-    node_is_dynamic,
-    node_or_parent_dynamic,
     node_is_function_call,
     node_is_runtime_system_call,  # [iter_322 P26.2]
+    node_or_parent_dynamic,
     query_precision,  # [iter_303 P13.2]
     resolution_error_message,
     resolution_fields,

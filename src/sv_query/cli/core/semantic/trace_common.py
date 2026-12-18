@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import re
+from dataclasses import dataclass
 
 from sv_query.cli.core.semantic.condition_analysis import analyze_condition
 from sv_query.trace.core.graph.endpoints import LiteralRef, RepeatRef
@@ -32,7 +33,6 @@ from sv_query.trace.core.query.expr_bit_mapping import (
 from sv_query.trace.core.query.query_provenance import (
     QueryUnknown,
     classify_node,
-    merge_unknown,
     resolve_target,
     semantic_bit_index,
     semantic_node_precision,
@@ -607,9 +607,6 @@ def _whole_target_driver_sets(graph, stats_nodes: set[str], node_id: str,
     return (len(legacy_srcs) + len(typed_keys),
             len(legacy_unconditional) + len(typed_unconditional),
             conditional)
-
-
-from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
