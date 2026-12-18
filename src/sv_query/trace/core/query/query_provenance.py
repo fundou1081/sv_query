@@ -795,11 +795,11 @@ def _missing_target_unknown(graph, base_node, suffix: str) -> tuple[str, QueryUn
     layout = classify_node(graph, base_node)
     if layout.unknown is not None:
         kind = layout.unknown.kind
-        if kind in ("unknown_layout", "unresolved_layout"):
-            return "unresolved_layout", make_unknown(kind)
         if kind.startswith("legacy_snapshot_"):
             return "unresolved_layout", layout.unknown
-        return "unresolved_layout", make_unknown(kind)
+        # A missing child of an unresolved base is itself `unresolved_layout`;
+        # the base's own reason is not the missing-target reason (§3.3 2e).
+        return "unresolved_layout", make_unknown("unresolved_layout")
     if layout.precision == "unknown":
         return "unresolved_layout", make_unknown("unresolved_layout")
     extra = _extra(base_node)
@@ -874,7 +874,7 @@ def evaluate_unknown(graph, node_id: str | None = None, *,
                      ref=None, edge=None) -> QueryUnknown | None:
     """Shared node/edge explicit-unknown evaluation (legacy + layout)."""
     if graph is None:
-        return make_unknown("internal")
+        return make_unknown("unresolved_layout")
     edges = [edge] if edge is not None else None
     legacy = evaluate_legacy_unknown(graph, node_id or (getattr(ref, "id", None) if ref else None),
                                      ref=ref, edges=edges)

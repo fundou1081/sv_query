@@ -137,10 +137,12 @@ class TestFanoutExprBits:
 
     def test_add_suffix_bits(self):
         tr = _build(ADD_BITS)
+        # Accepted-IR Concat destination bit is not materialized: explicit
+        # unknown, never the coarse destination substituted as exact (P1-3).
         ids = _ids(tr, "top.a[1]", kind="fanout")
-        assert "top.ta" in ids
+        assert "top.ta" not in ids
         out = tr.trace_fanout_outcome("top.a[1]")
-        assert out.unknown.kind == "legacy_expression_mapping"
+        assert out.unknown.kind == "bit_node_missing"
 
     def test_shift_constant(self):
         tr = _build('''

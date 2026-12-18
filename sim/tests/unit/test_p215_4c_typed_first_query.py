@@ -54,6 +54,15 @@ def _fanout(sv: Path, sig: str) -> dict:
     return data["result"]["signals"][0]
 
 
+def _fanout_depth(sv: Path, sig: str, depth: int | None) -> dict:
+    args = ["trace", "fanout", sig, "--file", str(sv), "--json", "--no-cache"]
+    if depth is not None:
+        args += ["--depth", str(depth)]
+    rc, data = _run(*args)
+    assert rc == 0, data
+    return data["result"]["signals"][0]
+
+
 def _profile(sv: Path, sig: str) -> dict:
     rc, data = _run("trace", "profile", sig, "--file", str(sv), "--json")
     assert rc == 0, data
@@ -1165,3 +1174,103 @@ def test_f_dynamic_regex_marker_only():
 endmodule
 """)
     assert qp.classify_node(graph, "top.mem[0]").precision == "bus"
+
+
+# ---------------------------------------------------------------------------
+# WIP-review regressions: P1-1..P1-3 + cheap P2s
+# ---------------------------------------------------------------------------
+
+def test_p1_graphsession_module_qualified_duplicate_leaf(tmp_path):
+    sv = _fixture(tmp_path, "dup_leaf.sv", """module sub(input logic [3:0] d, output logic [3:0] a);
+  assign a = d;
+endmodule
+module top(input logic [3:0] d, output logic [3:0] y);
+  logic [3:0] a;
+  sub u(.d(d), .a(a));
+  assign y = a;
+endmodule
+""")
+    from sv_query.graph_session import GraphSession
+    with GraphSession(file=str(sv), use_cache=False) as session:
+        top = session.drivers("a", module="top")
+        assert top["resolution"] == "exact"
+        assert [d["id"] for d in top["drivers"]] == ["top.u.a"]
+        sub = session.drivers("a", module="top.u")
+        assert sub["resolution"] == "exact"
+        loads = session.loads("a", module="top")
+        assert loads["resolution"] == "exact"
+        # Bare duplicate leaf is genuinely ambiguous.
+        bare = session.drivers("a")
+        assert bare["resolution"] == "ambiguous"
+        assert bare["drivers"] == []
+
+
+def test_p1_consistency_missing_bit_is_unknown(tmp_path):
+    sv = _fixture(tmp_path, "missingbit.sv", """module top(input logic [7:0] a, output logic [7:0] y);
+  assign y[7:4]=a;
+endmodule
+""")
+    rc, data = _run("verify", "consistency", "--file", str(sv),
+                    "--signal", "top.y[3]", "--checks", "reciprocity")
+    assert rc == 0, data
+    result = data["result"]
+    assert result["verified"] is False
+    assert result["coverage_complete"] is False
+    assert result["total_violations"] == 0
+    assert result["unknown_checks"] == ["reciprocity"]
+    assert result["signal_error"] == "bit_node_missing"
+    assert result["checks"][0]["violations"] == []
+    assert result["checks"][0]["status"] == "unknown"
+
+
+def test_p1_fanout_missing_mapped_bit_is_unknown(tmp_path):
+    sv = _fixture(tmp_path, "shift_extra.sv", """module top(input logic [7:0] a, output logic [7:0] y);
+  logic [7:0] s;
+  assign s = a << 2;
+  assign y[3] = a[1];
+endmodule
+""")
+    for depth in (1, 2, None):
+        fanout = _fanout_depth(sv, "top.a[1]", depth)
+        assert fanout["resolution"] == "exact"
+        assert fanout["precision"] == "unknown"
+        assert fanout["coarse_fallback"] is False
+        assert fanout["query_unknown"]["kind"] == "bit_node_missing"
+        # The direct exact load remains; the coarse destination is not added.
+        assert [x["id"] for x in fanout["loads"]] == ["top.y[3]"]
+    fanin = _fanin(sv, "top.s[3]")
+    assert fanin["resolution"] == "bit_unknown"
+    assert fanin["query_unknown"]["kind"] == "bit_node_missing"
+
+
+def test_p2_missing_child_of_unknown_base_kind():
+    graph = _graph("""module top(input logic [7:0] x);
+  logic [1:0][3:0] arr;
+  always_comb arr[1] = x;
+endmodule
+""")
+    assert qp.classify_node(graph, "top.arr[1]").unknown.kind == "unknown_layout"
+    outcome = qp.resolve_target(graph, "top.arr[1][0]")
+    assert outcome.resolution == "unresolved_layout"
+    assert outcome.unknown.kind == "unresolved_layout"
+
+
+def test_p2_connection_unknown_source_is_symmetric():
+    graph = SignalGraph()
+    graph.add_trace_node(TraceNode(
+        id="top.u", name="u", module="top", kind=NodeKind.SIGNAL, width=None))
+    graph.add_trace_node(TraceNode(
+        id="top.v", name="v", module="top", kind=NodeKind.SIGNAL, width=(0, 0)))
+    graph.add_trace_edge(TraceEdge(
+        src="top.u", dst="top.v", kind=EdgeKind.CONNECTION))
+    tracer = SignalTracer(graph)
+    fanin = tracer.trace_fanin_outcome("top.v")
+    fanout = tracer.trace_fanout_outcome("top.u")
+    assert fanin.nodes == () and fanin.unknown.kind == "unknown_layout"
+    assert fanout.nodes == () and fanout.unknown.kind == "unknown_layout"
+
+
+def test_p2_evaluate_unknown_graph_none_uses_valid_kind():
+    outcome = qp.evaluate_unknown(None)
+    assert outcome is not None
+    assert outcome.kind in qp.REASON_TEXT

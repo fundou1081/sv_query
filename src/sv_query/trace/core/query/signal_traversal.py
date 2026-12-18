@@ -640,6 +640,17 @@ class SignalTraversal(ExprBitMapper):
                 return driver_edge
         return edge
 
+    def _absorb_unknown_source(self, node, unknowns=None) -> bool:
+        """UNKNOWN-layout connection source absorbs the outcome (no exact list)."""
+        if node is None:
+            return True
+        layout = classify_node(self.graph, node)
+        if layout.unknown is None:
+            return False
+        if unknowns is not None:
+            unknowns.append(layout.unknown)
+        return True
+
     def _append_source(self, src, drivers, seen_ids, current_depth, max_depth,
                        allow_cross_module, unknowns=None):
         """DRIVER 边的源：字面量是叶子（只追加），其他追加后继续向上追溯。"""
@@ -689,6 +700,8 @@ class SignalTraversal(ExprBitMapper):
                                 current_depth, max_depth, allow_cross_module,
                                 unknowns=None):
         node = self.graph.get_node(src)
+        if self._absorb_unknown_source(node, unknowns):
+            return
         if node.id not in seen_ids:
             drivers.append(node)
             seen_ids.add(node.id)
@@ -713,6 +726,8 @@ class SignalTraversal(ExprBitMapper):
                                current_depth, max_depth, allow_cross_module,
                                unknowns=None):
         node = self.graph.get_node(src)
+        if self._absorb_unknown_source(node, unknowns):
+            return
         if list(self.graph.predecessors(node.id)):
             return
         if node.id not in seen_ids:
@@ -723,6 +738,8 @@ class SignalTraversal(ExprBitMapper):
                             current_depth, max_depth, allow_cross_module,
                             unknowns=None):
         node = self.graph.get_node(src)
+        if self._absorb_unknown_source(node, unknowns):
+            return
         bus_parent = src.rsplit("[", 1)[0] if "[" in src else None
         bus_node = self.graph.get_node(bus_parent) if bus_parent else None
         if (bus_node is not None and bus_node.kind.name == "PORT_OUT"
@@ -831,6 +848,8 @@ class SignalTraversal(ExprBitMapper):
                             drivers.append(node)
                 continue
             node = self.graph.get_node(src)
+            if self._absorb_unknown_source(node, unknowns):
+                continue
             if node and self._in_scope(node.id, scope_prefix):
                 drivers.append(node)
 
@@ -970,14 +989,14 @@ class SignalTraversal(ExprBitMapper):
                     _record_unknown(unknowns, kind or "legacy_expression_mapping", dep)
                     continue
                 if mapped:
-                    existing = [self.graph.get_node(m) for m in mapped
-                                if m in self.graph.nodes()]
-                    existing = [n for n in existing if n is not None]
-                    if not existing:
+                    missing = [m for m in mapped if self.graph.get_node(m) is None]
+                    if missing:
                         dep = [succ] if succ in self.graph.nodes() else []
-                        _record_unknown(unknowns, "unsupported_expression_mapping", dep)
-                    for n in existing:
-                        if n.id not in seen_ids and self._in_scope(n.id, scope_prefix):
+                        _record_unknown(unknowns, "bit_node_missing", dep)
+                    for m in mapped:
+                        n = self.graph.get_node(m)
+                        if n is not None and n.id not in seen_ids and self._in_scope(
+                                n.id, scope_prefix):
                             loads.append(n)
                             seen_ids.add(n.id)
                     continue
@@ -1007,7 +1026,11 @@ class SignalTraversal(ExprBitMapper):
                     if did in seen_ids:
                         continue
                     node = self.graph.get_node(did)
-                    if node and self._in_scope(node.id, scope_prefix):
+                    if node is None:
+                        dep = [pedge.dst] if pedge.dst in self.graph.nodes() else []
+                        _record_unknown(unknowns, "bit_node_missing", dep)
+                        continue
+                    if self._in_scope(node.id, scope_prefix):
                         loads.append(node)
                         seen_ids.add(node.id)
         return loads
@@ -1083,10 +1106,12 @@ class SignalTraversal(ExprBitMapper):
                     _record_unknown(unknowns, kind or "legacy_expression_mapping", dep)
                     continue
                 if mapped:
-                    handled = False
+                    missing = [m for m in mapped if self.graph.get_node(m) is None]
+                    if missing:
+                        dep = [dst] if dst in self.graph.nodes() else []
+                        _record_unknown(unknowns, "bit_node_missing", dep)
                     for did in mapped:
                         if did in seen_ids:
-                            handled = True
                             continue
                         dnode = self.graph.get_node(did)
                         if dnode is None:
@@ -1096,9 +1121,9 @@ class SignalTraversal(ExprBitMapper):
                             did, loads, seen_ids, current_depth + 1, max_depth,
                             allowed_kinds, allow_cross_module, scope_prefix,
                             bit_index=self._bit_index_of(did), unknowns=unknowns)
-                        handled = True
-                    if handled or not mapped:
-                        continue
+                    # Mapped destination bits are the exact answer; never fall
+                    # back to the coarse destination when a mapped bit is absent.
+                    continue
             node = self.graph.get_node(dst)
             if node and node.id not in seen_ids:
                 loads.append(node)
@@ -1129,6 +1154,8 @@ class SignalTraversal(ExprBitMapper):
                         continue
                     dnode = self.graph.get_node(did)
                     if dnode is None:
+                        dep = [succ] if succ in self.graph.nodes() else []
+                        _record_unknown(unknowns, "bit_node_missing", dep)
                         continue
                     loads.append(dnode)
                     self._trace_loads_recursive(

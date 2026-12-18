@@ -196,6 +196,12 @@ typed nodes are filtered by range/module scope and only BIT/BUS mappings are use
 no typed BIT mapping -> last_endpoint_fallback = bus_fallback / no_bit_driver
 ```
 
+> **P215.4c**: the query-time recompile/bus fallback described in this
+> section was removed. Missing bit/range/element/layout targets now return
+> explicit `unknown` (`precision="unknown"` + `query_unknown`) and never a
+> parent-bus answer; the `endpoint_fallback`/`last_endpoint_fallback` fields are
+> historical (P213.4 era) and no longer emitted.
+
 `SignalTracer.last_endpoint_fallback` is the explicit metadata object; P213.4.2
 surfaces it in `trace fanin/fanout --json` as `endpoint_fallback`
 (`{precision, reason}`) when a depth=1 bit fallback is used; non-empty legacy

@@ -215,7 +215,10 @@ class GraphSession:
     def _query_projection(self, signal: str, module: str | None,
                           direction: str, depth: int | None) -> dict:
         graph = self.tracer.get_graph()
-        target = resolve_target(graph, signal)
+        # Resolve with the same module-qualified id the tracer uses; a raw
+        # duplicate leaf name would otherwise report a spurious `ambiguous`.
+        query_id = self.tracer.make_id(signal, module)
+        target = resolve_target(graph, query_id)
         if target.unknown is not None or not target.ok or target.node is None:
             unknown = target.unknown
             if unknown is None and target.resolution in (
@@ -225,6 +228,7 @@ class GraphSession:
                 unknown = make_unknown(target.resolution)
             resolution = target.resolution
             precision = "unknown"
+            coarse_fallback = False
             rows = []
             outcome = QueryOutcome((), unknown)
         else:
@@ -237,12 +241,13 @@ class GraphSession:
                     signal, module=module, depth=depth)
                 rows = list(outcome.nodes)
             resolution = target.resolution
-            precision, _coarse = outcome_precision(
+            precision, coarse_fallback = outcome_precision(
                 graph, target, outcome.unknown,
                 [semantic_node_precision(n, graph) for n in outcome.nodes])
         return {
             "target": target, "outcome": outcome, "rows": rows,
             "resolution": resolution, "precision": precision,
+            "coarse_fallback": bool(coarse_fallback),
         }
 
     @staticmethod
@@ -257,7 +262,7 @@ class GraphSession:
             "resolution": info["resolution"],
             "precision": precision,
             "bit_fallback": info["resolution"] == "bit_unknown",
-            "coarse_fallback": False,
+            "coarse_fallback": info.get("coarse_fallback", False),
         }
         payload = unknown_dict(unknown)
         if payload is not None:

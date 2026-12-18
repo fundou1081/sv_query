@@ -163,12 +163,17 @@ def consistency_cmd(
         if not wanted:
             raise ValueError("no checks selected (use --checks reciprocity,bit,connection)")
         results = []
-        if "reciprocity" in wanted:
+        if resolution_error:
+            from sv_query.trace.core.query.session_ops import _resolve_error_results
+            results = _resolve_error_results(
+                tracer, graph, wanted, signals, max_nodes, full, resolution_error)
+        elif "reciprocity" in wanted:
             results.append(_check_reciprocity(tracer, graph, signals, max_nodes, full))
-        if "bit" in wanted:
-            results.append(_check_bit_mapping(graph, signals))
-        if "connection" in wanted:
-            results.append(_check_connections(tracer, graph))
+        if not resolution_error:
+            if "bit" in wanted:
+                results.append(_check_bit_mapping(graph, signals))
+            if "connection" in wanted:
+                results.append(_check_connections(tracer, graph))
         total = sum(len(c.get("violations", [])) for c in results)
         all_known = all(c.get("status") in ("pass", "fail") for c in results)
         partial_checks = [c["check"] for c in results if c.get("truncated") is True]

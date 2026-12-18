@@ -1305,6 +1305,11 @@ class UnifiedTracer:
                              key=lambda n: str(getattr(n, "id", n))))
         return QueryOutcome(nodes, outcome.unknown)
 
+    def make_id(self, signal: str, module: str = None) -> str:
+        """Resolve a (signal, module) query id exactly as the tracer does."""
+        self.build_graph(required_capabilities={"graph", "mig"})
+        return self._signal_tracer.make_id(signal, module)
+
     def trace_fanin_outcome(self, signal: str, module: str = None,
                             depth: int | None = None,
                             include_clock: bool = False,

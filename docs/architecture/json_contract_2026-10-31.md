@@ -35,7 +35,7 @@ sv_query capabilities --json | jq '.json_contract'
 |---|---|---|
 | `signal` / `index` | string / int | 请求信号与批内位置 |
 | `precision` | `bit`/`bus`/`unknown` | 答案粒度 |
-| `coarse_fallback` | boolean | 位查询混入总线/常量 → 降级解读 |
+| `coarse_fallback` | boolean | exact 位查询混入总线/常量粒度节点时为 true；UNKNOWN 行恒为 false |
 | `dynamic_index` | boolean | 运行期索引影响 → unknown |
 | `function_call` | boolean | 函数调用影响（未 inline）→ unknown |
 | `runtime_system_call` | boolean | `$random` 等运行期系统调用 → unknown |
@@ -253,7 +253,7 @@ member：`id/name/kind/module/width`；instance：`id/name/kind/module/width`。
 | 字段 | 类型 | 语义 |
 |---|---|---|
 | `resolved_signal` | `string|null` | 解析后的图节点 id |
-| `resolution` | `exact|relative|bit_base_fallback|not_found|ambiguous|internal` | 解析方式 |
+| `resolution` | `exact|relative|segment_gap_accepted|bit_unknown|packed_element_missing|array_element_missing|unresolved_layout|not_found|ambiguous|internal` | 解析方式；UNKNOWN 由 `precision`/`query_unknown` 表达 |
 | `candidates` | `array<string>` | ambiguous 时的候选 |
 | `suggestions` | `array<string>` | not_found 时的近似名 |
 | `error` | `string` | per-signal 错误（成功为空串） |
@@ -264,8 +264,10 @@ member：`id/name/kind/module/width`；instance：`id/name/kind/module/width`。
 
 - **exact**：完整 id 命中。
 - **relative**：唯一后缀命中（`u.a` → `top.u.a`）。
-- **bit_base_fallback**：`y[3]` 位节点不存在但父总线存在；`resolved_signal`
-  仍是完整位 id，查询保留原回退语义。
+- **bit_unknown / packed_element_missing / array_element_missing / unresolved_layout**：
+  位/元素节点未物化或布局不可解析；`resolved_signal` 仍是完整请求 id，
+  `precision` 为 `unknown` 并带 `query_unknown{kind,reason,dependencies}`；
+  不再回退父总线（P215.4c）。
 - **ambiguous**：多个候选 → `ok=false`，`errors[].error_code=E_SIGNAL_AMBIGUOUS`，
   `candidates[]` 给出候选。
 - **not_found**：无候选 → `ok=false`，`errors[].error_code=E_SIGNAL_NOT_FOUND`，
@@ -433,7 +435,7 @@ member：`id/name/kind/module/width`；instance：`id/name/kind/module/width`。
 - clock/reset 边沿来自 evidence 的 always 文本；没有 always 证据 → `edge=null`；
 - `active_low` 仅从条件（`!rst`/`==0`）推断；不按信号名推断，仍无法判断 → null；
 - `type.known=false`：P39.2 只给 NodeKind，不伪装 enum/struct/array 类型；
-- `bit` 对 `bit_base_fallback` 使用请求的 `[3]` 作为 select/offset，parent 是 canonical 总线。
+- `bit` 仅在精确语义位元数据存在时给出 select/offset；UNKNOWN 行 `bit=null`（无父总线推导）。
 
 ---
 
