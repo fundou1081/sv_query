@@ -332,6 +332,7 @@
 | [validation/reviews/2026-12-18_b0c941ce_wip.md](validation/reviews/2026-12-18_b0c941ce_wip.md) | **P215.4d WIP round 1**: NOT READY; P0=1/P1=3/P2=7; bit-order reversal, old snapshot false exact, member wipe, literal RHS concat; fix pending |
 | [validation/reviews/2026-12-18_11bca747_wip_rereview.md](validation/reviews/2026-12-18_11bca747_wip_rereview.md) | **P215.4d WIP delta round 2**: READY WITH CAVEATS; P0=0/P1=0/P2=2; P0/P1 fixes verified; WIP merge allowed; final closure pending |
 | [validation/reviews/2026-12-18_ec53331e_4d_closure.md](validation/reviews/2026-12-18_ec53331e_4d_closure.md) | **P215.4d final closure**: READY WITH CAVEATS; P0=0/P1=0/P2=2; required gate 378/1 + static pass; safe to close P215.4d; C-254 verified; next P215.4e (sha256 abc9442d…) |
+| [validation/reviews/2026-12-18_42104ed3_final_addendum.md](validation/reviews/2026-12-18_42104ed3_final_addendum.md) | **P215.4d final docs-only addendum**: READY; P0=0/P1=0/P2=0; code/test/tool boundary unchanged; P215.4d closed, P215.4e current |
 | [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |

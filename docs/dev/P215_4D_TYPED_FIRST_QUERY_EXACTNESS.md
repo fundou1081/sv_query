@@ -1604,5 +1604,7 @@ residuals:       bit/member/chain driver order nearest-hop-first vs pinned
                  existing over-threshold functions; P215.4e=port/instance
                  CONNECTION, P215.4f=task-formal producer; P215.5 snapshot v2;
                  P215.6 full canonical + GPGPU
+final addendum:  READY P0=0/P1=0/P2=0 (docs-only)
+                 docs/validation/reviews/2026-12-18_42104ed3_final_addendum.md
 next:            PLAN current P215.4e; P215.4 parent remains <进行中>
 ```
