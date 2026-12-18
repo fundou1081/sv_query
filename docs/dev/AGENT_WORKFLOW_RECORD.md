@@ -2,7 +2,9 @@
 
 > **性质**: 独立、描述性的流程记录（非规范性；不是任务卡，也不是门禁清单）。
 > **建立**: 2026-12-18
+> **记录版本**: v2（2026-12-18 20:00 CST）
 > **记录时点**: PLAN revision 68；P215.4d 刚关闭；当前叶子 P215.4e。
+> **量化窗口**: 2026-12-16 23:52 → 2026-12-18 19:06 CST；5 个已关闭 leaf，42 个 review 事件。
 > **维护**: 由 lead（scheduler）记录，变更由用户确认。
 > **规范性来源**: 冲突时以 [AGENTS.md](../../AGENTS.md)、[PLAN.md](../../PLAN.md)、
 > [CODE_REVIEW_PROTOCOL](CODE_REVIEW_PROTOCOL.md)、[TESTING.md](../../TESTING.md) 为准。
@@ -226,49 +228,175 @@ docs-only addendum reviewer
   HEAD 不能用旧日志冒充最终证据。
 - 独立 reviewer 的原文 verdict 不编辑；只读、可复核、要留 artifact。
 
-## 7. 观察到的低效与量化样本（优化的依据）
+## 7. 量化基线：日期、版本、成功项、时长与质量
 
-这些是事实观察，不是对某个 worker 的评价。问题分布随 leaf 变化，但最近两次很长。
+> **口径**: 时间均为 Asia/Shanghai (CST, UTC+8)，来自
+> `PROCESS_LEDGER.jsonl` 的 review `at` 时间（原为 UTC）加 8 小时。每个 leaf 的
+> “活跃窗口” = 第一条 design review 的时间 → 最后一条 docs-only addendum 的时间。
+> 这不是纯 agent 推理时间；**包含**用户等待、quota 等待、worker timeout、上下文重读
+> 和过夜间隔。取证时间 2026-12-18 20:00 CST；PLAN revision 68；当前叶子 P215.4e。
 
-### 7.1 样本：P215.4d（2026-12-18）
+### 7.1 已完成 leaf：日期、版本、成功项
 
-| 阶段 | 轮次/结果 |
-|---|---|
-| design review | r1 P0=0/P1=6/P2=7 → r2 P1=2 → r3 P1=1 → r4 READY WITH CAVEATS P1=0/P2=2（4 轮） |
-| implementation | phases 0A→0B→1→2→3；跨多个 worker timeout/session resume；WIP round1 前还发生 2 个 phase 的多次续跑 |
-| WIP review | r1 NOT READY P0=1/P1=3/P2=7 → fix 11bca747 → r2 READY WITH CAVEATS P0=0/P1=0/P2=2（2 轮） |
-| required gate | attempt1 368 passed/10 failed + 2 line-budget fail；attempt2 378 passed + static FAIL（new CC=20）；attempt3 378 passed/1 deselected + static PASS |
-| closure / addendum | closure READY WITH CAVEATS P2=2；addendum READY P2=0 |
-| 时间（wall-clock） | 12:02 开始 P215.4d → 13:55 design gate open → 19:06 final addendum；约 7 小时（含等待 quota/模型 timeout；非纯推理时间） |
-| review artifacts | 8 个（design 4 + WIP 2 + closure 1 + addendum 1） |
+| Leaf / claim | 活跃窗口（CST，首条 design review → 最后 addendum） | 最终 cache / graph / snapshot | 成功交付（行为/合同） |
+|---|---|---|---|
+| P215.3.2e / C-250 | 12-16 23:52 → 12-17 10:59（11:06:53） | 5.19 / 76 / 1.0；fp `3210c995c545` | class 4 layout：function/task/struct/always/class-property；3.2e-1、3.2e-2 两 milestone 关闭 |
+| P215.3.2f / C-251 | 12-17 12:20 → 16:11（03:51:05） | 5.21 / 78 / 1.0 + `p215.3.2f-v2` | 删 `target_cutover` whitelist；统一 `typed_applicability`；warm-cache/old-snapshot guard |
+| P215.3.2g / C-252 | 12-17 17:10 → 19:14（02:04:22） | 5.22 / 79 / 1.0 + `p215.3.2g-v1` | 删 legacy `bit_expansion` DRIVER producer；唯一 typed producer；census 变更 |
+| P215.4c / C-253 | 12-17 20:23 → 12-18 10:44（14:21:24） | 5.22 / 79 / 1.0 | 删 query legacy fallback；`query_provenance` 共享 authority；显式 UNKNOWN/UNKNOWN-first verification |
+| P215.4d / C-254 | 12-18 12:29 → 19:06（06:37:05） | 5.26 / 83 / 1.0 | phase 0A–3：snapshot authority/guard、concat materialization、bridge/array contract、whole-target override、packed-member precedence |
 
-### 7.2 样本：P215.4c（同日较早）
+Graph fingerprint 轨迹：`3210c995c545`（3.2e）→ `02d725af5728`（3.2f–4c）→
+`ff2e82f9…`（4d）；4c/4d 的 query_sha 更新。以上版本、指纹和成功项见 C-250..C-254；
+Snapshot 始终 1.0，附带的 marker/authority tag 见各 claim。
 
-| 阶段 | 轮次/结果 |
-|---|---|
-| design review | r1 P1=5 → r2 P1=1 → r3 P1=1 → r4 P1=1 → r5 READY WITH CAVEATS（5 轮） |
-| WIP review | r1 NOT READY P1=3 → fix → r2 READY WITH CAVEATS（2 轮） |
-| required gate | 两次 gate-fix：pyslang attr，随后 CRAP 28 处；第 3 次 green（398 passed / 2 deselected + static） |
-| closure | READY WITH CAVEATS P2=4；加 addendum 后发现 CURRENT_TODO 一行 stale（P2=1）→ 再修一次 |
+### 7.2 Review 负载（LEDGER seq 34–75，共 42 个 review 事件）
 
-### 7.3 主要浪费来源
+| Leaf | design rounds | WIP rounds | closure rounds（含 addendum） | 合计 | blocking events（P0 或 P1>0） | P1 字段和 | P2 字段和 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| P215.3.2e | 2 | 6 | 4 | 12 | 2 | 4 | 44 |
+| P215.3.2f | 2 | 3 | 2 | 7 | 3 | 8 | 28 |
+| P215.3.2g | 2 | 2 | 2 | 6 | 1 | 1 | 24 |
+| P215.4c | 5 | 2 | 2 | 9 | 5 | 11 | 33 |
+| P215.4d | 4 | 2 | 2 | 8 | 4 | 12 | 31 |
+| **合计** | **15** | **15** | **12** | **42** | **15** | **36** | **160** |
 
-1. **设计卡过大（100–200KB）**：大量 matrix 行、逐项 pin 值互相对不上，reviewer
-   连续抓 P1（版本/位序/输入 fixture/order contract）。设计本身也在追所有边界，
-   常常要 4–5 轮。
-2. **gate 后置**：WIP 通过以后才跑 required gate，才发现 version pin、superseded
-   test 期望、line budget、CRAP 等；导致 WIP 已通过还要补 gate repair commit，
-   又需要 closure 重新覆盖。P215.4d 的 gate 共 3 次才绿。
-3. **P2 逐条返工**：P2 本可作为 caveat 登记后再批量处理，但有些轮次花了额外
-   reviewer/worker 轮次；文档 addendum 也能再发现一行 stale 再走一轮。
-4. **模型额度与 timeout**：worker 经常 20–40 分钟 timeout，需要 resume；
-   quota 用尽后要等 reset 或换模型（DevEco ↔ MiniMax ↔ OpenCode free/LAN），
-   墙钟时间随之膨胀。session 过大时还会反复重读上下文。
-5. **计划/范围中途变大**：P215.4d 在 review 过程中才把 R5/Phase E 拆成 4e、
-   task-formal 定到 4f；虽然这是正确的修正，但早期 scope 不够窄会增加前几轮设计
-   review 的成本。
-6. **文档收口轮次多**：C-claim、card §closure、PLAN、INDEX、CURRENT_TODO、TESTING、
-   ledger、addendum 逐项更新；纯表述 stale（如 CURRENT_TODO 首条）“又走一轮 addendum”。
+证据：
+
+- 42 个 review 事件的 verdict：**15 NOT READY、23 READY WITH CAVEATS、4 READY**。
+- **5/5 个 leaf 的首次 design review 都是 NOT READY**（首轮 P1 = 3/5/1/5/6）；
+  首次 design gate 通过前共需 **10 次**额外 design review；design rounds 均值 3.0、最大 5。
+- 有 WIP NOT READY 的 leaf：**4/5**（3.2e/3.2f/4c/4d；3.2g 无 WIP P1）。
+- 全部 closure review 的 P1=0；5 个 leaf 的 closure verdict 都是 READY WITH CAVEATS
+  或更好。唯一 P0 是 P215.4d WIP round 1 的 packed-member bit order reversal。
+- P1=36、P2=160 是各轮 reviewer 的上报字段和，**包含同一 finding 多轮重复，不是独立
+  缺陷总数**；blocking events=15/42（35.7%）用于衡量阻断评审轮次。
+- 42 个 review 事件 = 42 份归档 artifact；分布在 `docs/validation/reviews/`，
+  ledger 有对应 `artifact`、`verdict`、`p0/p1/p2`。
+
+### 7.3 Gate 负载与耗时
+
+| Gate target | 尝试 | 首次结果（非 green） | 最终 green 结果 | 最终 pytest 时间 |
+|---|---:|---|---|---:|
+| P215.3.2e-1 | 2 | static gate 失败 | 243 passed + static pass | 87.54s |
+| P215.3.2e-2 | 2 | static gate 失败 | 290 passed + static pass | 94.21s |
+| P215.3.2f | 2 | 4 failed（graph baseline）+ CRAP | 337 passed + static pass | 95.64s |
+| P215.3.2g | 3 | 1 failed（graph baseline） | 439 passed / 6 deselected + static | 106.42s |
+| P215.4c | 3 | pyslang attr ratchet | 398 passed / 2 deselected + static | 166.34s |
+| P215.4d | 3 | 10 failed + 2 line-budget | 378 passed / 1 deselected + static | 80.88s |
+| **合计** | **15** | **0/6 首次全绿** | **6/6 targets green** | **26.98 min（15 次 pytest）** |
+
+- 6 个 green target 的最终 pytest 时间合计 **631.03s = 10.52 min**；
+  15 次全部 pytest 日志合计 **1619.04s = 26.98 min**（只算 pytest 行，未算 static gate 的
+  执行时间，也未算人工/worker 写代码与复审）。
+- “first attempt” 是每个 gate target 的第一次 required gate；**6 个 target 没有
+  一个第一次就 green**。3.2e 分成两个 milestone，因此 5 个 leaf 对应 6 个 target。
+- 15 次 gate 日志位于 `/tmp/gate_p215_{3_2e_1,3_2e_2,3_2f,3_2g,4c,4d}_required*.log`
+  （归档时这些是 `/tmp` 证据；最终一致性与 sha256 见 C-250..C-254/closure artifact）。
+- **full canonical 在这 5 项中均未运行**。`docs/INDEX.md` 记录的最后 canonical baseline
+  是 4158 passed（2026-12-16），不能把它当成这 5 个最终树的新证据；这里没有
+  full-suite 时间数据。
+
+### 7.4 时长、性能与效率读数
+
+| 指标 | 数值 | 备注 |
+|---|---:|---|
+| 5 leaf 首条 design review → 最后 addendum | **43:14:13 wall-clock** | 连续窗口含过夜；均值 8:39/leaf |
+| P215.3.2e 窗口 | 11:06:53 | 含两个 milestone |
+| P215.3.2f 窗口 | 03:51:05 | |
+| P215.3.2g 窗口 | 02:04:22 | |
+| P215.4c 窗口 | 14:21:24 | 跨夜；含 quota 等待 |
+| P215.4d 窗口 | 06:37:05 | 12:02 开始到 19:06 收口约 7h；含多次 worker timeout/resume |
+| 15 次 required-gate pytest 合计 | 26.98 min | 约占 43:14 窗口的 1.04% |
+| 6 个最终 green gate pytest 合计 | 10.52 min | 约占窗口的 0.41% |
+| 每个最终 gate 的 pytest 样本量 | 243–439 个 test 结果 | 对应 15 个 test 文件级选择；不是 4158 full suite |
+| 首次 design review 通过率 | **0/5** | 都经过设计复审；design 共 15 轮 |
+| 首次 required gate target 通过率 | **0/6** | gate 共 15 次尝试 |
+| design 卡大小（5 份，最终版） | 51–204KB；合计 536.7KB | 4c 203.4KB，4d 138.0KB，3.2e 78.6KB，3.2g 65.7KB，3.2f 51.1KB |
+
+**读法（客观边界）**：
+
+- pytest 机器时间只占整个 wall-clock 的约 1%；至少在这个样本里，**瓶颈不在
+  pytest 本身**。差异项主要是设计/复审文本循环、实现/修复、等待 quota、session
+  timeout 和上下文重读；ledger 没有把这些分项逐秒记录，所以不能给出精确占比。
+- `P215.4d` 的 implementation 期间观察到多次 no-output / 2400s timeout 和续跑；
+  quota 用尽也触发过 worker 切换。它们都计入窗口，但没有独立的 active-time 计时器。
+- 样本只有 5 个 leaf（且 4c/4d 同一天、同一调度者），不能当作统计显著性结论；
+  它是对这几日流程的**可复算事实记录**。
+
+### 7.5 现行流程的优点（有证据）
+
+1. **真的能在发布前抓错**：42 个 review 中有 15 个阻断事件、1 个 P0、36 个 P1
+   字段和（含重复）。例如 4d WIP round 1 抓到 packed-member bit order reversal、
+   old 4c snapshot false exact；4c WIP 抓到 3 个 P1。最终 closure 全部 P1=0，说明
+   阻断后重审—closure 的闭环能工作。
+2. **证据绑定强**：每次 closure 都能核对 gate log sha、code/test/tool tree sha、
+   最终 HEAD/verdict；最终 docs-only addendum 能证明 code/test/tool 未再变化。
+3. **测试与回归不是自说自话**：implementer 的报告只是输入，independent reviewer
+   会重算 hash、复测关键行为、检查 skip/xfail 和 vacuity；测试改动与 gate 失败
+   都在 closure 之前被公开记录。
+4. **增量门禁省下重复全量**：5 个 leaf 共 15 次 required gate，pytest 合计约
+   27 分钟；比在每次迭代重跑 4158 full canonical 便宜。full canonical 明确留给
+   最终阶段，没有冒充已跑。
+5. **范围能被设计 review 纠正**：4d r1 review 将 R5/Phase E 拆成 P215.4e、
+   task-formal 定到 P215.4f，减少了单 leaf 过宽和闭口不完整。
+6. **可审计、可追责**：42 份 artifact、ledger、C-claim、PLAN revision、INDEX
+   能串起来回答“谁在何时以什么证据批准/阻断了什么”。
+
+### 7.6 现行流程的缺点与代价（有证据）
+
+1. **设计复审首次通过率为 0/5**：42 个 review 中 15 个 NOT READY；design 共 15 轮
+   （首轮 P1 3/5/1/5/6），需要 10 次额外 design review。设计卡过大（5 份合计
+   536.7KB，最大 203.4KB）与 matrix pin 互相矛盾，是可直接观察到的成本来源。
+2. **Gate 后置造成返工**：0/6 gate target 首次全绿，15 次尝试才得到 6 次 green。
+   4c 前两次分别被 pyslang attr ratchet 和 28 个 CRAP 阻断；4d 前两次是版本/
+   superseded 测试 pin、line budget、new CC=20。若 gate 在 WIP 之前跑，能减少
+   WIP 后的 repair/closure 轮次。
+3. **review 事件数量高**：42 个事件/5 leaf = 8.4/leaf；总 verdict 中 15 NOT READY、
+   23 READY WITH CAVEATS，只有 4 READY。blocking events 15/42=35.7%，是实打实的
+   往返成本；P2 字段 160 还包含逐轮重复。
+4. **wall-clock 长**：5 leaf 连续窗口 43:14:13；4c 单个窗口 14:21:24（跨夜），
+   4d 06:37:05。纯 pytest 只有 26.98min（约 1%），所以问题不在测试机器慢，而在
+   复审/实现/等待与人机循环；但当前档案没有把“等待 quota/模型思考/上下文重读”
+   分成可计时的子项。
+5. **full canonical 证据缺位**：这 5 项按约定未跑 full canonical；因此这里没有
+   最终树的 4158 全量通过率/耗时，不能对外声称“全量已绿”。
+6. **文档收口轮次多**：每个 leaf 还有 closure+addendum 两份 review（5 个 leaf 的
+   closure 共 12 次，含 addendum），并要同步 C-claim、card、PLAN、INDEX、
+   CURRENT_TODO、TESTING、ledger。4c addendum 曾再发现 CURRENT_TODO 一行 stale，
+   又走一轮 docs-only 修正。耗时明显，但具体小时数未分开计。
+7. **测量粗糙**：ledger 只记 review 完成时间，没有“开始实现/start waiting/first
+   draft ready”等阶段时间戳，也没有 token/context 计数；本表的时间窗含等待，不能
+   当作 active effort 或纯模型推理性能。后续优化要先用更细的 phase ledger。
+
+### 7.7 快速结论
+
+- **质量端的收益是真实的**：独立 review 确实阻止了错误 exact/UNKNOWN、bit 顺序、
+   snapshot guard 等错误；closure 阶段未出现 P1 是闭环有效的信号。
+- **效率端的主成本不是 pytest**：27 分钟 pytest 对 43 小时 wall-clock；
+  主要成本在 design/review 轮次、gate 后置返工和 quota/timeout 等待。
+- **最值得先验证的改进**（对应 §8 O1–O2）：gate 前置；design review 的
+  P0/P1 阻断边界更清楚；把每个 phase 的开始/结束/等待写入结构化 ledger。
+- **数据定位**：本文 v2 是 2026-12-16→18 的基线，不是对所有未来 leaf 的统计保证；
+  下次记录用同一口径即可做差值。
+
+### 7.8 证据来源与计算方法
+
+- **review 数和 P0/P1/P2**：`docs/dev/PROCESS_LEDGER.jsonl` seq 34–75（5 leaf 共
+  42 条 review 事件）；以 `item` 分组、`review_class` 分 design/WIP/closure、
+  `round`、`verdict`、`p0/p1/p2` 原值统计。P1/P2 是每轮 reviewer 上报值之和，
+  会重复计数。
+- **时间窗口**：同上 ledger 每条 `at`（UTC，如 `2026-12-16T15:52:28Z`）加 8 小时，
+  取该 leaf 最早的 design review 到最后的 closure addendum；窗口内过夜/等待全部
+  计入。**不是**从 worker 启动时刻起算，也不是 active compute 计时。
+- **成功项/版本**：`docs/dev/CLAIMS.md` C-250..C-254；`docs/INDEX.md` 当前基线；
+  相应设计卡 closure 段和 `docs/validation/reviews/` 的 closure artifacts。
+- **gate 次数/测试数/耗时**：`/tmp/gate_p215_3_2e_1_required*.log`、
+  `..._3_2e_2...`、`..._3_2f...`、`..._3_2g...`、`..._4c...`、`..._4d...`
+  的 `passed/deselected` 行和 pytest 秒数；首次失败的原因取自同一日志。
+- **设计卡大小**：`wc -c docs/dev/P215_*.md`（5 份最终版，2026-12-18 实测）。
+- **full canonical**：`docs/INDEX.md` 的 4158 passed baseline（2026-12-16）；
+  本窗口未重跑，所以不能用作最终树验证。
 
 ## 8. 候选优化（未获用户批准，暂不生效）
 
@@ -298,3 +426,4 @@ docs-only addendum reviewer
 | 日期 | revision | 变化 | 记录者 |
 |---|---|---|---|
 | 2026-12-18 | v1 | 初版：角色表、as-is 流程、证据表、工具环境、P215.4c/4d 观察样本、候选优化 | lead |
+| 2026-12-18 20:00 CST | v2 | 增加日期/版本/成功项基线；按 ledger 量化 review 轮次、verdict、P0/P1/P2；按 gate 日志量化 15 次尝试、pass 数、pytest 秒数；增加 wall-clock、设计卡大小、优缺点与证据来源 | lead |
