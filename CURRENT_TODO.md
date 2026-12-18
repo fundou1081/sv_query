@@ -3,13 +3,13 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-18（P215.4e 设计阶段：设计 r3 已修订；design re-review pending；当前叶子 P215.4e）
+> **最后更新**: 2026-12-18（P215.4e 设计阶段：design re-review r3 NOT READY P1=1/P2=7；r4 修订/re-review pending；当前叶子 P215.4e）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.4e typed port/instance CONNECTION provenance: R5 connection producer, A02 closure, port endpoint stats** `[前置: P215.4d]` `<进行中>`（设计阶段：design card [P215_4E_PORT_CONNECTION_PROVENANCE.md](docs/dev/P215_4E_PORT_CONNECTION_PROVENANCE.md) r3 已修订；design re-review pending；尚未实现代码/测试）
+- **当前 item**: **P215.4e typed port/instance CONNECTION provenance: R5 connection producer, A02 closure, port endpoint stats** `[前置: P215.4d]` `<进行中>`（设计阶段：design card [P215_4E_PORT_CONNECTION_PROVENANCE.md](docs/dev/P215_4E_PORT_CONNECTION_PROVENANCE.md) r4 修订/re-review pending；尚未实现代码/测试）
 - **前置与选择**: P215.4d 已收口；P215.4e 前置满足，是当前 port/instance CONNECTION provenance 叶子；P215.4f 也待做；P215.4 parent 仍 `<进行中>`；P215.5 继续等待 P215.4。
 - **刚完成**: **P215.4d typed-first query semantic exactness residues** `<已完成>`（required gate 378 passed / 1 deselected + static pass；C-254 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=2 at ec53331e；cache 5.26/graph 83；详见 [P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md](docs/dev/P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md)）
 - **阶段结论**:
