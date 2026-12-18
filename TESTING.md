@@ -1,6 +1,6 @@
 # TESTING.md — 测试指南
 
-> 最后更新: 2026-12-18 (P215.4c closed: required gate 398 passed / 2 deselected + static; full canonical deferred to P215.6)
+> 最后更新: 2026-12-18 (P215.4d closed: required gate 378 passed / 1 deselected + static; full canonical deferred to P215.6)
 
 ## 📌 当前基线（**引用** [docs/INDEX.md 当前基线](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)）
 

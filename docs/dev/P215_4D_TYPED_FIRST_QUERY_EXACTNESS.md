@@ -3,11 +3,7 @@
 Date: 2026-12-18. Base: `a52fa9ed` (`docs(p215): record 4d design review and add 4e leaf`);
 r3 card committed at `77961ddb`; r4 written at `8be90617` (the r3 review-record tree).
 Code/test/tool tree at this base is identical to `f3d3a327`/`569d6e06`; P215.4e/P215.4f
-are added PLAN leaves only. Status: **design r4, design-only, pending independent
-read-only delta design re-review**. r3 re-review at `77961ddb` returned NOT READY
-P0=0/P1=1/P2=4; r4 closes the residual P1-A (two matrix cells) and disposes
-P2-1..P2-4. No source, test, tool, PLAN, CURRENT_TODO, CLAIMS or INDEX
-edit; no commit/push.
+are added PLAN leaves only. Status: **CLOSED as a PLAN item at ec53331e** (implementation 11bca747, gate repairs 02dae045/e5b5a46a). See §14 for closure evidence.
 Profile: `arch_update` (multi-producer, multi-consumer semantic exactness
 residuals with shared metadata/target-fact authorities; REPAIR_PLAYBOOK).
 
@@ -1583,3 +1579,30 @@ scheduler records the Q/scope/owner decisions (Q4 task-formal owner P215.4f, Q5
 accepted). No
 source/tests/tools/PLAN/CURRENT_TODO/CLAIMS/INDEX/process/review artifacts edited
 by this design worker; no commit/push.
+
+## 14. P215.4d final closure
+
+```text
+status:          CLOSED as a PLAN item
+target HEAD:     ec53331e
+base:            62aa76a1
+required gate:   /tmp/gate_p215_4d_required3.log sha256 214bb957…
+                 378 passed / 1 deselected (base-identical P215.6 ascending red)
+                 static no-pytest gate all pass
+versions:        cache 5.26 / graph 83 / snapshot 1.0; graph_sha ff2e82f9…
+                 query_sha updated; graph baselines recaptured
+closure review:  READY WITH CAVEATS P0=0/P1=0/P2=2 at ec53331e
+                 docs/validation/reviews/2026-12-18_ec53331e_4d_closure.md
+                 sha256 abc9442d…
+tree binding:    62aa76a1..ec53331e code/test/tool 03ff1fcf…; full f59981f6…
+C-254:           verified
+WIP:             round1 NOT READY P0=1/P1=3/P2=7 at b0c941ce → fix 11bca747
+                 → round2 READY WITH CAVEATS P0=0/P1=0/P2=2; gate repairs
+                 02dae045/e5b5a46a
+residuals:       bit/member/chain driver order nearest-hop-first vs pinned
+                 base-then-override; two old-snapshot E2E gaps; CC growth in
+                 existing over-threshold functions; P215.4e=port/instance
+                 CONNECTION, P215.4f=task-formal producer; P215.5 snapshot v2;
+                 P215.6 full canonical + GPGPU
+next:            PLAN current P215.4e; P215.4 parent remains <进行中>
+```
