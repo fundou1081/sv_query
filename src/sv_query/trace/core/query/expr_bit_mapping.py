@@ -590,6 +590,18 @@ def _member_source_scan(graph, mapper, edge, source_base: str,
     return None if unknown else False
 
 
+def _const_member_participates(graph, edge, member_node) -> bool:
+    prefix = member_node.id + "["
+    has_child = False
+    for dst in graph.successors(edge.src):
+        if dst[:len(prefix)] == prefix:
+            return True
+        node = graph.get_node(dst)
+        if node is not None and (node.extra or {}).get("concat_materialized"):
+            has_child = True
+    return not has_child
+
+
 def packed_member_source_participates(graph, edge, member_node) -> bool | None:
     if member_node is None or not (member_node.extra or {}).get("packed_member"):
         return None
@@ -599,17 +611,7 @@ def packed_member_source_participates(graph, edge, member_node) -> bool | None:
         return None
     src_node = graph.get_node(edge.src)
     if src_node is not None and src_node.kind == NodeKind.CONST:
-        # A concat literal whole-edge participates only where it has a
-        # materialized child in the member span.
-        prefix = member_node.id + "["
-        has_child = False
-        for dst in graph.successors(edge.src):
-            if dst[:len(prefix)] == prefix:
-                return True
-            if (graph.get_node(dst) is not None
-                    and (graph.get_node(dst).extra or {}).get("concat_materialized")):
-                has_child = True
-        return not has_child
+        return _const_member_participates(graph, edge, member_node)
     mapper = _GraphBitMapper(graph)
     source_base = mapper._bit_base(edge.src)
     if source_base is None:

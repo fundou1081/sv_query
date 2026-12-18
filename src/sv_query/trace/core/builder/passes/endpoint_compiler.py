@@ -288,12 +288,18 @@ def _destination_layout_refused(driver) -> bool:
     return ref.packed_dims > 1
 
 
-def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
+def _skip_compile_edge(edge) -> bool:
     if edge.kind != EdgeKind.DRIVER:
-        return None
-    # P215.4d M1: a concat parent/bit edge already carries the exact canonical
-    # materialization; the typed stage must not re-derive/duplicate it.
-    if (edge.extra or {}).get("concat_materialized"):
+        return True
+    extra = edge.extra or {}
+    if extra.get("concat_materialized"):
+        return True
+    return (extra.get("typed_applicability_parent") is not None
+            or extra.get("typed_parent") is not None)
+
+
+def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
+    if _skip_compile_edge(edge):
         return None
     # Refuse a whole multidimensional packed value before every endpoint shape
     # (literal/repeat included): it has no flat bit identity yet.
@@ -486,6 +492,16 @@ def _typed_child_driver(graph, edge: TraceEdge,
         segments=())
 
 
+def _mapping_kind(mapping) -> str:
+    if mapping.literal:
+        return "literal"
+    if mapping.replication:
+        return "replication"
+    if mapping.src_parent or mapping.dst_parent:
+        return "slice"
+    return "bit"
+
+
 def apply_endpoint_edge(graph, edge: TraceEdge) -> int:
     """Create bit nodes/edges for one compiled edge; returns edges added."""
     mappings = _compile_edge(graph, edge)
@@ -506,11 +522,7 @@ def apply_endpoint_edge(graph, edge: TraceEdge) -> int:
         if any(_same_parent_assignment(e, edge) for e in existing):
             continue
         extra = _typed_parent_extra(edge)
-        extra.setdefault("typed_kind",
-                         "literal" if mapping.literal else
-                         "replication" if mapping.replication else
-                         "slice" if (mapping.src_parent or mapping.dst_parent)
-                         else "bit")
+        extra.setdefault("typed_kind", _mapping_kind(mapping))
         child = TraceEdge(
             src=mapping.src, dst=mapping.dst, kind=EdgeKind.DRIVER,
             assign_type=edge.assign_type or "continuous",

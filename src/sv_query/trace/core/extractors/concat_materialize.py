@@ -141,7 +141,7 @@ def _whole_literal(text: str) -> str | None:
 
 
 def _segment_expr_bit(seg: Segment, offset: int):
-    """Return ('literal', token) or ('signal', base, msb, lsb) for one bit."""
+    """Return ('literal', token) / ('signal', ...) / ('whole', name) for a bit."""
     expr = seg.expr
     if expr.op == "Literal":
         bits = _literal_bits(expr.literal)
@@ -149,18 +149,22 @@ def _segment_expr_bit(seg: Segment, offset: int):
             return None
         return ("literal", bits[offset])
     if expr.op == "SignalRef" and expr.signal:
-        width = expr.width
-        if width is None:
-            return None
-        if width == 1:
-            return ("whole", expr.signal)
-        return ("signal", expr.signal, width - 1, 0, offset)
+        return _signal_bit_kind(expr, offset)
     if expr.op == "Slice" and expr.bit_range is not None and expr.children:
         msb, lsb = expr.bit_range
         child = expr.children[0]
         signal = child.signal if child.op == "SignalRef" else expr.signal
         return ("signal", signal, msb, lsb, offset)
     return None
+
+
+def _signal_bit_kind(expr, offset: int):
+    width = expr.width
+    if width is None:
+        return None
+    if width == 1:
+        return ("whole", expr.signal)
+    return ("signal", expr.signal, width - 1, 0, offset)
 
 
 def _dest_target(result, dst_node_id: str, dst_msb: int, dst_lsb: int,
@@ -270,28 +274,37 @@ def materialize_concat_rhs(raw_rhs, dst_node_id: str, module_name: str,
         return False
     if dst_msb < dst_lsb or _has_ascending(result, segments, module_name):
         return False
-    segment_sources: set[str] = set()
-    for seg in segments:
-        expr = seg.expr
-        if expr.op == "Literal":
-            token = _whole_literal(expr.literal)
-            if token:
-                segment_sources.add(token)
-        elif expr.op == "SignalRef" and expr.signal:
-            segment_sources.add(_qual(module_name, expr.signal))
-    _mark_parent_edges(result, dst_node_id, segment_sources)
-    group = f"concat:{dst_node_id}:{len(result.edges)}"
+    _mark_parent_edges(result, dst_node_id,
+                       _rhs_segment_sources(segments, module_name))
     for seg in segments:
         parent = _whole_segment_edge(result, seg, dst_node_id, dst_msb,
                                      dst_lsb, module_name)
         _materialize_segment(result, seg, dst_node_id, dst_msb, dst_lsb,
                              module_name, parent_edge=parent)
+    _tag_rhs_group(result, dst_node_id)
+    return True
+
+
+def _rhs_segment_sources(segments, module_name: str) -> set[str]:
+    sources: set[str] = set()
+    for seg in segments:
+        expr = seg.expr
+        if expr.op == "Literal":
+            token = _whole_literal(expr.literal)
+            if token:
+                sources.add(token)
+        elif expr.op == "SignalRef" and expr.signal:
+            sources.add(_qual(module_name, expr.signal))
+    return sources
+
+
+def _tag_rhs_group(result, dst_node_id: str) -> None:
+    group = f"concat:{dst_node_id}:{len(result.edges)}"
     prefix = dst_node_id + "["
     for edge in result.edges:
         if (edge.dst == dst_node_id or edge.dst[:len(prefix)] == prefix) and \
                 (edge.extra or {}).get("concat_materialized"):
             edge.extra["concat_group"] = group
-    return True
 
 
 def _seg_is_ascending(result, seg: Segment, module_name: str) -> bool:
@@ -317,6 +330,63 @@ def _expand_bits(segments: list[Segment]):
             yield seg, k
 
 
+def _emit_rhs_bit(result, rbase, dst_bit, module_name: str) -> None:
+    if rbase[0] == "literal":
+        _ensure_node(result, rbase[1], rbase[1], "", width=(0, 0),
+                     kind=NodeKind.CONST)
+        _emit_edge(result, rbase[1], dst_bit, module_name=module_name,
+                   constants=(rbase[1],))
+    elif rbase[0] == "whole":
+        src_id = _qual(module_name, rbase[1])
+        _emit_edge(result, src_id, dst_bit, module_name=module_name,
+                   refs=(src_id,))
+    else:
+        _rt, rsignal, rmsb, rlsb, roff = rbase
+        src_bit = _bit_node(result, rsignal, rmsb, rlsb, roff, module_name)
+        _emit_edge(result, src_bit, dst_bit, module_name=module_name,
+                   refs=(src_bit,))
+
+
+def _pair_groups(result, left_bits, module_name: str) -> None:
+    bases = set()
+    for lseg, _lk in left_bits:
+        lb = _segment_expr_bit(lseg, 0)
+        if lb is not None and lb[0] == "signal":
+            bases.add(_qual(module_name, lb[1]))
+    for base in bases:
+        _apply_pair_group(result, base)
+
+
+def _apply_pair_group(result, base: str) -> None:
+    group = f"concat:{base}:{len(result.edges)}"
+    for edge in result.edges:
+        if edge.kind != EdgeKind.DRIVER:
+            continue
+        if not (edge.dst == base or edge.dst[:len(base) + 1] == base + "["):
+            continue
+        if not (edge.extra or {}).get("concat_materialized"):
+            edge.extra["concat_materialized"] = True
+            edge.extra["concat_group"] = group
+        else:
+            edge.extra.setdefault("concat_group", group)
+
+
+def _pair_bits(lhs_ir, rhs_ir, result, module_name: str):
+    pairs = pair(lhs_ir, rhs_ir)
+    left = flatten(lhs_ir)
+    right = flatten(rhs_ir)
+    if pairs is None or left is None or right is None:
+        return None
+    if _has_ascending(result, left, module_name) or _has_ascending(
+            result, right, module_name):
+        return None
+    left_bits = list(_expand_bits(left))
+    right_bits = list(_expand_bits(right))
+    if len(left_bits) != len(right_bits):
+        return None
+    return left_bits, right_bits
+
+
 def materialize_concat_pair(raw_lhs, raw_rhs, module_name: str,
                             result) -> bool:
     """Materialize a concat-LHS / concat-RHS assignment into bit pairs."""
@@ -324,18 +394,10 @@ def materialize_concat_pair(raw_lhs, raw_rhs, module_name: str,
     rhs_ir = _unwrap_cast(build_expr(raw_rhs))
     if lhs_ir.op != "Concat" or rhs_ir.op != "Concat":
         return False
-    pairs = pair(lhs_ir, rhs_ir)
-    left = flatten(lhs_ir)
-    right = flatten(rhs_ir)
-    if pairs is None or left is None or right is None:
+    bits = _pair_bits(lhs_ir, rhs_ir, result, module_name)
+    if bits is None:
         return False
-    if _has_ascending(result, left, module_name) or _has_ascending(
-            result, right, module_name):
-        return False
-    left_bits = list(_expand_bits(left))
-    right_bits = list(_expand_bits(right))
-    if len(left_bits) != len(right_bits):
-        return False
+    left_bits, right_bits = bits
     for (lseg, lk), (rseg, rk) in zip(left_bits, right_bits, strict=True):
         lbase = _segment_expr_bit(lseg, lk)
         rbase = _segment_expr_bit(rseg, rk)
@@ -343,38 +405,23 @@ def materialize_concat_pair(raw_lhs, raw_rhs, module_name: str,
             continue
         _lt, lsignal, lmsb, llsb, loff = lbase
         dst_bit = _bit_node(result, lsignal, lmsb, llsb, loff, module_name)
-        if rbase[0] == "literal":
-            _ensure_node(result, rbase[1], rbase[1], "", width=(0, 0),
-                         kind=NodeKind.CONST)
-            _emit_edge(result, rbase[1], dst_bit, module_name=module_name,
-                       constants=(rbase[1],))
-        elif rbase[0] == "whole":
-            src_id = _qual(module_name, rbase[1])
-            _emit_edge(result, src_id, dst_bit, module_name=module_name,
-                       refs=(src_id,))
-        else:
-            _rt, rsignal, rmsb, rlsb, roff = rbase
-            src_bit = _bit_node(result, rsignal, rmsb, rlsb, roff, module_name)
-            _emit_edge(result, src_bit, dst_bit, module_name=module_name,
-                       refs=(src_bit,))
-    bases = set()
-    for lseg, _lk in left_bits:
-        lb = _segment_expr_bit(lseg, 0)
-        if lb is not None and lb[0] == "signal":
-            bases.add(_qual(module_name, lb[1]))
-    for base in bases:
-        group = f"concat:{base}:{len(result.edges)}"
-        for edge in result.edges:
-            if edge.kind != EdgeKind.DRIVER:
-                continue
-            if not (edge.dst == base or edge.dst[:len(base) + 1] == base + "["):
-                continue
-            if not (edge.extra or {}).get("concat_materialized"):
-                edge.extra["concat_materialized"] = True
-                edge.extra["concat_group"] = group
-            else:
-                edge.extra.setdefault("concat_group", group)
+        _emit_rhs_bit(result, rbase, dst_bit, module_name)
+    _pair_groups(result, left_bits, module_name)
     return True
+
+
+def _compatible_lhs_bits(lhs_ir, rhs_ir, result, module_name: str):
+    left = flatten(lhs_ir)
+    if left is None:
+        return None
+    total = sum(s.width for s in left)
+    right = flatten(rhs_ir)
+    if right is None or sum(s.width for s in right) != total:
+        return None
+    if _has_ascending(result, left, module_name) or _has_ascending(
+            result, right, module_name):
+        return None
+    return list(_expand_bits(left)), list(_expand_bits(right))
 
 
 def materialize_concat_lhs_nonconcat(raw_lhs, raw_rhs, module_name: str,
@@ -384,18 +431,10 @@ def materialize_concat_lhs_nonconcat(raw_lhs, raw_rhs, module_name: str,
     rhs_ir = _unwrap_cast(build_expr(raw_rhs))
     if lhs_ir.op != "Concat":
         return False
-    left = flatten(lhs_ir)
-    if left is None:
+    bits = _compatible_lhs_bits(lhs_ir, rhs_ir, result, module_name)
+    if bits is None:
         return False
-    total = sum(s.width for s in left)
-    right = flatten(rhs_ir)
-    if right is None or sum(s.width for s in right) != total:
-        return False
-    if _has_ascending(result, left, module_name) or _has_ascending(
-            result, right, module_name):
-        return False
-    left_bits = list(_expand_bits(left))
-    right_bits = list(_expand_bits(right))
+    left_bits, right_bits = bits
     for (lseg, lk), (rseg, rk) in zip(left_bits, right_bits, strict=True):
         lbase = _segment_expr_bit(lseg, lk)
         rbase = _segment_expr_bit(rseg, rk)
@@ -403,20 +442,7 @@ def materialize_concat_lhs_nonconcat(raw_lhs, raw_rhs, module_name: str,
             continue
         _lt, lsignal, lmsb, llsb, loff = lbase
         dst_bit = _bit_node(result, lsignal, lmsb, llsb, loff, module_name)
-        if rbase[0] == "literal":
-            _ensure_node(result, rbase[1], rbase[1], "", width=(0, 0),
-                         kind=NodeKind.CONST)
-            _emit_edge(result, rbase[1], dst_bit, module_name=module_name,
-                       constants=(rbase[1],))
-        elif rbase[0] == "whole":
-            src_id = _qual(module_name, rbase[1])
-            _emit_edge(result, src_id, dst_bit, module_name=module_name,
-                       refs=(src_id,))
-        else:
-            _rt, rsignal, rmsb, rlsb, roff = rbase
-            src_bit = _bit_node(result, rsignal, rmsb, rlsb, roff, module_name)
-            _emit_edge(result, src_bit, dst_bit, module_name=module_name,
-                       refs=(src_bit,))
+        _emit_rhs_bit(result, rbase, dst_bit, module_name)
     return True
 
 
@@ -469,109 +495,140 @@ def _add_journal_edge(graph, src: str, dst: str, *, refs=(), constants=()):
     return edge
 
 
-def materialize_concat_member_facts(graph) -> int:
-    """Project concat whole-destination bits onto packed-member facts.
-
-    Runs after packed-member layout so member identities exist.  For a member
-    fully covered by same-source physical bits, emit the exact member bit facts
-    and the whole-member fact (canonical literal or whole source signal).
-    """
-    created = 0
-    members = [n for n in (graph.get_node(nid) for nid in graph.nodes())
-               if (n.extra or {}).get("packed_member")
-               and getattr(n, "parent", None)]
-    concat_parents = set()
+def _concat_parent_ids(graph) -> set[str]:
+    out = set()
     for src, dst in graph.edges():
         for edge in graph.get_edges(src, dst):
             if (edge.kind == EdgeKind.DRIVER
                     and (edge.extra or {}).get("concat_materialized")
                     and (edge.extra or {}).get("concat_group")):
-                concat_parents.add(dst)
+                out.add(dst)
+    return out
+
+
+def _member_sources(graph, member, lo: int, hi: int):
+    sources = {}
+    for index in range(lo, hi + 1):
+        bit_id = f"{member.parent}[{index}]"
+        if graph.get_node(bit_id) is None:
+            return None
+        incoming = [e for s in graph.predecessors(bit_id)
+                    for e in graph.get_edges(s, bit_id)
+                    if e.kind == EdgeKind.DRIVER]
+        if not incoming:
+            return None
+        sources[index] = incoming
+    return sources
+
+
+def _classify_member_sources(graph, sources):
+    bases = set()
+    literal = True
+    for edges in sources.values():
+        for edge in edges:
+            src_node = graph.get_node(edge.src)
+            if src_node is None:
+                return None
+            if (src_node.kind == NodeKind.CONST
+                    and (src_node.id == "1'b0" or src_node.id == "1'b1")):
+                continue
+            literal = False
+            base = getattr(src_node, "parent", None)
+            if not base:
+                return None
+            bases.add(base)
+    if not literal and len(bases) != 1:
+        return None
+    return bases, literal
+
+
+def _emit_member_bits(graph, member, sources, lo: int, hi: int):
+    created = 0
+    rel_of = {}
+    for index in range(lo, hi + 1):
+        rel = index - lo
+        rel_of[index] = rel
+        bit_node = _graph_ensure(
+            graph, f"{member.id}[{rel}]", module=getattr(member, "module", ""),
+            width=(0, 0), parent=member.id, index=rel)
+        for edge in sources[index]:
+            src_node = graph.get_node(edge.src)
+            if src_node is not None and src_node.kind == NodeKind.CONST:
+                be = _add_journal_edge(graph, edge.src, bit_node.id,
+                                       constants=(edge.src,))
+                parent_src = edge.src
+            else:
+                be = _add_journal_edge(graph, edge.src, bit_node.id,
+                                       refs=(edge.src,))
+                parent_src = getattr(src_node, "parent", None)
+            be.extra["concat_parent_src"] = parent_src
+            be.extra["concat_parent_dst"] = member.id
+        created += 1
+    return created, rel_of
+
+
+def _emit_member_whole(graph, member, sources, lo, hi, rel_of, literal, bases):
+    if literal:
+        value = 0
+        for index in range(lo, hi + 1):
+            if sources[index][0].src == "1'b1":
+                value |= 1 << rel_of[index]
+        span = hi - lo + 1
+        text = f"{span}'d{value}"
+        _graph_ensure(graph, text, module="", kind=NodeKind.CONST,
+                      width=(0, 0) if span == 1 else (span - 1, 0))
+        _add_journal_edge(graph, text, member.id, constants=(text,))
+        for index in range(lo, hi + 1):
+            rel = rel_of[index]
+            for bedge in graph.get_edges(sources[index][0].src,
+                                         f"{member.id}[{rel}]"):
+                if (bedge.extra or {}).get("concat_parent_dst") == member.id:
+                    bedge.extra["concat_parent_src"] = text
+        return
+    base = next(iter(bases))
+    _add_journal_edge(graph, base, member.id, refs=(base,))
+
+
+def materialize_concat_member_facts(graph) -> int:
+    """Project concat whole-destination bits onto packed-member facts."""
+    created = 0
+    concat_parents = _concat_parent_ids(graph)
+    members = [n for n in (graph.get_node(nid) for nid in graph.nodes())
+               if (n.extra or {}).get("packed_member")
+               and getattr(n, "parent", None) in concat_parents]
     for member in members:
-        if getattr(member, "parent", None) not in concat_parents:
-            continue
         pbs = getattr(member, "parent_bit_start", None)
         pbe = getattr(member, "parent_bit_end", None)
         width = getattr(member, "width", None)
         if pbs is None or pbe is None or not isinstance(width, (tuple, list)):
             continue
         lo, hi = sorted((int(pbs), int(pbe)))
-        span = hi - lo + 1
-        sources = {}
-        ok = True
-        for index in range(lo, hi + 1):
-            bit_id = f"{member.parent}[{index}]"
-            if graph.get_node(bit_id) is None:
-                ok = False
-                break
-            incoming = [e for s in graph.predecessors(bit_id)
-                        for e in graph.get_edges(s, bit_id)
-                        if e.kind == EdgeKind.DRIVER]
-            if not incoming:
-                ok = False
-                break
-            sources[index] = incoming
-        if not ok:
+        sources = _member_sources(graph, member, lo, hi)
+        if sources is None:
             continue
-        # Classify sources: one signal base or all literal CONST bits.
-        bases = set()
-        literal = True
-        for edges in sources.values():
-            for edge in edges:
-                src_node = graph.get_node(edge.src)
-                if src_node is None:
-                    ok = False
-                    break
-                if (src_node.kind == NodeKind.CONST
-                        and (src_node.id == "1'b0" or src_node.id == "1'b1")):
-                    continue
-                literal = False
-                base = getattr(src_node, "parent", None)
-                if not base:
-                    ok = False
-                    break
-                bases.add(base)
-        if not ok or (not literal and len(bases) != 1):
+        classified = _classify_member_sources(graph, sources)
+        if classified is None:
             continue
-        rel_of = {}
-        for index in range(lo, hi + 1):
-            rel = index - lo
-            rel_of[index] = rel
-            bit_node = _graph_ensure(
-                graph, f"{member.id}[{rel}]", module=getattr(member, "module", ""),
-                width=(0, 0), parent=member.id, index=rel)
-            for edge in sources[index]:
-                src_node = graph.get_node(edge.src)
-                if src_node is not None and src_node.kind == NodeKind.CONST:
-                    be = _add_journal_edge(graph, edge.src, bit_node.id,
-                                           constants=(edge.src,))
-                    be.extra["concat_parent_src"] = edge.src
-                    be.extra["concat_parent_dst"] = member.id
-                else:
-                    be = _add_journal_edge(graph, edge.src, bit_node.id,
-                                           refs=(edge.src,))
-                    base = getattr(src_node, "parent", None)
-                    if base:
-                        be.extra["concat_parent_src"] = base
-                        be.extra["concat_parent_dst"] = member.id
-            created += 1
-        if literal:
-            value = 0
-            for index in range(lo, hi + 1):
-                token = sources[index][0].src
-                if token == "1'b1":
-                    value |= 1 << rel_of[index]
-            text = f"{span}'d{value}"
-            _graph_ensure(graph, text, module="", kind=NodeKind.CONST,
-                          width=(0, 0) if span == 1 else (span - 1, 0))
-            _add_journal_edge(graph, text, member.id, constants=(text,))
-            for index in range(lo, hi + 1):
-                rel = rel_of[index]
-                for bedge in graph.get_edges(
-                        sources[index][0].src, f"{member.id}[{rel}]"):
-                    if (bedge.extra or {}).get("concat_parent_dst") == member.id:
-                        bedge.extra["concat_parent_src"] = text
-        else:
-            base = next(iter(bases))
-            _add_journal_edge(graph, base, member.id, refs=(base,))
+        bases, literal = classified
+        bits, rel_of = _emit_member_bits(graph, member, sources, lo, hi)
+        created += bits
+        _emit_member_whole(graph, member, sources, lo, hi, rel_of,
+                           literal, bases)
     return created
+
+
+def repair_concat_member_unknown(graph) -> int:
+    """Clear a stale selection unknown on a complete packed-member layout."""
+    repaired = 0
+    for nid in list(graph.nodes()):
+        node = graph.get_node(nid)
+        if node is None or not (node.extra or {}).get("packed_member"):
+            continue
+        if (node.extra or {}).get("layout_source") != "unknown":
+            continue
+        if (getattr(node, "width", None) is not None
+                and getattr(node, "parent_bit_start", None) is not None
+                and getattr(node, "parent_bit_end", None) is not None):
+            node.extra["layout_source"] = "semantic"
+            repaired += 1
+    return repaired

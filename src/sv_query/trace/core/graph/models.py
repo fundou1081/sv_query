@@ -68,6 +68,13 @@ _PROVENANCE_FAMILIES = (
 )
 
 
+def _save_authority_markers(data: dict, graph) -> None:
+    for key, _value, authority_attr, _legacy in _PROVENANCE_FAMILIES:
+        marker = getattr(graph, authority_attr, None)
+        if marker:
+            data[key] = marker
+
+
 def _apply_provenance_family(graph, data, key, authority, authority_attr,
                              legacy_attr) -> None:
     value = data.get(key) if isinstance(data, dict) else None
@@ -1080,24 +1087,7 @@ class SignalGraph(nx.DiGraph):
         data["created_at"] = datetime.now(UTC).isoformat()
         # Preserve provenance: a fresh graph stamps the current marker; a legacy
         # graph re-save must not be promoted to fresh (P2-20).
-        if self.port_layout_authority:
-            data["port_layout_authority"] = self.port_layout_authority
-        if self.element_layout_authority:
-            data["element_layout_authority"] = self.element_layout_authority
-        if self.expression_layout_authority:
-            data["expression_layout_authority"] = self.expression_layout_authority
-        if self.procedural_layout_authority:
-            data["procedural_layout_authority"] = self.procedural_layout_authority
-        if self.typed_applicability_authority:
-            data["typed_applicability_authority"] = self.typed_applicability_authority
-        if self.concat_layout_authority:
-            data["concat_layout_authority"] = self.concat_layout_authority
-        if self.bridge_layout_authority:
-            data["bridge_layout_authority"] = self.bridge_layout_authority
-        if self.array_element_authority:
-            data["array_element_authority"] = self.array_element_authority
-        if self.driver_contract_authority:
-            data["driver_contract_authority"] = self.driver_contract_authority
+        _save_authority_markers(data, self)
 
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)

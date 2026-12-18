@@ -260,9 +260,15 @@ def test_f_nonapp_negative_cast_param_concat(monkeypatch):
   assign param_r = {N{p}};
   assign concat = {x, y};
 endmodule""")
-    for dst in ("top.neg", "top.cast_r", "top.param_r", "top.concat"):
+    # P215.4d M1 supersedes the concat row: a representable concat RHS now
+    # materializes exact typed bits; neg/cast/param stay non-applicable.
+    for dst in ("top.neg", "top.cast_r", "top.param_r"):
         assert compile_edge(graph, _driver(graph, dst)) in (None, []), dst
         assert not any(d.startswith(dst + "[") for _, d in _typed_edges(graph)), dst
+    concat_bits = {(s, d) for s, d in _typed_edges(graph)
+                   if d.startswith("top.concat[")}
+    assert concat_bits
+    assert not compile_edge(graph, _driver(graph, "top.concat"))
 
 
 def test_f_mixed_group_has_one_producer_per_identity(monkeypatch):
@@ -325,8 +331,8 @@ endmodule""")
 
 
 def test_cache_and_graph_semantics_versions():
-    assert CACHE_VERSION == "5.22"
-    assert GRAPH_SEMANTICS_VERSION == "79"
+    assert CACHE_VERSION == "5.26"
+    assert GRAPH_SEMANTICS_VERSION == "83"
 
 
 def test_snapshot_marker_is_additive_and_consumed(tmp_path, monkeypatch):
@@ -430,7 +436,8 @@ def test_p2_2_corpus_census_identity_carveout():
             # least one mapping must be materialized by a typed marker.
             def _typed_for_parent(mapping, edge=edge):
                 return any(
-                    (c.extra or {}).get("typed_applicability_parent") == edge.src
+                    (c.extra or {}).get("concat_materialized")
+                    or (c.extra or {}).get("typed_applicability_parent") == edge.src
                     and (c.extra or {}).get("typed_applicability_parent_dst") == edge.dst
                     or (c.extra or {}).get("typed_parent") == edge.src
                     and (c.extra or {}).get("typed_parent_dst") == edge.dst
@@ -482,7 +489,7 @@ def test_p2_3_old_graph_semantics_cache_is_rejected():
                           "graph_semantics": "77"}}
     assert UnifiedTracer._cache_entry_usable(
         entry, frozenset({"graph"})) is False
-    entry["manifest"]["graph_semantics"] = "79"
+    entry["manifest"]["graph_semantics"] = "83"
     assert UnifiedTracer._cache_entry_usable(
         entry, frozenset({"graph"})) is True
 

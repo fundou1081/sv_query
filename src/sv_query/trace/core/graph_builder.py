@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import logging
 from re import match
-from typing import NamedTuple
 
 from .builder.context import GraphBuildContext
 from .builder.graph_pipeline import GraphPipeline, Stage
@@ -32,6 +31,7 @@ from .builder.passes.typed_applicability import apply_typed_applicability
 from .builder.subroutine_expander import SubroutineExpander
 from .connection_extractor import ConnectionExtractor  # [P1 cycle 9b] re-export 保兼容
 from .driver_extractor import DriverExtractor  # [P1 cycle 8] re-export 保兼容
+from .graph.array_metadata import ArrayInfo, array_bounds
 from .graph.models import EdgeKind, NodeKind, SignalGraph, TraceEdge
 from .semantic.endpoint_binder import EndpointBinder
 from .semantic.layout_resolver import has_authoritative_layout
@@ -39,27 +39,6 @@ from .semantic_adapter import SemanticAdapter
 
 logger = logging.getLogger(__name__)
 __all__ = ["GraphBuilder"]
-class ArrayInfo(NamedTuple):
-    elem: object
-    bounds: dict | None = None
-
-
-def _array_bounds(typ) -> dict | None:
-    """Declared unpacked-array bounds metadata (lower/upper/count/direction)."""
-    rng = getattr(typ, "range", None)
-    if rng is None:
-        return None
-    try:
-        left = int(getattr(rng.left, "value", rng.left))
-        right = int(getattr(rng.right, "value", rng.right))
-    except (TypeError, ValueError, AttributeError):
-        return None
-    lower, upper = sorted((left, right))
-    direction = "ascending" if left <= right else "descending"
-    return {"lower": lower, "upper": upper, "count": upper - lower + 1,
-            "direction": direction}
-
-
 def _array_element_meta(node_id, node):
     if node is not None and node.parent:
         return node.parent, not node_id.rsplit("[", 1)[-1].rstrip("]").isdigit()
@@ -569,7 +548,7 @@ class GraphBuilder:
         for candidate in (typ, declared):
             if candidate is not None and bool(getattr(candidate, "isUnpackedArray", False)):
                 return ArrayInfo(getattr(candidate, "elementType", None),
-                                 _array_bounds(candidate))
+                                 array_bounds(candidate))
         return None
 
     def _semantic_array_symbols(self) -> dict[str, dict[str, object]]:
@@ -648,20 +627,9 @@ class GraphBuilder:
         apply_packed_member_layout(GraphBuildContext(
             self.graph, self.adapter, struct_members=self._struct_members,
             struct_layouts=self._struct_layouts))
-        from .extractors.concat_materialize import materialize_concat_member_facts
+        from .extractors.concat_materialize import materialize_concat_member_facts, repair_concat_member_unknown
         materialize_concat_member_facts(self.graph)
-        # P1-2: a complete member layout (known width + declared span) supersedes
-        # a stale extraction-time selection unknown written before this pass.
-        for nid in list(self.graph.nodes()):
-            node = self.graph.get_node(nid)
-            if node is None or not (node.extra or {}).get("packed_member"):
-                continue
-            if (node.extra or {}).get("layout_source") != "unknown":
-                continue
-            if (getattr(node, "width", None) is not None
-                    and getattr(node, "parent_bit_start", None) is not None
-                    and getattr(node, "parent_bit_end", None) is not None):
-                node.extra["layout_source"] = "semantic"
+        repair_concat_member_unknown(self.graph)
 
     def _expand_struct_assignments(self):
         expand_struct_assignments(GraphBuildContext(

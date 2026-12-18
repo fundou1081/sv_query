@@ -266,17 +266,21 @@ def _legacy_element_candidates(node_id, ref):
 
 
 def _legacy_element_pred(graph, node_id, ref) -> bool:
-    for cand_id, cand_ref in _legacy_element_candidates(node_id, ref):
-        node = _get_node(graph, cand_id) if graph is not None and cand_id else None
-        if node is not None and _extra(node).get("layout_source") == "semantic":
-            continue
-        if node is not None and _legacy_element_node(node):
+    candidates = _legacy_element_candidates(node_id, ref)
+    for cand_id, cand_ref in candidates:
+        if _legacy_element_candidate(graph, cand_id, cand_ref):
             return True
-        if cand_ref is not None and getattr(cand_ref, "select", None) is not None:
-            return True
-    if not _legacy_element_candidates(node_id, ref) and ref is not None:
-        return getattr(ref, "select", None) is not None
-    return False
+    return not candidates and ref is not None and getattr(
+        ref, "select", None) is not None
+
+
+def _legacy_element_candidate(graph, cand_id, cand_ref) -> bool:
+    node = _get_node(graph, cand_id) if graph is not None and cand_id else None
+    if node is not None and _extra(node).get("layout_source") == "semantic":
+        return False
+    if node is not None and _legacy_element_node(node):
+        return True
+    return cand_ref is not None and getattr(cand_ref, "select", None) is not None
 
 
 def _legacy_expression_edge_pred(graph, edge) -> bool:
@@ -381,16 +385,17 @@ def _legacy_concat_pred(graph, node_id, ref) -> bool:
     if node is not None and (_extra(node).get("concat_layout")
                              or _extra(node).get("concat")):
         return True
+    return _concat_evidence(graph, node_id)
+
+
+def _concat_evidence(graph, node_id: str) -> bool:
     for assignment in _assignment_reaches(graph, node_id):
-        if _expr_has_op(getattr(assignment, "lhs", None), "Concat"):
-            return True
-        if _expr_has_op(getattr(assignment, "rhs", None), "Concat"):
+        if (_expr_has_op(getattr(assignment, "lhs", None), "Concat")
+                or _expr_has_op(getattr(assignment, "rhs", None), "Concat")):
             return True
     trees = getattr(graph, "_expr_trees", None) or {}
-    for key, tree in trees.items():
-        if _signal_matches(node_id, key) and _expr_has_op(tree, "Concat"):
-            return True
-    return False
+    return any(_signal_matches(node_id, key) and _expr_has_op(tree, "Concat")
+               for key, tree in trees.items())
 
 
 def _con_edges(graph, node_id):
@@ -451,32 +456,35 @@ def _legacy_driver_pred(graph, node_id, ref) -> bool:
         return False
     for src in graph.predecessors(node_id):
         for edge in graph.get_edges(src, node_id):
-            if getattr(getattr(edge, "kind", None), "name", "") != "DRIVER":
-                continue
-            driver = get_resolved_driver(edge)
-            if driver is None:
+            if _incomplete_driver_edge(edge, get_resolved_driver):
                 return True
-            if (driver.unsupported == "missing_driver"
-                    or driver.unsupported == "no_resolved_driver"):
-                return True
-            if not driver.refs and not driver.constants:
-                return True
-            refs = list(driver.refs)
-            if driver.dst_ref is not None:
-                refs.append(driver.dst_ref)
-            if any(_driver_ref_incomplete(r) for r in refs):
-                return True
-    # Initializer target evidenced in the typed IR with no resolved driver edge.
-    # Net-init has no assignment whose LHS is the target; its initializer is
-    # recorded only in ``_expr_trees`` (design M7/T15 requires this evidence).
-    if not list(graph.predecessors(node_id)):
-        for _assignment in _assignment_reaches(graph, node_id):
-            return True
-        trees = getattr(graph, "_expr_trees", None) or {}
-        for key in trees:
-            if _signal_matches(node_id, key):
-                return True
-    return False
+    return _initializer_evidenced(graph, node_id)
+
+
+def _incomplete_driver_edge(edge, getter) -> bool:
+    if getattr(getattr(edge, "kind", None), "name", "") != "DRIVER":
+        return False
+    driver = getter(edge)
+    if driver is None:
+        return True
+    if (driver.unsupported == "missing_driver"
+            or driver.unsupported == "no_resolved_driver"):
+        return True
+    if not driver.refs and not driver.constants:
+        return True
+    refs = list(driver.refs)
+    if driver.dst_ref is not None:
+        refs.append(driver.dst_ref)
+    return any(_driver_ref_incomplete(r) for r in refs)
+
+
+def _initializer_evidenced(graph, node_id: str) -> bool:
+    if list(graph.predecessors(node_id)):
+        return False
+    if next(iter(_assignment_reaches(graph, node_id)), None) is not None:
+        return True
+    trees = getattr(graph, "_expr_trees", None) or {}
+    return any(_signal_matches(node_id, key) for key in trees)
 
 
 _LEGACY_CHECKS = (

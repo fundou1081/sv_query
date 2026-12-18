@@ -29,6 +29,23 @@ from .query_provenance import (
 logger = logging.getLogger(__name__)
 
 
+def _append_array_element(node, drivers, seen_ids) -> None:
+    if (node.extra or {}).get("array_element") and node.id not in seen_ids:
+        drivers.append(node)
+        seen_ids.add(node.id)
+
+
+def _exact_bit_source(node) -> bool:
+    if node is None:
+        return False
+    if node.kind == NodeKind.CONST:
+        return True
+    return (getattr(node, "parent", None) is not None
+            and getattr(node, "parent_bit_start", None) is not None
+            and getattr(node, "parent_bit_start", None)
+            == getattr(node, "parent_bit_end", None))
+
+
 def _record_unknown(unknowns: list | None, kind: str, deps=()) -> None:
     if unknowns is not None:
         unknowns.append(make_unknown(kind, deps))
@@ -539,32 +556,22 @@ class SignalTraversal(ExprBitMapper):
         if bit_filter is None:
             return "exact", [src], None
         src_node = self.graph.get_node(src)
-        # An exact literal/synthesized/single-bit source is already the bit fact.
-        if src_node is not None and src_node.kind == NodeKind.CONST:
-            return "exact", [src], None
-        if (src_node is not None
-                and getattr(src_node, "parent", None) is not None
-                and getattr(src_node, "parent_bit_start", None) is not None
-                and getattr(src_node, "parent_bit_start", None)
-                == getattr(src_node, "parent_bit_end", None)):
+        if _exact_bit_source(src_node):
             return "exact", [src], None
         if src_node is not None:
             src_layout = classify_node(self.graph, src_node)
             if src_layout.unknown is not None:
                 return "unknown", [], src_layout.unknown.kind
         mapped, kind = self._expr_source_bits_outcome(edge, signal_id, bit_filter)
+        return self._plan_from_mapped(mapped, kind)
+
+    def _plan_from_mapped(self, mapped, kind):
         if mapped is None:
             return "unknown", [], kind or "legacy_expression_mapping"
         if not mapped:
             return "none", [], None
-        ids = []
-        missing = False
-        for sid in mapped:
-            if self.graph.get_node(sid) is None:
-                missing = True
-            else:
-                ids.append(sid)
-        if missing:
+        ids = [sid for sid in mapped if self.graph.get_node(sid) is not None]
+        if len(ids) != len(mapped):
             return "unknown", ids, "unsupported_expression_mapping"
         return "mapped", ids, None
 
@@ -770,22 +777,29 @@ class SignalTraversal(ExprBitMapper):
         node = self.graph.get_node(src)
         if self._absorb_unknown_source(node, unknowns):
             return
-        bus_parent = src.rsplit("[", 1)[0] if "[" in src else None
-        bus_node = self.graph.get_node(bus_parent) if bus_parent else None
-        if (bus_node is not None and bus_node.kind.name == "PORT_OUT"
-                and src in self.graph.nodes()):
-            # Arrays keep the element identity (u.o[0]) as an exact node; a
-            # plain bridge bit follows the bus parent (no intermediate noise).
-            if (node.extra or {}).get("array_element") and node.id not in seen_ids:
-                drivers.append(node)
-                seen_ids.add(node.id)
-            self._trace_drivers_recursive(src, drivers, seen_ids, current_depth + 1,
-                                          max_depth, allow_cross_module,
-                                          unknowns=unknowns)
+        if self._follow_port_out(src, node, drivers, seen_ids, current_depth,
+                                 max_depth, allow_cross_module, unknowns):
             return
         if node.id not in seen_ids:
             drivers.append(node)
             seen_ids.add(node.id)
+
+    def _follow_port_out(self, src, node, drivers, seen_ids, current_depth,
+                         max_depth, allow_cross_module, unknowns) -> bool:
+        cut = -1
+        for index, char in enumerate(src):
+            if char == "[":
+                cut = index
+        bus_parent = src[:cut] if cut >= 0 else None
+        bus_node = self.graph.get_node(bus_parent) if bus_parent else None
+        if (bus_node is None or bus_node.kind != NodeKind.PORT_OUT
+                or src not in self.graph.nodes()):
+            return False
+        _append_array_element(node, drivers, seen_ids)
+        self._trace_drivers_recursive(src, drivers, seen_ids, current_depth + 1,
+                                      max_depth, allow_cross_module,
+                                      unknowns=unknowns)
+        return True
 
     def _has_internal_driver(self, src: str) -> bool:
         for p in self.graph.predecessors(src):

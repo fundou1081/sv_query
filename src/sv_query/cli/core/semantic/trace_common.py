@@ -461,6 +461,20 @@ def _without_covered_bits(graph, values: set[str]) -> set[str]:
     return out
 
 
+def _parent_edge_redundant(graph, node_id, edge, parent) -> bool:
+    if has_typed_child_from(graph, node_id, edge, parent=parent):
+        return True
+    member_node = graph.get_node(node_id)
+    if member_node is None or not (member_node.extra or {}).get("packed_member"):
+        return False
+    for msrc in graph.predecessors(node_id):
+        for medge in graph.get_edges(msrc, node_id):
+            if (medge.kind == EdgeKind.DRIVER
+                    and (medge.extra or {}).get("concat_materialized")):
+                return True
+    return False
+
+
 def _driver_edge_state(graph, edge, dst: str, node_id: str, parent: str | None,
                        target_bit: int | None,
                        member_id: str | None = None) -> bool | None:
@@ -469,19 +483,8 @@ def _driver_edge_state(graph, edge, dst: str, node_id: str, parent: str | None,
         return None
     if parent is None or dst != parent or node_id == parent:
         return bool(getattr(edge, "condition", ""))
-    # A parent edge exactly represented by a materialized/typed bit child is
-    # not a separate target assignment fact for that bit.
-    if has_typed_child_from(graph, node_id, edge, parent=parent):
+    if _parent_edge_redundant(graph, node_id, edge, parent):
         return None
-    # A packed member with its own exact member fact (concat materialization)
-    # makes the whole-parent coarse assignment redundant for stats.
-    member_node = graph.get_node(node_id)
-    if member_node is not None and (member_node.extra or {}).get("packed_member"):
-        for msrc in graph.predecessors(node_id):
-            for medge in graph.get_edges(msrc, node_id):
-                if medge.kind == EdgeKind.DRIVER and (
-                        medge.extra or {}).get("concat_materialized"):
-                    return None
     if not _parent_edge_counts(graph, edge, parent, target_bit, member_id):
         return None
     return bool(getattr(edge, "condition", ""))
@@ -592,14 +595,9 @@ def _bit_driver_sets(graph, node_id: str,
             len(legacy_unconditional) + len(typed_unconditional)
             + len(grouped_unconditional), conditional)
 
-def _whole_target_driver_sets(graph, stats_nodes: set[str], node_id: str,
-                        parent: str | None, target_bit: int | None) -> tuple[int, int, bool]:
-    legacy_srcs: set[str] = set()
-    legacy_unconditional: set[str] = set()
-    typed_keys: set[tuple] = set()
-    typed_unconditional: set[tuple] = set()
-    override_srcs: set[str] = set()
-    override_unconditional: set[str] = set()
+def _collect_target_edge_sets(graph, stats_nodes, node_id, parent, target_bit,
+                              legacy_srcs, legacy_unconditional,
+                              typed_keys, typed_unconditional) -> bool:
     conditional = False
     for src, dst in graph.edges():
         if dst not in stats_nodes or src in (node_id, parent):
@@ -622,29 +620,55 @@ def _whole_target_driver_sets(graph, stats_nodes: set[str], node_id: str,
                 conditional = True
             else:
                 legacy_unconditional.add(src)
-    node = graph.get_node(node_id)
-    width = getattr(node, "width", None) if node is not None else None
-    extra = (node.extra or {}) if node is not None else {}
-    if (node is not None and parent is None and isinstance(width, (tuple, list))
+    return conditional
+
+
+def _whole_target_needs_overrides(node, parent) -> bool:
+    if node is None or parent is not None:
+        return False
+    width = getattr(node, "width", None)
+    extra = node.extra or {}
+    return (isinstance(width, (tuple, list))
             and abs(int(width[0]) - int(width[1])) + 1 > 1
-            and not extra.get("packed_member") and not extra.get("array_element")):
-        # M3: explicit bit/slice override facts are distinct target assignments
-        # (base-derived typed children carry typed_applicability_parent).
-        for nid in list(graph.nodes()):
-            cnode = graph.get_node(nid)
-            if cnode is None or getattr(cnode, "parent", None) != node_id:
-                continue
-            for osrc in graph.predecessors(nid):
-                for oedge in graph.get_edges(osrc, nid):
-                    if oedge.kind != EdgeKind.DRIVER:
-                        continue
-                    if (oedge.extra or {}).get("typed_applicability_parent"):
-                        continue
-                    override_srcs.add(osrc)
-                    if getattr(oedge, "condition", ""):
-                        conditional = True
-                    else:
-                        override_unconditional.add(osrc)
+            and not extra.get("packed_member") and not extra.get("array_element"))
+
+
+def _collect_override_facts(graph, node_id, srcs, unconditional) -> bool:
+    conditional = False
+    for nid in list(graph.nodes()):
+        cnode = graph.get_node(nid)
+        if cnode is None or getattr(cnode, "parent", None) != node_id:
+            continue
+        for osrc in graph.predecessors(nid):
+            for oedge in graph.get_edges(osrc, nid):
+                if oedge.kind != EdgeKind.DRIVER:
+                    continue
+                if (oedge.extra or {}).get("typed_applicability_parent"):
+                    continue
+                srcs.add(osrc)
+                if getattr(oedge, "condition", ""):
+                    conditional = True
+                else:
+                    unconditional.add(osrc)
+    return conditional
+
+
+def _whole_target_driver_sets(graph, stats_nodes: set[str], node_id: str,
+                        parent: str | None, target_bit: int | None) -> tuple[int, int, bool]:
+    legacy_srcs: set[str] = set()
+    legacy_unconditional: set[str] = set()
+    typed_keys: set[tuple] = set()
+    typed_unconditional: set[tuple] = set()
+    override_srcs: set[str] = set()
+    override_unconditional: set[str] = set()
+    conditional = _collect_target_edge_sets(
+        graph, stats_nodes, node_id, parent, target_bit,
+        legacy_srcs, legacy_unconditional, typed_keys, typed_unconditional)
+    node = graph.get_node(node_id)
+    if _whole_target_needs_overrides(node, parent):
+        cond = _collect_override_facts(graph, node_id, override_srcs,
+                                       override_unconditional)
+        conditional = conditional or cond
     legacy_srcs = _without_covered_bits(graph, legacy_srcs)
     legacy_unconditional = _without_covered_bits(graph, legacy_unconditional)
     legacy_srcs |= override_srcs

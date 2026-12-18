@@ -478,51 +478,80 @@ def verify_driver(tracer, graph, claim: dict, resolve) -> dict:
     if error is not None:
         return error
     dtarget = _target_from_resolve(graph, drv, resolve)
-    # Q7: a deciding contractless/missing_driver edge is an explicit contract
-    # unknown, which wins over the unresolved driver-endpoint layout kind.
-    if (starget.ok and dtarget.ok and starget.node is not None
-            and dtarget.node is not None
-            and _claim_has_missing_driver_contract(
-                graph, starget.node.id, dtarget.node.id)):
-        unknown = make_unknown("missing_driver_contract")
-        return claim_result(claim, "unknown", reason=unknown.reason,
-                            unknown_kind=unknown.kind, query_unknown=unknown)
+    q7 = _q7_contract_claim(graph, claim, starget, dtarget)
+    if q7 is not None:
+        return q7
     error = _target_unknown_claim(claim, dtarget)
     if error is not None:
         return error
     sid, did = starget.node.id, dtarget.node.id
     depth = None if claim.get("transitive") else 1
+    early, drivers = _claim_projection(graph, tracer, claim, sid, did, depth)
+    if early is not None:
+        return early
+    matched = _driver_membership_result(
+        graph, claim, sid, did, drivers, depth,
+        starget.node, dtarget.node)
+    if matched is not None:
+        return matched
+    return claim_result(claim, "contradicted",
+                        reason=f"{did} is not in fanin({sid}, depth={depth})",
+                        counterevidence=[{"kind": "fanin", "signal": sid,
+                                          "actual_drivers": sorted(drivers)[:50]}])
+
+
+def _driver_membership_result(graph, claim, sid, did, drivers, depth,
+                              snode, dnode):
+    if did in drivers:
+        return claim_result(claim, "verified", evidence=[
+            {"kind": "fanin", "signal": sid, "driver": did,
+             "transitive": depth is None}])
+    dparent = _base_coverage_parent(graph, did, drivers)
+    if dparent is not None:
+        return claim_result(claim, "verified", evidence=[
+            {"kind": "fanin_coverage", "signal": sid, "driver": did,
+             "base": dparent}])
+    if _subdriver_claim_unknown(graph, snode, dnode, drivers):
+        unknown = make_unknown("coarse_non_applicable_edge")
+        return claim_result(claim, "unknown", reason=unknown.reason,
+                            unknown_kind=unknown.kind, query_unknown=unknown)
+    return None
+
+
+def _claim_projection(graph, tracer, claim, sid, did, depth):
     outcome = _outcome_for_tracer(tracer, sid, depth)
     if outcome.unknown is not None:
         return claim_result(
             claim, "unknown", reason=outcome.unknown.reason,
             unknown_kind=outcome.unknown.kind,
-            query_unknown=outcome.unknown)
+            query_unknown=outcome.unknown), set()
     drivers = {x.id for x in outcome.nodes}
     reason, kind, unknown = _claim_unknown_info(graph, sid, did, drivers)
     if reason:
         return claim_result(claim, "unknown", reason=reason,
-                            unknown_kind=kind, query_unknown=unknown)
-    if did in drivers:
-        return claim_result(claim, "verified", evidence=[
-            {"kind": "fanin", "signal": sid, "driver": did,
-             "transitive": depth is None}])
-    # Q3 base coverage: a bit/slice source under an exact base driver is a
-    # verified claim through that base assignment (e.g. w<-a[3] when w=a).
+                            unknown_kind=kind, query_unknown=unknown), drivers
+    return None, drivers
+
+
+def _q7_contract_claim(graph, claim, starget, dtarget):
+    if not (starget.ok and dtarget.ok and starget.node is not None
+            and dtarget.node is not None):
+        return None
+    if not _claim_has_missing_driver_contract(
+            graph, starget.node.id, dtarget.node.id):
+        return None
+    unknown = make_unknown("missing_driver_contract")
+    return claim_result(claim, "unknown", reason=unknown.reason,
+                        unknown_kind=unknown.kind, query_unknown=unknown)
+
+
+def _base_coverage_parent(graph, did, drivers) -> str | None:
     dnode = graph.get_node(did)
     dparent = getattr(dnode, "parent", None) if dnode is not None else None
-    if dparent and dparent in drivers and getattr(dnode, "parent_bit_start", None) is not None:
-        return claim_result(claim, "verified", evidence=[
-            {"kind": "fanin_coverage", "signal": sid, "driver": did,
-             "base": dparent}])
-    if _subdriver_claim_unknown(graph, starget.node, dtarget.node, drivers):
-        unknown = make_unknown("coarse_non_applicable_edge")
-        return claim_result(claim, "unknown", reason=unknown.reason,
-                            unknown_kind=unknown.kind, query_unknown=unknown)
-    return claim_result(claim, "contradicted",
-                        reason=f"{did} is not in fanin({sid}, depth={depth})",
-                        counterevidence=[{"kind": "fanin", "signal": sid,
-                                          "actual_drivers": sorted(drivers)[:50]}])
+    if (dparent and dparent in drivers
+            and getattr(dnode, "parent_bit_start", None) is not None):
+        return dparent
+    return None
 
 
 def _explicit_path(claim, graph, resolved, sid, did) -> dict:

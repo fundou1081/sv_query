@@ -384,6 +384,16 @@ def _has_complete_typed_layout(node: Any, extra: dict) -> bool:
                 or extra.get("ref_select") is not None)
 
 
+def _writer_early_skip(node, extra, width, existing_source,
+                       existing_width) -> bool:
+    if existing_source == LAYOUT_SOURCE_UNKNOWN:
+        return True  # explicit unknown stays authoritative (4c D9)
+    if width is None and (_has_complete_typed_layout(node, extra)
+                          or existing_width is not None):
+        return True
+    return False
+
+
 def _apply_meta_to_node(node: Any, meta: Any, width: Any) -> None:
     """Sole writer of element/select layout facts (§3.6 both directions).
 
@@ -400,12 +410,9 @@ def _apply_meta_to_node(node: Any, meta: Any, width: Any) -> None:
     existing_source = extra.get(LAYOUT_SOURCE)
     existing_width = getattr(node, "width", None)
 
-    if existing_source == LAYOUT_SOURCE_UNKNOWN:
-        # Explicit unknown stays authoritative (4c D9): no silent backfill.
+    if _writer_early_skip(node, extra, width, existing_source, existing_width):
         return
     if width is None:
-        if _has_complete_typed_layout(node, extra) or existing_width is not None:
-            return
         extra[LAYOUT_SOURCE] = LAYOUT_SOURCE_UNKNOWN
         meta_id = getattr(meta, "id", "")
         if meta_id:

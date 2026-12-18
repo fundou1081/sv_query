@@ -869,20 +869,34 @@ def _is_array_interface_member(r: _AstResolver, expr: object) -> bool:
     module = r.ctx.module
     if not decl_name or module is None:
         return False
-    for port in getattr(module, "body", None) or []:
-        if not kind_matches(port, "InterfacePort"):
-            continue
-        idef = getattr(port, "interfaceDef", None)
-        if idef is None or str(safe_attr(idef, "name", "") or "") != decl_name:
-            continue
-        port_ty = getattr(port, "type", None)
-        if bool(getattr(port_ty, "isUnpackedArray", False)):
-            return True
-        # Interface ports expose their unpacked dimensions as ``declaredRange``
-        # even though ``type`` is not an unpacked-array type object.
-        if bool(getattr(port, "declaredRange", None)):
-            return True
-    return False
+    return any(_array_interface_port(port, decl_name)
+               for port in getattr(module, "body", None) or [])
+
+
+def _array_interface_port(port, decl_name: str) -> bool:
+    if not kind_matches(port, "InterfacePort"):
+        return False
+    idef = getattr(port, "interfaceDef", None)
+    if idef is None or str(safe_attr(idef, "name", "") or "") != decl_name:
+        return False
+    port_ty = getattr(port, "type", None)
+    return (bool(getattr(port_ty, "isUnpackedArray", False))
+            or bool(getattr(port, "declaredRange", None)))
+
+
+def _collect_hierarchical_meta(r: _AstResolver, expr: object,
+                               out: dict[str, RefMeta]) -> None:
+    if _is_array_interface_member(r, expr):
+        return
+    meta = r.layout(expr)
+    if meta.packed_dims == 0 and not meta.array_element:
+        meta = RefMeta(id=meta.id, base_id=meta.base_id,
+                       width=meta.width, signed=meta.signed,
+                       array_element=meta.array_element,
+                       dynamic=meta.dynamic, select=meta.select,
+                       packed_dims=1, parents=meta.parents)
+    if meta.id and meta.id not in out:
+        out[meta.id] = meta
 
 
 def _collect_leaf_metas(r: _AstResolver, expr: object,
@@ -907,21 +921,7 @@ def _collect_leaf_metas(r: _AstResolver, expr: object,
             out[meta.id] = meta
         return
     if kind_matches(expr, "HierarchicalValue"):
-        # R8: hierarchical instance signals and non-array interface-member keys
-        # take their declared layout from the same symbol authority as whole
-        # identifiers (no width/name guess).  An unpacked-array interface port
-        # member stays explicit unknown (3.3b/3.3d control).
-        if _is_array_interface_member(r, expr):
-            return
-        meta = r.layout(expr)
-        if meta.packed_dims == 0 and not meta.array_element:
-            meta = RefMeta(id=meta.id, base_id=meta.base_id,
-                           width=meta.width, signed=meta.signed,
-                           array_element=meta.array_element,
-                           dynamic=meta.dynamic, select=meta.select,
-                           packed_dims=1, parents=meta.parents)
-        if meta.id and meta.id not in out:
-            out[meta.id] = meta
+        _collect_hierarchical_meta(r, expr, out)
         return
     for child in _child_exprs(expr):
         _collect_leaf_metas(r, child, out)

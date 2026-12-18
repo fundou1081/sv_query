@@ -132,6 +132,10 @@ def _assert_census_green(graph: SignalGraph) -> None:
     for s, d, edge in _driver_edges(graph):
         if _marked(edge):
             continue  # synthesized child: it is the materialization
+        if (edge.extra or {}).get("concat_materialized"):
+            # P215.4d M1: concat parents are an owned materialization, not a
+            # non-applicable refusal; their exact bits are the plan.
+            continue
         plan = compile_edge(graph, edge)
         if plan:
             planned = {(mapping.src, mapping.dst) for mapping in plan}
@@ -508,12 +512,13 @@ endmodule"""
     tracer = UnifiedTracer(sources={"t.sv": src}, log_level="ERROR")
     tracer.build_graph(use_cache=False)
     graph = tracer.get_graph()
-    # No fabricated y[1]/y[2] node exists; an empty/absent fanin must not verify.
-    assert "top.y[1]" not in graph.nodes()
+    # P215.4d R6/M1 supersedes the concat-remainder residual: canonical bits
+    # are materialized and the matching claim verifies.
+    assert "top.y[1]" in graph.nodes()
     result = verify_driver(tracer, graph, {
-        "type": "driver", "signal": "top.y[1]", "driver": "top.a[0]"},
+        "type": "driver", "signal": "top.y[1]", "driver": "top.a[1]"},
         _resolve_exact)
-    assert result["status"] == "unknown", result
+    assert result["status"] == "verified", result
 
 
 # ---------------------------------------------------------------------------
