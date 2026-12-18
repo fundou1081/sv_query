@@ -151,15 +151,15 @@ def test_descending_multi_bit_split_keeps_explicit_bit_and_coarse_segment(tmp_pa
     graph = tracer.build_graph()
     # An explicit single-bit concat element (y[3]) stays a real select edge.
     assert {r.id for r in tracer.trace_fanin("top.y[3]")} == {"top.a[2]"}
-    # P215.3.2g: the multi-bit concat remainder (y[2:0]) is non-applicable and
-    # keeps only coarse segment carriers; no per-bit identity is fabricated.
+    # P215.4d R1/M1 supersedes P215.3.2g here: the concat remainder y[2:0]
+    # now materializes canonical declared bits (y[0]=b, y[1]=a[0], y[2]=a[1]);
+    # the coarse segment carrier remains as a parent fact.
     pairs = {(s, d) for s, d in graph.edges()
              if any(e.assign_type == "continuous"
                     for e in graph.get_edges(s, d))}
     assert ("top.a[1:0]", "top.y[2:1]") in pairs
-    assert ("top.b", "top.y[0]") in pairs
-    assert {r.id for r in tracer.trace_fanin("top.y[1]")} == set()
-    assert {r.id for r in tracer.trace_fanin("top.y[2]")} == set()
+    assert {r.id for r in tracer.trace_fanin("top.y[1]")} == {"top.a[0]"}
+    assert {r.id for r in tracer.trace_fanin("top.y[2]")} == {"top.a[1]"}
 
 
 def test_descending_wide_rhs_keeps_coarse_segment_fanin(tmp_path):
@@ -172,12 +172,12 @@ def test_descending_wide_rhs_keeps_coarse_segment_fanin(tmp_path):
         "endmodule\n")
     tracer = UnifiedTracer(sources={str(sv): sv.read_text()}, log_level="ERROR")
     tracer.build_graph()
-    # P215.3.2g: concat is non-applicable; a bit lookup resolves through the
-    # coarse segment carrier, not a fabricated per-bit identity.
-    assert {r.id for r in tracer.trace_fanin("top.y0[0]")} == {"top.a[1:0]"}
-    assert {r.id for r in tracer.trace_fanin("top.y0[1]")} == {"top.a[1:0]"}
-    assert {r.id for r in tracer.trace_fanin("top.y1[0]")} == {"top.a[3:2]"}
-    assert {r.id for r in tracer.trace_fanin("top.y1[1]")} == {"top.a[3:2]"}
+    # P215.4d R1/M1 supersedes the P215.3.2g coarse-only control: the wide
+    # concat RHS materializes canonical declared bits (P2-7 row).
+    assert {r.id for r in tracer.trace_fanin("top.y0[0]")} == {"top.a[0]"}
+    assert {r.id for r in tracer.trace_fanin("top.y0[1]")} == {"top.a[1]"}
+    assert {r.id for r in tracer.trace_fanin("top.y1[0]")} == {"top.a[2]"}
+    assert {r.id for r in tracer.trace_fanin("top.y1[1]")} == {"top.a[3]"}
 
 
 def test_ascending_part_select_bit_fanin_drops_duplicate_aggregate(tmp_path):

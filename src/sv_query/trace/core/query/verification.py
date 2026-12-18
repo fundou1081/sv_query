@@ -218,9 +218,9 @@ def _driver_edge_target_refs_unknown(graph, src: str, dst: str) -> bool:
                 return True
             return True
         if driver.unsupported == "missing_driver":
-            if _node_layout_authority_unknown(graph, src):
-                return True
-            continue
+            # Q7: a contractless edge is an explicit unknown target fact; never
+            # verify through a known source node on the other end.
+            return True
         if any(_ref_layout_unknown(graph, ref) for ref in driver.refs):
             return True
         if _ref_layout_unknown(graph, driver.dst_ref):
@@ -238,9 +238,8 @@ def _driver_edge_source_refs_unknown(graph, src: str, dst: str) -> bool:
                 return True
             return True
         if driver.unsupported == "missing_driver":
-            if _node_layout_authority_unknown(graph, src):
-                return True
-            continue
+            # Q7: contractless edge never verifies through a known source.
+            return True
         if any(getattr(ref, "id", None) == src
                and _ref_layout_unknown(graph, ref)
                for ref in driver.refs):
@@ -261,6 +260,22 @@ def _claim_has_unknown_driver_ref(graph, sid: str, did: str) -> bool:
     return False
 
 
+
+def _claim_has_missing_driver_contract(graph, sid: str, did: str) -> bool:
+    """Q7: a deciding contractless DRIVER edge is an explicit unknown fact."""
+    reachable = nx.descendants(graph, did) | {did}
+    for src in graph.predecessors(sid):
+        if src not in reachable:
+            continue
+        for edge in graph.get_edges(src, sid):
+            if edge.kind is not EdgeKind.DRIVER:
+                continue
+            driver = get_resolved_driver(edge)
+            if driver is not None and driver.unsupported == "missing_driver":
+                return True
+    return False
+
+
 def _claim_has_unknown_layout(graph, sid: str, did: str,
                               drivers: set[str]) -> bool:
     return (_node_layout_unknown(graph, sid)
@@ -277,7 +292,11 @@ def _typed_applicability_only_edge(edge) -> bool:
     extra = getattr(edge, "extra", None) or {}
     if getattr(edge, "kind", None) != EdgeKind.DRIVER:
         return False
-    if extra.get("typed_kind") is not None:
+    # Literal/replication typed children are value-producing; slice/bit typed
+    # children remain applicability-only (the R5/A02 port-connection guard must
+    # stay unchanged in P215.4d).
+    typed_kind = extra.get("typed_kind")
+    if typed_kind == "literal" or typed_kind == "replication":
         return False
     return (extra.get("typed_applicability_parent") is not None
             or extra.get("typed_parent") is not None)
@@ -357,6 +376,9 @@ def _claim_unknown_info(graph, sid: str, did: str, drivers: set[str]):
         return legacy.reason, legacy.kind, legacy
     if _instance_port_typed_fallback_unknown(graph, sid, did):
         unknown = make_unknown("port_connection_unresolved")
+        return unknown.reason, unknown.kind, unknown
+    if _claim_has_missing_driver_contract(graph, sid, did):
+        unknown = make_unknown("missing_driver_contract")
         return unknown.reason, unknown.kind, unknown
     if _claim_has_unknown_layout(graph, sid, did, drivers):
         unknown = make_unknown("unknown_layout")
@@ -456,6 +478,15 @@ def verify_driver(tracer, graph, claim: dict, resolve) -> dict:
     if error is not None:
         return error
     dtarget = _target_from_resolve(graph, drv, resolve)
+    # Q7: a deciding contractless/missing_driver edge is an explicit contract
+    # unknown, which wins over the unresolved driver-endpoint layout kind.
+    if (starget.ok and dtarget.ok and starget.node is not None
+            and dtarget.node is not None
+            and _claim_has_missing_driver_contract(
+                graph, starget.node.id, dtarget.node.id)):
+        unknown = make_unknown("missing_driver_contract")
+        return claim_result(claim, "unknown", reason=unknown.reason,
+                            unknown_kind=unknown.kind, query_unknown=unknown)
     error = _target_unknown_claim(claim, dtarget)
     if error is not None:
         return error
@@ -476,6 +507,14 @@ def verify_driver(tracer, graph, claim: dict, resolve) -> dict:
         return claim_result(claim, "verified", evidence=[
             {"kind": "fanin", "signal": sid, "driver": did,
              "transitive": depth is None}])
+    # Q3 base coverage: a bit/slice source under an exact base driver is a
+    # verified claim through that base assignment (e.g. w<-a[3] when w=a).
+    dnode = graph.get_node(did)
+    dparent = getattr(dnode, "parent", None) if dnode is not None else None
+    if dparent and dparent in drivers and getattr(dnode, "parent_bit_start", None) is not None:
+        return claim_result(claim, "verified", evidence=[
+            {"kind": "fanin_coverage", "signal": sid, "driver": did,
+             "base": dparent}])
     if _subdriver_claim_unknown(graph, starget.node, dtarget.node, drivers):
         unknown = make_unknown("coarse_non_applicable_edge")
         return claim_result(claim, "unknown", reason=unknown.reason,

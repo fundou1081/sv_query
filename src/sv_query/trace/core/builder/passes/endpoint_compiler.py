@@ -21,7 +21,12 @@ from ...graph.typed_parent import (
     marker_matches_parent,
     typed_parent_identity,
 )
-from ...semantic.driver_contract import get_resolved_driver
+from ...semantic.driver_contract import (
+    DriverRef,
+    ResolvedDriver,
+    attach_resolved_driver,
+    get_resolved_driver,
+)
 from ..context import GraphBuildContext
 
 
@@ -286,6 +291,10 @@ def _destination_layout_refused(driver) -> bool:
 def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
     if edge.kind != EdgeKind.DRIVER:
         return None
+    # P215.4d M1: a concat parent/bit edge already carries the exact canonical
+    # materialization; the typed stage must not re-derive/duplicate it.
+    if (edge.extra or {}).get("concat_materialized"):
+        return None
     # Refuse a whole multidimensional packed value before every endpoint shape
     # (literal/repeat included): it has no flat bit identity yet.
     if _has_unexpandable_packed_ref(get_resolved_driver(edge)):
@@ -435,6 +444,48 @@ def _record_existing_typed(existing: list[TraceEdge],
     return True
 
 
+def _bit_driver_ref(graph, node_id: str, *, parent: str | None,
+                    index: int | None) -> DriverRef:
+    """Per-bit ref fact for a synthesized typed endpoint (M5 contract writer).
+
+    Width/signed come from the materialized node; the select is the declared
+    single-bit index.  No name/suffix parsing.
+    """
+    node = graph.get_node(node_id)
+    width = getattr(node, "width", None) if node is not None else None
+    signed = getattr(node, "is_signed", None) if node is not None else None
+    if isinstance(width, (tuple, list)) and len(width) >= 2:
+        width = (int(width[0]), int(width[1]))
+    else:
+        width = None
+    return DriverRef(
+        id=node_id, base_id=parent or node_id, width=width, signed=signed,
+        array_element=False, dynamic=False,
+        select=("bit", index, index) if parent is not None and index is not None
+        else None,
+        packed_dims=0)
+
+
+def _typed_child_driver(graph, edge: TraceEdge,
+                        mapping: BitMapping) -> ResolvedDriver:
+    """Complete DriverRef/endpoints contract for one synthesized typed bit edge."""
+    dst_ref = _bit_driver_ref(graph, mapping.dst, parent=mapping.dst_parent,
+                              index=mapping.dst_index)
+    constant = (mapping.literal or mapping.fill
+                or _parse_literal(mapping.src) is not None)
+    if constant:
+        return ResolvedDriver(
+            dst=mapping.dst, dst_ref=dst_ref, constants=(mapping.src,),
+            condition=edge.condition, source_text="",
+            direct_copy=True, segments=())
+    src_ref = _bit_driver_ref(graph, mapping.src, parent=mapping.src_parent,
+                              index=mapping.src_index)
+    return ResolvedDriver(
+        dst=mapping.dst, dst_ref=dst_ref, refs=(src_ref,),
+        condition=edge.condition, source_text="", direct_copy=True,
+        segments=())
+
+
 def apply_endpoint_edge(graph, edge: TraceEdge) -> int:
     """Create bit nodes/edges for one compiled edge; returns edges added."""
     mappings = _compile_edge(graph, edge)
@@ -455,13 +506,20 @@ def apply_endpoint_edge(graph, edge: TraceEdge) -> int:
         if any(_same_parent_assignment(e, edge) for e in existing):
             continue
         extra = _typed_parent_extra(edge)
-        graph.add_trace_edge(TraceEdge(
+        extra.setdefault("typed_kind",
+                         "literal" if mapping.literal else
+                         "replication" if mapping.replication else
+                         "slice" if (mapping.src_parent or mapping.dst_parent)
+                         else "bit")
+        child = TraceEdge(
             src=mapping.src, dst=mapping.dst, kind=EdgeKind.DRIVER,
             assign_type=edge.assign_type or "continuous",
             condition=edge.condition,
             condition_chain=list(edge.condition_chain),
             source_location=edge.source_location,
-            extra=extra))
+            extra=extra)
+        attach_resolved_driver(child, _typed_child_driver(graph, edge, mapping))
+        graph.add_trace_edge(child)
         added += 1
     return added
 

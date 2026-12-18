@@ -130,21 +130,21 @@ endmodule
     assert _claim(sv, type="driver", signal="top.p.a",
                   driver="top.x", transitive=True)["status"] == "verified"
 
+    # P215.4d R1/M1: p.b is the exact literal-zero member; p.a is x.
     row = _fanin(sv, "top.p.b")
-    assert row["drivers"] == []
-    assert row["driver_count"] == 0
+    assert [d["id"] for d in row["drivers"]] == ["8'd0"]
+    assert row["driver_count"] == 1
     assert row["precision"] == "bus"
     assert _claim(sv, type="driver", signal="top.p.b",
                   driver="top.x", transitive=True)["status"] == "contradicted"
 
     row = _fanin(sv, "top.p.b[0]")
-    assert row["drivers"] == []
-    assert row["precision"] == "unknown"
-    assert row["resolution"] == "bit_unknown"
-    assert row["driver_count"] == 0
-    assert row["query_unknown"]["kind"] == "bit_node_missing"
+    assert [d["id"] for d in row["drivers"]] == ["1'b0"]
+    assert row["precision"] == "bit"
+    assert row["resolution"] == "exact"
+    assert row["driver_count"] == 1
     assert _claim(sv, type="driver", signal="top.p.b[0]",
-                  driver="1'b0")["status"] == "unknown"
+                  driver="1'b0")["status"] == "verified"
 
 
 def test_unread_struct_member_stats_exclude_parent_source(tmp_path):
@@ -157,8 +157,8 @@ module top(input logic [7:0] x, output logic [7:0] ya);
 endmodule
 """)
     row = _fanin(sv, "top.p.b")
-    assert row["drivers"] == []
-    assert row["driver_count"] == 0
+    assert [d["id"] for d in row["drivers"]] == ["8'd0"]
+    assert row["driver_count"] == 1
     assert row["driver_conflict"] == "none"
 
 
@@ -220,14 +220,17 @@ endmodule
     assert row["driver_count"] == 1
     assert row["driver_conflict"] == "none"
 
+    # P215.4d R2/M4 closes the outer slice bridge: top.y[4] now resolves
+    # exactly through the declared slice mapping y[4] <- u_sub.y[0].
     outer = _fanin(sv, "top.y[4]")
-    assert outer["drivers"] == []
-    assert outer["precision"] == "unknown"
-    assert outer["query_unknown"]["kind"] == "unknown_layout"
+    assert {d["id"] for d in outer["drivers"]} == {
+        "top.u_sub.a[0]", "top.a[0]"}
+    assert outer["precision"] == "bit"
+    assert "query_unknown" not in outer
 
 
 def test_whole_bus_override_remains_registered_boundary(tmp_path):
-    """Whole-target slice override exposure is not claimed by P215.4b."""
+    """P215.4d F-WHOLE-OVERRIDE: whole target includes the explicit override."""
     sv = _fixture(tmp_path, "whole_override.sv", """module top();
   logic [7:0] a;
   logic [7:0] w;
@@ -236,7 +239,7 @@ def test_whole_bus_override_remains_registered_boundary(tmp_path):
 endmodule
 """)
     row = _fanin(sv, "top.w")
-    assert {d["id"] for d in row["drivers"]} == {"top.a", "top.a[3]"}
+    assert {d["id"] for d in row["drivers"]} == {"top.a", "top.a[4]"}
     assert row["driver_conflict"] == "possible"
     row = _fanin(sv, "top.w[3]")
     assert {d["id"] for d in row["drivers"]} == {"top.a[3]", "top.a[4]"}

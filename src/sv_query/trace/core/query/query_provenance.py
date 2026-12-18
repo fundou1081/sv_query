@@ -12,13 +12,17 @@ from typing import Any
 
 from .bit_algebra import parse_const_token
 
-# Closed 21-kind query unknown enum with deterministic reason text.
+# Closed 22-kind query unknown enum with deterministic reason text.  The
+# P215.4d additive kind is ``legacy_snapshot_exactness_layout``; the existing 21
+# kinds keep their semantics.
 REASON_TEXT = {
     "legacy_snapshot_port_layout": "legacy snapshot port layout is untrusted",
     "legacy_snapshot_element_layout": "legacy snapshot element layout is untrusted",
     "legacy_snapshot_expression_layout": "legacy snapshot expression layout is untrusted",
     "legacy_snapshot_procedural_layout": "legacy snapshot procedural layout is untrusted",
     "legacy_snapshot_typed_applicability": "legacy snapshot typed applicability is untrusted",
+    "legacy_snapshot_exactness_layout": (
+        "legacy snapshot lacks P215.4d fact-family authority; explicit unknown"),
     "bit_node_missing": "bit node missing; explicit unknown (no parent-bus fallback)",
     "packed_element_missing": "packed element node missing; explicit unknown",
     "array_element_missing": "unpacked array element missing; explicit unknown",
@@ -44,6 +48,7 @@ REASON_RANK = {
         "legacy_snapshot_expression_layout",
         "legacy_snapshot_procedural_layout",
         "legacy_snapshot_typed_applicability",
+        "legacy_snapshot_exactness_layout",
         "bit_node_missing",
         "packed_element_missing",
         "array_element_missing",
@@ -243,13 +248,34 @@ def _legacy_element_node(node) -> bool:
                 or getattr(node, "parent", None) is not None)
 
 
+def _legacy_element_candidates(node_id, ref):
+    """Per-candidate ``(node_id, ref)`` pairs for the element legacy predicate.
+
+    A semantic candidate's own ``ref.select`` check is skipped together with its
+    node check (R11): a semantic element node is current, so a select on the same
+    candidate must not resurrect the legacy token.  Non-semantic/missing
+    candidates still check both node and select.
+    """
+    out = []
+    ref_id = getattr(ref, "id", None) if ref is not None else None
+    if node_id:
+        out.append((node_id, ref if ref is not None and ref_id == node_id else None))
+    if ref_id and ref_id != node_id:
+        out.append((ref_id, ref))
+    return out
+
+
 def _legacy_element_pred(graph, node_id, ref) -> bool:
-    for cand_id in (node_id, getattr(ref, "id", None) if ref is not None else None):
+    for cand_id, cand_ref in _legacy_element_candidates(node_id, ref):
         node = _get_node(graph, cand_id) if graph is not None and cand_id else None
+        if node is not None and _extra(node).get("layout_source") == "semantic":
+            continue
         if node is not None and _legacy_element_node(node):
             return True
-        if ref is not None and getattr(ref, "select", None) is not None:
+        if cand_ref is not None and getattr(cand_ref, "select", None) is not None:
             return True
+    if not _legacy_element_candidates(node_id, ref) and ref is not None:
+        return getattr(ref, "select", None) is not None
     return False
 
 
@@ -312,12 +338,157 @@ def _legacy_typed_applicability_pred(graph, node_id) -> bool:
     return False
 
 
+def _expr_has_op(tree, op: str) -> bool:
+    if not isinstance(tree, dict):
+        return False
+    if tree.get("op") == op:
+        return True
+    children = tree.get("children")
+    if isinstance(children, list):
+        return any(_expr_has_op(child, op) for child in children)
+    return False
+
+
+def _signal_matches(node_id: str, signal: str) -> bool:
+    """Conservative suffix/equality match used only by legacy guards.
+
+    Iron rule 15 note: this is a string judgment, but it is confined to legacy
+    snapshot evidence where a false positive only adds an explicit UNKNOWN
+    (never an exact answer); no new semantics are derived from it.
+    """
+    if not node_id or not signal:
+        return False
+    tail = "." + signal
+    return node_id == signal or (
+        len(node_id) > len(tail) and node_id[-len(tail):] == tail)
+
+
+def _assignment_reaches(graph, node_id: str):
+    """Assignments whose LHS signal names ``node_id`` (legacy evidence only)."""
+    assignments = getattr(graph, "assignments", None) or {}
+    for assignment in assignments.values():
+        lhs = getattr(assignment, "lhs", None)
+        signal = getattr(lhs, "signal", "") if lhs is not None else ""
+        if _signal_matches(node_id, signal):
+            yield assignment
+
+
+def _legacy_concat_pred(graph, node_id, ref) -> bool:
+    """Target/parent/member depends on concat IR / LHS-concat / literal shape."""
+    if not node_id:
+        return False
+    node = _get_node(graph, node_id)
+    if node is not None and (_extra(node).get("concat_layout")
+                             or _extra(node).get("concat")):
+        return True
+    for assignment in _assignment_reaches(graph, node_id):
+        if _expr_has_op(getattr(assignment, "lhs", None), "Concat"):
+            return True
+        if _expr_has_op(getattr(assignment, "rhs", None), "Concat"):
+            return True
+    trees = getattr(graph, "_expr_trees", None) or {}
+    for key, tree in trees.items():
+        if _signal_matches(node_id, key) and _expr_has_op(tree, "Concat"):
+            return True
+    return False
+
+
+def _con_edges(graph, node_id):
+    out = []
+    if not node_id or node_id not in graph:
+        return out
+    for src in graph.predecessors(node_id):
+        for edge in graph.get_edges(src, node_id):
+            if getattr(getattr(edge, "kind", None), "name", "") == "CONNECTION":
+                out.append((src, node_id, edge))
+    for dst in graph.successors(node_id):
+        for edge in graph.get_edges(node_id, dst):
+            if getattr(getattr(edge, "kind", None), "name", "") == "CONNECTION":
+                out.append((node_id, dst, edge))
+    return out
+
+
+def _legacy_bridge_pred(graph, node_id, ref) -> bool:
+    """Target/edge is a bridge placeholder/node or bridge CONNECTION shape."""
+    if not node_id:
+        return False
+    node = _get_node(graph, node_id)
+    if node is not None:
+        extra = _extra(node)
+        if extra.get("bridge_layout") or extra.get("bridge"):
+            return True
+        if extra.get("placeholder") and _width_tuple(node) is None:
+            return True
+    for _src, _dst, _edge in _con_edges(graph, node_id):
+        if _width_tuple(node) is None:
+            return True
+    return False
+
+
+def _legacy_array_pred(graph, node_id, ref) -> bool:
+    """Target is an unpacked-array root/element/array_count shape."""
+    if not node_id:
+        return False
+    node = _get_node(graph, node_id)
+    if node is None:
+        return False
+    extra = _extra(node)
+    if extra.get("is_array") or extra.get("array_element"):
+        return True
+    if extra.get("array_count") is not None:
+        return True
+    return _is_unpacked_array_base(graph, node)
+
+
+def _driver_ref_incomplete(ref) -> bool:
+    return getattr(ref, "width", None) is None or getattr(ref, "signed", None) is None
+
+
+def _legacy_driver_pred(graph, node_id, ref) -> bool:
+    """Deciding DRIVER edge lacks a contract or an incomplete DriverRef."""
+    from ..semantic.driver_contract import get_resolved_driver
+    if not node_id or node_id not in graph:
+        return False
+    for src in graph.predecessors(node_id):
+        for edge in graph.get_edges(src, node_id):
+            if getattr(getattr(edge, "kind", None), "name", "") != "DRIVER":
+                continue
+            driver = get_resolved_driver(edge)
+            if driver is None:
+                return True
+            if (driver.unsupported == "missing_driver"
+                    or driver.unsupported == "no_resolved_driver"):
+                return True
+            if not driver.refs and not driver.constants:
+                return True
+            refs = list(driver.refs)
+            if driver.dst_ref is not None:
+                refs.append(driver.dst_ref)
+            if any(_driver_ref_incomplete(r) for r in refs):
+                return True
+    # Initializer target evidenced in the typed IR with no resolved driver edge.
+    # Net-init has no assignment whose LHS is the target; its initializer is
+    # recorded only in ``_expr_trees`` (design M7/T15 requires this evidence).
+    if not list(graph.predecessors(node_id)):
+        for _assignment in _assignment_reaches(graph, node_id):
+            return True
+        trees = getattr(graph, "_expr_trees", None) or {}
+        for key in trees:
+            if _signal_matches(node_id, key):
+                return True
+    return False
+
+
 _LEGACY_CHECKS = (
     ("legacy_port_layout", "legacy_snapshot_port_layout"),
     ("legacy_element_layout", "legacy_snapshot_element_layout"),
     ("legacy_expression_layout", "legacy_snapshot_expression_layout"),
     ("legacy_procedural_layout", "legacy_snapshot_procedural_layout"),
     ("legacy_typed_applicability", "legacy_snapshot_typed_applicability"),
+    ("legacy_concat_layout", "legacy_snapshot_exactness_layout"),
+    ("legacy_bridge_layout", "legacy_snapshot_exactness_layout"),
+    ("legacy_array_element_layout", "legacy_snapshot_exactness_layout"),
+    ("legacy_driver_contract_layout", "legacy_snapshot_exactness_layout"),
 )
 
 
@@ -331,10 +502,36 @@ def evaluate_legacy_unknown(graph, node_id=None, ref=None, edges=None) -> QueryU
         "legacy_expression_layout": lambda: _legacy_expression_pred(graph, node_id, ref, edges),
         "legacy_procedural_layout": lambda: _legacy_procedural_pred(graph, node_id),
         "legacy_typed_applicability": lambda: _legacy_typed_applicability_pred(graph, node_id),
+        "legacy_concat_layout": lambda: _legacy_concat_pred(graph, node_id, ref),
+        "legacy_bridge_layout": lambda: _legacy_bridge_pred(graph, node_id, ref),
+        "legacy_array_element_layout": lambda: _legacy_array_pred(graph, node_id, ref),
+        "legacy_driver_contract_layout": lambda: _legacy_driver_pred(graph, node_id, ref),
     }
     for flag, kind in _LEGACY_CHECKS:
         if getattr(graph, flag, False) and predicates[flag]():
             return make_unknown(kind)
+    return None
+
+
+def driver_contract_unknown(edge) -> QueryUnknown | None:
+    """Q7: contractless / explicit ``missing_driver`` DRIVER edge -> UNKNOWN.
+
+    Unsupported-specific reasons (``function_summary``/``dynamic_source``/
+    ``unresolved_source``/...) keep their existing marker/unknown behavior and
+    are not remapped here.
+    """
+    from ..semantic.driver_contract import get_resolved_driver
+    if edge is None:
+        return None
+    driver = get_resolved_driver(edge)
+    # Q7 exception (documented): a missing ``resolved_driver`` on a frozen or
+    # synthetic graph keeps the prior source-layout classification (the 4c
+    # closed-placeholder control).  Fresh builds always attach an explicit
+    # ``missing_driver`` disposition, so this is not a fresh-build bypass.
+    if driver is None:
+        return None
+    if driver.unsupported == "missing_driver":
+        return make_unknown("missing_driver_contract")
     return None
 
 
@@ -500,7 +697,9 @@ def _packed_member_parent(graph, node):
 
 
 def _packed_member_span_ok(width, bit_range, pbs, pbe) -> bool:
-    if width is None or bit_range is None or pbs is None or pbe is None:
+    # ``bit_range`` is display metadata; the declared parent span
+    # (parent_bit_start/end) is the semantic member fact (M2).
+    if width is None or pbs is None or pbe is None:
         return False
     if not isinstance(pbs, int) or not isinstance(pbe, int):
         return False
@@ -509,6 +708,10 @@ def _packed_member_span_ok(width, bit_range, pbs, pbe) -> bool:
 
 
 def _parent_bounds_trusted(parent, p_width) -> bool:
+    # A placeholder ``None``/``(1,0)`` parent is non-authoritative; it must not
+    # reject a member whose own declared span is known (M2 §3.6).
+    if p_width is None or p_width == (1, 0):
+        return True
     p_pbs = getattr(parent, "parent_bit_start", None)
     p_pbe = getattr(parent, "parent_bit_end", None)
     if p_pbs is None and p_pbe is None:
@@ -522,6 +725,15 @@ def _parent_bounds_trusted(parent, p_width) -> bool:
 def _packed_member_parent_bounds_ok(parent, pbs, pbe) -> bool:
     p_width = _width_tuple(parent)
     if p_width is None or not _parent_bounds_trusted(parent, p_width):
+        return True
+    # A legacy ``(1,0)`` placeholder parent carries no declared width authority;
+    # it must not reject a member with a known declared span (M2).  The member's
+    # own width/span remains the exact fact.
+    parent_extra = _extra(parent)
+    if ((p_width == (1, 0) or parent_extra.get("placeholder"))
+            and not (parent_extra.get("packed_member")
+                     or parent_extra.get("layout_source") == "semantic"
+                     or parent_extra.get("is_array"))):
         return True
     parent_max = abs(p_width[0] - p_width[1])
     lo, hi = sorted((pbs, pbe))

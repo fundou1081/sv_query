@@ -43,7 +43,9 @@ def test_binder_stats_account_for_every_driver(monkeypatch):
     tracer.build_graph(use_cache=False)
     stats = tracer._endpoint_bind_stats
     assert isinstance(stats, BindStats)
-    assert stats.bound == 3
+    # P215.4d Phase 0B: the literal net-init widening plus synthesized typed
+    # child edges carry complete contracts, so 11 DRIVER edges bind (was 3).
+    assert stats.bound == 11
     assert stats.missing_driver == 0
 
 

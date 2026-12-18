@@ -215,7 +215,7 @@ endmodule
     assert data["result"]["signals"][0]["drivers"] == []
 
 
-def test_a03_whole_struct_concat_source_not_member_expanded(tmp_path):
+def test_a03_whole_struct_concat_source_projects_literal_member(tmp_path):
     sv = tmp_path / "concat.sv"
     sv.write_text("""typedef struct packed { logic [7:0] a; logic [7:0] b; } t_t;
 module top(input logic [7:0] x, output logic [15:0] z);
@@ -224,9 +224,11 @@ module top(input logic [7:0] x, output logic [15:0] z);
   assign z = p;
 endmodule
 """)
+    # P215.4d R1/M1 supersedes the P215.3.2g negative: the concat literal
+    # segment is now an exact member fact p.b = 8'd0 (x still not a driver).
     rc, data = _run("drivers", "top.p.b", "--file", str(sv))
     assert rc == 0, data
-    assert data["result"]["signals"][0]["drivers"] == []
+    assert {d["id"] for d in data["result"]["signals"][0]["drivers"]} == {"8'd0"}
     proc = subprocess.run(
         [sys.executable, "run_cli.py", "verify", "claim", "--file", str(sv),
          "--claim", '{"type":"driver","signal":"top.p.b","driver":"top.x",'

@@ -12,7 +12,7 @@ from importlib import metadata
 
 from sv_query.session import PACKAGE_VERSION
 
-GRAPH_SEMANTICS_VERSION = "79"  # P215.3.2g: legacy DRIVER producer deleted; graph shape delta
+GRAPH_SEMANTICS_VERSION = "83"  # P215.4d Phase 0B: typed-edge/net-init driver contracts
 GRAPH_CAPABILITY = "graph"
 
 

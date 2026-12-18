@@ -97,11 +97,14 @@ class SignalTracer(SignalTraversal):
         unknown = merge_unknown(fin.unknown, fan.unknown)
         target = resolve_target(self.graph, signal_id)
         layout = classify_node(self.graph, target.resolved_signal or signal_id)
-        precision = layout.precision
+        # M6/P2-7: an outcome-level unknown wins over the node layout precision.
+        precision = "unknown" if unknown is not None else layout.precision
         confidence = self._confidence(
             signal_id, list(fin.nodes), fin, precision=precision)
         if unknown is not None:
             confidence = "uncertain"
+            # M6/P2-7: an outcome unknown always wins over layout precision.
+            precision = "unknown"
         return SignalChain(root=signal_id, drivers=list(fin.nodes),
                            loads=list(fan.nodes), confidence=confidence,
                            precision=precision, query_unknown=unknown)
@@ -136,6 +139,10 @@ class SignalTracer(SignalTraversal):
         signal_id, _target, early = self._resolve_fanout_target(signal, module)
         if early is not None:
             return early
+        # M6/Q2: a target-level packed-member (or other) unknown absorbs every
+        # projected load; fanout returns exact-only empty + the target unknown.
+        if _target is not None and _target.unknown is not None:
+            return QueryOutcome((), _target.unknown)
         _orig_bit = semantic_bit_index(self.graph, signal_id)
         allowed_kinds = self._fanout_allowed_kinds(
             include_clock, include_reset, include_conditional)
@@ -166,14 +173,12 @@ class SignalTracer(SignalTraversal):
         signal_id = target.resolved_signal or signal_id
         pm_parent = packed_member_unknown_parent(self.graph, signal_id)
         if pm_parent is not None:
-            target = type(target)(
-                requested=target.requested,
-                resolved_signal=target.resolved_signal,
-                resolution=target.resolution, ok=target.ok,
-                node=target.node,
-                unknown=merge_unknown(
-                    target.unknown,
-                    make_unknown("packed_member_unknown_mapping", [pm_parent])))
+            # Q2/M6: target-level packed-member unknown absorbs parent-derived
+            # loads; exact-only empty list + explicit unknown.
+            unknown = merge_unknown(
+                target.unknown,
+                make_unknown("packed_member_unknown_mapping", [pm_parent]))
+            return signal_id, target, QueryOutcome((), unknown)
         return signal_id, target, None
 
     @staticmethod
@@ -273,7 +278,20 @@ class SignalTracer(SignalTraversal):
             unknown = merge_unknown(
                 target.unknown,
                 make_unknown("packed_member_unknown_mapping", [pm_parent]))
-            return QueryOutcome((), unknown)
+            # T6: independently proven direct facts are retained under the
+            # additional parent unknown (fanout still returns empty+unknown).
+            from ..semantic.driver_contract import get_resolved_driver
+            direct = []
+            for src in self.graph.predecessors(signal_id):
+                for edge in self.graph.get_edges(src, signal_id):
+                    if edge.kind != EdgeKind.DRIVER:
+                        continue
+                    driver = get_resolved_driver(edge)
+                    node = self.graph.get_node(src)
+                    if (driver is not None and not driver.unsupported
+                            and node is not None):
+                        direct.append(node)
+            return QueryOutcome(tuple(direct), unknown)
         allow_cross = (module is None) if allow_cross_module is None else allow_cross_module
         scope_prefix = self._scope_prefix_for(signal_id, allow_cross)
         unknowns: list = []
@@ -287,7 +305,50 @@ class SignalTracer(SignalTraversal):
                 signal_id, max_depth=depth, allow_cross_module=allow_cross,
                 scope_prefix=scope_prefix, unknowns=unknowns)
         self._append_control_drivers(signal_id, result, include_clock, include_reset)
+        ids = {n.id for n in result}
+        result = [n for n in result
+                  if not self._concat_child_covered_by_parent(n, ids)]
+        result = self._whole_target_override_projection(signal_id, result)
         return QueryOutcome(tuple(result), _merge_unknowns(unknowns))
+
+    def _whole_target_override_projection(self, target_id, result):
+        """M3/Q3: whole target = base source(s) + explicit bit/slice overrides.
+
+        Base-derived bit children are covered by their whole source; explicit
+        override facts (real extractor edges, not typed applicability children)
+        are appended, so `w=a; w[3]=a[4]` yields [top.a, top.a[4]].
+        """
+        target = self.graph.get_node(target_id)
+        if target is None:
+            return result
+        width = getattr(target, "width", None)
+        extra = target.extra or {}
+        if (not isinstance(width, (tuple, list))
+                or abs(int(width[0]) - int(width[1])) + 1 <= 1
+                or extra.get("packed_member") or extra.get("array_element")):
+            return result
+        base_ids = {n.id for n in result}
+        kept = [n for n in result
+                if getattr(n, "parent", None) not in base_ids]
+        seen = {n.id for n in kept}
+        prefix = target_id + "["
+        for node_id in list(self.graph.nodes()):
+            if node_id == target_id or node_id[:len(prefix)] != prefix:
+                continue
+            node = self.graph.get_node(node_id)
+            if node is None or getattr(node, "parent", None) != target_id:
+                continue
+            for src in self.graph.predecessors(node_id):
+                for edge in self.graph.get_edges(src, node_id):
+                    if edge.kind != EdgeKind.DRIVER:
+                        continue
+                    if (edge.extra or {}).get("typed_applicability_parent"):
+                        continue
+                    src_node = self.graph.get_node(src)
+                    if src_node is not None and src not in seen:
+                        kept.append(src_node)
+                        seen.add(src)
+        return kept
 
     def trace_fanin(self, signal: str, module: str = None, depth: int | None = None,
                     allow_cross_module: bool | None = None,

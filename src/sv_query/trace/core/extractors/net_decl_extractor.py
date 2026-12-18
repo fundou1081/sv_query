@@ -31,6 +31,11 @@
 from typing import Any, Callable
 
 from ..graph.models import EdgeKind, NodeKind, SignalSource, SourceLocation, TraceNode
+from ..semantic.driver_contract import (
+    DriverRef,
+    ResolvedDriver,
+    attach_resolved_driver,
+)
 from ..semantic.layout_resolver import repair_known_layout, signal_layout
 
 
@@ -235,6 +240,21 @@ def _emit_driver_edges(
         本次发射的边数
     """
     count = 0
+    literals = _constant_net_init(init) if not rhs_signals else None
+    if literals is not None:
+        _ensure_literal_node(result, literals)
+        append_edge(
+            result,
+            src=literals,
+            dst=lhs_id,
+            kind=EdgeKind.DRIVER,
+            assign_type="continuous",
+            expression=literals,
+            source_location=source_location,
+        )
+        _attach_net_driver(result, _last_edge(result), lhs_id,
+                           constants=(literals,))
+        return 1
     for src_name in rhs_signals:
         src_id = f"{module_name}.{src_name}"
         ensure_signal_node(result, src_id, src_name, module_name)
@@ -260,5 +280,86 @@ def _emit_driver_edges(
             ),
             source_location=source_location,
         )
+        _attach_net_driver(result, _last_edge(result), lhs_id,
+                           refs=(src_id,),
+                           direct_copy=(rhs_expr_str == src_name))
         count += 1
     return count
+
+
+def _constant_net_init(init) -> str | None:
+    """Canonical literal token for a constant net initializer, else None.
+
+    Uses the semantic ``constant`` text (already canonical ``W'dVALUE``); an
+    unsized/x/z literal stays unresolved (no fabricated value).
+    """
+    text = str(getattr(init, "constant", "") or "")
+    if not text:
+        return None
+    from ..builder.passes.endpoint_compiler import parse_literal
+    if parse_literal(text) is None:
+        return None
+    return text
+
+
+def _ensure_literal_node(result, token: str) -> None:
+    from ..builder.passes.endpoint_compiler import parse_literal
+    parsed = parse_literal(token)
+    if parsed is None:
+        return
+    width = parsed[0]
+    for node in result.nodes:
+        if node.id == token:
+            return
+    result.nodes.append(TraceNode(
+        id=token, name=token, module="", kind=NodeKind.CONST,
+        width=(0, 0) if width == 1 else (width - 1, 0),
+        is_signed=parsed[2]))
+
+
+def _find_result_node(result, node_id: str):
+    for node in result.nodes:
+        if node.id == node_id:
+            return node
+    return None
+
+
+def _driver_ref(result, node_id: str) -> DriverRef:
+    node = _find_result_node(result, node_id)
+    width = getattr(node, "width", None) if node is not None else None
+    signed = getattr(node, "is_signed", None) if node is not None else None
+    if isinstance(width, (tuple, list)) and len(width) >= 2:
+        width = (int(width[0]), int(width[1]))
+    else:
+        width = None
+    return DriverRef(id=node_id, base_id=node_id, width=width, signed=signed,
+                     array_element=False, dynamic=False, select=None,
+                     packed_dims=1)
+
+
+def _last_edge(result):
+    return result.edges[-1] if result.edges else None
+
+
+def _attach_net_driver(result, edge, lhs_id: str, *, refs=(), constants=(),
+                       direct_copy: bool = True):
+    """M5: supported net-init edge gets a complete DriverRef contract.
+
+    An unresolved source (width None) or an unpacked array element keeps the
+    graph edge contractless so unsupported/real net-inits stay explicit
+    ``missing_driver`` (3.3b control); no fabricated width is attached.
+    """
+    if edge is None or getattr(getattr(edge, "kind", None), "name", "") != "DRIVER":
+        return
+    if refs:
+        for ref in refs:
+            node = _find_result_node(result, ref)
+            if node is None or getattr(node, "width", None) is None:
+                return
+            if (getattr(node, "extra", None) or {}).get("array_element"):
+                return
+    driver = ResolvedDriver(
+        dst=lhs_id, dst_ref=_driver_ref(result, lhs_id),
+        refs=tuple(_driver_ref(result, ref) for ref in refs),
+        constants=tuple(constants), direct_copy=direct_copy)
+    attach_resolved_driver(edge, driver)

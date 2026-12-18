@@ -53,15 +53,13 @@ def test_scope_driver_dispositions_account_for_every_edge():
     stats = tracer._endpoint_bind_stats
     assert stats.missing_driver == 0
     assert stats.skipped == 0
-    # P215.3.2e-2 WIP (W-P1-1): the function-return edge `m_usercall.f ->
-    # m_usercall.y` now re-binds with semantic endpoints, moving one edge from
-    # `unresolved_source` to bound (57 -> 58); every other disposition is
-    # unchanged and the invariant above proves no bound edge lacks endpoints.
-    assert stats.bound == 58
-    # P215.3.2f: Option A types more compilable DRIVER edges (ports/always).
-    # Their synthetic bit children are explicit ``missing_driver`` edges, so
-    # the count rises 8 -> 19; the accounting invariant still holds.
-    assert tags == {"": 58, "function_summary": 9, "missing_driver": 19,
+    # P215.4d enumerated delta: the M5 contract writer binds the former typed
+    # children, and 1-bit concat operands now use the whole signal node
+    # (77 -> 79 bound; no fabricated [0] aliases).  Unsupported-specific
+    # reasons are unchanged: function_summary 9, unresolved_source 1,
+    # dynamic_source 1.
+    assert stats.bound == 79
+    assert tags == {"": 79, "function_summary": 9,
                     "unresolved_source": 1, "dynamic_source": 1}
     assert stats.bound + stats.unsupported == sum(tags.values())
 
@@ -72,13 +70,10 @@ def test_struct_driver_dispositions():
     _assert_dispositioned(graph)
     tags = Counter(get_resolved_driver(edge).unsupported
                    for edge in _driver_edges(graph))
-    # The class-1 typed BUS copy (p2 = p1) contributes 16 bit edges without a
-    # semantic driver; the binder marks them explicitly, like legacy bits.
-    # P215.3.2e-1 adaptation: per-leaf DriverRef metadata now carries the whole
-    # member source width/base id, so the two struct-member copies bind
-    # (binding_unavailable 2 -> 0, bound 4 -> 6); the missing_driver count is
-    # unchanged.
-    assert tags == {"": 6, "missing_driver": 16}
+    # P215.4d Phase 0B (enumerated delta): the 16 synthesized struct-copy bit
+    # children now carry the M5 typed-edge contract, so all 22 DRIVER edges have
+    # a complete contract (6 -> 22 bound, 16 -> 0 missing_driver).
+    assert tags == {"": 22}
     # Proof the newly-bound edges follow the single applicability authority:
     # the bus member copy is typed under Option A; the coarse member output
     # copy is not.

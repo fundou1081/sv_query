@@ -163,7 +163,11 @@ class SnapshotManager:
              element_layout_authority: str | None = None,
              expression_layout_authority: str | None = None,
              procedural_layout_authority: str | None = None,
-             typed_applicability_authority: str | None = None) -> str:
+             typed_applicability_authority: str | None = None,
+             concat_layout_authority: str | None = None,
+             bridge_layout_authority: str | None = None,
+             array_element_authority: str | None = None,
+             driver_contract_authority: str | None = None) -> str:
         """[Golden] 保存快照
 
         Args:
@@ -198,6 +202,10 @@ class SnapshotManager:
         _set_marker(data, "procedural_layout_authority", procedural_layout_authority)
         _set_marker(data, "typed_applicability_authority",
                     typed_applicability_authority)
+        _set_marker(data, "concat_layout_authority", concat_layout_authority)
+        _set_marker(data, "bridge_layout_authority", bridge_layout_authority)
+        _set_marker(data, "array_element_authority", array_element_authority)
+        _set_marker(data, "driver_contract_authority", driver_contract_authority)
 
         payload = json.dumps(data, indent=2, ensure_ascii=False)
         size_bytes = len(payload.encode("utf-8"))

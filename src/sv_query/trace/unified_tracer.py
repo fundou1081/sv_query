@@ -589,6 +589,10 @@ class UnifiedTracer:
         # The cache entry was accepted only because its manifest graph_semantics
         # matches the current build identity, so a cache hit is fresh (P215.3.3d).
         from sv_query.trace.core.graph.models import (
+            ARRAY_ELEMENT_AUTHORITY,
+            BRIDGE_LAYOUT_AUTHORITY,
+            CONCAT_LAYOUT_AUTHORITY,
+            DRIVER_CONTRACT_AUTHORITY,
             ELEMENT_LAYOUT_AUTHORITY,
             EXPRESSION_LAYOUT_AUTHORITY,
             PORT_LAYOUT_AUTHORITY,
@@ -605,6 +609,14 @@ class UnifiedTracer:
         self._graph.legacy_procedural_layout = False
         self._graph.typed_applicability_authority = TYPED_APPLICABILITY_AUTHORITY
         self._graph.legacy_typed_applicability = False
+        self._graph.concat_layout_authority = CONCAT_LAYOUT_AUTHORITY
+        self._graph.legacy_concat_layout = False
+        self._graph.bridge_layout_authority = BRIDGE_LAYOUT_AUTHORITY
+        self._graph.legacy_bridge_layout = False
+        self._graph.array_element_authority = ARRAY_ELEMENT_AUTHORITY
+        self._graph.legacy_array_element_layout = False
+        self._graph.driver_contract_authority = DRIVER_CONTRACT_AUTHORITY
+        self._graph.legacy_driver_contract_layout = False
         self._module_graph = (
             ModuleInstanceGraph.from_dict(mig_data)
             if mig_data is not None else None)
