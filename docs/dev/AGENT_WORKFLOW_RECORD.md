@@ -192,8 +192,8 @@ docs-only addendum reviewer
 
 ## 5. Worker / 工具环境（2026-12-18 的记录）
 
-- **主仓库**: `/Users/fundou/my_dv_proj/sv_query`。main 是唯一开发主线。
-- **DevEco worker**: `/Users/fundou/.dsh/skills/deveco-worker/scripts/deveco-worker`；
+- **主仓库**: 本仓库的本地 checkout 根。main 是唯一开发主线。
+- **DevEco worker**: `~/.dsh/skills/deveco-worker/scripts/deveco-worker`；
   模型 `deveco/DeepSeek-V4.1-Flash-1017`。项目最初要求用 DevEco worker；后续也
   授权了 OpenCode MiniMax DeepSeek。
 - **OpenCode worker**: `opencode-worker` skill/manager；本批 worker root 为
@@ -208,7 +208,7 @@ docs-only addendum reviewer
   需要长期参考的证据是 `docs/validation/reviews/` 的归档，不是 `/tmp`。
 - **环境注意**: 跑 worker / Python 用 clean env（`env -i`，保留
   `HOME`/`USER`/`PATH`/`LANG` 等必需变量），`PYTHONPATH=$PWD/src`；
-  这台机的 Python 是 `/Users/fundou/miniconda3/bin/python3`。不要用到 WorkBuddy
+  这台机的 Python 是 `$HOME/miniconda3/bin/python3`。不要用到 WorkBuddy
   shim 的 PATH（历史上曾造成 `mkdir EEXIST`）。
 - **会话管理**: DevEco 用 `--session <id>` 续同一 worker；OpenCode 用 budgeted chat
   (`chat start` / `chat send`，有 max_turns/timeout)。观察到的 timeout 常见为
@@ -427,3 +427,4 @@ Snapshot 始终 1.0，附带的 marker/authority tag 见各 claim。
 |---|---|---|---|
 | 2026-12-18 | v1 | 初版：角色表、as-is 流程、证据表、工具环境、P215.4c/4d 观察样本、候选优化 | lead |
 | 2026-12-18 20:00 CST | v2 | 增加日期/版本/成功项基线；按 ledger 量化 review 轮次、verdict、P0/P1/P2；按 gate 日志量化 15 次尝试、pass 数、pytest 秒数；增加 wall-clock、设计卡大小、优缺点与证据来源 | lead |
+| 2026-12-19 | v2.1 | 移除本地绝对 home 路径（privacy gate），内容不变 | lead |
