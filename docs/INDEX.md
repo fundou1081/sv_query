@@ -79,7 +79,7 @@
 | [dev/P215_3_2G_LEGACY_PRODUCER_DELETION.md](dev/P215_3_2G_LEGACY_PRODUCER_DELETION.md) | **P215.3.2g**: delete bit_expansion legacy producer — CLOSED as PLAN item; required gate 439 + static pass; C-252 verified; closure at ec8dd4c5; current leaf P215.4c |
 | [dev/P215_4C_TYPED_FIRST_QUERY.md](dev/P215_4C_TYPED_FIRST_QUERY.md) | **P215.4c**: typed-first query fallback removal — CLOSED as PLAN item; required gate 398/2 + static pass; C-253 verified; closure at 623320be; current leaf P215.4d |
 | [dev/P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md](dev/P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md) | **P215.4d**: typed-first query semantic exactness residuals — CLOSED as PLAN item; required gate 378/1 + static pass; C-254 verified; closure at ec53331e; current leaf P215.4e |
-| [dev/P215_4E_PORT_CONNECTION_PROVENANCE.md](dev/P215_4E_PORT_CONNECTION_PROVENANCE.md) | **P215.4e**: typed port/instance CONNECTION provenance — design re-review r2 NOT READY P1=1/P2=12; r3 revision/re-review pending; no implementation yet |
+| [dev/P215_4E_PORT_CONNECTION_PROVENANCE.md](dev/P215_4E_PORT_CONNECTION_PROVENANCE.md) | **P215.4e**: typed port/instance CONNECTION provenance — design r3 revised after r2 P1; design re-review pending; no implementation yet |
 | [dev/P215_4_QUERY_PROVENANCE.md](dev/P215_4_QUERY_PROVENANCE.md) | **P215.4a**: query provenance root fix (relative BUS offsets, scalar fill, semantic driver stats; re-review READY WITH CAVEATS + delta READY, P2-2 fixed; direct literal claim closed by P215.3.2d, concat/chain/struct/bridge residuals in P215.4b/P215.4) |
 | [dev/SNAPSHOT_SURFACE.md](dev/SNAPSHOT_SURFACE.md) | **快照能力面矩阵 (P158.9.2)**: 字段级保真 / 命令级支持面 / 显式不保证清单 |
 | [dev/CLAIMS.md](dev/CLAIMS.md) | **claim 台账**: 公开能力的证据与状态 |
