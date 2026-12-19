@@ -88,6 +88,25 @@ final P0/P1 code review or the full gate. Missing design review blocks
 implementation; a new semantic axis found at design time returns to the table
 instead of becoming an extra call-site condition.
 
+#### 3.2.1 Flow v2 convergence and gate-first (adopted 2026-12-19)
+
+For the current agent-driven workflow, see [AGENT_WORKFLOW_RECORD §2.2](AGENT_WORKFLOW_RECORD.md):
+
+- design/WIP review blocks only on P0/P1; P2 goes into the artifact's P2
+  register with an owner and is batched, not turned into extra review rounds;
+- before requesting a WIP review, the implementation worker must run the
+  scheduler-owned required-gate selector/script and report a green log
+  (`PYTEST_EXIT:0`, `STATIC_EXIT:0`, log path + sha256). A worker-selected
+  subset is not a substitute for the scheduler's selection; the scheduler
+  verifies the log (and may rerun it);
+- after one independent design re-review (round 2) still with P0/P1>0, the
+  scheduler must narrow/split scope or change the design direction rather than
+  continue local table patches; the same cap applies to WIP (round 1 + one
+  delta re-review). Going past the cap needs explicit user approval;
+- these limits never waive reviewer independence: the reviewer must be a
+  separate worker/session from the implementer, read-only, and must re-audit
+  P0/P1 fixes.
+
 ### 3.3 Process-change review
 
 When repeated failed attempts trigger a process change, review the process delta

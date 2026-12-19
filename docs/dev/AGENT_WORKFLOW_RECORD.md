@@ -1,9 +1,11 @@
 # Agent 职责与现行协作流程记录
 
-> **性质**: 独立、描述性的流程记录（非规范性；不是任务卡，也不是门禁清单）。
+> **性质**: 独立流程记录。§2.2（Flow v2）经用户 2026-12-19 指示采纳为调度规则；
+> 它仍不是任务卡或产品规范，规范冲突时以 `AGENTS.md` / `CODE_REVIEW_PROTOCOL` /
+> `TESTING.md` 为准。
 > **建立**: 2026-12-18
-> **记录版本**: v2（2026-12-18 20:00 CST）
-> **记录时点**: PLAN revision 68；P215.4d 刚关闭；当前叶子 P215.4e。
+> **记录版本**: v3（2026-12-19，Flow v2 采纳）
+> **记录时点**: PLAN revision 87；P215.4f 设计 gate open；当前叶子 P215.4f。
 > **量化窗口**: 2026-12-16 23:52 → 2026-12-18 19:06 CST；5 个已关闭 leaf，42 个 review 事件。
 > **维护**: 由 lead（scheduler）记录，变更由用户确认。
 > **规范性来源**: 冲突时以 [AGENTS.md](../../AGENTS.md)、[PLAN.md](../../PLAN.md)、
@@ -98,6 +100,48 @@ docs-only addendum reviewer
 版本 pin、CRAP、line budget 或 superseded 测试的失败”，再回来做 gate repair。
 因此实际流程有一个已知缺口：**gate 尚未在实现 worker 请求 WIP 前完全前置。**
 这不影响 closure 的最终证据绑定，但增加了返工和等待。它在 §7 记为待优化项。
+
+### 2.2 已采纳的 Flow v2（2026-12-19，用户指示）
+
+从 2026-12-19 起，以下五条是**现行调度规则**（as-is 历史中的旧顺序如与之冲突，
+以本节为准；它们也已同步到 `AGENTS.md`、`CODE_REVIEW_PROTOCOL.md`、`TESTING.md`）：
+
+```text
+F2-1 gate-first
+  设计 gate 通过后，scheduler 先固化 required-gate 脚本
+  （/tmp/gate_<item>_required.sh）：选择 = design-gate base 到实现树的 changed
+  tests + 受影响 EXTRA + static no-pytest gate，并把脚本/选择写进 WIP prompt。
+  implementation worker 请求 WIP review 前，必须在最终工作树上运行同一脚本
+  并留下绿色 PYTEST_EXIT:0 / STATIC_EXIT:0 日志（路径 + sha）；不能用 worker
+  自选子集替代 scheduler 的选择。scheduler 复核日志（必要时重跑）。
+  WIP P1 导致 code/test/tool 再改动后，同一脚本必须重跑绿，再复审。
+
+F2-2 P0/P1 阻断；P2 只登记
+  design/WIP review 只有 P0/P1 阻断。P2 写入该 review artifact 的 P2 register，
+  标明 owner（本 leaf / 后续 leaf / cleanup）；批量处理，不逐条触发新轮次。
+  closure 仍要求 P0/P1=0；P2 不得悄悄忽略或成为隐藏 blocker。
+
+F2-3 两轮收敛上限
+  同一 leaf 的 design review：r1 + 最多一次独立 re-review。r2 若仍 P0/P1>0，
+  不得继续只补表格：scheduler 必须选择 (a) 缩小 scope/拆新 leaf，或
+  (b) 采纳新的设计方向并解释为什么旧方向不可行，再送新的 design review。
+  WIP 同理：r1 + 一次 delta re-review 仍 P1 时，停下重评 scope/design 或换 worker。
+  超过这个上限继续加轮，必须用户明确批准。
+
+F2-4 timebox / checkpoint / 不隔夜空档
+  单次 worker 调度 20–30 分钟上限；超时、无输出、阶段停顿，scheduler 立即检查
+  worktree 状态并续跑（带“已完成/剩余”），不得把 worker 放着等到用户来问。
+  worktree 本分支的 checkpoint commit 允许（不合并 main、不算 closure）；长任务
+  先保存完成状态，再续下一段。
+
+F2-5 完成判定
+  gate green + P0/P1=0 + closure verdict 才可进入 docs closure。当前用户授权的
+  增量系列仍以 required targeted tests + static gates 为 stage gate；full
+  canonical 留到 P215.6，不能把 required gate 绿说成 full canonical 绿。
+```
+
+Flow v2 不是取消独立性：design/WIP/closure review 仍必须由非 implementer 的
+read-only worker/session 做；P0/P1 修复仍必须独立复审。
 
 ## 3. 分阶段细节
 
@@ -398,18 +442,20 @@ Snapshot 始终 1.0，附带的 marker/authority tag 见各 claim。
 - **full canonical**：`docs/INDEX.md` 的 4158 passed baseline（2026-12-16）；
   本窗口未重跑，所以不能用作最终树验证。
 
-## 8. 候选优化（未获用户批准，暂不生效）
+## 8. 优化候选与采纳状态
 
-> 这些只是基于 §7 的建议。任何一条要变成规则，需要用户确认，再改 §2–§6 并记入 §9。
+> **2026-12-19 用户指示应用优化后的 flow**：采纳 O1 → §2.2 F2-1（gate-first）、
+> O2 → F2-2/F2-3（P0/P1 阻断与两轮收敛）、O6 → F2-4（timebox/checkpoint）。
+> 其余 O3/O4/O5/O7/O8 仍未采纳，不生效。
 
 | # | 建议 | 预期收益 | 代价/风险 |
 |---|---|---|---|
-| O1 | **gate-first**：design gate 结束时立即写 required-gate 脚本；implementation worker 请求 WIP 复审前先跑绿（含版本 pin、line-budget、CRAP、superseded 测试盘点） | 少 1–2 轮 WIP→gate→fix→closure | worker 多跑一次 gate；脚本要维护 |
-| O2 | **设计 review 只让 P0/P1 阻断；P2 默认集中登记到 implementation record**；同一 leaf 连续 2 次 design re-review 仍有 P1 时，只允许“拆 scope”或“重写一小段”，不无限加轮 | 降低 4–5 轮 design review 的概率 | 可能漏掉本应提前发现的 P2；需 registry 可见 |
+| O1 ✅ | **gate-first**（已采纳 → F2-1）：design gate 结束时立即写 required-gate 脚本；implementation worker 请求 WIP 复审前先跑绿（含版本 pin、line-budget、CRAP、superseded 测试盘点） | 少 1–2 轮 WIP→gate→fix→closure | worker 多跑一次 gate；脚本要维护 |
+| O2 ✅ | **设计 review 只让 P0/P1 阻断；P2 默认集中登记到 implementation record**（已采纳 → F2-2/F2-3）；同一 leaf 连续 2 次 design re-review 仍有 P1 时，只允许“拆 scope”或“重写一小段”，不无限加轮 | 降低 4–5 轮 design review 的概率 | 可能漏掉本应提前发现的 P2；需 registry 可见 |
 | O3 | **先写机器可校验的 pin matrix**（位序、driver list 顺序、fixture 语法）再人工 review；明确 canonical order 只选一种 | 减少 reviewer 反复抓“exact cell 与 fixture 不一致” | 维护成本，矩阵不能替代 semantic review |
 | O4 | **早拆 leaf**：一开始就把 port/connection、task-formal 等独立语义轴拆成后续 leaf，P215.4d 的 scope 只含 R1–R4/R6–R11 | 设计卡更短、review 更快 | 需要更早做 scope inventory |
 | O5 | **docs closure 合并**：closure review 前先准备好 C-claim/card/PLAN 的草稿，让 closure review 一次覆盖“code + 预期 docs”；只有 addendum 真正失败时才补轮 | 减少“closure→docs→addendum→docs fix” | 可能污染 frozen-tree review 的边界；需明确 docs-only |
-| O6 | **fix 批次限时/限轮**：worker 20–30 分钟无结果先 checkpoint；用简短状态文件记录 phase；gate 失败按类别批修，不逐条跑完整 reviewer | 降 waiting；减少重复上下文 | 需要可靠的 checkpoint 交接，可能增加小阶段 overhead |
+| O6 ✅ | **fix 批次限时/限轮**（已采纳 → F2-4）：worker 20–30 分钟无结果先 checkpoint；用简短状态文件记录 phase；gate 失败按类别批修，不逐条跑完整 reviewer | 降 waiting；减少重复上下文 | 需要可靠的 checkpoint 交接，可能增加小阶段 overhead |
 | O7 | **独立 process auditor（周期，不是常驻）**：每 2–3 个 leaf 看 ledger/review/timeouts，出一次“流程 health”报告；只提议，不改流程 | 把 §7 变成可比较的长期数据；防止旧问题复现 | 花一次独立 worker 时间；需要用户安排窗口 |
 | O8 | **scheduler 只读自动化**：一个小脚本生成 changed-test 列表、tree/gate hash、INDEX 行、ledger command template，减少手工账和 hash 犯错 | 减少 docs/bookkeeping 往返 | 脚本要验证，不能替代 reviewer/claim |
 
@@ -428,3 +474,4 @@ Snapshot 始终 1.0，附带的 marker/authority tag 见各 claim。
 | 2026-12-18 | v1 | 初版：角色表、as-is 流程、证据表、工具环境、P215.4c/4d 观察样本、候选优化 | lead |
 | 2026-12-18 20:00 CST | v2 | 增加日期/版本/成功项基线；按 ledger 量化 review 轮次、verdict、P0/P1/P2；按 gate 日志量化 15 次尝试、pass 数、pytest 秒数；增加 wall-clock、设计卡大小、优缺点与证据来源 | lead |
 | 2026-12-19 | v2.1 | 移除本地绝对 home 路径（privacy gate），内容不变 | lead |
+| 2026-12-19 | v3 | 按用户指示采纳 Flow v2：F2-1 gate-first、F2-2 P0/P1 阻断+P2 register、F2-3 两轮收敛上限、F2-4 timebox/checkpoint、F2-5 完成判定；O1/O2/O6 转 adopted | lead |

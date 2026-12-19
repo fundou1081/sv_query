@@ -49,6 +49,21 @@ cd tools/agent/svq-query-tool && npm test
 4. 最终收口或发布评审必须覆盖最终冻结树；HEAD/SHA 移动后，旧日志不能直接当作最终证据。代码/测试/工具不变、仅做 review artifact/bookkeeping 收口时，按 RELEASE_DISCIPLINE 规则允许 docs-only 后续提交，不重跑全量，最终 addendum 必须覆盖该 delta。
 5. 本分层不适用于“省掉复审”：P0/P1 未独立关闭、或 final SHA 未有评审结论时，不得宣称完成。
 
+### Flow v2 gate-first（2026-12-19 采纳）
+
+当前 agent 工作流按 [AGENT_WORKFLOW_RECORD §2.2](docs/dev/AGENT_WORKFLOW_RECORD.md)：
+
+- design gate 通过后，scheduler 先固化该 leaf 的 required-gate 脚本与选择（design-gate
+  base 到实现树的 changed tests + 受影响 EXTRA + static no-pytest gate），并写进 WIP
+  prompt；implementation worker 必须先在同一最终树跑绿并给出日志路径/sha，才可请求
+  WIP review。worker 自选子集不等于 scheduler 的 required selection；scheduler 复核
+  （必要时重跑）日志。WIP 修复导致 source/test/tool 再改动后必须重跑。
+- P0/P1 才阻断；P2 登记 owner 后批量处理。design/WIP 的 r1 + 一次 re-review 后仍
+  P0/P1>0，scheduler 必须缩 scope/拆 leaf 或换设计方向，不允许继续无界加轮。
+- worker timeout/停顿按 timebox 立即检查并续跑，不得留隔夜空档。
+- 这些规则不取消独立复审，也不把 required targeted gate 说成 full canonical；当前
+  用户授权的增量系列 full canonical 仍留到 P215.6。
+
 ## 快速启动
 
 ```bash

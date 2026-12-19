@@ -87,6 +87,12 @@ tag 前必须通过 `tools/release_preflight.py --tag <tag> --review <artifact> 
 
 > 多 agent 的现行分工与协作流程（独立、非规范性记录，复盘/优化依据）：
 > [AGENT_WORKFLOW_RECORD](docs/dev/AGENT_WORKFLOW_RECORD.md)。
+>
+> **Flow v2（2026-12-19 采纳）**: gate-first（scheduler 固化的 required-gate 在
+> 请求 WIP review 前必须绿）；design/WIP 仅 P0/P1 阻断，P2 登记 owner；同一
+> leaf 两轮独立 review 仍 P0/P1 则缩 scope/拆 leaf/换设计，不得无限加轮；
+> worker timeout 立即检查续跑。细则与边界见 AGENT_WORKFLOW_RECORD §2.2、
+> CODE_REVIEW_PROTOCOL §3.2.1、TESTING.md「Flow v2 gate-first」。
 
 0. 任何变更先走 [dev loop](docs/dev/dev_loop.md)，并选择 profile：issue_fix /
    new_feature / arch_update；先定 profile，再按对应门禁执行。多变量语义修复
