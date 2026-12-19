@@ -28,17 +28,17 @@
 
 ## 计划修订
 
-plan revision : 83
+plan revision : 84
 last update : 2026-12-19
-last changed item : P215.4e
+last changed item : P215.4f
 
 ## 当前项
 
-current item : P215.4f task-formal/output formal-node producer ownership: typed function/task formal nodes (目的: task-formal producer formal nodes, no fabricated formal nodes) [前置: P215.4d] [复核: r83] <待做>
+current item : P215.4f task-formal/output formal-node producer ownership: typed function/task formal nodes (目的: task-formal producer formal nodes, no fabricated formal nodes) [前置: P215.4d] [复核: r84] <进行中>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P215.4f task-formal/output formal-node producer ownership: typed function/task formal nodes（待做；task-formal producer formal nodes, no fabricated formal nodes）。**
+**P215.4f task-formal/output formal-node producer ownership: typed function/task formal nodes（进行中；设计 r1 已产；独立 design review pending）。**
 
 ```text
 前置     P215.4e 已完成；P215.4d 已完成（leaf 前置）
@@ -57,7 +57,9 @@ current item : P215.4f task-formal/output formal-node producer ownership: typed 
          在 P215.4f 中提前做 snapshot v2、每次小改动都重跑 full gate
 下一步   P215.5 → P215.6
 选择理由 P215.4e 已完成；P215.4f 的前置 P215.4d 已完成，按计划顺序当前
-详细卡   待建；输入：[P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md](docs/dev/P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md)、
+详细卡   [P215_4F_TASK_FORMAL_PRODUCER.md](docs/dev/P215_4F_TASK_FORMAL_PRODUCER.md)
+         （design worker r1；独立 design review pending）；输入：
+         [P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md](docs/dev/P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md)、
          [P215_4E_PORT_CONNECTION_PROVENANCE.md](docs/dev/P215_4E_PORT_CONNECTION_PROVENANCE.md)、
          [P215_3_2E_CLASS4_LAYOUT.md](docs/dev/P215_3_2E_CLASS4_LAYOUT.md)
 ```
@@ -668,6 +670,15 @@ current item : P215.4f task-formal/output formal-node producer ownership: typed 
 > P215.4f**（P215.4 parent 仍 `<进行中>`），P215.5/P215.6 跟在后面。P2 残余
 > 见 C-255；target_filter mismatch 留 P215.6/cleanup。full canonical 留 P215.6。
 
+> **计划修正（2026-12-19，P215.4f design start）**：P215.4f 进入设计阶段；
+> DevEco design worker 产出 `docs/dev/P215_4F_TASK_FORMAL_PRODUCER.md` r1
+>（607 行，45KB）。初稿覆盖 task-formal/output formal-node producer ownership：
+> M-FORMAL（subroutine-scoped formals/locals）、M-CALLDEST、M-SUPPRESS、
+> M-UNKNOWN；18 条 F-TASK-* variants；Before gaps 包括 task outputs false
+> exact-empty、bare formals fabricated/collision、control-flow dependence、
+> claim parity split、task_formal_unmodeled unproduced。设计 review pending；
+> 尚无代码/测试。版本不预分配；snapshot 1.0；full canonical 留 P215.6。
+
 ## 计划树
 
 P0 建图层与查询层的结构化拆分 <已完成>
@@ -1245,7 +1256,7 @@ P194.2c local session/server reuse + snapshot persistence <已完成>
 -- P194.5a compact capabilities + compact result/evidence surface <已完成>
 -- P194.5b controlflow semantic labeling + claim schema discoverability <已完成>
 -- P194.5c session/CLI paths parity + JSON-mode quiet default <已完成>
--- P194.5d defensible external benchmark harness + real token measurement (blocked by external benchmark + charter acceptance gates) [前置: P194.5h] [复核: r83] <阻塞>
+-- P194.5d defensible external benchmark harness + real token measurement (blocked by external benchmark + charter acceptance gates) [前置: P194.5h] [复核: r84] <阻塞>
 -- P194.5e compact trace must preserve uncertainty/truncation markers <已完成>
 -- P194.5f controlflow mixed-driver labeling + semantic inline classification <已完成>
 -- P194.5g session paths endpoint validation + failure parity <已完成>
@@ -1454,9 +1465,9 @@ P215 root typed graph replacement (2026-12-13) (目的: 让 typed endpoint compi
 -- P215.4c typed-first query fallback removal: explicit unknown only (目的: 移除 query legacy fallback paths，查询不再依赖旧图兜底) [前置: P215.3.2e, P215.3.2f, P215.3.2g, P215.4a, P215.4b] [复核: r55] <已完成>
 -- P215.4d typed-first query semantic exactness residuals: graph-producer/target-fact gaps (目的: typed concat/bridge/packed-member/whole-target exactness) [前置: P215.4c] [复核: r67] <已完成>
 -- P215.4e typed port/instance CONNECTION provenance: R5 connection producer, A02 closure, port endpoint stats (目的: typed port/instance CONNECTION provenance and A02 exact claim closure) [前置: P215.4d] [复核: r82] <已完成>
--- P215.4f task-formal/output formal-node producer ownership: typed function/task formal nodes (目的: task-formal producer formal nodes, no fabricated formal nodes) [前置: P215.4d] [复核: r83] <待做>
--- P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync, including invalidation/re-save of pre-5.13 expression-IR snapshots (目的: 版本与契约跟随唯一 producer) [前置: P215.3.2g, P215.4] [复核: r83] <待做>
--- P215.6 end-to-end acceptance + independent review (目的: 用 GPGPU/scope/CLI 证明 issue 真修好) [前置: P215.5] [复核: r83] <待做>
+-- P215.4f task-formal/output formal-node producer ownership: typed function/task formal nodes (目的: task-formal producer formal nodes, no fabricated formal nodes) [前置: P215.4d] [复核: r84] <进行中>
+-- P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync, including invalidation/re-save of pre-5.13 expression-IR snapshots (目的: 版本与契约跟随唯一 producer) [前置: P215.3.2g, P215.4] [复核: r84] <待做>
+-- P215.6 end-to-end acceptance + independent review (目的: 用 GPGPU/scope/CLI 证明 issue 真修好) [前置: P215.5] [复核: r84] <待做>
 
 P212 typed edge/layout contract (2026-12-11) (superseded by P215) <放弃>
 -- P212.1 RefMeta semantic layout: width/signed/select/array/dynamic <已完成>
@@ -1485,7 +1496,7 @@ P211 root-cause scoped-signal resolver (2026-12-09) <已完成>
 -- P211.7 independent review + full gate + CLAIMS/INDEX closure (目的: 独立 review 收口 scope issue) <已完成>
 
 P210 opensource deferred-suite triage (2026-12-08) <进行中>
--- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) [前置: 无] [复核: r83] <阻塞>
+-- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) [前置: 无] [复核: r84] <阻塞>
 -- P210.2 triage strict_uart/prim_arbiter goldens and pico/serv ground truth <已完成>
 -- P210.3 rerun 126 and update opensource counts/claims <已完成>
 -- P210.4 generate-block RHS scoping for prim_fifo reachability <已完成>
@@ -1500,7 +1511,7 @@ P193 external trial readiness (2026-11-21 review) <进行中>
 -- P193.7 desensitized miss-report template + local redaction guide <已完成>
 -- P193.8 local-only logs + no-telemetry statement <已完成>
 -- P193.9 external beta contract page（稳定/不承诺/冷启动预期） <已完成>
--- P193.10 first 2–3 heterogeneous trial users + feedback loop [前置: P193.1, P193.2, P193.3, P193.4, P193.5, P193.6, P193.7, P193.8, P193.9] [复核: r83] <待做>
+-- P193.10 first 2–3 heterogeneous trial users + feedback loop [前置: P193.1, P193.2, P193.3, P193.4, P193.5, P193.6, P193.7, P193.8, P193.9] [复核: r84] <待做>
 
 P190 diagnose timescale trigger investigation (2026-11-18 review) <已完成>
 -- P190.1 reproduce MissingTimeScale conditions + fix or retire claim <已完成>
