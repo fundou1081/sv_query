@@ -600,7 +600,11 @@ def _base_symbol_path(node) -> str:
         symbol = getattr(expr, "symbol", None)
         if symbol is not None:
             kind = str(getattr(symbol, "kind", "")).lower()
-            if any(word in kind for word in ("parameter", "enum", "genvar", "type", "formalargument")):
+            # P215.4f M-SUPPRESS: a formal/local is not blanked. Its semantic
+            # symbol carries the canonical subroutine path (top.f.x), so the
+            # select stays under <sub>.<formal> and never merges with a
+            # same-name module signal (top.x).
+            if any(word in kind for word in ("parameter", "enum", "genvar", "type")):
                 return ""
             try:
                 path = getattr(symbol, "hierarchicalPath", None)

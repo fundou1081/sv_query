@@ -780,8 +780,10 @@ class UnifiedTracer:
     def _step_procedural_layout(self, ctx):
         # P215.3.2e-2: single procedural authority for function return/formal
         # layout, run after bit/array width passes so placeholders are final.
+        from .core.semantic.formal_frame import produce_formal_frames
         from .core.semantic.layout_resolver import apply_subroutine_layouts
         refreshed = apply_subroutine_layouts(ctx["adapter"], ctx["graph"])
+        produce_formal_frames(ctx["adapter"], ctx["graph"])
         if refreshed and self._endpoint_bind_stats is not None:
             # Post-step re-binds function-return edges; keep bind stats coherent
             # with the final graph disposition (move from unsupported to bound).

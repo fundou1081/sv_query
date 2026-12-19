@@ -6,6 +6,8 @@
 """exprs_drivers 域: 赋值/数据声明/驱动/任务函数参数"""
 import logging
 
+from pyslang import ast as _past
+
 from ..._safe import _safe_attr, safe_attr
 from ..ast_utils import kind_matches
 
@@ -30,6 +32,25 @@ from ._expr_helpers import (  # noqa: E402
     _expr_unary,
 )
 from .scope_resolver import type_layout  # noqa: E402
+
+
+def _literal_token(expr) -> str:
+    """Elaborated integer literal value for an otherwise signal-free RHS."""
+    current = expr
+    for _ in range(8):
+        if current is None:
+            break
+        if getattr(current, "kind", None) in {
+                _past.ExpressionKind.IntegerLiteral,
+                _past.ExpressionKind.UnbasedUnsizedIntegerLiteral}:
+            value = getattr(current, "value", None)
+            if value is None:
+                return ""
+            return f"{int(value)}"
+        # A sized literal is wrapped in a Conversion whose operand carries the
+        # IntegerLiteral value.
+        current = getattr(current, "operand", None)
+    return ""
 
 
 def _collect_signal_symbols(adapter, module, children, out, *, top_level) -> bool:
@@ -888,8 +909,15 @@ class ExprsDriversMixin:
         # Extract RHS signal names
         rhs_signals = self._extract_signals_from_expr(rhs)
 
-        # Only update if we have actual signal sources (not just literals)
-        # This prevents overwriting real drivers with empty results from literals
+        # P215.4f: a literal RHS is a real driver fact, not an absent one.
+        # Record the elaborated literal token so the call-site destination
+        # contract can attach it instead of leaving a false exact-empty.
+        if not rhs_signals:
+            literal = _literal_token(rhs)
+            if literal:
+                rhs_signals = [literal]
+
+        # Only update if we have an actual source (signal or literal).
         if rhs_signals:
             drivers[lhs_name] = rhs_signals
 

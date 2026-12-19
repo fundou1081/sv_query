@@ -55,7 +55,10 @@ class TestFunctionMultiTruth(unittest.TestCase):
         expected = {f"{self.m}.a", f"{self.m}.b", f"{self.m}.c", f"{self.m}.sel",
                     f"{self.m}.y", f"{self.m}.z", f"{self.m}.overflow",
                     f"{self.m}.sat_add", f"{self.m}.clamp",
-                    f"{self.m}.x", f"{self.m}.x[7]",
+                    f"{self.m}.abs_val.x", f"{self.m}.abs_val.x[7]",
+                    f"{self.m}.sat_add.x", f"{self.m}.sat_add.y",
+                    f"{self.m}.clamp.x", f"{self.m}.clamp.lo",
+                    f"{self.m}.clamp.hi",
                     f"{self.m}.y.ternary_sel"}
         self.assertEqual(set(self.g.nodes()), expected, "function_multi 节点集偏离")
 
@@ -73,7 +76,7 @@ class TestFunctionMultiTruth(unittest.TestCase):
             (f"{m}.clamp", f"{m}.z", "DRIVER"),      # clamp(...) → z
             (f"{m}.a", f"{m}.y", "DRIVER"),          # abs_val(a) 分支
             (f"{m}.b", f"{m}.y", "DRIVER"),
-            (f"{m}.x[7]", f"{m}.x", "BIT_SELECT"),   # abs_val 内部 x[7]
+            (f"{m}.abs_val.x[7]", f"{m}.abs_val.x", "BIT_SELECT"),
             (f"{m}.sel", f"{m}.y.ternary_sel", "BRANCH_CONDITION"),
             (f"{m}.y.ternary_sel", f"{m}.y", "BRANCH_RESULT"),
         }
@@ -98,8 +101,10 @@ class TestTaskCallTruth(unittest.TestCase):
 
     def test_node_set_exact(self):
         """节点集精确: din, dout (task formal 不泄漏)."""
-        self.assertEqual(set(self.g.nodes()), {"top.din", "top.dout"},
-                         "task_call 节点集偏离")
+        self.assertEqual(
+            set(self.g.nodes()),
+            {"top.din", "top.dout", "top.my_task.a", "top.my_task.b"},
+            "task_call 节点集偏离")
 
     def test_param_mapping_edge(self):
         """真边: din→dout DRIVER (input 实参 → output 实参, 无占位边)."""

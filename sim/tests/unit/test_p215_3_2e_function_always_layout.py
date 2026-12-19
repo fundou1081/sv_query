@@ -112,10 +112,12 @@ def test_f_args_formal_layout_and_summary_edge():
   endfunction
   assign y = f(a);
 endmodule""")
-    formal = _node(graph, "top.x")
+    formal = _node(graph, "top.f.x")
     assert formal is not None
     assert formal.width == (7, 0)
     assert formal.extra.get("procedural_layout") == "formal_arg"
+    assert formal.extra.get("formal_of") == "top.f"
+    assert _node(graph, "top.x") is None
     summary = _driver_between(graph, "top.a", "top.f")
     assert summary is not None
     assert summary.refs and summary.refs[0].width == (7, 0)
@@ -156,10 +158,12 @@ def test_f_gen_func_formal_layout():
   endgenerate
 endmodule""")
     assert _node(graph, "top.g.f").width == (7, 0)
-    formal = _node(graph, "top.x")
+    formal = _node(graph, "top.g.f.x")
     assert formal is not None
     assert formal.width == (7, 0)
     assert formal.extra.get("procedural_layout") == "formal_arg"
+    assert formal.extra.get("formal_of") == "top.g.f"
+    assert _node(graph, "top.x") is None
 
 
 # --------------------------------------------------------------- F-TASK-OUT

@@ -518,10 +518,18 @@ class GraphBuilder:
         return cached
 
     def _extract_all_nodes(self):
+        markers: list[tuple[str, dict]] = []
         for name, extractor in self._extractors.items():
             result = self._extractor_result(name, extractor)
             for node in result.nodes:
                 self.graph.add_trace_node(node)
+            markers.extend(getattr(result, "node_markers", ()) or ())
+        for node_id, patch in markers:
+            node = self.graph.get_node(node_id)
+            if node is not None:
+                extra = dict(node.extra or {})
+                extra.update(patch)
+                node.extra = extra
 
     def _extract_all_edges(self):
         for name, extractor in self._extractors.items():

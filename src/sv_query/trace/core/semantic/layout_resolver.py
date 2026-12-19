@@ -624,6 +624,17 @@ def _apply_return_layout(fn: Any, graph: Any, type_layout: Any) -> int:
         graph, path, width, signed if width is not None else None)
 
 
+def _subroutine_scope(fn: Any) -> str:
+    """P215.4f: canonical subroutine path (top.f.x scope), never instance path."""
+    base = str(getattr(fn, "hierarchicalPath", "") or "")
+    if base:
+        return base
+    instance = str(getattr(getattr(fn, "containingInstance", None),
+                           "hierarchicalPath", "") or "")
+    name = str(getattr(fn, "name", "") or "")
+    return f"{instance}.{name}" if instance and name else ""
+
+
 def _apply_formal_layouts(fn: Any, graph: Any, base: str,
                           type_layout: Any) -> None:
     if not base:
@@ -673,9 +684,7 @@ def apply_subroutine_layouts(adapter: Any, graph: Any) -> int:
             continue
         for fn in funcs:
             refreshed += _apply_return_layout(fn, graph, type_layout)
-            base = str(getattr(getattr(fn, "containingInstance", None),
-                                "hierarchicalPath", "") or "")
-            _apply_formal_layouts(fn, graph, base, type_layout)
+            _apply_formal_layouts(fn, graph, _subroutine_scope(fn), type_layout)
     return refreshed
 
 

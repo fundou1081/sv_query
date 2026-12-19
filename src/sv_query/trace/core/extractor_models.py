@@ -39,3 +39,5 @@ class ExtractorResult:
     interface_links: list[tuple] = field(default_factory=list)
     # [P215.4e] typed connection provenance records (graph-level table source).
     connection_records: list = field(default_factory=list)
+    # [P215.4f] post-node-extraction explicit markers ({node_id: extra-patch}).
+    node_markers: list[tuple[str, dict]] = field(default_factory=list)

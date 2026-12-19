@@ -322,8 +322,11 @@ def test_f_g_bridge_full_narrows_to_connection(monkeypatch):
                  for e in one.get_edges(s, d) if e.kind == EdgeKind.CONNECTION])
     n_full = len([1 for s, d in full.edges()
                   for e in full.get_edges(s, d) if e.kind == EdgeKind.CONNECTION])
-    assert n_full > n_one
-    # No DRIVER bus bridge is re-enabled by the mode switch.
+    # P215.4e: record-backed CONNECTION groups own their bit mapping; the
+    # legacy env mode may not duplicate/synthesize a second bridge.  Both
+    # modes therefore produce the same record-owned edge count, and the mode
+    # switch still never re-enables a DRIVER bus bridge.
+    assert n_full == n_one
     assert _unmarked_synthesized_bits(full) == set()
 
 
@@ -354,7 +357,7 @@ def test_f_g_stage_order_has_no_slice_bits():
         log_level="ERROR")
     tracer.build_graph(use_cache=False)
     stages = tracer._graph_builder.stage_order
-    assert len(stages) == 21
+    assert len(stages) == 23
     assert "slice_bits" not in stages
     assert "typed_applicability" in stages
 

@@ -851,6 +851,9 @@ def _classify_pre_typed(graph, node, extra):
         return NodeLayout("unknown", legacy, marker), marker
     if _node_kind_name(node) == "CONST":
         return NodeLayout(_const_precision(node)), marker
+    if extra.get("task_formal_unmodeled"):
+        return NodeLayout(
+            "unknown", make_unknown("task_formal_unmodeled")), marker
     if extra.get("layout_source") == "unknown":
         return NodeLayout("unknown", make_unknown("unknown_layout")), marker
     return None, marker
