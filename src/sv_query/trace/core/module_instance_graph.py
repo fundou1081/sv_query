@@ -16,14 +16,12 @@ module_instance_graph.py - 模块实例层级图
 """
 
 import logging
-import time
-from typing import Any
-
 from collections import deque
+from typing import Any
 
 import networkx as nx
 
-from .._safe import _safe_attr, _safe_str, safe_attr, safe_str
+from .._safe import _safe_attr, _safe_str, safe_attr
 from .graph import contracts
 from .graph.search_budget import SearchBudget
 
@@ -226,22 +224,9 @@ class ModuleInstanceGraph:
                                 if inst_type not in self._module_ports:
                                     self._module_ports[inst_type] = {}
 
-                                # 获取端口方向 (标准化为字符串: input/output/inout)
-                                direction = "unknown"
-                                if hasattr(port_sym, "direction"):
-                                    dir_str = str(port_sym.direction).strip()
-                                    # 移除 "ArgumentDirection." 前缀
-                                    if "ArgumentDirection." in dir_str:
-                                        dir_str = dir_str.split(".")[-1]
-                                    # 标准化方向字符串
-                                    if dir_str.lower() in ("in", "input"):
-                                        direction = "input"
-                                    elif dir_str.lower() in ("out", "output"):
-                                        direction = "output"
-                                    elif dir_str.lower() in ("inout", "in_out"):
-                                        direction = "inout"
-                                    else:
-                                        direction = dir_str.lower()
+                                # P215.4e M5: single semantic direction authority.
+                                from .semantic.port_direction import port_direction
+                                direction = port_direction(port_sym)
 
                                 # 获取端口位宽
                                 width = (0, 0)

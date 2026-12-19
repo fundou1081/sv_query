@@ -453,6 +453,10 @@ def _profile_signal(tracer, graph, sig: str, evidence_resolver=None, type_lookup
     fin_unknown = merge_unknown(fin.unknown, fan.unknown)
     precision = ("unknown" if fin_unknown is not None
                  else layout.precision)
+    from .trace_common import driver_stats_outcome
+    stats = driver_stats_outcome(graph, node_id, fin)
+    driver_count = stats.count
+    load_count = 0 if fin_unknown is not None else len(fan.nodes)
     return {
         "signal": sig,
         "index": 0,
@@ -496,8 +500,8 @@ def _profile_signal(tracer, graph, sig: str, evidence_resolver=None, type_lookup
                        if always_loc is not None and not always_loc.is_empty() else None),
         },
         "precision": precision,
-        "driver_count": len(fin.nodes),
-        "load_count": len(fan.nodes),
+        "driver_count": driver_count,
+        "load_count": load_count,
         "error": "",
         **({"query_unknown": unknown_dict(fin_unknown)}
            if unknown_dict(fin_unknown) is not None else {}),

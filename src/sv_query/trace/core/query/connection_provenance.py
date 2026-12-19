@@ -62,6 +62,41 @@ def records_for_target(graph: Any, target_id: str) -> list:
     return records
 
 
+def _port_ancestor(graph: Any, node: Any):
+    """First port / port-derived ancestor (including the node itself)."""
+    current = node
+    while current is not None:
+        extra = getattr(current, "extra", None) or {}
+        if getattr(current, "is_port", False) or extra.get("port_derived"):
+            return current
+        parent = getattr(current, "parent", None)
+        current = _node(graph, parent) if parent else None
+    return None
+
+
+def _missing_record_scope(graph: Any, target_id: str) -> bool:
+    """True for instance-port / port-derived / descendant nodes."""
+    node = _node(graph, target_id)
+    if node is None:
+        return _descendant_of_instance_port(graph, target_id)
+    port = _port_ancestor(graph, node)
+    if port is None:
+        return False
+    return _is_instance_port(graph, port.id)
+
+
+def _descendant_of_instance_port(graph: Any, target_id: str) -> bool:
+    for node_id, node in graph._node_data.items():
+        if not getattr(node, "is_port", False) or not _is_instance_port(graph, node_id):
+            continue
+        dot_prefix = node_id + "."
+        bracket_prefix = node_id + "["
+        if (target_id[:len(dot_prefix)] == dot_prefix
+                or target_id[:len(bracket_prefix)] == bracket_prefix):
+            return True
+    return False
+
+
 def _is_instance_port(graph: Any, node_id: str) -> bool:
     node = _node(graph, node_id)
     if node is None or not getattr(node, "is_port", False):
@@ -132,7 +167,7 @@ def connection_unknown(graph: Any, target_id: str | None) -> QueryUnknown | None
     if not records and table is not None:
         records = _descendant_record_fallback(table, target_id)
     if not records:
-        if _is_instance_port(graph, target_id):
+        if _missing_record_scope(graph, target_id):
             return make_unknown("port_connection_unresolved", [target_id])
         return None
     conflict = _conflict_unknown(table, records)
@@ -166,25 +201,55 @@ def _conflict_unknown(table: Any, records: list) -> QueryUnknown | None:
 
 
 def _merge_record_unknowns(records: list, target_id: str, node: Any) -> QueryUnknown | None:
+    """Any exact record makes the target exact; otherwise merge unknowns."""
     from .query_provenance import merge_unknown
     merged = None
     for record in records:
         unknown = _record_unknown(record, target_id, node)
-        if unknown is not None:
-            merged = merge_unknown(merged, unknown)
+        if unknown is None:
+            return None
+        merged = merge_unknown(merged, unknown)
     return merged
 
 
+def records_on_edge(graph: Any, a: str, b: str) -> list:
+    """Connection records carried by the exact edge between two endpoints."""
+    table = _table(graph)
+    if table is None:
+        return []
+    records = []
+    for pair in ((a, b), (b, a)):
+        for edge in (getattr(graph, "_edge_data", {}) or {}).get(pair, ()):
+            rid = (getattr(edge, "extra", None) or {}).get("connection_record_id")
+            record = table.get(rid) if rid else None
+            if record is not None and record not in records:
+                records.append(record)
+    return records
+
+
 def connection_claim_unknown(graph: Any, targets: list[str]) -> QueryUnknown | None:
-    """Merge connection unknown across every deciding claim endpoint."""
-    merged = None
+    """Merge connection unknown across deciding claim endpoints.
+
+    For a direct claim between two endpoints, only the records carried by that
+    exact edge decide the claim (shared interface-instance parents may also be
+    referenced by an unrelated link record, which must not contaminate it).
+    """
     from .query_provenance import merge_unknown
-    for target in targets:
-        if not target:
+    merged = None
+    handled: set[str] = set()
+    cleaned = [t for t in targets if t]
+    for left, right in zip(cleaned, cleaned[1:], strict=False):
+        edge_records = records_on_edge(graph, left, right)
+        if not edge_records:
             continue
-        unknown = connection_unknown(graph, target)
-        if unknown is not None:
-            merged = merge_unknown(merged, unknown)
+        node = _node(graph, left)
+        for record in edge_records:
+            merged = merge_unknown(merged, _record_unknown(record, left, node))
+        handled.update((left, right))
+    for target in cleaned:
+        if target in handled:
+            continue
+        merged = merge_unknown(merged, connection_unknown(graph, target))
     return merged
 
 
@@ -273,8 +338,10 @@ def connection_facts(graph: Any, target_id: str | None) -> list[str]:
 
 
 def _record_facts(graph: Any, record, target_id: str, node: Any) -> list[str]:
-    if not (record.whole_status == "exact"
-            and record.bit_map_status == "exact"):
+    whole_exact = record.whole_status == "exact"
+    exact_map = (record.bit_map_status == "exact"
+                 or record.bit_map_status == "unknown_width_mismatch")
+    if not (whole_exact and exact_map):
         return []
     if record.is_unconnected:
         return []

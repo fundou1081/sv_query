@@ -23,12 +23,22 @@ _DIRECTION_BY_ENUM_NAME = {
     "InOut": "inout",
     "Inout": "inout",
     "Ref": "ref",
+    # Structural ``str()`` representation of the pyslang enum (fixed names).
+    "ArgumentDirection.In": "input",
+    "ArgumentDirection.Out": "output",
+    "ArgumentDirection.InOut": "inout",
+    "ArgumentDirection.Ref": "ref",
 }
 _MEMBER_DIRECTION = {"input": "input", "output": "output", "inout": "inout"}
 
 
 def normalize_direction_name(raw: object) -> str:
-    """Map a pyslang ``ArgumentDirection`` enum name to the closed enum."""
+    """Map a pyslang ``ArgumentDirection`` enum name to the closed enum.
+
+    Accepts either the enum (``raw.name == "In"``) or its structural string
+    representation (``"ArgumentDirection.In"``).  The lookup is a fixed
+    enum-name dictionary; it never inspects or splits signal/port names.
+    """
     if raw is None:
         return "unknown"
     return _DIRECTION_BY_ENUM_NAME.get(str(getattr(raw, "name", raw) or ""), "unknown")

@@ -13,8 +13,8 @@ from sv_query.trace.core.graph.connection_record import (
 from sv_query.trace.core.graph.endpoints import BitRef, SignalRef
 from sv_query.trace.core.graph.models import SignalGraph, apply_snapshot_provenance
 from sv_query.trace.core.query.connection_provenance import connection_unknown
+from sv_query.trace.core.query.verification import verify_claim
 from sv_query.trace.unified_tracer import UnifiedTracer
-
 
 PASSTHROUGH = """module sub(input [7:0] a, output [7:0] y); assign y=a; endmodule
 module top(input [7:0] ia, output [7:0] oy); sub u(.a(ia),.y(oy)); endmodule"""
@@ -293,3 +293,142 @@ def test_iface_modport_fixture_b():
     records = [r for r in graph.connection_records.records()
                if "." in r.port_name and r.role == "interface_link"]
     assert records
+
+
+PARTSEL_MISMATCH = """module sub(input [7:0] a, output [7:0] y);
+  assign y = a;
+endmodule
+module top(input [7:0] p, output [7:0] r);
+  sub u(.a(p[3:0]), .y(r));
+endmodule"""
+
+CONCAT_MISMATCH = """module sub(input [7:0] a, output [7:0] y);
+  assign y = a;
+endmodule
+module top(input [3:0] p, output [7:0] r);
+  sub u(.a({p[3:0]}), .y(r));
+endmodule"""
+
+
+def test_width_mismatch_part_select_and_concat_are_unknown_bits():
+    tracer, _g = _build(PARTSEL_MISMATCH)
+    whole = tracer.trace_fanin_outcome("top.u.a", depth=1)
+    assert whole.unknown is None
+    bit = tracer.trace_fanin_outcome("top.u.a[4]", depth=1)
+    assert bit.unknown is not None
+    assert bit.unknown.kind == "port_connection_unresolved"
+    assert bit.nodes == ()
+
+    tracer, graph = _build(CONCAT_MISMATCH)
+    assert tracer.trace_fanin_outcome("top.u.a", depth=1).unknown.kind == \
+        "port_connection_unresolved"
+    assert driver_stats_outcome(graph, "top.u.a").unknown.kind == \
+        "port_connection_unresolved"
+
+
+def test_width_mismatch_whole_stats_match_fanin():
+    tracer, graph = _build(WIDTH)
+    fanin = tracer.trace_fanin_outcome("top.u.a", depth=1)
+    stats = driver_stats_outcome(graph, "top.u.a")
+    assert [n.id for n in fanin.nodes] == ["top.ia"]
+    assert stats.count == 1
+    assert stats.unknown is None
+
+
+def test_missing_record_covers_bit_and_descendant_descendants():
+    from sv_query.trace.core.graph.connection_record import ConnectionRecordTable
+    _tracer, graph = _build(PASSTHROUGH)
+    graph._connection_records = ConnectionRecordTable()
+    for target in ("top.u.a", "top.u.a[3]", "top.u.y[3]", "top.u.a.x"):
+        unknown = connection_unknown(graph, target)
+        assert unknown is not None, target
+        assert unknown.kind == "port_connection_unresolved"
+    assert connection_unknown(graph, "top.ia") is None
+    assert connection_unknown(graph, "top.ia[3]") is None
+
+
+def test_iface_member_edges_are_typed_and_h2_claims_exact():
+    import pathlib
+    _tracer, graph = _build_file(pathlib.Path(IFACE_FIXTURE))
+    coarse = graph.get_edge("top.u_prod.m.data", "top.u_if.data")
+    assert coarse is not None and coarse.src_end is not None
+    assert coarse.precision is not None
+    bit = graph.get_edge("top.u_prod.m.data[0]", "top.u_if.data[0]")
+    assert bit is not None and bit.src_end is not None and bit.dst_end is not None
+
+    tracer, graph = _build(IFACE_B)
+    driver = verify_claim(tracer, {"type": "driver", "signal": "top.bf.addr",
+                                   "driver": "top.u_w.b.addr"}, None)
+    assert driver["status"] == "verified"
+    bit_claim = verify_claim(tracer, {"type": "bit", "source": "top.u_w.a[0]",
+                                      "target": "top.bf.addr[0]"}, None)
+    assert bit_claim["status"] == "contradicted"
+
+
+REF_FIXTURE = """module sub(ref logic [7:0] rr, input logic [7:0] ii,
+                     output logic [7:0] oo, inout wire io);
+  assign oo = rr + ii + io;
+endmodule
+module top(input logic [7:0] a, output logic [7:0] y);
+  logic [7:0] w2;
+  wire [7:0] wn;
+  sub u(.rr(w2), .ii(a), .oo(y), .io(wn));
+endmodule"""
+
+
+def test_direction_closed_enum_consumers():
+    import sv_query.cli.core.semantic.ports as ports
+
+    tracer, graph = _build(REF_FIXTURE)
+    expected = {"top.u.rr": "ref", "top.u.ii": "input",
+                "top.u.oo": "output", "top.u.io": "inout"}
+    for node_id, direction in expected.items():
+        node = graph.get_node(node_id)
+        assert (node.extra or {}).get("direction") == direction
+        assert ports._port_direction(graph, node, {}) == direction
+    mig = tracer.get_module_graph()
+    inst = mig.get_instance("top.u")
+    assert {name: p.direction for name, p in inst.ports.items()} == {
+        "rr": "ref", "ii": "input", "oo": "output", "io": "inout"}
+
+
+def test_from_dict_duplicate_record_id_raises():
+    _tracer, graph = _build(PASSTHROUGH)
+    data = graph.to_dict()
+    duplicated = data["connection_records"][0]
+    data["connection_records"] = list(data["connection_records"]) + [dict(duplicated)]
+    try:
+        SignalGraph.from_dict(data)
+    except ValueError:
+        pass
+    else:  # pragma: no cover
+        raise AssertionError("duplicate identical record_id must raise ValueError")
+
+
+def test_profile_driver_count_matches_stats():
+    from sv_query.cli.core.semantic.trace_profile import _profile_signal
+
+    tracer, graph = _build(WIDTH)
+    row = _profile_signal(tracer, graph, "top.u.a")
+    stats = driver_stats_outcome(graph, "top.u.a")
+    assert row["driver_count"] == stats.count == 1
+    assert row["precision"] != "unknown"
+
+
+UNPACKED_NONZERO = """module sub(input logic [7:0] a[2:5], output logic [7:0] y[2:5]);
+  assign y[2] = a[2];
+endmodule
+module top(input logic [7:0] ia[2:5], output logic [7:0] oy[2:5]);
+  sub u(.a(ia), .y(oy));
+endmodule"""
+
+
+def test_unpacked_nonzero_array_bounds_recorded():
+    _tracer, graph = _build(UNPACKED_NONZERO)
+    for port_name in ("a", "y"):
+        record = next(r for r in graph.connection_records.records()
+                      if r.port_name == port_name)
+        expected = {"lower": 2, "upper": 5, "count": 4, "direction": "ascending",
+                    "index": None}
+        assert record.array == expected
+        assert record.port_layout.get("array_bounds") == expected

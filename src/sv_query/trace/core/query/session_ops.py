@@ -242,8 +242,9 @@ def _scope_signals(tracer, path: str) -> list[dict]:
         kind = getattr(getattr(node, "kind", None), "name", "")
         if kind in ("INSTANTIATED_MODULE", "GENERATE_BLOCK"):
             continue
-        direction = {"PORT_IN": "input", "PORT_OUT": "output",
-                     "PORT_INOUT": "inout"}.get(kind, "")
+        # P215.4e M5: projections read the closed-enum direction fact, never
+        # NodeKind (ref/interface/unknown must survive; no input default).
+        direction = (getattr(node, "extra", None) or {}).get("direction", "")
         out.append({"name": rest, "canonical_id": nid, "kind": kind,
                     "width": list(node.width) if node.width else None,
                     "is_port": bool(getattr(node, "is_port", False))

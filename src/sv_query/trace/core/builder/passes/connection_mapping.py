@@ -26,7 +26,7 @@ def map_connection_records(graph) -> None:
     """
     existing = set(graph._node_data)
     graph._connection_records = graph._connection_records.keep(
-        lambda record: record.port_node_id in existing)
+        lambda record: _record_survives(record, existing))
     for record in graph._connection_records.records():
         endpoints = [record.parent_endpoint, record.port_endpoint]
         for seg in record.segments:
@@ -34,6 +34,33 @@ def map_connection_records(graph) -> None:
         for endpoint in endpoints:
             _materialize_endpoint(graph, endpoint)
     _drop_unbacked_edges(graph)
+
+
+_SIGNAL_ENDPOINT_KINDS = frozenset({"bit", "range", "repeat"})
+
+
+def _endpoint_signal_ids(endpoint) -> list[str]:
+    if not endpoint:
+        return []
+    kind = endpoint.get("kind")
+    if kind == "lit" or kind == "literal":
+        return []
+    if kind == "signal":
+        return [endpoint.get("id")] if endpoint.get("id") else []
+    if kind in _SIGNAL_ENDPOINT_KINDS:
+        return [endpoint.get("signal_id")] if endpoint.get("signal_id") else []
+    return []
+
+
+def _record_survives(record, existing: set[str]) -> bool:
+    if record.port_node_id not in existing:
+        return False
+    ids = _endpoint_signal_ids(record.parent_endpoint)
+    ids += _endpoint_signal_ids(record.port_endpoint)
+    for seg in record.segments:
+        ids += _endpoint_signal_ids(seg.get("src_end"))
+        ids += _endpoint_signal_ids(seg.get("dst_end"))
+    return all(node_id in existing for node_id in ids)
 
 
 def _drop_unbacked_edges(graph) -> None:

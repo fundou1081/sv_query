@@ -269,9 +269,9 @@ def _definition_member_dirs(graph, definition_name: str, port_name: str) -> dict
 
 
 def materialize_interface_provenance(ctx: GraphBuildContext) -> None:
-    """P215.4e R5f: instance member nodes + modport_dir + member records."""
+    """P215.4e R5f: instance member nodes + modport_dir + typed member records."""
     from ...graph.connection_record import make_connection_record
-    from ...graph.endpoints import SignalRef
+    from ...graph.endpoints import BitRef, Precision, SignalRef, edge_end_to_dict
     from ...graph.models import EdgeKind
 
     graph = ctx.graph
@@ -295,18 +295,22 @@ def materialize_interface_provenance(ctx: GraphBuildContext) -> None:
             _ensure_member_node(ctx, graph, inst_member, member, inst_path,
                                 direction, port_derived=True)
             _ensure_member_node(ctx, graph, parent_member, member, parent_prefix,
-                                "unknown", port_derived=True)
+                                None, port_derived=True)
             node = graph.get_node(inst_member)
             if node is not None:
                 node.modport_dir = direction
                 node.extra["modport_dir"] = direction
+            out = direction == "output" or direction == "inout"
             record = _member_record(
                 make_connection_record, SignalRef, graph, inst_path, port_name,
-                member, direction, inst_member, parent_member)
+                member, direction, inst_member, parent_member, out,
+                BitRef, edge_end_to_dict)
             if record is None:
                 continue
             graph.add_connection_record(record)
-            _tag_member_edges(graph, record, inst_member, parent_member, EdgeKind)
+            _emit_member_edges(graph, record, out, inst_member, parent_member,
+                               record.port_layout.get("width"), EdgeKind,
+                               Precision, BitRef, SignalRef)
 
 
 def _ensure_member_node(ctx, graph, node_id, member, module, direction,
@@ -317,21 +321,29 @@ def _ensure_member_node(ctx, graph, node_id, member, module, direction,
         return
     width, signed = signal_layout(ctx.adapter, module, member)
     extra = {"port_derived": True} if port_derived else {}
-    extra["modport_dir"] = direction
+    if direction is not None:
+        extra["modport_dir"] = direction
     graph.add_trace_node(TraceNode(
         id=node_id, name=member, module=module, kind=NodeKind.SIGNAL,
         width=width, is_signed=signed, modport_dir=direction, extra=extra))
 
 
+def _member_width_unknown(width, parent_width) -> bool:
+    return width is None or parent_width is None or width[0] < 0
+
+
 def _member_record(make_connection_record, SignalRef, graph, inst_path, port_name,
-                   member, direction, inst_member, parent_member):
+                   member, direction, inst_member, parent_member, out,
+                   BitRef, edge_end_to_dict):
     inst_node = graph.get_node(inst_member)
     parent_node = graph.get_node(parent_member)
     if inst_node is None or parent_node is None:
         return None
     width = inst_node.width
-    unknown = width is None or parent_node.width is None
+    unknown = _member_width_unknown(width, parent_node.width)
     status = "unsupported" if unknown else "exact"
+    segments = _member_segments(
+        edge_end_to_dict, BitRef, out, inst_member, parent_member, width)
     record = make_connection_record(
         instance_path=inst_path, port_name=f"{port_name}.{member}",
         port_node_id=inst_member, direction=direction,
@@ -342,7 +354,7 @@ def _member_record(make_connection_record, SignalRef, graph, inst_path, port_nam
                      "array_bounds": None},
         parent_endpoint=SignalRef(parent_member),
         port_endpoint=SignalRef(inst_member),
-        segments=[], whole_status=status,
+        segments=segments, whole_status=status,
         bit_map_status="unsupported" if unknown else "exact",
         reason_kind="port_connection_unresolved" if unknown else None,
         dependencies=[inst_member, parent_member],
@@ -350,8 +362,67 @@ def _member_record(make_connection_record, SignalRef, graph, inst_path, port_nam
     return record
 
 
-def _tag_member_edges(graph, record, inst_member, parent_member, EdgeKind) -> None:
-    for src, dst in ((inst_member, parent_member), (parent_member, inst_member)):
-        for edge in graph._edge_data.get((src, dst), ()):
-            if edge.kind == EdgeKind.CONNECTION:
-                edge.extra["connection_record_id"] = record.record_id
+def _member_segments(edge_end_to_dict, BitRef, out, inst_member, parent_member,
+                     width) -> list[dict]:
+    if width is None:
+        return []
+    size = abs(width[0] - width[1]) + 1
+    segments = []
+    for i in range(size):
+        inst_bit = f"{inst_member}[{i}]"
+        parent_bit = f"{parent_member}[{i}]"
+        if out:
+            segments.append(_segment(edge_end_to_dict, BitRef(inst_bit, i),
+                                     BitRef(parent_bit, i)))
+        else:
+            segments.append(_segment(edge_end_to_dict, BitRef(parent_bit, i),
+                                     BitRef(inst_bit, i)))
+    return segments
+
+
+def _segment(edge_end_to_dict, src_end, dst_end) -> dict:
+    return {"src_end": edge_end_to_dict(src_end),
+            "dst_end": edge_end_to_dict(dst_end),
+            "precision": "bit", "literal_bits": None, "element_index": None}
+
+
+def _emit_member_edges(graph, record, out, inst_member, parent_member, width,
+                       EdgeKind, Precision, BitRef, SignalRef) -> None:
+    from ...graph.models import TraceEdge
+    if out:
+        src, dst = inst_member, parent_member
+        src_end, dst_end = SignalRef(inst_member), SignalRef(parent_member)
+    else:
+        src, dst = parent_member, inst_member
+        src_end, dst_end = SignalRef(parent_member), SignalRef(inst_member)
+    _add_or_tag(graph, TraceEdge(
+        src=src, dst=dst, kind=EdgeKind.CONNECTION, assign_type="connection",
+        src_end=src_end, dst_end=dst_end, precision=Precision.COARSE,
+        extra={"connection_record_id": record.record_id}), EdgeKind)
+    if not width:
+        return
+    size = abs(width[0] - width[1]) + 1
+    for i in range(size):
+        if out:
+            bs, bd = f"{inst_member}[{i}]", f"{parent_member}[{i}]"
+        else:
+            bs, bd = f"{parent_member}[{i}]", f"{inst_member}[{i}]"
+        _add_or_tag(graph, TraceEdge(
+            src=bs, dst=bd, kind=EdgeKind.CONNECTION, assign_type="connection",
+            src_end=BitRef(bs, i), dst_end=BitRef(bd, i), precision=Precision.BIT,
+            extra={"connection_record_id": record.record_id}), EdgeKind)
+
+
+def _add_or_tag(graph, edge, EdgeKind) -> None:
+    existing = graph.get_edges(edge.src, edge.dst)
+    for current in existing:
+        if current.kind == EdgeKind.CONNECTION:
+            current.extra.setdefault("connection_record_id", edge.extra["connection_record_id"])
+            if current.src_end is None:
+                current.src_end = edge.src_end
+            if current.dst_end is None:
+                current.dst_end = edge.dst_end
+            if current.precision is None:
+                current.precision = edge.precision
+            return
+    graph.add_trace_edge(edge)

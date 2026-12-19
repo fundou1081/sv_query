@@ -7,25 +7,19 @@ from dataclasses import dataclass
 
 from ..graph.contracts import CONDITIONAL_EDGE_KINDS, DATA_EDGE_KINDS
 from ..graph.models import DriverInfo, EdgeKind, NodeKind, SignalGraph, TraceNode
-from .connection_provenance import (
-    connection_unknown, is_top_boundary_connection_target)
-from .signal_targets import fanin_precheck, resolve_fanout_target
-from .expr_bit_mapping import packed_member_unknown_parent
+from .connection_provenance import is_top_boundary_connection_target
 from .query_provenance import (
     QueryOutcome,
     QueryUnknown,
     classify_node,
-    make_unknown,
     merge_unknown,
     resolve_target,
     semantic_bit_index,
     semantic_node_precision,
 )
+from .signal_targets import fanin_precheck, resolve_fanout_target
 from .signal_traversal import SignalTraversal
-from .whole_target import (
-    finalize_fanin_result,
-    packed_unknown_nodes,
-)
+from .whole_target import finalize_fanin_result
 
 logger = logging.getLogger(__name__)
 

@@ -14,17 +14,11 @@ from .builder.passes.connection_mapping import (
     map_connection_records,
     validate_connection_records,
 )
-from .builder.passes.generate_block_map import capture_generate_block_map
-from .builder.passes.connection_mapping import (
-    map_connection_records,
-    validate_connection_records,
-)
 from .builder.passes.expression_ir import attach_expression_ir
 from .builder.passes.generate_block_map import capture_generate_block_map
 from .builder.passes.instances import configure_instance_paths, find_target_top
 from .builder.passes.interface import (
     materialize_interface_provenance,
-    bridge_interface_member_signals,
     set_interface_modport_dirs,
 )
 from .builder.passes.marking import (
@@ -537,8 +531,7 @@ class GraphBuilder:
         self._endpoint_bind_stats = EndpointBinder().bind_graph(self.graph)
         # [P0-3] 设置 interface 信号的 modport_dir
         self._set_interface_modport_dirs()
-        # [iter_129] interface 成员级桥 (实例端口成员 ↔ interface 实例成员)
-        self._bridge_interface_member_signals()
+        # P215.4e M2: single record-driven interface member materialization.
         self._materialize_interface_provenance()
 
     def _absorb_extractor_result(self, result) -> None:
@@ -564,9 +557,6 @@ class GraphBuilder:
             value = getattr(result, attr, None)
             if value:
                 target.update(value)
-
-    def _bridge_interface_member_signals(self):
-        bridge_interface_member_signals(GraphBuildContext(self.graph, self.adapter))
 
     def _materialize_interface_provenance(self):
         materialize_interface_provenance(GraphBuildContext(self.graph, self.adapter))

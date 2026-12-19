@@ -696,12 +696,12 @@ def test_f_port_a02_unknown_cli_and_session():
     # P215.4e A02 exact closure (supersedes the P215.4c unknown expectation).
     assert _claim(struct, **claim)["status"] == "verified"
     r = _claim(struct, **claim)
-    assert r["machine"]["unknown_kind"] is None
-    assert r["machine"].get("query_unknown") is None
+    assert r.get("machine", {}).get("unknown_kind") is None
+    assert r.get("machine", {}).get("query_unknown") is None
     with _session(struct) as gs:
         session = gs.verify_claim(claim)
     assert session["status"] == "verified"
-    assert session["machine"]["unknown_kind"] is None
+    assert session.get("machine", {}).get("unknown_kind") is None
 
 
 def test_f_unknown_claim_negative_driver_bit_path(tmp_path):

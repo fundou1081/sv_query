@@ -119,9 +119,7 @@ class ConnectionRecord:
 
     @property
     def is_exact(self) -> bool:
-        return (self.whole_status == "exact"
-                and (self.bit_map_status == "exact"
-                     or self.bit_map_status == "unknown_width_mismatch"))
+        return self.whole_status == "exact" and self.bit_map_status == "exact"
 
     @property
     def is_unconnected(self) -> bool:

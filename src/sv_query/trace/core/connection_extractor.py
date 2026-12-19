@@ -45,6 +45,16 @@ def _segment_dict(segment) -> dict:
     }
 
 
+def _declared_bounds(desc) -> dict | None:
+    if desc is None or not getattr(desc, "unpacked_count", None):
+        return None
+    if desc.unpacked_lower is None or desc.unpacked_upper is None:
+        return None
+    return {"lower": desc.unpacked_lower, "upper": desc.unpacked_upper,
+            "count": desc.unpacked_count,
+            "direction": desc.unpacked_direction or "ascending"}
+
+
 def _add_segment(segments, out, parent_bit, port_bit, parent_end, port_end) -> None:
     if out:
         segments.append((port_bit, parent_bit, port_end, parent_end))
@@ -495,7 +505,7 @@ class ConnectionExtractor:
         node = TraceNode(
             id=f"{inst_path}.{port_name}", name=port_name, module=inst_path,
             kind=kind, width=None, is_port=True, is_clock=False, is_reset=False,
-            is_signed=None, extra={"direction": direction, "width": None})
+            is_signed=None, extra={"width": None})
         layout = port_layout(self.adapter, owning_scope, port_name)
         if layout.status == STATUS_NOT_DECLARED:
             # Missing module definition / undeclared connection target: explicit
@@ -503,15 +513,12 @@ class ConnectionExtractor:
             node.width = None
             node.is_signed = None
             node.extra["width"] = None
-            node.extra["direction"] = direction if direction != "unknown" else "unknown"
-        else:
-            diagnostic = apply_port_layout(node, layout)
-            if diagnostic is not None:
-                result.unknowns.append(diagnostic)
-            # M5 is authoritative; keep the node direction closed-enum even if
-            # the declaration map was incomplete.
-            if node.extra.get("direction") not in self._DIRECTIONS:
-                node.extra["direction"] = direction
+        diagnostic = apply_port_layout(node, layout)
+        if diagnostic is not None:
+            result.unknowns.append(diagnostic)
+        # M5 is authoritative; apply_port_layout is the sole direction writer.
+        if node.extra.get("direction") not in self._DIRECTIONS:
+            node.extra["direction"] = "unknown"
         if layout.array_count is not None:
             node.extra["array_count"] = layout.array_count
         return node
@@ -595,11 +602,17 @@ class ConnectionExtractor:
         if base is None or hi is None or lo is None:
             return segments, carriers, "unsupported", "unknown_range", None
         width = abs(hi - lo) + 1
-        # A declared part-select may connect fewer bits than the port
-        # (P215.4d R2 slice offset contract): map low-aligned exact bits.
-        mapped = width if port_width is None else min(width, port_width)
         low = min(hi, lo)
         parent_endpoint = RangeRef(parent_id, hi, lo)
+        if not out and port_width is not None and width != port_width:
+            # Input narrower/wider than the port: whole coarse fact only; every
+            # bit target stays explicit UNKNOWN (design D4/T5).
+            _add_carrier(carriers, out, port_id, f"{parent_id}[{hi}:{lo}]",
+                         parent_endpoint)
+            return segments, carriers, "exact", "unknown_width_mismatch", parent_endpoint
+        # Output/inout (or equal width): declared range maps low-aligned exact
+        # bits (P215.4d R2 slice offset contract).
+        mapped = width if port_width is None else min(width, port_width)
         for k in range(mapped):
             _add_segment(segments, out, f"{parent_id}[{low + k}]",
                          f"{port_id}[{k}]",
@@ -617,9 +630,12 @@ class ConnectionExtractor:
         if getattr(desc, "element_packed", False):
             index = desc.element_index
             src_bit = f"{parent_id}[{index}]"
+            _add_carrier(carriers, out, port_id, parent_id, parent_endpoint)
+            if port_width is not None and port_width != 1:
+                # One packed element bit to a wider port: bit map unresolved.
+                return segments, carriers, "exact", "unknown_width_mismatch", parent_endpoint
             _add_segment(segments, out, src_bit, f"{port_id}[0]",
                          BitRef(src_bit, index), BitRef(f"{port_id}[0]", 0))
-            _add_carrier(carriers, out, port_id, parent_id, parent_endpoint)
             return segments, carriers, "exact", "exact", parent_endpoint
         width = port_width or desc.width or 1
         for i in range(width):
@@ -632,7 +648,8 @@ class ConnectionExtractor:
         operands = desc.operands
         total = sum((op.width or 0) for op in operands)
         if port_width is not None and total != port_width:
-            return segments, carriers, "exact", "unknown_width_mismatch", None
+            # Incomplete/unsupported subrange -> T5 explicit UNKNOWN.
+            return segments, carriers, "unresolved", "unsupported", None
         offset = 0
         whole_sources: list[tuple[str, object]] = []
         for op in reversed(operands):
@@ -800,7 +817,7 @@ class ConnectionExtractor:
         record = make_connection_record(
             instance_path=inst_path, port_name=port_name,
             port_node_id=inst_port_id, direction="interface",
-            role="interface_link", port_layout=self._layout_dict(layout),
+            role="interface_link", port_layout=self._layout_dict(layout, desc),
             parent_endpoint=SignalRef(link_prefix),
             port_endpoint=SignalRef(inst_port_id),
             segments=[], whole_status="unsupported", bit_map_status="unsupported",
@@ -819,7 +836,7 @@ class ConnectionExtractor:
             record = make_connection_record(
                 instance_path=inst_path, port_name=port_name,
                 port_node_id=inst_port_id, direction=direction,
-                role="unconnected", port_layout=self._layout_dict(layout),
+                role="unconnected", port_layout=self._layout_dict(layout, desc),
                 parent_endpoint=None, port_endpoint=SignalRef(inst_port_id),
                 segments=[], whole_status="exact", bit_map_status="exact",
                 reason_kind=None, dependencies=[inst_port_id],
@@ -828,7 +845,7 @@ class ConnectionExtractor:
             record = make_connection_record(
                 instance_path=inst_path, port_name=port_name,
                 port_node_id=inst_port_id, direction=direction,
-                role="unresolved", port_layout=self._layout_dict(layout),
+                role="unresolved", port_layout=self._layout_dict(layout, desc),
                 parent_endpoint=None, port_endpoint=SignalRef(inst_port_id),
                 segments=[], whole_status="unresolved",
                 bit_map_status="unresolved_select",
@@ -839,7 +856,7 @@ class ConnectionExtractor:
             record = make_connection_record(
                 instance_path=inst_path, port_name=port_name,
                 port_node_id=inst_port_id, direction=direction,
-                role="unresolved", port_layout=self._layout_dict(layout),
+                role="unresolved", port_layout=self._layout_dict(layout, desc),
                 parent_endpoint=None, port_endpoint=SignalRef(inst_port_id),
                 segments=[], whole_status="unsupported",
                 bit_map_status="unsupported",
@@ -850,7 +867,7 @@ class ConnectionExtractor:
             record = make_connection_record(
                 instance_path=inst_path, port_name=port_name,
                 port_node_id=inst_port_id, direction="unknown",
-                role="unresolved", port_layout=self._layout_dict(layout),
+                role="unresolved", port_layout=self._layout_dict(layout, desc),
                 parent_endpoint=None, port_endpoint=SignalRef(inst_port_id),
                 segments=[], whole_status="unknown_direction",
                 bit_map_status="unknown_direction",
@@ -874,7 +891,7 @@ class ConnectionExtractor:
             instance_path=inst_path, port_name=port_name,
             port_node_id=inst_port_id, direction=direction,
             role=self._role_for(direction),
-            port_layout=self._layout_dict(layout),
+            port_layout=self._layout_dict(layout, desc),
             parent_endpoint=_endpoint_dict(parent_endpoint),
             port_endpoint=SignalRef(inst_port_id),
             segments=[_segment_dict(seg) for seg in segments],
@@ -883,7 +900,7 @@ class ConnectionExtractor:
             dependencies=self._record_dependencies(desc, mapping_parent,
                                                    inst_port_id, young=False),
             source_expr_kind=desc.source_expr_kind,
-            array=self._array_fact(layout))
+            array=self._array_fact(desc, layout))
         result.connection_records.append(record)
         self._emit_mapping_edges(result, record, carriers, segments,
                                  whole_status, bit_status)
@@ -922,8 +939,8 @@ class ConnectionExtractor:
                 Precision.BIT))
 
     @staticmethod
-    def _layout_dict(layout) -> dict:
-        bounds = None
+    def _layout_dict(layout, desc=None) -> dict:
+        bounds = _declared_bounds(desc)
         return {
             "status": layout.status if hasattr(layout, "status") else "not_declared",
             "width": list(layout.width) if getattr(layout, "width", None) else None,
@@ -933,10 +950,15 @@ class ConnectionExtractor:
         }
 
     @staticmethod
-    def _array_fact(layout):
+    def _array_fact(desc, layout):
         count = getattr(layout, "array_count", None)
         if count is None:
             return None
+        if getattr(desc, "unpacked_count", None) and desc.unpacked_lower is not None:
+            return {"lower": desc.unpacked_lower, "upper": desc.unpacked_upper,
+                    "count": desc.unpacked_count,
+                    "direction": desc.unpacked_direction or "ascending",
+                    "index": desc.element_index}
         return {"lower": 0, "upper": count - 1, "count": count,
                 "direction": "ascending", "index": None}
 
@@ -999,20 +1021,11 @@ class ConnectionExtractor:
             deps.add(mapping_parent)
         return sorted(deps)
 
-    @staticmethod
-    def _symbol_port_direction(port, fallback: str) -> str:
-        raw = str(getattr(port, "direction", "") or "").lower()
-        if "inout" in raw:
-            return "inout"
-        if "out" in raw:
-            return "output"
-        if "in" in raw:
-            return "input"
-        return fallback
-
     @classmethod
     def _instance_port_metadata(cls, inst, base_ports: dict, base_widths: dict):
         """Use the elaborated instance's port symbols when module metadata is weak."""
+        from .semantic.port_direction import port_direction
+
         ports = dict(base_ports)
         widths = dict(base_widths)
         symbol = getattr(inst, "_symbol", inst)
@@ -1021,8 +1034,9 @@ class ConnectionExtractor:
             name = str(getattr(port, "name", "") or "")
             if not name:
                 continue
-            ports[name] = cls._symbol_port_direction(
-                port, ports.get(name, "unknown"))
+            direction = port_direction(port)
+            ports[name] = (direction if direction != "unknown"
+                           else ports.get(name, "unknown"))
             bw = getattr(getattr(port, "type", None), "bitWidth", None)
             if isinstance(bw, int) and bw > 0:
                 widths[name] = (0, 0) if bw == 1 else (bw - 1, 0)

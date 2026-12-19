@@ -1057,8 +1057,15 @@ class SignalGraph(nx.DiGraph):
             raw_records = []
         if not isinstance(raw_records, list):
             raise ValueError("SignalGraph.from_dict: connection_records must be a list")
+        seen_record_ids: set[str] = set()
         for raw in raw_records:
-            graph._connection_records.add(record_from_dict(raw))
+            record = record_from_dict(raw)
+            if record.record_id in seen_record_ids:
+                raise ValueError(
+                    f"SignalGraph.from_dict: duplicate connection record_id "
+                    f"{record.record_id!r}")
+            seen_record_ids.add(record.record_id)
+            graph._connection_records.add(record)
         for edge_list in graph._edge_data.values():
             for edge in edge_list:
                 has_expr = bool(edge.expr_id)

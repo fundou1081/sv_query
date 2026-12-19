@@ -13,7 +13,7 @@ import networkx as nx
 from ..graph import contracts
 from ..graph.models import EdgeKind, NodeKind
 from ..semantic.driver_contract import get_resolved_driver
-from .connection_provenance import connection_claim_unknown, connection_unknown
+from .connection_provenance import connection_claim_unknown
 from .expr_bit_mapping import packed_member_has_unknown_parent_mapping
 from .query_provenance import (
     NEW_QUERY_UNKNOWN_KINDS,
@@ -148,34 +148,6 @@ def _legacy_procedural_claim_unknown(graph, node_id: str | None) -> bool:
     return _node_is_function_return(graph, str(node_id))
 
 
-def _legacy_typed_applicability_claim_unknown(graph, node_id: str | None) -> bool:
-    if not getattr(graph, "legacy_typed_applicability", False):
-        return False
-    node = graph.get_node(node_id) if node_id else None
-    if node is None:
-        return False
-    if getattr(node, "parent", None):
-        return True
-    for src in graph.predecessors(node_id):
-        src_node = graph.get_node(src)
-        if src_node is None or not getattr(src_node, "parent", None):
-            continue
-        if any(edge.kind == EdgeKind.DRIVER
-               for edge in graph.get_edges(src, node_id)):
-            return True
-    return False
-
-
-def _provenance_claim_unknown(graph, node_id: str | None) -> bool:
-    return (
-        _legacy_port_claim_unknown(graph, node_id)
-        or _legacy_element_claim_unknown(graph, node_id)
-        or _legacy_procedural_claim_unknown(graph, node_id)
-        or _legacy_typed_applicability_claim_unknown(graph, node_id)
-        or _port_typed_bit_unknown(graph, node_id, instance_only=True)
-    )
-
-
 def _node_layout_unknown(graph, node_id: str | None) -> bool:
     if not node_id or graph is None:
         return False
@@ -284,11 +256,6 @@ def _claim_has_unknown_layout(graph, sid: str, did: str,
             or _claim_has_unknown_driver_ref(graph, sid, did))
 
 
-def _instance_scoped(node) -> bool:
-    module = getattr(node, "module", "") or ""
-    return any(char == "." for char in module)
-
-
 def _typed_applicability_only_edge(edge) -> bool:
     extra = getattr(edge, "extra", None) or {}
     if getattr(edge, "kind", None) != EdgeKind.DRIVER:
@@ -301,56 +268,6 @@ def _typed_applicability_only_edge(edge) -> bool:
         return False
     return (extra.get("typed_applicability_parent") is not None
             or extra.get("typed_parent") is not None)
-
-
-def _bit_port_parent(graph, node_id: str | None, *,
-                     instance_only: bool):
-    node = graph.get_node(node_id) if node_id else None
-    if node is None:
-        return None
-    parent = getattr(node, "parent", None)
-    if not parent:
-        return None
-    pnode = graph.get_node(parent)
-    if pnode is None or not pnode.is_port:
-        return None
-    if instance_only and not _instance_scoped(pnode):
-        return None
-    return pnode
-
-
-def _applicability_only_between(graph, a: str, b: str) -> bool:
-    return any(_typed_applicability_only_edge(edge)
-               for left, right in ((a, b), (b, a))
-               for edge in graph.get_edges(left, right))
-
-
-def _incoming_applicability_only(graph, node_id: str | None) -> bool:
-    if not node_id:
-        return False
-    return any(_typed_applicability_only_edge(edge)
-               for src in graph.predecessors(node_id)
-               for edge in graph.get_edges(src, node_id))
-
-
-def _port_typed_fallback_unknown(graph, sid: str, did: str,
-                                 *, instance_only: bool) -> bool:
-    if _bit_port_parent(graph, sid, instance_only=instance_only) is None:
-        return False
-    if _bit_port_parent(graph, did, instance_only=instance_only) is None:
-        return False
-    return _applicability_only_between(graph, sid, did)
-
-
-def _instance_port_typed_fallback_unknown(graph, sid: str, did: str) -> bool:
-    return _port_typed_fallback_unknown(graph, sid, did, instance_only=True)
-
-
-def _port_typed_bit_unknown(graph, node_id: str | None, *,
-                            instance_only: bool) -> bool:
-    if _bit_port_parent(graph, node_id, instance_only=instance_only) is None:
-        return False
-    return _incoming_applicability_only(graph, node_id)
 
 
 def _claim_has_function_call_layout(graph, sid: str, did: str,
@@ -610,15 +527,8 @@ def _resolve_path_node(graph, value, resolve):
     return target.node.id, target.resolution
 
 
-def _port_typed_unknown_claim(claim: dict) -> dict:
-    unknown = make_unknown("port_connection_unresolved")
-    return claim_result(
-        claim, "unknown", reason=unknown.reason,
-        unknown_kind=unknown.kind, query_unknown=unknown)
-
-
-def _path_has_port_typed_fallback(graph, resolved) -> bool:
-    return connection_claim_unknown(graph, list(resolved)) is not None
+def _path_connection_unknown(graph, resolved):
+    return connection_claim_unknown(graph, list(resolved))
 
 
 def _resolve_path_nodes(graph, nodes, resolve):
@@ -685,8 +595,11 @@ def verify_path(tracer, graph, claim: dict, resolve) -> dict:
     resolved, missing = _resolve_path_nodes(graph, nodes, resolve)
     if missing is not None:
         return _path_missing_claim(claim, missing)
-    if _path_has_port_typed_fallback(graph, resolved):
-        return _port_typed_unknown_claim(claim)
+    conn_unknown = _path_connection_unknown(graph, resolved)
+    if conn_unknown is not None:
+        return claim_result(claim, "unknown", reason=conn_unknown.reason,
+                            unknown_kind=conn_unknown.kind,
+                            query_unknown=conn_unknown)
     unknown = _unknown_layout_claim(claim, graph, resolved)
     if unknown is not None:
         return unknown
