@@ -3,15 +3,15 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-19（P215.4e required gate 569 passed/1 deselected + static pass at 455ba415；closure review pending；当前叶子 P215.4e）
+> **最后更新**: 2026-12-19（P215.4e CLOSED as PLAN item；required gate 569 passed/1 deselected + static pass；C-255 verified；当前叶子 P215.4f）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.4e typed port/instance CONNECTION provenance: R5 connection producer, A02 closure, port endpoint stats** `[前置: P215.4d]` `<进行中>`（设计阶段：design card [P215_4E_PORT_CONNECTION_PROVENANCE.md](docs/dev/P215_4E_PORT_CONNECTION_PROVENANCE.md)；required gate 569 passed/1 deselected + static pass；closure review pending；尚未实现代码/测试）
-- **前置与选择**: P215.4d 已收口；P215.4e 前置满足，是当前 port/instance CONNECTION provenance 叶子；P215.4f 也待做；P215.4 parent 仍 `<进行中>`；P215.5 继续等待 P215.4。
-- **刚完成**: **P215.4d typed-first query semantic exactness residues** `<已完成>`（required gate 378 passed / 1 deselected + static pass；C-254 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=2 at ec53331e；cache 5.26/graph 83；详见 [P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md](docs/dev/P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md)）
+- **当前 item**: **P215.4f task-formal/output formal-node producer ownership: typed function/task formal nodes** `[前置: P215.4d]` `<待做>`（先建 task card / consumer inventory / 变体矩阵；读 [P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md](docs/dev/P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md) §12 Q4、[P215_4E_PORT_CONNECTION_PROVENANCE.md](docs/dev/P215_4E_PORT_CONNECTION_PROVENANCE.md)；P215.4 parent `<进行中>`）
+- **前置与选择**: P215.4e 已收口；P215.4f 前置 P215.4d 已完成，是当前 task-formal producer 叶子；P215.4 parent 仍 `<进行中>`；P215.5 继续等待 P215.4。
+- **刚完成**: **P215.4e typed port/instance CONNECTION provenance** `<已完成>`（required gate 569 passed / 1 deselected + static pass；C-255 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=6 at 2ae17d54；cache 5.27/graph 84；详见 [P215_4E_PORT_CONNECTION_PROVENANCE.md](docs/dev/P215_4E_PORT_CONNECTION_PROVENANCE.md)）
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。
@@ -24,11 +24,11 @@
   - bit layout CLI：signed/zero/truncation 目标路径 PASS。
   - P211 scope matrix：**19 pass / 0 xfail**；root scope 行已收口，P211.6/P211.7 未完成前仍不宣称 issue 完成。
 - **执行顺序（按前置）**:
-  - P215.3.3b（已完成）→ P215.3.3c（已完成）→ P215.3.3d（已完成）→ P215.3.2e（已完成）→ P215.3.2f（已完成）→ P215.3.2g（已完成）→ P215.4c（已完成）→ P215.4d（已完成）→ **P215.4e**（当前）→ P215.4f → P215.5 → P215.6
+  - P215.3.3b（已完成）→ P215.3.3c（已完成）→ P215.3.3d（已完成）→ P215.3.2e（已完成）→ P215.3.2f（已完成）→ P215.3.2g（已完成）→ P215.4c（已完成）→ P215.4d（已完成）→ P215.4e（已完成）→ **P215.4f**（当前）→ P215.5 → P215.6
   - P215.3.2e 前置：P215.3.3a/b/c/d；P215.3.2f 前置：P215.3.2e；P215.3.2g 前置：P215.3.2f；P215.4c 前置：P215.3.2e/f/g + P215.4a/b；P215.4d 前置：P215.4c；P215.4e/f 前置：P215.4d
-  - P215.4d 已完成；P215.4（父项）4a/4b/4c/4d 已完成，P215.4e 承载 R5 port/instance CONNECTION，P215.4f 承载 task-formal producer，当前项 P215.4e
-  - P215.4e 是当前叶子；`stash@{0}`（c359d7fe…）中的 WIP query slice 不在 main，不算当前计划进展，也不能算闭环
-  - 已做：P215.1、P215.2、P215.3.1、P215.3.2a-g、P215.3.3a、P215.3.3b、P215.3.3c、P215.3.3d、P215.3.2e、P215.3.2f、P215.4a、P215.4b、P215.4c、P215.4d（详见 [PLAN.md](PLAN.md)）
+  - P215.4e 已完成；P215.4（父项）4a/4b/4c/4d/4e 已完成，P215.4f 承载 task-formal producer，当前项 P215.4f
+  - P215.4f 是当前叶子；`stash@{0}`（c359d7fe…）中的 WIP query slice 不在 main，不算当前计划进展，也不能算闭环
+  - 已做：P215.1、P215.2、P215.3.1、P215.3.2a-g、P215.3.3a、P215.3.3b、P215.3.3c、P215.3.3d、P215.3.2e、P215.3.2f、P215.4a、P215.4b、P215.4c、P215.4d、P215.4e（详见 [PLAN.md](PLAN.md)）
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
@@ -41,7 +41,7 @@
 ```text
 canonical:  4158 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
             (last full canonical gate = P215.3.3c; P215.3.3d required gate 105 tests; full canonical deferred to series end/P215.6 per user)
-cache:      5.26 / graph semantics 83 (P215.4d closed); latest required gate 378 passed/1 deselected + static pass
+cache:      5.27 / graph semantics 84 (P215.4e closed); latest required gate 569 passed/1 deselected + static pass
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 

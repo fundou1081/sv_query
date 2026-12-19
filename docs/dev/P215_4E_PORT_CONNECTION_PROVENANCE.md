@@ -1,7 +1,7 @@
 # P215.4e — typed port/instance CONNECTION provenance: R5 connection producer, A02 closure, port endpoint stats
 
 Date: 2026-12-18. Base: `972f02d7` (`docs: add quantified agent workflow baseline`); r1 reviewed at `140daa40`; r2 written on `f601af47`, reviewed at `7b98593e`; r3 written on `02bb7a6c`, reviewed at `8bf8c3da`; r4 written on `e8982979`, reviewed at `664710f6`; r5 written on `6b2927f7` (docs-only over `972f02d7`; code/tests/tools identical to base). Branch `opencode/p215-4e-design`. PLAN revision 76 at r5 base (base `972f02d7` block rev68), current leaf P215.4e (`[前置: P215.4d]`).
-Status: **DESIGN ONLY — pre-implementation design card r5; NOT closed, NOT implementation-authorized.**
+Status: **CLOSED as a PLAN item at 2ae17d54** (implementation 503efafe, WIP fix b17f4a2f, gate repair 455ba415). See §12 for closure evidence.
 r1 review: `/tmp/p215_4e_design_review.md` — **NOT READY P0=0/P1=4/P2=7** at `140daa40`. r2 review: `/tmp/p215_4e_design_rereview.md` — **NOT READY P0=0/P1=1/P2=12** at `7b98593e` (four r1 P1s substantively closed; missing §6 `F-PORT-DYNAMIC-SELECT` row). r3 review: `/tmp/p215_4e_design_rereview3.md` — **NOT READY P0=0/P1=1/P2=7** at `8bf8c3da` (wrong §3.7 `profile load_count`). r4 review: `/tmp/p215_4e_design_rereview4.md` — **NOT READY P0=0/P1=1/P2=5** at `664710f6`: the §3.7 stats fix is correct, but the new T19 target-filter retention control used an inverted/nonexistent `--module top.u` pruning mechanism. Per scheduler scope decision, r5 NARROWS target filtering out of P215.4e (removes T19/`parent_endpoint_pruned`/`--module` retention claims) and records the `--module` result-filter vs `GraphBuilder.target_module` prefix-filter mismatch as a P215.6/cleanup residual. r5 also disposes P2-1..P2-5 and records scheduler-accepted decisions D1–D8 (§0.1/§11.2). Independent design re-review of r5 is still required before implementation.
 No source/tests/tools/PLAN/CURRENT_TODO/CLAIMS/INDEX edits were made by this design worker; no commit/push. Only this card file was edited for r5.
 
@@ -1975,3 +1975,24 @@ Do not split query/claim from producer (would leave false/partial provenance), a
 ### 11.4 Design-review readiness
 
 This card is ready for independent read-only pre-implementation **design review** (CODE_REVIEW_PROTOCOL §3.2 / REPAIR_PLAYBOOK §4.1). It states scope/inputs, grounds R5 boundary in P215.4d §0.2/§12, P215.4c A02/unknown guards/tests, P215.3.3d port layout/P-ENDPOINT-STATS, P215.2.6 parity, P215.3.2g/2e/3.3 evidence and 4d closure; provides concrete files/functions/line refs and read-only probe results at `972f02d7`; defines task card, ADR, Semantic Rule Card (state/unknown axes, T1-T18, invariants/negative/forbidden), exact claim/verify rules, stats semantics, depth/neighbor parity, CLI/session/profile/compact projections, single shared authority M1-M6, executable fixtures with Before/After and negative controls, consumer inventory, test/static gates, known-red/adaptation inventory, version/snapshot strategy without preassigned numbers, closure criteria, dependencies, blockers and optional split. Implementation remains blocked until independent design review closes P0/P1 and scheduler records Q/scope decisions. This design worker does not claim P215.4e closed.
+
+## 12. P215.4e final closure
+
+```text
+status:          CLOSED as a PLAN item
+target HEAD:     2ae17d54
+base:            330a4a00
+required gate:   /tmp/gate_p215_4e_required2.log sha256 c2f7ff81…
+                 569 passed / 1 deselected (P215.6 ascending baseline red) + static pass
+versions:        cache 5.27 / graph 84 / snapshot 1.0; graph_sha 3864e016aeb8; baselines recaptured
+closure review:  READY WITH CAVEATS P0=0/P1=0/P2=6 at 2ae17d54
+                 docs/validation/reviews/2026-12-19_2ae17d54_4e_closure.md sha256 f4157712…
+tree binding:    330a4a00..2ae17d54 code/test/tool 02312036…; full 558de005…
+WIP:             round1 NOT READY P0=0/P1=6/P2=10 at 0517991a → fix b17f4a2f
+                 → round2 READY WITH CAVEATS P0=0/P1=0/P2=6; gate repair 455ba415
+C-255:           verified
+residuals:       output/inout partial-slice low-align; deferred M4 relocation/profile;
+                 prefix fallbacks; top-boundary depth-1 exception; shared-parent
+                 any-exact; residual coverage; target_filter to P215.6/cleanup
+next:            PLAN current P215.4f; P215.4 parent remains <进行中>
+```
