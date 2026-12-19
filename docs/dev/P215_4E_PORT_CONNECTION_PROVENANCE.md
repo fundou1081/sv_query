@@ -1994,5 +1994,7 @@ C-255:           verified
 residuals:       output/inout partial-slice low-align; deferred M4 relocation/profile;
                  prefix fallbacks; top-boundary depth-1 exception; shared-parent
                  any-exact; residual coverage; target_filter to P215.6/cleanup
+final addendum:  READY WITH CAVEATS P0=0/P1=0/P2=1 (prompt rev context typo; actual PLAN rev83; docs consistent)
+                 docs/validation/reviews/2026-12-19_8a909d58_final_addendum.md
 next:            PLAN current P215.4f; P215.4 parent remains <进行中>
 ```
