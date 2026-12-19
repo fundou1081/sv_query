@@ -23,6 +23,7 @@ import networkx as nx
 
 from .._safe import _safe_attr, _safe_str, safe_attr
 from .graph import contracts
+from .graph.models import EdgeKind
 from .graph.search_budget import SearchBudget
 
 logger = logging.getLogger(__name__)
@@ -405,9 +406,34 @@ class PathResolver:
             except (KeyError, nx.NetworkXError) as _e:
                 logger.debug("取边失败 (正常): %s", _e)
                 continue
-            if any(getattr(e, "kind", None) in allowed for e in edges):
+            if self._is_allowed_neighbor(edges, allowed, src, forward):
                 out.append(cand)
         return out
+
+    def _is_allowed_neighbor(self, edges, allowed: frozenset, src: str,
+                             forward: bool) -> bool:
+        """True if one allowed edge links the pair for structural traversal.
+
+        P215.4e: typed bit CONNECTION edges add sub-signal nodes.  Traversing
+        the *owner -> sub-signal* side of a ``BIT_SELECT`` back-edge lets a
+        structural whole-signal path detour through every bit of every port and
+        explode path enumeration (small designs exceed ``max_paths``).  The
+        whole-signal node still reaches its module via its own ``BIT_SELECT``;
+        only the reverse owner->sub-signal hop is suppressed.  Detection uses
+        the node's structural ``parent`` field, never an id string.
+        """
+        for edge in edges:
+            if getattr(edge, "kind", None) not in allowed:
+                continue
+            if (edge.kind is EdgeKind.BIT_SELECT and not forward
+                    and self._is_sub_signal_node(src)):
+                continue
+            return True
+        return False
+
+    def _is_sub_signal_node(self, node_id: str) -> bool:
+        node = self.signal_graph.get_node(node_id)
+        return node is not None and bool(getattr(node, "parent", None))
 
     def find_path(self, src: str, dst: str, directed: bool = False) -> list[str] | None:
         """查找从 src 到 dst 的一条路径 (BFS, 跨模块感知)。

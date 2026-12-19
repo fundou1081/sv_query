@@ -5,6 +5,8 @@ import logging
 
 from pyslang import ast as _ast
 
+from ...._safe import safe_attr
+
 logger = logging.getLogger(__name__)
 
 
@@ -62,9 +64,14 @@ def _record_array_signal(graph, sig_name, gb_name, const_idx, entry_idx) -> None
     graph._gen_iter_map.setdefault(sig_name, entry_idx)
 
 
+def _body_items(target_top):
+    """Guarded ``target_top.body`` iteration (non-UTF-8 safe, empty on failure)."""
+    return safe_attr(target_top, "body", ()) or ()
+
+
 def _capture_generate_block_arrays(graph, target_top) -> None:
     """1st pass: GenerateBlockArray (for-loop) entries."""
-    for item in target_top.body:
+    for item in _body_items(target_top):
         if getattr(item, 'kind', None) != _ast.SymbolKind.GenerateBlockArray:
             continue
         gb_name = getattr(item, 'name', '')
@@ -86,7 +93,7 @@ def _capture_generate_block_arrays(graph, target_top) -> None:
 
 def _capture_generate_blocks(graph, target_top) -> None:
     """2nd pass: GenerateBlock (if/case) entries; skips inactive branches."""
-    for item in target_top.body:
+    for item in _body_items(target_top):
         if getattr(item, 'kind', None) != _ast.SymbolKind.GenerateBlock:
             continue
         if getattr(item, 'isUninstantiated', False):

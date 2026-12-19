@@ -82,15 +82,22 @@ def _bus(tmp_path: Path) -> Path:
 def test_path_bit_fallback_parity(tmp_path):
     from sv_query.graph_session import GraphSession
     sv = _bus(tmp_path)
-    for claim in (
-        {"type": "path", "from": "top.a", "to": "top.y",
-         "nodes": ["top.a[0]", "top.y[0]"]},
-        {"type": "path", "from": "top.a[0]", "to": "top.y[0]"},
-    ):
+    # P215.4e r5 T12/M3 supersedes the legacy A02 typed-bit fallback: top-level
+    # port boundaries are NOT A02-guarded, so an exact typed bit path resolves to
+    # the graph fact instead of `port_connection_unresolved`.
+    # Before (base 330a4a00): both claims -> "unknown" (A02 guard).
+    # After (design r5): nodes/from-to mismatch -> "contradicted" (endpoint
+    # check), direct exact bit path -> "verified"; CLI and session must agree.
+    cases = (
+        ({"type": "path", "from": "top.a", "to": "top.y",
+          "nodes": ["top.a[0]", "top.y[0]"]}, "contradicted"),
+        ({"type": "path", "from": "top.a[0]", "to": "top.y[0]"}, "verified"),
+    )
+    for claim, expected in cases:
         cli = _cli("verify", "claim", "--file", str(sv), "--claim", json.dumps(claim))
         session = GraphSession(file=str(sv)).verify_claim(claim)
-        assert cli["result"]["status"] == "unknown"
-        assert session["status"] == "unknown"
+        assert cli["result"]["status"] == expected
+        assert session["status"] == expected
 
 
 def test_single_node_path_is_contradicted(tmp_path):

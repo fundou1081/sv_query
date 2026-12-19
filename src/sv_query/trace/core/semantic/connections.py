@@ -5,13 +5,10 @@
 # _fixed_names/_genvar_context/_spec_members 等), 无独立状态。
 """connections 域: 实例连接/表达式→信号名/索引求值"""
 import logging
-from typing import Callable, Iterator
 
-import pyslang
 from pyslang import ast as _past
 
-from ..._safe import _safe_attr, _safe_str, clean_name, safe_attr, safe_str
-from ..ast_utils import is_syntax_list, iter_syntax_list
+from ..._safe import _safe_attr, _safe_str
 
 logger = logging.getLogger(__name__)
 
@@ -53,17 +50,17 @@ class ConnectionsMixin:
                 # generate entry 内 NamedValue selector 视为 loop var → gidx
                 return gidx
             if k == K.BinaryOp:
-                l = self._eval_select_index(getattr(sel, "left", None), gidx)
-                r = self._eval_select_index(getattr(sel, "right", None), gidx)
-                if l is None or r is None:
+                left_val = self._eval_select_index(getattr(sel, "left", None), gidx)
+                right_val = self._eval_select_index(getattr(sel, "right", None), gidx)
+                if left_val is None or right_val is None:
                     return None
                 op = getattr(sel, "op", None)
                 if op == _past.BinaryOperator.Add:
-                    return l + r
+                    return left_val + right_val
                 if op == _past.BinaryOperator.Subtract:
-                    return l - r
+                    return left_val - right_val
                 if op == _past.BinaryOperator.Multiply:
-                    return l * r
+                    return left_val * right_val
             return None
         except Exception:
             return None

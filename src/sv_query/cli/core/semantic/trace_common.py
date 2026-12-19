@@ -21,14 +21,14 @@ from sv_query.trace.core.graph.typed_parent import (
     typed_parent_identities,
     typed_parent_identity,
 )
-from sv_query.trace.core.query.connection_provenance import (
-    connection_facts,
-    connection_stats_unknown,
-)
 from sv_query.trace.core.query.bit_drivers import (
     bit_driver_candidates,
     conditional_branch_key,
     slice_assignment_key,
+)
+from sv_query.trace.core.query.connection_provenance import (
+    connection_facts,
+    connection_stats_unknown,
 )
 from sv_query.trace.core.query.expr_bit_mapping import (
     ExprBitMapper,
