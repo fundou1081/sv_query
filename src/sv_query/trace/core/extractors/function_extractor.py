@@ -567,6 +567,32 @@ def _as_literal(text: str) -> str:
     return text
 
 
+def _is_literal_token(text: str) -> bool:
+    if _as_literal(text):
+        return True
+    for char in text:
+        if char == "'":
+            return True
+    return False
+
+
+def _should_stop_rhs(rhs: str, seen: set[str], depth: int) -> bool:
+    return rhs in seen or depth > 8
+
+
+def _split_select(text: str) -> tuple[str, str]:
+    for index, char in enumerate(text):
+        if char == "[":
+            return text[:index], text[index:]
+    return text, ""
+
+
+def _with_select(ids: list[str], suffix: str) -> list[str]:
+    if not suffix:
+        return ids
+    return [item + suffix for item in ids]
+
+
 def _resolve_task_rhs(adapter_rhs: str, param_map: dict[str, str],
                       internal_drivers: dict[str, list[str]],
                       module_name: str, formal_names: set[str],
@@ -582,25 +608,28 @@ def _resolve_task_rhs(adapter_rhs: str, param_map: dict[str, str],
     literals: list[str] = []
     if not adapter_rhs:
         return actuals, literals, False
-    literal = _as_literal(adapter_rhs)
-    if literal:
-        return actuals, [literal], False
+    if _is_literal_token(adapter_rhs):
+        return actuals, [adapter_rhs], False
     seen = seen or set()
-    if adapter_rhs in seen or depth > 8:
+    if _should_stop_rhs(adapter_rhs, seen, depth):
         return actuals, literals, False
     seen.add(adapter_rhs)
 
-    base = adapter_rhs
+    base, suffix = _split_select(adapter_rhs)
+    if base[:1] == "$":
+        return actuals, literals, True  # runtime system call: explicit unknown
     if base in param_map:
-        return [param_map[base]], literals, False
+        return _with_select([param_map[base]], suffix), literals, False
     if base in internal_drivers and base not in formal_names:
-        return _resolve_local_rhs(base, param_map, internal_drivers,
-                                  module_name, formal_names, depth, seen)
+        local_actuals, local_literals, local_self = _resolve_local_rhs(
+            base, param_map, internal_drivers, module_name, formal_names,
+            depth, seen)
+        return _with_select(local_actuals, suffix), local_literals, local_self
     if base in formal_names:
         # Unmapped formal or formal self-reference: explicit unknown, never a
         # fabricated bare module-scoped signal.
         return actuals, literals, True
-    actuals.append(base)
+    actuals.append(base + suffix)
     return actuals, literals, False
 
 
@@ -1244,7 +1273,7 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
             direction_kind = _normalize_param_direction(direction)
             is_output = direction_kind in _OUTPUT_DIRECTIONS
 
-            if is_output and param_name in internal_drivers:
+            if is_output:
                 # M-CALLDEST: one destination contract for Out/InOut/Ref.
                 dst_actual = param_map.get(param_name)
                 if not dst_actual:
@@ -1253,7 +1282,7 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
                 formal_names = set(param_map.keys())
                 produced = 0
 
-                for rhs_src in internal_drivers[param_name]:
+                for rhs_src in internal_drivers.get(param_name, []):
                     actuals, literals, self_ref = _resolve_task_rhs(
                         rhs_src, param_map, internal_drivers, module_name,
                         formal_names)
@@ -1308,11 +1337,17 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
                             width=(1, 0),
                         )
                     )
-                if produced == 0:
-                    markers = getattr(result, "node_markers", None)
-                    if markers is not None:
-                        markers.append(
-                            (dst_node_id, {"task_formal_unmodeled": True}))
+                markers = getattr(result, "node_markers", None)
+                if markers is not None:
+                    if produced == 0:
+                        markers.append((dst_node_id, {
+                            "task_formal_unmodeled": True,
+                            "call_completeness": "PARTIAL",
+                            "call_completeness_reason": "task_formal_unmodeled",
+                        }))
+                    else:
+                        markers.append((dst_node_id, {
+                            "call_completeness": "COMPLETE"}))
 
         # [iter_151 C1 class 方法调用] receiver_id 非 None (p.set(x) 型):
         # 方法体内**成员赋值** (data = d / addr = d + 1) 展开为调用点作用域

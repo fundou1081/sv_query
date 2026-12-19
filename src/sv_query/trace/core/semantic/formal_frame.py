@@ -19,7 +19,19 @@ from typing import Any
 from pyslang import ast as _past
 
 from ..._safe import safe_str
-from ..graph.models import FORMAL_FRAME_AUTHORITY, NodeKind, TraceNode
+from ..graph.models import (
+    FORMAL_FRAME_AUTHORITY,
+    EdgeKind,
+    NodeKind,
+    TraceEdge,
+    TraceNode,
+)
+from .driver_contract import (
+    DriverRef,
+    ResolvedDriver,
+    attach_resolved_driver,
+)
+from .endpoint_binder import EndpointBinder
 from .layout_resolver import apply_procedural_layout
 from .scope_resolver import symbol_layout, type_layout
 
@@ -66,6 +78,93 @@ def _walk_locals(statement: Any) -> list[Any]:
     return found
 
 
+def _split_select(text: str) -> tuple[str, str]:
+    for index, char in enumerate(text):
+        if char == "[":
+            return text[:index], text[index:]
+    return text, ""
+
+
+def _root_name(instance: Any, scope: str) -> str:
+    root = safe_str(getattr(instance, "hierarchicalPath", "")) or ""
+    if root:
+        return root
+    for index, char in enumerate(scope):
+        if char == ".":
+            return scope[:index]
+    return scope
+
+
+def _internal_names(subroutine: Any) -> set[str]:
+    formal_names = {
+        safe_str(getattr(arg, "name", "")) or ""
+        for arg in getattr(subroutine, "arguments", []) or []}
+    local_names = {
+        safe_str(getattr(local, "name", "")) or ""
+        for local in _walk_locals(getattr(subroutine, "body", None))}
+    return formal_names | local_names
+
+
+def _internal_dst(lhs: str, scope: str, names: set[str],
+                  is_function: bool, sub_name: str) -> str | None:
+    if is_function and lhs == sub_name:
+        return scope
+    if lhs in names:
+        return f"{scope}.{lhs}"
+    return None
+
+
+def _add_internal_edge(graph: Any, scope: str, names: set[str],
+                       rhs: str, dst: str) -> None:
+    base, suffix = _split_select(rhs)
+    if base not in names:
+        return  # module globals are actual-level, not subgraph
+    src = f"{scope}.{base}{suffix}"
+    if src not in graph.nodes():
+        src = f"{scope}.{base}"
+    if src == dst or graph.get_edge(src, dst) is not None:
+        return
+    edge = TraceEdge(
+        src=src, dst=dst, kind=EdgeKind.DRIVER,
+        assign_type="blocking",
+        extra={"subroutine_internal": True})
+    src_node = graph.get_node(src)
+    dst_node = graph.get_node(dst)
+    if src_node is not None and dst_node is not None:
+        src_ref = DriverRef.from_node_fact(
+            node_id=src, base_id=src, width=src_node.width,
+            signed=src_node.is_signed, array_element=False, select=None,
+            packed_dims=1)
+        dst_ref = DriverRef.from_node_fact(
+            node_id=dst, base_id=dst, width=dst_node.width,
+            signed=dst_node.is_signed, array_element=False, select=None,
+            packed_dims=1)
+        attach_resolved_driver(edge, ResolvedDriver(
+            dst=dst, dst_ref=dst_ref, refs=(src_ref,), direct_copy=True))
+    graph.add_trace_edge(edge)
+    EndpointBinder().bind_edge(edge)
+
+
+def _attach_internal_edges(adapter: Any, graph: Any, subroutine: Any,
+                           scope: str) -> None:
+    """D4 subroutine-scope driver subgraph (never counted as module drivers)."""
+    try:
+        drivers = adapter.analyze_task_internal_drivers(subroutine)
+    except (UnicodeDecodeError, TypeError, RuntimeError) as exc:
+        logger.warning("formal frame internal edges failed: %s", exc)
+        return
+    names = _internal_names(subroutine)
+    is_function = (getattr(subroutine, "subroutineKind", None)
+                   == _past.SubroutineKind.Function)
+    sub_name = safe_str(getattr(subroutine, "name", "")) or ""
+    for lhs, rhss in drivers.items():
+        dst = _internal_dst(lhs, scope, names, is_function, sub_name)
+        if dst is None:
+            continue
+        for rhs in rhss:
+            _add_internal_edge(graph, scope, names, rhs, dst)
+
+
 def _subroutine_scope(subroutine: Any) -> str:
     path = safe_str(getattr(subroutine, "hierarchicalPath", "")) or ""
     if path:
@@ -79,7 +178,8 @@ def _subroutine_scope(subroutine: Any) -> str:
 
 
 def _ensure_node(graph: Any, node_id: str, name: str, module: str,
-                 width: Any, signed: Any, extra: dict[str, Any]) -> int:
+                 width: Any, signed: Any, extra: dict[str, Any],
+                 layout_kind: str = "formal_arg") -> int:
     """Adopt an existing scope-correct node, else create one."""
     node = graph.get_node(node_id)
     if node is None:
@@ -95,8 +195,9 @@ def _ensure_node(graph: Any, node_id: str, name: str, module: str,
         graph.add_trace_node(node)
         return 1
     # Adopt and enrich in place (P16): never duplicate an existing id.
+    node.module = module
     if width is not None:
-        apply_procedural_layout(node, (width, signed), "formal_arg")
+        apply_procedural_layout(node, (width, signed), layout_kind)
     merged = dict(node.extra or {})
     merged.update(extra)
     node.extra = merged
@@ -105,7 +206,8 @@ def _ensure_node(graph: Any, node_id: str, name: str, module: str,
     return 0
 
 
-def _apply_formals(graph: Any, subroutine: Any, scope: str) -> int:
+def _apply_formals(graph: Any, subroutine: Any, scope: str,
+                   module_name: str) -> int:
     added = 0
     automatic = _is_automatic(subroutine)
     for formal in getattr(subroutine, "arguments", []) or []:
@@ -121,11 +223,12 @@ def _apply_formals(graph: Any, subroutine: Any, scope: str) -> int:
             "layout_source": "semantic" if width is not None else "unknown",
         }
         added += _ensure_node(
-            graph, f"{scope}.{name}", name, scope, width, signed, extra)
+            graph, f"{scope}.{name}", name, module_name, width, signed, extra)
     return added
 
 
-def _apply_locals(graph: Any, subroutine: Any, scope: str) -> int:
+def _apply_locals(graph: Any, subroutine: Any, scope: str,
+                  module_name: str) -> int:
     added = 0
     automatic = _is_automatic(subroutine)
     seen: set[str] = set()
@@ -142,7 +245,8 @@ def _apply_locals(graph: Any, subroutine: Any, scope: str) -> int:
             "layout_source": "semantic" if width is not None else "unknown",
         }
         added += _ensure_node(
-            graph, f"{scope}.{name}", name, scope, width, signed, extra)
+            graph, f"{scope}.{name}", name, module_name, width, signed,
+            extra, layout_kind="local")
     return added
 
 
@@ -168,7 +272,10 @@ def produce_formal_frames(adapter: Any, graph: Any) -> int:
                 # No canonical scope -> withhold the frame (explicit unknown
                 # call-site disposition); never fall back to a bare name.
                 continue
-            added += _apply_formals(graph, subroutine, scope)
-            added += _apply_locals(graph, subroutine, scope)
+            instance = getattr(subroutine, "containingInstance", None)
+            module_name = _root_name(instance, scope)
+            added += _apply_formals(graph, subroutine, scope, module_name)
+            added += _apply_locals(graph, subroutine, scope, module_name)
+            _attach_internal_edges(adapter, graph, subroutine, scope)
     graph.formal_frame_authority = FORMAL_FRAME_AUTHORITY
     return added

@@ -103,7 +103,7 @@ def test_task_output_constant_is_exact_literal():
         " always_comb t(y); endmodule")
     nodes, unknown = _fanin(graph, "top.y")
     assert unknown is None
-    assert nodes == ["170"]
+    assert nodes == ["8'd170"]
 
 
 def test_task_output_through_local_is_exact():
@@ -284,3 +284,63 @@ def test_old_snapshot_formal_target_is_family_unknown_not_not_found():
     assert outcome.ok is True
     assert outcome.unknown is not None
     assert outcome.unknown.kind == "legacy_snapshot_exactness_layout"
+
+
+def test_task_output_formal_select_maps_to_actual_bit():
+    graph = _graph(
+        "module top; logic [7:0] a,y;"
+        " task automatic t(input [7:0] i, output [7:0] o); o=i[0]; endtask"
+        " always_comb t(a,y); endmodule")
+    assert _fanin(graph, "top.y")[0] == ["top.a[0]"]
+    assert graph.get_node("top.i[0]") is None
+
+
+def test_task_output_local_select_maps_to_actual_bit():
+    graph = _graph(
+        "module top; logic [7:0] a,y;"
+        " task automatic t(input [7:0] i, output [7:0] o);"
+        " logic [7:0] tmp; tmp=i; o=tmp[0]; endtask"
+        " always_comb t(a,y); endmodule")
+    assert _fanin(graph, "top.y")[0] == ["top.a[0]"]
+    assert graph.get_node("top.tmp[0]") is None
+    assert graph.get_node("top.t.tmp[0]") is not None
+
+
+def test_formal_frame_has_internal_subroutine_edges():
+    graph = _graph(
+        "module top; logic [7:0] a,y,z;"
+        " task automatic copy(input [7:0] i, output [7:0] o); o=i; endtask"
+        " function [7:0] f(input [7:0] x); f=x+1; endfunction"
+        " always_comb copy(a,y); assign z=f(a); endmodule")
+    assert _fanin(graph, "top.copy.o")[0] == ["top.copy.i"]
+    assert "top.f.x" in _fanin(graph, "top.f")[0]
+
+
+def test_task_call_records_completeness():
+    graph = _graph(
+        "module top; logic [7:0] a,y;"
+        " task automatic t(input [7:0] i, output [7:0] o); o=i; endtask"
+        " always_comb t(a,y); endmodule")
+    assert (graph.get_node("top.y").extra or {})[
+        "call_completeness"] == "COMPLETE"
+
+
+def test_runtime_task_output_is_explicit_unknown():
+    graph = _graph(
+        "module top; logic [7:0] y;"
+        " task t(output logic [7:0] o); o=$random; endtask"
+        " always_comb t(y); endmodule")
+    assert graph.get_node("top.y") is not None
+    _nodes, unknown = _fanin(graph, "top.y")
+    assert unknown is not None
+    assert unknown.kind == "task_formal_unmodeled"
+
+
+def test_const_function_with_unused_argument_is_complete():
+    graph = _graph(
+        "module top; logic [7:0] y;"
+        " function [7:0] f(input [7:0] x); f=8'h05; endfunction"
+        " assign y=f(8'h1); endmodule")
+    extra = graph.get_node("top.f").extra or {}
+    assert extra["call_completeness"] == "COMPLETE"
+    assert "function_call" not in extra

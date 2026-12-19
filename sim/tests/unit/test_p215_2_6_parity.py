@@ -27,7 +27,8 @@ endmodule
 def _driver_edges(graph):
     for src, dst in graph.edges():
         for edge in graph.get_edges(src, dst):
-            if edge.kind.name == "DRIVER":
+            if (edge.kind.name == "DRIVER"
+                    and not (edge.extra or {}).get("subroutine_internal")):
                 yield edge
 
 

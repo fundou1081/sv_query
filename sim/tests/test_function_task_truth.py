@@ -55,6 +55,7 @@ class TestFunctionMultiTruth(unittest.TestCase):
         expected = {f"{self.m}.a", f"{self.m}.b", f"{self.m}.c", f"{self.m}.sel",
                     f"{self.m}.y", f"{self.m}.z", f"{self.m}.overflow",
                     f"{self.m}.sat_add", f"{self.m}.clamp",
+                    f"{self.m}.abs_val",
                     f"{self.m}.abs_val.x", f"{self.m}.abs_val.x[7]",
                     f"{self.m}.sat_add.x", f"{self.m}.sat_add.y",
                     f"{self.m}.clamp.x", f"{self.m}.clamp.lo",
@@ -79,6 +80,14 @@ class TestFunctionMultiTruth(unittest.TestCase):
             (f"{m}.abs_val.x[7]", f"{m}.abs_val.x", "BIT_SELECT"),
             (f"{m}.sel", f"{m}.y.ternary_sel", "BRANCH_CONDITION"),
             (f"{m}.y.ternary_sel", f"{m}.y", "BRANCH_RESULT"),
+            # P215.4f D4 subroutine-scope internal driver subgraph.
+            (f"{m}.abs_val.x", f"{m}.abs_val", "DRIVER"),
+            (f"{m}.abs_val.x[7]", f"{m}.abs_val", "DRIVER"),
+            (f"{m}.sat_add.x", f"{m}.sat_add", "DRIVER"),
+            (f"{m}.sat_add.y", f"{m}.sat_add", "DRIVER"),
+            (f"{m}.clamp.x", f"{m}.clamp", "DRIVER"),
+            (f"{m}.clamp.lo", f"{m}.clamp", "DRIVER"),
+            (f"{m}.clamp.hi", f"{m}.clamp", "DRIVER"),
         }
         self.assertEqual(_edge_triples(self.g), expected,
                          "function_multi 调用边偏离")
@@ -108,14 +117,15 @@ class TestTaskCallTruth(unittest.TestCase):
 
     def test_param_mapping_edge(self):
         """真边: din→dout DRIVER (input 实参 → output 实参, 无占位边)."""
-        expected = {("top.din", "top.dout", "DRIVER")}
+        expected = {("top.din", "top.dout", "DRIVER"),
+                    ("top.my_task.a", "top.my_task.b", "DRIVER")}
         self.assertEqual(_edge_triples(self.g), expected,
                          "task 形参映射边偏离")
 
     def test_no_placeholder_edges(self):
         """总边数 = 1 — 无 EmptyArgument 占位边/多余边."""
         n = sum(1 for _ in self.g.edges())
-        self.assertEqual(n, 1, f"task 调用应恰好 1 条边, got {n}")
+        self.assertEqual(n, 2, f"task 调用应恰好 2 条边, got {n}")
 
 
 if __name__ == "__main__":

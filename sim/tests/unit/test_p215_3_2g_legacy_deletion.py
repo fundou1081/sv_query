@@ -58,7 +58,8 @@ def _build(src: str | None = None, filelist: Path | None = None) -> SignalGraph:
 def _driver_edges(graph: SignalGraph):
     return [(s, d, e) for s, d in graph.edges()
             for e in graph.get_edges(s, d)
-            if e.kind == EdgeKind.DRIVER]
+            if e.kind == EdgeKind.DRIVER
+            and not (e.extra or {}).get("subroutine_internal")]
 
 
 def _marked(edge: TraceEdge) -> bool:

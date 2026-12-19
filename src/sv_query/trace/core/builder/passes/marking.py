@@ -3,7 +3,6 @@ from __future__ import annotations
 from pyslang import ast as _past
 
 from ...graph.contracts import CONTROL_EDGE_KINDS, DATA_EDGE_KINDS
-from ...graph.models import EdgeKind
 from ..context import GraphBuildContext
 
 _LOOP_CONST_KINDS = {
@@ -688,14 +687,8 @@ def _call_completeness(ctx: GraphBuildContext, path: str, sym) -> tuple[str, str
         return "PARTIAL", "dynamic_index"
     if _callee_has_runtime_call(getattr(sym, "body", None)):
         return "PARTIAL", "runtime_system_call"
-    has_arg_fact = any(
-        edge.kind == EdgeKind.DRIVER
-        for src in ctx.graph.predecessors(path)
-        for edge in ctx.graph.get_edges(src, path))
-    if not has_arg_fact and getattr(sym, "arguments", None):
-        return "NO_BINDING", "unresolved_endpoint"
-    if not has_arg_fact and not getattr(sym, "arguments", None):
-        return "COMPLETE", ""
+    # A complete call whose body ignores its arguments still has a valid
+    # binding; dataflow-edge absence is not a NO_BINDING signal (P2-3).
     return "COMPLETE", ""
 
 

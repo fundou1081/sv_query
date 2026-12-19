@@ -46,6 +46,9 @@ def _literal_token(expr) -> str:
             value = getattr(current, "value", None)
             if value is None:
                 return ""
+            bit_width = getattr(getattr(current, "type", None), "bitWidth", None)
+            if bit_width:
+                return f"{int(bit_width)}'d{int(value)}"
             return f"{int(value)}"
         # A sized literal is wrapped in a Conversion whose operand carries the
         # IntegerLiteral value.
