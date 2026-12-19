@@ -172,3 +172,115 @@ def test_unknown_formal_target_is_not_found_without_declaration():
     outcome = resolve_target(graph, "top.f.x")
     assert outcome.resolution == "not_found"
     assert outcome.unknown is None
+
+
+# ---------------------------------------------------------------------------
+# D7 CallCompleteness authority
+# ---------------------------------------------------------------------------
+
+def _claim(tmp_path, src, signal, driver):
+    from sv_query.graph_session import GraphSession
+
+    path = tmp_path / "claim.sv"
+    path.write_text(src)
+    session = GraphSession(file=path, use_cache=False)
+    try:
+        return session.verify_claim(
+            {"type": "driver", "signal": signal, "driver": driver})
+    finally:
+        session.close()
+
+
+def test_complete_function_call_verifies_and_is_not_marked(tmp_path):
+    src = ("module top; logic [7:0] a,y;"
+           " function [7:0] f(input [7:0] x); f=x+1; endfunction"
+           " assign y=f(a); endmodule")
+    graph = UnifiedTracer(sources={"t.sv": src},
+                          log_level="ERROR").build_graph(use_cache=False)
+    assert (graph.get_node("top.f").extra or {})["call_completeness"] == "COMPLETE"
+    assert "function_call" not in (graph.get_node("top.f").extra or {})
+    assert "function_call" not in (graph.get_node("top.y").extra or {})
+    result = _claim(tmp_path, src, "top.y", "top.a")
+    assert result["status"] == "verified"
+
+
+def test_task_call_parity_verifies_like_complete_function(tmp_path):
+    src = ("module top; logic [7:0] a,y;"
+           " task automatic t(input [7:0] i, output [7:0] o); o=i; endtask"
+           " always_comb t(a,y); endmodule")
+    result = _claim(tmp_path, src, "top.y", "top.a")
+    assert result["status"] == "verified"
+
+
+def test_dynamic_function_call_is_partial_unknown(tmp_path):
+    src = ("module top; logic [7:0] a,y; logic [3:0] i;"
+           " function [7:0] f(input [7:0] x); f=x[i]; endfunction"
+           " assign y=f(a); endmodule")
+    graph = UnifiedTracer(sources={"t.sv": src},
+                          log_level="ERROR").build_graph(use_cache=False)
+    extra = graph.get_node("top.y").extra or {}
+    assert extra["call_completeness"] == "PARTIAL"
+    assert extra["call_completeness_reason"] == "dynamic_index"
+    result = _claim(tmp_path, src, "top.y", "top.a")
+    assert result["status"] == "unknown"
+    assert result["machine"]["unknown_kind"] == "dynamic_index"
+
+
+def test_runtime_function_call_is_partial_unknown(tmp_path):
+    src = ("module top; logic [7:0] a,y;"
+           " function [7:0] f(input [7:0] x); f=$random+x; endfunction"
+           " assign y=f(a); endmodule")
+    graph = UnifiedTracer(sources={"t.sv": src},
+                          log_level="ERROR").build_graph(use_cache=False)
+    extra = graph.get_node("top.y").extra or {}
+    assert extra["call_completeness"] == "PARTIAL"
+    assert extra["call_completeness_reason"] == "runtime_system_call"
+    result = _claim(tmp_path, src, "top.y", "top.a")
+    assert result["status"] == "unknown"
+    assert result["machine"]["unknown_kind"] == "runtime_system_call"
+
+
+# ---------------------------------------------------------------------------
+# D12 old-snapshot formal family
+# ---------------------------------------------------------------------------
+
+def test_fresh_snapshot_carries_formal_family_marker(tmp_path):
+    import json
+
+    from sv_query.trace.core.graph.models import (
+        FORMAL_FRAME_AUTHORITY,
+        SignalGraph,
+        apply_snapshot_provenance,
+    )
+
+    graph = _graph("module top; logic [7:0] a,y;"
+                   " function [7:0] f(input [7:0] x); f=x; endfunction"
+                   " assign y=f(a); endmodule")
+    path = tmp_path / "snap.json"
+    graph.save_snapshot(str(path))
+    data = json.loads(path.read_text())
+    assert data["formal_frame_authority"] == FORMAL_FRAME_AUTHORITY
+    fresh = SignalGraph.from_dict(data)
+    apply_snapshot_provenance(fresh, data)
+    assert fresh.legacy_formal_frame is False
+    assert fresh.formal_frame_authority == FORMAL_FRAME_AUTHORITY
+
+
+def test_old_snapshot_formal_target_is_family_unknown_not_not_found():
+    from sv_query.trace.core.graph.models import (
+        NodeKind,
+        SignalGraph,
+        TraceNode,
+        apply_snapshot_provenance,
+    )
+
+    graph = SignalGraph()
+    graph.add_trace_node(TraceNode(
+        id="top.f", name="f", module="top", kind=NodeKind.SIGNAL,
+        width=(7, 0), extra={"procedural_layout": "function_return"}))
+    apply_snapshot_provenance(graph, {})
+    assert graph.legacy_formal_frame is True
+    outcome = resolve_target(graph, "top.f.x")
+    assert outcome.ok is True
+    assert outcome.unknown is not None
+    assert outcome.unknown.kind == "legacy_snapshot_exactness_layout"

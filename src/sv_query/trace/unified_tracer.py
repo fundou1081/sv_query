@@ -595,6 +595,7 @@ class UnifiedTracer:
             DRIVER_CONTRACT_AUTHORITY,
             ELEMENT_LAYOUT_AUTHORITY,
             EXPRESSION_LAYOUT_AUTHORITY,
+            FORMAL_FRAME_AUTHORITY,
             PORT_LAYOUT_AUTHORITY,
             PROCEDURAL_LAYOUT_AUTHORITY,
             TYPED_APPLICABILITY_AUTHORITY,
@@ -617,6 +618,8 @@ class UnifiedTracer:
         self._graph.legacy_array_element_layout = False
         self._graph.driver_contract_authority = DRIVER_CONTRACT_AUTHORITY
         self._graph.legacy_driver_contract_layout = False
+        self._graph.formal_frame_authority = FORMAL_FRAME_AUTHORITY
+        self._graph.legacy_formal_frame = False
         self._module_graph = (
             ModuleInstanceGraph.from_dict(mig_data)
             if mig_data is not None else None)

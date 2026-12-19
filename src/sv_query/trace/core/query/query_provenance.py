@@ -73,6 +73,8 @@ ALL_QUERY_UNKNOWN_KINDS = frozenset(REASON_TEXT)
 NEW_QUERY_UNKNOWN_KINDS = frozenset(ALL_QUERY_UNKNOWN_KINDS - MARKER_ONLY_KINDS)
 CLAIM_ONLY_UNKNOWN_KINDS = frozenset({"unresolved_endpoint", "unverifiable"})
 
+SEGMENT_GAP_RESOLUTIONS = frozenset({"segment_gap_accepted"})
+
 UNKNOWN_RESOLUTIONS = frozenset({
     "bit_unknown", "packed_element_missing", "array_element_missing",
     "unresolved_layout",
@@ -1118,8 +1120,22 @@ def _missing_bit_unknown(base_node, suffix):
     return "unresolved_layout", make_unknown("unresolved_layout")
 
 
+def _missing_formal_family_unknown(graph, base_node, suffix: str):
+    """D12: old snapshot (no formal family) -> family-level unknown, not not_found."""
+    if not getattr(graph, "legacy_formal_frame", False):
+        return None
+    extra = _extra(base_node)
+    if extra.get("procedural_layout") != "function_return":
+        return None
+    if suffix[:1] != ".":
+        return None
+    return ("unresolved_layout",
+            make_unknown("legacy_snapshot_exactness_layout"))
+
+
 def _missing_target_unknown(graph, base_node, suffix: str) -> tuple[str, QueryUnknown]:
     for result in (
+            _missing_formal_family_unknown(graph, base_node, suffix),
             _missing_element_unknown(graph, base_node, suffix),
             _missing_layout_unknown(graph, base_node)):
         if result is not None:
@@ -1161,6 +1177,36 @@ def _resolve_suffix_lookup(graph, text, nodes):
     return None
 
 
+def _legacy_formal_target(graph, text, nodes) -> TargetOutcome | None:
+    """D12: dotted child of a known subroutine return node on an old snapshot."""
+    if not getattr(graph, "legacy_formal_frame", False):
+        return None
+    for node_id in nodes:
+        node = _get_node(graph, node_id)
+        if node is None:
+            continue
+        if _extra(node).get("procedural_layout") != "function_return":
+            continue
+        if text[:len(node_id)] != node_id:
+            continue
+        tail = text[len(node_id):]
+        if tail[:1] != ".":
+            continue
+        unknown = make_unknown("legacy_snapshot_exactness_layout")
+        return TargetOutcome(text, text, "unresolved_layout", True, None, unknown)
+    return None
+
+
+def _final_target(graph, text, nodes, base_outcome) -> TargetOutcome:
+    if (base_outcome is not None
+            and base_outcome.resolution in SEGMENT_GAP_RESOLUTIONS):
+        return base_outcome
+    legacy_formal = _legacy_formal_target(graph, text, nodes)
+    if legacy_formal is not None:
+        return legacy_formal
+    return TargetOutcome(text, None, "not_found", False, None, None)
+
+
 def resolve_target(graph, raw: str, *, accept_unique_segment_gap: bool = False) -> TargetOutcome:
     """Shared query-input target resolution with explicit unknown taxonomy."""
     if graph is None:
@@ -1186,10 +1232,7 @@ def resolve_target(graph, raw: str, *, accept_unique_segment_gap: bool = False) 
     lookup = _resolve_suffix_lookup(graph, text, nodes)
     if lookup is not None:
         return lookup
-    if base_outcome is not None and base_outcome.resolution in (
-            "segment_gap_accepted",):
-        return base_outcome
-    return TargetOutcome(text, None, "not_found", False, None, None)
+    return _final_target(graph, text, nodes, base_outcome)
 
 
 def target_from_identity(graph, raw: str, resolved_id: str | None,

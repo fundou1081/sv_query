@@ -19,7 +19,7 @@ from typing import Any
 from pyslang import ast as _past
 
 from ..._safe import safe_str
-from ..graph.models import NodeKind, TraceNode
+from ..graph.models import FORMAL_FRAME_AUTHORITY, NodeKind, TraceNode
 from .layout_resolver import apply_procedural_layout
 from .scope_resolver import symbol_layout, type_layout
 
@@ -49,28 +49,21 @@ def _layout_for(symbol: Any) -> tuple[Any, Any]:
     return width, (signed if width is not None else None)
 
 
-def _walk_locals(statement: Any, depth: int = 0):
-    """Yield ``VariableSymbol`` symbols declared directly in a subroutine body."""
-    if statement is None or depth > 12:
-        return
-    kind = getattr(statement, "kind", None)
-    if kind == _past.StatementKind.VariableDeclaration:
-        symbol = getattr(statement, "symbol", None)
-        if symbol is not None:
-            yield symbol
-        return
-    if kind == _past.StatementKind.List:
-        for child in getattr(statement, "list", None) or []:
-            yield from _walk_locals(child, depth + 1)
-        return
-    for attr in ("body", "statement", "ifTrue", "ifFalse"):
-        child = getattr(statement, attr, None)
-        if child is not None:
-            yield from _walk_locals(child, depth + 1)
-    items = getattr(statement, "items", None)
-    if items is not None:
-        for child in items:
-            yield from _walk_locals(child, depth + 1)
+def _walk_locals(statement: Any) -> list[Any]:
+    """Collect ``VariableSymbol`` declarations in a subroutine body."""
+    if statement is None or not hasattr(statement, "visit"):
+        return []
+    found: list[Any] = []
+
+    def visit(node: Any) -> bool:
+        if getattr(node, "kind", None) == _past.StatementKind.VariableDeclaration:
+            symbol = getattr(node, "symbol", None)
+            if symbol is not None:
+                found.append(symbol)
+        return True
+
+    statement.visit(visit)
+    return found
 
 
 def _subroutine_scope(subroutine: Any) -> str:
@@ -177,4 +170,5 @@ def produce_formal_frames(adapter: Any, graph: Any) -> int:
                 continue
             added += _apply_formals(graph, subroutine, scope)
             added += _apply_locals(graph, subroutine, scope)
+    graph.formal_frame_authority = FORMAL_FRAME_AUTHORITY
     return added

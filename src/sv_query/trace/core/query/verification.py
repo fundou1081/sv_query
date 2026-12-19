@@ -280,6 +280,23 @@ def _claim_has_function_call_layout(graph, sid: str, did: str,
     )
 
 
+_CALL_REASON_KINDS = frozenset({
+    "dynamic_index", "runtime_system_call", "unsupported_expression_mapping",
+    "unknown_layout", "task_formal_unmodeled", "function_call",
+})
+
+
+def _call_unknown_kind(graph, sid: str, did: str, drivers: set[str]) -> str:
+    """P2-B: keep the CallCompleteness reason kind, not a blanket marker."""
+    for node_id in (sid, did, *sorted(drivers)):
+        node = graph.get_node(node_id)
+        extra = getattr(node, "extra", None) or {}
+        reason = extra.get("call_completeness_reason")
+        if reason in _CALL_REASON_KINDS:
+            return reason
+    return "function_call"
+
+
 def _claim_unknown_info(graph, sid: str, did: str, drivers: set[str]):
     """Return (reason, kind, QueryUnknown | None) for claim-level guards."""
     # Legacy snapshot predicates (node/edge/ref) first.
@@ -305,7 +322,8 @@ def _claim_unknown_info(graph, sid: str, did: str, drivers: set[str]):
         unknown = make_unknown("packed_member_unknown_mapping")
         return unknown.reason, unknown.kind, unknown
     if _claim_has_function_call_layout(graph, sid, did, drivers):
-        unknown = make_unknown("function_call")
+        reason_kind = _call_unknown_kind(graph, sid, did, drivers)
+        unknown = make_unknown(reason_kind)
         return unknown.reason, unknown.kind, None
     return "", "", None
 

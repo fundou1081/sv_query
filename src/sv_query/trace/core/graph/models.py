@@ -50,6 +50,8 @@ ARRAY_ELEMENT_AUTHORITY = "p215.4d-array-v1"
 DRIVER_CONTRACT_AUTHORITY = "p215.4d-driver-v1"
 #: P215.4e typed port/instance connection provenance authority (additive 1.0).
 CONNECTION_PROVENANCE_AUTHORITY = "p215.4e-connection-v1"
+#: P215.4f typed subroutine formal/local frame authority (additive 1.0).
+FORMAL_FRAME_AUTHORITY = "p215.4f-formal-v1"
 
 
 _PROVENANCE_FAMILIES = (
@@ -73,6 +75,8 @@ _PROVENANCE_FAMILIES = (
      "driver_contract_authority", "legacy_driver_contract_layout"),
     ("connection_provenance_authority", CONNECTION_PROVENANCE_AUTHORITY,
      "connection_provenance_authority", "legacy_connection_provenance"),
+    ("formal_frame_authority", FORMAL_FRAME_AUTHORITY,
+     "formal_frame_authority", "legacy_formal_frame"),
 )
 
 
@@ -528,6 +532,9 @@ class SignalGraph(nx.DiGraph):
         # P215.4e connection provenance: graph-level serialized record table.
         self.connection_provenance_authority: str | None = CONNECTION_PROVENANCE_AUTHORITY
         self.legacy_connection_provenance: bool = False
+        # P215.4f typed subroutine formal/local family (snapshot 1.0 additive).
+        self.formal_frame_authority: str | None = FORMAL_FRAME_AUTHORITY
+        self.legacy_formal_frame: bool = False
         self._connection_records = ConnectionRecordTable()
 
     @property
