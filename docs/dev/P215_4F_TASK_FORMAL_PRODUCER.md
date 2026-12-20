@@ -1,18 +1,8 @@
 # P215.4f — task-formal/output formal-node producer ownership: typed function/task formal nodes
 
-Status: **DESIGN ONLY — pre-implementation card, r2.** r1 was reviewed
-NOT READY P0=0/P1=3/P2=8 at `4c763773` (report
-`/tmp/p215_4f_design_review.md`). r2 is written on branch
-`worker/p215-4f-design` at base `966bfd38` (clean worktree) and closes P1-1,
-P1-2, P1-3 plus disposes P2-1..P2-8. No source, tests, tools, `PLAN.md`,
-`CURRENT_TODO.md`, `CLAIMS.md`, `INDEX.md` or review artifact is edited by this
-worker; no commit/push. This card does not claim P215.4f closed and does not
-design P215.4e port/connection, P215.5 snapshot v2, or P215.6 full canonical.
+Status: **CLOSED as a PLAN item at 41ea472c** (implementation 8fda2699→87ff560c→d13d340c→a8ea185c→19983d06→41ea472c). See §13 for closure evidence; design review history remains in §11–§12.
 
-> Precondition satisfied: P215.4d closed (Q4 records P215.4f as owner of
-> task-formal producer; Q6 version strategy; §12 residual ownership). P215.4e
-> closed as the sibling R5 leaf. P215.4 parent remains `<进行中>` until
-> 4d+4e(+4f) close. Current PLAN rev84 leaf is P215.4f.
+> Preconditions satisfied: P215.4d/e and all sibling leaves closed; P215.4 parent and P215.4f closed at 41ea472c. PLAN current is P215.5.
 
 ## 0. Scope decisions and grounding
 
@@ -735,3 +725,24 @@ design P215.4e/P215.5/P215.6. Implementation remains blocked until independent
 design re-review closes P0/P1 and the scheduler records the decisions. No
 source/tests/tools/PLAN/CURRENT_TODO/CLAIMS/INDEX/review artifact is edited by
 this design worker; no commit/push.
+
+## 13. P215.4f final closure
+
+```text
+status:          CLOSED as a PLAN item; P215.4 parent CLOSED
+target HEAD:     41ea472c
+base:            966bfd38
+required gate:   /tmp/gate_p215_4f_required5.log sha256 8287cf42…
+                 478 passed / 1 deselected (P215.6 ascending baseline red) + static pass
+versions:        cache 5.28 / graph 85 / snapshot 1.0; graph_sha 3864e016aeb8
+closure review:  READY WITH CAVEATS P0=0/P1=0/P2=9 at 41ea472c
+                 docs/validation/reviews/2026-12-20_41ea472c_4f_closure3.md sha256 b6cfb1e8…
+tree binding:    966bfd38..41ea472c code/test/tool 3df45f6c…; full d465bfb0..41ea472c 01879ae0…
+WIP:             r1 P1=2 → r2 P1=1 (Flow v2 cap) → user-approved bounded r3 + two closure P1 fixes;
+                 final P0=0/P1=0
+C-256:           verified
+residuals:       dynamic-task D7 parity, input-formal binding edge, legacy_expression_mapping,
+                 procedural_layout metadata, mixed X+signal, complexity, fingerprint corpus,
+                 partial coverage, recursion T16
+next:            PLAN current P215.5; P215.4 parent <已完成>
+```
