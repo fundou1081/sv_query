@@ -3,13 +3,13 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-20（P215.5 WIP round1 NOT READY P1=1/P2=6；cache version pin fix pending；当前叶子 P215.5）
+> **最后更新**: 2026-12-20（P215.5 WIP delta2 READY WITH CAVEATS P0=0/P1=0/P2=8；closure review pending；当前叶子 P215.5）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync, including invalidation/re-save of pre-5.13 expression-IR snapshots** `[前置: P215.3.2g, P215.4]` `<进行中>`（WIP round1 NOT READY P1=1/P2=6；cache version pin fix pending；design card [P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md](docs/dev/P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md)）
+- **当前 item**: **P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync, including invalidation/re-save of pre-5.13 expression-IR snapshots** `[前置: P215.3.2g, P215.4]` `<进行中>`（WIP delta2 READY WITH CAVEATS P0=0/P1=0/P2=8；closure review pending；design card [P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md](docs/dev/P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md)）
 - **前置与选择**: P215.4f 已收口，P215.4 parent 完成；P215.5 的前置 P215.3.2g/P215.4 已满足，是当前 snapshot v2/contract sync 叶子；P215.6 继续等待 P215.5。
 - **刚完成**: **P215.4f task-formal/output formal-node producer ownership** `<已完成>`（required gate 478 passed / 1 deselected + static pass；C-256 verified；closure re-review round3 READY WITH CAVEATS P0=0/P1=0/P2=9 at 41ea472c；cache 5.28/graph 85；详见 [P215_4F_TASK_FORMAL_PRODUCER.md](docs/dev/P215_4F_TASK_FORMAL_PRODUCER.md)）
 - **阶段结论**:
