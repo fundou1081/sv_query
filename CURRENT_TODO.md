@@ -3,7 +3,7 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-20（P215.6 full canonical 首次未通过：177 failed / 4287 passed / 126 deselected；triage pending；当前叶子 P215.6）
+> **最后更新**: 2026-12-20（P215.6 full canonical 首次未通过；acceptance/triage card r1 已产：177=102 regression/40 stale/31 update/1 env/3 known；independent review pending；当前叶子 P215.6）
 
 ---
 
