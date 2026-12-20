@@ -22,7 +22,7 @@ move accordingly; no other stage order change.
 from __future__ import annotations
 
 from ...graph.models import EdgeKind
-from .endpoint_compiler import apply_endpoint_edge, compile_edge
+from .endpoint_compiler import apply_endpoint_edge, compile_edge, materialize_expression_facts
 
 
 def apply_typed_applicability(graph) -> int:
@@ -37,6 +37,7 @@ def apply_typed_applicability(graph) -> int:
             if edge.kind != EdgeKind.DRIVER:
                 continue
             if not compile_edge(graph, edge):
+                added += materialize_expression_facts(graph, edge)
                 continue
             added += apply_endpoint_edge(graph, edge)
     return added

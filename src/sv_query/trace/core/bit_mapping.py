@@ -98,6 +98,19 @@ def _res_shift(expr, out_bit, source_filter):
     return _result(child, delta, source_filter)
 
 
+def _res_binary(expr, out_bit, source_filter):
+    """Bitwise binary ops keep the same index in every operand."""
+    if len(expr.children) < 2:
+        return None
+    out: list[SourceBit] = []
+    for child in expr.children:
+        part = _result(child, out_bit, source_filter)
+        if part is None:
+            return None
+        out.extend(part)
+    return out
+
+
 def _res_ternary(expr, out_bit, source_filter):
     if len(expr.children) != 3:
         return None
@@ -112,7 +125,8 @@ _RESULT_HANDLERS = {
     "SignalRef": _res_signal, "Concat": _res_concat, "Slice": _res_slice,
     "Cast": _res_cast, "ShiftLeft": _res_shift, "ShiftRight": _res_shift,
     "ShiftLeftArithmetic": _res_shift, "ShiftRightArithmetic": _res_shift,
-    "Ternary": _res_ternary, "Literal": lambda *_: [],
+    "And": _res_binary, "Or": _res_binary, "Xor": _res_binary,
+    "Xnor": _res_binary, "Ternary": _res_ternary, "Literal": lambda *_: [],
 }
 
 
@@ -196,6 +210,18 @@ def _in_shift(expr, source, bit, offset):
     return out
 
 
+def _in_binary(expr, source, bit, offset):
+    if len(expr.children) < 2:
+        return None
+    out: list[int] = []
+    for child in expr.children:
+        vals = _input(child, source, bit, offset)
+        if vals is None:
+            return None
+        out.extend(vals)
+    return out
+
+
 def _in_ternary(expr, source, bit, offset):
     if len(expr.children) != 3:
         return None
@@ -210,7 +236,8 @@ _INPUT_HANDLERS = {
     "SignalRef": _in_signal, "Concat": _in_concat, "Slice": _in_slice,
     "Cast": _in_cast, "ShiftLeft": _in_shift, "ShiftRight": _in_shift,
     "ShiftLeftArithmetic": _in_shift, "ShiftRightArithmetic": _in_shift,
-    "Ternary": _in_ternary, "Literal": lambda *_: [],
+    "And": _in_binary, "Or": _in_binary, "Xor": _in_binary,
+    "Xnor": _in_binary, "Ternary": _in_ternary, "Literal": lambda *_: [],
 }
 
 
@@ -222,3 +249,81 @@ def _input(expr: Expr, source: str, bit: int, output_offset: int = 0):
 def input_output_bits(expr: Expr, source: str, bit: int) -> list[int] | None:
     """Output bits affected by a one-bit input source."""
     return _input(expr, source, bit, 0)
+
+
+_BINARY_OPS = frozenset({"And", "Or", "Xor", "Xnor"})
+
+
+def _parse_literal_token(text: str):
+    """Return (width, value, signed) for a literal token, or None.
+
+    Unsized decimal literals are size-32 signed per SystemVerilog.
+    """
+    tok = (text or "").strip().replace("_", "")
+    if not tok:
+        return None
+    quote = tok.find("'")
+    if quote < 0:
+        try:
+            value = int(tok, 10)
+        except ValueError:
+            return None
+        return 32, value & 0xFFFFFFFF, True
+    head, body = tok[:quote], tok[quote + 1:]
+    sign = 1
+    if head.startswith("-"):
+        sign, head = -1, head[1:]
+    try:
+        width = int(head)
+    except ValueError:
+        return None
+    if width <= 0 or len(body) < 2:
+        return None
+    signed = body[:1] in ("s", "S")
+    if signed:
+        body = body[1:]
+    base = {"b": 2, "o": 8, "d": 10, "h": 16}.get(body[0].lower())
+    if base is None:
+        return None
+    try:
+        value = int(body[1:], base) * sign
+    except ValueError:
+        return None
+    return width, value & ((1 << width) - 1), signed
+
+
+def _literal_bit(expr, out_bit: int) -> str | None:
+    if expr.op == "Cast":
+        if not expr.children:
+            return None
+        child = expr.children[0]
+        if (child.width is not None and out_bit >= child.width):
+            if child.signed:
+                return _literal_bit(child, child.width - 1)
+            return "1'b0"
+        return _literal_bit(child, out_bit)
+    if expr.op != "Literal":
+        return None
+    parsed = _parse_literal_token(expr.literal)
+    if parsed is None:
+        return None
+    width, value, signed = parsed
+    if out_bit >= width:
+        if signed and width > 0:
+            return f"1'b{(value >> (width - 1)) & 1}"
+        return "1'b0"
+    if out_bit < 0:
+        return None
+    return f"1'b{(value >> out_bit) & 1}"
+
+
+def constant_bits(expr: Expr, out_bit: int) -> list[str] | None:
+    """Literal operand bits contributing to ``out_bit`` (bitwise binaries)."""
+    if expr.op not in _BINARY_OPS:
+        return None
+    bits: list[str] = []
+    for child in expr.children:
+        bit = _literal_bit(child, out_bit)
+        if bit is not None:
+            bits.append(bit)
+    return bits

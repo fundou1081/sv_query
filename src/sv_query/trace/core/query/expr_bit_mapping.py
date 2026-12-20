@@ -302,7 +302,11 @@ class ExprBitMapper:
             node = node.children[0]
         if node.op not in ("ShiftLeft", "ShiftRight", "ShiftLeftArithmetic",
                            "ShiftRightArithmetic", "Slice", "Cast", "Ternary",
-                           "Concat"):
+                           "Concat", "And", "Or", "Xor", "Xnor"):
+            return None, "legacy_expression_mapping"
+        # Signal-only bitwise ops stay on the explicit legacy path; a literal
+        # operand is required for the exact constant-fold mapping (P215.6 F1).
+        if node.op in ("And", "Or", "Xor", "Xnor") and not _has_literal(node):
             return None, "legacy_expression_mapping"
         return expr, None
 
@@ -431,11 +435,37 @@ class ExprBitMapper:
         if base is None:
             return None, "unsupported_expression_mapping"
         if not src_is_bus:
-            return [f"{base}[{b.bit}]" for b in mapped], None
-        ids = self._source_bus_ids(mapped, src_node, base)
-        if ids is None:
-            return None, "unsupported_expression_mapping"
-        return ids, None
+            ids = [f"{base}[{b.bit}]" for b in mapped]
+        else:
+            ids = self._source_bus_ids(mapped, src_node, base)
+            if ids is None:
+                return None, "unsupported_expression_mapping"
+        return self._with_constants(ir, ir_bit, ids), None
+
+    @staticmethod
+    def _with_constants(ir, ir_bit, ids):
+        """Fold literal operands into the mapped source ids (bitwise binaries).
+
+        ``x & 0`` is the constant zero (the signal is not a dependency);
+        ``x | 1`` is the constant one.  Otherwise a literal bit is an
+        additional exact source alongside the signal bits.
+        """
+        from ..bit_mapping import constant_bits
+        consts = constant_bits(ir, ir_bit)
+        if consts is None:
+            return ids
+        root = ExprBitMapper._ir_root(ir)
+        if root.op == "And" and "1'b0" in consts:
+            return ["1'b0"]
+        if root.op == "Or" and "1'b1" in consts:
+            return ["1'b1"]
+        if root.op in ("Xor", "Xnor") and consts:
+            return ids
+        out = list(ids)
+        for bit in consts:
+            if bit not in out:
+                out.append(bit)
+        return out
 
     def _expr_source_bits_outcome(self, edge, dst_id: str, want_bit: int):
         """Return (mapped ids | None, unknown kind | None) for source mapping."""
@@ -712,3 +742,9 @@ def packed_member_has_unknown_parent_mapping(graph, node_id: str) -> bool:
             return _packed_member_parent_mapping_unknown(graph, node)
         node = graph.get_node(getattr(node, "parent", None) or "")
     return False
+
+
+def _has_literal(expr) -> bool:
+    if expr.op == "Literal":
+        return True
+    return any(_has_literal(child) for child in expr.children)

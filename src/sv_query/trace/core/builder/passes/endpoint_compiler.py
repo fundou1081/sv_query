@@ -158,12 +158,17 @@ def _split_literal(text: str) -> tuple[int, str, int] | None:
 def _parse_literal(text: str) -> tuple[int, int, bool] | None:
     """Parse a normalized literal token without regex.
 
-    Returns (width, two's-complement value, signed). Unsupported forms
-    (unsized decimal, x/z digits) return None; they are not silently guessed.
+    Returns (width, two's-complement value, signed). Unsized decimal literals
+    are size-32 signed per SystemVerilog; x/z digits return None.
     """
     split = _split_literal(text)
     if split is None:
-        return None
+        token = (text or "").strip().replace("_", "")
+        try:
+            value = int(token, 10)
+        except ValueError:
+            return None
+        return 32, value & 0xFFFFFFFF, True
     width, body, sign = split
     signed = body[:1] == "s" or body[:1] == "S"
     if signed:
@@ -624,3 +629,41 @@ def shadow_diff(ctx: GraphBuildContext) -> ShadowDiff:
     """
     plan, expected = _collect(ctx.graph)
     return _mapping_diff(ctx.graph, plan, expected)
+
+
+def materialize_expression_facts(graph, edge: TraceEdge) -> int:
+    """Create structural destination/constant bit nodes for a coarse expression.
+
+    This is not a DRIVER producer: it only materializes the declared
+    destination bit identities and the canonical literal bit nodes the shared
+    ``bit_mapping`` authority can name, so typed-first query traversal has
+    endpoints to resolve.  No DRIVER edge is emitted here.
+    """
+    if edge.kind != EdgeKind.DRIVER or not getattr(edge, "expr_id", ""):
+        return 0
+    if getattr(edge, "precision", None) not in (Precision.COARSE, None):
+        return 0
+    if edge.dst_end is None:
+        return 0
+    dst_specs = endpoint_bit_specs(graph, edge.dst_end) or []
+    if not dst_specs:
+        return 0
+    store = getattr(graph, "expression_store", None)
+    if store is None:
+        return 0
+    try:
+        ir = store.get(edge.expr_id)
+    except KeyError:
+        return 0
+    from ...bit_mapping import constant_bits
+
+    added = 0
+    for pos, spec in enumerate(dst_specs):
+        if spec.id not in graph.nodes():
+            if _ensure_bit_node(graph, spec):
+                added += 1
+        for bit in (constant_bits(ir, pos) or ()):
+            if bit not in graph.nodes() and _ensure_bit_node(
+                    graph, BitSpec(bit), literal=True):
+                added += 1
+    return added
