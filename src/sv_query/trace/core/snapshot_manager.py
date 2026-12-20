@@ -4,9 +4,10 @@
 # ==============================================================================
 # 目标: 管理快照文件 (# [iter_239 1b] 默认位置迁到缓存目录, 不再写项目目录)
 #
-# 快照格式:
+# 快照格式 (P215.5: envelope version 2.0 + graph payload graph_version 2.0):
 # {
-#   "version": "1.0",
+#   "version": "2.0",              # envelope (1.0/2.0 accepted)
+#   "graph_version": "2.0",        # graph schema (separate axis)
 #   "tag": "v1.2.3",
 #   "created_at": "ISO timestamp",
 #   "git_commit": "abc1234",

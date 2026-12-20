@@ -120,7 +120,6 @@ def test_legacy_loaded_graph_omits_markers():
         if key.endswith("_authority"):
             raw.pop(key)
     raw["version"] = "1.0"
-    raw["graph_version"] = "1.0"
     raw.pop("graph_version")
     graph = SignalGraph.from_dict(raw)
     apply_snapshot_provenance(graph, raw)

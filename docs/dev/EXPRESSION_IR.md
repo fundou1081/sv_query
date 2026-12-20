@@ -123,7 +123,7 @@ mapping when it is fully known; a helper may parse it with unknown detection.
 - Edges keep current `source`/`expression` for display/backward compatibility.
 - Old edges without `expr_id` are explicitly "no IR": bit mapping is `unknown`
   where IR is required, not a fallback to regex.
-- IR wire schema is `IR_VERSION = 3` (P197.21); cache schema is `4.0`. P215.5 keeps `IR_VERSION = 3`: pre-5.13 attachment staleness is a snapshot **provenance** axis (`expression_ir_authority = "p215.5-ir-v1"`), not a wire bump; a v1/absent marker downgrades IR-sensitive queries/claims to explicit `legacy_expression_mapping` until rebuilt from source. Ops added
+- IR wire schema is `IR_VERSION = 3` (P197.21; current cache schema is `5.29`). P215.5 keeps `IR_VERSION = 3`: pre-5.13 attachment staleness is a snapshot **provenance** axis (`expression_ir_authority = "p215.5-ir-v1"`), not a wire bump; a v1/absent marker downgrades IR-sensitive queries/claims to explicit `legacy_expression_mapping` until rebuilt from source. Ops added
   without a version bump are rejected explicitly by `ExpressionStore.from_dict`.
 
 ## 7. Concat bit layout (P198.4)

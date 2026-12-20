@@ -55,7 +55,7 @@ def test_manifest_declares_graph_capability_only():
     assert manifest["graph_semantics"] == "85"
     assert manifest["cache_schema"] == "5.28"
     from sv_query.trace.core.cache.ast_cache import CACHE_VERSION
-    assert CACHE_VERSION == "5.28"
+    assert CACHE_VERSION == "5.29"
     assert manifest["build_identity"]["preprocess_macros"] is True
 
 
