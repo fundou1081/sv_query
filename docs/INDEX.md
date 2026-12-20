@@ -81,7 +81,7 @@
 | [dev/P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md](dev/P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md) | **P215.4d**: typed-first query semantic exactness residuals — CLOSED as PLAN item; required gate 378/1 + static pass; C-254 verified; closure at ec53331e; current leaf P215.4e |
 | [dev/P215_4E_PORT_CONNECTION_PROVENANCE.md](dev/P215_4E_PORT_CONNECTION_PROVENANCE.md) | **P215.4e**: typed port/instance CONNECTION provenance — CLOSED as PLAN item; required gate 569/1 + static pass; C-255 verified; closure at 2ae17d54; current leaf P215.4f |
 | [dev/P215_4F_TASK_FORMAL_PRODUCER.md](dev/P215_4F_TASK_FORMAL_PRODUCER.md) | **P215.4f**: task-formal/output formal-node producer ownership — CLOSED as PLAN item; required gate 478/1 + static pass; C-256 verified; closure at 41ea472c; current leaf P215.5 |
-| [dev/P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md](dev/P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md) | **P215.5**: snapshot v2 + cache version + one-time golden refresh + contract sync — S1/S2 implementation at 0a42e523; worker gate 347 passed; scheduler verify/WIP review pending |
+| [dev/P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md](dev/P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md) | **P215.5**: snapshot v2 + cache version + one-time golden refresh + contract sync — WIP round1 NOT READY P1=1/P2=6; cache version pin fix pending |
 | [dev/P215_4_QUERY_PROVENANCE.md](dev/P215_4_QUERY_PROVENANCE.md) | **P215.4a**: query provenance root fix (relative BUS offsets, scalar fill, semantic driver stats; re-review READY WITH CAVEATS + delta READY, P2-2 fixed; direct literal claim closed by P215.3.2d, concat/chain/struct/bridge residuals in P215.4b/P215.4) |
 | [dev/SNAPSHOT_SURFACE.md](dev/SNAPSHOT_SURFACE.md) | **快照能力面矩阵 (P158.9.2)**: 字段级保真 / 命令级支持面 / 显式不保证清单 |
 | [dev/CLAIMS.md](dev/CLAIMS.md) | **claim 台账**: 公开能力的证据与状态 |
@@ -357,6 +357,7 @@
 | [validation/reviews/2026-12-20_95a25087_final_addendum.md](validation/reviews/2026-12-20_95a25087_final_addendum.md) | **P215.4f final docs-only addendum**: READY; P0=0/P1=0/P2=0; code boundary unchanged; P215.4f and P215.4 parent closed; current P215.5 |
 | [validation/reviews/2026-12-20_f23f0a37_design.md](validation/reviews/2026-12-20_f23f0a37_design.md) | **P215.5 design review r1**: NOT READY; P0=0/P1=1/P2=9; graph_version missing-cell inconsistency; r2 revision pending |
 | [validation/reviews/2026-12-20_13b8f694_design_rereview.md](validation/reviews/2026-12-20_13b8f694_design_rereview.md) | **P215.5 design re-review r2**: READY WITH CAVEATS; P0=0/P1=0/P2=4; implementation gate open |
+| [validation/reviews/2026-12-20_c171b5bf_wip.md](validation/reviews/2026-12-20_c171b5bf_wip.md) | **P215.5 WIP round 1**: NOT READY; P0=0/P1=1/P2=6; cache 5.29 pins missed in two tests/gate EXTRA |
 | [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |
