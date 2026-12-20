@@ -84,7 +84,7 @@
 | [dev/P215_4E_PORT_CONNECTION_PROVENANCE.md](dev/P215_4E_PORT_CONNECTION_PROVENANCE.md) | **P215.4e**: typed port/instance CONNECTION provenance — CLOSED as PLAN item; required gate 569/1 + static pass; C-255 verified; closure at 2ae17d54; current leaf P215.4f |
 | [dev/P215_4F_TASK_FORMAL_PRODUCER.md](dev/P215_4F_TASK_FORMAL_PRODUCER.md) | **P215.4f**: task-formal/output formal-node producer ownership — CLOSED as PLAN item; required gate 478/1 + static pass; C-256 verified; closure at 41ea472c; current leaf P215.5 |
 | [dev/P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md](dev/P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md) | **P215.5**: snapshot v2 + cache version + one-time golden refresh + contract sync — CLOSED as PLAN item; gate 375 + static pass; C-257 verified; closure at 0a2fa3d6; current leaf P215.6 |
-| [dev/P215_6_END_TO_END_ACCEPTANCE.md](dev/P215_6_END_TO_END_ACCEPTANCE.md) | **P215.6**: end-to-end acceptance — acceptance/triage card r1; 177 fails triaged (102 regression/40 stale/31 update/1 env/3 known); independent review pending |
+| [dev/P215_6_END_TO_END_ACCEPTANCE.md](dev/P215_6_END_TO_END_ACCEPTANCE.md) | **P215.6**: end-to-end acceptance — acceptance review r1 READY WITH CAVEATS P0=0/P1=5/P2=10; card r2 pending |
 | [dev/P215_4_QUERY_PROVENANCE.md](dev/P215_4_QUERY_PROVENANCE.md) | **P215.4a**: query provenance root fix (relative BUS offsets, scalar fill, semantic driver stats; re-review READY WITH CAVEATS + delta READY, P2-2 fixed; direct literal claim closed by P215.3.2d, concat/chain/struct/bridge residuals in P215.4b/P215.4) |
 | [dev/SNAPSHOT_SURFACE.md](dev/SNAPSHOT_SURFACE.md) | **快照能力面矩阵 (P158.9.2)**: 字段级保真 / 命令级支持面 / 显式不保证清单 |
 | [dev/CLAIMS.md](dev/CLAIMS.md) | **claim 台账**: 公开能力的证据与状态 |
@@ -364,6 +364,7 @@
 | [validation/reviews/2026-12-20_88553f35_wip_rereview.md](validation/reviews/2026-12-20_88553f35_wip_rereview.md) | **P215.5 WIP delta round 2**: READY WITH CAVEATS; P0=0/P1=0/P2=8; WIP-ready; closure review pending |
 | [validation/reviews/2026-12-20_0a2fa3d6_5_closure.md](validation/reviews/2026-12-20_0a2fa3d6_5_closure.md) | **P215.5 final closure**: READY WITH CAVEATS; P0=0/P1=0/P2=5; gate 375 + static pass; safe to close; C-257 verified; next P215.6 |
 | [validation/reviews/2026-12-20_07f01a27_final_addendum.md](validation/reviews/2026-12-20_07f01a27_final_addendum.md) | **P215.5 final docs-only addendum**: READY WITH CAVEATS; P0=0/P1=0/P2=5; code boundary unchanged; P215.5 closed; current P215.6 |
+| [validation/reviews/2026-12-20_36cc7e75_accept_review.md](validation/reviews/2026-12-20_36cc7e75_accept_review.md) | **P215.6 acceptance/triage review r1**: READY WITH CAVEATS; P0=0/P1=5/P2=10; 177 triage sums reconciled; card r2 pending |
 | [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |
