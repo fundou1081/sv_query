@@ -744,5 +744,7 @@ C-256:           verified
 residuals:       dynamic-task D7 parity, input-formal binding edge, legacy_expression_mapping,
                  procedural_layout metadata, mixed X+signal, complexity, fingerprint corpus,
                  partial coverage, recursion T16
+final addendum:  READY P0=0/P1=0/P2=0 (docs-only boundary)
+                 docs/validation/reviews/2026-12-20_95a25087_final_addendum.md
 next:            PLAN current P215.5; P215.4 parent <已完成>
 ```
