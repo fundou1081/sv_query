@@ -1,8 +1,10 @@
 # P215.5 — snapshot v2 + cache version + one-time golden refresh + contract sync
 
-Status: **DESIGN (pre-implementation). NOT CLOSED.** Base `0442b28e70dfdad3ed1ee3c5f714849165c1c42b`,
-branch `worker/p215-5-design`, clean worktree. This card is a read-only design
-deliverable; it changes no source/test/tool/PLAN/CLAIMS/INDEX file.
+Status: **DESIGN r2 (pre-implementation). NOT CLOSED.** Base
+`0442b28e70dfdad3ed1ee3c5f714849165c1c42b`; r1 reviewed at `f23f0a37`
+(NOT READY P0=0/P1=1/P2=9, `/tmp/p215_5_design_review.md`). r2 closes P1 and
+disposes P2-A…P2-I. Branch `worker/p215-5-design`. This card is a read-only
+design deliverable; it changes no source/test/tool/PLAN/CLAIMS/INDEX file.
 
 Parent: [P215_ROOT_TYPED_REPLACEMENT.md](P215_ROOT_TYPED_REPLACEMENT.md) §4–§5.
 Contract predecessor: [P215_1_CONTRACT_RESET.md](P215_1_CONTRACT_RESET.md) §6–§7.
@@ -141,8 +143,8 @@ of this leaf's gate.
 ### 3.1 Input facts (schema/provenance authority only)
 
 ```text
-V  snapshot envelope version      data["version"]                 ∈ {1.0, 2.0}
-G  graph schema version           data["graph_version"]           ∈ {1.0, 2.0}
+V  snapshot envelope version      data["version"]                 ∈ {1.0, 2.0} (missing/unknown -> reject)
+G  graph schema version           data["graph_version"]           ∈ {1.0, 2.0}; absent -> 1.0 (never mirrors V)
 E  endpoint kind on an edge end   src_end/dst_end["kind"]         ∈ {signal,bit,range,literal,repeat}
 P  expression-IR provenance       data["expression_ir_authority"] exact / absent / unknown
 M  authority-family markers       data["<family>_authority"]      exact / absent / unknown
@@ -156,7 +158,8 @@ admissible and how its provenance is trusted.
 ### 3.2 State axes
 
 - **A. Envelope** `V`: `1.0`, `2.0`, missing, unknown.
-- **B. Graph schema** `G`: `1.0`, `2.0`, missing (infer from `V`), unknown.
+- **B. Graph schema** `G`: `1.0`, `2.0`, missing (defaults to `1.0`, **never**
+  mirrors `V`), unknown.
 - **C. Endpoint kind** `E`: five legal kinds, `null`, unknown.
 - **D. IR provenance** `P`: fresh marker, legacy/absent, unknown/future.
 - **E. Origin** `O`: fresh build, loaded legacy, stripped payload, manual dict.
@@ -172,8 +175,20 @@ for a family whose marker is absent. v2 means “endpoint kinds allowed”, not
    `LEGACY_GRAPH_SCHEMA_VERSION`, `ENDPOINT_KINDS_BY_GRAPH_VERSION`,
    `validate_snapshot_envelope()`, `validate_graph_payload()`,
    `stamp_snapshot_envelope()`, `effective_graph_version()`.
+   `effective_graph_version(data)` returns `data.get("graph_version", "1.0")`
+   and never reads `version` (P1).
    Imported by `graph/models.py`, `snapshot_manager.py`, `unified_tracer.py`.
    No duplicate literal `1.0`/`2.0` strings in call sites.
+   **Ownership (P2-A):** `validate_snapshot_envelope(data)` owns only envelope
+   membership. `validate_graph_payload(data)` owns graph-version membership,
+   endpoint-**kind** membership, and the `V↔G` cross-rule when
+   `data.get("version")` is present. `SignalGraph.from_dict()` always calls
+   `validate_graph_payload(data)`, so a direct `from_dict` caller
+   (`test_d1_from_dict_edge_kind.py`, `test_p215_4d_phase0a.py:359`,
+   `sim/tests/integration/test_snapshot.py:89`) cannot bypass the `V=1.0/G=2.0`
+   reject. Precision/structure parsing stays in `edge_end_from_dict` /
+   `precision_from_value`; `validate_graph_payload` must not preempt their
+   messages (P2-G).
 2. **One endpoint-kind source** — `graph/endpoints.py` exports the five kind
    constants / `endpoint_kind(end)`; the validator consumes them instead of
    re-spelling strings.
@@ -182,25 +197,39 @@ for a family whose marker is absent. v2 means “endpoint kinds allowed”, not
    `apply_snapshot_provenance` remain the only writer/reader.
 4. **One payload writer** — `SignalGraph.to_dict()` emits `graph_version` and
    the family markers; `SnapshotManager.save()` / `SignalGraph.save_snapshot()`
-   stamp only the envelope. Callers never assemble the payload.
+   stamp the envelope and, only when `graph_version` is absent, the legacy
+   `1.0` graph-version stamp. Callers never assemble the payload.
 5. **One IR gate** — `ExprBitMapper` (and the verification claim helper) consult
    the same `legacy_expression_ir` predicate before consuming `expr_id`/
    `assignment_id`; no per-call-site condition.
 
 ### 3.4 Deterministic decision table
 
+**One missing-`G` rule (P1 closure):** `G` absent means `G=1.0` **always**,
+independent of `V`. It is never inferred from / mirrored to the envelope. A
+fresh payload always carries `G=2.0` because `to_dict()` stamps it; the writer
+therefore never needs to infer `G` for fresh payloads.
+
 | V | G | E | Result | P |
 |---|---|---|---|---|
 | missing | any | any | **reject** `unsupported snapshot version None` | — |
 | unknown | any | any | **reject** `unsupported snapshot version '<x>'` | — |
 | 1.0 | missing -> 1.0 | signal/bit/range/`null` | load | legacy (v1 cannot carry the new IR marker) |
+| 1.0 | missing -> 1.0 | literal/repeat | **reject** “kind requires graph schema 2.0” | — |
 | 1.0 | 1.0 | literal/repeat | **reject** “kind requires graph schema 2.0” | — |
 | 1.0 | 2.0 | any | **reject** “envelope 1.0 cannot carry graph schema 2.0” | — |
 | 2.0 | missing -> 1.0 | signal/bit/range/`null` | load (legacy graph shape) | legacy unless marker present |
+| 2.0 | missing -> 1.0 | literal/repeat | **reject** “kind requires graph schema 2.0” | — |
 | 2.0 | 1.0 | signal/bit/range/`null` | load | legacy unless marker present |
 | 2.0 | 2.0 | any of five/`null` | load | per marker (`fresh` / `legacy`) |
 | any | unknown | any | **reject** `unsupported graph schema version '<x>'` | — |
 | any | any | unknown kind | **reject** `ValueError` with edge `src -> dst` context | — |
+
+The `missing -> 1.0` rows are the P1 closure: a raw payload with no
+`graph_version` cannot admit literal/repeat whether it is read directly or
+first passed through `save()`. `save()` stamps `graph_version=1.0` when it is
+absent (never `2.0`, never mirrored from `V`), so the save round-trip and the
+direct read agree.
 
 `null` endpoint means “not typed/unknown”, never `COARSE`; it is legal in both
 graph schema versions.
@@ -227,11 +256,15 @@ I4  save() never uses setdefault for the envelope.
 I5  v1 + literal/repeat is a ValueError, not a load and not unknown.
 I6  v2 is rejected by old readers by version, not by unknown kind.
 I7  No load->save path promotes legacy IR to fresh.
-I8  No cache hit can hydrate a graph missing the current IR authority marker.
+I8  No cache hit can hydrate a graph missing the current IR authority family:
+    this holds because `CACHE_VERSION 5.28->5.29` makes old entries miss, not
+    because hydrate inspects provenance (hydrate forces the fresh constants,
+    `unified_tracer.py:592-622`). The P2-I wording is intentional.
 I9  No query/claim is verified from legacy-IR provenance.
 I10 No new query_unknown kind; no query result delta outside legacy guards.
 I11 Graph baselines and stored query goldens are byte-identical after refresh.
 I12 No full canonical run in this leaf.
+I13 Missing `graph_version` is `1.0` always; it never mirrors the envelope.
 ```
 
 Forbidden: `setdefault("version", ...)`; `version or "1.0"` fallbacks that hide
@@ -280,7 +313,7 @@ Notes:
 | Writer | Change |
 |---|---|
 | `SignalGraph.to_dict()` (`models.py:792`) | Replace `"version": "1.0"` with `"graph_version": GRAPH_SCHEMA_VERSION`; call `_save_authority_markers(data, self)` after building the dict. No envelope `version`. |
-| `SnapshotManager.save()` (`snapshot_manager.py:161`) | Infer `graph_version` if absent (legacy `version` `1.0`/`2.0` -> same; otherwise `1.0`); then `data["version"] = SNAPSHOT_VERSION` (overwrite). Keep explicit authority kwargs for compatibility; `_set_marker` only fills absent keys. |
+| `SnapshotManager.save()` (`snapshot_manager.py:161`) | Stamp `graph_version` **only if absent**, always as `LEGACY_GRAPH_SCHEMA_VERSION` (`"1.0"`); never derive it from `version` (P1/D1). Then `data["version"] = SNAPSHOT_VERSION` (overwrite). A fresh `to_dict()` already carries `"2.0"`, so the stamp is a no-op there. Keep explicit authority kwargs for compatibility; `_set_marker` only fills absent keys. |
 | `SignalGraph.save_snapshot()` (`models.py:1116`) | Use `to_dict()` (already self-describing) and stamp `data["version"] = SNAPSHOT_VERSION` before writing. |
 | CLI `snapshot save` (`cli/core/state/snapshot.py:137`) | Keep passing the authority kwargs (idempotent); `graph_data` already carries them. No envelope assembly in the CLI. |
 | `to_json()` | `to_dict()` without envelope; document that it is a graph payload, not a loadable snapshot. |
@@ -292,14 +325,21 @@ provenance, closing P6 without a query change.
 
 | Reader | Change |
 |---|---|
-| `snapshot_manager.validate_snapshot_version()` | Delegate to `validate_snapshot_envelope()` (kept as a re-export for existing imports). |
+| `snapshot_manager.validate_snapshot_version()` | Delegate to `validate_snapshot_envelope()` (envelope membership only; kept as a re-export for existing imports). |
 | `SnapshotManager.load()` / `_list_snapshots()` / `show()` / `compare()` | Envelope + graph-payload validation before returning/parsing. |
 | `UnifiedTracer.load_snapshot()` (`unified_tracer.py:831`) | Envelope + graph-payload validation; then `from_dict` + `apply_snapshot_provenance`. |
 | `GraphSession(from_snapshot=…)` (`graph_session.py:63`) | Inherits the manager/tracer validation; no local version logic. |
-| `SignalGraph.from_dict()` (`models.py:914`) | Call `validate_graph_payload(data)` so every deserialization is kind-gated; then parse. |
+| `SignalGraph.from_dict()` (`models.py:914`) | Call `validate_graph_payload(data)` so every deserialization is version/kind/cross-rule gated; then parse. This covers direct callers and `compare`/cache paths. It does **not** apply provenance; provenance needs `apply_snapshot_provenance` (loader path). |
 | `SignalGraph.load_snapshot()` (`models.py:1141`) | Envelope + graph-payload validation; then `from_dict` + `apply_snapshot_provenance`. |
 | `from_json()` | Uses `from_dict` gate; document that it is not an envelope reader. |
-| Cache hydrate (`unified_tracer.py:573–622`) | Add `expression_ir_authority` to the explicit fresh list (defensive; the `__init__` default is already fresh). Old entries miss via `CACHE_VERSION`. |
+| Cache hydrate (`unified_tracer.py:573–622`) | Add `expression_ir_authority` to the explicit fresh list (defensive; the `__init__` default is already fresh). Old entries miss via `CACHE_VERSION`; hydrate does not inspect markers (P2-I). |
+
+**Validation boundary (P2-A/P2-G):** `validate_graph_payload()` checks only
+`graph_version` membership, endpoint **kind** membership, and (when `version`
+is present) the `V↔G` cross-rule. It must not re-parse precision/fields or
+raise before `edge_end_from_dict` / `precision_from_value`; the existing
+parser-owned messages (`unknown precision`, missing-field context) remain the
+single source for structural errors.
 
 ### 5.3 Envelope / graph-schema separation
 
@@ -349,6 +389,15 @@ legacy_expression_ir    = (snapshot marker != EXPRESSION_IR_AUTHORITY)
   through `ExprBitMapper` or a claim helper returns explicit unknown kind
   `legacy_expression_mapping` when `legacy_expression_ir` is true. This is the
   existing closed kind (rank 14); no new enum.
+- **Conservative loss (P2-C):** this rule downgrades **all** v1/absent-marker
+  payloads, including legitimate v1 snapshots produced after cache 5.13 whose
+  IR attribution is actually correct. That is a deliberate loss of exactness
+  (explicit unknown, never false-verified), not only a pre-5.13 hazard. The
+  closure claim must say so; the actionable repair is a rebuild, not a re-stamp.
+- **Actionable reason (P2-C):** update the `legacy_expression_mapping` text in
+  `query_provenance.py:33` to say that the snapshot lacks the P215.5 IR
+  authority and must be rebuilt with `snapshot save` from source. The kind is
+  unchanged; only the message becomes actionable.
 - **Re-save:** `snapshot save <source-or-filelist> --tag <same>` rebuilds from
   source and emits a fresh marker. A load->save of a v1 payload keeps the
   marker absent; it is not promoted (D11).
@@ -359,8 +408,12 @@ legacy_expression_ir    = (snapshot marker != EXPRESSION_IR_AUTHORITY)
 
 Consumer wiring (both paths, one predicate):
 
-- `query/query_provenance.py`: add `("legacy_expression_ir", "legacy_expression_mapping")`
-  to `_LEGACY_CHECKS`, after `legacy_expression_layout`.
+- `query/query_provenance.py`: append `("legacy_expression_ir", "legacy_expression_mapping")`
+  at the **end** of `_LEGACY_CHECKS`, after `legacy_driver_contract_layout`
+  (P2-B). `evaluate_legacy_unknown` returns the first truthy tuple entry, while
+  `REASON_RANK` puts `legacy_expression_mapping` at rank 14; appending keeps the
+  tuple order consistent with the rank and avoids changing the surfaced reason
+  for `legacy_snapshot_*` kinds.
 - `query/verification.py`: add the same predicate to `_ref_layout_unknown` /
   driver-edge ref checks so claims cannot verify from legacy IR.
 - `query/expr_bit_mapping.py`: early guard at the IR entry point; return `None`
@@ -438,11 +491,12 @@ Legend: `V` envelope, `G` graph schema, `E` endpoint kinds, `P` IR provenance.
 | F5 | v2 snapshot, all five kinds | `ValueError` unsupported 2.0 | round-trip all five | endpoint equality |
 | F6 | v2 snapshot on the old supported set `{1.0}` | `ValueError` | `ValueError` (unchanged) | explicit version rejection, not unknown kind |
 | F7 | v1 edge dict without `src_end`/`dst_end`/`precision` | loads as `None` | loads as `None` | unchanged |
-| F8 | envelope 2.0, no `graph_version`, no literal | loads (V=2.0) | infers G=1.0, loads | manual-dict compatibility |
+| F8 | envelope 2.0, no `graph_version`, no literal | loads (V=2.0) | `G` defaults to `1.0` (never mirrors V), loads | manual-dict compatibility |
+| F8b | envelope 2.0, no `graph_version`, `LiteralRef`/`RepeatRef` | loads (V=2.0) | **reject** “kind requires graph schema 2.0” | P1 closure: same result direct and after `save()` |
 | F9 | `graph_version="9.9"` | ignored | `ValueError` | explicit |
 | F10 | missing envelope `version` | `ValueError` | `ValueError` | explicit |
 | F11 | unknown endpoint kind | `ValueError` | `ValueError` | unchanged |
-| F12 | v1 payload with `expr_id`/`assignment_id`, no IR marker | legacy flags true; `drivers` empty | explicit `legacy_expression_mapping`; claims unknown | `legacy_expression_ir=True` |
+| F12 | v1 payload with `expr_id`/`assignment_id`, no IR marker, loaded through `SnapshotManager.load` / `UnifiedTracer.load_snapshot` | legacy flags true; `drivers` empty | explicit `legacy_expression_mapping`; claims unknown; actionable reason | `legacy_expression_ir=True`; **must use a loader**, because bare `from_dict` never applies provenance (`models.py:97`) |
 | F13 | fresh v2 payload with IR marker | n/a | exact where computed; claims may verify | marker present, `legacy_expression_ir=False` |
 | F14 | load v1 -> `save` same payload | n/a | envelope 2.0; IR marker still absent; legacy remains | no laundering |
 | F15 | direct `save(tag, graph.to_dict())` (fresh graph) | 0 drivers, 11 legacy flags | markers preserved; `drivers==3` on scheduler fixture | closes P6 red; provenance restoration, not a resolution-rule change |
@@ -451,6 +505,8 @@ Legend: `V` envelope, `G` graph schema, `E` endpoint kinds, `P` IR provenance.
 | F18 | warm cache built by P215.5 | n/a | `legacy_expression_ir=False` | cache hydrate fresh |
 | F19 | `snapshot list` with a v2 file | error entry | listed | no crash |
 | F20 | `snapshot compare` v1 vs v2 | `ValueError` | diff result | both load |
+| F21 | `V=1.0, G=2.0` read through direct `SignalGraph.from_dict` | ignored | **reject** cross-rule | P2-A: `validate_graph_payload` owns the cross-rule, so direct callers cannot bypass |
+| F22 | malformed `precision` on a v2 edge | parser `ValueError` | same parser `ValueError` | P2-G: the version/kind validator must not preempt the parser message |
 
 Determinism/freeze items:
 
@@ -483,6 +539,12 @@ Determinism/freeze items:
 | Query result values (targeted) | P215.5 changes schema/provenance, not resolution for fresh graphs. |
 | `stage_order` | no stage added/removed. |
 
+**Fingerprint scope (P2-H):** the `graph_sha` claim applies to tools that hash
+the full `to_dict()` (`tools/check_graph_fingerprint.py:_graph_payload` pops only
+`created_at`). Graph baselines and stored query goldens are not affected because
+they project node/edge fields only or are regenerated at test time. Do not
+extend the “graph_sha changes” statement to `tools/graph_snapshot.py`.
+
 Refresh procedure (S2 only, after S1 green):
 
 ```bash
@@ -510,14 +572,21 @@ node/edge delta and must be split/fixed before refresh.
 
 `sim/tests/unit/test_p215_5_snapshot_v2.py`:
 
-- F1–F20 above, each as a named test with a Before/After assertion.
+- F1–F22 above, each as a named test with a Before/After assertion.
+- Missing-`G` rule: `V=2.0, G=absent, E=literal/repeat` rejects both when read
+  directly and when passed through `save()` (F8b).
+- Cross-rule through direct `from_dict`: `V=1.0, G=2.0` rejects without a
+  loader (F21).
+- Parser-message preservation: malformed precision/fields still raise the
+  existing `edge_end_from_dict`/`precision_from_value` message (F22).
 - Version-constant test: `SNAPSHOT_VERSION == "2.0"`, supported set, graph
   schema, `CACHE_VERSION == "5.29"`, `GRAPH_SEMANTICS_VERSION == "85"`,
   `IR_VERSION == 3`.
 - Writer test: `to_dict()` has `graph_version`, no envelope `version`; markers
   present for a fresh graph and absent after a legacy load.
 - Reader test: the four-row compatibility matrix, including the defect cell.
-- IR test: v1 legacy -> `legacy_expression_mapping`; fresh v2 -> exact.
+- IR test: v1 legacy loaded through a loader -> `legacy_expression_mapping`;
+  fresh v2 -> exact.
 - No-launder test: load v1 -> save -> marker absent.
 - Direct-API provenance test: `save(tag, graph.to_dict())` -> `drivers > 0`.
 
@@ -577,18 +646,23 @@ marker; docs links resolve; no absolute path/count in new docs.
 
 | Doc | Required update |
 |---|---|
-| `docs/dev/SNAPSHOT_SURFACE.md` | §1 rows: replace “`SNAPSHOT_VERSION` stays 1.0; v2/re-save P215.5” with v2 facts; add `graph_version` and envelope separation; add the five-kind version matrix; restate the reader matrix. |
+| `docs/dev/SNAPSHOT_SURFACE.md` | §1 rows: replace “`SNAPSHOT_VERSION` stays 1.0; v2/re-save P215.5” with v2 facts; **delete/replace the “不是 `SignalGraph.to_dict` 节点/边字段” phrasing in every §1 authority row** (D3 makes them `to_dict` fields) (P2-E); add `graph_version` and envelope separation; add the five-kind version matrix; restate the reader matrix. |
 | `docs/dev/CACHE_CONTRACT.md` | Current cache 5.29; snapshot 2.0; IR 3; marker list includes `p215.5-ir-v1`; cache hydrate freshness note; keep the “axes independent” paragraph accurate. |
 | `docs/dev/P213_1_ENDPOINT_SCHEMA.md` | §2 row 4 “snapshot_manager version 1.0, no bump” -> P215.5 bump; §5 version note; add the v1-kind restriction. |
 | `docs/dev/GRAPH_ENDPOINT_ARCHITECTURE.md` | §5 P215.5 line and §6 acceptance: v1 loads, v2 loads, old reader rejects v2 by version; mark the snapshot-v2 transition complete. |
-| `docs/SIGNAL_GRAPH_SPEC.md` | Add `src_end`/`dst_end`/`precision` to the TraceEdge field table and note the snapshot envelope/graph schema split. This table is already stale pre-P215.5; update in the same batch (P2 if review prefers a separate doc leaf). |
+| `docs/SIGNAL_GRAPH_SPEC.md` | **Update now (B4 accepted)**, not defer: add `src_end`/`dst_end`/`precision`/`expr_id`/`assignment_id` to the TraceEdge field table and note the snapshot envelope/graph schema split (`docs/SIGNAL_GRAPH_SPEC.md:147–167`). Broader staleness can be a P2 follow-up. |
 | `docs/dev/EXPRESSION_IR.md` | Note `IR_VERSION` unchanged; pre-5.13 attachment staleness is invalidated by the snapshot IR provenance family. |
 | `docs/dev/CLAIMS.md` | New C-257 at closure (P215.5) with versions, fingerprint delta, gate log. |
-| `docs/INDEX.md` | Register this card at closure (scheduler-owned; deliberately not edited in this design step). |
+| `docs/INDEX.md` | Already registered at `INDEX.md:84` (B5 moot). Scheduler updates the status text at closure; this design step does not edit it. |
 
-`check_docs --strict` will flag the unregistered new card until the scheduler
-adds the INDEX row at closure. That is recorded here as a known bookkeeping
-dependency, not an implementation failure.
+**Docstring/tooling naming (P2-F):** update the `to_dict()` docstring
+(`models.py:790` block) to show `graph_version` + markers. `tools/graph_snapshot.py:51`
+defines an unrelated graph-baseline *format* `SNAPSHOT_VERSION = 1`; it is not
+the snapshot envelope and must not be imported into or swept into the “one
+version module” claim.
+
+`check_docs --strict` passes at the r1-reviewed HEAD because the INDEX row
+already exists (B5 moot); keep it green after the r2 edits.
 
 ---
 
@@ -646,50 +720,63 @@ P215.6 owns: full canonical, GPGPU smoke, E2E acceptance, ascending part-select
   baseline red (if still present), target_filter mismatch cleanup.
 No new semantics leaf is opened by P215.5.
 
-Potential blockers / splits:
-B1 If review rejects including authority markers in to_dict(), the alternative
-   is a `to_snapshot_dict()` helper and adapting the direct-API callers/tests;
-   the p196 red then requires an explicit writer call, not a query change.
-   This is a design choice, not a semantic change.
-B2 If review rejects graph schema 2.0 (wants only the envelope bump), graph
-   schema stays 1.0 and the five-kind gate must key off the envelope instead;
-   that weakens the axis separation and is not recommended.
-B3 If `snapshot resave` is required, it is a command-surface addition and must
-   be scheduled on its own ratchet pass; the core invalidation/re-save guidance
-   does not depend on it.
-B4 SIGNAL_GRAPH_SPEC endpoint rows are pre-existing stale; if a separate doc
-   leaf is preferred, record it as P2 rather than blocking P215.5.
-B5 docs/INDEX registration is scheduler-owned at closure; check_docs --strict
-   will flag the card until then.
+Potential blockers / splits (scheduler decisions on r1):
+
+```text
+B1 RESOLVED (endorsed): keep D3, markers in to_dict(). to_json() is a graph
+   payload, not a loadable envelope. No to_snapshot_dict helper.
+B2 RESOLVED (endorsed): keep the separate graph_version axis. Envelope-only
+   keying would fuse axes the contract requires separate.
+B3 RESOLVED (endorsed): defer snapshot resave. Rebuild via snapshot save <same
+   tag> is sufficient; no command-surface ratchet change.
+B4 RESOLVED (accepted): update SIGNAL_GRAPH_SPEC endpoint rows in this batch;
+   broader staleness may be P2 follow-up.
+B5 MOOT: INDEX.md:84 already registers this card; scheduler updates status text
+   at closure. No unregistered-doc gate exists at r1.
 ```
 
 No scope split is proposed. The leaf stays P215.5 unless review finds a P0/P1
 that cannot be closed without reopening query/producer semantics.
+
+### 14.1 P2 register (r1 review dispositions)
+
+| ID | Finding | Disposition in r2 | Owner / target |
+|---|---|---|---|
+| P2-A | V↔G cross-rule owner unspecified; direct `from_dict` bypass | §3.3/§5.2 pin `validate_graph_payload` as the sole owner (G membership + kind + V↔G when `version` present); `from_dict` always calls it; F21 control | S1 implementation |
+| P2-B | IR check insertion breaks `REASON_RANK` order | §6.2 appends the IR check at the **end** of `_LEGACY_CHECKS`, after `legacy_driver_contract_layout` | S1 implementation |
+| P2-C | “all v1/absent IR = legacy” is a false-negative for correct post-5.13 v1 snapshots | §6.2 states the conservative loss explicitly; actionable reason text; F12 uses a loader, not bare `from_dict` | S1 implementation + contract text |
+| P2-D | B5 stale: INDEX already registers the card | §11/§14 restate B5 as moot; no unregistered gate | r2 (done) |
+| P2-E | `SNAPSHOT_SURFACE.md` §1 will contradict D3 | §11 requires deleting/replacing the “not a to_dict field” phrasing in every §1 authority row | S1 docs |
+| P2-F | `to_dict` docstring stale; `graph_snapshot.SNAPSHOT_VERSION` unrelated | §11 requires docstring update and calls out the unrelated format constant | S1 docs/code |
+| P2-G | Validator could preempt parser error messages | §3.3/§5.2 limit `validate_graph_payload` to version + kind + cross-rule; F22 preserves parser messages | S1 implementation |
+| P2-H | Fingerprint claim must be scoped to `to_dict`-hashing tools | §9.2 adds the explicit scope note; graph baselines/query goldens unchanged | S1/S2 evidence |
+| P2-I | I8 is enforced by `CACHE_VERSION`, not hydrate validation | §3.6 rephrases I8 to the cache-version mechanism; §5.2 notes hydrate forces fresh | r2 (done) |
 
 ---
 
 ## 15. Design-review readiness
 
 This card is ready for an independent read-only **pre-implementation design
-review** at `0442b28e`. It provides:
+re-review** of r2. It provides:
 
 - grounded probes for every claimed Before state (P1–P10);
+- one missing-`G` rule (`1.0` always, never mirrors `V`) with explicit reject
+  cells for `V=2.0/G=absent/literal` (P1 closed);
 - a deterministic decision table with no implicit fallback;
-- an executable variant matrix (F1–F20) including the one base red (P6);
+- an executable variant matrix (F1–F22) including the one base red (P6), the
+  direct-`from_dict` cross-rule (F21) and parser-message preservation (F22);
 - a single shared mechanism for versions, endpoint kinds, provenance, writers,
-  readers and the IR gate;
+  readers and the IR gate, with one V↔G owner (P2-A) and rank-consistent IR
+  placement (P2-B);
 - an explicit cache/IR/graph/envelope version strategy with pinned strings and
   a rationale for every unchanged axis;
-- a byte-identical inventory and a one-time refresh procedure;
+- a byte-identical inventory and a one-time refresh procedure (P2-H scope);
 - a consumer inventory covering CLI/session/query/claim/cache/tooling/docs;
-- closure criteria and residual ownership.
+- closure criteria and residual ownership, plus the P2-A…P2-I disposition table.
 
-Open decisions for the reviewer (not blockers):
+r1 findings: **P1 closed** (missing-`G` rule unified and explicit reject cell
+added). **P2-A…P2-I disposed**: A/B/C/E/F/G/H are implementation/doc targets in
+S1–S2; D and I are closed in-card; none reopens query/producer semantics.
 
-1. D3: authority markers in `to_dict()` vs a `to_snapshot_dict()` helper.
-2. D6: keep `GRAPH_SEMANTICS_VERSION=85` vs a defense-in-depth bump.
-3. D12 / B3: defer the `snapshot resave` alias.
-4. B4: update `SIGNAL_GRAPH_SPEC` now vs a P2 doc leaf.
-
-The card does **not** claim closure. Implementation must not start until the
-independent design review closes P0/P1 and the scheduler records the verdict.
+The card does **not** claim closure. Implementation must not start until the r2
+independent re-review closes P0/P1 and the scheduler records the verdict.
