@@ -19,6 +19,8 @@
 | 静默失败纪律 | `python3 tools/check_except_pass.py` 必须 ✅ | `except ...: pass` 计数 = 0 (iter_190 起) |
 | 语义 regex 纪律 | `python3 tools/check_semantic_regex.py` 必须 ✅ | 仅 UVM 宏例外；class/constraint/covergroup 语义走 slang (iter_368) |
 
+> ⚠️ **2026-12-20 P215.6 full canonical 未通过**：**4287 passed / 177 failed / 126 deselected**（log `/tmp/gate_p215_6_full1.log`, sha256 `bbed88e5…`；static gates 未到）。下方 `全量 (canonical)` 行是 2026-12-16 的最后绿色历史基线，不是当前树证据；P215.6 triage pending。
+
 > ⚠️ 其他文档**不要**再写死 passed/测试计数 — 计数会漂移;统一引用本表。
 
 ---

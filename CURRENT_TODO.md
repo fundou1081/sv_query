@@ -3,13 +3,13 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-20（P215.5 CLOSED as PLAN item；required gate 375 passed + static pass；C-257 verified；当前叶子 P215.6）
+> **最后更新**: 2026-12-20（P215.6 full canonical 首次未通过：177 failed / 4287 passed / 126 deselected；triage pending；当前叶子 P215.6）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.6 end-to-end acceptance + independent review** `[前置: P215.5]` `<待做>`（设计/验收卡待建；读 [P215_ROOT_TYPED_REPLACEMENT.md](docs/dev/P215_ROOT_TYPED_REPLACEMENT.md) 与 [P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md](docs/dev/P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md)；P215.5 已完成）
+- **当前 item**: **P215.6 end-to-end acceptance + independent review** `[前置: P215.5]` `<进行中>`（full canonical 首次未通过：177 failed / 4287 passed / 126 deselected；triage pending；acceptance card 待建）
 - **前置与选择**: P215.5 已收口；P215.6 的前置 P215.5 已满足，是当前 end-to-end acceptance 叶子；P215 系列只剩这一项。
 - **刚完成**: **P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync** `<已完成>`（required gate 375 passed + static pass；C-257 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=5 at 0a2fa3d6；snapshot 2.0/cache 5.29/graph 85/IR 3；fgraph 68843dc2fe7f；详见 [P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md](docs/dev/P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md)）
 - **阶段结论**:
