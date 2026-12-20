@@ -132,7 +132,6 @@ class GraphBuilder:
                 provides={"bit_nodes"},
                 note="按 RTL 位选建位节点",
             ),
-            Stage("typed_applicability", lambda: apply_typed_applicability(self.graph), requires={"bit_nodes"}, provides={"typed_applicability"}),
             Stage(
                 "array_elements",
                 self._fix_array_element_widths,
@@ -238,6 +237,11 @@ class GraphBuilder:
                 provides={"packed_member_layout"},
                 note="[iter_299 / P11.2] packed member widths/ranges after all nodes exist",
             ),
+            Stage("typed_applicability",
+                  lambda: apply_typed_applicability(self.graph),
+                  requires={"packed_member_layout"},
+                  provides={"typed_applicability"},
+                  note="[P215.6 F1] typed DRIVER bits after declared member layout"),
             Stage(
                 "dynamic_provenance",
                 self._mark_dynamic_provenance,

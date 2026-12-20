@@ -1177,6 +1177,39 @@ def _existing_target(graph, raw: str, node_id: str, resolution: str) -> TargetOu
         ok=True, node=node, unknown=layout.unknown)
 
 
+def _packed_member_bit_target(graph, base_node, suffix):
+    """Map a requested member bit to its declared aggregate bit node.
+
+    A packed struct/union member (``p.a[1]``) carries no own bit node; the
+    declared member span (``parent_bit_start``/``parent_bit_end``) maps it to
+    the aggregate bit (``p[5]``) that the typed producer materialized.  This is
+    metadata-only: no node is synthesized and no id suffix is guessed.
+    """
+    if not _extra(base_node).get("packed_member"):
+        return None
+    kind = _suffix_kind(suffix)
+    if kind not in ("bit", "range"):
+        return None
+    inner = suffix[1:-1]
+    if kind == "range":
+        return None
+    try:
+        rel = int(inner)
+    except ValueError:
+        return None
+    width = _width_len(_width_tuple(base_node))
+    pbs = getattr(base_node, "parent_bit_start", None)
+    pbe = getattr(base_node, "parent_bit_end", None)
+    if width is None or pbs is None or pbe is None or not 0 <= rel < width:
+        return None
+    parent = getattr(base_node, "parent", None)
+    if not parent:
+        return None
+    bit = pbe + rel if int(pbs) >= int(pbe) else pbe - rel
+    bit_id = f"{parent}[{bit}]"
+    return bit_id if bit_id in graph.nodes() else None
+
+
 def _resolve_from_base(graph, text, suffix, base_outcome, nodes):
     """Resolve ``base+suffix`` from a resolved base; None means try suffix lookup."""
     if base_outcome.resolution == "ambiguous":
@@ -1189,6 +1222,9 @@ def _resolve_from_base(graph, text, suffix, base_outcome, nodes):
     base_node = _get_node(graph, base_outcome.resolved_signal)
     if base_node is None:
         return TargetOutcome(text, None, "not_found", False, None, None)
+    member_bit = _packed_member_bit_target(graph, base_node, suffix)
+    if member_bit is not None:
+        return _existing_target(graph, text, member_bit, "bit_parent")
     resolution, unknown = _missing_target_unknown(graph, base_node, suffix)
     return TargetOutcome(text, candidate, resolution, True, None, unknown)
 

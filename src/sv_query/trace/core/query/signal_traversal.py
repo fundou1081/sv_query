@@ -230,7 +230,7 @@ class SignalTraversal(ExprBitMapper):
             if step is not None:
                 parent_id, parent_bit = step
                 if (parent_id not in seen_ids
-                        and self._has_real_incoming(parent_id)
+                        and self._has_any_incoming(parent_id)
                         and self._has_bit_select_edge(signal_id, parent_id)):
                     self._trace_drivers_recursive(
                         parent_id, drivers, seen_ids, current_depth + 1, max_depth,
@@ -413,7 +413,7 @@ class SignalTraversal(ExprBitMapper):
                          and bool((node.extra or {}).get("packed_member")))
         if packed_member:
             parent = getattr(node, "parent", None)
-            if (not parent or not self._has_real_incoming(parent)
+            if (not parent or not self._has_any_incoming(parent)
                     or not self._has_bit_select_edge(signal_id, parent)):
                 return
             if bit_filter is not None and not drivers:
