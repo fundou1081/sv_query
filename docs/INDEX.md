@@ -80,7 +80,7 @@
 | [dev/P215_4C_TYPED_FIRST_QUERY.md](dev/P215_4C_TYPED_FIRST_QUERY.md) | **P215.4c**: typed-first query fallback removal — CLOSED as PLAN item; required gate 398/2 + static pass; C-253 verified; closure at 623320be; current leaf P215.4d |
 | [dev/P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md](dev/P215_4D_TYPED_FIRST_QUERY_EXACTNESS.md) | **P215.4d**: typed-first query semantic exactness residuals — CLOSED as PLAN item; required gate 378/1 + static pass; C-254 verified; closure at ec53331e; current leaf P215.4e |
 | [dev/P215_4E_PORT_CONNECTION_PROVENANCE.md](dev/P215_4E_PORT_CONNECTION_PROVENANCE.md) | **P215.4e**: typed port/instance CONNECTION provenance — CLOSED as PLAN item; required gate 569/1 + static pass; C-255 verified; closure at 2ae17d54; current leaf P215.4f |
-| [dev/P215_4F_TASK_FORMAL_PRODUCER.md](dev/P215_4F_TASK_FORMAL_PRODUCER.md) | **P215.4f**: task-formal/output formal-node producer ownership — WIP delta2 NOT READY P1=1/P2=9; Flow v2 cap hit; awaiting scope/design decision |
+| [dev/P215_4F_TASK_FORMAL_PRODUCER.md](dev/P215_4F_TASK_FORMAL_PRODUCER.md) | **P215.4f**: task-formal/output formal-node producer ownership — WIP delta3 READY WITH CAVEATS P0=0/P1=0/P2=10; closure review pending |
 | [dev/P215_4_QUERY_PROVENANCE.md](dev/P215_4_QUERY_PROVENANCE.md) | **P215.4a**: query provenance root fix (relative BUS offsets, scalar fill, semantic driver stats; re-review READY WITH CAVEATS + delta READY, P2-2 fixed; direct literal claim closed by P215.3.2d, concat/chain/struct/bridge residuals in P215.4b/P215.4) |
 | [dev/SNAPSHOT_SURFACE.md](dev/SNAPSHOT_SURFACE.md) | **快照能力面矩阵 (P158.9.2)**: 字段级保真 / 命令级支持面 / 显式不保证清单 |
 | [dev/CLAIMS.md](dev/CLAIMS.md) | **claim 台账**: 公开能力的证据与状态 |
@@ -349,6 +349,7 @@
 | [validation/reviews/2026-12-19_a9498d4c_design_rereview.md](validation/reviews/2026-12-19_a9498d4c_design_rereview.md) | **P215.4f design re-review r2**: READY WITH CAVEATS; P0=0/P1=0/P2=5; P1s verified closed; implementation gate open |
 | [validation/reviews/2026-12-19_87ff560c_wip.md](validation/reviews/2026-12-19_87ff560c_wip.md) | **P215.4f WIP round 1**: NOT READY; P0=0/P1=2/P2=11; select-suffixed formal RHS fabrication, formal frames no internal edges |
 | [validation/reviews/2026-12-19_d13d340c_wip_rereview.md](validation/reviews/2026-12-19_d13d340c_wip_rereview.md) | **P215.4f WIP delta round 2**: NOT READY; P0=0/P1=1/P2=9; literal-token heuristic merges sized-literal select cross-module; Flow v2 cap hit |
+| [validation/reviews/2026-12-20_a8ea185c_wip_rereview3.md](validation/reviews/2026-12-20_a8ea185c_wip_rereview3.md) | **P215.4f WIP delta round 3 (bounded)**: READY WITH CAVEATS; P0=0/P1=0/P2=10; literal grammar/split-select fixed; closure review pending |
 | [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |
