@@ -416,3 +416,32 @@ def test_mixed_runtime_expression_is_partial_with_deps():
     assert unknown is not None
     assert unknown.kind == "runtime_system_call"
     assert "top.a" in unknown.dependencies
+
+
+def test_xz_and_partial_x_literals_preserve_raw_tokens():
+    cases = [
+        ("8'bx", "8'dx"),
+        ("8'bz", "8'dz"),
+        ("8'hx", "8'dx"),
+        ("'x", "8'dx"),
+        ("'z", "8'dz"),
+        ("4'b10xz", "4'b10xz"),
+        ("4'b101x", "4'b101x"),
+    ]
+    for expr, expected in cases:
+        graph = _graph(
+            "module top; logic [7:0] y;"
+            f" task t(output logic [7:0] o); o={expr}; endtask"
+            " always_comb t(y); endmodule")
+        nodes, unknown = _fanin(graph, "top.y")
+        assert unknown is None, (expr, unknown)
+        assert nodes == [expected], (expr, nodes)
+        assert nodes != ["8'd0"], expr
+
+
+def test_zero_literal_remains_exact_control():
+    graph = _graph(
+        "module top; logic [7:0] y;"
+        " task t(output logic [7:0] o); o=8'h0; endtask"
+        " always_comb t(y); endmodule")
+    assert _fanin(graph, "top.y")[0] == ["8'd0"]

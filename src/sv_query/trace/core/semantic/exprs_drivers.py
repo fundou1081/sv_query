@@ -50,6 +50,23 @@ def _mask_value(raw: int, width, signed: bool) -> int:
     return raw & ((1 << int(width)) - 1)
 
 
+def _unknown_literal_token(expr) -> str:
+    """Preserve raw X/Z literal text; unary operators are left to explicit unknown."""
+    current = expr
+    for _ in range(8):
+        if current is None:
+            return ""
+        if getattr(current, "kind", None) == _past.ExpressionKind.UnaryOp:
+            return ""
+        value = getattr(current, "value", None)
+        if value is not None:
+            if getattr(value, "hasUnknown", False):
+                return str(value)
+            return ""
+        current = getattr(current, "operand", None)
+    return ""
+
+
 def _eval_unary_op(op, raw: int):
     if op == _past.UnaryOperator.Plus:
         return raw
@@ -88,7 +105,7 @@ def _literal_eval(expr, depth: int = 0):
     kind = getattr(expr, "kind", None)
     if kind in _LITERAL_KINDS:
         value = getattr(expr, "value", None)
-        if value is None:
+        if value is None or getattr(value, "hasUnknown", False):
             return None
         width, signed = _type_bits(expr)
         return int(value), width, signed
@@ -111,6 +128,9 @@ def _format_literal(raw: int, width, signed: bool) -> str:
 
 def _literal_token(expr) -> str:
     """Whole constant expression value; unary operators are evaluated exactly."""
+    unknown = _unknown_literal_token(expr)
+    if unknown:
+        return unknown
     result = _literal_eval(expr)
     if result is None:
         return ""
