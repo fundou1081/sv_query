@@ -1,21 +1,6 @@
 # P215.5 — snapshot v2 + cache version + one-time golden refresh + contract sync
 
-Status: **DESIGN r2 (pre-implementation). NOT CLOSED.** Base
-`0442b28e70dfdad3ed1ee3c5f714849165c1c42b`; r1 reviewed at `f23f0a37`
-(NOT READY P0=0/P1=1/P2=9, `/tmp/p215_5_design_review.md`). r2 closes P1 and
-disposes P2-A…P2-I. Branch `worker/p215-5-design`. This card is a read-only
-design deliverable; it changes no source/test/tool/PLAN/CLAIMS/INDEX file.
-
-Parent: [P215_ROOT_TYPED_REPLACEMENT.md](P215_ROOT_TYPED_REPLACEMENT.md) §4–§5.
-Contract predecessor: [P215_1_CONTRACT_RESET.md](P215_1_CONTRACT_RESET.md) §6–§7.
-Closed prerequisites: P215.3.2g (C-252), P215.4 parent, P215.4e (C-255),
-P215.4f (C-256). Next leaf: P215.6 (full canonical / GPGPU), **not started**.
-
-Profile: [arch_update](loop_profiles/arch_update.md). Flow v2 applies: design
-gate before implementation, P0/P1 blockers, P2 register, two-round convergence
-cap, gate-first. **No full canonical in this leaf** (deferred P215.6).
-
----
+Status: **CLOSED as a PLAN item at 0a2fa3d6** (implementation 0a42e523; WIP fix a988c5ab; closure READY WITH CAVEATS P0=0/P1=0/P2=5). See §16 for closure evidence.
 
 ## 0. Scope decisions and grounding
 
@@ -780,3 +765,23 @@ S1–S2; D and I are closed in-card; none reopens query/producer semantics.
 
 The card does **not** claim closure. Implementation must not start until the r2
 independent re-review closes P0/P1 and the scheduler records the verdict.
+
+## 16. P215.5 final closure
+
+```text
+status:          CLOSED as a PLAN item
+target HEAD:     0a2fa3d6
+base:            0442b28e
+required gate:   /tmp/gate_p215_5_required2.log sha256 6fe9b753…
+                 375 passed + static pass
+versions:        snapshot 2.0 / graph 2.0 / cache 5.29 / graph semantics 85 / IR 3
+fingerprint:     68843dc2fe7f; query_sha/stage_order/goldens unchanged
+closure review:  READY WITH CAVEATS P0=0/P1=0/P2=5 at 0a2fa3d6
+                 docs/validation/reviews/2026-12-20_0a2fa3d6_5_closure.md sha256 58a94f68…
+tree binding:    0442b28e..0a2fa3d6 code/test/tool 0d6764ff…; full 71459c45…
+WIP:             rounds 1 (P1=1) → fix a988c5ab → delta2 READY WITH CAVEATS P2=8
+C-257:           verified
+residuals:       coverage named tests, weak old-reader proxy, IR-guard placement note,
+                 test_p194_2a BASE fixture 5.28, stale pending status text (docs closure fixes)
+next:            PLAN current P215.6 (end-to-end acceptance)
+```

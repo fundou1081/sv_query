@@ -3,15 +3,15 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-20（P215.5 WIP delta2 READY WITH CAVEATS P0=0/P1=0/P2=8；closure review pending；当前叶子 P215.5）
+> **最后更新**: 2026-12-20（P215.5 CLOSED as PLAN item；required gate 375 passed + static pass；C-257 verified；当前叶子 P215.6）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync, including invalidation/re-save of pre-5.13 expression-IR snapshots** `[前置: P215.3.2g, P215.4]` `<进行中>`（WIP delta2 READY WITH CAVEATS P0=0/P1=0/P2=8；closure review pending；design card [P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md](docs/dev/P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md)）
-- **前置与选择**: P215.4f 已收口，P215.4 parent 完成；P215.5 的前置 P215.3.2g/P215.4 已满足，是当前 snapshot v2/contract sync 叶子；P215.6 继续等待 P215.5。
-- **刚完成**: **P215.4f task-formal/output formal-node producer ownership** `<已完成>`（required gate 478 passed / 1 deselected + static pass；C-256 verified；closure re-review round3 READY WITH CAVEATS P0=0/P1=0/P2=9 at 41ea472c；cache 5.28/graph 85；详见 [P215_4F_TASK_FORMAL_PRODUCER.md](docs/dev/P215_4F_TASK_FORMAL_PRODUCER.md)）
+- **当前 item**: **P215.6 end-to-end acceptance + independent review** `[前置: P215.5]` `<待做>`（设计/验收卡待建；读 [P215_ROOT_TYPED_REPLACEMENT.md](docs/dev/P215_ROOT_TYPED_REPLACEMENT.md) 与 [P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md](docs/dev/P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md)；P215.5 已完成）
+- **前置与选择**: P215.5 已收口；P215.6 的前置 P215.5 已满足，是当前 end-to-end acceptance 叶子；P215 系列只剩这一项。
+- **刚完成**: **P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync** `<已完成>`（required gate 375 passed + static pass；C-257 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=5 at 0a2fa3d6；snapshot 2.0/cache 5.29/graph 85/IR 3；fgraph 68843dc2fe7f；详见 [P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md](docs/dev/P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md)）
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。
@@ -24,11 +24,11 @@
   - bit layout CLI：signed/zero/truncation 目标路径 PASS。
   - P211 scope matrix：**19 pass / 0 xfail**；root scope 行已收口，P211.6/P211.7 未完成前仍不宣称 issue 完成。
 - **执行顺序（按前置）**:
-  - P215.3.3b（已完成）→ P215.3.3c（已完成）→ P215.3.3d（已完成）→ P215.3.2e（已完成）→ P215.3.2f（已完成）→ P215.3.2g（已完成）→ P215.4c（已完成）→ P215.4d（已完成）→ P215.4e（已完成）→ P215.4f（已完成）→ **P215.5**（当前）→ P215.6
+  - P215.3.3b（已完成）→ P215.3.3c（已完成）→ P215.3.3d（已完成）→ P215.3.2e（已完成）→ P215.3.2f（已完成）→ P215.3.2g（已完成）→ P215.4c（已完成）→ P215.4d（已完成）→ P215.4e（已完成）→ P215.4f（已完成）→ P215.5（已完成）→ **P215.6**（当前）
   - P215.3.2e 前置：P215.3.3a/b/c/d；P215.3.2f 前置：P215.3.2e；P215.3.2g 前置：P215.3.2f；P215.4c 前置：P215.3.2e/f/g + P215.4a/b；P215.4d 前置：P215.4c；P215.4e/f 前置：P215.4d
-  - P215.4f 已完成；P215.4（父项）4a/4b/4c/4d/4e/4f 已完成，P215.4 parent 也已完成，当前项 P215.5
-  - P215.5 是当前叶子；`stash@{0}`（c359d7fe…）中的 WIP query slice 不在 main，不算当前计划进展，也不能算闭环
-  - 已做：P215.1、P215.2、P215.3.1、P215.3.2a-g、P215.3.3a、P215.3.3b、P215.3.3c、P215.3.3d、P215.3.2e、P215.3.2f、P215.4a、P215.4b、P215.4c、P215.4d、P215.4e、P215.4f（详见 [PLAN.md](PLAN.md)）
+  - P215.5 已完成；P215.4 及其子项均完成，当前项 P215.6 end-to-end acceptance
+  - P215.6 是当前叶子；`stash@{0}`（c359d7fe…）中的 WIP query slice 不在 main，不算当前计划进展，也不能算闭环
+  - 已做：P215.1、P215.2、P215.3.1、P215.3.2a-g、P215.3.3a、P215.3.3b、P215.3.3c、P215.3.3d、P215.3.2e、P215.3.2f、P215.4a、P215.4b、P215.4c、P215.4d、P215.4e、P215.4f、P215.5（详见 [PLAN.md](PLAN.md)）
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
@@ -41,7 +41,7 @@
 ```text
 canonical:  4158 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
             (last full canonical gate = P215.3.3c; P215.3.3d required gate 105 tests; full canonical deferred to series end/P215.6 per user)
-cache:      5.28 / graph semantics 85 (P215.4f closed); latest required gate 478 passed/1 deselected + static pass
+cache:      5.29 / graph semantics 85 / snapshot 2.0 (P215.5 closed); latest required gate 375 passed + static pass
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 
