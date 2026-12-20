@@ -1,6 +1,6 @@
 # TESTING.md — 测试指南
 
-> 最后更新: 2026-12-20 (P215.5 closed: required gate 375 passed + static; full canonical deferred to P215.6/P215.6 acceptance)
+> 最后更新: 2026-12-20 (P215.5 closed: required gate 375 passed + static; full canonical deferred to P215.6)
 
 ## 📌 当前基线（**引用** [docs/INDEX.md 当前基线](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)）
 

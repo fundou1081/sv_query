@@ -360,6 +360,7 @@
 | [validation/reviews/2026-12-20_c171b5bf_wip.md](validation/reviews/2026-12-20_c171b5bf_wip.md) | **P215.5 WIP round 1**: NOT READY; P0=0/P1=1/P2=6; cache 5.29 pins missed in two tests/gate EXTRA |
 | [validation/reviews/2026-12-20_88553f35_wip_rereview.md](validation/reviews/2026-12-20_88553f35_wip_rereview.md) | **P215.5 WIP delta round 2**: READY WITH CAVEATS; P0=0/P1=0/P2=8; WIP-ready; closure review pending |
 | [validation/reviews/2026-12-20_0a2fa3d6_5_closure.md](validation/reviews/2026-12-20_0a2fa3d6_5_closure.md) | **P215.5 final closure**: READY WITH CAVEATS; P0=0/P1=0/P2=5; gate 375 + static pass; safe to close; C-257 verified; next P215.6 |
+| [validation/reviews/2026-12-20_07f01a27_final_addendum.md](validation/reviews/2026-12-20_07f01a27_final_addendum.md) | **P215.5 final docs-only addendum**: READY WITH CAVEATS; P0=0/P1=0/P2=5; code boundary unchanged; P215.5 closed; current P215.6 |
 | [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |

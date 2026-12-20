@@ -783,5 +783,7 @@ WIP:             rounds 1 (P1=1) → fix a988c5ab → delta2 READY WITH CAVEATS 
 C-257:           verified
 residuals:       coverage named tests, weak old-reader proxy, IR-guard placement note,
                  test_p194_2a BASE fixture 5.28, stale pending status text (docs closure fixes)
+final addendum:  READY WITH CAVEATS P0=0/P1=0/P2=5 (docs-only boundary)
+                 docs/validation/reviews/2026-12-20_07f01a27_final_addendum.md
 next:            PLAN current P215.6 (end-to-end acceptance)
 ```
