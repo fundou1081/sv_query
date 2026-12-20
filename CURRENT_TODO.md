@@ -3,13 +3,13 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-20（P215.4f WIP delta3 READY WITH CAVEATS P0=0/P1=0/P2=10；closure review pending；当前叶子 P215.4f）
+> **最后更新**: 2026-12-20（P215.4f closure review NOT READY P1=2/P2=8；reclassified WIP P2；root-cause fix pending；当前叶子 P215.4f）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.4f task-formal/output formal-node producer ownership: typed function/task formal nodes** `[前置: P215.4d]` `<进行中>`（用户批准 bounded third delta；WIP delta3 READY P0=0/P1=0/P2=10；closure review pending；design card [P215_4F_TASK_FORMAL_PRODUCER.md](docs/dev/P215_4F_TASK_FORMAL_PRODUCER.md)）
+- **当前 item**: **P215.4f task-formal/output formal-node producer ownership: typed function/task formal nodes** `[前置: P215.4d]` `<进行中>`（closure review NOT READY P1=2/P2=8；root-cause fix pending；design card [P215_4F_TASK_FORMAL_PRODUCER.md](docs/dev/P215_4F_TASK_FORMAL_PRODUCER.md)）
 - **前置与选择**: P215.4e 已收口；P215.4f 前置 P215.4d 已完成，是当前 task-formal producer 叶子；P215.4 parent 仍 `<进行中>`；P215.5 继续等待 P215.4。
 - **刚完成**: **P215.4e typed port/instance CONNECTION provenance** `<已完成>`（required gate 569 passed / 1 deselected + static pass；C-255 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=6 at 2ae17d54；cache 5.27/graph 84；详见 [P215_4E_PORT_CONNECTION_PROVENANCE.md](docs/dev/P215_4E_PORT_CONNECTION_PROVENANCE.md)）
 - **阶段结论**:
