@@ -344,3 +344,43 @@ def test_const_function_with_unused_argument_is_complete():
     extra = graph.get_node("top.f").extra or {}
     assert extra["call_completeness"] == "COMPLETE"
     assert "function_call" not in extra
+
+
+_TWO_MODULE_INDEXED = '''
+module a(input logic [7:0] ai, output logic [7:0] ay);
+  task automatic ta(input logic [7:0] i, output logic [7:0] o); o=i[2'd1]; endtask
+  always_comb ta(ai, ay);
+endmodule
+module b(input logic [7:0] bi, output logic [7:0] by);
+  task automatic tb(input logic [7:0] i, output logic [7:0] o); o=i[2'd1]; endtask
+  always_comb tb(bi, by);
+endmodule
+module top(input logic [7:0] x, y, output logic [7:0] p, q);
+  a ua(.ai(x), .ay(p));
+  b ub(.bi(y), .by(q));
+endmodule
+'''
+
+
+def test_indexed_literal_select_keeps_scope_and_does_not_merge_modules():
+    graph = UnifiedTracer(sources={"t.sv": _TWO_MODULE_INDEXED},
+                          log_level="ERROR").build_graph(use_cache=False)
+    a_ay = _fanin(graph, "top.ua.ay")[0]
+    b_by = _fanin(graph, "top.ub.by")[0]
+    assert a_ay == ["top.ua.ai[2'b1]"]
+    assert b_by == ["top.ub.bi[2'b1]"]
+    assert a_ay != b_by
+    # No module-unscoped formal select node is fabricated or shared.
+    assert "i[2'b1]" not in graph.nodes()
+    assert "i[2'd1]" not in graph.nodes()
+    assert "ai[2'b1]" not in graph.nodes()
+    assert "bi[2'b1]" not in graph.nodes()
+
+
+def test_whole_literal_still_resolves_as_literal_control():
+    graph = _graph(
+        "module top; logic [7:0] y;"
+        " task t(output logic [7:0] o); o=2'd1; endtask"
+        " always_comb t(y); endmodule")
+    assert _fanin(graph, "top.y")[0] == ["2'd1"]
+    assert graph.get_node("top.2'd1") is None

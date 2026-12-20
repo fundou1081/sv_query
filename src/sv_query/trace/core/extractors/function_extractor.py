@@ -558,22 +558,64 @@ def _normalize_param_direction(direction: Any) -> str:
     return _DIRECTION_MAP.get(str(direction or ""), "unknown")
 
 
-def _as_literal(text: str) -> str:
-    """Return a decimal literal token when ``text`` is an integer literal."""
-    try:
-        int(text)
-    except (TypeError, ValueError):
-        return ""
-    return text
+_HEX_LETTERS = {
+    "a": True, "b": True, "c": True, "d": True, "e": True, "f": True,
+    "A": True, "B": True, "C": True, "D": True, "E": True, "F": True,
+    "x": True, "X": True, "z": True, "Z": True, "?": True, "_": True,
+}
+_BASE_LETTERS = {
+    "b": True, "B": True, "o": True, "O": True,
+    "d": True, "D": True, "h": True, "H": True,
+}
+_FILL_LETTERS = {
+    "0": True, "1": True, "x": True, "X": True,
+    "z": True, "Z": True, "?": True,
+}
+
+
+def _is_digit(char: str) -> bool:
+    return "0" <= char <= "9"
+
+
+def _size_scan_end(text: str) -> int:
+    index = 1 if text[0] == "-" else 0
+    while index < len(text) and (_is_digit(text[index])
+                                 or text[index] == "_"):
+        index += 1
+    return index
+
+
+def _is_literal_char(char: str) -> bool:
+    return _is_digit(char) or bool(_HEX_LETTERS.get(char))
+
+
+def _all_literal_chars(text: str, index: int) -> bool:
+    for char in text[index:]:
+        if not _is_literal_char(char):
+            return False
+    return True
+
+
+def _is_literal_body(text: str, index: int) -> bool:
+    if index < len(text) and (text[index] == "s" or text[index] == "S"):
+        index += 1
+    if index >= len(text):
+        return False
+    if _FILL_LETTERS.get(text[index]) and index + 1 == len(text):
+        return True
+    if not _BASE_LETTERS.get(text[index]):
+        return False
+    return _all_literal_chars(text, index + 1)
 
 
 def _is_literal_token(text: str) -> bool:
-    if _as_literal(text):
-        return True
-    for char in text:
-        if char == "'":
-            return True
-    return False
+    """True only for a whole Verilog integer literal, never a select/expr."""
+    if not text:
+        return False
+    index = _size_scan_end(text)
+    if index < len(text) and text[index] == "'":
+        return _is_literal_body(text, index + 1)
+    return index == len(text) and index > 0
 
 
 def _should_stop_rhs(rhs: str, seen: set[str], depth: int) -> bool:
@@ -608,14 +650,13 @@ def _resolve_task_rhs(adapter_rhs: str, param_map: dict[str, str],
     literals: list[str] = []
     if not adapter_rhs:
         return actuals, literals, False
-    if _is_literal_token(adapter_rhs):
-        return actuals, [adapter_rhs], False
+    base, suffix = _split_select(adapter_rhs)
+    if not suffix and _is_literal_token(base):
+        return actuals, [base], False
     seen = seen or set()
     if _should_stop_rhs(adapter_rhs, seen, depth):
         return actuals, literals, False
     seen.add(adapter_rhs)
-
-    base, suffix = _split_select(adapter_rhs)
     if base[:1] == "$":
         return actuals, literals, True  # runtime system call: explicit unknown
     if base in param_map:
@@ -625,12 +666,16 @@ def _resolve_task_rhs(adapter_rhs: str, param_map: dict[str, str],
             base, param_map, internal_drivers, module_name, formal_names,
             depth, seen)
         return _with_select(local_actuals, suffix), local_literals, local_self
+    return _resolve_fallback(base, suffix, formal_names, actuals, literals)
+
+
+def _resolve_fallback(base: str, suffix: str, formal_names: set[str],
+                      actuals: list[str], literals: list[str]):
     if base in formal_names:
         # Unmapped formal or formal self-reference: explicit unknown, never a
         # fabricated bare module-scoped signal.
         return actuals, literals, True
-    actuals.append(base + suffix)
-    return actuals, literals, False
+    return [base + suffix], [], False
 
 
 def _resolve_local_rhs(base: str, param_map: dict[str, str],
