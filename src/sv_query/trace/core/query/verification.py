@@ -286,6 +286,15 @@ _CALL_REASON_KINDS = frozenset({
 })
 
 
+def _claim_has_runtime_marker(graph, sid: str, did: str,
+                              drivers: set[str]) -> bool:
+    for node_id in (sid, did, *sorted(drivers)):
+        node = graph.get_node(node_id)
+        if (getattr(node, "extra", None) or {}).get("runtime_system_call"):
+            return True
+    return False
+
+
 def _call_unknown_kind(graph, sid: str, did: str, drivers: set[str]) -> str:
     """P2-B: keep the CallCompleteness reason kind, not a blanket marker."""
     for node_id in (sid, did, *sorted(drivers)):
@@ -320,6 +329,9 @@ def _claim_unknown_info(graph, sid: str, did: str, drivers: set[str]):
         return unknown.reason, unknown.kind, unknown
     if packed_member_has_unknown_parent_mapping(graph, sid):
         unknown = make_unknown("packed_member_unknown_mapping")
+        return unknown.reason, unknown.kind, unknown
+    if _claim_has_runtime_marker(graph, sid, did, drivers):
+        unknown = make_unknown("runtime_system_call")
         return unknown.reason, unknown.kind, unknown
     if _claim_has_function_call_layout(graph, sid, did, drivers):
         reason_kind = _call_unknown_kind(graph, sid, did, drivers)

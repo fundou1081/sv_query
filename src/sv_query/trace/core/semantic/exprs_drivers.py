@@ -33,27 +33,124 @@ from ._expr_helpers import (  # noqa: E402
 )
 from .scope_resolver import type_layout  # noqa: E402
 
+_LITERAL_KINDS = {
+    _past.ExpressionKind.IntegerLiteral,
+    _past.ExpressionKind.UnbasedUnsizedIntegerLiteral,
+}
+
+
+def _type_bits(expr):
+    typ = getattr(expr, "type", None)
+    return getattr(typ, "bitWidth", None), bool(getattr(typ, "isSigned", False))
+
+
+def _mask_value(raw: int, width, signed: bool) -> int:
+    if not width:
+        return raw
+    return raw & ((1 << int(width)) - 1)
+
+
+def _eval_unary_op(op, raw: int):
+    if op == _past.UnaryOperator.Plus:
+        return raw
+    if op == _past.UnaryOperator.Minus:
+        return -raw
+    if op == _past.UnaryOperator.BitwiseNot:
+        return ~raw
+    if op == _past.UnaryOperator.LogicalNot:
+        return 1 if raw == 0 else 0
+    return None
+
+
+def _eval_conversion(expr, depth: int):
+    width, signed = _type_bits(expr)
+    inner = _literal_eval(getattr(expr, "operand", None), depth + 1)
+    if inner is None:
+        return None
+    return _mask_value(inner[0], width, signed), width, signed
+
+
+def _eval_unary_node(expr, depth: int):
+    width, signed = _type_bits(expr)
+    inner = _literal_eval(getattr(expr, "operand", None), depth + 1)
+    if inner is None:
+        return None
+    value = _eval_unary_op(getattr(expr, "op", None), inner[0])
+    if value is None:
+        return None
+    return _mask_value(value, width, signed), width, signed
+
+
+def _literal_eval(expr, depth: int = 0):
+    """Evaluate a constant expression to (raw two's-complement value, bits, signed)."""
+    if expr is None or depth > 10:
+        return None
+    kind = getattr(expr, "kind", None)
+    if kind in _LITERAL_KINDS:
+        value = getattr(expr, "value", None)
+        if value is None:
+            return None
+        width, signed = _type_bits(expr)
+        return int(value), width, signed
+    if kind == _past.ExpressionKind.Conversion:
+        return _eval_conversion(expr, depth)
+    if kind == _past.ExpressionKind.UnaryOp:
+        return _eval_unary_node(expr, depth)
+    return None
+
+
+def _format_literal(raw: int, width, signed: bool) -> str:
+    if not width:
+        return f"{raw}"
+    raw = _mask_value(raw, width, signed)
+    if signed and raw >= (1 << (int(width) - 1)):
+        raw -= 1 << int(width)
+    suffix = "sd" if signed else "d"
+    return f"{int(width)}'{suffix}{raw}"
+
 
 def _literal_token(expr) -> str:
-    """Elaborated integer literal value for an otherwise signal-free RHS."""
-    current = expr
-    for _ in range(8):
-        if current is None:
-            break
-        if getattr(current, "kind", None) in {
-                _past.ExpressionKind.IntegerLiteral,
-                _past.ExpressionKind.UnbasedUnsizedIntegerLiteral}:
-            value = getattr(current, "value", None)
-            if value is None:
-                return ""
-            bit_width = getattr(getattr(current, "type", None), "bitWidth", None)
-            if bit_width:
-                return f"{int(bit_width)}'d{int(value)}"
-            return f"{int(value)}"
-        # A sized literal is wrapped in a Conversion whose operand carries the
-        # IntegerLiteral value.
-        current = getattr(current, "operand", None)
-    return ""
+    """Whole constant expression value; unary operators are evaluated exactly."""
+    result = _literal_eval(expr)
+    if result is None:
+        return ""
+    return _format_literal(*result)
+
+
+_RUNTIME_CALL_NAMES = {
+    "$random", "$urandom", "$urandom_range", "$time", "$stime",
+    "$realtime", "$value$plusargs", "$test$plusargs",
+}
+
+
+def _runtime_call_token(expr) -> str:
+    """Return the runtime system-call token inside a constant expression."""
+    if expr is None or not hasattr(expr, "visit"):
+        return ""
+    found = [""]
+
+    def visit(node) -> bool:
+        if getattr(node, "kind", None) == _past.ExpressionKind.Call:
+            sub = getattr(node, "subroutine", None)
+            name = getattr(sub, "name", None) if sub is not None else None
+            if name is None:
+                name = getattr(node, "subroutineName", None)
+            if name in _RUNTIME_CALL_NAMES:
+                found[0] = name
+        return True
+
+    expr.visit(visit)
+    return found[0]
+
+
+def _rhs_sources(rhs, rhs_signals: list[str]) -> list[str]:
+    runtime_token = _runtime_call_token(rhs)
+    if runtime_token:
+        rhs_signals = [runtime_token] + rhs_signals
+    if rhs_signals:
+        return rhs_signals
+    literal = _literal_token(rhs)
+    return [literal] if literal else []
 
 
 def _collect_signal_symbols(adapter, module, children, out, *, top_level) -> bool:
@@ -909,18 +1006,9 @@ class ExprsDriversMixin:
         if not lhs_name:
             return
 
-        # Extract RHS signal names
-        rhs_signals = self._extract_signals_from_expr(rhs)
-
-        # P215.4f: a literal RHS is a real driver fact, not an absent one.
-        # Record the elaborated literal token so the call-site destination
-        # contract can attach it instead of leaving a false exact-empty.
-        if not rhs_signals:
-            literal = _literal_token(rhs)
-            if literal:
-                rhs_signals = [literal]
-
-        # Only update if we have an actual source (signal or literal).
+        # Extract RHS signal names; runtime token + literal fallback are owned
+        # by the shared source resolver (P215.4f).
+        rhs_signals = _rhs_sources(rhs, self._extract_signals_from_expr(rhs))
         if rhs_signals:
             drivers[lhs_name] = rhs_signals
 

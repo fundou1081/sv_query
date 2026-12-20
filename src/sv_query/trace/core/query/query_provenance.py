@@ -856,6 +856,11 @@ def _classify_pre_typed(graph, node, extra):
     if extra.get("task_formal_unmodeled"):
         return NodeLayout(
             "unknown", make_unknown("task_formal_unmodeled")), marker
+    if extra.get("runtime_system_call"):
+        return NodeLayout(
+            "unknown", make_unknown(
+                "runtime_system_call",
+                extra.get("runtime_dependencies") or ())), marker
     if extra.get("layout_source") == "unknown":
         return NodeLayout("unknown", make_unknown("unknown_layout")), marker
     return None, marker

@@ -618,6 +618,11 @@ def _is_literal_token(text: str) -> bool:
     return index == len(text) and index > 0
 
 
+def _is_system_rhs(rhs: str) -> bool:
+    base, _suffix = _split_select(rhs)
+    return base[:1] == "$"
+
+
 def _should_stop_rhs(rhs: str, seen: set[str], depth: int) -> bool:
     return rhs in seen or depth > 8
 
@@ -1326,8 +1331,13 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
                 dst_node_id = f"{module_name}.{dst_actual}"
                 formal_names = set(param_map.keys())
                 produced = 0
+                runtime_seen = False
+                runtime_deps: list[str] = []
 
                 for rhs_src in internal_drivers.get(param_name, []):
+                    if _is_system_rhs(rhs_src):
+                        runtime_seen = True
+                        continue
                     actuals, literals, self_ref = _resolve_task_rhs(
                         rhs_src, param_map, internal_drivers, module_name,
                         formal_names)
@@ -1358,6 +1368,7 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
                             )
                         )
                         produced += 1
+                        runtime_deps.append(src_node_id)
                     for literal in literals:
                         result.edges.append(
                             h.edge_factory.make_edge(
@@ -1384,7 +1395,14 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
                     )
                 markers = getattr(result, "node_markers", None)
                 if markers is not None:
-                    if produced == 0:
+                    if runtime_seen:
+                        markers.append((dst_node_id, {
+                            "runtime_system_call": True,
+                            "runtime_dependencies": runtime_deps,
+                            "call_completeness": "PARTIAL",
+                            "call_completeness_reason": "runtime_system_call",
+                        }))
+                    elif produced == 0:
                         markers.append((dst_node_id, {
                             "task_formal_unmodeled": True,
                             "call_completeness": "PARTIAL",

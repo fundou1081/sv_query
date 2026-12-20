@@ -333,7 +333,7 @@ def test_runtime_task_output_is_explicit_unknown():
     assert graph.get_node("top.y") is not None
     _nodes, unknown = _fanin(graph, "top.y")
     assert unknown is not None
-    assert unknown.kind == "task_formal_unmodeled"
+    assert unknown.kind == "runtime_system_call"
 
 
 def test_const_function_with_unused_argument_is_complete():
@@ -382,5 +382,37 @@ def test_whole_literal_still_resolves_as_literal_control():
         "module top; logic [7:0] y;"
         " task t(output logic [7:0] o); o=2'd1; endtask"
         " always_comb t(y); endmodule")
-    assert _fanin(graph, "top.y")[0] == ["2'd1"]
-    assert graph.get_node("top.2'd1") is None
+    assert _fanin(graph, "top.y")[0] == ["8'd1"]
+    assert graph.get_node("top.8'd1") is None
+
+
+def test_unary_literal_outputs_are_evaluated_exactly():
+    cases = [
+        ("~0", "8'd255"),
+        ("-1", "8'd255"),
+        ("-8'sd1", "8'd255"),
+        ("!0", "8'd1"),
+        ("8'hAA", "8'd170"),
+    ]
+    for expr, expected in cases:
+        graph = _graph(
+            "module top; logic [7:0] y;"
+            f" task t(output logic [7:0] o); o={expr}; endtask"
+            " always_comb t(y); endmodule")
+        nodes, unknown = _fanin(graph, "top.y")
+        assert unknown is None, (expr, unknown)
+        assert nodes == [expected], (expr, nodes)
+
+
+def test_mixed_runtime_expression_is_partial_with_deps():
+    graph = _graph(
+        "module top; logic [7:0] a,y;"
+        " task t(output logic [7:0] o); o=a+$random; endtask"
+        " always_comb t(y); endmodule")
+    extra = graph.get_node("top.y").extra or {}
+    assert extra["call_completeness"] == "PARTIAL"
+    assert extra["call_completeness_reason"] == "runtime_system_call"
+    _nodes, unknown = _fanin(graph, "top.y")
+    assert unknown is not None
+    assert unknown.kind == "runtime_system_call"
+    assert "top.a" in unknown.dependencies
