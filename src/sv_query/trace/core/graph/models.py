@@ -14,6 +14,12 @@ import networkx as nx
 # coverage_models 不反向依赖 graph.models, 无循环 import 风险
 from ..coverage_models import SourceLocation
 from ..expression_ir import AssignmentExpr, ExpressionStore
+from ..snapshot_schema import (
+    GRAPH_SCHEMA_VERSION,
+    SNAPSHOT_VERSION,
+    validate_graph_payload,
+    validate_snapshot_envelope,
+)
 from .connection_record import (
     ConnectionRecordTable,
     record_from_dict,
@@ -52,6 +58,10 @@ DRIVER_CONTRACT_AUTHORITY = "p215.4d-driver-v1"
 CONNECTION_PROVENANCE_AUTHORITY = "p215.4e-connection-v1"
 #: P215.4f typed subroutine formal/local frame authority (additive 1.0).
 FORMAL_FRAME_AUTHORITY = "p215.4f-formal-v1"
+#: P215.5 expression-IR provenance authority.  Pre-5.13 attachment staleness is
+#: a provenance axis, not an ``IR_VERSION`` wire bump: exact marker = current,
+#: absent/unknown/future = legacy (conservative explicit-unknown).
+EXPRESSION_IR_AUTHORITY = "p215.5-ir-v1"
 
 
 _PROVENANCE_FAMILIES = (
@@ -77,6 +87,8 @@ _PROVENANCE_FAMILIES = (
      "connection_provenance_authority", "legacy_connection_provenance"),
     ("formal_frame_authority", FORMAL_FRAME_AUTHORITY,
      "formal_frame_authority", "legacy_formal_frame"),
+    ("expression_ir_authority", EXPRESSION_IR_AUTHORITY,
+     "expression_ir_authority", "legacy_expression_ir"),
 )
 
 
@@ -535,6 +547,10 @@ class SignalGraph(nx.DiGraph):
         # P215.4f typed subroutine formal/local family (snapshot 1.0 additive).
         self.formal_frame_authority: str | None = FORMAL_FRAME_AUTHORITY
         self.legacy_formal_frame: bool = False
+        # P215.5 expression-IR provenance: fresh build is current; a v1/absent
+        # marker snapshot downgrades IR-sensitive queries to explicit unknown.
+        self.expression_ir_authority: str | None = EXPRESSION_IR_AUTHORITY
+        self.legacy_expression_ir: bool = False
         self._connection_records = ConnectionRecordTable()
 
     @property
@@ -792,9 +808,12 @@ class SignalGraph(nx.DiGraph):
     def to_dict(self) -> dict:
         """[Golden] 完整序列化 SignalGraph 为可 JSON 化的字典
 
-        金标准输出格式:
+        金标准输出格式 (P215.5 self-describing graph payload; no envelope
+        ``version``)::
+
         {
-            "version": "1.0",
+            "graph_version": "2.0",
+            "<family>_authority": "...",   # only for a fresh graph
             "created_at": "ISO timestamp",
             "node_count": int,
             "edge_count": int,
@@ -883,8 +902,8 @@ class SignalGraph(nx.DiGraph):
                     }
                 )
 
-        return {
-            "version": "1.0",
+        data = {
+            "graph_version": GRAPH_SCHEMA_VERSION,
             "created_at": "",  # 由调用方填充
             "node_count": len(nodes_data),
             # [P199.6] canonical unique (src,dst) pairs vs raw parallel records.
@@ -909,6 +928,10 @@ class SignalGraph(nx.DiGraph):
             # only (no per-edge record duplication).
             "connection_records": self._connection_records.to_list(),
         }
+        # A fresh graph is self-describing: emit every current family marker.
+        # A legacy-loaded graph has ``authority=None`` and omits its markers.
+        _save_authority_markers(data, self)
+        return data
 
     @classmethod
     def from_dict(cls, data: dict) -> "SignalGraph":
@@ -917,7 +940,9 @@ class SignalGraph(nx.DiGraph):
         金标准:
         - 遍历 nodes 重建 TraceNode
         - 遍历 edges 重建 TraceEdge
+        - P215.5 先按 graph payload schema 校验版本/端点 kind/cross-rule
         """
+        validate_graph_payload(data)
         graph = cls()
 
         # 恢复节点
@@ -1126,13 +1151,12 @@ class SignalGraph(nx.DiGraph):
         from datetime import datetime
 
         data = self.to_dict()
+        # ``to_dict`` already carries provenance; stamp the envelope explicitly.
+        data["version"] = SNAPSHOT_VERSION
         data["tag"] = tag
         data["git_commit"] = git_commit
         data["files"] = files or []
         data["created_at"] = datetime.now(UTC).isoformat()
-        # Preserve provenance: a fresh graph stamps the current marker; a legacy
-        # graph re-save must not be promoted to fresh (P2-20).
-        _save_authority_markers(data, self)
 
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)
@@ -1144,6 +1168,8 @@ class SignalGraph(nx.DiGraph):
 
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
+        validate_snapshot_envelope(data)
+        validate_graph_payload(data)
         graph = cls.from_dict(data)
         apply_snapshot_provenance(graph, data)
         return graph

@@ -22,25 +22,28 @@ source 11/11 丢、node.extra 16 条丢 —— 本迭代已全部补齐。
 | TraceEdge.effective_condition | 🔁 重算恢复 | `add_trace_edge` 在 from_dict 路径自动重算（实测 72/72 一致），不占快照体积 |
 | TraceEdge.condition_ast | ❌ **显式不保证** | 运行期 AST 对象（pyslang 节点），不可 JSON 序列化。快照路径恒为 None；消费方仅 `driver_extractor`（build 期回填 source_location），查询路径不受影响 |
 | TraceEdge.extra（非 JSON-safe 值） | ❌ **显式不保证** | 同 `_filter_json_safe` 策略 |
-| TraceEdge.src_end / dst_end（P213.1，P214.4 起含 literal/repeat） | ✅ 序列化 | typed endpoint：`signal` / `bit` / `range` / `literal` / `repeat`；`null` = 尚未 typed/unknown（**不是** `coarse`）；损坏的 kind/字段显式 `ValueError`。当前 1.0 payload 含 literal/repeat 是**过渡态**，P215.5 切 snapshot 2.0 |
+| TraceEdge.src_end / dst_end（P213.1，P214.4 起含 literal/repeat） | ✅ 序列化 | typed endpoint：`signal` / `bit` / `range` / `literal` / `repeat`；`null` = 尚未 typed/unknown（**不是** `coarse`）；损坏的 kind/字段显式 `ValueError`。P215.5 起 snapshot 2.0/graph schema 2.0 允许全部五种；snapshot 1.0（graph schema 1.0）只允许 signal/bit/range，含 literal/repeat 显式 `ValueError` |
 | TraceEdge.precision（P213.1） | ✅ 序列化 | `bit` / `bus` / `coarse`；`null` = 尚未 typed；未知值显式 `ValueError`，不回退 |
 | MIG（module_graph） | ✅ 序列化 | `snapshot save` 恒随图保存（`state/snapshot.py:124`） |
 | class hierarchy / covergroup | ❌ **显式不保证** | `load_snapshot` 显式置 None/[]（`unified_tracer.py:470`），不静默沿用陈旧状态 |
-| 顶层 payload `port_layout_authority`（P215.3.3d） | ✅ 加法元数据 | 值为 `p215.3.3d-v1` 时端口声明布局可用；缺失/未知/未来值按 legacy 端口声明策略加载（端口相关 claim 拒绝）。不是 `SignalGraph.to_dict` 节点/边字段，`SNAPSHOT_VERSION` 仍为 1.0；v2/re-save 仍属 P215.5 |
-| 顶层 payload `element_layout_authority` / `expression_layout_authority`（P215.3.2e-1） | ✅ 加法元数据 | 值分别为 `p215.3.2e-element-v1` / `p215.3.2e-expr-v1` 时元素/表达式布局可用；缺失/未知/未来值按该 fact family 的 legacy 加载，claim 路径强制元素/选择引用为显式 unknown（`query/verification.py`），不是 inert marker。不是 `SignalGraph.to_dict` 节点/边字段，`SNAPSHOT_VERSION` 仍为 1.0；v2/re-save 属 P215.5 |
-| 顶层 payload `procedural_layout_authority`（P215.3.2e-2） | ✅ 加法元数据 | 值为 `p215.3.2e-proc-v1` 时函数 return/formal 与 class-property 布局可用；缺失/未知/未来值按 legacy 加载，claim 路径对 CLASS_PROPERTY、函数返回节点（`_func_info`）或带 `procedural_layout` 标记的节点强制显式 unknown（`query/verification.py`，STALE-SNAPSHOT-PROC）。不是 `SignalGraph.to_dict` 节点/边字段，`SNAPSHOT_VERSION` 仍为 1.0；v2/re-save 属 P215.5 |
-| 顶层 payload `typed_applicability_authority`（P215.3.2g） | ✅ 加法元数据 | 只有值 `p215.3.2g-v1` 时 `typed_applicability` 的 DRIVER 位生产可视为 fresh；**所有**旧值（含 `p215.3.2f-v2`）与缺失/未知/未来值一律加载为 `legacy_typed_applicability=True`。legacy 状态下**任何 bit 级 DRIVER claim**（无论是否带 `typed_parent`/`typed_applicability_parent` 标记）都强制显式 unknown，绝不 verified（`query/verification.py`，STALE-SNAPSHOT-TYPED）。不是 `SignalGraph.to_dict` 节点/边字段，`SNAPSHOT_VERSION` 仍为 1.0；v2/re-save 属 P215.5 |
+| 顶层 payload `port_layout_authority`（P215.3.3d） | ✅ 加法元数据 | 值为 `p215.3.3d-v1` 时端口声明布局可用；缺失/未知/未来值按 legacy 端口声明策略加载（端口相关 claim 拒绝）。P215.5 起为 `SignalGraph.to_dict` 字段（fresh graph 自描述）；缺失/未知/未来值按 legacy 加载 |
+| 顶层 payload `element_layout_authority` / `expression_layout_authority`（P215.3.2e-1） | ✅ 加法元数据 | 值分别为 `p215.3.2e-element-v1` / `p215.3.2e-expr-v1` 时元素/表达式布局可用；缺失/未知/未来值按该 fact family 的 legacy 加载，claim 路径强制元素/选择引用为显式 unknown（`query/verification.py`），不是 inert marker。P215.5 起为 `SignalGraph.to_dict` 字段（fresh graph 自描述）；缺失/未知/未来值按 legacy 加载 |
+| 顶层 payload `procedural_layout_authority`（P215.3.2e-2） | ✅ 加法元数据 | 值为 `p215.3.2e-proc-v1` 时函数 return/formal 与 class-property 布局可用；缺失/未知/未来值按 legacy 加载，claim 路径对 CLASS_PROPERTY、函数返回节点（`_func_info`）或带 `procedural_layout` 标记的节点强制显式 unknown（`query/verification.py`，STALE-SNAPSHOT-PROC）。P215.5 起为 `SignalGraph.to_dict` 字段（fresh graph 自描述）；缺失/未知/未来值按 legacy 加载 |
+| 顶层 payload `typed_applicability_authority`（P215.3.2g） | ✅ 加法元数据 | 只有值 `p215.3.2g-v1` 时 `typed_applicability` 的 DRIVER 位生产可视为 fresh；**所有**旧值（含 `p215.3.2f-v2`）与缺失/未知/未来值一律加载为 `legacy_typed_applicability=True`。legacy 状态下**任何 bit 级 DRIVER claim**（无论是否带 `typed_parent`/`typed_applicability_parent` 标记）都强制显式 unknown，绝不 verified（`query/verification.py`，STALE-SNAPSHOT-TYPED）。P215.5 起为 `SignalGraph.to_dict` 字段（fresh graph 自描述）；缺失/未知/未来值按 legacy 加载 |
 
 **旧格式兼容**：from_dict 对缺少相应键的旧快照（含 2026-11-11 前、P213.1 前）
 保持默认值语义（condition_chain=[]、function 标记 False、typed endpoint=None），
 加载不炸。P213.1 的端点字段始终写入（`null` 也写），因此新快照的 edge 字段集
 仍可由 `dataclasses.fields(TraceEdge)` 推导。
 
-**Snapshot 版本契约（P215.1，实现见 P215.5）**：v1.0 只允许
-`signal`/`bit`/`range`；v2.0 允许全部五种 endpoint。目标 reader 接受
-1.0/2.0，writer 写 2.0。旧 endpoint-aware reader 对 2.0 按版本显式拒绝；
-pre-endpoint reader 忽略字段但同样拒绝 2.0 版本。当前 1.0 含 literal/repeat
-是过渡态，不宣称旧 reader 可读。完整矩阵见
+**Snapshot 版本契约（P215.1，P215.5 已实现）**：envelope `version` 与 graph
+payload `graph_version` 是两条独立轴；缺 `graph_version` 恒为 1.0，绝不镜像
+envelope。v1.0 只允许 `signal`/`bit`/`range`；v2.0 允许全部五种 endpoint。
+目标 reader 接受 1.0/2.0，writer 写 2.0；`version=1.0` 不得携带
+`graph_version=2.0`（显式 `ValueError`）。旧 endpoint-aware reader 对 2.0 按
+版本显式拒绝；pre-endpoint reader 忽略字段但同样拒绝 2.0 版本。fresh
+`to_dict()` 自描述（`graph_version` + authority markers），`snapshot save`
+再显式 stamp envelope。完整矩阵见
 [P215_1_CONTRACT_RESET.md](P215_1_CONTRACT_RESET.md) §6。
 **EdgeKind/NodeKind 严格化（P183.1 / D1+D4）**：未知、缺失或非字符串
 `EdgeKind` 显式失败，不再回退 `DRIVER`；未知/缺失 `NodeKind` 显式失败，不再回退

@@ -331,7 +331,7 @@ endmodule""")
 
 
 def test_cache_and_graph_semantics_versions():
-    assert CACHE_VERSION == "5.28"
+    assert CACHE_VERSION == "5.29"
     assert GRAPH_SEMANTICS_VERSION == "85"
 
 
@@ -348,7 +348,9 @@ endmodule""")
         "typed_applicability_authority"] == TYPED_APPLICABILITY_AUTHORITY
     assert SignalGraph.load_snapshot(path).legacy_typed_applicability is False
 
-    stale_path = manager.save("stale", graph.to_dict())
+    stale_payload = graph.to_dict()
+    stale_payload.pop("typed_applicability_authority", None)
+    stale_path = manager.save("stale", stale_payload)
     assert json.loads(Path(stale_path).read_text(
         encoding="utf-8")).get("typed_applicability_authority") is None
     assert SignalGraph.load_snapshot(stale_path).legacy_typed_applicability is True

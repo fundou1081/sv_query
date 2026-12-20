@@ -332,7 +332,7 @@ def test_snapshot_roundtrip_preserves_markers(tmp_path):
                     restored.legacy_array_element_layout,
                     restored.legacy_driver_contract_layout))
     # The new kind is part of the serialized JSON contract.
-    assert json.loads(json.dumps(data))["version"] == "1.0"
+    assert json.loads(json.dumps(data))["version"] == "2.0"
 
 
 # ---------------------------------------------------------------------------
@@ -345,6 +345,11 @@ def _old_payload(src: str) -> dict:
     graph = UnifiedTracer(sources={"t.sv": src}, log_level="ERROR").build_graph(
         use_cache=False)
     payload = graph.to_dict()
+    # Simulate an old 4c snapshot: to_dict is now self-describing (P215.5), so
+    # strip the 4d family markers to keep them legacy-unknown.
+    for key in ("concat_layout_authority", "bridge_layout_authority",
+                "array_element_authority", "driver_contract_authority"):
+        payload.pop(key, None)
     payload.update({
         "port_layout_authority": PORT_LAYOUT_AUTHORITY,
         "element_layout_authority": ELEMENT_LAYOUT_AUTHORITY,

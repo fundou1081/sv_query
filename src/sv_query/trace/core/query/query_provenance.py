@@ -30,7 +30,9 @@ REASON_TEXT = {
     "unknown_layout": "node layout is unknown; explicit unknown",
     "port_connection_unresolved": "instance port connection is unresolved until typed connection provenance",
     "packed_member_unknown_mapping": "packed member parent mapping is unresolved",
-    "legacy_expression_mapping": "legacy expression mapping has no typed provenance; explicit unknown",
+    "legacy_expression_mapping": (
+        "legacy expression-IR authority; snapshot lacks P215.5 IR provenance, "
+        "rebuild from source with `snapshot save`; explicit unknown"),
     "unsupported_expression_mapping": "expression mapping is unsupported by typed IR; explicit unknown",
     "missing_driver_contract": "driver contract is missing; explicit unknown",
     "task_formal_unmodeled": "task formal/output is not modeled; explicit unknown",
@@ -311,6 +313,20 @@ def _legacy_expression_pred(graph, node_id, ref, edges=None) -> bool:
     return False
 
 
+def _legacy_expression_ir_pred(graph, node_id, ref, edges=None) -> bool:
+    """Target consumes expression IR but the snapshot lacks the P215.5 authority.
+
+    Conservative (P2-C): every v1/absent-marker payload is legacy IR, so any
+    expr-bearing edge is downgraded to explicit ``legacy_expression_mapping``.
+    """
+    if not getattr(graph, "legacy_expression_ir", False):
+        return False
+    if edges is None and node_id and graph is not None:
+        edges = [edge for src in graph.predecessors(node_id)
+                 for edge in graph.get_edges(src, node_id)]
+    return any(getattr(edge, "expr_id", "") for edge in edges or ())
+
+
 def _legacy_procedural_pred(graph, node_id) -> bool:
     if not node_id or graph is None:
         return False
@@ -499,6 +515,9 @@ _LEGACY_CHECKS = (
     ("legacy_bridge_layout", "legacy_snapshot_exactness_layout"),
     ("legacy_array_element_layout", "legacy_snapshot_exactness_layout"),
     ("legacy_driver_contract_layout", "legacy_snapshot_exactness_layout"),
+    # P215.5: appended last so tuple order stays consistent with REASON_RANK
+    # (rank 14); it never changes the surfaced reason of legacy_snapshot_* kinds.
+    ("legacy_expression_ir", "legacy_expression_mapping"),
 )
 
 
@@ -516,6 +535,8 @@ def evaluate_legacy_unknown(graph, node_id=None, ref=None, edges=None) -> QueryU
         "legacy_bridge_layout": lambda: _legacy_bridge_pred(graph, node_id, ref),
         "legacy_array_element_layout": lambda: _legacy_array_pred(graph, node_id, ref),
         "legacy_driver_contract_layout": lambda: _legacy_driver_pred(graph, node_id, ref),
+        "legacy_expression_ir": lambda: _legacy_expression_ir_pred(
+            graph, node_id, ref, edges),
     }
     for flag, kind in _LEGACY_CHECKS:
         if getattr(graph, flag, False) and predicates[flag]():

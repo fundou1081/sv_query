@@ -260,7 +260,8 @@ zero/sign extension; P214.4.1 makes the assign producer emit the normalized
 token (e.g. `8'hA5` -> `LiteralRef("8'd165")`). P213.3.3 defines `RepeatRef`;
 P214.4.1/P214.4.2 emit whole-signal and single-range replication. These
 endpoints remain COARSE and non-target in P214; the snapshot v2 transition is
-P215.5.
+completed in P215.5 (envelope 2.0, graph schema 2.0; v1 loads three-kind, v2
+loads all five, an old reader rejects v2 by version).
 
 P213.1 must be schema-compatible and green. P213.2–P213.4 use shadow
 comparison only as verification, not as a policy table.

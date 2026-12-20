@@ -20,6 +20,30 @@ _KIND_RANGE = "range"
 _KIND_LITERAL = "literal"
 _KIND_REPEAT = "repeat"
 
+# Public endpoint-kind domain (P215.5).  The graph-schema version gate consumes
+# these names instead of re-spelling strings; the five kinds below are the sole
+# source of truth for admissible serialized endpoint kinds.
+LEGACY_ENDPOINT_KINDS = frozenset({_KIND_SIGNAL, _KIND_BIT, _KIND_RANGE})
+ALL_ENDPOINT_KINDS = frozenset(
+    {_KIND_SIGNAL, _KIND_BIT, _KIND_RANGE, _KIND_LITERAL, _KIND_REPEAT})
+
+
+def endpoint_kind(end: EdgeEnd | None) -> str | None:
+    """Return the serialized kind token for an endpoint (``None`` -> ``None``)."""
+    if end is None:
+        return None
+    if isinstance(end, SignalRef):
+        return _KIND_SIGNAL
+    if isinstance(end, BitRef):
+        return _KIND_BIT
+    if isinstance(end, RangeRef):
+        return _KIND_RANGE
+    if isinstance(end, LiteralRef):
+        return _KIND_LITERAL
+    if isinstance(end, RepeatRef):
+        return _KIND_REPEAT
+    raise TypeError(f"unsupported endpoint type: {type(end).__name__}")
+
 
 def _require_nonempty_str(value: object, field: str) -> str:
     if not isinstance(value, str) or not value:

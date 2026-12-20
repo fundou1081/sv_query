@@ -194,6 +194,9 @@ def _driver_edge_target_refs_unknown(graph, src: str, dst: str) -> bool:
             # Q7: a contractless edge is an explicit unknown target fact; never
             # verify through a known source node on the other end.
             return True
+        # P215.5: a legacy-IR snapshot cannot verify through expression refs.
+        if getattr(graph, "legacy_expression_ir", False) and getattr(edge, "expr_id", ""):
+            return True
         if any(_ref_layout_unknown(graph, ref) for ref in driver.refs):
             return True
         if _ref_layout_unknown(graph, driver.dst_ref):
@@ -212,6 +215,8 @@ def _driver_edge_source_refs_unknown(graph, src: str, dst: str) -> bool:
             return True
         if driver.unsupported == "missing_driver":
             # Q7: contractless edge never verifies through a known source.
+            return True
+        if getattr(graph, "legacy_expression_ir", False) and getattr(edge, "expr_id", ""):
             return True
         if any(getattr(ref, "id", None) == src
                and _ref_layout_unknown(graph, ref)

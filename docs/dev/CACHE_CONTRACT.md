@@ -64,7 +64,12 @@ Every entry self-describes:
 Version axes are independent: `CACHE_VERSION` (graph/build schema),
 `SNAPSHOT_VERSION` (snapshot payload), `IR_VERSION` (expression IR). A graph-shape
 or endpoint-producer change bumps `CACHE_VERSION`; a snapshot endpoint-kind change
-bumps `SNAPSHOT_VERSION`. Current cache schema is 5.22 (P215.3.2g: the legacy
+bumps `SNAPSHOT_VERSION`. P215.5 moves the axes to: cache `5.29`, snapshot
+envelope `2.0` (graph schema `2.0`), expression IR `3` (unchanged). Current
+cache schema is 5.29 (P215.5: snapshot v2 payload carries `graph_version` and
+the `p215.5-ir-v1` provenance marker; old 5.28 entries miss so a warm hit can
+never hydrate a pre-IR-authority graph). The prior cache schema was 5.22
+(P215.3.2g: the legacy
 bit DRIVER producer, its `slice_bits` stage and the DRIVER bus-bridge branch are
 deleted; `typed_applicability` is the only synthesized DRIVER bit producer;
 graph semantics 79). The 5.21 schema (P215.3.2f: semantic applicability authority
@@ -131,9 +136,11 @@ payload fields, `element_layout_authority: "p215.3.2e-element-v1"` and
 `expression_layout_authority: "p215.3.2e-expr-v1"` (also payload/object
 metadata only). P215.3.2e-2 adds `procedural_layout_authority:
 "p215.3.2e-proc-v1"` for function return/formal and class-property layout.
-`SNAPSHOT_VERSION` stays 1.0 because the
-node/edge payload shape did not change; unmarked/unknown/future markers load as
-legacy for that fact family and the claim path forces the affected element/
+P215.5 adds `expression_ir_authority: "p215.5-ir-v1"` and promotes all these
+markers to self-describing `SignalGraph.to_dict` fields (fresh graphs only;
+legacy-loaded graphs omit them). `SNAPSHOT_VERSION` is now 2.0 and
+`IR_VERSION` stays 3 (provenance axis, not wire schema); unmarked/unknown/
+future markers load as legacy for that fact family and the claim path forces the affected element/
 expression (and, in 3.2e-2, function-return/formal/class-property) layout to
 explicit unknown. Any local graph snapshot written from the rejected
 initial-draft 5.10/67 tree must be regenerated. No committed or released

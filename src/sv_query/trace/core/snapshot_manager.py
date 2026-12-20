@@ -26,18 +26,19 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .cache.ast_cache import resolve_cache_dir  # [iter_239] 缓存目录解析
+from .snapshot_schema import (  # P215.5 single version owner
+    LEGACY_GRAPH_SCHEMA_VERSION,
+    SNAPSHOT_VERSION,
+    validate_graph_payload,
+    validate_snapshot_envelope,
+)
 
 logger = logging.getLogger(__name__)
-SNAPSHOT_VERSION = "1.0"
-SUPPORTED_SNAPSHOT_VERSIONS = frozenset({SNAPSHOT_VERSION})
 
 
 def validate_snapshot_version(data: dict, tag: str = "") -> None:
-    version = data.get("version")
-    if not isinstance(version, str) or version not in SUPPORTED_SNAPSHOT_VERSIONS:
-        raise ValueError(
-            f"unsupported snapshot version {version!r} for {tag or '<snapshot>'}; "
-            f"supported: {sorted(SUPPORTED_SNAPSHOT_VERSIONS)}")
+    """Envelope membership only (re-export for existing imports)."""
+    validate_snapshot_envelope(data, tag)
 
 
 # ----------------------------------------------------------------------------
@@ -124,6 +125,7 @@ class SnapshotManager:
                 if not isinstance(data, dict):
                     raise ValueError("snapshot root is not an object")
                 validate_snapshot_version(data, path.stem)
+                validate_graph_payload(data)
                 mig = data.get("module_graph") or {}
                 mig_instances = mig.get("instances") or {}
                 entry = {
@@ -192,7 +194,12 @@ class SnapshotManager:
         path = self._snapshot_path(tag)
 
         data = dict(graph_data)  # 拷贝
-        data.setdefault("version", SNAPSHOT_VERSION)
+        # P215.5: stamp the graph schema only when absent, always as legacy 1.0
+        # (never derived from the envelope).  A fresh to_dict already carries
+        # graph_version=2.0, so this is a no-op there.
+        if data.get("graph_version") is None:
+            data["graph_version"] = LEGACY_GRAPH_SCHEMA_VERSION
+        data["version"] = SNAPSHOT_VERSION
         data["tag"] = tag
         data["git_commit"] = git_commit
         data["files"] = files or []
@@ -261,6 +268,7 @@ class SnapshotManager:
         if not isinstance(data, dict):
             raise ValueError(f"invalid snapshot {tag}: root is not an object")
         validate_snapshot_version(data, tag)
+        validate_graph_payload(data)
         return data
 
     def delete(self, tag: str) -> bool:

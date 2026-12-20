@@ -55,7 +55,7 @@ edge_factory.py                  # P213.2 再添可选参数
 任意 extractor / graph pass      # P213.2/P213.3 再接线
 bit_expansion.py                 # P213.5 才删除字符串推断
 query/*                          # P213.4 才读端点
-snapshot_manager.py              # 版本仍是 1.0，不 bump
+snapshot_manager.py              # P215.5 起 envelope 2.0（graph schema 2.0）
 graph/__init__.py                # 暂不扩大公开 facade
 golden graph baseline/*.json     # graph_snapshot 只投影 EDGE_FIELDS，不受影响
 mypy 配置 / 覆盖率基线            # 新模块暂不进 mypy scope
@@ -279,8 +279,9 @@ partial dual-write（例如只写 `dst_end`），构造期硬校验会把迁移�
 | 损坏 precision 值 | `ValueError`，不回退 BUS/COARSE |
 
 **版本号**：P214.4 起默认 graph 已可能写出 `LiteralRef` / `RepeatRef`；
-当前 `SNAPSHOT_VERSION="1.0"` 是过渡态。P215.5 的目标是 v2.0：v1 只允许
-signal/bit/range，v2 允许全部五种；target reader 接受 1.0/2.0。完整矩阵见
+P215.5 起 `SNAPSHOT_VERSION="2.0"` 且 graph payload 用独立
+`graph_version`：v1（graph schema 1.0）只允许 signal/bit/range，v2 允许全部
+五种；target reader 接受 1.0/2.0，`version=1.0` 不得携带 `graph_version=2.0`。完整矩阵见
 [P215_1_CONTRACT_RESET.md](P215_1_CONTRACT_RESET.md) §6。
 
 ## 6. 测试矩阵

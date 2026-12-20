@@ -594,6 +594,7 @@ class UnifiedTracer:
             CONCAT_LAYOUT_AUTHORITY,
             DRIVER_CONTRACT_AUTHORITY,
             ELEMENT_LAYOUT_AUTHORITY,
+            EXPRESSION_IR_AUTHORITY,
             EXPRESSION_LAYOUT_AUTHORITY,
             FORMAL_FRAME_AUTHORITY,
             PORT_LAYOUT_AUTHORITY,
@@ -620,6 +621,10 @@ class UnifiedTracer:
         self._graph.legacy_driver_contract_layout = False
         self._graph.formal_frame_authority = FORMAL_FRAME_AUTHORITY
         self._graph.legacy_formal_frame = False
+        # P215.5: a warm cache is IR-fresh (CACHE_VERSION guarantees old entries
+        # miss before this point; hydrate does not inspect markers).
+        self._graph.expression_ir_authority = EXPRESSION_IR_AUTHORITY
+        self._graph.legacy_expression_ir = False
         self._module_graph = (
             ModuleInstanceGraph.from_dict(mig_data)
             if mig_data is not None else None)
@@ -845,7 +850,9 @@ class UnifiedTracer:
         if not isinstance(snapshot, dict):
             raise ValueError("snapshot root is not an object")
         from .core.snapshot_manager import validate_snapshot_version
+        from .core.snapshot_schema import validate_graph_payload
         validate_snapshot_version(snapshot)
+        validate_graph_payload(snapshot)
         graph = SignalGraph.from_dict(snapshot)
         apply_snapshot_provenance(graph, snapshot)
         mig_data = snapshot.get("module_graph")

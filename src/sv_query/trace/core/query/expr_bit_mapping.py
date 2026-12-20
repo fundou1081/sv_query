@@ -280,6 +280,9 @@ class ExprBitMapper:
 
     def _edge_ir_disposition(self, edge):
         """Return (ir, kind): accepted IR or explicit legacy/unsupported kind."""
+        # P215.5: a legacy-IR snapshot never yields exact expression mapping.
+        if getattr(self.graph, "legacy_expression_ir", False):
+            return None, "legacy_expression_mapping"
         eid = getattr(edge, "expr_id", "")
         if not eid:
             return None, "legacy_expression_mapping"

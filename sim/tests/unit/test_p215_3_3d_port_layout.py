@@ -411,7 +411,11 @@ def _snapshot_data(src: str, mutate=None) -> dict:
     data = graph.to_dict()
     mig = tracer.get_module_graph()
     data["module_graph"] = mig.to_dict() if mig is not None else None
-    # to_dict never carries the marker by design.
+    # to_dict is now self-describing (P215.5); strip every authority marker so
+    # this helper still models a legacy/stale payload.
+    for key in list(data):
+        if key.endswith("_authority"):
+            data.pop(key, None)
     assert data.get("port_layout_authority") is None
     return data
 
@@ -430,7 +434,11 @@ def test_p_snapshot_stale_and_writer_roundtrip(tmp_path, monkeypatch):
     assert loaded.legacy_port_layout is False
 
     # Manager default never promotes an unmarked payload (P2-12).
-    default_path = manager.save("default_legacy", fresh.to_dict())
+    default_payload = fresh.to_dict()
+    for key in list(default_payload):
+        if key.endswith("_authority"):
+            default_payload.pop(key, None)
+    default_path = manager.save("default_legacy", default_payload)
     default_data = json.loads(open(default_path, encoding="utf-8").read())
     assert default_data.get("port_layout_authority") is None
     assert SignalGraph.load_snapshot(default_path).legacy_port_layout is True

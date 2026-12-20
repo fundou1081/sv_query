@@ -1,0 +1,116 @@
+"""P215.5 snapshot envelope / graph schema version axes (single owner).
+
+Two independent version axes live here:
+
+* :data:`SNAPSHOT_VERSION` — the snapshot *envelope* (``data["version"]``).
+* :data:`GRAPH_SCHEMA_VERSION` — the graph *payload* node/edge/endpoint schema
+  (``data["graph_version"]``).
+
+They never mirror each other: a missing ``graph_version`` is always the legacy
+``1.0`` graph schema, independent of the envelope.  Endpoint kinds are gated by
+the graph schema version, and an envelope ``1.0`` cannot carry a ``2.0`` graph.
+
+This module is the only place the ``1.0``/``2.0`` literals are defined; call
+sites must import from here instead of re-spelling the strings.
+"""
+from __future__ import annotations
+
+from .graph.endpoints import ALL_ENDPOINT_KINDS, LEGACY_ENDPOINT_KINDS
+
+#: Envelope written by every current snapshot writer.
+SNAPSHOT_VERSION = "2.0"
+#: Envelope emitted by pre-P215.5 writers; still readable.
+LEGACY_SNAPSHOT_VERSION = "1.0"
+SUPPORTED_SNAPSHOT_VERSIONS = frozenset(
+    {LEGACY_SNAPSHOT_VERSION, SNAPSHOT_VERSION})
+
+#: Graph payload schema written by every current ``SignalGraph.to_dict()``.
+GRAPH_SCHEMA_VERSION = "2.0"
+#: Graph schema implied by a payload that omits ``graph_version``.
+LEGACY_GRAPH_SCHEMA_VERSION = "1.0"
+
+#: Admissible endpoint kinds per graph schema version (D4).
+ENDPOINT_KINDS_BY_GRAPH_VERSION = {
+    LEGACY_GRAPH_SCHEMA_VERSION: LEGACY_ENDPOINT_KINDS,
+    GRAPH_SCHEMA_VERSION: ALL_ENDPOINT_KINDS,
+}
+
+
+def effective_graph_version(data: dict) -> str:
+    """Return the payload graph-schema version.
+
+    Missing ``graph_version`` means the legacy ``1.0`` schema, **always** — it
+    is never inferred from, or mirrored to, the envelope ``version``.
+    """
+    return data.get("graph_version", LEGACY_GRAPH_SCHEMA_VERSION)
+
+
+def validate_snapshot_envelope(data: dict, tag: str = "") -> None:
+    """Envelope membership only (``1.0``/``2.0``; missing/unknown rejected)."""
+    version = data.get("version")
+    if not isinstance(version, str) or version not in SUPPORTED_SNAPSHOT_VERSIONS:
+        raise ValueError(
+            f"unsupported snapshot version {version!r} for {tag or '<snapshot>'}; "
+            f"supported: {sorted(SUPPORTED_SNAPSHOT_VERSIONS)}")
+
+
+def stamp_snapshot_envelope(data: dict) -> None:
+    """Overwrite the envelope with the current version (never ``setdefault``)."""
+    data["version"] = SNAPSHOT_VERSION
+
+
+def _validate_edge_end_kinds(edge: dict, allowed: frozenset[str]) -> None:
+    src = edge.get("src", "?")
+    dst = edge.get("dst", "?")
+    for key in ("src_end", "dst_end"):
+        end = edge.get(key)
+        if not isinstance(end, dict):
+            continue
+        kind = end.get("kind")
+        if kind is None:
+            continue
+        if kind not in ALL_ENDPOINT_KINDS:
+            raise ValueError(
+                f"unknown endpoint kind {kind!r} on edge {src} -> {dst}")
+        if kind not in allowed:
+            raise ValueError(
+                f"endpoint kind {kind!r} requires graph schema "
+                f"{GRAPH_SCHEMA_VERSION!r} on edge {src} -> {dst}")
+
+
+def _validate_cross_rule(data: dict, graph_version: str) -> None:
+    """``envelope 1.0`` cannot carry ``graph schema 2.0`` (recognized V only)."""
+    envelope = data.get("version")
+    if envelope != LEGACY_SNAPSHOT_VERSION:
+        return
+    if envelope in SUPPORTED_SNAPSHOT_VERSIONS and graph_version != LEGACY_GRAPH_SCHEMA_VERSION:
+        raise ValueError(
+            f"envelope 1.0 cannot carry graph schema {graph_version!r}")
+
+
+def validate_graph_payload(data: dict) -> None:
+    """Validate graph schema version, endpoint kinds, and the ``V``/``G`` cross-rule.
+
+    Owns exactly three checks (P2-A/P2-G):
+
+    * graph-schema version membership (``graph_version``);
+    * endpoint **kind** membership against the effective schema;
+    * the envelope-``1.0``-cannot-carry-graph-``2.0`` cross-rule, only when a
+      *recognized* envelope version is present (an unknown envelope ``version``
+      is left to :func:`validate_snapshot_envelope`; a direct ``from_dict`` is
+      not an envelope reader — P2-4).
+
+    Structural precision/field parsing stays in ``edge_end_from_dict`` /
+    ``precision_from_value``; this function never preempts those messages.
+    """
+    graph_version = effective_graph_version(data)
+    allowed = ENDPOINT_KINDS_BY_GRAPH_VERSION.get(graph_version)
+    if allowed is None:
+        raise ValueError(
+            f"unsupported graph schema version {graph_version!r}; "
+            f"supported: {sorted(ENDPOINT_KINDS_BY_GRAPH_VERSION)}")
+
+    _validate_cross_rule(data, graph_version)
+    for edge in data.get("edges") or ():
+        if isinstance(edge, dict):
+            _validate_edge_end_kinds(edge, allowed)
