@@ -319,7 +319,14 @@ def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
         if isinstance(edge.src_end, LiteralRef):
             return _compile_literal(graph, edge)
         return _compile_repeat(graph, edge)
-    if edge.precision not in (Precision.BIT, Precision.BUS):
+    driver = get_resolved_driver(edge)
+    refs = list(driver.refs) if driver is not None else []
+    if driver is not None and driver.dst_ref is not None:
+        refs.append(driver.dst_ref)
+    direct_coarse = (edge.precision == Precision.COARSE
+                     and driver is not None and driver.direct_copy
+                     and not any(ref.dynamic for ref in refs))
+    if edge.precision not in (Precision.BIT, Precision.BUS) and not direct_coarse:
         return None
     if edge.src_end is None or edge.dst_end is None:
         return None

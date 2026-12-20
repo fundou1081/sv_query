@@ -166,25 +166,47 @@ endmodule''')
 # ---------------------------------------------------------------------------
 class TestDeadEndBitLifts:
     def test_expression_bit(self):
+        """[P215.6 F1 scheduler re-pin] Explicit unknown wins; no bus fallback.
+
+        Old expectation: {'top.s[3]', 'top.a', 'top.b'} (historical legacy
+        lift-to-parent-bus). New expectation: the structural bit load
+        ``top.s[3]`` plus an explicit ``legacy_expression_mapping`` unknown and
+        no fabricated parent-bus drivers.  Scheduler ruling 2026-12-21:
+        explicit unknown wins; the old bus fallback must NOT be restored.
+        """
         tr = _build('''
 module top(input [7:0] a, b, output y);
   wire [7:0] s;
   assign s = a & b;
   assign y = s[3];
 endmodule''')
-        ids = _ids(tr, "top.y")
-        assert "top.s[3]" in ids
-        assert {"top.a", "top.b"} <= ids, f"应补到父总线驱动: {ids}"
+        out = tr.trace_fanin_outcome("top.y")
+        ids = {n.id for n in out.nodes}
+        assert ids == {"top.s[3]"}
+        assert out.unknown is not None
+        assert out.unknown.kind == "legacy_expression_mapping"
+        assert out.unknown.dependencies == ("top.a", "top.b")
 
     def test_ternary_bit(self):
+        """[P215.6 F1 scheduler re-pin] Explicit unknown wins; no bus fallback.
+
+        Old expectation: {'top.m[3]', 'top.a', 'top.b'}. New expectation: the
+        structural bit load ``top.m[3]`` plus an explicit
+        ``unsupported_expression_mapping`` unknown (mapped source bits are not
+        materialized) and no fabricated parent-bus drivers.
+        """
         tr = _build('''
 module top(input sel, input [7:0] a, b, output y);
   wire [7:0] m;
   assign m = sel ? a : b;
   assign y = m[3];
 endmodule''')
-        ids = _ids(tr, "top.y")
-        assert {"top.m[3]", "top.a", "top.b"} <= ids, ids
+        out = tr.trace_fanin_outcome("top.y")
+        ids = {n.id for n in out.nodes}
+        assert ids == {"top.m[3]"}
+        assert out.unknown is not None
+        assert out.unknown.kind == "unsupported_expression_mapping"
+        assert out.unknown.dependencies == ("top.a", "top.b")
 
     def test_wire_from_submodule_bit(self):
         tr = _build('''

@@ -13,7 +13,8 @@ from .whole_target import packed_unknown_nodes
 def resolve_fanout_target(tracer, signal, module):
     graph = tracer.graph
     signal_id, target = tracer._resolve_query_target(signal, module)
-    if target.unknown is not None:
+    if (target.unknown is not None
+            and target.unknown.kind != "dynamic_index"):
         return signal_id, target, QueryOutcome((), target.unknown)
     if not target.ok or target.node is None:
         not_found = (target.resolution == "ambiguous"

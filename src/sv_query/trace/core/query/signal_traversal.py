@@ -21,6 +21,7 @@ from .expr_bit_mapping import (
 from .query_provenance import (
     classify_node,
     driver_contract_unknown,
+    is_dynamic_index,
     make_unknown,
     semantic_bit_index,
     semantic_rel_bit,
@@ -49,6 +50,11 @@ def _exact_bit_source(node) -> bool:
 def _record_unknown(unknowns: list | None, kind: str, deps=()) -> None:
     if unknowns is not None:
         unknowns.append(make_unknown(kind, deps))
+
+
+def _load_unknown_blocks(layout) -> bool:
+    """Dynamic reads keep their unknown flag but still expose direct loads."""
+    return layout.unknown is not None and layout.unknown.kind != "dynamic_index"
 
 
 class SignalTraversal(ExprBitMapper):
@@ -1014,6 +1020,19 @@ class SignalTraversal(ExprBitMapper):
             return True
         return node_id == scope_prefix or node_id.startswith(scope_prefix + ".")
 
+    def _dynamic_element_children(self, signal_id: str) -> list[str]:
+        """Dynamic element nodes representing reads of an array base."""
+        out = []
+        prefix = signal_id + "["
+        for nid in self.graph.nodes():
+            if not nid.startswith(prefix) or not is_dynamic_index(nid):
+                continue
+            node = self.graph.get_node(nid)
+            parent = getattr(node, "parent", None) if node is not None else None
+            if parent in (signal_id, None):
+                out.append(nid)
+        return out
+
     def _find_loads(self, signal_id: str, allowed_kinds: set | None = None,
                     allow_cross_module: bool = True,
                     scope_prefix: str | None = None,
@@ -1025,9 +1044,11 @@ class SignalTraversal(ExprBitMapper):
         if _node is not None and _node.kind == NodeKind.CONST:
             return []
         layout = classify_node(self.graph, signal_id)
-        if layout.unknown is not None:
+        if _load_unknown_blocks(layout):
             _record_unknown(unknowns, layout.unknown.kind, layout.unknown.dependencies)
             return []
+        if layout.unknown is not None:
+            _record_unknown(unknowns, layout.unknown.kind, layout.unknown.dependencies)
         if bit_index is None:
             bit_index = self._bit_index_of(signal_id)
 
@@ -1095,6 +1116,15 @@ class SignalTraversal(ExprBitMapper):
                     if self._in_scope(node.id, scope_prefix):
                         loads.append(node)
                         seen_ids.add(node.id)
+        for child in self._dynamic_element_children(signal_id):
+            for node in self._find_loads(
+                    child, allowed_kinds=allowed_kinds,
+                    allow_cross_module=allow_cross_module,
+                    scope_prefix=scope_prefix, bit_index=None,
+                    unknowns=unknowns):
+                if node.id not in seen_ids:
+                    loads.append(node)
+                    seen_ids.add(node.id)
         return loads
 
     def _collect_all_loads(self, signal_id: str, max_depth: int | None = None,
@@ -1107,9 +1137,11 @@ class SignalTraversal(ExprBitMapper):
         if _node is not None and _node.kind == NodeKind.CONST:
             return []
         layout = classify_node(self.graph, signal_id)
-        if layout.unknown is not None:
+        if _load_unknown_blocks(layout):
             _record_unknown(unknowns, layout.unknown.kind, layout.unknown.dependencies)
             return []
+        if layout.unknown is not None:
+            _record_unknown(unknowns, layout.unknown.kind, layout.unknown.dependencies)
         loads = []
         seen_ids = set()
         if allowed_kinds is None:
@@ -1119,6 +1151,15 @@ class SignalTraversal(ExprBitMapper):
                                     allow_cross_module=allow_cross_module,
                                     scope_prefix=scope_prefix, bit_index=bit_index,
                                     unknowns=unknowns)
+        for child in self._dynamic_element_children(signal_id):
+            if child in seen_ids:
+                continue
+            self._trace_loads_recursive(child, loads, seen_ids, current_depth=0,
+                                        max_depth=max_depth,
+                                        allowed_kinds=allowed_kinds,
+                                        allow_cross_module=allow_cross_module,
+                                        scope_prefix=scope_prefix,
+                                        bit_index=None, unknowns=unknowns)
         return loads
 
     def _trace_loads_recursive(
@@ -1145,9 +1186,11 @@ class SignalTraversal(ExprBitMapper):
         if signal_id not in self.graph.nodes():
             return
         layout = classify_node(self.graph, signal_id)
-        if layout.unknown is not None:
+        if _load_unknown_blocks(layout):
             _record_unknown(unknowns, layout.unknown.kind, layout.unknown.dependencies)
             return
+        if layout.unknown is not None:
+            _record_unknown(unknowns, layout.unknown.kind, layout.unknown.dependencies)
         seen_ids.add(signal_id)
         if allowed_kinds is None:
             allowed_kinds = set(DATA_EDGE_KINDS)
