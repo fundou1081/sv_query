@@ -184,10 +184,11 @@ endmodule'''
         graph = tracer.get_graph()
 
         self.assertIn('top.data', graph.nodes())
-        # 不应有 data[...] 子节点
-        for n in graph.nodes():
-            if '[' in n:
-                self.fail(f"不应有位选择子节点: {n}")
+        # [P215.6 F1 typed production] declared bit children are expected even
+        # without an explicit RTL select; the old "no data[...]" premise is
+        # superseded by typed-first bit facts.
+        self.assertIn('top.data[0]', graph.nodes())
+        self.assertIn('top.data[7]', graph.nodes())
         result = tracer.trace_signal('y', 'top')
         self.assertGreaterEqual(len(result.drivers), 1)
 

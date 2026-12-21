@@ -21,6 +21,7 @@ from .expr_bit_mapping import (
 )
 from .query_provenance import (
     DYNAMIC_INDEX_UNKNOWN,
+    MARKER_DRIVER_KINDS,
     classify_node,
     driver_contract_unknown,
     is_dynamic_index,
@@ -339,10 +340,21 @@ class SignalTraversal(ExprBitMapper):
     # ------------------------------------------------------------------
 
     def _has_incoming_driver(self, signal_id: str) -> bool:
-        """是否存在指向本节点的 DRIVER 边（BIT_SELECT 不算）。"""
+        """DRIVER edges; an unknown placeholder is superseded by bit children."""
         for src in self.graph.predecessors(signal_id):
-            if any(edge.kind == EdgeKind.DRIVER
-                   for edge in self.graph.get_edges(src, signal_id)):
+            if not any(edge.kind == EdgeKind.DRIVER
+                       for edge in self.graph.get_edges(src, signal_id)):
+                continue
+            if (self._has_bit_child_nodes(signal_id)
+                    and classify_node(self.graph, src).unknown is not None):
+                continue
+            return True
+        return False
+
+    def _has_bit_child_nodes(self, signal_id: str) -> bool:
+        for nid in self.graph.nodes():
+            node = self.graph.get_node(nid)
+            if node is not None and getattr(node, "parent", None) == signal_id                     and getattr(node, "parent_bit_start", None) is not None:
                 return True
         return False
 
@@ -608,6 +620,12 @@ class SignalTraversal(ExprBitMapper):
             return "unknown", ids, "legacy_expression_mapping"
         return "mapped", ids, None
 
+    @staticmethod
+    def _append_unknown_marker(node, sid, drivers, seen_ids, kind) -> None:
+        if kind in MARKER_DRIVER_KINDS and node is not None and sid not in seen_ids:
+            drivers.append(node)
+            seen_ids.add(sid)
+
     def _trace_direct_driver_edge(self, src, edge, signal_id, bit_filter,
                                   drivers, seen_ids, current_depth, max_depth,
                                   allow_cross_module, unknowns=None):
@@ -622,6 +640,8 @@ class SignalTraversal(ExprBitMapper):
         if plan == "unknown":
             dep = [src] if src in self.graph.nodes() else []
             _record_unknown(unknowns, kind, dep)
+            self._append_unknown_marker(
+                self.graph.get_node(src), src, drivers, seen_ids, kind)
             return
         for sid in ids:
             if sid in seen_ids:
@@ -632,6 +652,8 @@ class SignalTraversal(ExprBitMapper):
             sid_layout = classify_node(self.graph, node)
             if sid_layout.unknown is not None:
                 _record_unknown(unknowns, sid_layout.unknown.kind, [sid])
+                self._append_unknown_marker(
+                    node, sid, drivers, seen_ids, sid_layout.unknown.kind)
                 continue
             drivers.append(node)
             seen_ids.add(sid)

@@ -693,3 +693,38 @@ def _expression_dst_specs(graph, edge):
     if getattr(edge, "precision", None) not in (Precision.COARSE, None):
         return []
     return endpoint_bit_specs(graph, edge.dst_end) or [] if edge.dst_end else []
+
+
+def attach_alias_contracts(graph) -> int:
+    """Alias edges are exact direct copies; attach the shared DriverRef contract."""
+    from ...semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver, get_resolved_driver
+
+    attached = 0
+    for src, dst in list(graph.edges()):
+        for edge in graph.get_edges(src, dst):
+            if edge.kind != EdgeKind.DRIVER or edge.assign_type != "alias":
+                continue
+            driver = get_resolved_driver(edge)
+            if driver is not None and not driver.unsupported:
+                continue
+            src_node = graph.get_node(src)
+            dst_node = graph.get_node(dst)
+            refs = ()
+            if src_node is not None:
+                refs = (DriverRef(
+                    id=src, base_id=src, width=getattr(src_node, "width", None),
+                    signed=getattr(src_node, "is_signed", None),
+                    array_element=False, dynamic=False, select=None,
+                    packed_dims=0),)
+            dst_ref = None
+            if dst_node is not None:
+                dst_ref = DriverRef(
+                    id=dst, base_id=dst, width=getattr(dst_node, "width", None),
+                    signed=getattr(dst_node, "is_signed", None),
+                    array_element=False, dynamic=False, select=None,
+                    packed_dims=0)
+            attach_resolved_driver(edge, ResolvedDriver(
+                dst=dst, dst_ref=dst_ref, refs=refs, condition=edge.condition,
+                source_text=edge.expression or "", direct_copy=True, segments=()))
+            attached += 1
+    return attached

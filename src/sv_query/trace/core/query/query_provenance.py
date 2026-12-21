@@ -74,6 +74,7 @@ MARKER_ONLY_KINDS = frozenset({"dynamic_index", "function_call", "runtime_system
 DYNAMIC_INDEX_UNKNOWN = "dynamic_index"
 UNKNOWN_LAYOUT_UNKNOWN = "unknown_layout"
 STRUCTURAL_UNKNOWN_KINDS = frozenset({UNKNOWN_LAYOUT_UNKNOWN, DYNAMIC_INDEX_UNKNOWN})
+MARKER_DRIVER_KINDS = frozenset({"runtime_system_call", "function_call"})
 ALL_QUERY_UNKNOWN_KINDS = frozenset(REASON_TEXT)
 NEW_QUERY_UNKNOWN_KINDS = frozenset(ALL_QUERY_UNKNOWN_KINDS - MARKER_ONLY_KINDS)
 CLAIM_ONLY_UNKNOWN_KINDS = frozenset({"unresolved_endpoint", "unverifiable"})
