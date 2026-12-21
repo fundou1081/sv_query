@@ -151,12 +151,12 @@ class TestFanoutExprBits:
         """[P215.6 F1 re-pin] Add stays non-bitwise (carry) -> explicit unknown.
 
         Old: no concat destination bits + bit_node_missing. New: the concat
-        destination bit ``ta[1]`` is materialized as a structural fact, and
+        whole-bus fact ``ta`` is the canonical load (one assignment, M3), and
         the Add expression itself remains legacy_expression_mapping.
         """
         tr = _build(ADD_BITS)
         ids = _ids(tr, "top.a[1]", kind="fanout")
-        assert ids == {"top.ta[1]"}
+        assert ids == {"top.ta"}
         out = tr.trace_fanout_outcome("top.a[1]")
         assert out.unknown.kind == "legacy_expression_mapping"
 

@@ -7,7 +7,6 @@ from dataclasses import dataclass
 
 from ..graph.contracts import CONDITIONAL_EDGE_KINDS, DATA_EDGE_KINDS
 from ..graph.models import DriverInfo, EdgeKind, NodeKind, SignalGraph, TraceNode
-from .connection_provenance import is_top_boundary_connection_target
 from .query_provenance import (
     QueryOutcome,
     QueryUnknown,
@@ -51,6 +50,32 @@ def _merge_unknowns(unknowns: list) -> QueryUnknown | None:
     for item in unknowns:
         merged = merge_unknown(merged, item)
     return merged
+
+
+def _dedup_concat_child_loads(graph, nodes: list) -> list:
+    """One concat assignment: drop materialized bit loads covered by the bus.
+
+    A ``concat_materialized`` child edge and the coarse edge to its parent bus
+    are one assignment (M3); the canonical load fact is the parent bus.
+    """
+    ids = {n.id for n in nodes}
+    kept = []
+    for node in nodes:
+        node_data = graph.get_node(node.id)
+        parent = getattr(node_data, "parent", None) if node_data is not None else None
+        if parent and parent in ids:
+            covered = False
+            for src in graph.predecessors(node.id):
+                for edge in graph.get_edges(src, node.id):
+                    if (edge.extra or {}).get("concat_materialized"):
+                        covered = True
+                        break
+                if covered:
+                    break
+            if covered:
+                continue
+        kept.append(node)
+    return kept
 
 
 class SignalTracer(SignalTraversal):
@@ -161,6 +186,7 @@ class SignalTracer(SignalTraversal):
             if n.id not in seen:
                 main.append(n)
                 seen.add(n.id)
+        main = _dedup_concat_child_loads(self.graph, main)
         return QueryOutcome(tuple(main), _merge_unknowns(unknowns))
 
     @staticmethod

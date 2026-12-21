@@ -1178,48 +1178,60 @@ def _existing_target(graph, raw: str, node_id: str, resolution: str) -> TargetOu
 
 
 def _packed_member_bit_target(graph, base_node, suffix):
-    """Map a requested member bit to its declared aggregate bit node.
+    """Map a requested member bit through nested declared member spans.
 
-    A packed struct/union member (``p.a[1]``) carries no own bit node; the
-    declared member span (``parent_bit_start``/``parent_bit_end``) maps it to
-    the aggregate bit (``p[5]``) that the typed producer materialized.  This is
-    metadata-only: no node is synthesized and no id suffix is guessed.
+    ``o.inner.a[1]`` carries no own node; the declared spans climb
+    ``a -> inner -> o`` (``pbe`` + internal index at each level) to the
+    materialized aggregate bit ``o[9]``.  Metadata-only: no node synthesis and
+    no id/name parsing.
     """
     if not _extra(base_node).get("packed_member"):
         return None
     kind = _suffix_kind(suffix)
-    if kind not in ("bit", "range"):
-        return None
-    inner = suffix[1:-1]
-    if kind == "range":
+    if kind != "bit":
         return None
     try:
-        rel = int(inner)
+        index = int(suffix[1:-1])
     except ValueError:
         return None
     width = _width_len(_width_tuple(base_node))
-    pbs = getattr(base_node, "parent_bit_start", None)
-    pbe = getattr(base_node, "parent_bit_end", None)
-    if width is None or pbs is None or pbe is None or not 0 <= rel < width:
-        return None
-    parent = getattr(base_node, "parent", None)
-    if not parent:
-        return None
-    parent_node = _get_node(graph, parent)
-    if parent_node is None or classify_node(graph, parent_node).unknown is not None:
+    if width is None or not 0 <= index < width:
         return None
     from ..graph.models import EdgeKind
     from ..semantic.driver_contract import get_resolved_driver
-    for src_id in graph.predecessors(parent):
-        for edge in graph.get_edges(src_id, parent):
-            if edge.kind != EdgeKind.DRIVER:
-                continue
-            driver = get_resolved_driver(edge)
-            if driver is None or driver.unsupported or not driver.direct_copy:
-                return None
-    bit = pbe + rel if int(pbs) >= int(pbe) else pbe - rel
-    bit_id = f"{parent}[{bit}]"
-    return bit_id if bit_id in graph.nodes() else None
+    cur = base_node
+    depth = 0
+    while depth < 8:
+        depth += 1
+        pbs = getattr(cur, "parent_bit_start", None)
+        pbe = getattr(cur, "parent_bit_end", None)
+        parent = getattr(cur, "parent", None)
+        if pbs is None or pbe is None or not parent:
+            return None
+        parent_node = _get_node(graph, parent)
+        if parent_node is None or classify_node(graph, parent_node).unknown is not None:
+            return None
+        width = _width_len(_width_tuple(cur))
+        if width is None or not 0 <= index < width:
+            return None
+        internal = index
+        parent_index = min(int(pbs), int(pbe)) + internal
+        bit_id = f"{parent}[{parent_index}]"
+        if bit_id in graph.nodes():
+            return bit_id
+        if not _extra(cur).get("packed_member") and not _extra(parent_node).get("packed_member"):
+            return None
+        # Climb only through declared packed members; refuse undecidable parents.
+        for src_id in graph.predecessors(parent):
+            for edge in graph.get_edges(src_id, parent):
+                if edge.kind != EdgeKind.DRIVER:
+                    continue
+                driver = get_resolved_driver(edge)
+                if driver is None or driver.unsupported or not driver.direct_copy:
+                    return None
+        cur = parent_node
+        index = parent_index
+    return None
 
 
 def _resolve_from_base(graph, text, suffix, base_outcome, nodes):

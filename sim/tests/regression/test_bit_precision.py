@@ -369,13 +369,17 @@ endmodule''')
         assert _ids(tr, "top.u") == {"top.s[1]", "top.b[1]"}
 
     def test_concat_without_bits_is_coarse(self):
+        """[P215.6 F1 re-pin] Concat bits are typed; old coarse bus fallback gone.
+
+        Old: {"top.b"} bus fallback for the b segment. New: exact ``top.b[2]``
+        from the shared concat bit plan (M1 typed concat facts).
+        """
         tr = _build('''
 module top(input [3:0] a, b, output [7:0] y);
   assign y = {a, b};
 endmodule''')
         ids = _ids(tr, "top.y[2]")
-        assert ids, "拼接位查询不应空答"
-        assert "top.b" in ids and "top.a" not in ids  # bit2 属 b 段，回落 b
+        assert ids == {"top.b[2]"}
 
     def test_pure_bus_connection_is_coarse(self):
         tr = _build('''

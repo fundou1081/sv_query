@@ -1033,6 +1033,12 @@ class SignalTraversal(ExprBitMapper):
                 out.append(nid)
         return out
 
+    def _is_concat_expression_edge(self, edge) -> bool:
+        ir = self._edge_expression_ir(edge)
+        if ir is None:
+            return False
+        return self._ir_root(ir).op == "Concat"
+
     def _find_loads(self, signal_id: str, allowed_kinds: set | None = None,
                     allow_cross_module: bool = True,
                     scope_prefix: str | None = None,
@@ -1066,6 +1072,13 @@ class SignalTraversal(ExprBitMapper):
 
             if (bit_index is not None and edge is not None
                     and edge.kind == EdgeKind.DRIVER and edge.source is not None):
+                if self._is_concat_expression_edge(edge):
+                    node = self.graph.get_node(succ)
+                    if (node is not None and node.id not in seen_ids
+                            and self._in_scope(node.id, scope_prefix)):
+                        loads.append(node)
+                        seen_ids.add(node.id)
+                    continue
                 mapped, kind = self._expr_dst_bits_outcome(edge, bit_index)
                 if mapped is None:
                     dep = [succ] if succ in self.graph.nodes() else []
@@ -1205,6 +1218,16 @@ class SignalTraversal(ExprBitMapper):
                 continue
             if (bit_index is not None and edge is not None
                     and edge.kind == EdgeKind.DRIVER and edge.source is not None):
+                if self._is_concat_expression_edge(edge):
+                    node = self.graph.get_node(dst)
+                    if node and node.id not in seen_ids:
+                        loads.append(node)
+                    if dst in self.graph.nodes():
+                        self._trace_loads_recursive(
+                            dst, loads, seen_ids, current_depth + 1, max_depth,
+                            allowed_kinds, allow_cross_module, scope_prefix,
+                            unknowns=unknowns)
+                    continue
                 mapped, kind = self._expr_dst_bits_outcome(edge, bit_index)
                 if mapped is None:
                     dep = [dst] if dst in self.graph.nodes() else []
