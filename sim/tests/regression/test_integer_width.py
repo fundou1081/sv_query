@@ -76,9 +76,18 @@ class TestIntegerWidths:
         assert g2.get_node("top.i").width == (31, 0)
 
     def test_bit_query_on_integer_does_not_crash(self):
-        """integer 没有 per-bit 节点时，位查询回落总线（不崩、不空答）。"""
+        """[P215.6 F1 scheduler re-pin] Explicit unknown, no generic bus fallback.
+
+        Old: {"top.i"} (historical whole-bus fallback for an integer bit query
+        with no per-bit node). New: empty exact list + explicit
+        ``bit_node_missing`` unknown; a generic fallback cannot distinguish an
+        integer from a ``logic`` bus without extra numeric-type metadata.
+        """
         t = _build()
-        assert {n.id for n in t.trace_fanin("top.i[3]")} == {"top.i"}
+        outcome = t.trace_fanin_outcome("top.i[3]")
+        assert {n.id for n in outcome.nodes} == set()
+        assert outcome.unknown is not None
+        assert outcome.unknown.kind == "bit_node_missing"
 
     def test_for_loop_variable_width(self):
         tr = _build("""

@@ -416,6 +416,12 @@ def get_signal(
         syn_text = safe_str(getattr(signal, "syntax", None)) or ""
         lv = fold_constant(left, ctx)
         rv = fold_constant(right, ctx)
+        # Parameter/fn-call bounds: use the same pyslang eval authority as
+        # ``iter_bit_selects`` so the LHS id matches the canonical alias id.
+        if lv is None:
+            lv = _eval_to_int(left)
+        if rv is None:
+            rv = _eval_to_int(right)
         if lv is None:
             raw = getattr(left, "value", None) if left else None
             try:
