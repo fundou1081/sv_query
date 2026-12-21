@@ -88,5 +88,7 @@ def test_compact_preserves_function_call_unknown(tmp_path):
     proc = _run("drivers", "top.y", "--file", str(sv), "--no-cache", "--compact")
     assert proc.returncode == 0, proc.stderr[-400:]
     row = json.loads(proc.stdout)["result"]["signals"][0]
-    assert row["function_call"] is True
-    assert any(item.get("function_call") for item in row["drivers"])
+    # [P215.6 F2b -> P215.4f D7 re-pin] COMPLETE call is exact/unmarked, so
+    # compact must preserve function_call=False rather than drop a true flag.
+    assert row["function_call"] is False
+    assert not any(item.get("function_call") for item in row["drivers"])

@@ -158,6 +158,10 @@ def connection_unknown(graph: Any, target_id: str | None) -> QueryUnknown | None
     """Shared target-level connection unknown (None == exact)."""
     if not target_id:
         return None
+    if target_id in getattr(graph, "_port_ternary_targets", set()):
+        # Port-ternary lower materializes conditional DRIVER facts; its
+        # connection record is not the authority for target drivers.
+        return None
     if getattr(graph, "legacy_connection_provenance", False):
         if _legacy_shape(graph, target_id):
             return make_unknown("legacy_snapshot_exactness_layout", [target_id])

@@ -53,32 +53,35 @@ endmodule
 
 
 class TestFunctionCallHonesty:
-    def test_fanin_marks_function(self, tmp_path):
+    # [P215.6 F2b -> P215.4f D7 re-pin] COMPLETE calls are exact and never
+    # blanket-marked. Old expectations: precision=unknown + function_call=True.
+    # New: exact bus/bit facts, function_call=False; call_completeness=COMPLETE
+    # remains on the function node (P215.4f authority).
+    def test_fanin_complete_function_is_exact(self, tmp_path):
         s = _run("fanin", "top.y", FUNC, tmp_path)
-        assert s["precision"] == "unknown"
-        assert s["function_call"] is True
+        assert s["precision"] == "bus"
+        assert s["function_call"] is False
         f = next(x for x in s["drivers"] if x["id"] == "top.f")
-        assert f["function_call"] is True
-        assert f["precision"] == "unknown"
+        assert f["function_call"] is False
+        assert f["precision"] == "bus"
 
-    def test_bit_query_propagates(self, tmp_path):
-        """z=y[3] 本身不是函数节点，但 y/y[3] 已标记 → 仍 unknown。"""
+    def test_bit_query_complete_function_is_exact(self, tmp_path):
         s = _run("fanin", "top.z", FUNC, tmp_path)
-        assert s["precision"] == "unknown"
-        assert s["function_call"] is True
-        assert all(x["function_call"] for x in s["drivers"]
-                   if x["id"] in ("top.y[3]", "top.f"))
+        assert s["function_call"] is False
+        assert [x["id"] for x in s["drivers"]] == ["top.y[3]"]
+        assert s["drivers"][0]["precision"] == "bit"
 
-    def test_fanout_marks_function(self, tmp_path):
+    def test_fanout_complete_function_is_exact(self, tmp_path):
         s = _run("fanout", "top.a", FUNC, tmp_path)
-        assert s["precision"] == "unknown"
-        assert s["function_call"] is True
-        assert any(x["id"] == "top.f" and x["function_call"] for x in s["loads"])
+        assert s["precision"] == "bus"
+        assert s["function_call"] is False
+        assert any(x["id"] == "top.f" and x["function_call"] is False
+                   for x in s["loads"])
 
-    def test_noarg_function(self, tmp_path):
+    def test_noarg_complete_function_is_exact(self, tmp_path):
         s = _run("fanin", "top.y", FUNC_NOARG, tmp_path)
-        assert s["function_call"] is True
-        assert s["precision"] == "unknown"
+        assert s["function_call"] is False
+        assert s["precision"] == "bus"
 
     def test_static_signal_not_function(self, tmp_path):
         s = _run("fanin", "top.y", STATIC, tmp_path)
@@ -169,9 +172,11 @@ class TestFunctionInCondition:
         assert s["function_call"] is True
 
     def test_function_as_clock(self, tmp_path):
+        # [P215.6 F2b -> D7 re-pin] complete call: exact data driver, unmarked.
         s = _run("fanin", "top.q", FUNC_CLOCK, tmp_path)
-        assert s["precision"] == "unknown"
-        assert s["function_call"] is True
+        assert s["precision"] == "bus"
+        assert s["function_call"] is False
+        assert "top.d" in [x["id"] for x in s["drivers"]]
 
     def test_same_name_real_signal_not_misreported(self, tmp_path):
         """其它 module 有函数 f；top 的 f 是真实输入信号 → 不误报。"""
