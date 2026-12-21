@@ -59,8 +59,6 @@ def fanin_precheck(tracer, signal_id, target, depth):
     early = _fanin_resolved_guard(graph, signal_id, target)
     if early is not None:
         return early, signal_id, depth
-    if depth is None and is_top_boundary_connection_target(graph, signal_id):
-        depth = 1
     return None, signal_id, depth
 
 

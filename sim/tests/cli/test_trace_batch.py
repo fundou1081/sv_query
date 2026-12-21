@@ -296,7 +296,14 @@ def _read_golden(name: str) -> dict:
 
 
 def test_golden_batch_fanin_2_signals():
-    """Golden: 2-signal inline batch 跟 baseline 一致."""
+    """Golden: 2-signal inline batch 跟 baseline 一致.
+
+    [P215.6 F2c re-pin] ``rx_data_o`` no longer reports the
+    ``rx_fifo.push_data_i`` write into the dynamically-indexed ``mem`` as an
+    exact driver (dynamic index => explicit unknown, S2/S5).  The conditional
+    ``rx_fifo.mem`` read driver and its condition are preserved; only the
+    dynamic-write path and the resulting count/pre_filter deltas changed.
+    """
     r = _run(
         "fanin",
         "--batch", "uart_top.rx_data_o,uart_top.rx_fifo.count_q",
