@@ -182,10 +182,10 @@ module top(input [7:0] a, b, output y);
 endmodule''')
         out = tr.trace_fanin_outcome("top.y")
         ids = {n.id for n in out.nodes}
-        assert ids == {"top.s[3]"}
-        assert out.unknown is not None
-        assert out.unknown.kind == "legacy_expression_mapping"
-        assert out.unknown.dependencies == ("top.a", "top.b")
+        # [P215.6 F1 re-pin, supersedes the temporary explicit-unknown re-pin]
+        # Symmetric same-index bitwise mapping is now exact: s[3] <- a[3],b[3].
+        assert ids == {"top.s[3]", "top.a[3]", "top.b[3]"}
+        assert out.unknown is None
 
     def test_ternary_bit(self):
         """[P215.6 F1 scheduler re-pin] Explicit unknown wins; no bus fallback.
@@ -203,10 +203,10 @@ module top(input sel, input [7:0] a, b, output y);
 endmodule''')
         out = tr.trace_fanin_outcome("top.y")
         ids = {n.id for n in out.nodes}
-        assert ids == {"top.m[3]"}
-        assert out.unknown is not None
-        assert out.unknown.kind == "unsupported_expression_mapping"
-        assert out.unknown.dependencies == ("top.a", "top.b")
+        # [P215.6 F1 re-pin] Ternary now has materialized source bits and maps
+        # exactly to the same-index branch bits; no fallback/unknown.
+        assert ids == {"top.m[3]", "top.a[3]", "top.b[3]"}
+        assert out.unknown is None
 
     def test_wire_from_submodule_bit(self):
         tr = _build('''

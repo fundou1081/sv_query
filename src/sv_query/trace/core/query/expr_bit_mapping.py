@@ -304,10 +304,6 @@ class ExprBitMapper:
                            "ShiftRightArithmetic", "Slice", "Cast", "Ternary",
                            "Concat", "And", "Or", "Xor", "Xnor"):
             return None, "legacy_expression_mapping"
-        # Signal-only bitwise ops stay on the explicit legacy path; a literal
-        # operand is required for the exact constant-fold mapping (P215.6 F1).
-        if node.op in ("And", "Or", "Xor", "Xnor") and not _has_literal(node):
-            return None, "legacy_expression_mapping"
         return expr, None
 
     @staticmethod
@@ -742,9 +738,3 @@ def packed_member_has_unknown_parent_mapping(graph, node_id: str) -> bool:
             return _packed_member_parent_mapping_unknown(graph, node)
         node = graph.get_node(getattr(node, "parent", None) or "")
     return False
-
-
-def _has_literal(expr) -> bool:
-    if expr.op == "Literal":
-        return True
-    return any(_has_literal(child) for child in expr.children)

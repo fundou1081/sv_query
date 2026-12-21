@@ -55,17 +55,23 @@ endmodule
 
 class TestFaninExprBits:
     def test_bitwise_same_index(self):
+        """[P215.6 F1 re-pin] Signal-only bitwise ops are exact same-index.
+
+        Old: {s[3]} + legacy_expression_mapping(a,b). New: {s[3],a[3],b[3]}
+        with no unknown, because the shared IR authority maps And/Or/Xor
+        bit-for-bit in both directions (scheduler directive 2026-12-21).
+        """
         tr = _build(AND_BITS)
-        assert _ids(tr, "top.y") == {"top.s[3]"}
+        assert _ids(tr, "top.y") == {"top.s[3]", "top.a[3]", "top.b[3]"}
         out = tr.trace_fanin_outcome("top.y")
-        assert out.unknown.kind == "legacy_expression_mapping"
-        assert out.unknown.dependencies == ("top.a", "top.b")
+        assert out.unknown is None
 
     def test_bitwise_depth1_consistent(self):
+        """[P215.6 F1 re-pin] depth1 is the exact same-index bit pair."""
         tr = _build(AND_BITS)
-        assert _ids(tr, "top.s[3]", depth=1) == set()
+        assert _ids(tr, "top.s[3]", depth=1) == {"top.a[3]", "top.b[3]"}
         out = tr.trace_fanin_outcome("top.s[3]", depth=1)
-        assert out.unknown.kind == "legacy_expression_mapping"
+        assert out.unknown is None
 
     def test_add_prefix_bits(self):
         tr = _build(ADD_BITS)
@@ -99,6 +105,11 @@ endmodule''')
         assert out.unknown.kind == "legacy_expression_mapping"
 
     def test_missing_bits_keep_bus_fallback(self):
+        """[P215.6 F1 re-pin] Same-index bitwise exact, no bus fallback needed.
+
+        Old: {s[3]} + legacy_expression_mapping(a,b). New: exact bit sources
+        s[3]/a[3]/b[3] with no unknown (symmetric IR mapping).
+        """
         tr = _build('''
 module top(input [7:0] a, b, output y);
   wire [7:0] s;
@@ -106,10 +117,9 @@ module top(input [7:0] a, b, output y);
   assign y = s[3];
 endmodule''')
         ids = _ids(tr, "top.y")
-        assert ids == {"top.s[3]"}
+        assert ids == {"top.s[3]", "top.a[3]", "top.b[3]"}
         out = tr.trace_fanin_outcome("top.y")
-        assert out.unknown.kind == "legacy_expression_mapping"
-        assert out.unknown.dependencies == ("top.a", "top.b")
+        assert out.unknown is None
 
     def test_compare_has_no_bit_mapping(self):
         """比较结果 1 bit，所有位都可能影响 → 总线粒度（不做逐位）。"""
@@ -125,10 +135,12 @@ endmodule''')
 
 class TestFanoutExprBits:
     def test_bitwise_same_index(self):
+        """[P215.6 F1 re-pin] exact same-index loads, no legacy unknown."""
         tr = _build(AND_BITS)
-        assert _ids(tr, "top.a[3]", kind="fanout") >= {"top.t"}
+        assert _ids(tr, "top.a[3]", kind="fanout") == {
+            "top.s[3]", "top.t", "top.y"}
         out = tr.trace_fanout_outcome("top.a[3]")
-        assert out.unknown.kind == "legacy_expression_mapping"
+        assert out.unknown is None
 
     def test_no_cross_bit_load(self):
         tr = _build(AND_BITS)
@@ -136,13 +148,17 @@ class TestFanoutExprBits:
         assert "top.s[2]" not in ids and "top.s[4]" not in ids, ids
 
     def test_add_suffix_bits(self):
+        """[P215.6 F1 re-pin] Add stays non-bitwise (carry) -> explicit unknown.
+
+        Old: no concat destination bits + bit_node_missing. New: the concat
+        destination bit ``ta[1]`` is materialized as a structural fact, and
+        the Add expression itself remains legacy_expression_mapping.
+        """
         tr = _build(ADD_BITS)
-        # Accepted-IR Concat destination bit is not materialized: explicit
-        # unknown, never the coarse destination substituted as exact (P1-3).
         ids = _ids(tr, "top.a[1]", kind="fanout")
-        assert "top.ta" not in ids
+        assert ids == {"top.ta[1]"}
         out = tr.trace_fanout_outcome("top.a[1]")
-        assert out.unknown.kind == "bit_node_missing"
+        assert out.unknown.kind == "legacy_expression_mapping"
 
     def test_shift_constant(self):
         tr = _build('''
@@ -155,11 +171,12 @@ endmodule''')
         assert "top.s[3]" in _ids(tr, "top.a[1]", kind="fanout")
 
     def test_depth1_consistent(self):
+        """[P215.6 F1 re-pin] depth1 exact same-index loads, no unknown."""
         tr = _build(AND_BITS)
         ids = _ids(tr, "top.a[3]", kind="fanout", depth=1)
-        assert "top.t" in ids
+        assert ids == {"top.s[3]", "top.t"}
         out = tr.trace_fanout_outcome("top.a[3]", depth=1)
-        assert out.unknown.kind == "legacy_expression_mapping"
+        assert out.unknown is None
 
     def test_bus_query_stays_bus(self):
         """总线查询不做逐位映射（避免把位答案混进总线答案）。"""

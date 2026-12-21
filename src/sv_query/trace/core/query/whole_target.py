@@ -19,10 +19,44 @@ def direct_driver_nodes(graph, signal_id):
     return out
 
 
+def _typed_parent_source_facts(graph, target_id, nodes):
+    """M3: a bit CONNECTION into the target is represented by its whole bus.
+
+    Structural identity only: the connection lands on a declared bit child
+    whose parent bus is itself driven by a whole DRIVER edge.  That parent is
+    the canonical whole-bus source fact for the bit connection; the queried
+    target's own parent is never injected.
+    """
+    target_node = graph.get_node(target_id)
+    target_parent = getattr(target_node, "parent", None)
+    out = []
+    seen = {n.id for n in nodes}
+    for src in graph.predecessors(target_id):
+        src_node = graph.get_node(src)
+        parent = getattr(src_node, "parent", None) if src_node is not None else None
+        if not parent or parent == target_id or parent == target_parent:
+            continue
+        if not any(edge.kind == EdgeKind.CONNECTION
+                   for edge in graph.get_edges(src, target_id)):
+            continue
+        if parent in seen:
+            continue
+        if not any(edge.kind == EdgeKind.DRIVER
+                   for ps in graph.predecessors(parent)
+                   for edge in graph.get_edges(ps, parent)):
+            continue
+        pnode = graph.get_node(parent)
+        if pnode is not None:
+            out.append(pnode)
+            seen.add(parent)
+    return out
+
+
 def finalize_fanin_result(graph, target_id, result, append_control=None):
     """M3 post-projection: control drivers, base-child dedup, override projection."""
     if append_control is not None:
         append_control()
+    result = list(result) + _typed_parent_source_facts(graph, target_id, result)
     ids = {n.id for n in result}
     kept = [n for n in result if not _concat_child_covered(graph, n, ids)]
     return project_whole_target_overrides(graph, target_id, kept)

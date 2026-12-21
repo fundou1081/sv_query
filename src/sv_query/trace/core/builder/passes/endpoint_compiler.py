@@ -673,4 +673,12 @@ def materialize_expression_facts(graph, edge: TraceEdge) -> int:
             if bit not in graph.nodes() and _ensure_bit_node(
                     graph, BitSpec(bit), literal=True):
                 added += 1
+    driver = get_resolved_driver(edge)
+    if driver is not None:
+        for ref in driver.refs:
+            if ref.dynamic or ref.select is not None:
+                continue
+            for spec in (_signal_bit_specs(graph, ref.base_id or ref.id) or ()):
+                if spec.id not in graph.nodes() and _ensure_bit_node(graph, spec):
+                    added += 1
     return added

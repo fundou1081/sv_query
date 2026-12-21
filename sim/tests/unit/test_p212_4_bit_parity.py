@@ -52,9 +52,8 @@ module top(input [7:0] a, output y);
   assign y = p.addr[3];
 endmodule""")
     ids = _ids(tr, "top.y")
-    # P215.3.2g: the struct-member DRIVER copy has no typed bit producer (the
-    # struct-expanded edge is coarse). The previous per-bit ``top.a[3]`` came
-    # from the deleted ``typed_bit_layout`` parallel producer; the retained
-    # structural select node + coarse source edge are the honest post-g state.
+    # [P215.6 F1 re-pin] Typed member facts are canonical: the struct-member
+    # copy materializes exact a[3] (old coarse-only "top.a" expectation was the
+    # post-P215.3.2g state, superseded by F1 typed bit production).
     assert "top.p.addr[3]" in ids
-    assert "top.a" in ids
+    assert "top.a[3]" in ids
