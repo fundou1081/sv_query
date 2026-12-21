@@ -135,8 +135,11 @@ module top(input [7:0] a, output [7:0] y);
 endmodule''')
         ids = _ids(tr, "top.y[4]")
         assert "1'b1" not in ids, f"y[4] 不应含 bit3 的驱动: {ids}"
-        assert ids == {"top.a"}, ids
-        assert _ids(tr, "top.y[3]") == {"1'b1", "top.a"}
+        # [P215.6 F1 re-pin] exact typed bit is canonical; the no-cross-bit
+        # assertion above is unchanged. Old whole-bus {"top.a"} (and
+        # {"1'b1","top.a"} for y[3]) -> exact per-bit typed facts.
+        assert ids == {"top.a[4]"}, ids
+        assert _ids(tr, "top.y[3]") == {"1'b1", "top.a[3]"}
 
     def test_overlapping_slices_only_covering_ones(self):
         tr = _build('''

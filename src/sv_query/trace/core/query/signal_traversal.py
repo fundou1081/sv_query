@@ -281,7 +281,7 @@ class SignalTraversal(ExprBitMapper):
                 if edge.kind == EdgeKind.CONNECTION:
                     self._handle_connection_source(
                         src, drivers, seen_ids, current_depth, max_depth, allow_cross_module,
-                        unknowns)
+                        unknowns, dst_id=signal_id)
                     continue
                 self._recurse_if_unseen(src, drivers, seen_ids,
                                         current_depth + 1, max_depth, allow_cross_module,
@@ -723,12 +723,39 @@ class SignalTraversal(ExprBitMapper):
 
     def _handle_connection_source(self, src, drivers, seen_ids,
                                   current_depth, max_depth, allow_cross_module,
-                                  unknowns=None):
+                                  unknowns=None, dst_id=None):
         """CONNECTION 边的源节点分流：实例输出端口 / 外部输入 / 中间线网 / 其他。"""
         node = self.graph.get_node(src)
         kind = node.kind.name if node is not None else None
         args = (src, drivers, seen_ids, current_depth, max_depth,
                 allow_cross_module, unknowns)
+        parent = getattr(node, "parent", None) if node is not None else None
+        parent_node = self.graph.get_node(parent) if parent else None
+        bus_copied = False
+        if parent_node is not None:
+            for ps in self.graph.predecessors(parent):
+                for pe in self.graph.get_edges(ps, parent):
+                    if (pe.kind == EdgeKind.DRIVER
+                            and getattr(pe, "precision", None) is not None
+                            and pe.precision.name != "BIT"):
+                        bus_copied = True
+                        break
+                if bus_copied:
+                    break
+        dst_node = self.graph.get_node(dst_id) if dst_id else None
+        dst_parent = getattr(dst_node, "parent", None) if dst_node is not None else None
+        dst_port_bit = bool(
+            dst_parent and getattr(self.graph.get_node(dst_parent), "is_port", False))
+        if (parent_node is not None and getattr(parent_node, "is_port", False)
+                and getattr(node, "parent_bit_start", None) is not None
+                and bus_copied and dst_port_bit):
+            # P215.1 pure-bus port connection stays coarse: the declared port
+            # bus is the canonical source; do not descend through its typed
+            # bit children.
+            if parent not in seen_ids:
+                drivers.append(parent_node)
+                seen_ids.add(parent)
+            return
         if kind == "CONST" or (node is not None and node.kind == NodeKind.CONST):
             # P215.4e: a canonical literal source on a CONNECTION edge is an
             # exact driver fact at both depth1 and default depth (never recurse
