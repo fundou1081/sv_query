@@ -24,6 +24,9 @@ def _fixture(tmp_path: Path) -> Path:
     sv.write_text(
         "module bin2gray #(parameter WIDTH = 32)(\n"
         "  input [WIDTH-1:0] bin_in, output logic [WIDTH-1:0] gray_out);\n"
+        "  logic [WIDTH-1:0] stray;\n"
+        "  logic stray_unused;\n"
+        "  assign stray_unused = stray[WIDTH-1:0] == 0;\n"
         "  always_comb begin\n"
         "    gray_out[WIDTH-1:0] = bin_in[WIDTH-1:0] ^ (bin_in[WIDTH-1:0] >> 1);\n"
         "  end\n"
@@ -49,14 +52,22 @@ def test_fixture_really_contains_the_dangling_alias(tmp_path):
     sv = _fixture(tmp_path)
     tracer = UnifiedTracer(sources={str(sv): sv.read_text()}, log_level="ERROR")
     graph = tracer.build_graph()
-    # [P215.6 F1] LHS parameter bounds are canonicalized through the shared
-    # eval authority: gray_out[31:0] now receives the real driver edge (no
-    # longer a dangling alias), while the input alias stays a source leaf.
-    gray = graph.get_node("bin2gray.gray_out[31:0]")
-    assert gray is not None
-    assert graph.in_degree("bin2gray.gray_out[31:0]") == 1
-    assert any(e.kind.name == "DRIVER"
-               for src in graph.predecessors("bin2gray.gray_out[31:0]")
-               for e in graph.get_edges(src, "bin2gray.gray_out[31:0]"))
+    # [P215.6 F1] Preserve a real dangling full-range alias as the negative
+    # control (``stray[31:0]`` has no driver), while the canonicalized
+    # gray_out alias is covered by the separate driven-alias test below.
+    assert "bin2gray.stray[31:0]" in graph
+    assert graph.in_degree("bin2gray.stray[31:0]") == 0
     assert "bin2gray.bin_in[31:0]" in graph
     assert graph.in_degree("bin2gray.bin_in[31:0]") == 0
+
+
+def test_depth1_skips_real_dangling_alias_and_driven_alias_is_canonical(tmp_path):
+    from sv_query.trace.unified_tracer import UnifiedTracer
+    sv = _fixture(tmp_path)
+    tracer = UnifiedTracer(sources={str(sv): sv.read_text()}, log_level="ERROR")
+    graph = tracer.build_graph()
+    # Negative: the dangling alias is skipped, not reported as its own driver.
+    assert "bin2gray.stray[31:0]" not in {
+        n.id for n in tracer.trace_fanin("bin2gray.stray", depth=1)}
+    # Positive: the canonicalized driven alias receives the real driver edge.
+    assert graph.in_degree("bin2gray.gray_out[31:0]") == 1

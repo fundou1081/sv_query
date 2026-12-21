@@ -169,13 +169,10 @@ endmodule''')
 # ---------------------------------------------------------------------------
 class TestDeadEndBitLifts:
     def test_expression_bit(self):
-        """[P215.6 F1 scheduler re-pin] Explicit unknown wins; no bus fallback.
+        """[P215.6 F1] Exact same-index bitwise; no bus fallback.
 
-        Old expectation: {'top.s[3]', 'top.a', 'top.b'} (historical legacy
-        lift-to-parent-bus). New expectation: the structural bit load
-        ``top.s[3]`` plus an explicit ``legacy_expression_mapping`` unknown and
-        no fabricated parent-bus drivers.  Scheduler ruling 2026-12-21:
-        explicit unknown wins; the old bus fallback must NOT be restored.
+        Old: {'top.s[3]', 'top.a', 'top.b'} legacy parent-bus fallback.
+        New: exact typed bits {s[3], a[3], b[3]}, no unknown.
         """
         tr = _build('''
 module top(input [7:0] a, b, output y);
@@ -191,12 +188,10 @@ endmodule''')
         assert out.unknown is None
 
     def test_ternary_bit(self):
-        """[P215.6 F1 scheduler re-pin] Explicit unknown wins; no bus fallback.
+        """[P215.6 F1] Exact same-index ternary bits; no bus fallback.
 
-        Old expectation: {'top.m[3]', 'top.a', 'top.b'}. New expectation: the
-        structural bit load ``top.m[3]`` plus an explicit
-        ``unsupported_expression_mapping`` unknown (mapped source bits are not
-        materialized) and no fabricated parent-bus drivers.
+        Old: {'top.m[3]', 'top.a', 'top.b'} legacy bus fallback. New: exact
+        typed bits {m[3], a[3], b[3]}, no unknown.
         """
         tr = _build('''
 module top(input sel, input [7:0] a, b, output y);
@@ -371,12 +366,8 @@ endmodule''')
         assert _ids(tr, "top.y") == {"top.s[5]", "top.a[1]"}
         assert _ids(tr, "top.u") == {"top.s[1]", "top.b[1]"}
 
-    def test_concat_without_bits_is_coarse(self):
-        """[P215.6 F1 re-pin] Concat bits are typed; old coarse bus fallback gone.
-
-        Old: {"top.b"} bus fallback for the b segment. New: exact ``top.b[2]``
-        from the shared concat bit plan (M1 typed concat facts).
-        """
+    def test_concat_without_bits_is_typed(self):
+        """[P215.6 F1] Concat bits are typed (old coarse bus fallback retired)."""
         tr = _build('''
 module top(input [3:0] a, b, output [7:0] y);
   assign y = {a, b};

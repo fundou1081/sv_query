@@ -53,24 +53,37 @@ def _merge_unknowns(unknowns: list) -> QueryUnknown | None:
 
 
 def _concat_child_covered(graph, node_id: str) -> bool:
-    for src in graph.predecessors(node_id):
-        for edge in graph.get_edges(src, node_id):
-            if (edge.extra or {}).get("concat_materialized"):
-                return True
-    return False
+    return any((e.extra or {}).get("concat_materialized")
+               for src in graph.predecessors(node_id)
+               for e in graph.get_edges(src, node_id))
+
+
+def _node_parent(graph, node_id: str):
+    node = graph.get_node(node_id)
+    return getattr(node, "parent", None) if node is not None else None
+
+
+def _promote_concat_bus_loads(graph, nodes: list) -> list:
+    """Multiple materialized concat children of one bus -> the whole bus fact."""
+    counts: dict[str, int] = {}
+    for node in nodes:
+        parent = _node_parent(graph, node.id)
+        if parent and _concat_child_covered(graph, node.id):
+            counts[parent] = counts.get(parent, 0) + 1
+    promoted = {p for p, n in counts.items() if n > 1}
+    if not promoted:
+        return nodes
+    out = [n for n in nodes if _node_parent(graph, n.id) not in promoted]
+    out.extend(graph.get_node(p) for p in promoted if graph.get_node(p) is not None)
+    return out
 
 
 def _dedup_concat_child_loads(graph, nodes: list) -> list:
     """One concat assignment: drop materialized bit loads covered by the bus."""
     ids = {n.id for n in nodes}
-    kept = []
-    for node in nodes:
-        node_data = graph.get_node(node.id)
-        parent = getattr(node_data, "parent", None) if node_data is not None else None
-        if parent and parent in ids and _concat_child_covered(graph, node.id):
-            continue
-        kept.append(node)
-    return kept
+    return [n for n in nodes
+            if not (_node_parent(graph, n.id) in ids
+                    and _concat_child_covered(graph, n.id))]
 
 
 class SignalTracer(SignalTraversal):
@@ -181,6 +194,7 @@ class SignalTracer(SignalTraversal):
             if n.id not in seen:
                 main.append(n)
                 seen.add(n.id)
+        main = _promote_concat_bus_loads(self.graph, main)
         main = _dedup_concat_child_loads(self.graph, main)
         return QueryOutcome(tuple(main), _merge_unknowns(unknowns))
 

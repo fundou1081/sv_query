@@ -54,13 +54,15 @@ def test_scope_driver_dispositions_account_for_every_edge():
     stats = tracer._endpoint_bind_stats
     assert stats.missing_driver == 0
     assert stats.skipped == 0
-    # P215.4d enumerated delta: the M5 contract writer binds the former typed
-    # children, and 1-bit concat operands now use the whole signal node
-    # (77 -> 79 bound; no fabricated [0] aliases).  Unsupported-specific
-    # reasons are unchanged: function_summary 9, unresolved_source 1,
-    # dynamic_source 1.
-    assert stats.bound == 79
-    assert tags == {"": 79, "function_summary": 9,
+    # [P215.6 F1 -> F7 baseline] Enumerated delta: typed expression/member/
+    # cross-module bit production adds 8 newly-bound DRIVER facts (79 -> 87;
+    # 3 further edges keep unsupported-specific reasons).  Per-kind delta vs
+    # P215.4d: regular/completed contracts 79 -> 87 facts; function_summary 9,
+    # unresolved_source 1, dynamic_source 1 unchanged.  Negative control:
+    # ``_assert_dispositioned`` above still proves every DRIVER edge is bound or
+    # explicitly unsupported (no orphan).
+    assert stats.bound == 87
+    assert tags == {"": 87, "function_summary": 9,
                     "unresolved_source": 1, "dynamic_source": 1}
     assert stats.bound + stats.unsupported == sum(tags.values())
 
@@ -71,10 +73,12 @@ def test_struct_driver_dispositions():
     _assert_dispositioned(graph)
     tags = Counter(get_resolved_driver(edge).unsupported
                    for edge in _driver_edges(graph))
-    # P215.4d Phase 0B (enumerated delta): the 16 synthesized struct-copy bit
-    # children now carry the M5 typed-edge contract, so all 22 DRIVER edges have
-    # a complete contract (6 -> 22 bound, 16 -> 0 missing_driver).
-    assert tags == {"": 22}
+    # [P215.6 F1 -> F7 baseline] Typed struct-member production adds 16 bit
+    # DRIVER facts to the P215.4d 22 (22 -> 38), all with a complete contract
+    # (missing_driver 0). Per-kind: no new unsupported reasons; the delta is
+    # entirely the typed member/bit children of the struct copy. Negative
+    # control: ``_assert_dispositioned`` above still proves no orphan edge.
+    assert tags == {"": 38}
     # Proof the newly-bound edges follow the single applicability authority:
     # the bus member copy is typed under Option A; the coarse member output
     # copy is not.

@@ -150,13 +150,15 @@ class TestFanoutExprBits:
     def test_add_suffix_bits(self):
         """[P215.6 F1 re-pin] Add stays non-bitwise (carry) -> explicit unknown.
 
-        Old: no concat destination bits + bit_node_missing. New: the concat
-        whole-bus fact ``ta`` is the canonical load (one assignment, M3), and
-        the Add expression itself remains legacy_expression_mapping.
+        [P215.6 F1] Restored coarse-substitution guard: the single-bit concat
+        load stays per-bit ``ta[1]`` and never substitutes the coarse ``ta``
+        bus.  The Add expression itself remains explicit unknown
+        (legacy_expression_mapping; Add is not same-index bitwise).
         """
         tr = _build(ADD_BITS)
         ids = _ids(tr, "top.a[1]", kind="fanout")
-        assert ids == {"top.ta"}
+        assert "top.ta" not in ids
+        assert ids == {"top.ta[1]"}
         out = tr.trace_fanout_outcome("top.a[1]")
         assert out.unknown.kind == "legacy_expression_mapping"
 

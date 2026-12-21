@@ -1069,6 +1069,18 @@ class SignalTraversal(ExprBitMapper):
                 out.append(nid)
         return out
 
+    def _structural_concat_child_covers(self, src: str, dst: str) -> bool:
+        """A structural coarse concat edge is represented by its bit child."""
+        for nid in self.graph.nodes():
+            node = self.graph.get_node(nid)
+            if node is None or getattr(node, "parent", None) != dst:
+                continue
+            for edge in self.graph.get_edges(src, nid):
+                if (edge.kind == EdgeKind.DRIVER
+                        and (edge.extra or {}).get("concat_materialized")):
+                    return True
+        return False
+
     def _is_concat_expression_edge(self, edge) -> bool:
         ir = self._edge_expression_ir(edge)
         if ir is None:
@@ -1109,11 +1121,13 @@ class SignalTraversal(ExprBitMapper):
             if (bit_index is not None and edge is not None
                     and edge.kind == EdgeKind.DRIVER and edge.source is not None):
                 if self._is_concat_expression_edge(edge):
-                    node = self.graph.get_node(succ)
-                    if (node is not None and node.id not in seen_ids
-                            and self._in_scope(node.id, scope_prefix)):
-                        loads.append(node)
-                        seen_ids.add(node.id)
+                    mapped, _kind = self._expr_dst_bits_outcome(edge, bit_index)
+                    if mapped and len(set(mapped)) > 1:
+                        node = self.graph.get_node(succ)
+                        if (node is not None and node.id not in seen_ids
+                                and self._in_scope(node.id, scope_prefix)):
+                            loads.append(node)
+                            seen_ids.add(node.id)
                     continue
                 mapped, kind = self._expr_dst_bits_outcome(edge, bit_index)
                 if mapped is None:
@@ -1134,6 +1148,9 @@ class SignalTraversal(ExprBitMapper):
                     continue
 
             node = self.graph.get_node(succ)
+            if (node and edge is not None and edge.source is None
+                    and self._structural_concat_child_covers(signal_id, succ)):
+                continue
             if node and node.id not in seen_ids and self._in_scope(node.id, scope_prefix):
                 loads.append(node)
                 seen_ids.add(node.id)
@@ -1255,14 +1272,16 @@ class SignalTraversal(ExprBitMapper):
             if (bit_index is not None and edge is not None
                     and edge.kind == EdgeKind.DRIVER and edge.source is not None):
                 if self._is_concat_expression_edge(edge):
-                    node = self.graph.get_node(dst)
-                    if node and node.id not in seen_ids:
-                        loads.append(node)
-                    if dst in self.graph.nodes():
-                        self._trace_loads_recursive(
-                            dst, loads, seen_ids, current_depth + 1, max_depth,
-                            allowed_kinds, allow_cross_module, scope_prefix,
-                            unknowns=unknowns)
+                    mapped, _kind = self._expr_dst_bits_outcome(edge, bit_index)
+                    if mapped and len(set(mapped)) > 1:
+                        node = self.graph.get_node(dst)
+                        if node and node.id not in seen_ids:
+                            loads.append(node)
+                        if dst in self.graph.nodes():
+                            self._trace_loads_recursive(
+                                dst, loads, seen_ids, current_depth + 1,
+                                max_depth, allowed_kinds, allow_cross_module,
+                                scope_prefix, unknowns=unknowns)
                     continue
                 mapped, kind = self._expr_dst_bits_outcome(edge, bit_index)
                 if mapped is None:
@@ -1289,6 +1308,9 @@ class SignalTraversal(ExprBitMapper):
                     # back to the coarse destination when a mapped bit is absent.
                     continue
             node = self.graph.get_node(dst)
+            if (node and edge is not None and edge.source is None
+                    and self._structural_concat_child_covers(signal_id, dst)):
+                continue
             if node and node.id not in seen_ids:
                 loads.append(node)
             if dst in self.graph.nodes():
