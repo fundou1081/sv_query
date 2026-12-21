@@ -1,10 +1,7 @@
 """Fanout target resolution including P215.4e connection provenance."""
 from __future__ import annotations
 
-from .connection_provenance import (
-    connection_unknown,
-    is_top_boundary_connection_target,
-)
+from .connection_provenance import connection_unknown
 from .expr_bit_mapping import packed_member_unknown_parent
 from .query_provenance import (
     DYNAMIC_INDEX_UNKNOWN,
