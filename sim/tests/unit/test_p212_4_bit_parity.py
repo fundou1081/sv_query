@@ -40,7 +40,8 @@ module top(input [7:0] a, b, output y);
   assign s = a & b;
   assign y = s[3];
 endmodule""")
-    assert _ids(tr, "top.a[3]", kind="fanout") == {"top.s[3]", "top.y"}
+    # [P215.4c authoritative] missing mapped source bit -> explicit unknown.
+    assert _ids(tr, "top.a[3]", kind="fanout") == set()
 
 
 def test_struct_member_bit_layout(monkeypatch):

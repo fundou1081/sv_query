@@ -72,6 +72,8 @@ REASON_RANK = {
 
 MARKER_ONLY_KINDS = frozenset({"dynamic_index", "function_call", "runtime_system_call"})
 DYNAMIC_INDEX_UNKNOWN = "dynamic_index"
+UNKNOWN_LAYOUT_UNKNOWN = "unknown_layout"
+STRUCTURAL_UNKNOWN_KINDS = frozenset({UNKNOWN_LAYOUT_UNKNOWN, DYNAMIC_INDEX_UNKNOWN})
 ALL_QUERY_UNKNOWN_KINDS = frozenset(REASON_TEXT)
 NEW_QUERY_UNKNOWN_KINDS = frozenset(ALL_QUERY_UNKNOWN_KINDS - MARKER_ONLY_KINDS)
 CLAIM_ONLY_UNKNOWN_KINDS = frozenset({"unresolved_endpoint", "unverifiable"})
@@ -1170,6 +1172,41 @@ def _missing_target_unknown(graph, base_node, suffix: str) -> tuple[str, QueryUn
     return _missing_bit_unknown(base_node, suffix)
 
 
+
+
+
+
+def _exact_unknown_parent(graph, text):
+    exact = _get_node(graph, text)
+    parent = getattr(exact, "parent", None) if exact is not None else None
+    if not parent:
+        return None
+    layout = classify_node(graph, parent).unknown
+    extra = _extra(exact) if exact is not None else {}
+    if (layout is None or layout.kind != UNKNOWN_LAYOUT_UNKNOWN
+            or extra.get("packed_member") or extra.get("array_element")
+            or _has_array_ancestor(graph, parent)):
+        return None
+    return TargetOutcome(text, text, "unresolved_layout", True, None,
+                         make_unknown("unresolved_layout"))
+
+def _has_array_ancestor(graph, node_id: str) -> bool:
+    cur = _get_node(graph, node_id)
+    seen = set()
+    while cur is not None and cur.id not in seen:
+        seen.add(cur.id)
+        extra = _extra(cur)
+        if extra.get("array_element") or extra.get("is_array"):
+            return True
+        cur = _get_node(graph, getattr(cur, "parent", None) or "")
+    return False
+
+def unknown_forces_uncertain(unknown) -> bool:
+    if unknown is None:
+        return False
+    return unknown.kind not in STRUCTURAL_UNKNOWN_KINDS
+
+
 def _existing_target(graph, raw: str, node_id: str, resolution: str) -> TargetOutcome:
     node = _get_node(graph, node_id)
     layout = classify_node(graph, node_id) if node is not None else NodeLayout("unknown")
@@ -1220,6 +1257,8 @@ def _packed_member_bit_target(graph, base_node, suffix):
     """Map a requested member bit through nested declared member spans."""
     if not _extra(base_node).get("packed_member") or _suffix_kind(suffix) != "bit":
         return None
+    if classify_node(graph, base_node).unknown is not None:
+        return None
     try:
         index = int(suffix[1:-1])
     except ValueError:
@@ -1237,11 +1276,14 @@ def _resolve_from_base(graph, text, suffix, base_outcome, nodes):
     if not (base_outcome.ok and base_outcome.resolved_signal):
         return None
     candidate = base_outcome.resolved_signal + suffix
-    if candidate in nodes:
-        return _existing_target(graph, text, candidate, "relative")
     base_node = _get_node(graph, base_outcome.resolved_signal)
     if base_node is None:
         return TargetOutcome(text, None, "not_found", False, None, None)
+    if classify_node(graph, base_node).unknown is not None:
+        return TargetOutcome(text, candidate, "unresolved_layout", True, None,
+                             make_unknown("unresolved_layout"))
+    if candidate in nodes:
+        return _existing_target(graph, text, candidate, "relative")
     member_bit = _packed_member_bit_target(graph, base_node, suffix)
     if member_bit is not None:
         return _existing_target(graph, text, member_bit, "bit_parent")
@@ -1298,7 +1340,9 @@ def resolve_target(graph, raw: str, *, accept_unique_segment_gap: bool = False) 
         text = text[len("$root."):]
     nodes = set(graph.nodes())
     if text in nodes:
-        return _existing_target(graph, text, text, "exact")
+        guarded = _exact_unknown_parent(graph, text)
+        return guarded if guarded is not None else _existing_target(
+            graph, text, text, "exact")
 
     base_outcome: TargetOutcome | None = None
     split = _split_suffix(text)

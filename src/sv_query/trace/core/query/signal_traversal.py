@@ -605,7 +605,7 @@ class SignalTraversal(ExprBitMapper):
             return "none", [], None
         ids = [sid for sid in mapped if self.graph.get_node(sid) is not None]
         if len(ids) != len(mapped):
-            return "unknown", ids, "unsupported_expression_mapping"
+            return "unknown", ids, "legacy_expression_mapping"
         return "mapped", ids, None
 
     def _trace_direct_driver_edge(self, src, edge, signal_id, bit_filter,
@@ -683,7 +683,7 @@ class SignalTraversal(ExprBitMapper):
                     unknowns=unknowns)
             if missing:
                 dep = [psrc] if psrc in self.graph.nodes() else []
-                _record_unknown(unknowns, "unsupported_expression_mapping", dep)
+                _record_unknown(unknowns, "legacy_expression_mapping", dep)
 
     def _handle_self_loop(self, src, drivers):
         """自环分两类：internal 标记 = 实例端口占位（跳过）；其他 = 真自依赖（保留）。"""
@@ -758,19 +758,28 @@ class SignalTraversal(ExprBitMapper):
         return False
 
     def _is_coarse_port_bit_source(self, node, parent, dst_id) -> bool:
-        if node is None or not parent:
-            return False
-        if getattr(node, "parent_bit_start", None) is None:
-            return False
-        parent_node = self.graph.get_node(parent)
-        if parent_node is None or not getattr(parent_node, "is_port", False):
+        if node is None or not parent or not self._port_bit(node, parent):
             return False
         if not self._parent_has_bus_driver(parent):
             return False
+        dst_bit = self._port_bit_dst(dst_id)
+        src_bit = getattr(node, "parent_bit_start", None)
+        return src_bit is not None and dst_bit is not None and src_bit == dst_bit
+
+    def _port_bit(self, node, parent: str) -> bool:
+        parent_node = self.graph.get_node(parent)
+        return (getattr(node, "parent_bit_start", None) is not None
+                and parent_node is not None
+                and getattr(parent_node, "is_port", False))
+
+    def _port_bit_dst(self, dst_id):
         dst_node = self.graph.get_node(dst_id) if dst_id else None
         dst_parent = getattr(dst_node, "parent", None) if dst_node is not None else None
-        return bool(dst_parent
-                    and getattr(self.graph.get_node(dst_parent), "is_port", False))
+        if not dst_parent:
+            return None
+        pnode = self.graph.get_node(dst_parent)
+        return getattr(dst_node, "parent_bit_start", None) if (
+            pnode is not None and getattr(pnode, "is_port", False)) else None
 
     def _dispatch_connection_source(self, node, kind, args):
         src, drivers, seen_ids, _cur, _max, _cross, unknowns = args

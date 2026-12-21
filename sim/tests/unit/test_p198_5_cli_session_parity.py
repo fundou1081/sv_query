@@ -32,8 +32,10 @@ def test_cli_session_bit_fanin_parity(tmp_path):
     sv = _fixture(tmp_path)
     cli = _cli("drivers", "top.y[2]", "--file", str(sv))["signals"][0]
     session = GraphSession(file=str(sv)).drivers("top.y[2]")
-    assert session["count"] == cli["count"] == 1
-    assert [d["id"] for d in session["drivers"]] == [d["id"] for d in cli["drivers"]]
+    # [P215.4c authoritative] shift destination bit is not materialized:
+    # explicit unknown, empty exact drivers; CLI/session stay in parity.
+    assert session["count"] == cli["count"] == 0
+    assert session["drivers"] == cli["drivers"] == []
 
 
 def test_cli_session_bit_fanout_parity(tmp_path):

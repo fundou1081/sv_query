@@ -644,6 +644,20 @@ def shadow_diff(ctx: GraphBuildContext) -> ShadowDiff:
     return _mapping_diff(ctx.graph, plan, expected)
 
 
+def _materializable_ir(store, expr_id):
+    try:
+        ir = store.get(expr_id)
+    except KeyError:
+        return None
+    root = ir
+    while root.op == "Cast" and root.children:
+        root = root.children[0]
+    return ir if root.op in _MATERIALIZABLE_EXPR_OPS else None
+
+
+_MATERIALIZABLE_EXPR_OPS = frozenset({"And", "Or", "Xor", "Xnor", "Ternary", "Concat", "Slice"})
+
+
 def _materialize_dst_and_consts(graph, dst_specs, ir) -> int:
     from ...bit_mapping import constant_bits
 
@@ -658,19 +672,6 @@ def _materialize_dst_and_consts(graph, dst_specs, ir) -> int:
     return added
 
 
-def _materialize_source_bits(graph, driver) -> int:
-    if driver is None:
-        return 0
-    added = 0
-    for ref in driver.refs:
-        if ref.dynamic or ref.select is not None:
-            continue
-        for spec in (_signal_bit_specs(graph, ref.base_id or ref.id) or ()):
-            if spec.id not in graph.nodes() and _ensure_bit_node(graph, spec):
-                added += 1
-    return added
-
-
 def materialize_expression_facts(graph, edge: TraceEdge) -> int:
     """Create structural destination/constant/source bit nodes for a coarse expression.
 
@@ -678,19 +679,17 @@ def materialize_expression_facts(graph, edge: TraceEdge) -> int:
     identities the shared ``bit_mapping`` authority can name, so typed-first
     query traversal has endpoints to resolve.
     """
-    if edge.kind != EdgeKind.DRIVER or not getattr(edge, "expr_id", ""):
-        return 0
-    if getattr(edge, "precision", None) not in (Precision.COARSE, None):
-        return 0
-    if edge.dst_end is None:
-        return 0
-    dst_specs = endpoint_bit_specs(graph, edge.dst_end) or []
+    dst_specs = _expression_dst_specs(graph, edge)
     store = getattr(graph, "expression_store", None)
     if not dst_specs or store is None:
         return 0
-    try:
-        ir = store.get(edge.expr_id)
-    except KeyError:
-        return 0
-    added = _materialize_dst_and_consts(graph, dst_specs, ir)
-    return added + _materialize_source_bits(graph, get_resolved_driver(edge))
+    ir = _materializable_ir(store, edge.expr_id)
+    return 0 if ir is None else _materialize_dst_and_consts(graph, dst_specs, ir)
+
+
+def _expression_dst_specs(graph, edge):
+    if edge.kind != EdgeKind.DRIVER or not getattr(edge, "expr_id", ""):
+        return []
+    if getattr(edge, "precision", None) not in (Precision.COARSE, None):
+        return []
+    return endpoint_bit_specs(graph, edge.dst_end) or [] if edge.dst_end else []

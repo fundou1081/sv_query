@@ -15,6 +15,7 @@ from .query_provenance import (
     resolve_target,
     semantic_bit_index,
     semantic_node_precision,
+    unknown_forces_uncertain,
 )
 from .signal_targets import fanin_precheck, resolve_fanout_target
 from .signal_traversal import SignalTraversal
@@ -71,19 +72,14 @@ def _promote_concat_bus_loads(graph, nodes: list) -> list:
         if parent and _concat_child_covered(graph, node.id):
             counts[parent] = counts.get(parent, 0) + 1
     promoted = {p for p, n in counts.items() if n > 1}
-    if not promoted:
-        return nodes
-    out = [n for n in nodes if _node_parent(graph, n.id) not in promoted]
+    ids = {n.id for n in nodes} | promoted
+    out = [n for n in nodes if _node_parent(graph, n.id) not in promoted
+           and not (_node_parent(graph, n.id) in ids
+                    and _concat_child_covered(graph, n.id))]
     out.extend(graph.get_node(p) for p in promoted if graph.get_node(p) is not None)
     return out
 
 
-def _dedup_concat_child_loads(graph, nodes: list) -> list:
-    """One concat assignment: drop materialized bit loads covered by the bus."""
-    ids = {n.id for n in nodes}
-    return [n for n in nodes
-            if not (_node_parent(graph, n.id) in ids
-                    and _concat_child_covered(graph, n.id))]
 
 
 class SignalTracer(SignalTraversal):
@@ -95,7 +91,7 @@ class SignalTracer(SignalTraversal):
                     outcome: QueryOutcome | None = None,
                     precision: str | None = None) -> str:
         if outcome is not None:
-            if not outcome.nodes:
+            if not outcome.nodes or unknown_forces_uncertain(outcome.unknown):
                 return "uncertain"
             drivers = list(outcome.nodes)
         elif not drivers:
@@ -138,7 +134,7 @@ class SignalTracer(SignalTraversal):
         precision = "unknown" if fin.unknown is not None else layout.precision
         confidence = self._confidence(
             signal_id, list(fin.nodes), fin, precision=precision)
-        if not fin.nodes:
+        if not fin.nodes or unknown_forces_uncertain(fin.unknown):
             confidence, precision = "uncertain", "unknown"
         return SignalChain(root=signal_id, drivers=list(fin.nodes),
                            loads=list(fan.nodes), confidence=confidence,
@@ -195,7 +191,6 @@ class SignalTracer(SignalTraversal):
                 main.append(n)
                 seen.add(n.id)
         main = _promote_concat_bus_loads(self.graph, main)
-        main = _dedup_concat_child_loads(self.graph, main)
         return QueryOutcome(tuple(main), _merge_unknowns(unknowns))
 
     @staticmethod
@@ -461,7 +456,7 @@ class SignalTracer(SignalTraversal):
         precision = "unknown" if fin.unknown is not None else layout.precision
         confidence = self._confidence(
             signal_id, [d.node for d in driver_infos], fin, precision=precision)
-        if not fin.nodes:
+        if not fin.nodes or unknown_forces_uncertain(fin.unknown):
             confidence = "uncertain"
         return DriverChain(root=signal_id, drivers=driver_infos,
                            loads=list(fan.nodes), confidence=confidence,

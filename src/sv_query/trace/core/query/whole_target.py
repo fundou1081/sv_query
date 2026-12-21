@@ -41,16 +41,24 @@ def _typed_parent_source_facts(graph, target_id, nodes):
             continue
         if parent in seen:
             continue
-        if not any(edge.kind == EdgeKind.DRIVER
-                   for ps in graph.predecessors(parent)
-                   for edge in graph.get_edges(ps, parent)):
+        if not _scalar_bus_with_driver(graph, parent):
             continue
-        pnode = graph.get_node(parent)
-        if pnode is not None:
-            out.append(pnode)
-            seen.add(parent)
+        out.append(graph.get_node(parent))
+        seen.add(parent)
     return out
 
+
+
+
+def _scalar_bus_with_driver(graph, parent: str) -> bool:
+    pnode = graph.get_node(parent)
+    width = getattr(pnode, "width", None) if pnode is not None else None
+    if not (isinstance(width, (tuple, list)) and len(width) >= 2
+            and int(width[0]) == int(width[1])):
+        return False
+    return any(edge.kind == EdgeKind.DRIVER
+               for ps in graph.predecessors(parent)
+               for edge in graph.get_edges(ps, parent))
 
 def finalize_fanin_result(graph, target_id, result, append_control=None):
     """M3 post-projection: control drivers, base-child dedup, override projection."""
