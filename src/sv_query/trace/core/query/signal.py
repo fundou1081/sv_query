@@ -52,28 +52,23 @@ def _merge_unknowns(unknowns: list) -> QueryUnknown | None:
     return merged
 
 
-def _dedup_concat_child_loads(graph, nodes: list) -> list:
-    """One concat assignment: drop materialized bit loads covered by the bus.
+def _concat_child_covered(graph, node_id: str) -> bool:
+    for src in graph.predecessors(node_id):
+        for edge in graph.get_edges(src, node_id):
+            if (edge.extra or {}).get("concat_materialized"):
+                return True
+    return False
 
-    A ``concat_materialized`` child edge and the coarse edge to its parent bus
-    are one assignment (M3); the canonical load fact is the parent bus.
-    """
+
+def _dedup_concat_child_loads(graph, nodes: list) -> list:
+    """One concat assignment: drop materialized bit loads covered by the bus."""
     ids = {n.id for n in nodes}
     kept = []
     for node in nodes:
         node_data = graph.get_node(node.id)
         parent = getattr(node_data, "parent", None) if node_data is not None else None
-        if parent and parent in ids:
-            covered = False
-            for src in graph.predecessors(node.id):
-                for edge in graph.get_edges(src, node.id):
-                    if (edge.extra or {}).get("concat_materialized"):
-                        covered = True
-                        break
-                if covered:
-                    break
-            if covered:
-                continue
+        if parent and parent in ids and _concat_child_covered(graph, node.id):
+            continue
         kept.append(node)
     return kept
 

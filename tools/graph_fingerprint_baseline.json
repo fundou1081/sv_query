@@ -1,7 +1,7 @@
 {
   "fixtures": {
     "golden_mini": {
-      "graph_sha": "68843dc2fe7f14d87e8f1b91482852b088baab7d45e2451055a79d773dda4321",
+      "graph_sha": "aaed1ef753f3b03295df8cbfd2016320388da8480347c120a1e594231d487007",
       "query_sha": "7222f1f5cf810ffd7e16c2c8055fbf2cfff2416956fec8001343bc6eabc3f833",
       "stage_order": [
         "configure_instances",
@@ -9,7 +9,6 @@
         "extract_edges",
         "special_signals",
         "bit_nodes",
-        "typed_applicability",
         "array_elements",
         "struct_members",
         "struct_assigns",
@@ -24,6 +23,7 @@
         "gen_block_map",
         "expression_ir",
         "packed_member_layout",
+        "typed_applicability",
         "dynamic_provenance",
         "function_calls",
         "runtime_system_calls"

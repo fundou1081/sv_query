@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 
 from ..graph.contracts import CONTROL_EDGE_KINDS, DATA_EDGE_KINDS
+from ..graph.endpoints import Precision
 from ..graph.models import EdgeKind, NodeKind, TraceNode
 from .bit_algebra import node_width
 from .bit_drivers import (
@@ -19,6 +20,7 @@ from .expr_bit_mapping import (
     packed_member_source_participates,
 )
 from .query_provenance import (
+    DYNAMIC_INDEX_UNKNOWN,
     classify_node,
     driver_contract_unknown,
     is_dynamic_index,
@@ -54,7 +56,7 @@ def _record_unknown(unknowns: list | None, kind: str, deps=()) -> None:
 
 def _load_unknown_blocks(layout) -> bool:
     """Dynamic reads keep their unknown flag but still expose direct loads."""
-    return layout.unknown is not None and layout.unknown.kind != "dynamic_index"
+    return layout.unknown is not None and layout.unknown.kind != DYNAMIC_INDEX_UNKNOWN
 
 
 class SignalTraversal(ExprBitMapper):
@@ -721,6 +723,48 @@ class SignalTraversal(ExprBitMapper):
                                           max_depth, allow_cross_module,
                                           unknowns=unknowns)
 
+    def _parent_has_bus_driver(self, parent: str) -> bool:
+        for ps in self.graph.predecessors(parent):
+            for pe in self.graph.get_edges(ps, parent):
+                if (pe.kind == EdgeKind.DRIVER
+                        and getattr(pe, "precision", None) is not None
+                        and pe.precision is not Precision.BIT):
+                    return True
+        return False
+
+    def _is_coarse_port_bit_source(self, node, parent, dst_id) -> bool:
+        if node is None or not parent:
+            return False
+        if getattr(node, "parent_bit_start", None) is None:
+            return False
+        parent_node = self.graph.get_node(parent)
+        if parent_node is None or not getattr(parent_node, "is_port", False):
+            return False
+        if not self._parent_has_bus_driver(parent):
+            return False
+        dst_node = self.graph.get_node(dst_id) if dst_id else None
+        dst_parent = getattr(dst_node, "parent", None) if dst_node is not None else None
+        return bool(dst_parent
+                    and getattr(self.graph.get_node(dst_parent), "is_port", False))
+
+    def _dispatch_connection_source(self, node, kind, args):
+        src, drivers, seen_ids, _cur, _max, _cross, unknowns = args
+        if kind == "CONST" or (node is not None and node.kind == NodeKind.CONST):
+            # P215.4e: a canonical literal source is an exact leaf fact.
+            if node.id not in seen_ids:
+                drivers.append(node)
+                seen_ids.add(node.id)
+            return
+        if kind == "PORT_OUT" and (node.extra or {}).get("connection_record_id"):
+            self._handle_port_out_source(*args)
+        elif kind == "PORT_IN":
+            self._handle_port_in_source(*args)
+        elif kind == "SIGNAL":
+            self._handle_wire_source(*args)
+        else:
+            self._recurse_if_unseen(src, drivers, seen_ids, args[3] + 1,
+                                    args[4], args[5], unknowns)
+
     def _handle_connection_source(self, src, drivers, seen_ids,
                                   current_depth, max_depth, allow_cross_module,
                                   unknowns=None, dst_id=None):
@@ -730,49 +774,16 @@ class SignalTraversal(ExprBitMapper):
         args = (src, drivers, seen_ids, current_depth, max_depth,
                 allow_cross_module, unknowns)
         parent = getattr(node, "parent", None) if node is not None else None
-        parent_node = self.graph.get_node(parent) if parent else None
-        bus_copied = False
-        if parent_node is not None:
-            for ps in self.graph.predecessors(parent):
-                for pe in self.graph.get_edges(ps, parent):
-                    if (pe.kind == EdgeKind.DRIVER
-                            and getattr(pe, "precision", None) is not None
-                            and pe.precision.name != "BIT"):
-                        bus_copied = True
-                        break
-                if bus_copied:
-                    break
-        dst_node = self.graph.get_node(dst_id) if dst_id else None
-        dst_parent = getattr(dst_node, "parent", None) if dst_node is not None else None
-        dst_port_bit = bool(
-            dst_parent and getattr(self.graph.get_node(dst_parent), "is_port", False))
-        if (parent_node is not None and getattr(parent_node, "is_port", False)
-                and getattr(node, "parent_bit_start", None) is not None
-                and bus_copied and dst_port_bit):
+        if self._is_coarse_port_bit_source(node, parent, dst_id):
             # P215.1 pure-bus port connection stays coarse: the declared port
             # bus is the canonical source; do not descend through its typed
             # bit children.
-            if parent not in seen_ids:
+            parent_node = self.graph.get_node(parent)
+            if parent not in seen_ids and parent_node is not None:
                 drivers.append(parent_node)
                 seen_ids.add(parent)
             return
-        if kind == "CONST" or (node is not None and node.kind == NodeKind.CONST):
-            # P215.4e: a canonical literal source on a CONNECTION edge is an
-            # exact driver fact at both depth1 and default depth (never recurse
-            # into a literal).
-            if node.id not in seen_ids:
-                drivers.append(node)
-                seen_ids.add(node.id)
-            return
-        if kind == "PORT_OUT" and src.count(".") >= 2:
-            self._handle_port_out_source(*args)
-        elif kind == "PORT_IN":
-            self._handle_port_in_source(*args)
-        elif kind == "SIGNAL":
-            self._handle_wire_source(*args)
-        else:
-            self._recurse_if_unseen(src, drivers, seen_ids, current_depth + 1,
-                                    max_depth, allow_cross_module, unknowns)
+        self._dispatch_connection_source(node, kind, args)
 
     def _handle_port_out_source(self, src, drivers, seen_ids,
                                 current_depth, max_depth, allow_cross_module,
@@ -1050,13 +1061,11 @@ class SignalTraversal(ExprBitMapper):
     def _dynamic_element_children(self, signal_id: str) -> list[str]:
         """Dynamic element nodes representing reads of an array base."""
         out = []
-        prefix = signal_id + "["
         for nid in self.graph.nodes():
-            if not nid.startswith(prefix) or not is_dynamic_index(nid):
+            if not is_dynamic_index(nid):
                 continue
             node = self.graph.get_node(nid)
-            parent = getattr(node, "parent", None) if node is not None else None
-            if parent in (signal_id, None):
+            if node is not None and getattr(node, "parent", None) == signal_id:
                 out.append(nid)
         return out
 

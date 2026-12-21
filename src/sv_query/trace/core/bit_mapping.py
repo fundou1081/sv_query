@@ -254,60 +254,23 @@ def input_output_bits(expr: Expr, source: str, bit: int) -> list[int] | None:
 _BINARY_OPS = frozenset({"And", "Or", "Xor", "Xnor"})
 
 
-def _parse_literal_token(text: str):
-    """Return (width, value, signed) for a literal token, or None.
-
-    Unsized decimal literals are size-32 signed per SystemVerilog.
-    """
-    tok = (text or "").strip().replace("_", "")
-    if not tok:
+def _cast_literal_bit(expr, out_bit: int) -> str | None:
+    if not expr.children:
         return None
-    quote = tok.find("'")
-    if quote < 0:
-        try:
-            value = int(tok, 10)
-        except ValueError:
-            return None
-        return 32, value & 0xFFFFFFFF, True
-    head, body = tok[:quote], tok[quote + 1:]
-    sign = 1
-    if head.startswith("-"):
-        sign, head = -1, head[1:]
-    try:
-        width = int(head)
-    except ValueError:
-        return None
-    if width <= 0 or len(body) < 2:
-        return None
-    signed = body[:1] in ("s", "S")
-    if signed:
-        body = body[1:]
-    base = {"b": 2, "o": 8, "d": 10, "h": 16}.get(body[0].lower())
-    if base is None:
-        return None
-    try:
-        value = int(body[1:], base) * sign
-    except ValueError:
-        return None
-    return width, value & ((1 << width) - 1), signed
+    child = expr.children[0]
+    if child.width is not None and out_bit >= child.width:
+        if child.signed:
+            return _literal_bit(child, child.width - 1)
+        return "1'b0"
+    return _literal_bit(child, out_bit)
 
 
-def _literal_bit(expr, out_bit: int) -> str | None:
-    if expr.op == "Cast":
-        if not expr.children:
-            return None
-        child = expr.children[0]
-        if (child.width is not None and out_bit >= child.width):
-            if child.signed:
-                return _literal_bit(child, child.width - 1)
-            return "1'b0"
-        return _literal_bit(child, out_bit)
-    if expr.op != "Literal":
-        return None
-    parsed = _parse_literal_token(expr.literal)
+def _token_literal_bit(token: str, out_bit: int) -> str | None:
+    from .query.bit_algebra import parse_const_token
+    parsed = parse_const_token(token)
     if parsed is None:
         return None
-    width, value, signed = parsed
+    value, width, signed = parsed
     if out_bit >= width:
         if signed and width > 0:
             return f"1'b{(value >> (width - 1)) & 1}"
@@ -315,6 +278,14 @@ def _literal_bit(expr, out_bit: int) -> str | None:
     if out_bit < 0:
         return None
     return f"1'b{(value >> out_bit) & 1}"
+
+
+def _literal_bit(expr, out_bit: int) -> str | None:
+    if expr.op == "Cast":
+        return _cast_literal_bit(expr, out_bit)
+    if expr.op != "Literal":
+        return None
+    return _token_literal_bit(expr.literal, out_bit)
 
 
 def constant_bits(expr: Expr, out_bit: int) -> list[str] | None:

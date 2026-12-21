@@ -163,12 +163,12 @@ def _parse_literal(text: str) -> tuple[int, int, bool] | None:
     """
     split = _split_literal(text)
     if split is None:
-        token = (text or "").strip().replace("_", "")
-        try:
-            value = int(token, 10)
-        except ValueError:
+        from ...query.bit_algebra import parse_const_token
+        parsed = parse_const_token(text)
+        if parsed is None:
             return None
-        return 32, value & 0xFFFFFFFF, True
+        value, width, signed = parsed
+        return width, value, signed
     width, body, sign = split
     signed = body[:1] == "s" or body[:1] == "S"
     if signed:
@@ -303,6 +303,26 @@ def _skip_compile_edge(edge) -> bool:
             or extra.get("typed_parent") is not None)
 
 
+def _compile_literal_or_repeat(graph, edge: TraceEdge):
+    if _destination_layout_refused(get_resolved_driver(edge)):
+        return []
+    if isinstance(edge.src_end, LiteralRef):
+        return _compile_literal(graph, edge)
+    return _compile_repeat(graph, edge)
+
+
+def _precision_allows_compile(edge: TraceEdge) -> bool:
+    driver = get_resolved_driver(edge)
+    if edge.precision in (Precision.BIT, Precision.BUS):
+        return True
+    if driver is None or not driver.direct_copy:
+        return False
+    refs = list(driver.refs)
+    if driver.dst_ref is not None:
+        refs.append(driver.dst_ref)
+    return not any(ref.dynamic for ref in refs)
+
+
 def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
     if _skip_compile_edge(edge):
         return None
@@ -311,22 +331,8 @@ def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
     if _has_unexpandable_packed_ref(get_resolved_driver(edge)):
         return []
     if isinstance(edge.src_end, (LiteralRef, RepeatRef)):
-        # Element-only / packed-multidim destination: explicit empty plan before
-        # literal/repeat dispatch (P215.3.2f P1-1/P2-4). No typed bits, legacy
-        # remains the only producer for this shape.
-        if _destination_layout_refused(get_resolved_driver(edge)):
-            return []
-        if isinstance(edge.src_end, LiteralRef):
-            return _compile_literal(graph, edge)
-        return _compile_repeat(graph, edge)
-    driver = get_resolved_driver(edge)
-    refs = list(driver.refs) if driver is not None else []
-    if driver is not None and driver.dst_ref is not None:
-        refs.append(driver.dst_ref)
-    direct_coarse = (edge.precision == Precision.COARSE
-                     and driver is not None and driver.direct_copy
-                     and not any(ref.dynamic for ref in refs))
-    if edge.precision not in (Precision.BIT, Precision.BUS) and not direct_coarse:
+        return _compile_literal_or_repeat(graph, edge)
+    if not _precision_allows_compile(edge):
         return None
     if edge.src_end is None or edge.dst_end is None:
         return None
@@ -638,13 +644,39 @@ def shadow_diff(ctx: GraphBuildContext) -> ShadowDiff:
     return _mapping_diff(ctx.graph, plan, expected)
 
 
-def materialize_expression_facts(graph, edge: TraceEdge) -> int:
-    """Create structural destination/constant bit nodes for a coarse expression.
+def _materialize_dst_and_consts(graph, dst_specs, ir) -> int:
+    from ...bit_mapping import constant_bits
 
-    This is not a DRIVER producer: it only materializes the declared
-    destination bit identities and the canonical literal bit nodes the shared
-    ``bit_mapping`` authority can name, so typed-first query traversal has
-    endpoints to resolve.  No DRIVER edge is emitted here.
+    added = 0
+    for pos, spec in enumerate(dst_specs):
+        if spec.id not in graph.nodes() and _ensure_bit_node(graph, spec):
+            added += 1
+        for bit in (constant_bits(ir, pos) or ()):
+            if bit not in graph.nodes() and _ensure_bit_node(
+                    graph, BitSpec(bit), literal=True):
+                added += 1
+    return added
+
+
+def _materialize_source_bits(graph, driver) -> int:
+    if driver is None:
+        return 0
+    added = 0
+    for ref in driver.refs:
+        if ref.dynamic or ref.select is not None:
+            continue
+        for spec in (_signal_bit_specs(graph, ref.base_id or ref.id) or ()):
+            if spec.id not in graph.nodes() and _ensure_bit_node(graph, spec):
+                added += 1
+    return added
+
+
+def materialize_expression_facts(graph, edge: TraceEdge) -> int:
+    """Create structural destination/constant/source bit nodes for a coarse expression.
+
+    This is not a DRIVER producer: it only materializes the declared bit
+    identities the shared ``bit_mapping`` authority can name, so typed-first
+    query traversal has endpoints to resolve.
     """
     if edge.kind != EdgeKind.DRIVER or not getattr(edge, "expr_id", ""):
         return 0
@@ -653,32 +685,12 @@ def materialize_expression_facts(graph, edge: TraceEdge) -> int:
     if edge.dst_end is None:
         return 0
     dst_specs = endpoint_bit_specs(graph, edge.dst_end) or []
-    if not dst_specs:
-        return 0
     store = getattr(graph, "expression_store", None)
-    if store is None:
+    if not dst_specs or store is None:
         return 0
     try:
         ir = store.get(edge.expr_id)
     except KeyError:
         return 0
-    from ...bit_mapping import constant_bits
-
-    added = 0
-    for pos, spec in enumerate(dst_specs):
-        if spec.id not in graph.nodes():
-            if _ensure_bit_node(graph, spec):
-                added += 1
-        for bit in (constant_bits(ir, pos) or ()):
-            if bit not in graph.nodes() and _ensure_bit_node(
-                    graph, BitSpec(bit), literal=True):
-                added += 1
-    driver = get_resolved_driver(edge)
-    if driver is not None:
-        for ref in driver.refs:
-            if ref.dynamic or ref.select is not None:
-                continue
-            for spec in (_signal_bit_specs(graph, ref.base_id or ref.id) or ()):
-                if spec.id not in graph.nodes() and _ensure_bit_node(graph, spec):
-                    added += 1
-    return added
+    added = _materialize_dst_and_consts(graph, dst_specs, ir)
+    return added + _materialize_source_bits(graph, get_resolved_driver(edge))

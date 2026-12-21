@@ -71,6 +71,7 @@ REASON_RANK = {
 }
 
 MARKER_ONLY_KINDS = frozenset({"dynamic_index", "function_call", "runtime_system_call"})
+DYNAMIC_INDEX_UNKNOWN = "dynamic_index"
 ALL_QUERY_UNKNOWN_KINDS = frozenset(REASON_TEXT)
 NEW_QUERY_UNKNOWN_KINDS = frozenset(ALL_QUERY_UNKNOWN_KINDS - MARKER_ONLY_KINDS)
 CLAIM_ONLY_UNKNOWN_KINDS = frozenset({"unresolved_endpoint", "unverifiable"})
@@ -1177,18 +1178,47 @@ def _existing_target(graph, raw: str, node_id: str, resolution: str) -> TargetOu
         ok=True, node=node, unknown=layout.unknown)
 
 
-def _packed_member_bit_target(graph, base_node, suffix):
-    """Map a requested member bit through nested declared member spans.
+def _member_parent_guard(graph, parent, parent_node) -> bool:
+    from ..graph.models import EdgeKind
+    from ..semantic.driver_contract import get_resolved_driver
+    if parent_node is None or classify_node(graph, parent_node).unknown is not None:
+        return False
+    for src_id in graph.predecessors(parent):
+        for edge in graph.get_edges(src_id, parent):
+            if edge.kind != EdgeKind.DRIVER:
+                continue
+            driver = get_resolved_driver(edge)
+            if driver is None or driver.unsupported or not driver.direct_copy:
+                return False
+    return True
 
-    ``o.inner.a[1]`` carries no own node; the declared spans climb
-    ``a -> inner -> o`` (``pbe`` + internal index at each level) to the
-    materialized aggregate bit ``o[9]``.  Metadata-only: no node synthesis and
-    no id/name parsing.
-    """
-    if not _extra(base_node).get("packed_member"):
-        return None
-    kind = _suffix_kind(suffix)
-    if kind != "bit":
+
+def _climb_member_bit(graph, base_node, index: int):
+    cur = base_node
+    for _ in range(8):
+        pbs = getattr(cur, "parent_bit_start", None)
+        pbe = getattr(cur, "parent_bit_end", None)
+        parent = getattr(cur, "parent", None)
+        if pbs is None or pbe is None or not parent:
+            return None
+        parent_node = _get_node(graph, parent)
+        width = _width_len(_width_tuple(cur))
+        if width is None or not 0 <= index < width:
+            return None
+        parent_index = min(int(pbs), int(pbe)) + index
+        bit_id = f"{parent}[{parent_index}]"
+        if bit_id in graph.nodes():
+            return bit_id
+        if not _member_parent_guard(graph, parent, parent_node):
+            return None
+        cur = parent_node
+        index = parent_index
+    return None
+
+
+def _packed_member_bit_target(graph, base_node, suffix):
+    """Map a requested member bit through nested declared member spans."""
+    if not _extra(base_node).get("packed_member") or _suffix_kind(suffix) != "bit":
         return None
     try:
         index = int(suffix[1:-1])
@@ -1197,41 +1227,7 @@ def _packed_member_bit_target(graph, base_node, suffix):
     width = _width_len(_width_tuple(base_node))
     if width is None or not 0 <= index < width:
         return None
-    from ..graph.models import EdgeKind
-    from ..semantic.driver_contract import get_resolved_driver
-    cur = base_node
-    depth = 0
-    while depth < 8:
-        depth += 1
-        pbs = getattr(cur, "parent_bit_start", None)
-        pbe = getattr(cur, "parent_bit_end", None)
-        parent = getattr(cur, "parent", None)
-        if pbs is None or pbe is None or not parent:
-            return None
-        parent_node = _get_node(graph, parent)
-        if parent_node is None or classify_node(graph, parent_node).unknown is not None:
-            return None
-        width = _width_len(_width_tuple(cur))
-        if width is None or not 0 <= index < width:
-            return None
-        internal = index
-        parent_index = min(int(pbs), int(pbe)) + internal
-        bit_id = f"{parent}[{parent_index}]"
-        if bit_id in graph.nodes():
-            return bit_id
-        if not _extra(cur).get("packed_member") and not _extra(parent_node).get("packed_member"):
-            return None
-        # Climb only through declared packed members; refuse undecidable parents.
-        for src_id in graph.predecessors(parent):
-            for edge in graph.get_edges(src_id, parent):
-                if edge.kind != EdgeKind.DRIVER:
-                    continue
-                driver = get_resolved_driver(edge)
-                if driver is None or driver.unsupported or not driver.direct_copy:
-                    return None
-        cur = parent_node
-        index = parent_index
-    return None
+    return _climb_member_bit(graph, base_node, index)
 
 
 def _resolve_from_base(graph, text, suffix, base_outcome, nodes):

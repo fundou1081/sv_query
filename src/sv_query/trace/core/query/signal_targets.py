@@ -6,16 +6,27 @@ from .connection_provenance import (
     is_top_boundary_connection_target,
 )
 from .expr_bit_mapping import packed_member_unknown_parent
-from .query_provenance import QueryOutcome, make_unknown, merge_unknown
+from .query_provenance import (
+    DYNAMIC_INDEX_UNKNOWN,
+    QueryOutcome,
+    make_unknown,
+    merge_unknown,
+)
 from .whole_target import packed_unknown_nodes
 
+
+def _fanout_target_unknown(target):
+    unknown = target.unknown
+    if unknown is None or unknown.kind == DYNAMIC_INDEX_UNKNOWN:
+        return None
+    return unknown
 
 def resolve_fanout_target(tracer, signal, module):
     graph = tracer.graph
     signal_id, target = tracer._resolve_query_target(signal, module)
-    if (target.unknown is not None
-            and target.unknown.kind != "dynamic_index"):
-        return signal_id, target, QueryOutcome((), target.unknown)
+    early_unknown = _fanout_target_unknown(target)
+    if early_unknown is not None:
+        return signal_id, target, QueryOutcome((), early_unknown)
     if not target.ok or target.node is None:
         not_found = (target.resolution == "ambiguous"
                      or target.resolution == "not_found")

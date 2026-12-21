@@ -9,7 +9,19 @@ from .bit_algebra import (
     node_width,
     physical_to_lsb_offset,
 )
-from .query_provenance import canonical_child_id, semantic_rel_bit
+from .query_provenance import (
+    canonical_child_id,
+    semantic_rel_bit,
+)
+
+_ACCEPTED_IR_OPS = frozenset({
+    "ShiftLeft", "ShiftRight", "ShiftLeftArithmetic", "ShiftRightArithmetic",
+    "Slice", "Cast", "Ternary", "Concat", "And", "Or", "Xor", "Xnor",
+})
+_XOR_OPS = frozenset({"Xor", "Xnor"})
+_CONST_ZERO_ID = "1'b0"
+_CONST_ONE_ID = "1'b1"
+
 
 
 def _applicability_scalar_matches(extra: dict, edge) -> bool:
@@ -191,6 +203,21 @@ def source_sign_bit(edge, src_node, src_w: int) -> int:
     return max(0, (src_w or 1) - 1) if index is None else index
 
 
+
+
+def _constant_flags(consts) -> tuple[bool, bool]:
+    from .bit_algebra import parse_const_token
+    zero = False
+    ones = False
+    for bit in consts:
+        parsed = parse_const_token(bit)
+        if parsed is None:
+            continue
+        value, width, _signed = parsed
+        zero = zero or value == 0
+        ones = ones or value == (1 << width) - 1
+    return zero, ones
+
 class ExprBitMapper:
     """Mixin: accepted IR expression -> source/destination bit ids."""
 
@@ -300,9 +327,7 @@ class ExprBitMapper:
         node = expr
         while node.op == "Cast" and node.children:
             node = node.children[0]
-        if node.op not in ("ShiftLeft", "ShiftRight", "ShiftLeftArithmetic",
-                           "ShiftRightArithmetic", "Slice", "Cast", "Ternary",
-                           "Concat", "And", "Or", "Xor", "Xnor"):
+        if node.op not in _ACCEPTED_IR_OPS:
             return None, "legacy_expression_mapping"
         return expr, None
 
@@ -451,11 +476,12 @@ class ExprBitMapper:
         if consts is None:
             return ids
         root = ExprBitMapper._ir_root(ir)
-        if root.op == "And" and "1'b0" in consts:
-            return ["1'b0"]
-        if root.op == "Or" and "1'b1" in consts:
-            return ["1'b1"]
-        if root.op in ("Xor", "Xnor") and consts:
+        zero, ones = _constant_flags(consts)
+        if root.op == "And" and zero:
+            return [_CONST_ZERO_ID]
+        if root.op == "Or" and ones:
+            return [_CONST_ONE_ID]
+        if root.op in _XOR_OPS and consts:
             return ids
         out = list(ids)
         for bit in consts:

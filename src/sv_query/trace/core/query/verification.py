@@ -422,6 +422,14 @@ def _subdriver_claim_unknown(graph, target_node, driver_node,
     return _bus_driver_in_list(graph, drivers)
 
 
+
+
+def _control_edge_between(graph, src: str, dst: str) -> bool:
+    for edge in graph.get_edges(src, dst):
+        if edge.kind == EdgeKind.CLOCK or edge.kind == EdgeKind.RESET:
+            return True
+    return False
+
 def verify_driver(tracer, graph, claim: dict, resolve) -> dict:
     sig, drv = claim.get("signal"), claim.get("driver")
     if not sig or not drv:
@@ -438,9 +446,7 @@ def verify_driver(tracer, graph, claim: dict, resolve) -> dict:
     if error is not None:
         return error
     sid, did = starget.node.id, dtarget.node.id
-    clock_edge = any(edge.kind in (EdgeKind.CLOCK, EdgeKind.RESET)
-                     for edge in graph.get_edges(did, sid))
-    if clock_edge:
+    if _control_edge_between(graph, did, sid):
         return claim_result(
             claim, "contradicted",
             reason=f"{did} is a clock/reset control edge, not a data driver of {sid}",
