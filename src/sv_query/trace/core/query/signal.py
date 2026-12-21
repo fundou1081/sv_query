@@ -95,7 +95,7 @@ class SignalTracer(SignalTraversal):
                     outcome: QueryOutcome | None = None,
                     precision: str | None = None) -> str:
         if outcome is not None:
-            if outcome.unknown is not None or not outcome.nodes:
+            if not outcome.nodes:
                 return "uncertain"
             drivers = list(outcome.nodes)
         elif not drivers:
@@ -104,8 +104,12 @@ class SignalTracer(SignalTraversal):
             layout = classify_node(self.graph, signal_id)
             precision = layout.precision
         if precision == "bit":
-            if any(semantic_node_precision(d, self.graph) in ("bus", "constant")
-                   for d in drivers):
+            node = self.graph.get_node(signal_id)
+            is_bit_child = (node is not None
+                            and getattr(node, "parent_bit_start", None) is not None)
+            if is_bit_child and any(
+                    semantic_node_precision(d, self.graph) in ("bus", "constant")
+                    for d in drivers):
                 return "low"
         return "high"
 
@@ -131,18 +135,14 @@ class SignalTracer(SignalTraversal):
         unknown = merge_unknown(fin.unknown, fan.unknown)
         target = resolve_target(self.graph, signal_id)
         layout = classify_node(self.graph, target.resolved_signal or signal_id)
-        # M6/P2-7: an outcome-level unknown wins over the node layout precision.
-        precision = "unknown" if unknown is not None else layout.precision
+        precision = "unknown" if fin.unknown is not None else layout.precision
         confidence = self._confidence(
             signal_id, list(fin.nodes), fin, precision=precision)
-        if unknown is not None:
-            confidence = "uncertain"
-            # M6/P2-7: an outcome unknown always wins over layout precision.
-            precision = "unknown"
+        if not fin.nodes:
+            confidence, precision = "uncertain", "unknown"
         return SignalChain(root=signal_id, drivers=list(fin.nodes),
                            loads=list(fan.nodes), confidence=confidence,
                            precision=precision, query_unknown=unknown)
-
     def make_id(self, signal: str, module: str = None) -> str:
         """把 (signal, module) 解析成图里的节点 id; module=None 时把 signal 当完整 id."""
         if module and "." in signal:
@@ -458,10 +458,10 @@ class SignalTracer(SignalTraversal):
                                         allow_cross_module=allow_cross)
         unknown = merge_unknown(fin.unknown, fan.unknown)
         layout = classify_node(self.graph, signal_id)
-        precision = layout.precision
+        precision = "unknown" if fin.unknown is not None else layout.precision
         confidence = self._confidence(
             signal_id, [d.node for d in driver_infos], fin, precision=precision)
-        if unknown is not None:
+        if not fin.nodes:
             confidence = "uncertain"
         return DriverChain(root=signal_id, drivers=driver_infos,
                            loads=list(fan.nodes), confidence=confidence,

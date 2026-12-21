@@ -109,8 +109,33 @@ class SignalTraversal(ExprBitMapper):
                         if not self._concat_child_covered_by_parent(d, ids)]
         ids = {d.id for d in drivers}
         origins = self._driver_origins(target_id) if target_id else {}
-        return [d for d in drivers
+        kept = [d for d in drivers
                 if not self._is_redundant_child(d, ids, origins)]
+        return self._maybe_dedup_scalar_constants(target_id, kept)
+
+    def _maybe_dedup_scalar_constants(self, target_id, kept):
+        target = self.graph.get_node(target_id) if target_id is not None else None
+        if target is not None and (node_width(target) or 0) <= 1:
+            return self._dedup_scalar_constants(kept)
+        return kept
+
+    @staticmethod
+    def _dedup_scalar_constants(drivers):
+        """One literal assignment may materialize a coarse+bit const pair."""
+        from .bit_algebra import parse_const_token
+        seen = set()
+        out = []
+        for node in drivers:
+            if node.kind != NodeKind.CONST:
+                out.append(node)
+                continue
+            parsed = parse_const_token(node.id)
+            key = parsed[0] if parsed is not None else node.id
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(node)
+        return out
 
     def _concat_child_covered_by_parent(self, driver: TraceNode, ids: set) -> bool:
         """A materialized base bit covered by its whole parent driver is redundant."""
