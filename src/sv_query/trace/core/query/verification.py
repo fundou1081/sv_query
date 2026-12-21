@@ -438,6 +438,14 @@ def verify_driver(tracer, graph, claim: dict, resolve) -> dict:
     if error is not None:
         return error
     sid, did = starget.node.id, dtarget.node.id
+    clock_edge = any(edge.kind in (EdgeKind.CLOCK, EdgeKind.RESET)
+                     for edge in graph.get_edges(did, sid))
+    if clock_edge:
+        return claim_result(
+            claim, "contradicted",
+            reason=f"{did} is a clock/reset control edge, not a data driver of {sid}",
+            counterevidence=[{"kind": "control_edge", "signal": sid,
+                              "source": did}])
     depth = None if claim.get("transitive") else 1
     early, drivers = _claim_projection(graph, tracer, claim, sid, did, depth)
     if early is not None:
