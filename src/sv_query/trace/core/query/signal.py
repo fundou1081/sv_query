@@ -140,8 +140,6 @@ class SignalTracer(SignalTraversal):
         signal_id, _target, early = resolve_fanout_target(self, signal, module)
         if early is not None:
             return early
-        if depth is None and is_top_boundary_connection_target(self.graph, signal_id):
-            depth = 1
         # M6/Q2: a target-level packed-member (or other) unknown absorbs every
         # projected load; fanout returns exact-only empty + the target unknown.
         if _target is not None and _target.unknown is not None:

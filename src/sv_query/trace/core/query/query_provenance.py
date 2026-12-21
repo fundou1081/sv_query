@@ -1205,6 +1205,18 @@ def _packed_member_bit_target(graph, base_node, suffix):
     parent = getattr(base_node, "parent", None)
     if not parent:
         return None
+    parent_node = _get_node(graph, parent)
+    if parent_node is None or classify_node(graph, parent_node).unknown is not None:
+        return None
+    from ..graph.models import EdgeKind
+    from ..semantic.driver_contract import get_resolved_driver
+    for src_id in graph.predecessors(parent):
+        for edge in graph.get_edges(src_id, parent):
+            if edge.kind != EdgeKind.DRIVER:
+                continue
+            driver = get_resolved_driver(edge)
+            if driver is None or driver.unsupported or not driver.direct_copy:
+                return None
     bit = pbe + rel if int(pbs) >= int(pbe) else pbe - rel
     bit_id = f"{parent}[{bit}]"
     return bit_id if bit_id in graph.nodes() else None
