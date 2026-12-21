@@ -366,6 +366,7 @@
 | [validation/reviews/2026-12-20_07f01a27_final_addendum.md](validation/reviews/2026-12-20_07f01a27_final_addendum.md) | **P215.5 final docs-only addendum**: READY WITH CAVEATS; P0=0/P1=0/P2=5; code boundary unchanged; P215.5 closed; current P215.6 |
 | [validation/reviews/2026-12-20_36cc7e75_accept_review.md](validation/reviews/2026-12-20_36cc7e75_accept_review.md) | **P215.6 acceptance/triage review r1**: READY WITH CAVEATS; P0=0/P1=5/P2=10; 177 triage sums reconciled; card r2 pending |
 | [validation/reviews/2026-12-20_1138aced_accept_rereview.md](validation/reviews/2026-12-20_1138aced_accept_rereview.md) | **P215.6 acceptance re-review r2**: READY WITH CAVEATS; P0=0/P1=1/P2=9; 14 unowned reds; implementation may start on F1/F2/F3/F4/F7 |
+| [validation/reviews/2026-12-21_6a8a442d_f1_wip.md](validation/reviews/2026-12-21_6a8a442d_f1_wip.md) | **P215.6 F1 WIP round 1**: NOT READY; P0=0/P1=3/P2=9; F1 focused 251 + static pass; fix re-pins/alias/parity P1s |
 | [validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md](validation/P211_4_MIGRATION_ATTEMPT_2026-12-09.md) | **P211.4** assign migration attempt: 96 failures, reverted |
 | [validation/P211_1_SCOPE_MATRIX_2026-12-09.md](validation/P211_1_SCOPE_MATRIX_2026-12-09.md) | **P211.1** scope paths + 13-row contract matrix (9 pass/4 xfail) |
 | [validation/OPENSOURCE_TRIAGE_2026-12-08.md](validation/OPENSOURCE_TRIAGE_2026-12-08.md) | OpenSource deferred-suite setup + 121/5/0 findings |
