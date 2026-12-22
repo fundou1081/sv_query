@@ -190,6 +190,8 @@ def test_a10_single_bit_mixed_bus_and_slice_driver_stats(tmp_path):
 endmodule
 """)
     row = _drivers(sv, "top.y[4]")
-    assert {d["id"] for d in row["drivers"]} == {"top.a", "top.c"}
+    # [P215.6 F4 re-pin] typed-first: the bus-copy driver projects to a[4],
+    # not the old coarse "top.a"; the explicit c override is unchanged.
+    assert {d["id"] for d in row["drivers"]} == {"top.a[4]", "top.c"}
     assert row["driver_count"] == 2
     assert row["multi_driver"] is True
