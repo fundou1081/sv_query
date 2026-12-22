@@ -50,7 +50,8 @@ class TestStrictUartParses:
         m = re.search(r"Total nodes:\s+(\d+)", out)
         assert m, f"no node count in: {out[:200]}"
         nodes = int(m.group(1))
-        assert 20 <= nodes <= 60, f"unexpected node count: {nodes}"
+        # [P215.6 F5 re-pin] typed-first graph exact count (base + bit children).
+        assert nodes == 84, f"unexpected typed node count: {nodes}"
 
     def test_driver_edge_count_healthy(self):
         """strict_uart: ≥8 DRIVER edges."""

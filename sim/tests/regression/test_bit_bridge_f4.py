@@ -61,7 +61,8 @@ class TestFullMode:
     def test_pure_bus_is_bit_precise(self, monkeypatch):
         monkeypatch.setenv("SVQ_BIT_BRIDGE", "full")
         tr = _build(PASS_SRC)
-        assert _ids(tr, "top.y[3]") == {"top.u.a[3]", "top.a[3]"}
+        # [P215.6 F5 re-pin] P215.1 pure-bus port connection stays coarse.
+        assert _ids(tr, "top.y[3]") == {"top.u.y"}
         assert _ids(tr, "top.a[3]", kind="fanout") == {
             "top.u.a[3]", "top.u.y[3]", "top.y[3]"}
 

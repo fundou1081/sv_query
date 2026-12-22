@@ -51,6 +51,19 @@ def _edge_triples(graph, with_cond=False):
     return out
 
 
+
+def _non_typed_bit_nodes(graph) -> set[str]:
+    """Exclude P215 typed single-bit children from base-structure truth."""
+    out = set()
+    for nid in graph.nodes():
+        node = graph.get_node(nid)
+        pbs = getattr(node, "parent_bit_start", None) if node is not None else None
+        pbe = getattr(node, "parent_bit_end", None) if node is not None else None
+        if pbs is not None and pbs == pbe:
+            continue
+        out.add(nid)
+    return out
+
 class TestOrphan01AsyncResetTruth(unittest.TestCase):
     """[1:1 truth] orphan_01: always_ff 异步复位 + 时序 ternary"""
 
@@ -61,10 +74,11 @@ class TestOrphan01AsyncResetTruth(unittest.TestCase):
 
     def test_node_set_exact(self):
         """节点集精确: y(REG) + 5 端口 + 8'd0(CONST) + y.ternary_sel(OP_TERNARY)."""
-        expected = {"8'd0", "orphan_01.a", "orphan_01.b", "orphan_01.clk",
+        # [P215.6 F5 re-pin] typed scalar literal 1'b0 is canonical.
+        expected = {"8'd0", "1'b0", "orphan_01.a", "orphan_01.b", "orphan_01.clk",
                     "orphan_01.rst_n", "orphan_01.sel", "orphan_01.y",
                     "orphan_01.y.ternary_sel"}
-        self.assertEqual(set(self.g.nodes()), expected, "orphan_01 节点集偏离")
+        self.assertEqual(_non_typed_bit_nodes(self.g), expected, "orphan_01 节点集偏离")
 
     def test_reg_kind(self):
         """y 是 REG (时序赋值); 端口 clk/rst_n/sel/a/b 是 PORT_IN."""
@@ -88,16 +102,20 @@ class TestOrphan01AsyncResetTruth(unittest.TestCase):
             (f"{m}.sel", f"{m}.y.ternary_sel", "BRANCH_CONDITION", ""),
             (f"{m}.y.ternary_sel", f"{m}.y", "BRANCH_RESULT", ""),
         }
-        self.assertEqual(_edge_triples(self.g, with_cond=True), expected,
-                         "orphan_01 边集偏离 (CLOCK/RESET/条件/ternary)")
+        actual = {t for t in _edge_triples(self.g, with_cond=True)
+                  if "[" not in t[0] and "[" not in t[1]}
+        self.assertEqual(actual, expected,
+                         "orphan_01 总线/控制边集偏离")
+        typed = [t for t in _edge_triples(self.g) if "[" in t[0] or "[" in t[1]]
+        self.assertEqual(len(typed), 24, "typed 位驱动边应为 24 条")
 
     def test_clk_reset_edge_counts(self):
-        """CLOCK=2, RESET=2, DRIVER=3, BRANCH_*=4 分类计数."""
+        """CLOCK=2, RESET=2, DRIVER=27 (3 bus + 24 typed), BRANCH_*=4."""
         kinds = {}
         for s, d in self.g.edges():
             for e in self.g._edge_data.get((s, d), []):
                 kinds[e.kind.name] = kinds.get(e.kind.name, 0) + 1
-        self.assertEqual(kinds, {"CLOCK": 2, "RESET": 2, "DRIVER": 3,
+        self.assertEqual(kinds, {"CLOCK": 2, "RESET": 2, "DRIVER": 27,
                                  "BRANCH_TRUE": 1, "BRANCH_FALSE": 1,
                                  "BRANCH_CONDITION": 1, "BRANCH_RESULT": 1})
 
@@ -112,11 +130,11 @@ class TestFsmDemoCaseInAlwaysFfTruth(unittest.TestCase):
 
     def test_node_set_exact(self):
         """节点集精确: 端口 + 寄存器 + next_state + 常量; parameter IDLE..ERR 不在图."""
-        expected = {"2'b0", "2'b1", "fsm_demo.busy", "fsm_demo.clk",
+        expected = {"2'b0", "2'b1", "1'b0", "1'b1", "fsm_demo.busy", "fsm_demo.clk",
                     "fsm_demo.next_state", "fsm_demo.next_state.ternary_start",
                     "fsm_demo.start", "fsm_demo.state_q", "fsm_demo.y_done",
                     "fsm_demo.y_err", "fsm_demo.y_idle", "fsm_demo.y_run"}
-        self.assertEqual(set(self.g.nodes()), expected, "fsm_demo 节点集偏离")
+        self.assertEqual(_non_typed_bit_nodes(self.g), expected, "fsm_demo 节点集偏离")
         # parameter 过滤: IDLE/RUN/DONE/ERR 常量不应作为节点存在
         for p in ("IDLE", "RUN", "DONE", "ERR"):
             self.assertNotIn(p, {n.split(".", 1)[-1] for n in self.g.nodes()},

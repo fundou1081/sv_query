@@ -81,7 +81,9 @@ class TestStrictUartFixture:
         """strict_uart: 20-60 nodes."""
         _, data = _stats(STRICT_UART_FL)
         nodes = data.get("total_nodes", 0)
-        assert 20 <= nodes <= 60, f"unexpected node count: {nodes}"
+        # [P215.6 F5 re-pin] typed-first graph: 84 nodes = pre-typed base +
+        # declared bit children; exact pin keeps a wrong graph from passing.
+        assert nodes == 84, f"unexpected typed node count: {nodes}"
 
     def test_drivers_dominate(self):
         """DRIVER edges should be a substantial share (>25%) of total edges.

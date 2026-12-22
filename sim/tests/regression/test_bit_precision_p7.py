@@ -52,7 +52,8 @@ endmodule''')
 module top(input [7:0] a, output [7:0] y);
   assign y = a;
 endmodule''')
-        assert _ids(tr, "top.y[3]") == {"top.a"}
+        # [P215.6 F5 re-pin] typed-first exact bit, not coarse bus.
+        assert _ids(tr, "top.y[3]") == {"top.a[3]"}
 
     def test_multi_driver_includes_both(self):
         """y=a + y[3]=1'b1 → y[3] 两个驱动都返回；y[4] 不含 bit3 的驱动。"""
@@ -71,7 +72,7 @@ module top(input [7:0] a, output [7:0] y);
   assign y = a;
   assign y[3] = 1'b1;
 endmodule''')
-        assert _ids(tr, "top.y[3]") == {"1'b1", "top.a"}
+        assert _ids(tr, "top.y[3]") == {"1'b1", "top.a[3]"}
 
 
 class TestConcat:
@@ -117,7 +118,7 @@ module top(input [3:0] a, b, output [7:0] y);
   assign y = {a, b};
 endmodule''')
         ids = _ids(tr, "top.y[2]")
-        assert "top.b" in ids and "top.a" not in ids, ids
+        assert ids == {"top.b[2]"}, ids
 
     def test_literal_segment_stays_coarse(self):
         """`{a, 4'h0}` 的字面量段暂不分解：不崩、有答案（粗粒度，已文档）。"""
