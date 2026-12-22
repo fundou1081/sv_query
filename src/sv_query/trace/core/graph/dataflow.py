@@ -141,6 +141,39 @@ class DataFlowResult:
 # ==============================================================================
 
 
+
+
+def _canonical_node(graph, node_id: str) -> str:
+    node = graph.get_node(node_id)
+    seen = set()
+    while node is not None and getattr(node, "parent", None):
+        parent = node.parent
+        if parent in seen:
+            break
+        seen.add(parent)
+        node = graph.get_node(parent)
+    return node.id if node is not None else node_id
+
+
+def _dedup_parent_bit_paths(graph, paths: list[list[str]]) -> list[list[str]]:
+    """One structural path: prefer its typed bit projection over the bus duplicate."""
+    best: dict[tuple[str, ...], tuple[int, list[str]]] = {}
+    order: list[tuple[str, ...]] = []
+    for path in paths:
+        canonical = [_canonical_node(graph, n) for n in path]
+        key_list = []
+        for node in canonical:
+            if not key_list or key_list[-1] != node:
+                key_list.append(node)
+        key = tuple(key_list)
+        score = sum(1 for n in path if getattr(graph.get_node(n), "parent", None))
+        if key not in best:
+            order.append(key)
+            best[key] = (score, path)
+        elif score > best[key][0]:
+            best[key] = (score, path)
+    return [best[key][1] for key in order]
+
 class DataFlowGraph:
     """数据流图 - 基于 SignalGraph + MIG
 
@@ -885,6 +918,7 @@ class DataFlowGraph:
         # Endpoint fidelity: parent/BIT_SELECT alternative targets must not be
         # reported as if they reached the requested destination.
         paths = [p for p in paths if p and p[-1] == to_signal]
+        paths = _dedup_parent_bit_paths(self.signal_graph, paths)
 
         budget_fields = {
             "truncated": state.truncated,
