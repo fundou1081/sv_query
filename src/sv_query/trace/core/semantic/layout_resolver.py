@@ -348,6 +348,8 @@ def repair_known_layout(node: Any, width: tuple[int, int] | None,
         node.is_signed = signed
     elif getattr(node, "is_signed", None) is None and signed is not None:
         node.is_signed = signed
+    if width is not None:
+        _clear_placeholder(node)
 
 
 #: Node extra key recording which authority wrote an element/select layout.
@@ -356,6 +358,15 @@ LAYOUT_REF = "layout_ref"
 LAYOUT_SOURCE_SEMANTIC = "semantic"
 LAYOUT_SOURCE_UNKNOWN = "unknown"
 
+
+
+
+def _clear_placeholder(node: Any) -> None:
+    extra = getattr(node, "extra", None)
+    if not isinstance(extra, dict) or not extra.get("placeholder"):
+        return
+    for key in ("placeholder", "placeholder_reason", "kind_origin"):
+        extra.pop(key, None)
 
 def has_authoritative_layout(node: Any) -> bool:
     """True when apply_ref_layout owns the node's element/select width.
@@ -391,6 +402,8 @@ def _write_ref_width(node: Any, width: tuple[int, int] | None,
         node.is_signed = signed
     elif getattr(node, "is_signed", None) is None and signed is not None:
         node.is_signed = signed
+    if width is not None:
+        _clear_placeholder(node)
 
 
 def _has_complete_typed_layout(node: Any, extra: dict) -> bool:
