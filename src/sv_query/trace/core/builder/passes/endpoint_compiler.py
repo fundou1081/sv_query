@@ -339,7 +339,16 @@ def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
         return None
     if edge.src_end is None or edge.dst_end is None:
         return None
+    if _whole_multidim_destination(graph, edge.dst_end):
+        return []
     return _compile_pair(graph, edge)
+
+
+def _whole_multidim_destination(graph, end) -> bool:
+    if not isinstance(end, SignalRef):
+        return False
+    node = graph.get_node(end.id)
+    return bool(node is not None and (node.extra or {}).get("packed_dims", 1) > 1)
 
 
 def compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:

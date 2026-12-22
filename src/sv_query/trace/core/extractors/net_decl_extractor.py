@@ -91,8 +91,10 @@ def create_net_decl_edges(
         # 之前只有带 init 的建节点, 无 init 的惰性由 ensure_signal_node 建 (1,0) 假宽度.
         lhs_id = f"{module_name}.{lhs_name}"
         net_width, net_signed = signal_layout(adapter, module, lhs_name)
+        from ..semantic.layout_resolver import signal_packed_dims
         _ensure_net_node(result, lhs_id, lhs_name, module_name,
-                         net_width, net_signed)
+                         net_width, net_signed,
+                         signal_packed_dims(adapter, module, lhs_name))
 
         try:
             init = getattr(net_decl, "initializer", None)
@@ -199,7 +201,8 @@ def _net_location(adapter, net_decl):
 
 
 def _ensure_net_node(result, node_id: str, name: str, module_name: str, width,
-                     signed: bool | None = None) -> None:
+                     signed: bool | None = None,
+                     packed_dims: int | None = None) -> None:
     """创建/修复 net 声明节点；布局由共享 strict resolver 提供。
 
     P215.3.3b: the generic signal helper now creates explicit-unknown nodes; a
@@ -209,11 +212,15 @@ def _ensure_net_node(result, node_id: str, name: str, module_name: str, width,
     for n in result.nodes:
         if n.id == node_id:
             repair_known_layout(n, width, signed)
+            if packed_dims and packed_dims > 1:
+                n.extra = n.extra or {}
+                n.extra["packed_dims"] = packed_dims
             return
+    extra = {"packed_dims": packed_dims} if packed_dims and packed_dims > 1 else {}
     result.nodes.append(
         TraceNode(id=node_id, name=name, module=module_name,
                   kind=NodeKind.SIGNAL, width=width,
-                  is_signed=signed)
+                  is_signed=signed, extra=extra)
     )
 
 
