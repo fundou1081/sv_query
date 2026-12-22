@@ -698,6 +698,9 @@ def _expression_dst_specs(graph, edge):
     return endpoint_bit_specs(graph, edge.dst_end) or [] if edge.dst_end else []
 
 
+_DIRECT_COPY_ASSIGN_TYPES = frozenset({"alias", "wrapper_passthrough"})
+
+
 def attach_alias_contracts(graph) -> int:
     """Alias edges are exact direct copies; attach the shared DriverRef contract."""
     from ...semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver, get_resolved_driver
@@ -705,7 +708,8 @@ def attach_alias_contracts(graph) -> int:
     attached = 0
     for src, dst in list(graph.edges()):
         for edge in graph.get_edges(src, dst):
-            if edge.kind != EdgeKind.DRIVER or edge.assign_type != "alias":
+            if (edge.kind != EdgeKind.DRIVER
+                    or edge.assign_type not in _DIRECT_COPY_ASSIGN_TYPES):
                 continue
             driver = get_resolved_driver(edge)
             if driver is not None and not driver.unsupported:

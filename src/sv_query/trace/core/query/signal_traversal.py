@@ -788,11 +788,21 @@ class SignalTraversal(ExprBitMapper):
             return False
         if not self._parent_has_bus_driver(parent):
             return False
+        if self._port_has_wrapper_passthrough(parent):
+            return False
         if self._is_scalar_bus(parent):
             return True
         dst_bit = self._port_bit_dst(dst_id)
         src_bit = getattr(node, "parent_bit_start", None)
         return src_bit is not None and dst_bit is not None and src_bit == dst_bit
+
+    def _port_has_wrapper_passthrough(self, parent: str) -> bool:
+        for src in self.graph.predecessors(parent):
+            for edge in self.graph.get_edges(src, parent):
+                if (edge.kind == EdgeKind.DRIVER
+                        and edge.assign_type == "wrapper_passthrough"):
+                    return True
+        return False
 
     def _is_scalar_bus(self, node_id: str) -> bool:
         node = self.graph.get_node(node_id)
