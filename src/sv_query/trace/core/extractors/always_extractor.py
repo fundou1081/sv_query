@@ -95,10 +95,15 @@ def _attach_procedural_ir(edge, rhs_expr) -> None:
     """Attach the raw procedural RHS expression tree for typed bit mapping."""
     if edge is None or rhs_expr is None:
         return
+    from ..expression_builder import build_expr
     try:
-        from ..expression_builder import build_expr
         root = build_expr(rhs_expr)
-    except Exception:
+    except (ValueError, TypeError) as exc:
+        # Explicit degradation: unsupported procedural RHS keeps an auditable
+        # marker; it is never silently treated as a typed expression.
+        edge.extra = edge.extra or {}
+        edge.extra["procedural_ir_error"] = "ir_build_failed"
+        edge.extra["procedural_ir_error_detail"] = str(exc)
         return
     edge.extra = edge.extra or {}
     edge.extra["procedural_expr_root"] = root

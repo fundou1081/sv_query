@@ -54,13 +54,12 @@ def test_scope_driver_dispositions_account_for_every_edge():
     stats = tracer._endpoint_bind_stats
     assert stats.missing_driver == 0
     assert stats.skipped == 0
-    # [P215.6 F1 -> F7 baseline] Enumerated delta: typed expression/member/
-    # cross-module bit production adds 8 newly-bound DRIVER facts (79 -> 87;
-    # 3 further edges keep unsupported-specific reasons).  Per-kind delta vs
-    # P215.4d: regular/completed contracts 79 -> 87 facts; function_summary 9,
-    # unresolved_source 1, dynamic_source 1 unchanged.  Negative control:
-    # ``_assert_dispositioned`` above still proves every DRIVER edge is bound or
-    # explicitly unsupported (no orphan).
+    # [P215.6 F4 -> F7 baseline] Enumerated delta: F1 typed expression/member/
+    # cross-module facts took 79 -> 87; F4 scalar typed bit children add 2 more
+    # (87 -> 89).  Per-kind: regular/completed contracts 79 -> 89; unsupported
+    # reasons unchanged (function_summary 9, unresolved_source 1,
+    # dynamic_source 1).  Negative control: ``_assert_dispositioned`` above
+    # still proves every DRIVER edge is bound or explicitly unsupported.
     assert stats.bound == 89
     assert tags == {"": 89, "function_summary": 9,
                     "unresolved_source": 1, "dynamic_source": 1}

@@ -195,3 +195,21 @@ endmodule
     assert {d["id"] for d in row["drivers"]} == {"top.a[4]", "top.c"}
     assert row["driver_count"] == 2
     assert row["multi_driver"] is True
+
+
+def test_procedural_ir_build_failure_is_explicit(monkeypatch):
+    """[P215.6 F4 P1] A failing RHS IR build is auditable, never silent."""
+    import sv_query.trace.core.expression_builder as eb
+    from sv_query.trace.core.extractors.always_extractor import (
+        _attach_procedural_ir,
+    )
+    from sv_query.trace.core.graph.models import EdgeKind, TraceEdge
+
+    def _boom(_rhs):
+        raise ValueError("unsupported procedural rhs")
+
+    monkeypatch.setattr(eb, "build_expr", _boom)
+    edge = TraceEdge(src="top.d", dst="top.q", kind=EdgeKind.DRIVER)
+    _attach_procedural_ir(edge, object())
+    assert edge.extra["procedural_ir_error"] == "ir_build_failed"
+    assert "procedural_expr_root" not in edge.extra
