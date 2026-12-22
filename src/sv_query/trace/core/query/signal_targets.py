@@ -5,6 +5,7 @@ from .connection_provenance import connection_unknown
 from .expr_bit_mapping import packed_member_unknown_parent
 from .query_provenance import (
     DYNAMIC_INDEX_UNKNOWN,
+    MARKER_DRIVER_KINDS,
     QueryOutcome,
     make_unknown,
     merge_unknown,
@@ -14,7 +15,8 @@ from .whole_target import packed_unknown_nodes
 
 def _fanout_target_unknown(target):
     unknown = target.unknown
-    if unknown is None or unknown.kind == DYNAMIC_INDEX_UNKNOWN:
+    if (unknown is None or unknown.kind == DYNAMIC_INDEX_UNKNOWN
+            or unknown.kind in MARKER_DRIVER_KINDS):
         return None
     return unknown
 
@@ -48,7 +50,8 @@ def resolve_fanout_target(tracer, signal, module):
 def fanin_precheck(tracer, signal_id, target, depth):
     """Early fanin guards; returns ``(outcome_or_none, signal_id, depth)``."""
     graph = tracer.graph
-    if target.unknown is not None:
+    if (target.unknown is not None
+            and target.unknown.kind not in MARKER_DRIVER_KINDS):
         return QueryOutcome((), target.unknown), signal_id, depth
     if not target.ok or target.node is None:
         return _fanin_not_found(graph, signal_id, target), signal_id, depth

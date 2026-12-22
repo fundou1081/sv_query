@@ -36,8 +36,10 @@ class TestConcatLHS(unittest.TestCase):
                'assign {y1, y2} = x; endmodule')
         pyslang.SyntaxTree.fromText(src)
         graph = _build_graph(src)
-        self.assertIsNotNone(graph.get_edge('top.x', 'top.{y1, y2}'),
-                             "LHS 拼接应生成 x→{y1,y2} DRIVER 边")
+        # [P215.6 F3 / M1 typed concat] LHS concat materializes canonical typed
+        # bit edges instead of the pre-P215 aggregate ``top.{y1,y2}`` node.
+        self.assertIsNotNone(graph.get_edge('top.x[1]', 'top.y1'))
+        self.assertIsNotNone(graph.get_edge('top.x[0]', 'top.y2'))
 
     def test_concat_rhs_simple(self):
         """[Golden] RHS 拼接: assign y = {a, b};

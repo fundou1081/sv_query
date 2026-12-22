@@ -401,10 +401,15 @@ def materialize_concat_pair(raw_lhs, raw_rhs, module_name: str,
     for (lseg, lk), (rseg, rk) in zip(left_bits, right_bits, strict=True):
         lbase = _segment_expr_bit(lseg, lk)
         rbase = _segment_expr_bit(rseg, rk)
-        if lbase is None or rbase is None or lbase[0] != "signal":
+        if lbase is None or rbase is None:
             continue
-        _lt, lsignal, lmsb, llsb, loff = lbase
-        dst_bit = _bit_node(result, lsignal, lmsb, llsb, loff, module_name)
+        if lbase[0] == "whole":
+            dst_bit = _qual(module_name, lbase[1])
+        elif lbase[0] == "signal":
+            _lt, lsignal, lmsb, llsb, loff = lbase
+            dst_bit = _bit_node(result, lsignal, lmsb, llsb, loff, module_name)
+        else:
+            continue
         _emit_rhs_bit(result, rbase, dst_bit, module_name)
     _pair_groups(result, left_bits, module_name)
     return True
@@ -438,10 +443,15 @@ def materialize_concat_lhs_nonconcat(raw_lhs, raw_rhs, module_name: str,
     for (lseg, lk), (rseg, rk) in zip(left_bits, right_bits, strict=True):
         lbase = _segment_expr_bit(lseg, lk)
         rbase = _segment_expr_bit(rseg, rk)
-        if lbase is None or rbase is None or lbase[0] != "signal":
+        if lbase is None or rbase is None:
             continue
-        _lt, lsignal, lmsb, llsb, loff = lbase
-        dst_bit = _bit_node(result, lsignal, lmsb, llsb, loff, module_name)
+        if lbase[0] == "whole":
+            dst_bit = _qual(module_name, lbase[1])
+        elif lbase[0] == "signal":
+            _lt, lsignal, lmsb, llsb, loff = lbase
+            dst_bit = _bit_node(result, lsignal, lmsb, llsb, loff, module_name)
+        else:
+            continue
         _emit_rhs_bit(result, rbase, dst_bit, module_name)
     return True
 

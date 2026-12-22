@@ -223,11 +223,15 @@ class SignalTraversal(ExprBitMapper):
         # when queried/claimed directly.
         layout = classify_node(self.graph, signal_id)
         if layout.unknown is not None:
-            if (bit_filter is not None
-                    or any(True for _ in self.graph.predecessors(signal_id))):
+            if layout.unknown.kind in MARKER_DRIVER_KINDS:
                 if unknowns is not None:
                     unknowns.append(layout.unknown)
-            return
+            else:
+                if (bit_filter is not None
+                        or any(True for _ in self.graph.predecessors(signal_id))):
+                    if unknowns is not None:
+                        unknowns.append(layout.unknown)
+                return
 
         seen_ids.add(signal_id)
 
@@ -962,7 +966,8 @@ class SignalTraversal(ExprBitMapper):
         layout = classify_node(self.graph, signal_id)
         if layout.unknown is not None:
             _record_unknown(unknowns, layout.unknown.kind, layout.unknown.dependencies)
-            return []
+            if layout.unknown.kind not in MARKER_DRIVER_KINDS:
+                return []
 
         drivers = []
         direct_by_src = {}
