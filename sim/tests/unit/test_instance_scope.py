@@ -35,8 +35,14 @@ def _tops(tracer) -> set[str]:
     return {str(t.name) for t in root.topInstances}
 
 
+def _is_literal_node(node_id: str) -> bool:
+    from sv_query.trace.core.query.bit_algebra import parse_const_token
+    return parse_const_token(node_id) is not None
+
+
 def _namespace_prefixes(graph) -> set[str]:
-    return {n.split(".")[0] for n in graph.nodes()}
+    return {n.split(".")[0] for n in graph.nodes()
+            if not _is_literal_node(n)}
 
 
 class TestInstanceScope:
@@ -63,7 +69,9 @@ class TestInstanceScope:
         """A: 每个非 "0" 节点都必须落在某个顶层实例路径下。"""
         tops = _tops(scoped)
         for node in scoped.get_graph().nodes():
-            if node == "0":
+            # [P215.6 F4 scheduler ruling] typed literal nodes are canonical
+            # global constants, not namespace leaks.
+            if _is_literal_node(node):
                 continue
             assert any(node == t or node.startswith(t + ".") for t in tops), \
                 f"节点不在任何实例命名空间下: {node}"
