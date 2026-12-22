@@ -85,6 +85,9 @@ def _signal_bit_specs(graph, signal_id: str) -> list[BitSpec] | None:
     if not width:
         return None
     if width == 1:
+        child = f"{signal_id}[0]"
+        if child in graph.nodes():
+            return [BitSpec(child, parent=signal_id, index=0)]
         return [BitSpec(signal_id)]
     msb, lsb = int(node.width[0]), int(node.width[1])
     return [BitSpec(_bit_id(signal_id, msb, lsb, k),

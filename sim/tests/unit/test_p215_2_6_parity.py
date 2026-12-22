@@ -61,8 +61,8 @@ def test_scope_driver_dispositions_account_for_every_edge():
     # unresolved_source 1, dynamic_source 1 unchanged.  Negative control:
     # ``_assert_dispositioned`` above still proves every DRIVER edge is bound or
     # explicitly unsupported (no orphan).
-    assert stats.bound == 87
-    assert tags == {"": 87, "function_summary": 9,
+    assert stats.bound == 89
+    assert tags == {"": 89, "function_summary": 9,
                     "unresolved_source": 1, "dynamic_source": 1}
     assert stats.bound + stats.unsupported == sum(tags.values())
 
