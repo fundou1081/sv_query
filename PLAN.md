@@ -28,17 +28,17 @@
 
 ## 计划修订
 
-plan revision : 133
+plan revision : 134
 last update : 2026-12-23
 last changed item : P215.6
 
 ## 当前项
 
-current item : P215.6 end-to-end acceptance + independent review (目的: 用 GPGPU/scope/CLI 证明 issue 真修好) [前置: P215.5] [复核: r133] <进行中>
+current item : P215.6 end-to-end acceptance + independent review (目的: 用 GPGPU/scope/CLI 证明 issue 真修好) [前置: P215.5] [复核: r134] <进行中>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P215.6 end-to-end acceptance + independent review（进行中；F4 WIP review NOT READY P0=0/P1=1/P2=8；procedural-IR exception swallow fix pending）。**
+**P215.6 end-to-end acceptance + independent review（进行中；F4 WIP P1 fixed；gate 627 passed + static；F4 delta re-review pending）。**
 
 ```text
 前置     P215.5 已完成
@@ -1059,6 +1059,12 @@ current item : P215.6 end-to-end acceptance + independent review (目的: 用 GP
 > `except Exception: return` 静默吞 build_expr 异常，违反 explicit-failure/
 > S2 规则；需修并加负向控制。2 个 p198_10 仍 defer F8b。
 
+> **计划修正（2026-12-23，P215.6 F4 WIP P1 fixed）**：always_extractor 不再
+> except Exception 吞 build_expr 错误；expected ValueError/TypeError → edge
+> 显式 procedural_ir_error marker + detail，无 root；其它异常 propagate。
+> 新增 monkeypatch negative control。F4 focused 91 passed/2 deferred F8b；
+> gate **627 passed + static**（log sha 1ebec9fc…）。F4 delta re-review pending。
+
 ## 计划树
 
 P0 建图层与查询层的结构化拆分 <已完成>
@@ -1636,7 +1642,7 @@ P194.2c local session/server reuse + snapshot persistence <已完成>
 -- P194.5a compact capabilities + compact result/evidence surface <已完成>
 -- P194.5b controlflow semantic labeling + claim schema discoverability <已完成>
 -- P194.5c session/CLI paths parity + JSON-mode quiet default <已完成>
--- P194.5d defensible external benchmark harness + real token measurement (blocked by external benchmark + charter acceptance gates) [前置: P194.5h] [复核: r133] <阻塞>
+-- P194.5d defensible external benchmark harness + real token measurement (blocked by external benchmark + charter acceptance gates) [前置: P194.5h] [复核: r134] <阻塞>
 -- P194.5e compact trace must preserve uncertainty/truncation markers <已完成>
 -- P194.5f controlflow mixed-driver labeling + semantic inline classification <已完成>
 -- P194.5g session paths endpoint validation + failure parity <已完成>
@@ -1847,7 +1853,7 @@ P215 root typed graph replacement (2026-12-13) (目的: 让 typed endpoint compi
 -- P215.4e typed port/instance CONNECTION provenance: R5 connection producer, A02 closure, port endpoint stats (目的: typed port/instance CONNECTION provenance and A02 exact claim closure) [前置: P215.4d] [复核: r82] <已完成>
 -- P215.4f task-formal/output formal-node producer ownership: typed function/task formal nodes (目的: task-formal producer formal nodes, no fabricated formal nodes) [前置: P215.4d] [复核: r93] <已完成>
 -- P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync, including invalidation/re-save of pre-5.13 expression-IR snapshots (目的: 版本与契约跟随唯一 producer) [前置: P215.3.2g, P215.4] [复核: r102] <已完成>
--- P215.6 end-to-end acceptance + independent review (目的: 用 GPGPU/scope/CLI 证明 issue 真修好) [前置: P215.5] [复核: r133] <进行中>
+-- P215.6 end-to-end acceptance + independent review (目的: 用 GPGPU/scope/CLI 证明 issue 真修好) [前置: P215.5] [复核: r134] <进行中>
 
 P212 typed edge/layout contract (2026-12-11) (superseded by P215) <放弃>
 -- P212.1 RefMeta semantic layout: width/signed/select/array/dynamic <已完成>
@@ -1876,7 +1882,7 @@ P211 root-cause scoped-signal resolver (2026-12-09) <已完成>
 -- P211.7 independent review + full gate + CLAIMS/INDEX closure (目的: 独立 review 收口 scope issue) <已完成>
 
 P210 opensource deferred-suite triage (2026-12-08) <进行中>
--- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) [前置: 无] [复核: r133] <阻塞>
+-- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) [前置: 无] [复核: r134] <阻塞>
 -- P210.2 triage strict_uart/prim_arbiter goldens and pico/serv ground truth <已完成>
 -- P210.3 rerun 126 and update opensource counts/claims <已完成>
 -- P210.4 generate-block RHS scoping for prim_fifo reachability <已完成>
@@ -1891,7 +1897,7 @@ P193 external trial readiness (2026-11-21 review) <进行中>
 -- P193.7 desensitized miss-report template + local redaction guide <已完成>
 -- P193.8 local-only logs + no-telemetry statement <已完成>
 -- P193.9 external beta contract page（稳定/不承诺/冷启动预期） <已完成>
--- P193.10 first 2–3 heterogeneous trial users + feedback loop [前置: P193.1, P193.2, P193.3, P193.4, P193.5, P193.6, P193.7, P193.8, P193.9] [复核: r133] <待做>
+-- P193.10 first 2–3 heterogeneous trial users + feedback loop [前置: P193.1, P193.2, P193.3, P193.4, P193.5, P193.6, P193.7, P193.8, P193.9] [复核: r134] <待做>
 
 P190 diagnose timescale trigger investigation (2026-11-18 review) <已完成>
 -- P190.1 reproduce MissingTimeScale conditions + fix or retire claim <已完成>
