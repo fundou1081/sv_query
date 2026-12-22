@@ -783,6 +783,16 @@ class SignalTraversal(ExprBitMapper):
                     return True
         return False
 
+    def _wrapper_port_bit_source(self, node, parent) -> bool:
+        if node is None or not parent:
+            return False
+        if getattr(node, "parent_bit_start", None) is None:
+            return False
+        parent_node = self.graph.get_node(parent)
+        if parent_node is None or not getattr(parent_node, "is_port", False):
+            return False
+        return self._port_has_wrapper_passthrough(parent)
+
     def _is_coarse_port_bit_source(self, node, parent, dst_id) -> bool:
         if node is None or not parent or not self._port_bit(node, parent):
             return False
@@ -852,6 +862,15 @@ class SignalTraversal(ExprBitMapper):
         args = (src, drivers, seen_ids, current_depth, max_depth,
                 allow_cross_module, unknowns)
         parent = getattr(node, "parent", None) if node is not None else None
+        parent_node = self.graph.get_node(parent) if parent else None
+        if self._wrapper_port_bit_source(node, parent):
+            if parent not in seen_ids:
+                drivers.append(parent_node)
+                seen_ids.add(parent)
+            self._trace_drivers_recursive(
+                parent, drivers, seen_ids, current_depth + 1, max_depth,
+                allow_cross_module, unknowns=unknowns)
+            return
         if self._is_coarse_port_bit_source(node, parent, dst_id):
             # P215.1 pure-bus port connection stays coarse: the declared port
             # bus is the canonical source; do not descend through its typed
