@@ -788,9 +788,17 @@ class SignalTraversal(ExprBitMapper):
             return False
         if not self._parent_has_bus_driver(parent):
             return False
+        if self._is_scalar_bus(parent):
+            return True
         dst_bit = self._port_bit_dst(dst_id)
         src_bit = getattr(node, "parent_bit_start", None)
         return src_bit is not None and dst_bit is not None and src_bit == dst_bit
+
+    def _is_scalar_bus(self, node_id: str) -> bool:
+        node = self.graph.get_node(node_id)
+        width = getattr(node, "width", None) if node is not None else None
+        return (isinstance(width, (tuple, list)) and len(width) >= 2
+                and int(width[0]) == int(width[1]))
 
     def _port_bit(self, node, parent: str) -> bool:
         parent_node = self.graph.get_node(parent)
