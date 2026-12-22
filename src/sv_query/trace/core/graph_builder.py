@@ -266,7 +266,10 @@ class GraphBuilder:
         ])
         self.stage_order = pipeline.run()
         from .builder.passes.endpoint_compiler import attach_alias_contracts
+        from .builder.passes.interface import bridge_interface_member_signals
         attach_alias_contracts(self.graph)
+        bridge_interface_member_signals(GraphBuildContext(
+            self.graph, self.adapter, target_module=self.target_module))
         self._endpoint_bind_stats = EndpointBinder(mark_unsupported=True).bind_graph(self.graph)
         return self.graph
 

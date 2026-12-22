@@ -92,18 +92,24 @@ def bridge_interface_member_signals(ctx: GraphBuildContext) -> None:
                 )
                 ctx.graph.add_trace_node(node)
             # 单向桥: 驱动方 → 观察方
+            direction = ((inst_member_id, parent_member_id) if inst_driven
+                         else (parent_member_id, inst_member_id))
+            for edge in ctx.graph.get_edges(*direction):
+                edge.extra.setdefault("interface_member_bridge", True)
             if inst_driven:
                 # 实例内部驱动成员 (writer 型): 实例成员 → interface 成员
                 if (inst_member_id, parent_member_id) not in ctx.graph._edge_data:
                     ctx.graph.add_trace_edge(TraceEdge(
                         src=inst_member_id, dst=parent_member_id,
-                        kind=EdgeKind.CONNECTION, assign_type="connection"))
+                        kind=EdgeKind.CONNECTION, assign_type="connection",
+                        extra={"interface_member_bridge": True}))
             else:
                 # 实例只读 (slave 型): interface 成员 → 实例成员
                 if (parent_member_id, inst_member_id) not in ctx.graph._edge_data:
                     ctx.graph.add_trace_edge(TraceEdge(
                         src=parent_member_id, dst=inst_member_id,
-                        kind=EdgeKind.CONNECTION, assign_type="connection"))
+                        kind=EdgeKind.CONNECTION, assign_type="connection",
+                        extra={"interface_member_bridge": True}))
 
 
 def set_interface_modport_dirs(ctx: GraphBuildContext) -> None:

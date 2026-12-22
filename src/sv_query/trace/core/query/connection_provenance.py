@@ -158,9 +158,7 @@ def connection_unknown(graph: Any, target_id: str | None) -> QueryUnknown | None
     """Shared target-level connection unknown (None == exact)."""
     if not target_id:
         return None
-    if target_id in getattr(graph, "_port_ternary_targets", set()):
-        # Port-ternary lower materializes conditional DRIVER facts; its
-        # connection record is not the authority for target drivers.
+    if _structural_driver_authority(graph, target_id):
         return None
     if getattr(graph, "legacy_connection_provenance", False):
         if _legacy_shape(graph, target_id):
@@ -180,6 +178,24 @@ def connection_unknown(graph: Any, target_id: str | None) -> QueryUnknown | None
     node = _node(graph, target_id)
     return _merge_record_unknowns(records, target_id, node)
 
+
+
+
+
+
+def _structural_driver_authority(graph, target_id: str) -> bool:
+    if target_id in getattr(graph, "_port_ternary_targets", set()):
+        return True
+    return _has_interface_bridge(graph, target_id)
+
+def _has_interface_bridge(graph, target_id: str) -> bool:
+    if target_id not in graph.nodes():
+        return False
+    for src in graph.predecessors(target_id):
+        for edge in graph.get_edges(src, target_id):
+            if (edge.extra or {}).get("interface_member_bridge"):
+                return True
+    return False
 
 def _descendant_record_fallback(table: Any, target_id: str) -> list:
     """A missing bit/range descendant still belongs to its port's record."""
