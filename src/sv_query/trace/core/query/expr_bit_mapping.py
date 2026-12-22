@@ -17,6 +17,7 @@ from .query_provenance import (
 _ACCEPTED_IR_OPS = frozenset({
     "ShiftLeft", "ShiftRight", "ShiftLeftArithmetic", "ShiftRightArithmetic",
     "Slice", "Cast", "Ternary", "Concat", "And", "Or", "Xor", "Xnor",
+    "Not",
 })
 _XOR_OPS = frozenset({"Xor", "Xnor"})
 _CONST_ZERO_ID = "1'b0"

@@ -115,6 +115,23 @@ def attach_expression_ir(ctx: GraphBuildContext) -> None:
                         continue
                     edge.expr_id = root_id
                     edge.assignment_id = aid
+    _attach_procedural_store(ctx.graph, store, assignments)
     ctx.graph.set_expression_ir(store, assignments)
+
+
+def _attach_procedural_store(graph, store, assignments) -> None:
+    for src, dst in list(graph.edges()):
+        for edge in graph.get_edges(src, dst):
+            root = (edge.extra or {}).pop("procedural_expr_root", None)
+            if root is None:
+                continue
+            from ...expression_ir import AssignmentExpr
+            eid = store.add(root)
+            aid = "proc:" + eid
+            assignments[aid] = AssignmentExpr(
+                lhs=root, rhs=root, assign_type="always_comb")
+            edge.expr_id = eid
+            edge.assignment_id = aid
+            edge.extra["procedural_ir"] = True
 
 

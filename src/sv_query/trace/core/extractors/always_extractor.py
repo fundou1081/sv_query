@@ -90,6 +90,19 @@ _EXCLUDED_SYMBOL_KINDS = {
 }
 
 
+
+def _attach_procedural_ir(edge, rhs_expr) -> None:
+    """Attach the raw procedural RHS expression tree for typed bit mapping."""
+    if edge is None or rhs_expr is None:
+        return
+    try:
+        from ..expression_builder import build_expr
+        root = build_expr(rhs_expr)
+    except Exception:
+        return
+    edge.extra = edge.extra or {}
+    edge.extra["procedural_expr_root"] = root
+
 def _extract_clock_from_always(n, *, h: 'AlwaysHelpers',
                                exclude: set[str] | None = None) -> str:
     """从 always_ff @(posedge clk) 提取时钟信号名。"""
@@ -664,6 +677,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                             )
                             if destination_selected:
                                 mark_conditional_branch(edge)
+                            _attach_procedural_ir(edge, rhs_expr)
                             result.edges.append(edge)
                         else:
                             src_node_id = f"{module_name}.{sig_rhs_name}"
@@ -694,6 +708,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                             )
                             if destination_selected:
                                 mark_conditional_branch(edge)
+                            _attach_procedural_ir(edge, rhs_expr)
                             result.edges.append(edge)
                 else:
                     for rhs_name in rhs_signals:
@@ -731,21 +746,21 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                             # [V6.5] 结构化驱动源
                             ds = h.build_signal_source(rhs_name, rhs_expr, expr_str)
                             sig_cond = ctx.get("condition", "")
-                            result.edges.append(
-                                h.edge_factory.make_edge(
-                                    src=src_node_id,
-                                    dst=dst_node_id,
-                                    kind=EdgeKind.DRIVER,
-                                    assign_type="nonblocking",
-                                    bit_slice=bit_slice,
-                                    expression=expr_str,
-                                    sig_cond=sig_cond,
-                                    condition=sig_cond,
-                                    condition_chain=[sig_cond] if sig_cond else [],
-                                    ctx=ctx,
-                                    source=ds,
-                                )
+                            edge = h.edge_factory.make_edge(
+                                src=src_node_id,
+                                dst=dst_node_id,
+                                kind=EdgeKind.DRIVER,
+                                assign_type="nonblocking",
+                                bit_slice=bit_slice,
+                                expression=expr_str,
+                                sig_cond=sig_cond,
+                                condition=sig_cond,
+                                condition_chain=[sig_cond] if sig_cond else [],
+                                ctx=ctx,
+                                source=ds,
                             )
+                            _attach_procedural_ir(edge, rhs_expr)
+                            result.edges.append(edge)
 
                 # [NEW] CLOCK 边: always_ff 块内创建 clk -> dst (CLOCK) 边
                 clock_signal = _scope_name(scope, ctx.get("clock", ""))

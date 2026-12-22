@@ -98,6 +98,27 @@ def _res_shift(expr, out_bit, source_filter):
     return _result(child, delta, source_filter)
 
 
+_BITWISE_OPERAND_OPS = frozenset({
+    "Slice", "SignalRef", "And", "Or", "Xor", "Xnor"})
+
+
+def _not_operand(expr):
+    while expr.op == "Cast" and expr.children:
+        expr = expr.children[0]
+    return expr
+
+
+def _res_not(expr, out_bit, source_filter):
+    if not expr.children:
+        return None
+    child = _not_operand(expr.children[0])
+    if expr.width == 1 and child.width not in (None, 1):
+        return None  # logical reduction, not a bitwise copy
+    if child.op not in _BITWISE_OPERAND_OPS:
+        return None
+    return _result(child, out_bit, source_filter)
+
+
 def _res_binary(expr, out_bit, source_filter):
     """Bitwise binary ops keep the same index in every operand."""
     if len(expr.children) < 2:
@@ -126,7 +147,8 @@ _RESULT_HANDLERS = {
     "Cast": _res_cast, "ShiftLeft": _res_shift, "ShiftRight": _res_shift,
     "ShiftLeftArithmetic": _res_shift, "ShiftRightArithmetic": _res_shift,
     "And": _res_binary, "Or": _res_binary, "Xor": _res_binary,
-    "Xnor": _res_binary, "Ternary": _res_ternary, "Literal": lambda *_: [],
+    "Xnor": _res_binary, "Not": _res_not, "Ternary": _res_ternary,
+    "Literal": lambda *_: [],
 }
 
 
@@ -210,6 +232,17 @@ def _in_shift(expr, source, bit, offset):
     return out
 
 
+def _in_not(expr, source, bit, offset):
+    if not expr.children:
+        return None
+    child = _not_operand(expr.children[0])
+    if expr.width == 1 and child.width not in (None, 1):
+        return None
+    if child.op not in _BITWISE_OPERAND_OPS:
+        return None
+    return _input(child, source, bit, offset)
+
+
 def _in_binary(expr, source, bit, offset):
     if len(expr.children) < 2:
         return None
@@ -237,7 +270,8 @@ _INPUT_HANDLERS = {
     "Cast": _in_cast, "ShiftLeft": _in_shift, "ShiftRight": _in_shift,
     "ShiftLeftArithmetic": _in_shift, "ShiftRightArithmetic": _in_shift,
     "And": _in_binary, "Or": _in_binary, "Xor": _in_binary,
-    "Xnor": _in_binary, "Ternary": _in_ternary, "Literal": lambda *_: [],
+    "Xnor": _in_binary, "Not": _in_not, "Ternary": _in_ternary,
+    "Literal": lambda *_: [],
 }
 
 

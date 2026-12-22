@@ -335,7 +335,7 @@ def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
         return []
     if isinstance(edge.src_end, (LiteralRef, RepeatRef)):
         return _compile_literal_or_repeat(graph, edge)
-    if not _precision_allows_compile(edge):
+    if not _precision_allows_compile(edge) and not _has_mappable_ir(graph, edge):
         return None
     if edge.src_end is None or edge.dst_end is None:
         return None
@@ -349,6 +349,46 @@ def _whole_multidim_destination(graph, end) -> bool:
         return False
     node = graph.get_node(end.id)
     return bool(node is not None and (node.extra or {}).get("packed_dims", 1) > 1)
+
+
+
+
+_BITWISE_OPERAND_OPS = frozenset({
+    "Slice", "SignalRef", "And", "Or", "Xor", "Xnor"})
+
+
+_MAPPABLE_IR_OPS = frozenset({
+    "Not", "And", "Or", "Xor", "Xnor", "Slice", "Concat", "Cast", "Ternary",
+})
+
+
+def _unwrap_cast(expr):
+    while expr.op == "Cast" and expr.children:
+        expr = expr.children[0]
+    return expr
+
+
+def _not_is_bitwise(root) -> bool:
+    child = _unwrap_cast(root.children[0]) if root.children else None
+    if child is None:
+        return False
+    if root.width == 1 and child.width not in (None, 1):
+        return False
+    return child.op in _BITWISE_OPERAND_OPS
+
+
+def _has_mappable_ir(graph, edge: TraceEdge) -> bool:
+    if (not getattr(edge, "expr_id", "")
+            or not (edge.extra or {}).get("procedural_ir")):
+        return False
+    store = getattr(graph, "expression_store", None)
+    if store is None:
+        return False
+    try:
+        root = _unwrap_cast(store.get(edge.expr_id))
+    except KeyError:
+        return False
+    return _not_is_bitwise(root) if root.op == "Not" else root.op in _MAPPABLE_IR_OPS
 
 
 def compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
