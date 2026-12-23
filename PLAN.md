@@ -28,13 +28,13 @@
 
 ## 计划修订
 
-plan revision : 162
+plan revision : 163
 last update : 2026-12-24
 last changed item : P215.6
 
 ## 当前项
 
-current item : P193.10 first 2–3 heterogeneous trial users + feedback loop [前置: P193.1, P193.2, P193.3, P193.4, P193.5, P193.6, P193.7, P193.8, P193.9] [复核: r162] <待做>
+current item : P193.10 first 2–3 heterogeneous trial users + feedback loop [前置: P193.1, P193.2, P193.3, P193.4, P193.5, P193.6, P193.7, P193.8, P193.9] [复核: r163] <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
@@ -1806,7 +1806,7 @@ P194.2c local session/server reuse + snapshot persistence <已完成>
 -- P194.5a compact capabilities + compact result/evidence surface <已完成>
 -- P194.5b controlflow semantic labeling + claim schema discoverability <已完成>
 -- P194.5c session/CLI paths parity + JSON-mode quiet default <已完成>
--- P194.5d defensible external benchmark harness + real token measurement (blocked by external benchmark + charter acceptance gates) [前置: P194.5h] [复核: r162] <阻塞>
+-- P194.5d defensible external benchmark harness + real token measurement (blocked by external benchmark + charter acceptance gates) [前置: P194.5h] [复核: r163] <阻塞>
 -- P194.5e compact trace must preserve uncertainty/truncation markers <已完成>
 -- P194.5f controlflow mixed-driver labeling + semantic inline classification <已完成>
 -- P194.5g session paths endpoint validation + failure parity <已完成>
@@ -2046,7 +2046,7 @@ P211 root-cause scoped-signal resolver (2026-12-09) <已完成>
 -- P211.7 independent review + full gate + CLAIMS/INDEX closure (目的: 独立 review 收口 scope issue) <已完成>
 
 P210 opensource deferred-suite triage (2026-12-08) <进行中>
--- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) [前置: 无] [复核: r162] <阻塞>
+-- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) [前置: 无] [复核: r163] <阻塞>
 -- P210.2 triage strict_uart/prim_arbiter goldens and pico/serv ground truth <已完成>
 -- P210.3 rerun 126 and update opensource counts/claims <已完成>
 -- P210.4 generate-block RHS scoping for prim_fifo reachability <已完成>
@@ -2061,7 +2061,7 @@ P193 external trial readiness (2026-11-21 review) <进行中>
 -- P193.7 desensitized miss-report template + local redaction guide <已完成>
 -- P193.8 local-only logs + no-telemetry statement <已完成>
 -- P193.9 external beta contract page（稳定/不承诺/冷启动预期） <已完成>
--- P193.10 first 2–3 heterogeneous trial users + feedback loop [前置: P193.1, P193.2, P193.3, P193.4, P193.5, P193.6, P193.7, P193.8, P193.9] [复核: r162] <待做>
+-- P193.10 first 2–3 heterogeneous trial users + feedback loop [前置: P193.1, P193.2, P193.3, P193.4, P193.5, P193.6, P193.7, P193.8, P193.9] [复核: r163] <待做>
 
 P190 diagnose timescale trigger investigation (2026-11-18 review) <已完成>
 -- P190.1 reproduce MissingTimeScale conditions + fix or retire claim <已完成>
