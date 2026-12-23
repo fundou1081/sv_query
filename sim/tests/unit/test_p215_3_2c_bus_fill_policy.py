@@ -39,8 +39,8 @@ def _bit_edges(graph) -> set[tuple[str, str]]:
         for src, dst in graph.edges()
         for edge in graph.get_edges(src, dst)
         if edge.kind == EdgeKind.DRIVER
-        and edge.precision not in (Precision.BUS, Precision.COARSE)
-        and edge.dst_end is None
+        and edge.dst_end is not None
+        and (edge.extra or {}).get("typed_applicability_parent") is not None
     }
 
 

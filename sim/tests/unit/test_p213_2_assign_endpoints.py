@@ -132,12 +132,15 @@ def test_literal_rhs_gets_literal_endpoint(monkeypatch):
 
 
 def test_concat_lhs_stays_untyped(monkeypatch):
+    # [P215.6 F6 re-pin, M1 typed concat] LHS concat materializes typed bit
+    # edges instead of the pre-P215 aggregate `{p, y[1:0]}` node/edge.
     graph = _build(monkeypatch)
-    edge = graph.get_edge("top.a[3:0]", "top.{p, y[1:0]}")
-    assert edge is not None
-    assert edge.src_end is None
-    assert edge.dst_end is None
-    assert edge.precision is None
+    assert graph.get_edge("top.a[3:0]", "top.{p, y[1:0]}") is None
+    assert "top.{p, y[1:0]}" not in graph.nodes()
+    pairs = {(s, d) for s, d in graph.edges()
+             if d in ("top.p[0]", "top.p[1]", "top.y[0]", "top.y[1]")}
+    assert {("top.a[2]", "top.p[0]"), ("top.a[3]", "top.p[1]"),
+            ("top.a[0]", "top.y[0]"), ("top.a[1]", "top.y[1]")} <= pairs
 
 
 def test_dynamic_rhs_stays_untyped(monkeypatch):
@@ -159,14 +162,16 @@ def test_default_graph_gets_endpoints(monkeypatch):
 ])
 def test_non_direct_rhs_is_coarse_and_keeps_both_endpoints(monkeypatch, dst):
     expected_src = {
-        "top.f0": SignalRef("top.a[3:0]"),
-        "top.f1": SignalRef("top.a[3:0]"),
+        "top.f0": RangeRef("top.a", 3, 0),
+        "top.f1": RangeRef("top.a", 3, 0),
         "top.g0": SignalRef("top.a"),
         "top.c0": SignalRef("top.a"),
     }[dst]
     edges = _driver_edges_to(_build(monkeypatch), dst)
     assert edges, f"missing driver edge to {dst}"
     for edge in edges:
+        if (edge.extra or {}).get("concat_materialized"):
+            continue  # synthetic concat-literal child, not the coarse carrier
         assert edge.src_end == expected_src
         assert edge.dst_end == SignalRef(dst)
         assert edge.precision is Precision.COARSE
