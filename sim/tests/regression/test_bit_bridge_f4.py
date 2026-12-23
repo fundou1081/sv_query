@@ -58,7 +58,7 @@ endmodule''')
 
 
 class TestFullMode:
-    def test_pure_bus_is_bit_precise(self, monkeypatch):
+    def test_pure_bus_stays_coarse_under_p215_1(self, monkeypatch):
         monkeypatch.setenv("SVQ_BIT_BRIDGE", "full")
         tr = _build(PASS_SRC)
         # [P215.6 F5 re-pin] P215.1 pure-bus port connection stays coarse.
