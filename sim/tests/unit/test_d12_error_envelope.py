@@ -369,6 +369,18 @@ def _normalise_human_p205(text: str) -> str:
         "core=42", "core=39").replace("(42 个)", "(39 个)")
 
 
+
+
+def _schema_paths(obj, prefix: str = "") -> set[str]:
+    """Key paths only: preserves contract/schema visibility without doc text."""
+    paths: set[str] = set()
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            path = f"{prefix}/{key}"
+            paths.add(path)
+            paths |= _schema_paths(value, path)
+    return paths
+
 def _normalise_intentional_paths_metadata(stdout: str, *, drop_skill: bool = False) -> dict:
     """P182.1c paths-direct + P195.5 additive session contract are intentional."""
     data = json.loads(stdout)
@@ -500,6 +512,14 @@ def test_capabilities_success_output_matches_baseline_except_paths_metadata(
             "primary_latency_cycles"]["type"] == "integer|null"
         assert current["json_contract"]["stats_result"][
             "elaboration_errors"]["type"] == "array<object>"
+        # [P215.6 F7 P1] Contract text/additions are intentional, but every
+        # baseline key must survive: a removed/renamed schema key fails.
+        before_data = json.loads(before.stdout)
+        after_data = json.loads(after.stdout)
+        assert _schema_paths(before_data["json_contract"]) <= _schema_paths(
+            after_data["json_contract"]), "capabilities json_contract lost keys"
+        assert _schema_paths(before_data["bit_precision"]) <= _schema_paths(
+            after_data["bit_precision"]), "bit_precision lost keys"
         assert _normalise_intentional_paths_metadata(before.stdout) == \
             _normalise_intentional_paths_metadata(after.stdout, drop_skill=True)
     elif name == "help":
@@ -590,3 +610,10 @@ def test_cli_error_code_references_session_names_not_literal_only():
         assert f'"{name}"' not in cli_errors
     assert ErrorCode.E_HANDLER_FAILED.value == session_errors.E_HANDLER_FAILED
     assert ErrorCode.E_SIGNAL_NOT_FOUND.value == session_errors.E_SIGNAL_NOT_FOUND
+
+
+def test_d12_schema_path_negative_control():
+    before = {"json_contract": {"a": {"b": 1}, "c": 2}}
+    after = {"json_contract": {"a": {"b": 2}}}
+    assert not (_schema_paths(before["json_contract"])
+                <= _schema_paths(after["json_contract"]))
