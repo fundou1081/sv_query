@@ -811,7 +811,7 @@ current item : P193.10 first 2–3 heterogeneous trial users + feedback loop [�
 
 > **计划修正（2026-12-20，P215.6 full canonical first run）**：P215.6 进入
 > 验收；`SVQ_GATE_BASE=0a2fa3d6 bash tools/run_gates.sh` 的 full pytest 结果：
-> **4287 passed / 177 failed / 126 deselected / 35 subtests passed（17m18s）**，
+> **4287 pass / 177 failed / 126 deselected / 35 subtests passed（17m18s）**，
 > log `/tmp/gate_p215_6_full1.log` sha256 `bbed88e5…`。由于 pytest 非零，脚本
 > 在 static gates 前停止；当前不能 closure。下一步必须由 P215.6 triage 这 177
 > 个失败（旧测试/已知 red/真实回归）并给对应 fix 或显式更新，之后重跑 full

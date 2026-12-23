@@ -21,7 +21,7 @@ goal:              prove the original issue is fixed end-to-end (not unit parity
                    GPGPU pinned corpus + 13-row scope matrix + CLI bit-layout probes
                    + architecture/census checks + full canonical green + independent review.
 inputs:            base c3eb65d3; PLAN rev104; P215 root §5; P215.5/4e/4f closures;
-                   /tmp/gate_p215_6_full1.log sha256 bbed88e5… (4287 passed / 177 failed /
+                   /tmp/gate_p215_6_full1.log sha256 bbed88e5… (4287 pass / 177 failed /
                    126 deselected / 35 subtests passed; script stopped before static gates).
 deliverables:      this card: triage matrix + fix matrix + acceptance procedure/commands
                    + closure evidence requirements + design-review readiness.
