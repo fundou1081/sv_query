@@ -49,6 +49,13 @@ def _array_element_meta(node_id, node):
         return node.parent, not node_id.rsplit("[", 1)[-1].rstrip("]").isdigit()
     m = match(r"^(.+)\[([^\]]+)\]$", node_id)
     return (m.group(1), not m.group(2).isdigit()) if m else (None, False)
+
+
+def _inherit_packed_dims(node, parent) -> None:
+    dims = (parent.extra or {}).get("packed_dims")
+    if dims and dims > 1:
+        node.extra["packed_dims"] = dims
+
 def _backfill_array_element_width(node, parent) -> None:
     """Only a non-authoritative placeholder may take the array parent width."""
     if (node.width in (None, (1, 0), (0, 0))
@@ -496,9 +503,7 @@ class GraphBuilder:
             _backfill_array_element_width(node, parent)
             node.parent = parent_id
             node.extra.setdefault("array_element", True)
-            dims = (parent.extra or {}).get("packed_dims")
-            if dims and dims > 1:
-                node.extra["packed_dims"] = dims
+            _inherit_packed_dims(node, parent)
             if dynamic:
                 node.extra.setdefault("dynamic_element", True)
 

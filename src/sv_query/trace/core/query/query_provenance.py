@@ -791,14 +791,19 @@ def _classify_packed_member(graph, node) -> NodeLayout:
 
 
 def _has_semantic_marker(extra: dict) -> bool:
+    if _array_whole(extra):
+        return False
     return (extra.get("layout_source") == "semantic"
             or bool(extra.get("layout_ref"))
             or extra.get("ref_select") is not None)
 
 
+
+
+def _array_whole(extra: dict) -> bool:
+    return bool(extra.get("is_array") or extra.get("array_count"))
+
 def _semantic_classification(node, extra: dict) -> NodeLayout:
-    if extra.get("is_array") or extra.get("array_count"):
-        return NodeLayout("bus")
     width = _width_tuple(node)
     if width is None:
         return NodeLayout("unknown", make_unknown("unknown_layout"))
