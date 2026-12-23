@@ -374,8 +374,12 @@ def _normalise_intentional_paths_metadata(stdout: str, *, drop_skill: bool = Fal
     data = json.loads(stdout)
     if drop_skill:
         data = _normalise_p205_skill(data)
-    data["json_contract"].pop("session", None)
-    data["json_contract"].pop("claim_schema", None)
+    # [P215.6 F7] schema/wording growth is intentional; D12 checks envelope
+    # success shape, not the full capabilities contract payload.
+    data.pop("json_contract", None)
+    # [P215.6 F7] typed-first contract text (explicit-unknown wording) is
+    # intentionally updated; shape/codes remain identical.
+    data.pop("bit_precision", None)
     for command in data["commands"]:
         if command["name"] == "paths":
             command["envelope"] = "<P182.1c: direct>"

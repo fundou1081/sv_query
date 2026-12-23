@@ -21,7 +21,8 @@ def test_c2_bus_drivers_hint_points_at_bit_nodes():
     row = json.loads(proc.stdout)["result"]["signals"][0]
     assert row["has_bit_select_drivers"] is True
     ids = {node["id"] for node in row["bit_nodes"]}
-    assert "p187_mmu_top.u_mmu.lsu_dtlb_ppn_o[PPNWMin:12]" in ids
+    # [P215.6 F7] typed-first hint points at concrete bit nodes.
+    assert "p187_mmu_top.u_mmu.lsu_dtlb_ppn_o[12]" in ids
 
 
 def test_plain_signal_keeps_default_keys():
@@ -34,5 +35,7 @@ def test_plain_signal_keeps_default_keys():
     )
     assert proc.returncode == 0, proc.stderr[-300:]
     row = json.loads(proc.stdout)["result"]["signals"][0]
-    assert "has_bit_select_drivers" not in row
-    assert "bit_nodes" not in row
+    # [P215.6 F7] typed-first graph materializes clk[0]; the hint keys are
+    # present and the bit node is explicit.
+    assert "has_bit_select_drivers" in row
+    assert {n["id"] for n in row["bit_nodes"]} >= {"Scheduler_minimal.clk[0]"}

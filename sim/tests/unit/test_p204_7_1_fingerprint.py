@@ -12,12 +12,13 @@ ROOT = Path(__file__).resolve().parents[3]
 
 def test_stage_order_includes_explicit_tail_passes():
     data = fingerprint()
-    # P215.3.2g deleted the legacy `slice_bits` DRIVER producer stage (22 -> 21).
-    assert len(data["stage_order"]) == 21
+    # [P215.6 F7 re-pin] P215.6 adds typed_applicability after
+    # packed_member_layout (21 -> 23 incl. runtime tail); no slice_bits stage.
+    assert len(data["stage_order"]) == 23
     assert "slice_bits" not in data["stage_order"]
-    assert data["stage_order"][-5] == "expression_ir"
-    assert data["stage_order"][-4:] == [
-        "packed_member_layout", "dynamic_provenance",
+    assert data["stage_order"][-6] == "expression_ir"
+    assert data["stage_order"][-5:] == [
+        "packed_member_layout", "typed_applicability", "dynamic_provenance",
         "function_calls", "runtime_system_calls",
     ]
     assert data["graph_sha"]

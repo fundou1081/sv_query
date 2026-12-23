@@ -74,6 +74,8 @@ FROZEN_METHODS = {
     'get_modules': '(self) -> list',
     'get_net_aliases': '(self, module) -> list',
     'get_net_declarations': '(self, module) -> list',
+    'get_instance_port_connections': '(self, instance) -> list',
+    '_descriptor_legacy_pairs': '(desc) -> list',
     'get_port_declarations': '(self, module) -> list',
     'get_port_name': '(self, port_decl) -> str',
     'get_port_name_and_direction': '(self, port_decl) -> tuple',
