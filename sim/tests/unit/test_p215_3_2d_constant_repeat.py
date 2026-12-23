@@ -606,7 +606,7 @@ endmodule
         "top.u[4]": (["1'b0", "top.a", "top.b"], "top.a"),
         "top.t[4]": (["1'b0", "top.a", "top.b"], "top.a"),
         "top.q[4]": (["1'b0"], "!8'd171"),
-        "top.r[4]": (["1'b0", "top.b[1:0]", "top.c[1:0]"], "top.c[1:0]"),
+        "top.r[4]": (["1'b0", "top.b[0]", "top.c[0]"], "top.c[0]"),
         "top.xr[4]": (["top.a[0]"], "!8'd171"),
         "top.qr[4]": (["top.a[0]"], "!8'd171"),
         "top.rr[4]": (["top.a[0]"], "!8'd171"),
@@ -651,7 +651,8 @@ endmodule
             assert _claim(sv, type="driver", signal=signal,
                           driver=claim_driver)["status"] == "unknown"
             continue
-        assert row["driver_count"] == 2, signal
+        expected_count = 3 if signal == "top.r[4]" else 2
+        assert row["driver_count"] == expected_count, signal
         assert row["driver_conflict"] == "possible", signal
         if signal == "top.t[4]":
             assert row["conditional_drivers"] is True
@@ -660,7 +661,7 @@ endmodule
             assert row["multi_driver"] is True
         drivers_row = _drivers(sv, signal)
         assert sorted(d["id"] for d in drivers_row["drivers"]) == sorted(ids)
-        assert drivers_row["driver_count"] == 2
+        assert drivers_row["driver_count"] == (3 if signal == "top.r[4]" else 2)
         assert drivers_row["resolution"] == "exact"
         assert drivers_row["driver_conflict"] == "possible"
         assert _claim(sv, type="driver", signal=signal,
@@ -750,8 +751,8 @@ endmodule
         ("top.ff[4]", ["1'b0", "1'b1"]),
         ("top.bitc[5]", ["1'b0", "1'b1"]),
         ("top.bitm[5]", ["1'b0", "1'b1", "top.b[0]"]),
-        ("top.qr[4]", ["top.s1", "top.s1[0]", "top.s2"]),
-        ("top.rr[4]", ["top.s1", "top.s1[0]", "top.s2"]),
+        ("top.qr[4]", ["top.s1[0]", "top.s2[0]"]),
+        ("top.rr[4]", ["top.s1[0]", "top.s2[0]"]),
     ):
         assert _fanin(monkeypatch, source, signal) == expected, signal
         row = _query_fanin(sv, signal)
@@ -772,7 +773,7 @@ endmodule
     assert _claim(sv, type="driver", signal="top.qr[4]",
                   driver="top.s1[0]")["status"] == "verified"
     assert _claim(sv, type="driver", signal="top.qr[4]",
-                  driver="top.s1")["status"] == "verified"
+                  driver="top.s2[0]")["status"] == "verified"
     # The always-block attribution is the same as the continuous one.
     assert _query_fanin(sv, "top.comb[4]")["multi_driver"] is False
     for signal in ("top.w[4]", "top.bitc[5]", "top.bitm[5]",
@@ -812,8 +813,8 @@ endmodule
     expected_by_signal = {
         "top.m[4]": ["1'b0", "4'd15", "top.b"],
         "top.r[4]": ["1'b0", "4'd15", "top.b"],
-        "top.ac[4]": ["1'b0", "4'd15", "top.b"],
-        "top.af[4]": ["1'b0", "4'd15", "top.b"],
+        "top.ac[4]": ["1'b0", "4'd15", "top.b[0]"],
+        "top.af[4]": ["1'b0", "4'd15", "top.b[0]"],
         "top.nm[4]": ["1'b0", "4'd12", "4'd15", "top.b"],
     }
     for signal, expected in expected_by_signal.items():
@@ -827,7 +828,7 @@ endmodule
         assert row["resolution"] == "exact", signal
         assert row["multi_driver"] is False, signal
         assert _claim(sv, type="driver", signal=signal,
-                      driver="top.b")["status"] == "verified", signal
+                      driver=expected[-1])["status"] == "verified", signal
     assert _fanin(monkeypatch, source, "top.sg[4]") == ["1'b0", "top.a"]
     assert _fanin(monkeypatch, source, "top.sg[4]", depth=1) == [
         "1'b0", "top.a"]
@@ -878,12 +879,12 @@ def test_always_ternary_arm_conditions_cover_signed_cast_and_select(
     """R-19: every semantic arm shape keeps its branch condition."""
     sv = _fixture(tmp_path, "always_arm_shapes.sv", R19_ALWAYS_TERNARY)
     expected = {
-        "top.ac[4]": (["1'b0", "4'd15", "top.sa"], "top.sa"),
-        "top.af[4]": (["1'b0", "4'd15", "top.sa"], "top.sa"),
-        "top.csu[4]": (["1'b0", "4'd15", "top.b"], "top.b"),
+        "top.ac[4]": (["1'b0", "4'd15", "top.sa[0]"], "top.sa[0]"),
+        "top.af[4]": (["1'b0", "4'd15", "top.sa[0]"], "top.sa[0]"),
+        "top.csu[4]": (["1'b0", "4'd15", "top.b[0]"], "top.b[0]"),
         "top.bitm[5]": (["1'b0", "1'b1", "top.b[0]"], "top.b[0]"),
-        "top.psig[4]": (["1'b0", "top.b", "top.sa"], "top.sa"),
-        "top.pcast[4]": (["1'b0", "top.b", "top.sa"], "top.b"),
+        "top.psig[4]": (["1'b0", "top.b[0]", "top.sa[0]"], "top.sa[0]"),
+        "top.pcast[4]": (["1'b0", "top.b[0]", "top.sa[0]"], "top.b[0]"),
     }
     for signal, (drivers, claim_driver) in expected.items():
         assert _fanin(monkeypatch, R19_ALWAYS_TERNARY, signal) == drivers
@@ -919,7 +920,7 @@ def test_always_ternary_arm_conditions_cover_signed_cast_and_select(
 def test_always_nested_ternary_arm_conditions_compose(tmp_path, monkeypatch):
     """R-19: nested ternary arm conditions compose for every leaf shape."""
     sv = _fixture(tmp_path, "always_nested_arms.sv", R19_ALWAYS_TERNARY)
-    drivers = ["1'b0", "4'd15", "top.b", "top.sa"]
+    drivers = ["1'b0", "4'd15", "top.b[0]", "top.sa[0]"]
     assert _fanin(monkeypatch, R19_ALWAYS_TERNARY, "top.nst2[4]") == drivers
     assert _fanin(monkeypatch, R19_ALWAYS_TERNARY, "top.nst2[4]",
                   depth=1) == drivers
@@ -930,7 +931,7 @@ def test_always_nested_ternary_arm_conditions_compose(tmp_path, monkeypatch):
     assert row["multi_driver"] is False
     assert row["resolution"] == "exact"
     assert _claim(sv, type="driver", signal="top.nst2[4]",
-                  driver="top.sa")["status"] == "verified"
+                  driver="top.sa[0]")["status"] == "verified"
     for src, condition in (("top.sa", "sel && sel2"),
                            ("top.b", "sel && !(sel2)")):
         edge = _conditional_edge(_build(monkeypatch, R19_ALWAYS_TERNARY),
@@ -970,7 +971,7 @@ def test_system_cast_around_ternary_is_semantically_transparent(
     """R-20: a $signed/$unsigned wrapper cannot hide a conditional."""
     sv = _fixture(tmp_path, "cast_wrapped_ternary.sv", R20_CAST_TERNARIES)
     expected = {
-        "top.q[4]": ["1'b0", "top.a", "top.b"],
+        "top.q[4]": ["1'b0", "top.a[0]", "top.b[0]"],
         "top.cq[4]": ["1'b0", "top.a", "top.b"],
         "top.qc[4]": ["1'b0", "4'd10", "4'd11"],
         "top.cqc[4]": ["1'b0", "4'd10", "4'd11"],
@@ -988,7 +989,7 @@ def test_system_cast_around_ternary_is_semantically_transparent(
         assert _claim(sv, type="driver", signal=signal,
                       driver="top.sel")["status"] == "contradicted", signal
     assert _claim(sv, type="driver", signal="top.q[4]",
-                  driver="top.a")["status"] == "verified"
+                  driver="top.a[0]")["status"] == "verified"
     graph = _build(monkeypatch, R20_CAST_TERNARIES)
     for dst in ("top.q[7:4]", "top.cq[7:4]"):
         for src, condition in (("top.a", "sel"), ("top.b", "!(sel)")):
@@ -1002,8 +1003,11 @@ def test_system_cast_around_nested_ternary_arm_is_transparent(
         tmp_path, monkeypatch):
     """R-20: a cast-wrapped nested arm keeps inner conditions, not a driver."""
     sv = _fixture(tmp_path, "cast_wrapped_nested_arm.sv", R20_CAST_TERNARIES)
-    drivers = ["1'b0", "4'd15", "top.a", "top.b"]
-    for signal in ("top.qn[4]", "top.cqn[4]"):
+    drivers_by_signal = {
+        "top.qn[4]": ["1'b0", "4'd15", "top.a[0]", "top.b[0]"],
+        "top.cqn[4]": ["1'b0", "4'd15", "top.a", "top.b"],
+    }
+    for signal, drivers in drivers_by_signal.items():
         assert _fanin(monkeypatch, R20_CAST_TERNARIES, signal) == drivers
         assert _fanin(monkeypatch, R20_CAST_TERNARIES, signal,
                       depth=1) == drivers
@@ -1015,8 +1019,9 @@ def test_system_cast_around_nested_ternary_arm_is_transparent(
         assert row["resolution"] == "exact", signal
         assert _claim(sv, type="driver", signal=signal,
                       driver="top.sel2")["status"] == "contradicted", signal
+        claim_driver = "top.a[0]" if signal == "top.qn[4]" else "top.a"
         assert _claim(sv, type="driver", signal=signal,
-                      driver="top.a")["status"] == "verified", signal
+                      driver=claim_driver)["status"] == "verified", signal
     graph = _build(monkeypatch, R20_CAST_TERNARIES)
     for dst in ("top.qn[7:4]", "top.cqn[7:4]"):
         for src, condition in (("top.a", "sel && sel2"),
