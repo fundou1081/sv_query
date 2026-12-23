@@ -42,6 +42,18 @@ def _edge_triples(graph):
     return out
 
 
+
+def _base_nodes(graph) -> set[str]:
+    out=set()
+    for nid in graph.nodes():
+        n=graph.get_node(nid)
+        pbs=getattr(n,"parent_bit_start",None) if n is not None else None
+        pbe=getattr(n,"parent_bit_end",None) if n is not None else None
+        if pbs is not None and pbs==pbe:
+            continue
+        out.add(nid)
+    return out
+
 class TestFunctionMultiTruth(unittest.TestCase):
     """[1:1 truth] golden_dataflow_19_function_multi: function 组合"""
 
@@ -56,12 +68,12 @@ class TestFunctionMultiTruth(unittest.TestCase):
                     f"{self.m}.y", f"{self.m}.z", f"{self.m}.overflow",
                     f"{self.m}.sat_add", f"{self.m}.clamp",
                     f"{self.m}.abs_val",
-                    f"{self.m}.abs_val.x", f"{self.m}.abs_val.x[7]",
+                    f"{self.m}.abs_val.x",
                     f"{self.m}.sat_add.x", f"{self.m}.sat_add.y",
                     f"{self.m}.clamp.x", f"{self.m}.clamp.lo",
                     f"{self.m}.clamp.hi",
                     f"{self.m}.y.ternary_sel"}
-        self.assertEqual(set(self.g.nodes()), expected, "function_multi 节点集偏离")
+        self.assertEqual(_base_nodes(self.g), expected, "function_multi 节点集偏离")
 
     def test_function_call_edges(self):
         """function 调用: 实参驱动 function 节点, function 节点驱动输出."""

@@ -42,11 +42,13 @@ def test_struct_passes_are_context_driven_and_idempotent():
     tracer = UnifiedTracer(sources={"struct.sv": SOURCE}, log_level="ERROR")
     tracer.build_graph()
     graph = tracer.get_graph()
-    before = (graph.number_of_nodes(), graph.number_of_edges())
     ctx = _ctx(tracer)
     collect_struct_members(ctx)
     apply_packed_member_layout(ctx)
     expand_struct_assignments(ctx)
+    # [P215.6] typed_applicability already ran in build; the first manual pair
+    # materializes the typed struct bits. Idempotence is asserted from there.
+    before = (graph.number_of_nodes(), graph.number_of_edges())
     apply_packed_member_layout(ctx)
     expand_struct_assignments(ctx)
     assert (graph.number_of_nodes(), graph.number_of_edges()) == before

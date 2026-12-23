@@ -797,6 +797,8 @@ def _has_semantic_marker(extra: dict) -> bool:
 
 
 def _semantic_classification(node, extra: dict) -> NodeLayout:
+    if extra.get("is_array") or extra.get("array_count"):
+        return NodeLayout("bus")
     width = _width_tuple(node)
     if width is None:
         return NodeLayout("unknown", make_unknown("unknown_layout"))
@@ -863,6 +865,8 @@ def _classify_unmarked(graph, node, extra) -> NodeLayout:
         return NodeLayout("unknown", make_unknown("unknown_layout"))
     pbs = getattr(node, "parent_bit_start", None)
     pbe = getattr(node, "parent_bit_end", None)
+    if extra.get("is_array") or extra.get("array_count"):
+        return NodeLayout("bus")
     if pbs is not None and pbe is not None and pbs == pbe:
         return NodeLayout("bit")
     if _width_len(width) == 1:

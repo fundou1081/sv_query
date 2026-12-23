@@ -448,6 +448,10 @@ class GraphBuilder:
         elem = getattr(info, "elem", info)
         bounds = getattr(info, "bounds", None)
         node.extra["is_array"] = True
+        from .semantic.scope_resolver import _packed_dimensions
+        dims = _packed_dimensions(elem)
+        if dims > 1:
+            node.extra["packed_dims"] = dims
         if bounds:
             node.extra["array_bounds"] = dict(bounds)
             node.extra["array_count"] = bounds["count"]
@@ -492,6 +496,9 @@ class GraphBuilder:
             _backfill_array_element_width(node, parent)
             node.parent = parent_id
             node.extra.setdefault("array_element", True)
+            dims = (parent.extra or {}).get("packed_dims")
+            if dims and dims > 1:
+                node.extra["packed_dims"] = dims
             if dynamic:
                 node.extra.setdefault("dynamic_element", True)
 

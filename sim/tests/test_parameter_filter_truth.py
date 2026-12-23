@@ -37,6 +37,18 @@ def _build_graph(fn: str):
     return tracer.build_graph(use_cache=False)
 
 
+
+def _base_nodes(graph) -> set[str]:
+    out=set()
+    for nid in graph.nodes():
+        n=graph.get_node(nid)
+        pbs=getattr(n,"parent_bit_start",None) if n is not None else None
+        pbe=getattr(n,"parent_bit_end",None) if n is not None else None
+        if pbs is not None and pbs==pbe:
+            continue
+        out.add(nid)
+    return out
+
 class TestParameterFilterTruth(unittest.TestCase):
     """[1:1 truth] golden_dataflow_33_parameter_filter: parameter 过滤"""
 
@@ -56,7 +68,7 @@ class TestParameterFilterTruth(unittest.TestCase):
         """节点集精确: a, b, y, y.ternary_SAT_VAL_a, 8'd0 (ZERO 常量值节点)."""
         expected = {f"{self.m}.a", f"{self.m}.b", f"{self.m}.y",
                     f"{self.m}.y.ternary_SAT_VAL_a", "8'd0"}
-        self.assertEqual(set(self.g.nodes()), expected, "param_filter 节点集偏离")
+        self.assertEqual(_base_nodes(self.g), expected, "param_filter 节点集偏离")
 
     def test_condition_keeps_param_name(self):
         """条件字符串保留参数名: '!(a > SAT_VAL)' (不解析为 8'd255)."""

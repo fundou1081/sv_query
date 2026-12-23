@@ -346,7 +346,7 @@ def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
     if _whole_multidim_destination(graph, edge.dst_end):
         return []
     if _packed_element_source(graph, edge.src_end):
-        return []
+        return None
     return _compile_pair(graph, edge)
 
 
@@ -358,7 +358,10 @@ def _packed_element_source(graph, end) -> bool:
     if node is None:
         return False
     extra = node.extra or {}
-    return extra.get("ref_select") == "element" and not extra.get("array_element")
+    if extra.get("ref_select") == "element" and not extra.get("array_element"):
+        return True
+    return bool(extra.get("array_element")
+                and (extra.get("packed_dims") or 1) > 1)
 
 
 def _whole_multidim_destination(graph, end) -> bool:
