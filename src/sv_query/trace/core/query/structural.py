@@ -8,8 +8,6 @@
 """
 from __future__ import annotations
 
-from typing import Iterable
-
 from ..graph.models import EdgeKind, SignalGraph
 
 
@@ -41,9 +39,26 @@ def _direct_port(inst: str, endpoint: str) -> str | None:
     return rest
 
 
-def _record_port(out, seen, edge, endpoint: str, id_set: set[str]) -> None:
+def _port_signal_node(graph: SignalGraph, endpoint: str):
+    node = graph.get_node(endpoint)
+    while node is not None and getattr(node, "parent", None):
+        up = graph.get_node(node.parent)
+        if up is None:
+            break
+        node = up
+    return node
+
+
+def _record_port(graph: SignalGraph, out, seen, edge, endpoint: str,
+                 id_set: set[str]) -> None:
     parent, sep, port = endpoint.rpartition(".")
     if not sep or not port or "." in port or parent not in id_set:
+        return
+    node = _port_signal_node(graph, endpoint)
+    if node is not None and node.id != endpoint:
+        # A typed bit/slice CONNECTION endpoint is the same declared port;
+        # record port presence only (the whole-port edge is its evidence).
+        out[parent].setdefault(node.id[len(parent) + 1:], [])
         return
     key = (id(edge), parent, port)
     if key in seen:
@@ -67,7 +82,7 @@ def _port_index(graph: SignalGraph, instances: list[str]) -> dict[str, dict[str,
                 if edge.kind != EdgeKind.CONNECTION:
                     continue
                 for endpoint in (src, dst):
-                    _record_port(out, seen, edge, endpoint, id_set)
+                    _record_port(graph, out, seen, edge, endpoint, id_set)
     return out
 
 

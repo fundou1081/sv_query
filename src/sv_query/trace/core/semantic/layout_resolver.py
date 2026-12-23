@@ -343,13 +343,19 @@ def repair_known_layout(node: Any, width: tuple[int, int] | None,
         # Generic data-declaration repair must not rewrite a port placeholder.
         return
     existing = getattr(node, "width", None)
-    if existing is None or existing == (1, 0):
+    if _accepts_declared_layout(node, existing):
         node.width = width
         node.is_signed = signed
     elif getattr(node, "is_signed", None) is None and signed is not None:
         node.is_signed = signed
-    if width is not None:
-        _clear_placeholder(node)
+    _clear_placeholder(node)
+
+
+def _accepts_declared_layout(node: Any, existing) -> bool:
+    """``(0,0)`` is canonical scalar unless the node is an edge placeholder."""
+    if existing is None or existing == (1, 0):
+        return True
+    return bool((getattr(node, "extra", None) or {}).get("placeholder"))
 
 
 #: Node extra key recording which authority wrote an element/select layout.
@@ -397,13 +403,19 @@ def _write_ref_width(node: Any, width: tuple[int, int] | None,
     if width is None:
         return
     existing = getattr(node, "width", None)
-    if existing is None or existing == (1, 0):
+    if _accepts_declared_layout(node, existing):
         node.width = width
         node.is_signed = signed
     elif getattr(node, "is_signed", None) is None and signed is not None:
         node.is_signed = signed
-    if width is not None:
-        _clear_placeholder(node)
+    _clear_placeholder(node)
+
+
+def _accepts_declared_layout(node: Any, existing) -> bool:
+    """``(0,0)`` is canonical scalar unless the node is an edge placeholder."""
+    if existing is None or existing == (1, 0):
+        return True
+    return bool((getattr(node, "extra", None) or {}).get("placeholder"))
 
 
 def _has_complete_typed_layout(node: Any, extra: dict) -> bool:

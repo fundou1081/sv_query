@@ -92,15 +92,18 @@ class TestA1AutoTarget(unittest.TestCase):
 
 
 class TestA2BusBitFanin(unittest.TestCase):
-    """A2: 纯总线直连的位查询不空答 (提升到父总线)."""
+    """A2: 纯总线直连的位查询不空答 (P215.4e typed CONNECTION exact)."""
 
     def test_bus_passthrough_bit_fanin(self):
         tr, g = _graph(BUSFIX, target='top')
         res = tr.trace_fanin('top.y[3]')
         ids = {r.id for r in res}
         self.assertTrue(ids, "top.y[3] fanin 不应为空 (A2 修复前空答)")
-        self.assertIn('top.u_sub.y', ids,
-                      "应指向子模块输出总线 (总线粒度; 位对位折算留待后续)")
+        # [P215.6 P215.4e authoritative] the typed connection record maps
+        # same-index bits through both port sides; the old coarse bus stop is
+        # superseded.
+        self.assertEqual(ids, {'top.a[3]', 'top.u_sub.a[3]'},
+                         "位查询应贯通同索引 typed connection 两端")
 
     def test_bit_node_case_still_fine(self):
         # 有 per-bit 逻辑 (xor16 风格) 时位查询保持原语义
@@ -164,11 +167,11 @@ class TestA2BitBridge(unittest.TestCase):
             self.assertIn(exp, ids, f"y[{i}] 应含 {exp}, 实际 {ids}")
             self.assertNotIn(f'top.a[{3 - i}]', ids, "不应串其他位")
 
-    def test_bus_passthrough_stays_bus_granularity(self):
-        """纯 bus 直通 (BUSFIX, sub assign y=a 无位节点): 保持总线粒度 (iter_126)."""
+    def test_bus_passthrough_bit_granularity(self):
+        """P215.4e typed connection bit query is exact, not the old bus stop."""
         ids = self._fanin(BUSFIX, 'top.y[3]')
-        self.assertEqual(ids, {'top.u_sub.y'},
-                         f"无位节点不建位桥 (不造假节点), 实际 {ids}")
+        self.assertEqual(ids, {'top.a[3]', 'top.u_sub.a[3]'},
+                         f"typed connection 应给出同索引位链, 实际 {ids}")
 
 
 SLICE_OUT = '''module sub (input [3:0] a, output [3:0] y);
@@ -647,7 +650,11 @@ endmodule
         tr.build_graph(use_cache=False, target_module='top')
         for i in range(4):
             ids = {r.id for r in tr.trace_fanin(f'top.y[{i}]')}
-            self.assertEqual(ids, {f'top.G[{i}].u_leaf.y'},
+            # [P215.6 P215.4e authoritative] exact typed connection chain in
+            # the same generate entry: y -> leaf.y -> leaf.a[0] -> a[i].
+            expected = {f'top.G[{i}].u_leaf.y', f'top.G[{i}].u_leaf.a[0]',
+                        f'top.a[{i}]'}
+            self.assertEqual(ids, expected,
                              f"y[{i}] fanin 应只含本 entry G[{i}], 实际 {ids}")
 
     def test_bus_fanin_still_aggregates(self):
@@ -655,7 +662,9 @@ endmodule
         tr = UnifiedTracer(sources={'test.sv': self.GENFOR}, log_level='ERROR')
         tr.build_graph(use_cache=False, target_module='top')
         ids = {r.id for r in tr.trace_fanin('top.y')}
-        self.assertEqual(ids, {f'top.G[{i}].u_leaf.y' for i in range(4)},
+        expected = {f'top.G[{i}].u_leaf.{leaf}' for i in range(4)
+                    for leaf in ('y', 'a[0]')} | {f'top.a[{i}]' for i in range(4)}
+        self.assertEqual(ids, expected,
                          f"bus fanin 应聚合 4 entry, 实际 {ids}")
 
     def test_wrapper_cross_still_works(self):
@@ -728,7 +737,7 @@ endmodule
         # [iter_134] wrapper_passthrough 自递归: u_mid.y 由内部 u_leaf.y
         # passthrough 驱动 → 递归追到 leaf.a / top.a[2] (非粒度停)。
         tr = UnifiedTracer(sources={'test.sv': self.NESTED}, log_level='ERROR')
-        g = tr.build_graph(use_cache=False, target_module='top')
+        tr.build_graph(use_cache=False, target_module='top')
         ids = {r.id for r in tr.trace_fanin('top.y[2]')}
         self.assertIn('top.G[2].u_mid.y', ids,
                       "y[2] fanin 应含 G[2] 内 mid 输出")

@@ -14,7 +14,7 @@ def _ids(tracer, sig, kind="fanin"):
     return {n.id for n in getattr(tracer, f"trace_{kind}")(sig)}
 
 
-def test_pure_bus_port_connection_stays_coarse(monkeypatch):
+def test_pure_bus_port_connection_bit_query_is_exact(monkeypatch):
     tr = _build(monkeypatch, """
 module sub(input [7:0] a, output [7:0] y);
   assign y = a;
@@ -22,7 +22,8 @@ endmodule
 module top(input [7:0] a, output [7:0] y);
   sub u_sub(.a(a), .y(y));
 endmodule""")
-    assert _ids(tr, "top.y[3]") == {"top.u_sub.y"}
+    # [P215.6 P215.4e authoritative] typed CONNECTION record => exact bit chain
+    assert _ids(tr, "top.y[3]") == {"top.a[3]", "top.u_sub.a[3]"}
 
 
 def test_lhs_slice_fanout_is_bitwise(monkeypatch):

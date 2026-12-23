@@ -273,6 +273,25 @@ class DataFlowGraph:
         chain = getattr(edge, "condition_chain", None) or []
         return " && ".join([c for c in chain if c])
 
+    def _segment_timing(self, from_signal: str, to_signal: str, edge) -> str | None:
+        """Assignment clock domain, projected through a typed bit edge.
+
+        Typed bit child edges are the same assignment as their parent-level
+        driver; the parent edge is the shared authority for its clock domain.
+        Detection uses node identity/parent links, never id suffix parsing.
+        """
+        timing = getattr(edge, "clock_domain", "") if edge is not None else ""
+        if timing:
+            return timing
+        src = _canonical_node(self.signal_graph, from_signal)
+        dst = _canonical_node(self.signal_graph, to_signal)
+        if src == from_signal and dst == to_signal:
+            return timing
+        for parent_edge in self.signal_graph.get_edges(src, dst):
+            if is_data_edge(parent_edge) and getattr(parent_edge, "clock_domain", ""):
+                return parent_edge.clock_domain
+        return timing
+
     def _build_segment(self, from_signal: str, to_signal: str) -> DataFlowSegment | None:
         """构建段信息 - 返回优先级最高的边
 
@@ -308,7 +327,7 @@ class DataFlowGraph:
             driver=edge.expression if hasattr(edge, "expression") else None,
             condition=self._edge_condition(edge),
             effective_condition=edge.effective_condition if hasattr(edge, "effective_condition") else None,
-            timing=edge.clock_domain if hasattr(edge, "clock_domain") else None,
+            timing=self._segment_timing(from_signal, to_signal, edge),
             assign_type=edge.assign_type if hasattr(edge, "assign_type") else "continuous",
             distance=1,
         )
@@ -351,7 +370,7 @@ class DataFlowGraph:
                     driver=edge.expression if hasattr(edge, "expression") else None,
                     condition=self._edge_condition(edge),
                     effective_condition=edge.effective_condition if hasattr(edge, "effective_condition") else None,
-                    timing=edge.clock_domain if hasattr(edge, "clock_domain") else None,
+                    timing=self._segment_timing(from_signal, to_signal, edge),
                     assign_type=edge.assign_type if hasattr(edge, "assign_type") else "continuous",
                     distance=1,
                 )
@@ -1039,9 +1058,13 @@ class DataFlowGraph:
         # path.  Count REG boundaries after the source; this keeps
         # input-port → 2-stage synchronizer at 2 while REG → REG is 1.
         reg_count = 0
+        seen_regs = set()
         for node_id in path[1:]:
-            node = self.signal_graph.get_node(node_id)
-            if node and node.kind.name == "REG":
+            canonical = _canonical_node(self.signal_graph, node_id)
+            node = self.signal_graph.get_node(canonical)
+            if (node and node.kind.name == "REG"
+                    and canonical not in seen_regs):
+                seen_regs.add(canonical)
                 reg_count += 1
 
         # 3. 算 stage breakdown (复用 detect_pipeline)

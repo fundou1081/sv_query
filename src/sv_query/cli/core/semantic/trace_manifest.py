@@ -18,7 +18,42 @@ from sv_query.cli.core.semantic.trace_profile import (
     _profile_signal,
 )
 from sv_query.trace.core.compiler import CompilationError
+from sv_query.trace.core.graph.models import NodeKind, TraceNode
+from sv_query.trace.core.query.query_provenance import candidate_bit_meta
 from sv_query.trace.core.trace_evidence import TraceEvidenceResolver
+
+
+def _bit_suffix_index(lookup: dict):
+    suffix = lookup.get("bit_suffix") or ""
+    if len(suffix) < 3 or suffix[0] != "[" or suffix[-1] != "]":
+        return None
+    try:
+        return int(suffix[1:-1])
+    except ValueError:
+        return None
+
+
+def _declared_bit_child(graph, lookup: dict):
+    """Virtual child for an in-range declared bit of a looked-up packed bus.
+
+    The lookup's bit_parent suffix is an identity fact; the declared parent
+    width is the semantic authority that turns it into bit metadata.
+    """
+    canonical = lookup.get("canonical")
+    suffix = lookup.get("bit_suffix") or ""
+    index = _bit_suffix_index(lookup)
+    parent = graph.get_node(canonical) if canonical else None
+    width = getattr(parent, "width", None) if parent is not None else None
+    if (index is None or parent is None
+            or not isinstance(width, (tuple, list)) or len(width) < 2):
+        return None
+    lo, hi = sorted((int(width[0]), int(width[1])))
+    if index < lo or index > hi:
+        return None
+    return TraceNode(
+        id=f"{canonical}{suffix}", name=str(suffix), module=parent.module,
+        kind=NodeKind.SIGNAL, width=(0, 0), bit_range=suffix,
+        parent=canonical, parent_bit_start=index, parent_bit_end=index)
 
 
 def manifest(
@@ -58,10 +93,22 @@ def manifest(
                                 "found": False, "lookup": lk, "profile": None})
                 continue
             try:
-                profile_path = (lk["canonical"]
-                                if lk.get("resolution") == "segment_gap_accepted" else p)
-                prof = _profile_signal(tracer, graph, profile_path, evidence_resolver,
-                                       type_lookup, adapter, stage_index)
+                virtual = None
+                if lk.get("resolution") == "bit_parent":
+                    virtual = _declared_bit_child(graph, lk)
+                if virtual is not None:
+                    prof = _profile_signal(
+                        tracer, graph, lk["canonical"], evidence_resolver,
+                        type_lookup, adapter, stage_index)
+                    prof["signal"] = p
+                    prof["resolution"] = "bit_parent"
+                    prof["precision"] = "bit"
+                    prof["bit"] = candidate_bit_meta(graph, virtual) or {}
+                else:
+                    profile_path = (lk["canonical"]
+                                    if lk.get("resolution") == "segment_gap_accepted" else p)
+                    prof = _profile_signal(tracer, graph, profile_path, evidence_resolver,
+                                           type_lookup, adapter, stage_index)
                 entries.append({"waveform_path": p, "index": i,
                                 "found": True, "lookup": lk, "profile": prof})
             except Exception as e:

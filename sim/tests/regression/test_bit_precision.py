@@ -380,7 +380,13 @@ endmodule''')
         ids = _ids(tr, "top.y[2]")
         assert ids == {"top.b[2]"}
 
-    def test_pure_bus_connection_is_coarse(self):
+    def test_pure_bus_connection_bit_query_is_exact(self):
+        """[P215.6 P215.4e authoritative] A typed port CONNECTION bit is exact.
+
+        Old "documented coarse" expectation returned only the instance output
+        bus.  The connection record now owns an exact per-bit relation, so the
+        answer is the same-index source bit through both port sides.
+        """
         tr = _build('''
 module sub(input [7:0] a, output [7:0] y);
   assign y = a;
@@ -388,7 +394,7 @@ endmodule
 module top(input [7:0] a, output [7:0] y);
   sub u_sub(.a(a), .y(y));
 endmodule''')
-        assert _ids(tr, "top.y[3]") == {"top.u_sub.y"}
+        assert _ids(tr, "top.y[3]") == {"top.a[3]", "top.u_sub.a[3]"}
 
     def test_fanout_load_side_bitwise_mapped(self):
         """[iter_294 P6] load 方向：位运算按同索引映射（不再是总线负载）。"""

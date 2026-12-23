@@ -800,11 +800,26 @@ class SignalTraversal(ExprBitMapper):
             return False
         if self._port_has_wrapper_passthrough(parent):
             return False
+        if self._has_typed_connection(node.id, dst_id):
+            return False
         if self._is_scalar_bus(parent):
             return True
         dst_bit = self._port_bit_dst(dst_id)
         src_bit = getattr(node, "parent_bit_start", None)
         return src_bit is not None and dst_bit is not None and src_bit == dst_bit
+
+    def _has_typed_connection(self, src: str, dst: str | None) -> bool:
+        """A typed CONNECTION record is an exact bit edge, never a coarse bus."""
+        if not dst:
+            return False
+        for edge in self.graph.get_edges(src, dst):
+            if edge.kind != EdgeKind.CONNECTION:
+                continue
+            if (edge.extra or {}).get("connection_record_id"):
+                return True
+            if getattr(edge, "precision", None) is Precision.BIT:
+                return True
+        return False
 
     def _port_has_wrapper_passthrough(self, parent: str) -> bool:
         for src in self.graph.predecessors(parent):

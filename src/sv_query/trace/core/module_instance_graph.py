@@ -426,14 +426,18 @@ class PathResolver:
             if getattr(edge, "kind", None) not in allowed:
                 continue
             if (edge.kind is EdgeKind.BIT_SELECT and not forward
-                    and self._is_sub_signal_node(src)):
+                    and self._is_single_bit_sub_signal(src)):
                 continue
             return True
         return False
 
-    def _is_sub_signal_node(self, node_id: str) -> bool:
+    def _is_single_bit_sub_signal(self, node_id: str) -> bool:
         node = self.signal_graph.get_node(node_id)
-        return node is not None and bool(getattr(node, "parent", None))
+        if node is None or not getattr(node, "parent", None):
+            return False
+        pbs = getattr(node, "parent_bit_start", None)
+        pbe = getattr(node, "parent_bit_end", None)
+        return pbs is not None and pbe is not None and int(pbs) == int(pbe)
 
     def find_path(self, src: str, dst: str, directed: bool = False) -> list[str] | None:
         """查找从 src 到 dst 的一条路径 (BFS, 跨模块感知)。
