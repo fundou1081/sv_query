@@ -1,6 +1,6 @@
 # TESTING.md — 测试指南
 
-> 最后更新: 2026-12-20 (P215.6 full canonical first run NOT green: 4287 passed / 177 failed / 126 deselected; triage pending)
+> 最后更新: 2026-12-24 (P215.6 acceptance A–E evidence PASS; full canonical run4 4469 passed; independent final review pending)
 
 ## 📌 当前基线（**引用** [docs/INDEX.md 当前基线](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)）
 
