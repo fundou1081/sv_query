@@ -63,6 +63,12 @@ def _single_bit(graph, node_id: str) -> bool:
     pbe = getattr(node, "parent_bit_end", None) if node is not None else None
     return pbs is not None and pbs == pbe
 
+
+def _assert_required_nodes(graph, required) -> None:
+    missing = {n for n in required
+               if not _single_bit(graph=graph, node_id=n) and n not in graph.nodes()}
+    assert not missing, f"required non-bit node(s) missing: {sorted(missing)}"
+
 class TestWithTruncSliceTruth(unittest.TestCase):
     """[1:1 truth] golden_dataflow_3_slice: 截断 + 切片"""
 
@@ -134,16 +140,13 @@ class TestArrayIndexSliceTruth(unittest.TestCase):
             f"{self.m}.mux_hi.ternary_sel",
             f"{self.m}.y_lo", f"{self.m}.y_mid", f"{self.m}.y_hi",
         }
-        # [iter_291 / PLAN P5.4 F3] 字节切片按位展开: bus[0..31] + byte0..3[0..7]
-        # + sum_lo[0..7] + y_lo[0..7]（每个 slice 两侧逐位建点，位查询不再停在切片）
-        m = self.m
-        expected |= {f"{m}.bus[{i}]" for i in range(32)}
-        for byte in ("byte0", "byte1", "byte2", "byte3"):
-            expected |= {f"{m}.{byte}[{i}]" for i in range(8)}
-        expected |= {f"{m}.sum_lo[{i}]" for i in range(8)}
-        expected |= {f"{m}.y_lo[{i}]" for i in range(8)}
+        # [P215.6 F5] typed single-bit children are excluded; every required
+        # base/slice node above is asserted by presence (no graph-intersection
+        # filter, so a missing required node fails).
+        _assert_required_nodes(self.g, expected)
         self.assertEqual(_non_typed_bit_nodes(self.g),
-                         {n for n in expected if n in self.g.nodes() and not _single_bit(graph=self.g, node_id=n)},
+                         {n for n in expected
+                          if not _single_bit(graph=self.g, node_id=n)},
                          "array_index 节点集偏离")
 
     def test_byte_slice_back_edges(self):
@@ -196,3 +199,10 @@ class TestArrayIndexSliceTruth(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestNodeSetNegativeControl(unittest.TestCase):
+    def test_missing_required_node_is_detected(self):
+        g = _build_graph("golden_dataflow_25_array_index.sv")
+        with self.assertRaises(AssertionError):
+            _assert_required_nodes(g, {"array_index.mux_hi", "array_index.missing_node"})

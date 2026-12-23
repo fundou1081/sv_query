@@ -118,6 +118,12 @@ class TestOrphan01AsyncResetTruth(unittest.TestCase):
         self.assertEqual(kinds, {"CLOCK": 2, "RESET": 2, "DRIVER": 27,
                                  "BRANCH_TRUE": 1, "BRANCH_FALSE": 1,
                                  "BRANCH_CONDITION": 1, "BRANCH_RESULT": 1})
+        typed = [t for t in _edge_triples(self.g)
+                 if "[" in t[0] or "[" in t[1]]
+        bus = [t for t in _edge_triples(self.g)
+               if "[" not in t[0] and "[" not in t[1] and t[2] == "DRIVER"]
+        self.assertEqual((len(bus), len(typed)), (3, 24),
+                         "DRIVER 27 must partition as 3 bus + 24 typed")
 
 
 class TestFsmDemoCaseInAlwaysFfTruth(unittest.TestCase):
