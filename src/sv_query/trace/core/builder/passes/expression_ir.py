@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from ...graph.models import EdgeKind
 from ..context import GraphBuildContext
 
 
@@ -89,6 +90,20 @@ def _edge_matches_assignment(edge, location) -> bool:
     return True
 
 
+
+
+def _assign_edges_for_target(graph, target, location, root_id, aid) -> None:
+    if target not in graph.nodes():
+        return
+    for src in graph.predecessors(target):
+        for edge in graph.get_edges(src, target):
+            if edge.kind != EdgeKind.DRIVER:
+                continue
+            if not _edge_matches_assignment(edge, location):
+                continue
+            edge.expr_id = root_id
+            edge.assignment_id = aid
+
 def attach_expression_ir(ctx: GraphBuildContext) -> None:
     """Attach semantic expression IR for continuous assignments (P198.3)."""
     from ...expression_ir import ExpressionStore
@@ -108,13 +123,7 @@ def attach_expression_ir(ctx: GraphBuildContext) -> None:
             aid, root_id, targets = built
             location = _assignment_location(ctx, assign)
             for target in targets:
-                for edge in ctx.graph._edge_data_for_dst(target):
-                    if edge.kind.name != "DRIVER":
-                        continue
-                    if not _edge_matches_assignment(edge, location):
-                        continue
-                    edge.expr_id = root_id
-                    edge.assignment_id = aid
+                _assign_edges_for_target(ctx.graph, target, location, root_id, aid)
     _attach_procedural_store(ctx.graph, store, assignments)
     ctx.graph.set_expression_ir(store, assignments)
 

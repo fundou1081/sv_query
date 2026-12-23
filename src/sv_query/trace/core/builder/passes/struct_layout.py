@@ -194,8 +194,8 @@ def apply_packed_member_layout(ctx: GraphBuildContext):
         """
         if width is None or width == (1, 0):
             return
-        for src, dst in list(ctx.graph.edges()):
-            for edge in ctx.graph.get_edges(src, dst):
+        for dst in ctx.graph.successors(node_id):
+            for edge in ctx.graph.get_edges(node_id, dst):
                 driver = get_resolved_driver(edge)
                 if driver is None or not driver.refs:
                     continue

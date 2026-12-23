@@ -19,7 +19,7 @@ def test_a27_claim_rows_match_evidence():
     assert "E_ELABORATION_FAILED" in _row("C-26")
     assert "37" in _row("C-39")
     assert "test_p200_08_query_service.py" in _row("C-58")
-    assert "scanner 2546 findings/10 allowed/0 new" in _row("C-104")
+    assert "scanner 2545 findings/10 allowed/0 new" in _row("C-104")
 
     sys.path.insert(0, str(ROOT / "tools"))
     import check_core_except as gate
@@ -35,7 +35,7 @@ def test_a27_scanner_count_matches_claim():
     data = json.loads(proc.stdout)
     assert data["ok"] is True
     # [P215.6 F7] proven scanner delta 2717 -> 2546 (171 structural removals).
-    assert len(data["findings"]) == 2546
+    assert len(data["findings"]) == 2545
 
 
 def test_a27_paths_and_filelist_wording():

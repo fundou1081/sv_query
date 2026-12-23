@@ -143,8 +143,16 @@ class ResolvedDriver:
 
 def attach_resolved_driver(edge: Any, driver: ResolvedDriver) -> None:
     edge.extra["resolved_driver"] = driver.to_dict()
+    edge._resolved_driver_obj = driver
 
 
 def get_resolved_driver(edge: Any) -> ResolvedDriver | None:
+    cached = getattr(edge, "_resolved_driver_obj", None)
+    if cached is not None:
+        return cached
     data = (getattr(edge, "extra", None) or {}).get("resolved_driver")
-    return ResolvedDriver.from_dict(data) if isinstance(data, dict) else None
+    if not isinstance(data, dict):
+        return None
+    driver = ResolvedDriver.from_dict(data)
+    edge._resolved_driver_obj = driver
+    return driver
