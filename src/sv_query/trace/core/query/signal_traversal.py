@@ -835,6 +835,10 @@ class SignalTraversal(ExprBitMapper):
         return getattr(dst_node, "parent_bit_start", None) if (
             pnode is not None and getattr(pnode, "is_port", False)) else None
 
+    def _is_port_out_source(self, node, src: str) -> bool:
+        return bool((node.extra or {}).get("connection_record_id")
+                    or self._port_has_wrapper_passthrough(src))
+
     def _dispatch_connection_source(self, node, kind, args):
         src, drivers, seen_ids, _cur, _max, _cross, unknowns = args
         if kind == "CONST" or (node is not None and node.kind == NodeKind.CONST):
@@ -843,9 +847,7 @@ class SignalTraversal(ExprBitMapper):
                 drivers.append(node)
                 seen_ids.add(node.id)
             return
-        if kind == "PORT_OUT" and (
-                (node.extra or {}).get("connection_record_id")
-                or self._port_has_wrapper_passthrough(src)):
+        if kind == "PORT_OUT" and self._is_port_out_source(node, src):
             self._handle_port_out_source(*args)
         elif kind == "PORT_IN":
             self._handle_port_in_source(*args)
