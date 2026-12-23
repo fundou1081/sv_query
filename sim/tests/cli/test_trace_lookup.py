@@ -30,9 +30,12 @@ def test_exact_root_and_bit_parent(tmp_path):
     assert items[0]["canonical"] == "sync_fifo.data_out"
     assert items[0]["resolution"] == "exact"
     assert items[1]["canonical"] == "sync_fifo.clk"
-    assert items[2]["resolution"] == "bit_parent"
-    assert items[2]["canonical"] == "sync_fifo.data_out"
-    assert items[2]["bit_suffix"] == "[3]"
+    # [P215.6 F8a re-pin] P215 typed production materializes the concrete
+    # data_out[3] node, so lookup is exact (old bit_parent fallback was for a
+    # missing bit node).
+    assert items[2]["resolution"] == "exact"
+    assert items[2]["canonical"] == "sync_fifo.data_out[3]"
+    assert items[2]["bit_suffix"] is None
 
 
 def test_not_found_is_strict(tmp_path):

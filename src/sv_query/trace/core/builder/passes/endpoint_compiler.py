@@ -230,6 +230,9 @@ def _compile_pair(graph, edge: TraceEdge) -> list[BitMapping] | None:
     dst_specs = endpoint_bit_specs(graph, edge.dst_end)
     if not src_specs or not dst_specs:
         return None
+    if _is_ascending(graph, edge.dst_end):
+        # Ascending declared destinations pair in numeric/declaration order.
+        dst_specs = list(reversed(dst_specs))
     precision = edge.precision
     comparable = not (_is_ascending(graph, edge.src_end)
                       or _is_ascending(graph, edge.dst_end))

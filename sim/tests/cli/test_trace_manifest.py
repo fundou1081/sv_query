@@ -35,7 +35,9 @@ def test_manifest_bit_parent_and_missing():
              "--path", "sync_fifo.nope", "-f", str(SYNC), "--json")
     d = json.loads(r.stdout)
     bit = d["result"]["entries"][0]
-    assert bit["lookup"]["resolution"] == "bit_parent"
+    # [P215.6 F8a re-pin] concrete typed bit node -> exact lookup.
+    assert bit["lookup"]["resolution"] == "exact"
+    assert bit["lookup"]["canonical"] == "sync_fifo.data_out[3]"
     assert bit["profile"]["bit"]["select"] == "3"
     missing = d["result"]["entries"][1]
     assert missing["found"] is False

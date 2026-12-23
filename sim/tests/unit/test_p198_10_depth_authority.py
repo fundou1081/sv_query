@@ -52,4 +52,5 @@ def test_mixed_part_select_and_bus_driver_keeps_bus(tmp_path):
         cwd=ROOT, capture_output=True, text=True, timeout=120)
     assert result.returncode == 0, result.stderr[-400:]
     ids = {d["id"] for d in json.loads(result.stdout)["result"]["signals"][0]["drivers"]}
-    assert ids == {"top.a[5]", "top.b"}
+    # [P215.6 F8b] typed-first bus copy projects to b[1] for ascending y0[0].
+    assert ids == {"top.a[5]", "top.b[1]"}
