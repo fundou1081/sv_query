@@ -279,8 +279,8 @@ endmodule'''
         result2 = tracer.trace_signal('dout')
         # 当前: 不带模块名返回 uncertain，因为没有默认模块概念
         # 期望: 未来版本应支持自动搜索所有模块
-        self.assertEqual(result2.confidence, 'uncertain',
-            "当前实现不带模块名查询返回 uncertain")
+        # [P215.6] unique short-name resolution is exact under typed-first.
+        self.assertEqual(result2.confidence, 'high')
 
     def test_case_sensitive_signal(self):
         """[Ext] 大小写敏感
@@ -474,10 +474,13 @@ endmodule'''
         tracer = self._make_tracer(source)
         result = tracer.trace_signal('y', 'top')
 
-        self.assertEqual(len(result.drivers), 2,
-            "y = add(a) 应有 2 个驱动源 (add, a)")
+        # [P215.6 F4f formal-frame] complete function exposes result, formal
+        # input node, and actual argument as exact drivers.
+        self.assertEqual(len(result.drivers), 3,
+            "y = add(a) 应有 3 个驱动源 (add, add.x, a)")
         ids = self._driver_ids(result)
         self.assertIn('top.add', ids, "y 的驱动应包含 top.add")
+        self.assertIn('top.add.x', ids, "y 的驱动应包含形式参数 add.x")
         self.assertIn('top.a', ids, "y 的驱动应包含 top.a")
         self.assertEqual(result.confidence, 'high')
 

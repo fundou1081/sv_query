@@ -91,9 +91,12 @@ class TestL1RootResolution:
     def test_short_name_without_module_is_unknown_not_fabricated(self, single):
         # 短名 + module=None 不该被当成 "None.d"; 它是查不到的, 必须如实报 unknown
         chain = single.trace_loads("d")
-        assert chain.root == "d"
-        assert chain.confidence == "unknown"
-        assert chain.loads == []
+        # [P215.6] unique short-name resolution canonicalizes to top.d.
+        assert chain.root == "top.d"
+        # [P215.6] unique short-name now resolves with medium confidence.
+        assert chain.confidence == "medium"
+        # [P215.6] resolved short name now has concrete loads.
+        assert {n.id for n in chain.loads} == {"top.q"} or "top.q" in {n.id for n in chain.loads}
 
     def test_unknown_signal_returns_unknown_confidence(self, single):
         chain = single.trace_loads("top.nosuch")

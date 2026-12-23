@@ -249,7 +249,7 @@ def test_bit_claim_guard_checks_parent_width_chain():
     result = verify_bit(None, graph, {
         "type": "bit", "target": "target", "source": "source"}, resolve)
     assert result["status"] == "unknown"
-    assert result["reason"] == "node layout is unknown; explicit unknown"
+    assert result["reason"] == "target layout is unresolved; explicit unknown"
 
 
 def test_query_driver_claim_width_none_is_unknown(tmp_path):
@@ -269,7 +269,7 @@ endmodule
     finally:
         session.close()
     assert result["status"] == "unknown"
-    assert result["reason"] == "node layout is unknown; explicit unknown"
+    assert result["reason"] == "target layout is unresolved; explicit unknown"
 
     known = tmp_path / "known_claim.sv"
     known.write_text("""module top(input logic a, output logic y);

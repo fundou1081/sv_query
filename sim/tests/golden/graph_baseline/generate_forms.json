@@ -113,6 +113,20 @@
       "src": "top.G[0].u_leaf.a[0]"
     },
     {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "top.G[0].u_leaf.y[0]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "top.G[0].u_leaf.a[0]"
+    },
+    {
       "assign_type": "internal",
       "bit_slice": "",
       "clock_domain": "",
@@ -278,6 +292,20 @@
       "function_return": false,
       "is_function_call": false,
       "kind": "BIT_SELECT",
+      "src": "top.G[1].u_leaf.a[0]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "top.G[1].u_leaf.y[0]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
       "src": "top.G[1].u_leaf.a[0]"
     },
     {
@@ -449,6 +477,20 @@
       "src": "top.G[2].u_leaf.a[0]"
     },
     {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "top.G[2].u_leaf.y[0]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "top.G[2].u_leaf.a[0]"
+    },
+    {
       "assign_type": "internal",
       "bit_slice": "",
       "clock_domain": "",
@@ -617,6 +659,20 @@
       "src": "top.G[3].u_leaf.a[0]"
     },
     {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "top.G[3].u_leaf.y[0]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "top.G[3].u_leaf.a[0]"
+    },
+    {
       "assign_type": "internal",
       "bit_slice": "",
       "clock_domain": "",
@@ -701,6 +757,20 @@
       "src": "top.din[0]"
     },
     {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "top.G[0].local_wire[0]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "top.din[0]"
+    },
+    {
       "assign_type": "",
       "bit_slice": "",
       "clock_domain": "",
@@ -743,6 +813,20 @@
       "src": "top.din[1]"
     },
     {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "top.G[1].local_wire[0]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "top.din[1]"
+    },
+    {
       "assign_type": "",
       "bit_slice": "",
       "clock_domain": "",
@@ -771,6 +855,20 @@
       "src": "top.din[2]"
     },
     {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "top.G[2].local_wire[0]",
+      "effective_condition": "",
+      "expression": "",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "top.din[2]"
+    },
+    {
       "assign_type": "",
       "bit_slice": "",
       "clock_domain": "",
@@ -793,6 +891,20 @@
       "dst": "top.G[3].local_wire",
       "effective_condition": "",
       "expression": "din[i]",
+      "function_return": false,
+      "is_function_call": false,
+      "kind": "DRIVER",
+      "src": "top.din[3]"
+    },
+    {
+      "assign_type": "continuous",
+      "bit_slice": "",
+      "clock_domain": "",
+      "condition": "",
+      "confidence": "high",
+      "dst": "top.G[3].local_wire[0]",
+      "effective_condition": "",
+      "expression": "",
       "function_return": false,
       "is_function_call": false,
       "kind": "DRIVER",
@@ -1661,9 +1773,9 @@
     "edge_kinds": {
       "BIT_SELECT": 36,
       "CONNECTION": 16,
-      "DRIVER": 10
+      "DRIVER": 18
     },
-    "edges": 62,
+    "edges": 70,
     "node_kinds": {
       "GENERATE_BLOCK": 4,
       "INSTANTIATED_MODULE": 4,

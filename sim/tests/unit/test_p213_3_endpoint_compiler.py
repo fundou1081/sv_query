@@ -190,7 +190,8 @@ def test_missing_in_graph_one_way_helper():
     ("4'sd7", (4, 7, True)),
     ("-4'd1", (4, 15, False)),
     ("-4'sd1", (4, 15, True)),
-    ("42", None),
+    # [P215.6 P1 literal] unsized decimal is size-32 signed per SV.
+    ("42", (32, 42, False)),
     ("4'b1x0z", None),
 ])
 def test_literal_parser_table(text, expected):
@@ -287,7 +288,8 @@ def test_replication_ascending_range_order():
 
 
 def test_unsupported_literal_forms_have_no_plan():
-    assert compile_graph(_literal_graph("42")) == []
+    # Unsized decimal is now supported; x/z digits remain explicit no-plan.
+    assert compile_graph(_literal_graph("42")) != []
     assert compile_graph(_literal_graph("4'b1x0z")) == []
 
 

@@ -55,7 +55,8 @@ module top(input sel, input [7:0] a, b, output [7:0] m, output y);
 endmodule""")
         assert _ids(tr, "top.y") == {"top.m[3]"}
         out = tr.trace_fanin_outcome("top.y")
-        assert out.unknown.kind == "unsupported_expression_mapping"
+        # [P215.6] missing mapped branch bits -> explicit legacy unknown.
+        assert out.unknown.kind == "legacy_expression_mapping"
 
     def test_width_mismatch_stays_coarse(self):
         """分支宽度不等时不做同索引映射（显式 unknown）。"""
@@ -68,7 +69,8 @@ endmodule""")
         assert ids == {"top.m[3]"}
         assert "top.a" not in ids and "top.b" not in ids
         out = tr.trace_fanin_outcome("top.y")
-        assert out.unknown.kind == "unsupported_expression_mapping"
+        # [P215.6] missing mapped branch bits -> explicit legacy unknown.
+        assert out.unknown.kind == "legacy_expression_mapping"
 
 
 class TestCaseBitMapping:
