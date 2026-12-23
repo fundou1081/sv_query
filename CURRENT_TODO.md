@@ -3,15 +3,15 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-20（P215.6 acceptance re-review r2 READY WITH CAVEATS P0=0/P1=1/P2=9；implementation may start on F1/F2/F3/F4/F7；acceptance/closure blocked；当前叶子 P215.6）
+> **最后更新**: 2026-12-24（P215.6 CLOSED；P215 root 已完成；full canonical run4 4469 passed + static all pass；C-258 verified；当前项 P193.10）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P215.6 end-to-end acceptance + independent review** `[前置: P215.5]` `<进行中>`（full canonical 首次未通过：177 failed / 4287 passed / 126 deselected；triage pending；acceptance card 待建）
-- **前置与选择**: P215.5 已收口；P215.6 的前置 P215.5 已满足，是当前 end-to-end acceptance 叶子；P215 系列只剩这一项。
-- **刚完成**: **P215.5 snapshot v2 + cache version + one-time golden refresh + contract sync** `<已完成>`（required gate 375 passed + static pass；C-257 verified；closure review READY WITH CAVEATS P0=0/P1=0/P2=5 at 0a2fa3d6；snapshot 2.0/cache 5.29/graph 85/IR 3；fgraph 68843dc2fe7f；详见 [P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md](docs/dev/P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md)）
+- **当前 item**: **P193.10 first 2–3 heterogeneous trial users + feedback loop** `[前置: P193.1–P193.9]` `<待做>`（P215 系列已收口；P193.10 audit ready）
+- **前置与选择**: P215.6 已收口，P215 root 已完成；P193.10 的前置 P193.1–P193.9 已完成，audit ready:true，是下一个可做工项；P210.1/P194.5d 仍阻塞。
+- **刚完成**: **P215.6 end-to-end acceptance + independent review** `<已完成>`（full canonical run4 4469 passed / 0 failed / 126 deselected + static all pass；GPGPU ok、scope 19、CLI 7 exact、D 51；C-258 verified；final acceptance review READY WITH CAVEATS P0=0/P1=0/P2=7 at 3d56aad0；P215 root 已完成；详见 [P215_6_END_TO_END_ACCEPTANCE.md](docs/dev/P215_6_END_TO_END_ACCEPTANCE.md)）
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。
@@ -24,24 +24,25 @@
   - bit layout CLI：signed/zero/truncation 目标路径 PASS。
   - P211 scope matrix：**19 pass / 0 xfail**；root scope 行已收口，P211.6/P211.7 未完成前仍不宣称 issue 完成。
 - **执行顺序（按前置）**:
-  - P215.3.3b（已完成）→ P215.3.3c（已完成）→ P215.3.3d（已完成）→ P215.3.2e（已完成）→ P215.3.2f（已完成）→ P215.3.2g（已完成）→ P215.4c（已完成）→ P215.4d（已完成）→ P215.4e（已完成）→ P215.4f（已完成）→ P215.5（已完成）→ **P215.6**（当前）
+  - P215.3.3b（已完成）→ P215.3.3c（已完成）→ P215.3.3d（已完成）→ P215.3.2e（已完成）→ P215.3.2f（已完成）→ P215.3.2g（已完成）→ P215.4c（已完成）→ P215.4d（已完成）→ P215.4e（已完成）→ P215.4f（已完成）→ P215.5（已完成）→ P215.6（已完成）→ **P193.10**（当前）
   - P215.3.2e 前置：P215.3.3a/b/c/d；P215.3.2f 前置：P215.3.2e；P215.3.2g 前置：P215.3.2f；P215.4c 前置：P215.3.2e/f/g + P215.4a/b；P215.4d 前置：P215.4c；P215.4e/f 前置：P215.4d
-  - P215.5 已完成；P215.4 及其子项均完成，当前项 P215.6 end-to-end acceptance
-  - P215.6 是当前叶子；`stash@{0}`（c359d7fe…）中的 WIP query slice 不在 main，不算当前计划进展，也不能算闭环
-  - 已做：P215.1、P215.2、P215.3.1、P215.3.2a-g、P215.3.3a、P215.3.3b、P215.3.3c、P215.3.3d、P215.3.2e、P215.3.2f、P215.4a、P215.4b、P215.4c、P215.4d、P215.4e、P215.4f、P215.5（详见 [PLAN.md](PLAN.md)）
+  - P215.6 已完成；P215 系列（含 P215.4 及其子项）已完成；当前项 P193.10
+  - P193.10 是当前叶子；`stash@{0}`（c359d7fe…）中的 WIP query slice 不在 main，不算当前计划进展，也不能算闭环
+  - 已做：P215.1、P215.2、P215.3.1、P215.3.2a-g、P215.3.3a、P215.3.3b、P215.3.3c、P215.3.3d、P215.3.2e、P215.3.2f、P215.4a、P215.4b、P215.4c、P215.4d、P215.4e、P215.4f、P215.5、P215.6（详见 [PLAN.md](PLAN.md)）
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
-  - P193.10（外部 trial users）
+  - P193.10（外部 trial users；当前）
+  - P210.1（blocked：外部 fixtures）
   - P194.5d（blocked，外部 benchmark）
 
 
 ## 📌 当前真实基线
 
 ```text
-canonical:  4158 passed / 0 xfailed / 0 failed / 126 deferred / 0 unexecuted
-            (last full canonical gate = P215.3.3c; P215.3.3d required gate 105 tests; full canonical deferred to series end/P215.6 per user)
-cache:      5.29 / graph semantics 85 / snapshot 2.0 (P215.5 closed); latest required gate 375 passed + static pass
+canonical:  4469 passed / 0 failed / 126 deselected / 0 unexecuted (P215.6 run4; static all pass)
+            (last full canonical gate = P215.6 run4; fake-freeze 3cf3972e; see acceptance evidence)
+cache:      5.29 / graph semantics 85 / snapshot 2.0 (P215.6 closed); final gate 4469 passed + static pass
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 

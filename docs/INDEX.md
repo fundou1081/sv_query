@@ -84,7 +84,7 @@
 | [dev/P215_4E_PORT_CONNECTION_PROVENANCE.md](dev/P215_4E_PORT_CONNECTION_PROVENANCE.md) | **P215.4e**: typed port/instance CONNECTION provenance — CLOSED as PLAN item; required gate 569/1 + static pass; C-255 verified; closure at 2ae17d54; current leaf P215.4f |
 | [dev/P215_4F_TASK_FORMAL_PRODUCER.md](dev/P215_4F_TASK_FORMAL_PRODUCER.md) | **P215.4f**: task-formal/output formal-node producer ownership — CLOSED as PLAN item; required gate 478/1 + static pass; C-256 verified; closure at 41ea472c; current leaf P215.5 |
 | [dev/P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md](dev/P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md) | **P215.5**: snapshot v2 + cache version + one-time golden refresh + contract sync — CLOSED as PLAN item; gate 375 + static pass; C-257 verified; closure at 0a2fa3d6; current leaf P215.6 |
-| [dev/P215_6_END_TO_END_ACCEPTANCE.md](dev/P215_6_END_TO_END_ACCEPTANCE.md) | **P215.6**: end-to-end acceptance — acceptance re-review r2 READY WITH CAVEATS P0=0/P1=1/P2=9; implementation may start on F1/F2/F3/F4/F7; closure blocked |
+| [dev/P215_6_END_TO_END_ACCEPTANCE.md](dev/P215_6_END_TO_END_ACCEPTANCE.md) | **P215.6**: end-to-end acceptance — **CLOSED**; full canonical run4 4469 passed + static all pass; A–E pass; C-258 verified; P215 root completed |
 | [dev/P215_4_QUERY_PROVENANCE.md](dev/P215_4_QUERY_PROVENANCE.md) | **P215.4a**: query provenance root fix (relative BUS offsets, scalar fill, semantic driver stats; re-review READY WITH CAVEATS + delta READY, P2-2 fixed; direct literal claim closed by P215.3.2d, concat/chain/struct/bridge residuals in P215.4b/P215.4) |
 | [dev/SNAPSHOT_SURFACE.md](dev/SNAPSHOT_SURFACE.md) | **快照能力面矩阵 (P158.9.2)**: 字段级保真 / 命令级支持面 / 显式不保证清单 |
 | [dev/CLAIMS.md](dev/CLAIMS.md) | **claim 台账**: 公开能力的证据与状态 |
@@ -377,6 +377,7 @@
 | [validation/reviews/2026-12-23_47255544_f5_wip_rereview.md](validation/reviews/2026-12-23_47255544_f5_wip_rereview.md) | **P215.6 F5 WIP delta round 2**: READY WITH CAVEATS; P0=0/P1=0/P2=6; gate 697 + static; F6 can start |
 | [validation/reviews/2026-12-23_3056ea28_f6_wip.md](validation/reviews/2026-12-23_3056ea28_f6_wip.md) | **P215.6 F6 WIP review**: NOT READY; P0=0/P1=1/P2=6; C-243 class_three conflict unresolved; gate 763 |
 | [validation/reviews/2026-12-23_92fbc0ba_f6_wip_rereview.md](validation/reviews/2026-12-23_92fbc0ba_f6_wip_rereview.md) | **P215.6 F6 WIP delta round 2**: READY WITH CAVEATS; P0=0/P1=0/P2=7; gate 763 + static; F7 can start |
+| [validation/reviews/2026-12-24_3d56aad0_p215_6_final_acceptance.md](validation/reviews/2026-12-24_3d56aad0_p215_6_final_acceptance.md) | **P215.6 final acceptance review**: READY WITH CAVEATS; P0=0/P1=0/P2=7; acceptance A–E pass; safe to close P215.6 and P215 root |
 | [validation/reviews/2026-12-23_758ef4c1_f7_wip.md](validation/reviews/2026-12-23_758ef4c1_f7_wip.md) | **P215.6 F7 WIP review**: NOT READY; P0=0/P1=2/P2=6; D12 weakening + C-104 attribution; gate 832 |
 | [validation/reviews/2026-12-23_2cb42211_f7_wip_rereview.md](validation/reviews/2026-12-23_2cb42211_f7_wip_rereview.md) | **P215.6 F7 WIP delta round 2**: READY WITH CAVEATS; P0=0/P1=0/P2=6; gate 833 + static; F8 can start |
 | [validation/reviews/2026-12-23_aaa72a8e_f8_wip.md](validation/reviews/2026-12-23_aaa72a8e_f8_wip.md) | **P215.6 F8 WIP review**: NOT READY; P0=0/P1=1/P2=5; 3_2b whole-multidim copy gate-external red; gate 859 |

@@ -1,7 +1,7 @@
 # P215.6 — end-to-end acceptance + failure triage card
 
 Date: 2026-12-20
-Status: **DESIGN / ACCEPTANCE WORKER OUTPUT — NOT CLOSED.**
+Status: **CLOSED as a PLAN item at 3d56aad0** (code freeze 3cf3972e; final acceptance review READY WITH CAVEATS P0=0/P1=0/P2=7). See §12.
 Revision: **r2** (responds to independent review at `36cc7e75`, P0=0/P1=5/P2=10;
 see §11). r1 triaged the 177 reds; r2 closes all five P1s and disposes the P2s.
 Branch: `worker/p215-6-acceptance` @ base `c3eb65d3` (PLAN rev104).
@@ -507,3 +507,25 @@ UPDATE 32 / ENV 0 / KNOWN 3 = 177**. No new contradiction introduced. `p215_3_2d
 remains UPDATE (its failures are the endpoint-representation helper), with the
 C-243 reconciliation tracked in A7.
 
+
+
+## 12. Final closure
+
+```text
+status:          CLOSED as a PLAN item
+code freeze:     3cf3972e
+docs/evidence:   3d56aad0
+full canonical:  gate_p215_6_final.log sha256 e615315f…
+                 pytest 4469 passed / 0 failed / 126 deselected; static all PASS
+GPGPU:           ok=true; ca3817b4; modules 34; nodes 200252; checks all true
+scope:           19 passed
+CLI probes:      7/7 exact
+architecture:    D1/D2 clean; D3/D4 51 passed
+triage:          177 -> 0
+final review:    docs/validation/reviews/2026-12-24_3d56aad0_p215_6_final_acceptance.md
+                 sha256 4a94183d…; READY WITH CAVEATS P0=0/P1=0/P2=7
+C-258:           verified
+versions:        snapshot 2.0 / graph 2.0 / cache 5.29 / graph semantics 85 / IR 3
+fingerprint:     0c472271130e
+P215 root:       <已完成>
+```

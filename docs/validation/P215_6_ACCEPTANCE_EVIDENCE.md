@@ -1,6 +1,6 @@
 # P215.6 end-to-end acceptance evidence (2026-12-24)
 
-Status: acceptance evidence collected; independent final review pending.
+Status: ACCEPTED at 3d56aad0; independent final review READY WITH CAVEATS P0=0/P1=0/P2=7; P215.6 closed.
 Base for the P215.6 fix series: `c3eb65d3`.
 Final full-canonical code tree: `3cf3972e` (subsequent commits are docs/evidence only).
 Code/test/tool diff `c3eb65d3..3cf3972e`: `bd2c263176afea929c016f283ed0e93d7301cd743bafb1c29f36694ea7c2e9fb`.
@@ -57,3 +57,5 @@ snapshot 2.0; graph schema 2.0; CACHE_VERSION 5.29; GRAPH_SEMANTICS_VERSION 85; 
 Residual P2s from the F1–F9 WIP reviews remain owned in the acceptance card and review
 artifacts (hardening/negative controls, scanner/c2 comment cleanups, C-243 wording).
 They do not change the acceptance facts above.
+
+Final independent acceptance review: `docs/validation/reviews/2026-12-24_3d56aad0_p215_6_final_acceptance.md` (sha256 4a94183d…; READY WITH CAVEATS P0=0/P1=0/P2=7; safe to close P215.6 and P215 root).
