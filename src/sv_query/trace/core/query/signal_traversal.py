@@ -843,7 +843,9 @@ class SignalTraversal(ExprBitMapper):
                 drivers.append(node)
                 seen_ids.add(node.id)
             return
-        if kind == "PORT_OUT" and (node.extra or {}).get("connection_record_id"):
+        if kind == "PORT_OUT" and (
+                (node.extra or {}).get("connection_record_id")
+                or self._port_has_wrapper_passthrough(src)):
             self._handle_port_out_source(*args)
         elif kind == "PORT_IN":
             self._handle_port_in_source(*args)

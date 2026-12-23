@@ -269,7 +269,8 @@ endmodule
     finally:
         session.close()
     assert result["status"] == "unknown"
-    assert result["reason"] == "target layout is unresolved; explicit unknown"
+    # [P215.6] real-valued `r` yields node-layout unknown (not target resolution).
+    assert result["reason"] == "node layout is unknown; explicit unknown"
 
     known = tmp_path / "known_claim.sv"
     known.write_text("""module top(input logic a, output logic y);
