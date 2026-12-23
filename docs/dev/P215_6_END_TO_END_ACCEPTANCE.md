@@ -528,4 +528,5 @@ C-258:           verified
 versions:        snapshot 2.0 / graph 2.0 / cache 5.29 / graph semantics 85 / IR 3
 fingerprint:     0c472271130e
 P215 root:       <已完成>
+final addendum: docs/validation/reviews/2026-12-24_bd85c037_p215_6_final_addendum.md READY WITH CAVEATS P0=0/P1=0/P2=3 (docs-only)
 ```

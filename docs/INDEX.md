@@ -19,8 +19,6 @@
 | 静默失败纪律 | `python3 tools/check_except_pass.py` 必须 ✅ | `except ...: pass` 计数 = 0 (iter_190 起) |
 | 语义 regex 纪律 | `python3 tools/check_semantic_regex.py` 必须 ✅ | 仅 UVM 宏例外；class/constraint/covergroup 语义走 slang (iter_368) |
 
-> ⚠️ **2026-12-20 P215.6 full canonical 未通过**：**4287 passed / 177 failed / 126 deselected**（log `/tmp/gate_p215_6_full1.log`, sha256 `bbed88e5…`；static gates 未到）。下方 `全量 (canonical)` 行是 2026-12-16 的最后绿色历史基线，不是当前树证据；P215.6 triage pending。
-
 > ⚠️ 其他文档**不要**再写死 passed/测试计数 — 计数会漂移;统一引用本表。
 
 ---
@@ -378,6 +376,7 @@
 | [validation/reviews/2026-12-23_3056ea28_f6_wip.md](validation/reviews/2026-12-23_3056ea28_f6_wip.md) | **P215.6 F6 WIP review**: NOT READY; P0=0/P1=1/P2=6; C-243 class_three conflict unresolved; gate 763 |
 | [validation/reviews/2026-12-23_92fbc0ba_f6_wip_rereview.md](validation/reviews/2026-12-23_92fbc0ba_f6_wip_rereview.md) | **P215.6 F6 WIP delta round 2**: READY WITH CAVEATS; P0=0/P1=0/P2=7; gate 763 + static; F7 can start |
 | [validation/reviews/2026-12-24_3d56aad0_p215_6_final_acceptance.md](validation/reviews/2026-12-24_3d56aad0_p215_6_final_acceptance.md) | **P215.6 final acceptance review**: READY WITH CAVEATS; P0=0/P1=0/P2=7; acceptance A–E pass; safe to close P215.6 and P215 root |
+| [validation/reviews/2026-12-24_bd85c037_p215_6_final_addendum.md](validation/reviews/2026-12-24_bd85c037_p215_6_final_addendum.md) | **P215.6 final docs-only closure addendum**: READY WITH CAVEATS; P0=0/P1=0/P2=3; safe to close; after final fix |
 | [validation/reviews/2026-12-23_758ef4c1_f7_wip.md](validation/reviews/2026-12-23_758ef4c1_f7_wip.md) | **P215.6 F7 WIP review**: NOT READY; P0=0/P1=2/P2=6; D12 weakening + C-104 attribution; gate 832 |
 | [validation/reviews/2026-12-23_2cb42211_f7_wip_rereview.md](validation/reviews/2026-12-23_2cb42211_f7_wip_rereview.md) | **P215.6 F7 WIP delta round 2**: READY WITH CAVEATS; P0=0/P1=0/P2=6; gate 833 + static; F8 can start |
 | [validation/reviews/2026-12-23_aaa72a8e_f8_wip.md](validation/reviews/2026-12-23_aaa72a8e_f8_wip.md) | **P215.6 F8 WIP review**: NOT READY; P0=0/P1=1/P2=5; 3_2b whole-multidim copy gate-external red; gate 859 |
