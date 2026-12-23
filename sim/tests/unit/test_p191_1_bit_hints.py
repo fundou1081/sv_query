@@ -12,8 +12,7 @@ from sv_query.cli.core.semantic._bit_hints import (  # noqa: E402
     descendant_bit_nodes,
     split_bit_range,
 )
-from sv_query.trace.core.graph.models import (  # noqa: E402
-    NodeKind, SignalGraph, TraceNode)
+from sv_query.trace.core.graph.models import NodeKind, SignalGraph, TraceNode  # noqa: E402
 
 
 def _graph() -> SignalGraph:
