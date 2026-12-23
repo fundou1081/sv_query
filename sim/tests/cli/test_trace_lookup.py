@@ -86,3 +86,13 @@ def test_unnamed_generate_paths_and_type(tmp_path):
     prof = json.loads(r.stdout)["result"]["signals"][0]
     assert prof["type"]["known"] is True
     assert prof["type"]["name"] == "logic"
+
+
+def test_missing_bit_node_falls_back_to_bit_parent(tmp_path):
+    """[P215.6 F8 P2] if the typed bit node is absent, bit_parent remains."""
+    d = _lookup(tmp_path, "sync_fifo.data_out[99]")
+    item = d["result"]["paths"][0]
+    assert item["found"] is True
+    assert item["resolution"] == "bit_parent"
+    assert item["canonical"] == "sync_fifo.data_out"
+    assert item["bit_suffix"] == "[99]"

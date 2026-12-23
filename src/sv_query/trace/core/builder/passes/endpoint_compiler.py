@@ -344,7 +344,20 @@ def _compile_edge(graph, edge: TraceEdge) -> list[BitMapping] | None:
         return None
     if _whole_multidim_destination(graph, edge.dst_end):
         return []
+    if _packed_element_source(graph, edge.src_end):
+        return []
     return _compile_pair(graph, edge)
+
+
+def _packed_element_source(graph, end) -> bool:
+    """A packed-multidimensional element has no flat bit identity."""
+    if not isinstance(end, SignalRef):
+        return False
+    node = graph.get_node(end.id)
+    if node is None:
+        return False
+    extra = node.extra or {}
+    return extra.get("ref_select") == "element" and not extra.get("array_element")
 
 
 def _whole_multidim_destination(graph, end) -> bool:
