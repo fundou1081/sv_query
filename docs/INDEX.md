@@ -91,6 +91,7 @@
 | [dev/P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md](dev/P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md) | **P215.5**: snapshot v2 + cache version + one-time golden refresh + contract sync — CLOSED as PLAN item; gate 375 + static pass; C-257 verified; closure at 0a2fa3d6; current leaf P215.6 |
 | [dev/P215_6_END_TO_END_ACCEPTANCE.md](dev/P215_6_END_TO_END_ACCEPTANCE.md) | **P215.6**: end-to-end acceptance — **CLOSED**; full canonical run4 4469 passed + static all pass; A–E pass; C-258 verified; P215 root completed |
 | [dev/P217_POST_CLOSURE_AUDIT_FIXES.md](dev/P217_POST_CLOSURE_AUDIT_FIXES.md) | **P217**: post-P215.6 independent audit P0/P1 fixes — design r1; design review pending |
+| [dev/P218_AUDIT_HARDENING.md](dev/P218_AUDIT_HARDENING.md) | **P218**: post-P215.6 audit hardening + P2 triage — design r1; design review pending |
 | [validation/reviews/2026-12-24_e74e54fb_p217_design.md](validation/reviews/2026-12-24_e74e54fb_p217_design.md) | **P217 design review r1**: NOT READY; P0=0/P1=5/P2=4; 7 causes verified, design r2 pending |
 | [validation/reviews/2026-12-24_62fb4e25_p217_design_rereview.md](validation/reviews/2026-12-24_62fb4e25_p217_design_rereview.md) | **P217 design re-review r2**: READY WITH CAVEATS; P0=0/P1=0/P2=6; design gate open |
 | [validation/reviews/2026-12-24_be46c8f9_p217_wip.md](validation/reviews/2026-12-24_be46c8f9_p217_wip.md) | **P217 WIP review r1**: READY WITH CAVEATS; P0=0/P1=0/P2=7; gate 372 + static; closure pending |
