@@ -97,6 +97,7 @@
 | [validation/reviews/2026-12-25_92800d60_p218_b0_wip.md](validation/reviews/2026-12-25_92800d60_p218_b0_wip.md) | **P218 B0 WIP review**: READY WITH CAVEATS; P0=0/P1=0/P2=9; B0 100 tests + tool gates pass |
 | [validation/reviews/2026-12-25_dd0f05bd_p218_b1_wip.md](validation/reviews/2026-12-25_dd0f05bd_p218_b1_wip.md) | **P218 B1 WIP review**: NOT READY; P0=1/P1=0/P2=10; nested Concat&bitwise false driver; S4 split trigger |
 | [validation/reviews/2026-12-25_2668fbed_p218_p0fix_review.md](validation/reviews/2026-12-25_2668fbed_p218_p0fix_review.md) | **P218 B1 P0-fix delta review**: READY WITH CAVEATS; P0=0/P1=0/P2=10; B0–B1 closeable, P219 next |
+| [validation/reviews/2026-12-25_f7eb5c7e_p218_closure_addendum.md](validation/reviews/2026-12-25_f7eb5c7e_p218_closure_addendum.md) | **P218 B0–B1 closure addendum**: READY WITH CAVEATS; P0=0/P1=0/P2=6; docs-only; P219 may begin |
 | [validation/reviews/2026-12-24_e74e54fb_p217_design.md](validation/reviews/2026-12-24_e74e54fb_p217_design.md) | **P217 design review r1**: NOT READY; P0=0/P1=5/P2=4; 7 causes verified, design r2 pending |
 | [validation/reviews/2026-12-24_62fb4e25_p217_design_rereview.md](validation/reviews/2026-12-24_62fb4e25_p217_design_rereview.md) | **P217 design re-review r2**: READY WITH CAVEATS; P0=0/P1=0/P2=6; design gate open |
 | [validation/reviews/2026-12-24_be46c8f9_p217_wip.md](validation/reviews/2026-12-24_be46c8f9_p217_wip.md) | **P217 WIP review r1**: READY WITH CAVEATS; P0=0/P1=0/P2=7; gate 372 + static; closure pending |
