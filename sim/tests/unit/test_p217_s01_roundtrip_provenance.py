@@ -44,3 +44,16 @@ def test_fresh_roundtrip_stays_fresh():
     g = SignalGraph.from_json(_fresh().to_json())
     assert g.legacy_expression_ir is False
     assert g.expression_ir_authority is not None
+
+
+def test_legacy_save_load_stays_legacy(tmp_path, monkeypatch):
+    from sv_query.trace.core.snapshot_manager import SnapshotManager
+
+    monkeypatch.setenv("SVQ_SNAPSHOT_DIR", str(tmp_path / "snaps"))
+    data = _strip_markers(_fresh().to_dict())
+    g1 = SignalGraph.from_dict(data)
+    g2 = SignalGraph.from_json(g1.to_json())
+    manager = SnapshotManager()
+    manager.save("p217_legacy", g2.to_dict())
+    loaded = SignalGraph.from_dict(manager.load("p217_legacy"))
+    assert loaded.legacy_expression_ir is True

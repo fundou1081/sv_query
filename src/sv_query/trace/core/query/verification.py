@@ -363,15 +363,17 @@ def _legacy_claim_unknown(graph, sid: str, did: str):
 
 def _claim_unknown_info(graph, sid: str, did: str, drivers: set[str]):
     """Return (reason, kind, QueryUnknown | None) for claim-level guards."""
-    # [P217 Q02] Dynamic-index marker must not be preempted by the layout /
-    # packed-member guards: a deciding dynamic node is unknown for the
-    # dynamic fact, marker-only (no query_unknown).
-    if _dynamic_claim_node(graph, (sid, did, *sorted(drivers))):
-        unknown = make_unknown("dynamic_index")
-        return unknown.reason, "dynamic_index", None
+    # P215.4c decision-table row 16: a legacy-snapshot flag family wins with
+    # its `legacy_snapshot_*` kind "regardless of marker".  Only when the node
+    # is NOT legacy does the dynamic marker (row 19) decide, and it must not be
+    # preempted by the layout / packed-member guards (marker-only, no
+    # query_unknown).
     legacy = _legacy_claim_unknown(graph, sid, did)
     if legacy is not None:
         return legacy
+    if _dynamic_claim_node(graph, (sid, did, *sorted(drivers))):
+        unknown = make_unknown("dynamic_index")
+        return unknown.reason, "dynamic_index", None
     connection = connection_claim_unknown(graph, [sid, did])
     if connection is not None:
         return connection.reason, connection.kind, connection

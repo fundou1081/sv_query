@@ -39,3 +39,33 @@ def test_non_normalized_pair_keeps_endpoints():
     path = resolver.find_path("top.a", "top.y", directed=False)
     assert path is not None
     assert path[0] == "top.a" and path[-1] == "top.y"
+
+
+def test_directed_parity_sweep_minimal_3module():
+    """Bounded sweep: every non-instance whole-signal pair agrees."""
+    filelist = ROOT / "sim/tests/fixtures/minimal_3module/filelist.f"
+    t = UnifiedTracer(filelist=str(filelist), log_level="ERROR")
+    t.build_graph(use_cache=False)
+    graph = t.get_graph()
+    resolver = t.get_path_resolver()
+    dfg = DataFlowGraph(graph, t.get_module_graph())
+    instances = {i.full_path for i in t.get_instances()}
+    nodes = [n for n in graph.nodes()
+             if "[" not in n and n not in instances]
+    mismatches = []
+    for src in nodes:
+        for dst in nodes:
+            if src == dst:
+                continue
+            got = resolver.find_path(src, dst, directed=True) is not None
+            want = bool(dfg.analyze(src, dst, max_paths=5).is_reachable)
+            if got != want:
+                mismatches.append((src, dst, got, want))
+    assert not mismatches, mismatches[:10]
+
+
+def test_all_directed_normalizes_part_select():
+    t = _tracer()
+    result = t.get_path_resolver().find_all_paths_detailed(
+        "top.a", "top.y", directed=True)
+    assert result.paths, "directed --all must not false-negative normalized pair"

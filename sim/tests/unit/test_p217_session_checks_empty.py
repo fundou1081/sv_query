@@ -44,3 +44,17 @@ def test_unknown_target_session_envelope(session):
     assert response["ok"] is False
     assert response["error_code"] == E_SIGNAL_NOT_FOUND
     assert set(response["error"]) == {"type", "message"}
+
+
+def test_resolvable_unknown_still_success():
+    missing = ROOT / "sim/tests/fixtures/p217/missing_bit.sv"
+    gs = GraphSession(file=str(missing), use_cache=False)
+    try:
+        response = Session(gs.handlers()).execute(
+            {"op": "loads", "signal": "top.y[3]"})
+        assert response["ok"] is True
+        result = response["result"]
+        assert result["resolution"] == "bit_unknown"
+        assert "query_unknown" in result
+    finally:
+        gs.close()

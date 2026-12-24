@@ -472,14 +472,15 @@ class PathResolver:
                            if c != src]
         dst_candidates = {dst}
         dst_candidates.update(bit_select_expand(self.signal_graph, dst))
+        best: list[str] | None = None
         for candidate in src_candidates:
             targets = dst_candidates - {candidate}
             if not targets:
                 continue
             found = self._bfs_first(candidate, targets, directed)
-            if found is not None:
-                return found
-        return None
+            if found is not None and (best is None or len(found) < len(best)):
+                best = found
+        return best
 
     def _bfs_first(self, src: str, targets: set[str],
                    directed: bool) -> list[str] | None:
@@ -541,6 +542,24 @@ class PathResolver:
         state = _SearchBudget(max_expansions=max_expansions, deadline=deadline,
                               max_paths=max_paths, max_depth=max_depth)
         self._dfs_paths(src, dst, paths, state, directed)
+        if directed and not paths:
+            # [P217 I01] Same typed-bit endpoint normalization as find_path so
+            # --all/--canonical see the same reachability as dataflow.
+            from .graph.bit_endpoints import bit_select_expand
+            src_candidates = [src] + [
+                c for c in bit_select_expand(self.signal_graph, src) if c != src]
+            dst_candidates = {dst}
+            dst_candidates.update(
+                bit_select_expand(self.signal_graph, dst))
+            for s in src_candidates:
+                for t in dst_candidates:
+                    if s == t:
+                        continue
+                    self._dfs_paths(s, t, paths, state, directed)
+                    if state.exhausted:
+                        break
+                if state.exhausted:
+                    break
         return PathSearchResult(
             paths=paths,
             truncated=state.truncated,
