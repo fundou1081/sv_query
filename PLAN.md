@@ -28,13 +28,13 @@
 
 ## 计划修订
 
-plan revision : 165
+plan revision : 166
 last update : 2026-12-24
 last changed item : P217
 
 ## 当前项
 
-current item : P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [复核: r165] <待做>
+current item : P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [复核: r166] <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
@@ -44,10 +44,12 @@ current item : P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [
 前置     P215.6 已收口（历史）；独立审计在 5cc12a54 发现 post-closure 回归
 目的     关闭独立审计发现的 false-exact / false-verified 回归
 本步只做 读 docs/dev/P215_POST_CLOSURE_AUDIT_ISSUES.md；
-         先建 P217 设计/修复卡并复现 P0；修 P0，再修 6 个 P1；P2 登记 owner
-完成判据 P0/P1 修复并通过独立 WIP review；相关回归 + gate；P2 不丢
+         先建 P217 设计/修复卡并复现 P0；修 P0 再修 6 个 P1；
+         新增差分/属性/parity/roundtrip 回归；P2 登记 owner (P218)
+完成判据 P0/P1 修复并通过独立 WIP review；required gate + 最终 full canonical；
+         不得把 test count / previous closure verdict 当全域正确性证明
 禁止     用 re-pin/隐藏测试掩盖 P0/P1；把 P215.6 closure 的 P0=0/P1=0 当新证据
-下一步   P217 收口；P216 仍阻塞等待外部输入
+下一步   P217 收口 → P218 audit hardening/P2 triage；P216 仍阻塞等待外部输入
 选择理由 独立审计发现 1 个 P0 + 6 个 P1，优先级高于外部收口
 详细卡   待建；issue register: [P215_POST_CLOSURE_AUDIT_ISSUES.md](docs/dev/P215_POST_CLOSURE_AUDIT_ISSUES.md)
 ```
@@ -1246,6 +1248,13 @@ current item : P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [
 > verified、snapshot from_json provenance 丢失、session checks=[] false verified、
 > session unknown-target parity、paths/dataflow parity、snapshot order drift。
 
+> **计划修正（2026-12-24，按 audit 分析重排 P217/P218）**：P217 = 先
+> AUDIT-Q01 P0，再 Q02/S01/C01/C02/I01/I02 六个 P1，并新增差分/属性/跨 surface
+> parity/roundtrip tests；新增 **P218 post-P215.6 audit hardening**（前置
+> P217）固化 adversarial acceptance、逐项 triage 24 个 P2、收紧 re-pin 证据；
+> P216 仍阻塞。验收从"测试绿/P0=0"升级为覆盖矩阵 + 独立语义 oracle + 最终
+> full canonical；P215.6 的历史 closure 不再覆盖新反例。
+
 ## 计划树
 
 P0 建图层与查询层的结构化拆分 <已完成>
@@ -2184,15 +2193,23 @@ P158 review remediation backlog <已完成>
 -- P158.12.7 skills 文档漂移（命令面 39+6；可参考 replay/agent-3530f163 旁路分支内容重做） <已完成>
 
 
-P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r165] <阻塞>
+P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r166] <阻塞>
   合并证据包 1 (原 P193.10): 2–3 个异构 trial users + feedback loop（前置 P193.1–P193.9 已完成）
   合并证据包 2 (原 P210.1): complete external fixtures（SPI snapshot、OpenTitan tlul generated file）
   合并证据包 3 (原 P194.5d): defensible external benchmark harness + real token measurement（P194.5h 已完成，外部 benchmark/charter 仍需外部输入）
   合并日期 2026-12-24；三份证据独立，全部真实可用前本项保持 <阻塞>，不得部分宣称完成
 
-P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [复核: r165] <待做>
+P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [复核: r166] <待做>
   审计 issue register: docs/dev/P215_POST_CLOSURE_AUDIT_ISSUES.md（P0=1, P1=6, P2=24; 先 P0、再 P1）
   证据: docs/validation/2026-12-24_P215_POST_CLOSURE_AUDIT_*
+  次序: P0 AUDIT-Q01 → P1 Q02/S01/C01/C02/I01/I02 → P2 register (P218)
+  必须新增: 语义差分的 range direction × width 网格、unknown claim guard、
+            snapshot roundtrip provenance、CLI/direct/session parity、edge-order 稳定 tests
+  完成判据: 独立 WIP review P0/P1=0 + required gate + 最终 full canonical；不得以 test count 当正确性证明
+
+P218 post-P215.6 audit hardening: durable adversarial acceptance + P2 triage (目的: 防同类漏检再次发生) [前置: P217] [复核: r166] <待做>
+  将 audit 的差分/属性/跨 surface parity/roundtrip 稳定性检查固化进 gate；
+  对 24 个 P2 逐项 owner triage；re-pin 必须有独立语义依据；adversarial acceptance 不再只看 P0/P1 计数。
 
 ## 已完成（保留最近记录，便于核查上一轮）
 

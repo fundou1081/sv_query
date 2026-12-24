@@ -10,7 +10,7 @@
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
 - **当前 item**: **P217 post-P215.6 independent audit P0/P1 fixes** `[前置: P215.6]` `<待做>`（先修 P0，再修 6 个 P1；issue register [P215_POST_CLOSURE_AUDIT_ISSUES.md](docs/dev/P215_POST_CLOSURE_AUDIT_ISSUES.md)）
-- **前置与选择**: P215.6 已收口；但 4 个独立 worker 在 post-closure audit 发现 P0=1 / P1=6 / P2=24；按用户要求记录 issue 并更新 PLAN，当前优先 P217 修复；P216 外部验证仍阻塞。
+- **前置与选择**: P215.6 已收口；但 4 个独立 worker 在 post-closure audit 发现 P0=1 / P1=6 / P2=24；按用户要求记录 issue 并更新 PLAN，当前优先 P217 修复；之后 P218 做 audit hardening/ P2 triage；P216 外部验证仍阻塞。
 - **刚完成**: **P215.6 end-to-end acceptance + independent review** `<已完成>`（full canonical run4 4469 passed / 0 failed / 126 deselected + static all pass；GPGPU ok、scope 19、CLI 7 exact、D 51；C-258 verified；final acceptance review READY WITH CAVEATS P0=0/P1=0/P2=7 at 3d56aad0；P215 root 已完成；详见 [P215_6_END_TO_END_ACCEPTANCE.md](docs/dev/P215_6_END_TO_END_ACCEPTANCE.md)）
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
@@ -33,6 +33,7 @@
 - **剩余产品叶子**:
 
   - P217（当前，post-P215.6 独立审计 P0/P1 修复；issue register: docs/dev/P215_POST_CLOSURE_AUDIT_ISSUES.md）
+  - P218（待做，前置 P217；audit hardening + 24 P2 owner triage）
   - P216（阻塞，外部验证收口；合并 P193.10 / P210.1 / P194.5d）
 
 
