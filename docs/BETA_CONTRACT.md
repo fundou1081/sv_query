@@ -66,17 +66,17 @@ supported for repeated work.
 ## 5b. Local session (preview)
 
 `sv_query session --serve` is a local JSON-lines preview for repeated queries.
-It supports graph/query ops only:
+It supports graph/query and verification ops:
 
 ```text
 graph_nodes graph_edges drivers loads paths dataflow
+instances scope verify_claim verify_consistency
 ```
 
-It does **not** support `verify_claim`, `verify_consistency`, `scope`,
-`instances`, or `stats`; those return `E_UNSUPPORTED_OP`. The success/failure
-envelope and exact op list are machine-readable in
-`capabilities --json` under `json_contract.session`. No network listener is
-started.
+The builtin `version` op is listed separately in `builtin_ops`. It does
+**not** support `stats`; that returns `E_UNSUPPORTED_OP`. The success/failure
+envelope and exact op list are machine-readable in `capabilities --json` under
+`json_contract.session`. No network listener is started.
 
 ## 6. Snapshot surface
 
