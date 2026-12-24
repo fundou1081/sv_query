@@ -28,17 +28,17 @@
 
 ## 计划修订
 
-plan revision : 171
+plan revision : 172
 last update : 2026-12-24
 last changed item : P217
 
 ## 当前项
 
-current item : P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [复核: r171] <待做>
+current item : P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [复核: r172] <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P217 post-P215.6 independent audit P0/P1 fixes（待做；design re-review r2 READY WITH CAVEATS P0=0/P1=0/P2=6；design gate open；implementation pending）。**
+**P217 post-P215.6 independent audit P0/P1 fixes（待做；implementation checkpoint 585f17e8；targeted 248 passed + static；scheduler gate/WIP review pending）。**
 
 ```text
 前置     P215.6 已收口（历史）；独立审计在 5cc12a54 发现 post-closure 回归
@@ -1286,6 +1286,14 @@ current item : P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [
 > ③ parity invariant docs、find_path/--all/GraphSession shape、I01 bus-pair scope、
 > Q02 guard order、expression/fingerprint caveats）。design gate OPEN。
 
+> **计划修正（2026-12-24，P217 implementation checkpoint）**：worker checkpoint
+> `585f17e8`（worktree /tmp/svq_p217_impl，未合 main）完成 7 个 in-scope 修复：
+> Q01 删反转 + GRAPH_SEMANTICS_VERSION 85→86 + edge-order canonical；
+> Q02 marker-only dynamic guard；S01 from_dict provenance；C01 checks=[] sentinel；
+> C02 session E_SIGNAL_NOT_FOUND/E_SIGNAL_AMBIGUOUS；I02 insertion order；I01 shared
+> bit_select_expand。worker 报 targeted 248 passed + static pass（log sha 94a31a18…）；
+> full canonical 未跑；scheduler gate/WIP review 待办。
+
 ## 计划树
 
 P0 建图层与查询层的结构化拆分 <已完成>
@@ -2224,13 +2232,13 @@ P158 review remediation backlog <已完成>
 -- P158.12.7 skills 文档漂移（命令面 39+6；可参考 replay/agent-3530f163 旁路分支内容重做） <已完成>
 
 
-P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r171] <阻塞>
+P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r172] <阻塞>
   合并证据包 1 (原 P193.10): 2–3 个异构 trial users + feedback loop（前置 P193.1–P193.9 已完成）
   合并证据包 2 (原 P210.1): complete external fixtures（SPI snapshot、OpenTitan tlul generated file）
   合并证据包 3 (原 P194.5d): defensible external benchmark harness + real token measurement（P194.5h 已完成，外部 benchmark/charter 仍需外部输入）
   合并日期 2026-12-24；三份证据独立，全部真实可用前本项保持 <阻塞>，不得部分宣称完成
 
-P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [复核: r171] <待做>
+P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [复核: r172] <待做>
   审计 issue register: docs/dev/P215_POST_CLOSURE_AUDIT_ISSUES.md（P0=1, P1=6, P2=24; 先 P0、再 P1）
   证据: docs/validation/2026-12-24_P215_POST_CLOSURE_AUDIT_*
   次序: P0 AUDIT-Q01 → P1 Q02/S01/C01/C02/I01/I02 → P2 register (P218)
@@ -2238,7 +2246,7 @@ P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [复核: r171] <
             snapshot roundtrip provenance、CLI/direct/session parity、edge-order 稳定 tests
   完成判据: 独立 WIP review P0/P1=0 + required gate + 最终 full canonical；不得以 test count 当正确性证明
 
-P218 post-P215.6 audit hardening: durable adversarial acceptance + P2 triage (目的: 防同类漏检再次发生) [前置: P217] [复核: r171] <待做>
+P218 post-P215.6 audit hardening: durable adversarial acceptance + P2 triage (目的: 防同类漏检再次发生) [前置: P217] [复核: r172] <待做>
   语义正确性检查必须落地（不能只补已发现 case）:
   1. Verilator differential: 扩展 tools/verilator_oracle.py 为参数化 bit oracle，覆盖 copy /
      part-select / signed-zero-trunc / concat-replicate / bitwise-ternary-shift / ascending-
