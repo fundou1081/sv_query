@@ -28,17 +28,17 @@
 
 ## 计划修订
 
-plan revision : 183
+plan revision : 184
 last update : 2026-12-24
 last changed item : P218
 
 ## 当前项
 
-current item : P218 post-P215.6 audit hardening: durable adversarial acceptance + P2 triage (目的: 防同类漏检再次发生) [前置: P217] [复核: r183] <待做>
+current item : P218 post-P215.6 audit hardening: durable adversarial acceptance + P2 triage (目的: 防同类漏检再次发生) [前置: P217] [复核: r184] <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P218 post-P215.6 audit hardening: durable adversarial acceptance + P2 triage（待做；design gate open；B0 checkpoint df755649；B0 gate/WIP review pending）。**
+**P218 post-P215.6 audit hardening: durable adversarial acceptance + P2 triage（待做；B0 merged 99052210；B0 100 tests + tool gates + static PASS；B0 WIP review pending）。**
 
 ```text
 前置     P217 已收口；P216 仍阻塞等待外部输入
@@ -1359,6 +1359,11 @@ current item : P218 post-P215.6 audit hardening: durable adversarial acceptance 
 > contract matrix + Python mutation gate + run_gates wiring。B1–B4 untouched。
 > O-1 cordic residual actual 24 vs design 20 noted. Scheduler gate/WIP review pending。
 
+> **计划修正（2026-12-25，P218 B0 gate green）**：B0 df755649 → main
+> `99052210`。scheduler B0: 8 suites **100 passed**、contract matrix 9 rows、
+> Python mutation 2/2、Verilator oracle 12 fixtures PASS、static PASS；
+> B0 WIP review pending。
+
 ## 计划树
 
 P0 建图层与查询层的结构化拆分 <已完成>
@@ -2297,7 +2302,7 @@ P158 review remediation backlog <已完成>
 -- P158.12.7 skills 文档漂移（命令面 39+6；可参考 replay/agent-3530f163 旁路分支内容重做） <已完成>
 
 
-P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r183] <阻塞>
+P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r184] <阻塞>
   合并证据包 1 (原 P193.10): 2–3 个异构 trial users + feedback loop（前置 P193.1–P193.9 已完成）
   合并证据包 2 (原 P210.1): complete external fixtures（SPI snapshot、OpenTitan tlul generated file）
   合并证据包 3 (原 P194.5d): defensible external benchmark harness + real token measurement（P194.5h 已完成，外部 benchmark/charter 仍需外部输入）
@@ -2311,7 +2316,7 @@ P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [复核: r177] <
             snapshot roundtrip provenance、CLI/direct/session parity、edge-order 稳定 tests
   完成判据: 独立 WIP review P0/P1=0 + required gate + 最终 full canonical；不得以 test count 当正确性证明
 
-P218 post-P215.6 audit hardening: durable adversarial acceptance + P2 triage (目的: 防同类漏检再次发生) [前置: P217] [复核: r183] <待做>
+P218 post-P215.6 audit hardening: durable adversarial acceptance + P2 triage (目的: 防同类漏检再次发生) [前置: P217] [复核: r184] <待做>
   语义正确性检查必须落地（不能只补已发现 case）:
   1. Verilator differential: 扩展 tools/verilator_oracle.py 为参数化 bit oracle，覆盖 copy /
      part-select / signed-zero-trunc / concat-replicate / bitwise-ternary-shift / ascending-
