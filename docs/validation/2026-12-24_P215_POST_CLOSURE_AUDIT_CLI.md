@@ -4,7 +4,7 @@
 - **Date**: 2026-12-24 (Asia/Shanghai)
 - **Scope**: read-only public CLI / `session --serve` / `capabilities --json` / error-contract / documentation consistency.
 - **No source changes, no commit, no full canonical run.** Final `git status --porcelain` in the worktree: empty.
-- **Runtime (clean env)**: `env -i HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin PYTHONPATH=/tmp/svq_audit_w3/src /Users/fundou/miniconda3/bin/python3 run_cli.py ...`
+- **Runtime (clean env)**: `env -i HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin PYTHONPATH=/tmp/svq_audit_w3/src $HOME/miniconda3/bin/python3 run_cli.py ...`
 - **Isolation**: `SVQ_CACHE_DIR=/tmp/svq_audit3/cache*`, `SVQ_SNAPSHOT_DIR=/tmp/svq_audit3/snap`; all fixtures/output under `/tmp/svq_audit3/`.
 - **Main fixture**: `sim/tests/fixtures/scheduler_minimal/filelist.f` (356 nodes / 720 edges).
 - **Docs read**: `docs/BETA_CONTRACT.md`, all `docs/agent/*.md` (incl. `CAPABILITIES_GENERATED.md`), `docs/USER_GUIDE*.md`, the P215 post-closure audit and P215.6 acceptance evidence, plus session/snapshot-relevant `docs/dev/LOCAL_GRAPH_SESSION.md` and `docs/KNOWN_LIMITATIONS*.md`.

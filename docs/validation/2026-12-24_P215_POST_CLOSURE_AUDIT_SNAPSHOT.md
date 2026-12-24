@@ -4,7 +4,7 @@
 - No tracked file edited; no commit; no full canonical. All fixtures/probes are under `/tmp/svq_audit_w1_probes` and `/tmp/svq_audit_w1_cli`.
 - Clean-env prefix used everywhere (`E` below):
   ```bash
-  E="env -i HOME=/Users/fundou USER=fundou PATH=/Users/fundou/miniconda3/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin LANG=en_US.UTF-8 PYTHONPATH=/tmp/svq_audit_w1/src /Users/fundou/miniconda3/bin/python3"
+  E="env -i HOME=$HOME USER=fundou PATH=$HOME/miniconda3/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin LANG=en_US.UTF-8 PYTHONPATH=/tmp/svq_audit_w1/src $HOME/miniconda3/bin/python3"
   cd /tmp/svq_audit_w1
   ```
 - Default targeted regression set (10 files: `test_p215_5_snapshot_v2`, `p200_09_snapshot_json`, `p158_9_2_snapshot_surface`, `d7_cache_snapshot_atomic`, `p196_1_snapshot_capability`, `p215_4c_typed_first_query`, `p215_4d_phase0a`, `p215_4e_port_connection_provenance`, `p215_4f_task_formal_producer`, `p194_2c_graph_session`): **176 passed**.
@@ -92,10 +92,10 @@ Verdict: **P0=0, P1=1, P2=5, observations=2**. The main compatibility matrix, wr
 ```bash
 # consolidated findings (A-E)
 cd /tmp/svq_audit_w1
-env -i HOME=/Users/fundou USER=fundou PATH=/Users/fundou/miniconda3/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin LANG=en_US.UTF-8 PYTHONPATH=/tmp/svq_audit_w1/src /Users/fundou/miniconda3/bin/python3 /tmp/svq_audit_w1_probes/repro_findings.py
+env -i HOME=$HOME USER=fundou PATH=$HOME/miniconda3/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin LANG=en_US.UTF-8 PYTHONPATH=/tmp/svq_audit_w1/src $HOME/miniconda3/bin/python3 /tmp/svq_audit_w1_probes/repro_findings.py
 
 # targeted regression set (176 passed)
-env -i HOME=/Users/fundou USER=fundou PATH=/Users/fundou/miniconda3/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin LANG=en_US.UTF-8 PYTHONPATH=/tmp/svq_audit_w1/src /Users/fundou/miniconda3/bin/python3 -m pytest sim/tests/unit/test_p215_5_snapshot_v2.py sim/tests/unit/test_p200_09_snapshot_json.py sim/tests/unit/test_p158_9_2_snapshot_surface.py sim/tests/unit/test_d7_cache_snapshot_atomic.py sim/tests/unit/test_p196_1_snapshot_capability.py sim/tests/unit/test_p215_4c_typed_first_query.py sim/tests/unit/test_p215_4d_phase0a.py sim/tests/unit/test_p215_4e_port_connection_provenance.py sim/tests/unit/test_p215_4f_task_formal_producer.py sim/tests/unit/test_p194_2c_graph_session.py -q -p no:randomly
+env -i HOME=$HOME USER=fundou PATH=$HOME/miniconda3/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin LANG=en_US.UTF-8 PYTHONPATH=/tmp/svq_audit_w1/src $HOME/miniconda3/bin/python3 -m pytest sim/tests/unit/test_p215_5_snapshot_v2.py sim/tests/unit/test_p200_09_snapshot_json.py sim/tests/unit/test_p158_9_2_snapshot_surface.py sim/tests/unit/test_d7_cache_snapshot_atomic.py sim/tests/unit/test_p196_1_snapshot_capability.py sim/tests/unit/test_p215_4c_typed_first_query.py sim/tests/unit/test_p215_4d_phase0a.py sim/tests/unit/test_p215_4e_port_connection_provenance.py sim/tests/unit/test_p215_4f_task_formal_producer.py sim/tests/unit/test_p194_2c_graph_session.py -q -p no:randomly
 
 # CLI matrix fixtures
 SVQ_SNAPSHOT_DIR=/tmp/svq_audit_w1_cli/snaps2 ... run_cli.py snapshot list --json

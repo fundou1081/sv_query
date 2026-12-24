@@ -1,13 +1,9 @@
 """P217 S01 — public graph roundtrip preserves legacy provenance."""
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-SRC = str(ROOT / "src")
-if SRC not in sys.path:
-    sys.path.insert(0, SRC)
 
 from sv_query.trace.core.graph.models import (  # noqa: E402
     _PROVENANCE_FAMILIES,

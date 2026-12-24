@@ -2,7 +2,7 @@
 
 - Target: `sv_query` main commit **5cc12a546ac0642036125f98b111ba2c6b867a18**
 - Worktree: `/tmp/svq_audit_w4` (detached); `git status --porcelain` empty before/after.
-- Environment: `PYTHONPATH=/tmp/svq_audit_w4/src /Users/fundou/miniconda3/bin/python3` (3.11.4, pyslang v11).
+- Environment: `PYTHONPATH=/tmp/svq_audit_w4/src $HOME/miniconda3/bin/python3` (3.11.4, pyslang v11).
 - No source edits, no commit, no full canonical. No network/GPGPU run.
 - All fresh fixtures/scripts: `/tmp/svq_w4_tmp/` (listed at the bottom).
 

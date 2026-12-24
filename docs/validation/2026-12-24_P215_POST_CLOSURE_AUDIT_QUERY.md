@@ -11,7 +11,7 @@ Verdict for this slice: **1 P0, 1 P1, 5 P2** (plus observations below). The P0 i
 
 - Read `docs/dev/P215_6_END_TO_END_ACCEPTANCE.md`, `docs/validation/P215_6_ACCEPTANCE_EVIDENCE.md`, `docs/BETA_CONTRACT.md`, P215.4c/P215.4d and the P215.6 final review.
 - Built small, hand-checkable fixtures under `/tmp/svq_audit2/`; used the clean invocation below for every CLI reproduction:
-  `env -i HOME=/Users/fundou USER=fundou PATH=/Users/fundou/miniconda3/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin LANG=en_US.UTF-8 PYTHONPATH=/tmp/svq_audit_w2/src /Users/fundou/miniconda3/bin/python3 run_cli.py ...`
+  `env -i HOME=$HOME USER=fundou PATH=$HOME/miniconda3/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin LANG=en_US.UTF-8 PYTHONPATH=/tmp/svq_audit_w2/src $HOME/miniconda3/bin/python3 run_cli.py ...`
   from `cd /tmp/svq_audit_w2`.
 - Queried `trace fanin` / `trace fanout`, `verify claim`, `verify consistency`, plus Python `UnifiedTracer` for differential bit-layout fuzzing (copy, part-select, literals, shifts).
 - Differential oracle: SystemVerilog numeric assignment (LSB-aligned extension/truncation; declaration direction only changes which declared index is a weight bit). Confirmed the main P0 with Verilator 5.048 simulation.

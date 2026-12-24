@@ -1,15 +1,9 @@
 """P217 Q01 — ascending width-mismatched destination is LSB-aligned."""
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[3]
-SRC = str(ROOT / "src")
-if SRC not in sys.path:
-    sys.path.insert(0, SRC)
 
 from sv_query.trace.unified_tracer import UnifiedTracer  # noqa: E402
 

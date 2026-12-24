@@ -2,13 +2,9 @@
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-SRC = str(ROOT / "src")
-if SRC not in sys.path:
-    sys.path.insert(0, SRC)
 
 from sv_query.trace.core.graph.models import SignalGraph  # noqa: E402
 from sv_query.trace.unified_tracer import UnifiedTracer  # noqa: E402

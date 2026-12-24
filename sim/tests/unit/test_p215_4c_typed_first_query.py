@@ -6,6 +6,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
+from sv_query.graph_session import SignalAmbiguousError
 from sv_query.trace.core.graph.models import (
     EdgeKind,
     NodeKind,
@@ -1211,9 +1214,7 @@ endmodule
         assert loads["resolution"] == "exact"
         # Bare duplicate leaf is genuinely ambiguous -> structured failure
         # (P217 C02: unknown/ambiguous target is ok:false, not count:0).
-        import pytest as _pytest
-        from sv_query.graph_session import SignalAmbiguousError
-        with _pytest.raises(SignalAmbiguousError):
+        with pytest.raises(SignalAmbiguousError):
             session.drivers("a")
 
 

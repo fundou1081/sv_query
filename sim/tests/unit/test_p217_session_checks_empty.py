@@ -1,15 +1,11 @@
 """P217 C01/C02 — session surface parity for empty checks and unknown target."""
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
-SRC = str(ROOT / "src")
-if SRC not in sys.path:
-    sys.path.insert(0, SRC)
 
 from sv_query.errors import E_SIGNAL_NOT_FOUND  # noqa: E402
 from sv_query.graph_session import GraphSession, SignalNotFoundError  # noqa: E402
