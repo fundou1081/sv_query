@@ -28,30 +28,28 @@
 
 ## 计划修订
 
-plan revision : 164
+plan revision : 165
 last update : 2026-12-24
-last changed item : P216
+last changed item : P217
 
 ## 当前项
 
-current item : P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r164] <待做>
+current item : P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [复核: r165] <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P216 external validation closure（阻塞；统一追踪三个外部验证依赖，维护成本最小化）。**
+**P217 post-P215.6 independent audit P0/P1 fixes（待做；P0=1、P1=6）。**
 
 ```text
-前置     外部输入：真实 trial users / external fixtures / external benchmark harness + token measurement
-目的     用三份外部证据共同收口 1.0 admission 的外部验证缺口
-本步只做 等待外部输入；收到后按证据包逐项验证并回写 PLAN/CLAIMS，不伪造用户或 benchmark 数据
-完成判据 三份证据全部完成：
-         (1) P193.10: 2–3 个异构 trial users + feedback loop；
-         (2) P210.1: SPI snapshot + OpenTitan tlul generated file；
-         (3) P194.5d: external benchmark harness + real token measurement
-禁止     伪造用户反馈、用内部测试冒充外部试用、用内部样本冒充 external benchmark
-下一步   P216 三证据包全部有真实证据后收口；缺一不可
-选择理由 P215 系列已收口；原 P193.10/P210.1/P194.5d 已合并为一个阻塞叶，减少维护面
-详细卡   待建
+前置     P215.6 已收口（历史）；独立审计在 5cc12a54 发现 post-closure 回归
+目的     关闭独立审计发现的 false-exact / false-verified 回归
+本步只做 读 docs/dev/P215_POST_CLOSURE_AUDIT_ISSUES.md；
+         先建 P217 设计/修复卡并复现 P0；修 P0，再修 6 个 P1；P2 登记 owner
+完成判据 P0/P1 修复并通过独立 WIP review；相关回归 + gate；P2 不丢
+禁止     用 re-pin/隐藏测试掩盖 P0/P1；把 P215.6 closure 的 P0=0/P1=0 当新证据
+下一步   P217 收口；P216 仍阻塞等待外部输入
+选择理由 独立审计发现 1 个 P0 + 6 个 P1，优先级高于外部收口
+详细卡   待建；issue register: [P215_POST_CLOSURE_AUDIT_ISSUES.md](docs/dev/P215_POST_CLOSURE_AUDIT_ISSUES.md)
 ```
 
 > **计划修正（2026-12-16）**：P215.3.3a 已完成（shared layout resolver、
@@ -1238,6 +1236,16 @@ current item : P216 external validation closure (P193.10/P210.1/P194.5d merged; 
 > （真实 trial users、SPI/tlul fixtures、external benchmark harness）未到，不
 > 伪造数据、不宣称完成；当前项 P216 <阻塞>。
 
+> **计划修正（2026-12-24，post-P215.6 独立审计 → P217）**：4 个独立 worker
+> 在 5cc12a54 做 post-closure audit，发现 **P0=1 / P1=6 / P2=24**，并归档
+> `docs/dev/P215_POST_CLOSURE_AUDIT_ISSUES.md`。用户要求记录 issue、调查
+> 原因、更新 plan。新增当前叶 **P217 post-P215.6 independent audit P0/P1
+> fixes**（前置 P215.6 已完成；其 closure 的 P0=0/P1=0 不再覆盖这些新反例）；
+> P216 仍 <阻塞>（外部输入）。P0=`endpoint_compiler._compile_pair` 对
+> width-mismatched ascending destination 反向映射；P1 含 dynamic claim false
+> verified、snapshot from_json provenance 丢失、session checks=[] false verified、
+> session unknown-target parity、paths/dataflow parity、snapshot order drift。
+
 ## 计划树
 
 P0 建图层与查询层的结构化拆分 <已完成>
@@ -2176,11 +2184,15 @@ P158 review remediation backlog <已完成>
 -- P158.12.7 skills 文档漂移（命令面 39+6；可参考 replay/agent-3530f163 旁路分支内容重做） <已完成>
 
 
-P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r164] <待做>
+P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r165] <阻塞>
   合并证据包 1 (原 P193.10): 2–3 个异构 trial users + feedback loop（前置 P193.1–P193.9 已完成）
   合并证据包 2 (原 P210.1): complete external fixtures（SPI snapshot、OpenTitan tlul generated file）
   合并证据包 3 (原 P194.5d): defensible external benchmark harness + real token measurement（P194.5h 已完成，外部 benchmark/charter 仍需外部输入）
   合并日期 2026-12-24；三份证据独立，全部真实可用前本项保持 <阻塞>，不得部分宣称完成
+
+P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [复核: r165] <待做>
+  审计 issue register: docs/dev/P215_POST_CLOSURE_AUDIT_ISSUES.md（P0=1, P1=6, P2=24; 先 P0、再 P1）
+  证据: docs/validation/2026-12-24_P215_POST_CLOSURE_AUDIT_*
 
 ## 已完成（保留最近记录，便于核查上一轮）
 

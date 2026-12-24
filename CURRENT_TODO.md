@@ -3,14 +3,14 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-24（P215.6 CLOSED；P215 root 已完成；full canonical run4 4469 passed + static all pass；C-258 verified；当前项 P216）
+> **最后更新**: 2026-12-24（post-P215.6 独立审计发现 P0=1/P1=6/P2=24；新增当前项 P217 audit P0/P1 fixes；P216 仍阻塞）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P216 external validation closure**（合并 P193.10/P210.1/P194.5d）`[前置: 无]` `<待做>`（等待外部 trial users / fixtures / benchmark 输入，不得伪造）
-- **前置与选择**: 按用户决定，P193.10 / P210.1 / P194.5d 已合并为单一 P216 external validation closure；三份外部证据包全部真实可用后才能收口；当前无其他可执行的 code 工作。
+- **当前 item**: **P217 post-P215.6 independent audit P0/P1 fixes** `[前置: P215.6]` `<待做>`（先修 P0，再修 6 个 P1；issue register [P215_POST_CLOSURE_AUDIT_ISSUES.md](docs/dev/P215_POST_CLOSURE_AUDIT_ISSUES.md)）
+- **前置与选择**: P215.6 已收口；但 4 个独立 worker 在 post-closure audit 发现 P0=1 / P1=6 / P2=24；按用户要求记录 issue 并更新 PLAN，当前优先 P217 修复；P216 外部验证仍阻塞。
 - **刚完成**: **P215.6 end-to-end acceptance + independent review** `<已完成>`（full canonical run4 4469 passed / 0 failed / 126 deselected + static all pass；GPGPU ok、scope 19、CLI 7 exact、D 51；C-258 verified；final acceptance review READY WITH CAVEATS P0=0/P1=0/P2=7 at 3d56aad0；P215 root 已完成；详见 [P215_6_END_TO_END_ACCEPTANCE.md](docs/dev/P215_6_END_TO_END_ACCEPTANCE.md)）
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
@@ -24,15 +24,16 @@
   - bit layout CLI：signed/zero/truncation 目标路径 PASS。
   - P211 scope matrix：**19 pass / 0 xfail**；root scope 行已收口，P211.6/P211.7 未完成前仍不宣称 issue 完成。
 - **执行顺序（按前置）**:
-  - P215.3.3b（已完成）→ P215.3.3c（已完成）→ P215.3.3d（已完成）→ P215.3.2e（已完成）→ P215.3.2f（已完成）→ P215.3.2g（已完成）→ P215.4c（已完成）→ P215.4d（已完成）→ P215.4e（已完成）→ P215.4f（已完成）→ P215.5（已完成）→ P215.6（已完成）→ **P216**（当前）
+  - P215.3.3b（已完成）→ P215.3.3c（已完成）→ P215.3.3d（已完成）→ P215.3.2e（已完成）→ P215.3.2f（已完成）→ P215.3.2g（已完成）→ P215.4c（已完成）→ P215.4d（已完成）→ P215.4e（已完成）→ P215.4f（已完成）→ P215.5（已完成）→ P215.6（已完成）→ P216（阻塞）→ **P217**（当前）
   - P215.3.2e 前置：P215.3.3a/b/c/d；P215.3.2f 前置：P215.3.2e；P215.3.2g 前置：P215.3.2f；P215.4c 前置：P215.3.2e/f/g + P215.4a/b；P215.4d 前置：P215.4c；P215.4e/f 前置：P215.4d
-  - P215.6 已完成；P215 系列（含 P215.4 及其子项）已完成；当前项 P216
-  - P216 是当前叶子（P193.10/P210.1/P194.5d 已合并）；`stash@{0}`（c359d7fe…）中的 WIP query slice 不在 main，不算当前计划进展，也不能算闭环
+  - P215.6 已完成；P215 系列（含 P215.4 及其子项）已完成；post-closure audit 发现 P0/P1，新 current P217
+  - P217 是当前叶子（postclosure audit 修复）；P216 仍阻塞（P193.10/P210.1/P194.5d 已合并）；`stash@{0}`（c359d7fe…）中的 WIP query slice 不在 main，不算当前计划进展，也不能算闭环
   - 已做：P215.1、P215.2、P215.3.1、P215.3.2a-g、P215.3.3a、P215.3.3b、P215.3.3c、P215.3.3d、P215.3.2e、P215.3.2f、P215.4a、P215.4b、P215.4c、P215.4d、P215.4e、P215.4f、P215.5、P215.6（详见 [PLAN.md](PLAN.md)）
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
-  - P216（当前，外部验证收口；合并 P193.10 / P210.1 / P194.5d）
+  - P217（当前，post-P215.6 独立审计 P0/P1 修复；issue register: docs/dev/P215_POST_CLOSURE_AUDIT_ISSUES.md）
+  - P216（阻塞，外部验证收口；合并 P193.10 / P210.1 / P194.5d）
 
 
 ## 📌 当前真实基线
