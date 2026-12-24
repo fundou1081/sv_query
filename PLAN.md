@@ -28,13 +28,13 @@
 
 ## 计划修订
 
-plan revision : 166
+plan revision : 167
 last update : 2026-12-24
-last changed item : P217
+last changed item : P218
 
 ## 当前项
 
-current item : P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [复核: r166] <待做>
+current item : P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [复核: r167] <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
@@ -1255,6 +1255,12 @@ current item : P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [
 > P216 仍阻塞。验收从"测试绿/P0=0"升级为覆盖矩阵 + 独立语义 oracle + 最终
 > full canonical；P215.6 的历史 closure 不再覆盖新反例。
 
+> **计划修正（2026-12-24，语义正确性检查扩充 P218）**：按用户追问补全语义
+> 检查面：Verilator 参数化 bit differential、invariant sweep、unknown/legacy/
+> dynamic soundness 负控、serialization/order determinism、CLI×session×API×
+> snapshot surface parity、contract-to-test traceability、mutation/coverage matrix。
+> 这些是 P218 必须落地的 exit criteria，不是可选项；P217 仍先修 P0/P1。
+
 ## 计划树
 
 P0 建图层与查询层的结构化拆分 <已完成>
@@ -2193,13 +2199,13 @@ P158 review remediation backlog <已完成>
 -- P158.12.7 skills 文档漂移（命令面 39+6；可参考 replay/agent-3530f163 旁路分支内容重做） <已完成>
 
 
-P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r166] <阻塞>
+P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r167] <阻塞>
   合并证据包 1 (原 P193.10): 2–3 个异构 trial users + feedback loop（前置 P193.1–P193.9 已完成）
   合并证据包 2 (原 P210.1): complete external fixtures（SPI snapshot、OpenTitan tlul generated file）
   合并证据包 3 (原 P194.5d): defensible external benchmark harness + real token measurement（P194.5h 已完成，外部 benchmark/charter 仍需外部输入）
   合并日期 2026-12-24；三份证据独立，全部真实可用前本项保持 <阻塞>，不得部分宣称完成
 
-P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [复核: r166] <待做>
+P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [复核: r167] <待做>
   审计 issue register: docs/dev/P215_POST_CLOSURE_AUDIT_ISSUES.md（P0=1, P1=6, P2=24; 先 P0、再 P1）
   证据: docs/validation/2026-12-24_P215_POST_CLOSURE_AUDIT_*
   次序: P0 AUDIT-Q01 → P1 Q02/S01/C01/C02/I01/I02 → P2 register (P218)
@@ -2207,9 +2213,25 @@ P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [复核: r166] <
             snapshot roundtrip provenance、CLI/direct/session parity、edge-order 稳定 tests
   完成判据: 独立 WIP review P0/P1=0 + required gate + 最终 full canonical；不得以 test count 当正确性证明
 
-P218 post-P215.6 audit hardening: durable adversarial acceptance + P2 triage (目的: 防同类漏检再次发生) [前置: P217] [复核: r166] <待做>
-  将 audit 的差分/属性/跨 surface parity/roundtrip 稳定性检查固化进 gate；
-  对 24 个 P2 逐项 owner triage；re-pin 必须有独立语义依据；adversarial acceptance 不再只看 P0/P1 计数。
+P218 post-P215.6 audit hardening: durable adversarial acceptance + P2 triage (目的: 防同类漏检再次发生) [前置: P217] [复核: r167] <待做>
+  语义正确性检查必须落地（不能只补已发现 case）:
+  1. Verilator differential: 扩展 tools/verilator_oracle.py 为参数化 bit oracle，覆盖 copy /
+     part-select / signed-zero-trunc / concat-replicate / bitwise-ternary-shift / ascending-
+     descending / width-delta / signedness / LSB offset，并同时校验 trace fanin/fanout/claim。
+  2. Invariant sweep: endpoints resolve；parent/child bit metadata；driver_count 必须来自 exact
+     subset；无 dangling typed endpoint；fanin/fanout reciprocity；paths vs dataflow；dedup 保留
+     distinct condition path。
+  3. Soundness negatives: dynamic index、legacy IR、layout unknown、truncated/partial、missing
+     contract 不得被标成 verified/exact。
+  4. Serialization/determinism: load→to_dict→from_json→load provenance preserved；edge order
+     canonical（缓存 hit/miss 同结果）；JSON tuple/list roundtrip idempotent。
+  5. Surface parity: CLI × GraphSession × direct API × snapshot load 对同一 query 同结论。
+  6. Contract traceability: SEMANTIC_CONTRACTS / BETA_CONTRACT / QUERY_PROTOCOL / SNAPSHOT_SURFACE
+     的规范要求 → positive test + negative control + oracle/evidence。
+  7. Mutation: 用 run_mutation_gate 检查新增语义回归测试；allowlist 不增，coverage matrix /
+     skipped categories 要写清。
+  验收: hardening 后重跑 full canonical + 独立 audit；发现新 P0/P1 必须回写 issue register 并重开。
+  对 24 个 P2 逐项 owner triage；re-pin 必须有独立语义依据，不再只看 P0/P1 计数。
 
 ## 已完成（保留最近记录，便于核查上一轮）
 
