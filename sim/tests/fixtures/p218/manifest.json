@@ -463,6 +463,59 @@
           "lsb": 0
         }
       ]
+    },
+    {
+      "id": "concat_and_bits",
+      "class": "T",
+      "file": "concat_and_bits.sv",
+      "axes": {
+        "op": "bitwise_and",
+        "dir": "descending",
+        "width": "equal",
+        "signed": false,
+        "nested": "concat"
+      },
+      "dst": {
+        "name": "y",
+        "msb": 1,
+        "lsb": 0
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 3,
+          "lsb": 0
+        },
+        {
+          "name": "b",
+          "msb": 3,
+          "lsb": 0
+        }
+      ]
+    },
+    {
+      "id": "arith_shift",
+      "class": "T",
+      "file": "arith_shift.sv",
+      "axes": {
+        "op": "shift",
+        "dir": "descending",
+        "width": "equal",
+        "signed": true,
+        "arith": true
+      },
+      "dst": {
+        "name": "y",
+        "msb": 3,
+        "lsb": 0
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 3,
+          "lsb": 0
+        }
+      ]
     }
   ]
 }

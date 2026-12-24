@@ -774,10 +774,17 @@ def _array_like_source(graph, src) -> bool:
                 or extra.get("ref_select") == "element")
 
 
+def _source_base(graph, src):
+    node = graph.get_node(src) if src else None
+    parent = getattr(node, "parent", None) if node is not None else None
+    return parent or src
+
+
 def _ensure_mapped_sources(graph, src, mapped) -> int:
+    base = _source_base(graph, src)
     added = 0
     for bit in mapped or ():
-        spec = BitSpec(f"{src}[{bit.bit}]", parent=src, index=bit.bit)
+        spec = BitSpec(f"{base}[{bit.bit}]", parent=base, index=bit.bit)
         if spec.id not in graph.nodes() and _ensure_bit_node(graph, spec):
             added += 1
     return added

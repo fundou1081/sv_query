@@ -56,6 +56,8 @@ def test_drivers_match_oracle(fid, fx):
             exp["control_bits"])
         if exp["constant"] is not None:
             assert data == set(), (dst, sorted(data))
+            outcome = t.trace_fanin_outcome(dst)
+            assert outcome.unknown is None, (dst, outcome.unknown)
             if consts:
                 assert set(consts.values()) == {exp["constant"]}
             else:
@@ -102,7 +104,7 @@ def _mirror(dest, dests, src_index, dst_range):
 
 
 def test_table_fixture_count_pinned():
-    assert len(_load()["fixtures"]) == 18
+    assert len(_load()["fixtures"]) == 20
 
 
 def test_table_has_b0_subset_only():

@@ -70,6 +70,31 @@ def test_q03_fixed_shift_exact_and_constant_low_bit():
     assert low.unknown is None
 
 
+def test_p0_nested_concat_and_per_bit_projection():
+    # [P218-B1-P0] Verilator: y[1]<-a[1], y[0]<-b[0]; no cross-bit drivers.
+    assert [n.id for n in _tracer("concat_and_bits.sv").trace_fanin("top.y[1]")] == [
+        "top.a[1]"]
+    assert [n.id for n in _tracer("concat_and_bits.sv").trace_fanin("top.y[0]")] == [
+        "top.b[0]"]
+    for bit, want, wrong in ((1, "top.a[1]", "top.b[0]"),
+                             (0, "top.b[0]", "top.a[1]")):
+        row = _row("concat_and_bits.sv", f"top.y[{bit}]")
+        ids = [d["id"] for d in row["drivers"]]
+        assert ids == [want], (bit, ids)
+        assert wrong not in ids, (bit, ids)
+        assert row["precision"] == "bit"
+        assert row["driver_count"] == 1
+        assert "query_unknown" not in row
+
+
+def test_q03_arithmetic_shift_exact():
+    ids, outcome = _fanin("arith_shift.sv", "top.y[2]")
+    assert ids == ["top.a[3]"]
+    assert outcome.unknown is None
+    ids0, _outcome0 = _fanin("arith_shift.sv", "top.y[0]")
+    assert ids0 == ["top.a[1]"]
+
+
 def test_q04_driver_count_matches_empty_exact_subset():
     row = _row("shift_only.sv", "top.y[7]")
     assert row["drivers"] == []

@@ -219,6 +219,22 @@ def _constant_flags(consts) -> tuple[bool, bool]:
         ones = ones or value == (1 << width) - 1
     return zero, ones
 
+def _drop_identity_constants(op, consts):
+    if op == "And":
+        return [c for c in consts if c != _CONST_ONE_ID]
+    if op == "Or":
+        return [c for c in consts if c != _CONST_ZERO_ID]
+    return list(consts)
+
+
+def _merge_ids(ids, consts):
+    out = list(ids)
+    for bit in consts:
+        if bit not in out:
+            out.append(bit)
+    return out
+
+
 class ExprBitMapper:
     """Mixin: accepted IR expression -> source/destination bit ids."""
 
@@ -426,7 +442,9 @@ class ExprBitMapper:
 
     def _source_fastpath(self, edge, src_node, dst_layout):
         from .query_provenance import classify_node
-        if src_node is not None and dst_layout.precision == "bit":
+        if (src_node is not None and dst_layout.precision == "bit"
+                and (not getattr(edge, "expr_id", "")
+                     or src_node.kind == NodeKind.CONST)):
             if src_node.kind == NodeKind.CONST:
                 return [edge.src]
             src_layout = classify_node(self.graph, src_node)
@@ -469,8 +487,7 @@ class ExprBitMapper:
         """Fold literal operands into the mapped source ids (bitwise binaries).
 
         ``x & 0`` is the constant zero (the signal is not a dependency);
-        ``x | 1`` is the constant one.  Otherwise a literal bit is an
-        additional exact source alongside the signal bits.
+        ``x | 1`` is the constant one; bitwise identity literals are dropped.
         """
         from ..bit_mapping import constant_bits
         consts = constant_bits(ir, ir_bit)
@@ -482,13 +499,10 @@ class ExprBitMapper:
             return [_CONST_ZERO_ID]
         if root.op == "Or" and ones:
             return [_CONST_ONE_ID]
-        if root.op in _XOR_OPS and consts:
+        consts = _drop_identity_constants(root.op, consts)
+        if not consts or root.op in _XOR_OPS:
             return ids
-        out = list(ids)
-        for bit in consts:
-            if bit not in out:
-                out.append(bit)
-        return out
+        return _merge_ids(ids, consts)
 
     def _expr_source_bits_outcome(self, edge, dst_id: str, want_bit: int):
         """Return (mapped ids | None, unknown kind | None) for source mapping."""

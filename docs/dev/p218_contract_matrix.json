@@ -120,6 +120,28 @@
         "api",
         "cli"
       ],
+      "unsupported": [
+        {
+          "surface": "q03_xnor",
+          "reason": "~^ parses to expression IR op Unknown (parser gap, not bit projection); recorded for follow-up, never claimed exact",
+          "coverage_owner": "P219"
+        },
+        {
+          "surface": "q03_repeatref",
+          "reason": "replication concat child parses to IR Unknown; recorded for follow-up, never claimed exact",
+          "coverage_owner": "P219"
+        }
+      ]
+    },
+    {
+      "clause": "SEMANTIC_CONTRACTS#4 nested Concat under bitwise per-bit projection (P218-B1-P0)",
+      "positive": "sim/tests/regression/test_p218_b1_bit_semantics.py::test_p0_nested_concat_and_per_bit_projection",
+      "negative": "sim/tests/regression/test_p218_soundness_negatives.py::test_dynamic_shift_never_exact",
+      "oracle": "tools/oracle/p218_bit_oracle.json#concat_and_bits",
+      "surface": [
+        "api",
+        "cli"
+      ],
       "unsupported": []
     }
   ]

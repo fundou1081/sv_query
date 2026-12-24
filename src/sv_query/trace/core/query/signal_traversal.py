@@ -605,7 +605,12 @@ class SignalTraversal(ExprBitMapper):
         if bit_filter is None:
             return "exact", [src], None
         src_node = self.graph.get_node(src)
-        if _exact_bit_source(src_node):
+        # An expression edge must be mapped per destination bit even when its
+        # declared source is bit-like; only a direct (non-IR) edge may use the
+        # exact-bit fast path. [P218-B1-P0]
+        if (_exact_bit_source(src_node)
+                and (not getattr(edge, "expr_id", "")
+                     or src_node.kind == NodeKind.CONST)):
             return "exact", [src], None
         if src_node is not None:
             src_layout = classify_node(self.graph, src_node)
