@@ -39,6 +39,8 @@ CASES: dict[str, dict] = {
     "asc_zero_ext": {"files": ["sim/tests/fixtures/p217/asc_zero_ext.sv"]},
     "asc_trunc": {"files": ["sim/tests/fixtures/p217/asc_trunc.sv"]},
     "asc_partsel": {"files": ["sim/tests/fixtures/p217/asc_partsel.sv"]},
+    "asc_signed": {"files": ["sim/tests/fixtures/p217/asc_signed.sv"]},
+    "asc_nonzero_lsb": {"files": ["sim/tests/fixtures/p217/asc_nonzero_lsb.sv"]},
 }
 
 

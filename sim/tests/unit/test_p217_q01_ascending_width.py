@@ -83,3 +83,5 @@ def test_claims_use_correct_bit():
         return json.loads(proc.stdout)["result"]["status"]
 
     assert claim("top.a[3]") == "verified"
+    # Negative side: the reversed (MSB-first) mapping must be contradicted.
+    assert claim("top.a[0]") == "contradicted"

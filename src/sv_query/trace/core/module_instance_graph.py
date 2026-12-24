@@ -551,8 +551,11 @@ class PathResolver:
             dst_candidates = {dst}
             dst_candidates.update(
                 bit_select_expand(self.signal_graph, dst))
+            # Sort destination candidates so --all enumeration order is
+            # deterministic across processes (PYTHONHASHSEED does not leak
+            # through set iteration).
             for s in src_candidates:
-                for t in dst_candidates:
+                for t in sorted(dst_candidates):
                     if s == t:
                         continue
                     self._dfs_paths(s, t, paths, state, directed)

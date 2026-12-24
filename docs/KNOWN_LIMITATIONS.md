@@ -135,7 +135,8 @@ pyslang 11 **能**报 `MissingTimeScale`，但条件是**混合设计**：
 未归一化的对仍满足 `path[0]==src`、`path[-1]==dst`。端点归一化用于有向单路径
 (`paths` one-path / `GraphSession.paths`)，并同样扩展 `--all` / `--canonical` 的
 可达性 (归一化时其 `all_paths` / `path` 元素为 bit 级真实数据边路径)；单路径模式额外
-以 `path_src`/`path_dst`/`endpoint_normalized` 显式报告归一化端点。
+以 `path_src`/`path_dst`/`endpoint_normalized` 显式报告归一化端点；`--all`/`--canonical`
+的 `all_paths`/`path` 是数组元素，不附带这三个字段 (需要端点元数据时用单路径模式)。
 
 **遗留**: 影子节点仍留在图里 (占 30~38%)，只用于"按模块定义名查询"。
 `--from-snapshot` 无 MIG 与 `distance` 恒为 1 已分别在 iter_278 修复；
