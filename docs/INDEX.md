@@ -14,6 +14,11 @@
 | 测试规模 | 612 测试文件 / 93,369 行 + 196 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"` / `-name "*.v"`（2026-12-17 实测） |
 | 全量 (canonical) | **4469 passed / 0 failed / 126 deselected** ✅ (`sim/tests/`, `-m "not opensource"`; 35 subtests) | **2026-12-24 P215.6 end-to-end acceptance**: full canonical run4 PASS; static gates all pass; graph fingerprint 0c472271130e; evidence [validation/P215_6_ACCEPTANCE_EVIDENCE.md](validation/P215_6_ACCEPTANCE_EVIDENCE.md); prior canonical baseline 4158 passed |
 | [validation/2026-12-24_P215_POST_CLOSURE_DOC_AUDIT.md](validation/2026-12-24_P215_POST_CLOSURE_DOC_AUDIT.md) | **P215 post-closure doc audit**: stale status/version/limits/session op docs corrected; functional CLI spot checks pass |
+| [validation/2026-12-24_P215_POST_CLOSURE_AUDIT_SUMMARY.md](validation/2026-12-24_P215_POST_CLOSURE_AUDIT_SUMMARY.md) | **post-P215 independent audit**: 4 workers; P0=1 (ascending width-mismatch), P1=6, P2=24; needs follow-up fix |
+| [validation/2026-12-24_P215_POST_CLOSURE_AUDIT_SNAPSHOT.md](validation/2026-12-24_P215_POST_CLOSURE_AUDIT_SNAPSHOT.md) | **post-P215 audit (snapshot/IR/cache)**: P0=0 P1=1 P2=5; graph payload roundtrip loses legacy provenance |
+| [validation/2026-12-24_P215_POST_CLOSURE_AUDIT_QUERY.md](validation/2026-12-24_P215_POST_CLOSURE_AUDIT_QUERY.md) | **post-P215 audit (query)**: P0=1 P1=1 P2=5; ascending width-mismatch reversed mapping; dynamic claim false verified |
+| [validation/2026-12-24_P215_POST_CLOSURE_AUDIT_CLI.md](validation/2026-12-24_P215_POST_CLOSURE_AUDIT_CLI.md) | **post-P215 audit (CLI/session)**: P0=0 P1=2 P2=9; session checks=[] false verified, unknown target parity, doc/contract mismatches |
+| [validation/2026-12-24_P215_POST_CLOSURE_AUDIT_INVARIANTS.md](validation/2026-12-24_P215_POST_CLOSURE_AUDIT_INVARIANTS.md) | **post-P215 audit (invariants)**: P0=0 P1=2 P2=5; paths/dataflow parity and snapshot order drift |
 | CLI / integration 子集 | 不再单独维护 | 旧 `2129` / `810` 是 2026-09-08 的子集快照，已过期；一律看全量行 |
 | 缓存目录 | 可用 `SVQ_CACHE_DIR` 覆盖 (默认顺序: 显式 > env > `$XDG_CACHE_HOME/svq` > `~/.svq/cache`); 不可写自动降级内存缓存 | iter_172 |
 | 文档卫生 | `python3 tools/check_docs.py` 必须 ✅ | 死链 / 归档越界 / 未登记 三项 |
