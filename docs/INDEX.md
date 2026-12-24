@@ -93,6 +93,7 @@
 | [dev/P217_POST_CLOSURE_AUDIT_FIXES.md](dev/P217_POST_CLOSURE_AUDIT_FIXES.md) | **P217**: post-P215.6 independent audit P0/P1 fixes — design r1; design review pending |
 | [validation/reviews/2026-12-24_e74e54fb_p217_design.md](validation/reviews/2026-12-24_e74e54fb_p217_design.md) | **P217 design review r1**: NOT READY; P0=0/P1=5/P2=4; 7 causes verified, design r2 pending |
 | [validation/reviews/2026-12-24_62fb4e25_p217_design_rereview.md](validation/reviews/2026-12-24_62fb4e25_p217_design_rereview.md) | **P217 design re-review r2**: READY WITH CAVEATS; P0=0/P1=0/P2=6; design gate open |
+| [validation/reviews/2026-12-24_be46c8f9_p217_wip.md](validation/reviews/2026-12-24_be46c8f9_p217_wip.md) | **P217 WIP review r1**: READY WITH CAVEATS; P0=0/P1=0/P2=7; gate 372 + static; closure pending |
 | [dev/P215_4_QUERY_PROVENANCE.md](dev/P215_4_QUERY_PROVENANCE.md) | **P215.4a**: query provenance root fix (relative BUS offsets, scalar fill, semantic driver stats; re-review READY WITH CAVEATS + delta READY, P2-2 fixed; direct literal claim closed by P215.3.2d, concat/chain/struct/bridge residuals in P215.4b/P215.4) |
 | [dev/SNAPSHOT_SURFACE.md](dev/SNAPSHOT_SURFACE.md) | **快照能力面矩阵 (P158.9.2)**: 字段级保真 / 命令级支持面 / 显式不保证清单 |
 | [dev/CLAIMS.md](dev/CLAIMS.md) | **claim 台账**: 公开能力的证据与状态 |
