@@ -1,0 +1,18 @@
+{
+  "tasks": [
+    {
+      "id": "p218_o1_kind_mutation",
+      "file": "src/sv_query/trace/core/query/consistency.py",
+      "old": "\"kind\": \"parent_range_out_of_bounds\",",
+      "new": "\"kind\": \"parent_range_oob\",",
+      "test": "sim/tests/regression/test_p218_invariants.py::test_o1_bounded_residual_exact_multiset"
+    },
+    {
+      "id": "p218_rule_constant_mutation",
+      "file": "tools/p218_oracle_gen.py",
+      "old": "out[_bit_id(dst, index)] = {\"support\": [], \"control_bits\": [],\n                                         \"data_drivers\": [], \"constant\": 0}",
+      "new": "out[_bit_id(dst, index)] = {\"support\": [], \"control_bits\": [],\n                                         \"data_drivers\": [], \"constant\": 1}",
+      "test": "sim/tests/regression/test_p218_oracle_generator_selfcheck.py::test_rule_unsigned_extend_constant_high"
+    }
+  ]
+}

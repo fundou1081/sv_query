@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "rows": [
+    {
+      "clause": "SEMANTIC_CONTRACTS#4 verified/contradicted/unknown",
+      "positive": "sim/tests/regression/test_p218_bit_oracle_table.py::test_drivers_match_oracle",
+      "negative": "sim/tests/regression/test_p218_soundness_negatives.py::test_missing_claim_field_unknown_unverifiable",
+      "oracle": "tools/oracle/p218_bit_oracle.json#copy_equal",
+      "surface": [
+        "api"
+      ],
+      "unsupported": []
+    },
+    {
+      "clause": "SEMANTIC_CONTRACTS#5 snapshot",
+      "positive": "sim/tests/regression/test_p218_roundtrip_determinism.py::test_snapshot_save_load_preserves_legacy",
+      "negative": "sim/tests/regression/test_p218_soundness_negatives.py::test_legacy_ir_claim_not_verified",
+      "oracle": "tools/oracle/p218_bit_oracle.json#copy_trunc",
+      "surface": [
+        "api",
+        "snapshot"
+      ],
+      "unsupported": []
+    },
+    {
+      "clause": "SEMANTIC_CONTRACTS#7 determinism",
+      "positive": "sim/tests/regression/test_p218_roundtrip_determinism.py::test_value_roundtrip_idempotent",
+      "negative": "sim/tests/regression/test_p218_roundtrip_determinism.py::test_edge_order_deterministic",
+      "oracle": "tools/oracle/p218_bit_oracle.json#part_select_desc",
+      "surface": [
+        "api",
+        "json"
+      ],
+      "unsupported": []
+    },
+    {
+      "clause": "BETA_CONTRACT#4 bit precision",
+      "positive": "sim/tests/regression/test_p218_bit_oracle_table.py::test_fanout_membership_and_reversed_absence",
+      "negative": "sim/tests/regression/test_p218_soundness_negatives.py::test_dynamic_shift_never_exact",
+      "oracle": "tools/oracle/p218_bit_oracle.json#asc_zero_ext",
+      "surface": [
+        "api",
+        "cli",
+        "session"
+      ],
+      "unsupported": []
+    },
+    {
+      "clause": "BETA_CONTRACT#6 snapshot surface",
+      "positive": "sim/tests/cli/test_p218_surface_parity.py::test_snapshot_graph_node_parity",
+      "negative": "sim/tests/regression/test_p218_soundness_negatives.py::test_legacy_ir_claim_not_verified",
+      "oracle": "tools/oracle/p218_bit_oracle.json#copy_extend",
+      "surface": [
+        "snapshot",
+        "api"
+      ],
+      "unsupported": [
+        {
+          "surface": "snapshot:drivers",
+          "reason": "hydrated snapshot lacks MIG; drivers parity is tested on live/CLI/session, snapshot node parity here",
+          "coverage_owner": "B2"
+        }
+      ]
+    },
+    {
+      "clause": "BETA_CONTRACT#7 failure semantics",
+      "positive": "sim/tests/regression/test_p218_soundness_negatives.py::test_missing_claim_field_unknown_unverifiable",
+      "negative": "sim/tests/regression/test_p218_soundness_negatives.py::test_dynamic_index_claim_unknown_marker_only",
+      "oracle": "tools/oracle/p218_bit_oracle.json#copy_equal",
+      "surface": [
+        "cli",
+        "api"
+      ],
+      "unsupported": []
+    },
+    {
+      "clause": "QUERY_PROTOCOL unknown-vs-false",
+      "positive": "sim/tests/regression/test_p218_soundness_negatives.py::test_dynamic_index_bits_never_exact",
+      "negative": "sim/tests/regression/test_p218_soundness_negatives.py::test_q07_packed_multidim_pin",
+      "oracle": "tools/oracle/p218_bit_oracle.json#part_select_desc",
+      "surface": [
+        "api",
+        "cli"
+      ],
+      "unsupported": [
+        {
+          "surface": "q07_exact_mapping",
+          "reason": "packed-multidim exactness is documented scope (D3); soundness pin proves never verified",
+          "coverage_owner": "B1"
+        }
+      ]
+    },
+    {
+      "clause": "SNAPSHOT_SURFACE field/command matrix",
+      "positive": "sim/tests/regression/test_p218_roundtrip_determinism.py::test_fresh_roundtrip_stays_fresh",
+      "negative": "sim/tests/regression/test_p218_soundness_negatives.py::test_legacy_ir_claim_not_verified",
+      "oracle": "tools/oracle/p218_bit_oracle.json#copy_signed_extend",
+      "surface": [
+        "snapshot",
+        "json"
+      ],
+      "unsupported": []
+    },
+    {
+      "clause": "SEMANTIC_CONTRACTS consistency-is-not-semantic-mapping (OBS-Q1)",
+      "positive": "sim/tests/regression/test_p218_invariants.py::test_o1_bounded_residual_exact_multiset",
+      "negative": "sim/tests/regression/test_p218_soundness_negatives.py::test_q07_packed_multidim_pin",
+      "oracle": "tools/oracle/p218_bit_oracle.json#multi_lane",
+      "surface": [
+        "api"
+      ],
+      "unsupported": []
+    }
+  ]
+}

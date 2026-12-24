@@ -1,0 +1,2289 @@
+{
+  "fixtures": [
+    {
+      "axes": {
+        "dir": "descending",
+        "op": "copy",
+        "signed": false,
+        "width": "equal"
+      },
+      "class": "T",
+      "expected": {
+        "top.y[0]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[0]"
+          ],
+          "support": [
+            "top.a[0]"
+          ]
+        },
+        "top.y[1]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[1]"
+          ],
+          "support": [
+            "top.a[1]"
+          ]
+        },
+        "top.y[2]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[2]"
+          ],
+          "support": [
+            "top.a[2]"
+          ]
+        },
+        "top.y[3]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[3]"
+          ],
+          "support": [
+            "top.a[3]"
+          ]
+        }
+      },
+      "free_inputs": [
+        {
+          "lsb": 0,
+          "msb": 3,
+          "name": "a"
+        }
+      ],
+      "id": "copy_equal",
+      "source_sha256": "e0d7669bd18f0ec52a8b6659b8f1768ae074c65f5484ed26b392c8077119f98a",
+      "truth_table": [
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0
+          },
+          "x": 0
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0
+          },
+          "x": 1
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 1,
+            "top.y[2]": 0,
+            "top.y[3]": 0
+          },
+          "x": 2
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 0,
+            "top.y[3]": 0
+          },
+          "x": 3
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 1,
+            "top.y[3]": 0
+          },
+          "x": 4
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 0,
+            "top.y[2]": 1,
+            "top.y[3]": 0
+          },
+          "x": 5
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 0
+          },
+          "x": 6
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 0
+          },
+          "x": 7
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 1
+          },
+          "x": 8
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 1
+          },
+          "x": 9
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 1,
+            "top.y[2]": 0,
+            "top.y[3]": 1
+          },
+          "x": 10
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 0,
+            "top.y[3]": 1
+          },
+          "x": 11
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 1,
+            "top.y[3]": 1
+          },
+          "x": 12
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 0,
+            "top.y[2]": 1,
+            "top.y[3]": 1
+          },
+          "x": 13
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 1
+          },
+          "x": 14
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 1
+          },
+          "x": 15
+        }
+      ],
+      "truth_table_rows": 16,
+      "truth_table_sha256": "b97366aed33b3d9b337020126a93a97eeb1a3e9a431d93741f958cbd5b145226"
+    },
+    {
+      "axes": {
+        "dir": "descending",
+        "op": "copy",
+        "signed": false,
+        "width": "extend"
+      },
+      "class": "T",
+      "expected": {
+        "top.y[0]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[0]"
+          ],
+          "support": [
+            "top.a[0]"
+          ]
+        },
+        "top.y[1]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[1]"
+          ],
+          "support": [
+            "top.a[1]"
+          ]
+        },
+        "top.y[2]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[2]"
+          ],
+          "support": [
+            "top.a[2]"
+          ]
+        },
+        "top.y[3]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[3]"
+          ],
+          "support": [
+            "top.a[3]"
+          ]
+        },
+        "top.y[4]": {
+          "constant": 0,
+          "control_bits": [],
+          "data_drivers": [],
+          "support": []
+        },
+        "top.y[5]": {
+          "constant": 0,
+          "control_bits": [],
+          "data_drivers": [],
+          "support": []
+        },
+        "top.y[6]": {
+          "constant": 0,
+          "control_bits": [],
+          "data_drivers": [],
+          "support": []
+        },
+        "top.y[7]": {
+          "constant": 0,
+          "control_bits": [],
+          "data_drivers": [],
+          "support": []
+        }
+      },
+      "free_inputs": [
+        {
+          "lsb": 0,
+          "msb": 3,
+          "name": "a"
+        }
+      ],
+      "id": "copy_extend",
+      "source_sha256": "1c331987dcb32110a2e0b85a858d79f02feab0764509536ed4dd48cbcb3f0341",
+      "truth_table": [
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 0
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 1
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 1,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 2
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 3
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 1,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 4
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 0,
+            "top.y[2]": 1,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 5
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 6
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 7
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 1,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 8
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 1,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 9
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 1,
+            "top.y[2]": 0,
+            "top.y[3]": 1,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 10
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 0,
+            "top.y[3]": 1,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 11
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 1,
+            "top.y[3]": 1,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 12
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 0,
+            "top.y[2]": 1,
+            "top.y[3]": 1,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 13
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 1,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 14
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 1,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 15
+        }
+      ],
+      "truth_table_rows": 16,
+      "truth_table_sha256": "263bda057bfe08367f3fc8592c7fe947bdc1e5222f86e2c16e35382bd986c564"
+    },
+    {
+      "axes": {
+        "dir": "descending",
+        "op": "copy",
+        "signed": false,
+        "width": "truncate"
+      },
+      "class": "T",
+      "expected": {
+        "top.y[0]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[0]"
+          ],
+          "support": [
+            "top.a[0]"
+          ]
+        },
+        "top.y[1]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[1]"
+          ],
+          "support": [
+            "top.a[1]"
+          ]
+        },
+        "top.y[2]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[2]"
+          ],
+          "support": [
+            "top.a[2]"
+          ]
+        },
+        "top.y[3]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[3]"
+          ],
+          "support": [
+            "top.a[3]"
+          ]
+        }
+      },
+      "free_inputs": [
+        {
+          "lsb": 0,
+          "msb": 7,
+          "name": "a"
+        }
+      ],
+      "id": "copy_trunc",
+      "source_sha256": "8f76f6bb23575301560dbf59c6a9149ab6c69e53b990bf71d676aff7754ceb0f",
+      "truth_table_rows": 256,
+      "truth_table_sha256": "a9d0493c7da3034a5a4351ec43f46b511c1583dccce3282ed0d39c7b9c31ce9d"
+    },
+    {
+      "axes": {
+        "dir": "descending",
+        "op": "copy",
+        "signed": true,
+        "width": "extend"
+      },
+      "class": "T",
+      "expected": {
+        "top.y[0]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[0]"
+          ],
+          "support": [
+            "top.a[0]"
+          ]
+        },
+        "top.y[1]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[1]"
+          ],
+          "support": [
+            "top.a[1]"
+          ]
+        },
+        "top.y[2]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[2]"
+          ],
+          "support": [
+            "top.a[2]"
+          ]
+        },
+        "top.y[3]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[3]"
+          ],
+          "support": [
+            "top.a[3]"
+          ]
+        },
+        "top.y[4]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[3]"
+          ],
+          "support": [
+            "top.a[3]"
+          ]
+        },
+        "top.y[5]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[3]"
+          ],
+          "support": [
+            "top.a[3]"
+          ]
+        },
+        "top.y[6]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[3]"
+          ],
+          "support": [
+            "top.a[3]"
+          ]
+        },
+        "top.y[7]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[3]"
+          ],
+          "support": [
+            "top.a[3]"
+          ]
+        }
+      },
+      "free_inputs": [
+        {
+          "lsb": 0,
+          "msb": 3,
+          "name": "a"
+        }
+      ],
+      "id": "copy_signed_extend",
+      "source_sha256": "beb4c6ba96aa86660498da62e2772dd55b7846852df44f507f3c44136e3b1257",
+      "truth_table": [
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 0
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 1
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 1,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 2
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 3
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 1,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 4
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 0,
+            "top.y[2]": 1,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 5
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 6
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 7
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 1,
+            "top.y[4]": 1,
+            "top.y[5]": 1,
+            "top.y[6]": 1,
+            "top.y[7]": 1
+          },
+          "x": 8
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 1,
+            "top.y[4]": 1,
+            "top.y[5]": 1,
+            "top.y[6]": 1,
+            "top.y[7]": 1
+          },
+          "x": 9
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 1,
+            "top.y[2]": 0,
+            "top.y[3]": 1,
+            "top.y[4]": 1,
+            "top.y[5]": 1,
+            "top.y[6]": 1,
+            "top.y[7]": 1
+          },
+          "x": 10
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 0,
+            "top.y[3]": 1,
+            "top.y[4]": 1,
+            "top.y[5]": 1,
+            "top.y[6]": 1,
+            "top.y[7]": 1
+          },
+          "x": 11
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 1,
+            "top.y[3]": 1,
+            "top.y[4]": 1,
+            "top.y[5]": 1,
+            "top.y[6]": 1,
+            "top.y[7]": 1
+          },
+          "x": 12
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 0,
+            "top.y[2]": 1,
+            "top.y[3]": 1,
+            "top.y[4]": 1,
+            "top.y[5]": 1,
+            "top.y[6]": 1,
+            "top.y[7]": 1
+          },
+          "x": 13
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 1,
+            "top.y[4]": 1,
+            "top.y[5]": 1,
+            "top.y[6]": 1,
+            "top.y[7]": 1
+          },
+          "x": 14
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 1,
+            "top.y[4]": 1,
+            "top.y[5]": 1,
+            "top.y[6]": 1,
+            "top.y[7]": 1
+          },
+          "x": 15
+        }
+      ],
+      "truth_table_rows": 16,
+      "truth_table_sha256": "06df81c76f7f40bfdf5b54eae3a7448f4427c20986455186da576393933754b9"
+    },
+    {
+      "axes": {
+        "dir": "descending",
+        "op": "part_select",
+        "signed": false,
+        "slice": [
+          5,
+          2
+        ],
+        "width": "equal"
+      },
+      "class": "T",
+      "expected": {
+        "top.y[0]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[2]"
+          ],
+          "support": [
+            "top.a[2]"
+          ]
+        },
+        "top.y[1]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[3]"
+          ],
+          "support": [
+            "top.a[3]"
+          ]
+        },
+        "top.y[2]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[4]"
+          ],
+          "support": [
+            "top.a[4]"
+          ]
+        },
+        "top.y[3]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[5]"
+          ],
+          "support": [
+            "top.a[5]"
+          ]
+        }
+      },
+      "free_inputs": [
+        {
+          "lsb": 0,
+          "msb": 7,
+          "name": "a"
+        }
+      ],
+      "id": "part_select_desc",
+      "source_sha256": "73466edddaa556dd252d71573592638c95161f5efd5dd361c81563320bf8a559",
+      "truth_table_rows": 256,
+      "truth_table_sha256": "a4134867292c0d32c5ceb12ca55e00d631dbd25f5048e2cc43a3a122bde04b2c"
+    },
+    {
+      "axes": {
+        "dir": "ascending",
+        "op": "part_select",
+        "signed": false,
+        "slice": [
+          4,
+          7
+        ],
+        "width": "equal"
+      },
+      "class": "T",
+      "expected": {
+        "top.y[0]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[6]"
+          ],
+          "support": [
+            "top.a[6]"
+          ]
+        },
+        "top.y[1]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[7]"
+          ],
+          "support": [
+            "top.a[7]"
+          ]
+        }
+      },
+      "free_inputs": [
+        {
+          "lsb": 7,
+          "msb": 0,
+          "name": "a"
+        }
+      ],
+      "id": "part_select_asc_nonzero_lsb",
+      "source_sha256": "ab9604db0159c5dfcb95cb5af3821c61f829a2a8f1ba16852b0890deffbb6e66",
+      "truth_table_rows": 256,
+      "truth_table_sha256": "8c41d5021b63d929c548f2395f5d601120987e9577e42254bbc8eee03f0d3219"
+    },
+    {
+      "axes": {
+        "dir": "ascending",
+        "op": "copy",
+        "signed": false,
+        "width": "equal"
+      },
+      "class": "T",
+      "expected": {
+        "top.y[0]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[0]"
+          ],
+          "support": [
+            "top.a[0]"
+          ]
+        },
+        "top.y[1]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[1]"
+          ],
+          "support": [
+            "top.a[1]"
+          ]
+        },
+        "top.y[2]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[2]"
+          ],
+          "support": [
+            "top.a[2]"
+          ]
+        },
+        "top.y[3]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[3]"
+          ],
+          "support": [
+            "top.a[3]"
+          ]
+        }
+      },
+      "free_inputs": [
+        {
+          "lsb": 3,
+          "msb": 0,
+          "name": "a"
+        }
+      ],
+      "id": "asc_copy",
+      "source_sha256": "7573c396cbd51fe4b5dc41ec55ee45c657666c09aee85969f432e3d609e56bb9",
+      "truth_table": [
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0
+          },
+          "x": 0
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 1
+          },
+          "x": 1
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 1,
+            "top.y[3]": 0
+          },
+          "x": 2
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 1,
+            "top.y[3]": 1
+          },
+          "x": 3
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 1,
+            "top.y[2]": 0,
+            "top.y[3]": 0
+          },
+          "x": 4
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 1,
+            "top.y[2]": 0,
+            "top.y[3]": 1
+          },
+          "x": 5
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 0
+          },
+          "x": 6
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 1
+          },
+          "x": 7
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0
+          },
+          "x": 8
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 1
+          },
+          "x": 9
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 0,
+            "top.y[2]": 1,
+            "top.y[3]": 0
+          },
+          "x": 10
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 0,
+            "top.y[2]": 1,
+            "top.y[3]": 1
+          },
+          "x": 11
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 0,
+            "top.y[3]": 0
+          },
+          "x": 12
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 0,
+            "top.y[3]": 1
+          },
+          "x": 13
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 0
+          },
+          "x": 14
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 1
+          },
+          "x": 15
+        }
+      ],
+      "truth_table_rows": 16,
+      "truth_table_sha256": "0d1f2a7367b4347ffb2182619880636d9d63c1d757bb0ad4e16b0323e2b65397"
+    },
+    {
+      "axes": {
+        "dir": "ascending",
+        "op": "copy",
+        "signed": false,
+        "width": "extend"
+      },
+      "class": "T",
+      "expected": {
+        "top.y[0]": {
+          "constant": 0,
+          "control_bits": [],
+          "data_drivers": [],
+          "support": []
+        },
+        "top.y[1]": {
+          "constant": 0,
+          "control_bits": [],
+          "data_drivers": [],
+          "support": []
+        },
+        "top.y[2]": {
+          "constant": 0,
+          "control_bits": [],
+          "data_drivers": [],
+          "support": []
+        },
+        "top.y[3]": {
+          "constant": 0,
+          "control_bits": [],
+          "data_drivers": [],
+          "support": []
+        },
+        "top.y[4]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[3]"
+          ],
+          "support": [
+            "top.a[3]"
+          ]
+        },
+        "top.y[5]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[2]"
+          ],
+          "support": [
+            "top.a[2]"
+          ]
+        },
+        "top.y[6]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[1]"
+          ],
+          "support": [
+            "top.a[1]"
+          ]
+        },
+        "top.y[7]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[0]"
+          ],
+          "support": [
+            "top.a[0]"
+          ]
+        }
+      },
+      "free_inputs": [
+        {
+          "lsb": 0,
+          "msb": 3,
+          "name": "a"
+        }
+      ],
+      "id": "asc_zero_ext",
+      "source_sha256": "f11f5561a3304bf37151fe48b5f32977095e58e280a7901bc42db024c9ea8588",
+      "truth_table": [
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 0
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 1
+          },
+          "x": 1
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 1,
+            "top.y[7]": 0
+          },
+          "x": 2
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 1,
+            "top.y[7]": 1
+          },
+          "x": 3
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 1,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 4
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 1,
+            "top.y[6]": 0,
+            "top.y[7]": 1
+          },
+          "x": 5
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 1,
+            "top.y[6]": 1,
+            "top.y[7]": 0
+          },
+          "x": 6
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 1,
+            "top.y[6]": 1,
+            "top.y[7]": 1
+          },
+          "x": 7
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 1,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 8
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 1,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 1
+          },
+          "x": 9
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 1,
+            "top.y[5]": 0,
+            "top.y[6]": 1,
+            "top.y[7]": 0
+          },
+          "x": 10
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 1,
+            "top.y[5]": 0,
+            "top.y[6]": 1,
+            "top.y[7]": 1
+          },
+          "x": 11
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 1,
+            "top.y[5]": 1,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 12
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 1,
+            "top.y[5]": 1,
+            "top.y[6]": 0,
+            "top.y[7]": 1
+          },
+          "x": 13
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 1,
+            "top.y[5]": 1,
+            "top.y[6]": 1,
+            "top.y[7]": 0
+          },
+          "x": 14
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 1,
+            "top.y[5]": 1,
+            "top.y[6]": 1,
+            "top.y[7]": 1
+          },
+          "x": 15
+        }
+      ],
+      "truth_table_rows": 16,
+      "truth_table_sha256": "4dbb88a65263045938f2c7bbc29582860bd93297b1df1dd1164213769ddcbc45"
+    },
+    {
+      "axes": {
+        "dir": "ascending",
+        "op": "copy",
+        "signed": true,
+        "width": "extend"
+      },
+      "class": "T",
+      "expected": {
+        "top.y[0]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[3]"
+          ],
+          "support": [
+            "top.a[3]"
+          ]
+        },
+        "top.y[1]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[3]"
+          ],
+          "support": [
+            "top.a[3]"
+          ]
+        },
+        "top.y[2]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[3]"
+          ],
+          "support": [
+            "top.a[3]"
+          ]
+        },
+        "top.y[3]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[3]"
+          ],
+          "support": [
+            "top.a[3]"
+          ]
+        },
+        "top.y[4]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[3]"
+          ],
+          "support": [
+            "top.a[3]"
+          ]
+        },
+        "top.y[5]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[2]"
+          ],
+          "support": [
+            "top.a[2]"
+          ]
+        },
+        "top.y[6]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[1]"
+          ],
+          "support": [
+            "top.a[1]"
+          ]
+        },
+        "top.y[7]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[0]"
+          ],
+          "support": [
+            "top.a[0]"
+          ]
+        }
+      },
+      "free_inputs": [
+        {
+          "lsb": 0,
+          "msb": 3,
+          "name": "a"
+        }
+      ],
+      "id": "asc_signed_extend",
+      "source_sha256": "3b2490fd1bbbb10f89bd186752b52adbc0fa1efc7a25b2b80e58b0300e6f38ac",
+      "truth_table": [
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 0
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 1
+          },
+          "x": 1
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 1,
+            "top.y[7]": 0
+          },
+          "x": 2
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 1,
+            "top.y[7]": 1
+          },
+          "x": 3
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 1,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 4
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 1,
+            "top.y[6]": 0,
+            "top.y[7]": 1
+          },
+          "x": 5
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 1,
+            "top.y[6]": 1,
+            "top.y[7]": 0
+          },
+          "x": 6
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 1,
+            "top.y[6]": 1,
+            "top.y[7]": 1
+          },
+          "x": 7
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 1,
+            "top.y[4]": 1,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 8
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 1,
+            "top.y[4]": 1,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 1
+          },
+          "x": 9
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 1,
+            "top.y[4]": 1,
+            "top.y[5]": 0,
+            "top.y[6]": 1,
+            "top.y[7]": 0
+          },
+          "x": 10
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 1,
+            "top.y[4]": 1,
+            "top.y[5]": 0,
+            "top.y[6]": 1,
+            "top.y[7]": 1
+          },
+          "x": 11
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 1,
+            "top.y[4]": 1,
+            "top.y[5]": 1,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "x": 12
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 1,
+            "top.y[4]": 1,
+            "top.y[5]": 1,
+            "top.y[6]": 0,
+            "top.y[7]": 1
+          },
+          "x": 13
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 1,
+            "top.y[4]": 1,
+            "top.y[5]": 1,
+            "top.y[6]": 1,
+            "top.y[7]": 0
+          },
+          "x": 14
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 1,
+            "top.y[4]": 1,
+            "top.y[5]": 1,
+            "top.y[6]": 1,
+            "top.y[7]": 1
+          },
+          "x": 15
+        }
+      ],
+      "truth_table_rows": 16,
+      "truth_table_sha256": "f6abb72c72c3bbbd193e7c5838bf2b4c99546a6b3e3a91090a6ee68be5159b64"
+    },
+    {
+      "axes": {
+        "dir": "ascending",
+        "op": "copy",
+        "signed": false,
+        "width": "truncate"
+      },
+      "class": "T",
+      "expected": {
+        "top.y[0]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[3]"
+          ],
+          "support": [
+            "top.a[3]"
+          ]
+        },
+        "top.y[1]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[2]"
+          ],
+          "support": [
+            "top.a[2]"
+          ]
+        },
+        "top.y[2]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[1]"
+          ],
+          "support": [
+            "top.a[1]"
+          ]
+        },
+        "top.y[3]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[0]"
+          ],
+          "support": [
+            "top.a[0]"
+          ]
+        }
+      },
+      "free_inputs": [
+        {
+          "lsb": 0,
+          "msb": 7,
+          "name": "a"
+        }
+      ],
+      "id": "asc_trunc",
+      "source_sha256": "aca94e03764b05c5b08cf2c13f827ba3367c95b680bee7d5eacaab6bb85a2b29",
+      "truth_table_rows": 256,
+      "truth_table_sha256": "34e06f1337e23e1b62c64bffbb282f14cd76db07376232a50f41f3ea2a3ab7e4"
+    },
+    {
+      "axes": {
+        "dir": "descending",
+        "fanout": "multi_dest",
+        "op": "copy",
+        "signed": false,
+        "width": "equal"
+      },
+      "class": "T",
+      "expected": {
+        "top.y[0]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[0]"
+          ],
+          "support": [
+            "top.a[0]"
+          ]
+        },
+        "top.y[1]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[1]"
+          ],
+          "support": [
+            "top.a[1]"
+          ]
+        },
+        "top.y[2]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[0]"
+          ],
+          "support": [
+            "top.a[0]"
+          ]
+        },
+        "top.y[3]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[1]"
+          ],
+          "support": [
+            "top.a[1]"
+          ]
+        }
+      },
+      "free_inputs": [
+        {
+          "lsb": 0,
+          "msb": 1,
+          "name": "a"
+        }
+      ],
+      "id": "multi_lane",
+      "source_sha256": "e549ce67ddfd7acbbdfbfef64c5a1612a0e036770f3ce208cbc1b4b4ee833485",
+      "truth_table": [
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0
+          },
+          "x": 0
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 0,
+            "top.y[2]": 1,
+            "top.y[3]": 0
+          },
+          "x": 1
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 1,
+            "top.y[2]": 0,
+            "top.y[3]": 1
+          },
+          "x": 2
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 1,
+            "top.y[2]": 1,
+            "top.y[3]": 1
+          },
+          "x": 3
+        }
+      ],
+      "truth_table_rows": 4,
+      "truth_table_sha256": "061d58d0568b66e3da8ab5dafe26e7a044abb83ef634b443e73a906f49d9e56f"
+    },
+    {
+      "axes": {
+        "dir": "descending",
+        "op": "part_select",
+        "signed": false,
+        "slice": [
+          11,
+          4
+        ],
+        "width": "equal"
+      },
+      "class": "N",
+      "expected": {
+        "top.y[0]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[4]"
+          ],
+          "support": [
+            "top.a[4]"
+          ]
+        },
+        "top.y[1]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[5]"
+          ],
+          "support": [
+            "top.a[5]"
+          ]
+        },
+        "top.y[2]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[6]"
+          ],
+          "support": [
+            "top.a[6]"
+          ]
+        },
+        "top.y[3]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[7]"
+          ],
+          "support": [
+            "top.a[7]"
+          ]
+        },
+        "top.y[4]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[8]"
+          ],
+          "support": [
+            "top.a[8]"
+          ]
+        },
+        "top.y[5]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[9]"
+          ],
+          "support": [
+            "top.a[9]"
+          ]
+        },
+        "top.y[6]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[10]"
+          ],
+          "support": [
+            "top.a[10]"
+          ]
+        },
+        "top.y[7]": {
+          "constant": null,
+          "control_bits": [],
+          "data_drivers": [
+            "top.a[11]"
+          ],
+          "support": [
+            "top.a[11]"
+          ]
+        }
+      },
+      "free_inputs": [
+        {
+          "lsb": 0,
+          "msb": 15,
+          "name": "a"
+        }
+      ],
+      "id": "wide_part_select",
+      "source_sha256": "d28997260807bca4058aca81977adf4ac44630ba56f3129b219f383b931ac61e",
+      "vectors": [
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "input_one_hot": 0
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "input_one_hot": 1
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "input_one_hot": 2
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "input_one_hot": 3
+        },
+        {
+          "bits": {
+            "top.y[0]": 1,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "input_one_hot": 4
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 1,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "input_one_hot": 5
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 1,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "input_one_hot": 6
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 1,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "input_one_hot": 7
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 1,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "input_one_hot": 8
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 1,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "input_one_hot": 9
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 1,
+            "top.y[7]": 0
+          },
+          "input_one_hot": 10
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 1
+          },
+          "input_one_hot": 11
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "input_one_hot": 12
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "input_one_hot": 13
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "input_one_hot": 14
+        },
+        {
+          "bits": {
+            "top.y[0]": 0,
+            "top.y[1]": 0,
+            "top.y[2]": 0,
+            "top.y[3]": 0,
+            "top.y[4]": 0,
+            "top.y[5]": 0,
+            "top.y[6]": 0,
+            "top.y[7]": 0
+          },
+          "input_one_hot": 15
+        }
+      ]
+    }
+  ],
+  "generated_by": "tools/verilator_oracle.py --matrix p218",
+  "verilator_version": "Verilator 5.048 2026-04-26 rev vUNKNOWN-built20260426"
+}
