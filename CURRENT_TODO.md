@@ -9,7 +9,7 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P218 post-P215.6 audit hardening: durable adversarial acceptance + P2 triage** `[前置: P217]` `<待做>`（先建 P218 设计卡；语义正确性检查固化 + 24 个 P2 owner triage）
+- **当前 item**: **P218 post-P215.6 audit hardening B0–B1** `[前置: P217]` `<待做>`（B1 WIP NOT READY P0=1；S4 触发，B2–B4 split → P219/P220/P221）
 - **前置与选择**: P217 已收口（C-259 verified）；P218 是其 hardening 后继，当前优先；P216 外部验证仍阻塞。
 - **刚完成**: **P217 post-P215.6 independent audit P0/P1 fixes** `<已完成>`（full canonical 4508 passed / 0 failed / 126 deselected + static all pass；closure READY P0=0/P1=0/P2=3；C-259 verified；P0 Q01 ascending width-mismatch + 6 P1 fixed；详见 [P217_POST_CLOSURE_AUDIT_FIXES.md](docs/dev/P217_POST_CLOSURE_AUDIT_FIXES.md)）
 - **阶段结论**:
