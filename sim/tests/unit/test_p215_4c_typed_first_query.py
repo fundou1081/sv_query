@@ -260,17 +260,17 @@ def test_f_legacy_expr_unknown_and_absorption(tmp_path):
 endmodule
 """)
     row = _fanin(sv, "top.s[3]")
-    assert row["drivers"] == []
-    assert row["precision"] == "unknown"
-    assert row["driver_count"] == 0
-    assert row["multi_driver"] is False
-    assert row["conditional_drivers"] is False
-    assert row["driver_conflict"] == "unknown"
-    assert row["query_unknown"]["kind"] == "legacy_expression_mapping"
-    assert row["query_unknown"]["dependencies"] == ["top.a", "top.b"]
-    for driver in ("top.a", "top.b", "top.a[3]"):
+    assert [d["id"] for d in row["drivers"]] == ["top.a[3]", "top.b[3]"]
+    assert row["precision"] == "bit"
+    assert row["driver_count"] == 2
+    assert row["multi_driver"] is True
+    assert "query_unknown" not in row
+    # [P218 Q03] mapped source bits are materialized deterministically.
+    for driver in ("top.a[3]", "top.b[3]"):
         assert _claim(sv, type="driver", signal="top.s[3]",
-                      driver=driver)["status"] == "unknown"
+                      driver=driver)["status"] == "verified"
+    assert _claim(sv, type="driver", signal="top.s[3]",
+                  driver="top.a")["status"] == "contradicted"
 
     depth1 = _fanin(sv, "top.y", 1)
     assert [d["id"] for d in depth1["drivers"]] == ["top.s[3]"]
@@ -280,12 +280,12 @@ endmodule
                   driver="top.s[3]")["status"] == "verified"
 
     deep = _fanin(sv, "top.y")
-    assert [d["id"] for d in deep["drivers"]] == ["top.s[3]"]
-    assert deep["precision"] == "unknown"
-    assert deep["query_unknown"]["kind"] == "legacy_expression_mapping"
-    assert deep["query_unknown"]["dependencies"] == ["top.a", "top.b"]
-    assert _claim(sv, type="driver", signal="top.y", driver="top.a",
-                  transitive=True)["status"] == "unknown"
+    assert {d["id"] for d in deep["drivers"]} == {
+        "top.s[3]", "top.a[3]", "top.b[3]"}
+    assert deep["precision"] == "bit"
+    assert "query_unknown" not in deep
+    assert _claim(sv, type="driver", signal="top.y", driver="top.a[3]",
+                  transitive=True)["status"] == "verified"
 
 
 def test_f_concat_unknown_and_direct_literal_control(tmp_path):
@@ -744,16 +744,13 @@ def test_f_stats_unknown_exact_subset(tmp_path):
 endmodule
 """)
     row = _fanin(sv, "top.s[3]")
-    assert row["driver_count"] == 0
-    assert row["multi_driver"] is False
-    assert row["conditional_drivers"] is False
-    assert row["driver_conflict"] == "unknown"
-    assert row["driver_conflict_analysis"]["method"] == "query_unknown"
+    assert row["driver_count"] == 2
+    assert row["multi_driver"] is True
+    assert "query_unknown" not in row
     deep = _fanin(sv, "top.y")
-    assert deep["driver_count"] == 1
-    assert deep["multi_driver"] is False
-    assert deep["driver_conflict"] == "unknown"
-    assert deep["query_unknown"]["dependencies"] == ["top.a", "top.b"]
+    assert deep["driver_count"] == 3
+    assert deep["multi_driver"] is True
+    assert "query_unknown" not in deep
 
 
 # ---------------------------------------------------------------------------
@@ -880,10 +877,10 @@ endmodule
     tracer = UnifiedTracer(sources={"t.sv": sv.read_text()}, log_level="ERROR")
     tracer.build_graph(use_cache=False)
     chain = tracer.trace_detailed("top.y[3]")
-    assert chain.query_unknown is not None
-    assert chain.query_unknown.kind == "legacy_expression_mapping"
-    assert chain.confidence == "uncertain"
-    # exact local driver remains in the exact-only subset (UNKNOWN absorbs row)
+    # [P218 Q03] constant override and mapped data bits are exact.
+    assert chain.query_unknown is None
+    assert chain.confidence == "high"
+    # Direct constant bit override wins; [P218 Q06] no parent-concat unknown.
     assert [d.id for d in chain.drivers] == ["1'b0"]
     # exact precise bit is high confidence
     exact = tracer.trace_detailed("top.a[3]")
@@ -894,7 +891,7 @@ endmodule
     assert missing.confidence == "uncertain"
     drivers, outcome = tracer.trace_fanin_detailed_outcome("top.y[3]")
     assert [d.id for d in drivers] == ["1'b0"]
-    assert outcome.unknown.kind == "legacy_expression_mapping"
+    assert outcome.unknown is None
 
 
 def test_f_consistency_unknown_and_reciprocity(tmp_path):
@@ -1243,17 +1240,19 @@ def test_p1_fanout_missing_mapped_bit_is_unknown(tmp_path):
   assign y[3] = a[1];
 endmodule
 """)
+    # [P218 Q03] fixed-shift source bits are materialized, so the shifted load
+    # is exact instead of a bit_node_missing unknown.
     for depth in (1, 2, None):
         fanout = _fanout_depth(sv, "top.a[1]", depth)
         assert fanout["resolution"] == "exact"
-        assert fanout["precision"] == "unknown"
+        assert fanout["precision"] == "bit"
         assert fanout["coarse_fallback"] is False
-        assert fanout["query_unknown"]["kind"] == "bit_node_missing"
-        # The direct exact load remains; the coarse destination is not added.
-        assert [x["id"] for x in fanout["loads"]] == ["top.y[3]"]
+        assert "query_unknown" not in fanout
+        assert [x["id"] for x in fanout["loads"]] == ["top.s[3]", "top.y[3]"]
     fanin = _fanin(sv, "top.s[3]")
-    assert fanin["resolution"] == "bit_unknown"
-    assert fanin["query_unknown"]["kind"] == "bit_node_missing"
+    assert fanin["resolution"] == "exact"
+    assert [d["id"] for d in fanin["drivers"]] == ["top.a[1]"]
+    assert "query_unknown" not in fanin
 
 
 def test_p2_missing_child_of_unknown_base_kind():

@@ -53,10 +53,10 @@ module top(input sel, input [7:0] a, b, output [7:0] m, output y);
   assign m = sel ? a : b;
   assign y = m[3];
 endmodule""")
-        assert _ids(tr, "top.y") == {"top.m[3]"}
+        # [P218 Q03] branch bits are materialized deterministically.
+        assert _ids(tr, "top.y") == {"top.m[3]", "top.a[3]", "top.b[3]"}
         out = tr.trace_fanin_outcome("top.y")
-        # [P215.6] missing mapped branch bits -> explicit legacy unknown.
-        assert out.unknown.kind == "legacy_expression_mapping"
+        assert out.unknown is None
 
     def test_width_mismatch_stays_coarse(self):
         """分支宽度不等时不做同索引映射（显式 unknown）。"""
@@ -65,12 +65,12 @@ module top(input sel, input [3:0] a, input [7:0] b, output [7:0] m, output y);
   assign m = sel ? a : b;
   assign y = m[3];
 endmodule""")
+        # [P218 Q03] width-mismatch ternary widens operands then selects the
+        # same declared index; this is the Class N numeric rule.
         ids = _ids(tr, "top.y")
-        assert ids == {"top.m[3]"}
-        assert "top.a" not in ids and "top.b" not in ids
+        assert ids == {"top.m[3]", "top.a[3]", "top.b[3]"}
         out = tr.trace_fanin_outcome("top.y")
-        # [P215.6] missing mapped branch bits -> explicit legacy unknown.
-        assert out.unknown.kind == "legacy_expression_mapping"
+        assert out.unknown is None
 
 
 class TestCaseBitMapping:

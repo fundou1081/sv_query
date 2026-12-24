@@ -12,7 +12,7 @@ from importlib import metadata
 
 from sv_query.session import PACKAGE_VERSION
 
-GRAPH_SEMANTICS_VERSION = "86"  # P217 Q01: LSB-aligned ascending width-mismatch bit edges
+GRAPH_SEMANTICS_VERSION = "87"  # P218 Q03: deterministic expression source-bit materialization
 GRAPH_CAPABILITY = "graph"
 
 

@@ -737,8 +737,13 @@ def _stats_target_or_early(graph, node_id):
 
 
 def driver_stats_outcome(graph, node_id: str | None, outcome=None) -> DriverStatsResult:
-    """Exact-subset stats with explicit unknown; conservative deps never counted."""
-    if outcome is not None and outcome.unknown is not None:
+    """Exact-subset stats with explicit unknown; conservative deps never counted.
+
+    [P218 Q04] The count is derived from the same exact driver subset the query
+    returns, so ``driver_count`` can never disagree with ``drivers`` (empty
+    drivers => 0; deep/transitive results count every distinct exact driver).
+    """
+    if outcome is not None:
         count, multi, cond = _exact_subset_stats(graph, node_id or "", outcome.nodes)
         return DriverStatsResult(count, multi, cond, outcome.unknown)
     stable, early = _stats_target_or_early(graph, node_id)

@@ -666,9 +666,28 @@ class SignalTraversal(ExprBitMapper):
                 allow_cross_module, bit_filter=self._bit_index_of(sid),
                 unknowns=unknowns)
 
+    def _has_direct_typed_literal_driver(self, signal_id) -> bool:
+        """[P218 Q06] A direct typed literal edge wins over parent concat.
+
+        Packed 1-bit members can carry an exact ``LiteralRef``/``RepeatRef``
+        DRIVER edge while the parent aggregate only has a coarse concat.  The
+        direct typed edge is authoritative; the parent mapping must not add a
+        false unsupported_expression_mapping unknown on top of it.
+        """
+        from ..graph.endpoints import LiteralRef, RepeatRef
+        for src in self.graph.predecessors(signal_id):
+            for edge in self.graph.get_edges(src, signal_id):
+                if (edge.kind == EdgeKind.DRIVER
+                        and isinstance(getattr(edge, "src_end", None),
+                                       (LiteralRef, RepeatRef))):
+                    return True
+        return False
+
     def _trace_parent_bit_drivers(self, signal_id, drivers, seen_ids,
                                   current_depth, max_depth, allow_cross_module,
                                   unknowns=None):
+        if drivers and self._has_direct_typed_literal_driver(signal_id):
+            return
         bit = self._bit_index_of(signal_id)
         if bit is None:
             return

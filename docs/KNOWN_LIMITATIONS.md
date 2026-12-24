@@ -322,6 +322,10 @@ pyslang 11 **能**报 `MissingTimeScale`，但条件是**混合设计**：
 > DRIVER 边作为显式 unknown：位查询可能回落总线/为空，且绝不 `verified`。
 > `SVQ_BIT_BRIDGE` 的 `one|full` 自此仅收敛 CONNECTION 桥。精确→粗粒度/unknown
 > 的恢复（concat 余位空 fanin、常量 ternary 字面量、unpacked element 位）属 P215.4。
+> **P218 Q07（packed-multidim element）**：`assign y = p[0]`（`p` 为
+> `[1:0][3:0]`）只对 `y[0]` 给出 coarse_fallback/bus；`y[1..3]` 为
+> `unsupported_expression_mapping` explicit unknown，绝不 `verified`。该逐位
+> 不一致是已接受 scope，soundness pin 见 `test_p218_soundness_negatives.py`。
 
 ### 4. 测试已知失败（2026-07-29 历史快照 — 不代表当前状态）
 

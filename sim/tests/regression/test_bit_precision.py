@@ -182,11 +182,9 @@ module top(input [7:0] a, b, output y);
 endmodule''')
         out = tr.trace_fanin_outcome("top.y")
         ids = {n.id for n in out.nodes}
-        # [P215.4c authoritative] Missing source bit nodes keep explicit
-        # legacy_expression_mapping unknown; no fabricated a[3]/b[3].
-        assert ids == {"top.s[3]"}
-        assert out.unknown is not None
-        assert out.unknown.kind == "legacy_expression_mapping"
+        # [P218 Q03] source bit nodes are materialized deterministically.
+        assert ids == {"top.s[3]", "top.a[3]", "top.b[3]"}
+        assert out.unknown is None
 
     def test_ternary_bit(self):
         """[P215.6 F1] Exact same-index ternary bits; no bus fallback.
@@ -202,10 +200,9 @@ module top(input sel, input [7:0] a, b, output y);
 endmodule''')
         out = tr.trace_fanin_outcome("top.y")
         ids = {n.id for n in out.nodes}
-        # [P215.4c authoritative] explicit unknown, no fabricated branch bits.
-        assert ids == {"top.m[3]"}
-        assert out.unknown is not None
-        assert out.unknown.kind == "legacy_expression_mapping"
+        # [P218 Q03] branch data bits are materialized deterministically.
+        assert ids == {"top.m[3]", "top.a[3]", "top.b[3]"}
+        assert out.unknown is None
 
     def test_wire_from_submodule_bit(self):
         tr = _build('''
@@ -346,11 +343,10 @@ module top(input [7:0] a, b, output y);
   assign s = a & b;
   assign y = s[3];
 endmodule''')
-        # [P215.4c authoritative] missing mapped bit => explicit unknown, no
-        # coarse destination substitution.
-        assert _ids(tr, "top.a[3]", kind="fanout") == set()
+        # [P218 Q03] mapped source bit exists and propagates to the expression.
+        assert _ids(tr, "top.a[3]", kind="fanout") == {"top.s[3]", "top.y"}
         out = tr.trace_fanout_outcome("top.a[3]")
-        assert out.unknown.kind == "bit_node_missing"
+        assert out.unknown is None
 
 
 # ---------------------------------------------------------------------------
@@ -404,9 +400,9 @@ module top(input [7:0] a, b, output y);
   assign s = a & b;
   assign y = s[3];
 endmodule''')
-        # [P215.4c authoritative] missing mapped bit => explicit unknown.
-        assert _ids(tr, "top.a[3]", kind="fanout") == set()
-        assert tr.trace_fanout_outcome("top.a[3]").unknown.kind == "bit_node_missing"
+        # [P218 Q03] mapped source bit exists and propagates to the expression.
+        assert _ids(tr, "top.a[3]", kind="fanout") == {"top.s[3]", "top.y"}
+        assert tr.trace_fanout_outcome("top.a[3]").unknown is None
 
 
 def test_bus_query_still_aggregates_all_slices():

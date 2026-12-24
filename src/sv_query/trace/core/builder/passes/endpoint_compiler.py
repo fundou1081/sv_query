@@ -728,7 +728,10 @@ def _materializable_ir(store, expr_id):
     return ir if root.op in _MATERIALIZABLE_EXPR_OPS else None
 
 
-_MATERIALIZABLE_EXPR_OPS = frozenset({"And", "Or", "Xor", "Xnor", "Ternary", "Concat", "Slice"})
+_MATERIALIZABLE_EXPR_OPS = frozenset({
+    "And", "Or", "Xor", "Xnor", "Not", "Ternary", "Concat", "Slice",
+    "ShiftLeft", "ShiftRight", "ShiftLeftArithmetic", "ShiftRightArithmetic",
+})
 
 
 def _materialize_dst_and_consts(graph, dst_specs, ir) -> int:
@@ -757,7 +760,45 @@ def materialize_expression_facts(graph, edge: TraceEdge) -> int:
     if not dst_specs or store is None:
         return 0
     ir = _materializable_ir(store, edge.expr_id)
-    return 0 if ir is None else _materialize_dst_and_consts(graph, dst_specs, ir)
+    if ir is None:
+        return 0
+    added = _materialize_dst_and_consts(graph, dst_specs, ir)
+    added += _materialize_source_bits(graph, edge, ir, dst_specs)
+    return added
+
+
+def _array_like_source(graph, src) -> bool:
+    node = graph.get_node(src) if src else None
+    extra = (getattr(node, "extra", None) or {}) if node else {}
+    return bool(extra.get("array_element") or extra.get("is_array")
+                or extra.get("ref_select") == "element")
+
+
+def _ensure_mapped_sources(graph, src, mapped) -> int:
+    added = 0
+    for bit in mapped or ():
+        spec = BitSpec(f"{src}[{bit.bit}]", parent=src, index=bit.bit)
+        if spec.id not in graph.nodes() and _ensure_bit_node(graph, spec):
+            added += 1
+    return added
+
+
+def _materialize_source_bits(graph, edge, ir, dst_specs) -> int:
+    """Materialize the source bits the shared IR maps each destination bit to.
+
+    Deterministic and edge-local: the mapped source bit identity must not
+    depend on whether an unrelated assignment happens to create the node.
+    Packed-multidim / array element sources stay coarse (P218 Q07 scope).
+    """
+    from ...bit_mapping import output_source_bits
+
+    if _array_like_source(graph, edge.src):
+        return 0
+    added = 0
+    for pos in range(len(dst_specs)):
+        added += _ensure_mapped_sources(
+            graph, edge.src, output_source_bits(ir, pos, edge.src))
+    return added
 
 
 def _expression_dst_specs(graph, edge):

@@ -110,6 +110,17 @@
         "api"
       ],
       "unsupported": []
+    },
+    {
+      "clause": "SEMANTIC_CONTRACTS#4 bitwise/ternary bit support (P218 Q03)",
+      "positive": "sim/tests/regression/test_p218_b1_bit_semantics.py::test_q03_bitwise_and_exact_without_unrelated_assignments",
+      "negative": "sim/tests/regression/test_p218_soundness_negatives.py::test_dynamic_shift_never_exact",
+      "oracle": "tools/oracle/p218_bit_oracle.json#bitwise_and",
+      "surface": [
+        "api",
+        "cli"
+      ],
+      "unsupported": []
     }
   ]
 }

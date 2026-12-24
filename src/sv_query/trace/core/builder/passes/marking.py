@@ -510,10 +510,9 @@ def mark_dynamic_provenance(ctx: GraphBuildContext) -> None:
             cond = cond_text(e).strip()
             if e.kind.name in data_kinds and runtime_index(expr, module):
                 data_seeds.add(dst)
-            if e.kind.name in data_kinds and is_dynamic_id(_src):
-                base = _src.rsplit("[", 1)[0]
-                if base in graph_nodes:
-                    data_seeds.add(base)
+            # [P218 Q05] A dynamic *read* does not taint the array base: that
+            # would make static sibling reads false-unknown. Only a dynamic
+            # write (handled below via incoming DRIVER) taints base/elements.
             if e.kind.name in data_kinds and dst in value_select:
                 for ref in node_refs(expr, module):
                     expr_data_targets.setdefault(ref, set()).add(dst)

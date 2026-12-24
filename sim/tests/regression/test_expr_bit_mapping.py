@@ -105,10 +105,12 @@ endmodule''')
         assert out.unknown.kind == "legacy_expression_mapping"
 
     def test_missing_bits_keep_bus_fallback(self):
-        """[P215.6 F1 re-pin] Same-index bitwise exact, no bus fallback needed.
+        """[P218 Q03 re-pin] Source bits are materialized deterministically.
 
-        Old: {s[3]} + legacy_expression_mapping(a,b). New: exact bit sources
-        s[3]/a[3]/b[3] with no unknown (symmetric IR mapping).
+        Old (contradictory pin): missing a[3]/b[3] nodes forced a
+        legacy_expression_mapping unknown. P218 Q03 materializes the mapped
+        source bits in the shared endpoint compiler, so the result no longer
+        depends on an unrelated assignment creating those nodes.
         """
         tr = _build('''
 module top(input [7:0] a, b, output y);
@@ -116,12 +118,10 @@ module top(input [7:0] a, b, output y);
   assign s = a & b;
   assign y = s[3];
 endmodule''')
-        # [P215.6 P215.4c authoritative] Missing source bit nodes keep the
-        # explicit legacy_expression_mapping unknown; no fabricated a[3]/b[3].
         ids = _ids(tr, "top.y")
-        assert ids == {"top.s[3]"}
+        assert ids == {"top.s[3]", "top.a[3]", "top.b[3]"}
         out = tr.trace_fanin_outcome("top.y")
-        assert out.unknown.kind == "legacy_expression_mapping"
+        assert out.unknown is None
 
     def test_compare_has_no_bit_mapping(self):
         """比较结果 1 bit，所有位都可能影响 → 总线粒度（不做逐位）。"""

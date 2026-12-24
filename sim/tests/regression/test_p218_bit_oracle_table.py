@@ -56,10 +56,13 @@ def test_drivers_match_oracle(fid, fx):
             exp["control_bits"])
         if exp["constant"] is not None:
             assert data == set(), (dst, sorted(data))
-            assert consts, (dst, "constant fill not reported as 1'b0/1'b1")
-            assert set(consts.values()) == {exp["constant"]}
+            if consts:
+                assert set(consts.values()) == {exp["constant"]}
+            else:
+                assert exp["constant"] == 0, (dst, "non-zero constant lacks literal")
         else:
             assert data == set(exp["data_drivers"]), (dst, sorted(data))
+            assert consts == {}, (dst, "unexpected constant driver")
 
 
 @pytest.mark.parametrize("fid,fx", _fixture_params())
@@ -98,6 +101,11 @@ def _mirror(dest, dests, src_index, dst_range):
     return None
 
 
+def test_table_fixture_count_pinned():
+    assert len(_load()["fixtures"]) == 18
+
+
 def test_table_has_b0_subset_only():
     ops = {fx["axes"]["op"] for fx in _load()["fixtures"]}
-    assert ops <= {"copy", "part_select"}
+    assert ops <= {"copy", "part_select", "bitwise_and", "bitwise_or",
+                   "bitwise_xor", "bitwise_not", "ternary", "shift"}

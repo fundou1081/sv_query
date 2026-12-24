@@ -215,6 +215,14 @@ def _class_t(fx: dict, work: Path) -> dict:
     rows = _parse_rows(out, dst_bits)
     nbits = sum(_range_width(s["msb"], s["lsb"]) for s in fx["free_inputs"])
     expected = support_from_truth_table(rows, nbits, _free_map(fx), dst_bits)
+    control_ids = set()
+    for sig in fx.get("control_inputs", []):
+        for weight in range(_range_width(sig["msb"], sig["lsb"])):
+            control_ids.add(_bit_id(
+                sig, _weight_index(sig["msb"], sig["lsb"], weight)))
+    for exp in expected.values():
+        exp["control_bits"] = sorted(set(exp["support"]) & control_ids)
+        exp["data_drivers"] = sorted(set(exp["support"]) - control_ids)
     table = {
         "id": fx["id"], "class": "T", "axes": fx["axes"],
         "source_sha256": hashlib.sha256(src.encode()).hexdigest(),
