@@ -3,13 +3,13 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-24（P217 CLOSED；P218 audit hardening 当前；full canonical 4508 passed + static；C-259 verified；P216 仍阻塞）
+> **最后更新**: 2026-12-25（P218 B0–B1 已收口；P219 B2 当前；B1 P0 已修 d1d29587；O-1/split 记录）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P218 post-P215.6 audit hardening B0–B1** `[前置: P217]` `<待做>`（B1 WIP NOT READY P0=1；S4 触发，B2–B4 split → P219/P220/P221）
+- **当前 item**: **P219 post-P218 B2 snapshot/IR/cache P2 remediation** `[前置: P218]` `<待做>`（S02–S05 fix; S06 docs qualify）
 - **前置与选择**: P217 已收口（C-259 verified）；P218 是其 hardening 后继，当前优先；P216 外部验证仍阻塞。
 - **刚完成**: **P217 post-P215.6 independent audit P0/P1 fixes** `<已完成>`（full canonical 4508 passed / 0 failed / 126 deselected + static all pass；closure READY P0=0/P1=0/P2=3；C-259 verified；P0 Q01 ascending width-mismatch + 6 P1 fixed；详见 [P217_POST_CLOSURE_AUDIT_FIXES.md](docs/dev/P217_POST_CLOSURE_AUDIT_FIXES.md)）
 - **阶段结论**:

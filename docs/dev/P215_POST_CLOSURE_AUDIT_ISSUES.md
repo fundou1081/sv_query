@@ -83,7 +83,7 @@ not part of the original audit count (P0=1/P1=6/P2=24).
 
 | ID | Sev | Issue | Status / root cause |
 |---|---|---|---|
-| P218-B1-P0 | P0 | `assign y = {a[1], b[0]} & 2'b11;` reports both `top.a[1]` and `top.b[0]` as drivers of BOTH `y[0]` and `y[1]`, precision=bit, no unknown. Expected by Verilator: `y[1] <- a[1]` only, `y[0] <- b[0]` only. | OPEN; lead reproduced at dd0f05bd. Pre-existing at B1 base 19245a20, inside Q03 nested Concat+bitwise scope. Likely B1 source-bit materialization lacks per-bit Concat mapping in `bit_mapping._res_binary/_res_concat`. B1 WIP review: docs/validation/reviews/2026-12-25_dd0f05bd_p218_b1_wip.md. Fix/independent review before B2. |
+| P218-B1-P0 | P0 | `assign y = {a[1], b[0]} & 2'b11;` reports both `top.a[1]` and `top.b[0]` as drivers of BOTH `y[0]` and `y[1]`, precision=bit, no unknown. Expected by Verilator: `y[1] <- a[1]` only, `y[0] <- b[0]` only. | FIXED in P218 B0–B1: `d1d29587`; independent delta review P0=0/P1=0; original P0 repro/root analysis: docs/validation/reviews/2026-12-25_dd0f05bd_p218_b1_wip.md and 2026-12-25_2668fbed_p218_p0fix_review.md |
 
 Review impact: B1 WIP verdict NOT READY P0=1/P1=0/P2=10; split trigger S4
 true. Design §1.1 requires B2–B4 split into separate PLAN leaves.

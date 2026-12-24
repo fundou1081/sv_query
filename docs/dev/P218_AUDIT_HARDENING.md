@@ -836,3 +836,12 @@ pins are sound; (e) confirm the split triggers and version/content rules; (f) co
 
 **Not claimed:** no P2 is fixed here; P215.6/P217 closures do not cover the audit counterexamples;
 this card is design-only and makes no correctness claim beyond the cited baselines.
+
+
+## P218 B0–B1 closure and split (2026-12-25)
+
+- B0 harness WIP review READY WITH CAVEATS P0=0/P1=0/P2=9.
+- B1 initial WIP review NOT READY P0=1 (P218-B1-P0 nested `Concat & bitwise` false-driver).
+- P0 fixed by `d1d29587`; delta WIP review READY P0=0/P1=0/P2=10.
+- S4 trigger true → B2–B4 split into P219 (B2), P220 (B3), P221 (B4 + closure).
+- P218 B0–B1 marked `<已完成>`; full canonical remains P221 closure gate.
