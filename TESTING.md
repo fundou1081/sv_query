@@ -1,6 +1,6 @@
 # TESTING.md — 测试指南
 
-> 最后更新: 2026-12-24 (P215.6 CLOSED: full canonical run4 4469 passed / 0 failed / 126 deselected + static all pass; final acceptance review P0=0/P1=0/P2=7; C-258 verified)
+> 最后更新: 2026-12-24 (P217 CLOSED: full canonical 4508 passed / 0 failed / 126 deselected + static all pass; C-259 verified; P218 current)
 
 ## 📌 当前基线（**引用** [docs/INDEX.md 当前基线](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)）
 
@@ -9,7 +9,7 @@
 
 | 项 | 值（引自 INDEX） | 说明 |
 |---|---|---|
-| 全量 (canonical) | **4469 passed / 0 failed / 126 deselected** | `sim/tests/`, `-m "not opensource"`；0 skipped / 0 unexecuted / 126 deferred；35 subtests（2026-12-24 P215.6 end-to-end acceptance run4；static all pass；graph fingerprint 0c472271130e；cache 5.29 / graph semantics 85 / snapshot 2.0；evidence [P215_6_ACCEPTANCE_EVIDENCE](docs/validation/P215_6_ACCEPTANCE_EVIDENCE.md)）。**0 skipped 不代表测试健康**，见 §语义测试 |
+| 全量 (canonical) | **4508 passed / 0 failed / 126 deselected** | `sim/tests/`, `-m "not opensource"`；0 skipped / 0 unexecuted / 126 deferred；35 subtests（2026-12-24 P217 closure；full canonical pass；cache 5.29 / graph semantics 86 / snapshot 2.0；log sha 04fbf22d…）。**0 skipped 不代表测试健康**，见 §语义测试 |
 | 回归基线 (unit + regression) | 见 INDEX | `-m "not opensource"` |
 | CLI / integration | 见 INDEX | `sim/tests/cli sim/tests/integration` |
 

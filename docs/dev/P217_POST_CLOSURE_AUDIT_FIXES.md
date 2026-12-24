@@ -3,8 +3,7 @@
 Date: 2026-12-24
 Revision: **r2** (responds to independent design review r1 at `e74e54fb`, verdict NOT READY
 P0=0/P1=5/P2=4; see `/tmp/p217_design_review.md`). r2 closes P1-A..P1-E and P2-F..P2-I.
-Status: **DESIGN ONLY — not closed; the design worker made no source/test/tool/PLAN/CLAIMS
-edit and no commit.** (The containing commit `e74e54fb` bumped PLAN r167→r168 and edited
+Status: **CLOSED at 50090985** (code freeze 782da7ab); see §16 final closure. (The containing commit `e74e54fb` bumped PLAN r167→r168 and edited
 `docs/INDEX.md`; that is scheduler bookkeeping by another worker, not this design worker —
 see P2-I resolution in §15.)
 Branch: `worker/p217-design` @ base `894ef65e` (PLAN rev167).
@@ -883,3 +882,20 @@ cover these counterexamples.
 | P2-G Q01-11 expression control + broaden gate | §5.1 Q01-11 + §9.2 recurrence gate |
 | P2-H C02 envelope shape / ambiguous | §7.5 + §5.5 C02-7 |
 | P2-I header false self-claim | header reworded: worker made no PLAN edit; commit bookkeeping noted |
+
+
+## 16. Final closure
+
+```text
+status:           CLOSED as a PLAN item
+code freeze:      782da7ab
+closure HEAD:     50090985
+full canonical:   gate_p217_full2.log sha256 04fbf22d…
+                  4508 passed / 0 failed / 126 deselected; static all pass
+required gate:    gate_p217_main6.log sha256 d4f18e4c…; 387 passed + static
+closure review:   docs/validation/reviews/2026-12-24_50090985_p217_closure.md
+                  af234e1d…; READY P0=0/P1=0/P2=3
+C-259:            verified
+versions:         cache 5.29 / graph semantics 86 / snapshot 2.0 / IR 3
+next:             P218 audit hardening + P2 triage
+```

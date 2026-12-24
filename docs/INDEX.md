@@ -12,7 +12,7 @@
 |---|---|---|
 | 源码规模 | 207 文件 / 68,853 行 | `find src -name "*.py"`（2026-12-20 实测） |
 | 测试规模 | 612 测试文件 / 93,369 行 + 196 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"` / `-name "*.v"`（2026-12-17 实测） |
-| 全量 (canonical) | **4469 passed / 0 failed / 126 deselected** ✅ (`sim/tests/`, `-m "not opensource"`; 35 subtests) | **2026-12-24 P215.6 end-to-end acceptance**: full canonical run4 PASS; static gates all pass; graph fingerprint 0c472271130e; evidence [validation/P215_6_ACCEPTANCE_EVIDENCE.md](validation/P215_6_ACCEPTANCE_EVIDENCE.md); prior canonical baseline 4158 passed |
+| 全量 (canonical) | **4508 passed / 0 failed / 126 deselected** ✅ (`sim/tests/`, `-m "not opensource"`; 35 subtests) | **2026-12-24 P217 closure**: full canonical pass; static gates all pass; graph fingerprint 69e8b0ab144b; cache 5.29 / graph semantics 86 / snapshot 2.0; closure evidence [validation/reviews/2026-12-24_50090985_p217_closure.md](validation/reviews/2026-12-24_50090985_p217_closure.md); prior baselines 4469 passed; 4158 passed; prior P215.6 evidence [validation/P215_6_ACCEPTANCE_EVIDENCE.md](validation/P215_6_ACCEPTANCE_EVIDENCE.md) |
 | [validation/2026-12-24_P215_POST_CLOSURE_DOC_AUDIT.md](validation/2026-12-24_P215_POST_CLOSURE_DOC_AUDIT.md) | **P215 post-closure doc audit**: stale status/version/limits/session op docs corrected; functional CLI spot checks pass |
 | [validation/2026-12-24_P215_POST_CLOSURE_AUDIT_SUMMARY.md](validation/2026-12-24_P215_POST_CLOSURE_AUDIT_SUMMARY.md) | **post-P215 independent audit**: 4 workers; P0=1 (ascending width-mismatch), P1=6, P2=24; needs follow-up fix |
 | [dev/P215_POST_CLOSURE_AUDIT_ISSUES.md](dev/P215_POST_CLOSURE_AUDIT_ISSUES.md) | **post-P215 audit issue register**: P0=1/P1=6/P2=24; P217 current fix leaf |
@@ -95,6 +95,7 @@
 | [validation/reviews/2026-12-24_62fb4e25_p217_design_rereview.md](validation/reviews/2026-12-24_62fb4e25_p217_design_rereview.md) | **P217 design re-review r2**: READY WITH CAVEATS; P0=0/P1=0/P2=6; design gate open |
 | [validation/reviews/2026-12-24_be46c8f9_p217_wip.md](validation/reviews/2026-12-24_be46c8f9_p217_wip.md) | **P217 WIP review r1**: READY WITH CAVEATS; P0=0/P1=0/P2=7; gate 372 + static; closure pending |
 | [validation/reviews/2026-12-24_e2392d58_p217_wip_rereview.md](validation/reviews/2026-12-24_e2392d58_p217_wip_rereview.md) | **P217 WIP delta review r2**: READY WITH CAVEATS; P0=0/P1=0/P2=5; gate 383 + static |
+| [validation/reviews/2026-12-24_50090985_p217_closure.md](validation/reviews/2026-12-24_50090985_p217_closure.md) | **P217 final closure review**: READY; P0=0/P1=0/P2=3; full canonical 4508 pass; gate 387; safe to close P217 |
 | [dev/P215_4_QUERY_PROVENANCE.md](dev/P215_4_QUERY_PROVENANCE.md) | **P215.4a**: query provenance root fix (relative BUS offsets, scalar fill, semantic driver stats; re-review READY WITH CAVEATS + delta READY, P2-2 fixed; direct literal claim closed by P215.3.2d, concat/chain/struct/bridge residuals in P215.4b/P215.4) |
 | [dev/SNAPSHOT_SURFACE.md](dev/SNAPSHOT_SURFACE.md) | **快照能力面矩阵 (P158.9.2)**: 字段级保真 / 命令级支持面 / 显式不保证清单 |
 | [dev/CLAIMS.md](dev/CLAIMS.md) | **claim 台账**: 公开能力的证据与状态 |

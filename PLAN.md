@@ -28,30 +28,33 @@
 
 ## 计划修订
 
-plan revision : 177
+plan revision : 178
 last update : 2026-12-24
 last changed item : P217
 
 ## 当前项
 
-current item : P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [复核: r177] <待做>
+current item : P218 post-P215.6 audit hardening: durable adversarial acceptance + P2 triage (目的: 防同类漏检再次发生) [前置: P217] [复核: r178] <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P217 post-P215.6 independent audit P0/P1 fixes（进行中；full canonical 4508 pass/0 fail + static pass；independent closure review pending）。**
+**P218 post-P215.6 audit hardening: durable adversarial acceptance + P2 triage（待做；P217 已收口）。**
 
 ```text
-前置     P215.6 已收口（历史）；独立审计在 5cc12a54 发现 post-closure 回归
-目的     关闭独立审计发现的 false-exact / false-verified 回归
-本步只做 读 docs/dev/P215_POST_CLOSURE_AUDIT_ISSUES.md；
-         先建 P217 设计/修复卡并复现 P0；修 P0 再修 6 个 P1；
-         新增差分/属性/parity/roundtrip 回归；P2 登记 owner (P218)
-完成判据 P0/P1 修复并通过独立 WIP review；required gate + 最终 full canonical；
-         不得把 test count / previous closure verdict 当全域正确性证明
-禁止     用 re-pin/隐藏测试掩盖 P0/P1；把 P215.6 closure 的 P0=0/P1=0 当新证据
-下一步   P217 收口 → P218 audit hardening/P2 triage；P216 仍阻塞等待外部输入
-选择理由 独立审计发现 1 个 P0 + 6 个 P1，优先级高于外部收口
-详细卡   [P217_POST_CLOSURE_AUDIT_FIXES.md](docs/dev/P217_POST_CLOSURE_AUDIT_FIXES.md)；issue register: [P215_POST_CLOSURE_AUDIT_ISSUES.md](docs/dev/P215_POST_CLOSURE_AUDIT_ISSUES.md)
+前置     P217 已收口；P216 仍阻塞等待外部输入
+目的     防同类语义漏检再次发生；固化 semantic-correctness 验收与 P2 triage
+本步只做 先建 P218 设计卡：
+         1) Verilator differential (range direction × width × signedness 等)
+         2) invariant sweep / soundness negative controls
+         3) snapshot/cache/JSON roundtrip + order determinism
+         4) CLI×GraphSession×direct API×snapshot parity
+         5) contract traceability + mutation/coverage matrix
+         6) 24 个 P2 issue 逐项 owner triage
+完成判据 上述检查固化为 gate；24 P2 有 owner；full canonical + 独立 review
+禁止     以 test count/P0=0 当全域正确性证明；只修已发现 case；新增 allowlist
+下一步   P218 收口后仅剩 P216（外部输入）
+选择理由 P217 closure READY (P0=0/P1=0), P218 是其 hardening 后继
+详细卡   待建；issue register: [P215_POST_CLOSURE_AUDIT_ISSUES.md](docs/dev/P215_POST_CLOSURE_AUDIT_ISSUES.md)
 ```
 
 > **计划修正（2026-12-16）**：P215.3.3a 已完成（shared layout resolver、
@@ -1324,6 +1327,11 @@ current item : P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [
 > log sha 04fbf22d…（run1 7 fail 是 85→86/2545→2543 stale pins 已修）。
 > independent closure review pending。
 
+> **计划修正（2026-12-24，P217 closure）**：P217 完成并 CLOSED；full canonical
+> 4508 pass / 0 fail / 126 deselected + static all pass；final closure review
+> READY P0=0/P1=0/P2=3 at 50090985；C-259 verified。当前项切换至 P218。
+> P216 仍阻塞。
+
 ## 计划树
 
 P0 建图层与查询层的结构化拆分 <已完成>
@@ -2262,13 +2270,13 @@ P158 review remediation backlog <已完成>
 -- P158.12.7 skills 文档漂移（命令面 39+6；可参考 replay/agent-3530f163 旁路分支内容重做） <已完成>
 
 
-P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r177] <阻塞>
+P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r178] <阻塞>
   合并证据包 1 (原 P193.10): 2–3 个异构 trial users + feedback loop（前置 P193.1–P193.9 已完成）
   合并证据包 2 (原 P210.1): complete external fixtures（SPI snapshot、OpenTitan tlul generated file）
   合并证据包 3 (原 P194.5d): defensible external benchmark harness + real token measurement（P194.5h 已完成，外部 benchmark/charter 仍需外部输入）
   合并日期 2026-12-24；三份证据独立，全部真实可用前本项保持 <阻塞>，不得部分宣称完成
 
-P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [复核: r177] <待做>
+P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [复核: r177] <已完成>
   审计 issue register: docs/dev/P215_POST_CLOSURE_AUDIT_ISSUES.md（P0=1, P1=6, P2=24; 先 P0、再 P1）
   证据: docs/validation/2026-12-24_P215_POST_CLOSURE_AUDIT_*
   次序: P0 AUDIT-Q01 → P1 Q02/S01/C01/C02/I01/I02 → P2 register (P218)
@@ -2276,7 +2284,7 @@ P217 post-P215.6 independent audit P0/P1 fixes [前置: P215.6] [复核: r177] <
             snapshot roundtrip provenance、CLI/direct/session parity、edge-order 稳定 tests
   完成判据: 独立 WIP review P0/P1=0 + required gate + 最终 full canonical；不得以 test count 当正确性证明
 
-P218 post-P215.6 audit hardening: durable adversarial acceptance + P2 triage (目的: 防同类漏检再次发生) [前置: P217] [复核: r177] <待做>
+P218 post-P215.6 audit hardening: durable adversarial acceptance + P2 triage (目的: 防同类漏检再次发生) [前置: P217] [复核: r178] <待做>
   语义正确性检查必须落地（不能只补已发现 case）:
   1. Verilator differential: 扩展 tools/verilator_oracle.py 为参数化 bit oracle，覆盖 copy /
      part-select / signed-zero-trunc / concat-replicate / bitwise-ternary-shift / ascending-

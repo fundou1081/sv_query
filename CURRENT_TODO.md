@@ -3,15 +3,15 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-24（post-P215.6 独立审计发现 P0=1/P1=6/P2=24；新增当前项 P217 audit P0/P1 fixes；P216 仍阻塞）
+> **最后更新**: 2026-12-24（P217 CLOSED；P218 audit hardening 当前；full canonical 4508 passed + static；C-259 verified；P216 仍阻塞）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P217 post-P215.6 independent audit P0/P1 fixes** `[前置: P215.6]` `<待做>`（先修 P0，再修 6 个 P1；issue register [P215_POST_CLOSURE_AUDIT_ISSUES.md](docs/dev/P215_POST_CLOSURE_AUDIT_ISSUES.md)）
-- **前置与选择**: P215.6 已收口；但 4 个独立 worker 在 post-closure audit 发现 P0=1 / P1=6 / P2=24；按用户要求记录 issue 并更新 PLAN，当前优先 P217 修复；之后 P218 做 audit hardening/ P2 triage；P216 外部验证仍阻塞。
-- **刚完成**: **P215.6 end-to-end acceptance + independent review** `<已完成>`（full canonical run4 4469 passed / 0 failed / 126 deselected + static all pass；GPGPU ok、scope 19、CLI 7 exact、D 51；C-258 verified；final acceptance review READY WITH CAVEATS P0=0/P1=0/P2=7 at 3d56aad0；P215 root 已完成；详见 [P215_6_END_TO_END_ACCEPTANCE.md](docs/dev/P215_6_END_TO_END_ACCEPTANCE.md)）
+- **当前 item**: **P218 post-P215.6 audit hardening: durable adversarial acceptance + P2 triage** `[前置: P217]` `<待做>`（先建 P218 设计卡；语义正确性检查固化 + 24 个 P2 owner triage）
+- **前置与选择**: P217 已收口（C-259 verified）；P218 是其 hardening 后继，当前优先；P216 外部验证仍阻塞。
+- **刚完成**: **P217 post-P215.6 independent audit P0/P1 fixes** `<已完成>`（full canonical 4508 passed / 0 failed / 126 deselected + static all pass；closure READY P0=0/P1=0/P2=3；C-259 verified；P0 Q01 ascending width-mismatch + 6 P1 fixed；详见 [P217_POST_CLOSURE_AUDIT_FIXES.md](docs/dev/P217_POST_CLOSURE_AUDIT_FIXES.md)）
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。
@@ -24,25 +24,24 @@
   - bit layout CLI：signed/zero/truncation 目标路径 PASS。
   - P211 scope matrix：**19 pass / 0 xfail**；root scope 行已收口，P211.6/P211.7 未完成前仍不宣称 issue 完成。
 - **执行顺序（按前置）**:
-  - P215.3.3b（已完成）→ P215.3.3c（已完成）→ P215.3.3d（已完成）→ P215.3.2e（已完成）→ P215.3.2f（已完成）→ P215.3.2g（已完成）→ P215.4c（已完成）→ P215.4d（已完成）→ P215.4e（已完成）→ P215.4f（已完成）→ P215.5（已完成）→ P215.6（已完成）→ P216（阻塞）→ **P217**（当前）
+  - P215.3.3b（已完成）→ P215.3.3c（已完成）→ P215.3.3d（已完成）→ P215.3.2e（已完成）→ P215.3.2f（已完成）→ P215.3.2g（已完成）→ P215.4c（已完成）→ P215.4d（已完成）→ P215.4e（已完成）→ P215.4f（已完成）→ P215.5（已完成）→ P215.6（已完成）→ P216（阻塞）→ P217（已完成）→ **P218**（当前）
   - P215.3.2e 前置：P215.3.3a/b/c/d；P215.3.2f 前置：P215.3.2e；P215.3.2g 前置：P215.3.2f；P215.4c 前置：P215.3.2e/f/g + P215.4a/b；P215.4d 前置：P215.4c；P215.4e/f 前置：P215.4d
-  - P215.6 已完成；P215 系列（含 P215.4 及其子项）已完成；post-closure audit 发现 P0/P1，新 current P217
-  - P217 是当前叶子（postclosure audit 修复）；P216 仍阻塞（P193.10/P210.1/P194.5d 已合并）；`stash@{0}`（c359d7fe…）中的 WIP query slice 不在 main，不算当前计划进展，也不能算闭环
-  - 已做：P215.1、P215.2、P215.3.1、P215.3.2a-g、P215.3.3a、P215.3.3b、P215.3.3c、P215.3.3d、P215.3.2e、P215.3.2f、P215.4a、P215.4b、P215.4c、P215.4d、P215.4e、P215.4f、P215.5、P215.6（详见 [PLAN.md](PLAN.md)）
+  - P215.6 已完成；post-closure audit 发现 P0/P1；P217 已完成；当前 P218
+  - P218 是当前叶子（audit hardening / P2 triage）；P216 仍阻塞（P193.10/P210.1/P194.5d 已合并）；`stash@{0}`（c359d7fe…）中的 WIP query slice 不在 main，不算当前计划进展，也不能算闭环
+  - 已做：P215.1、P215.2、P215.3.1、P215.3.2a-g、P215.3.3a、P215.3.3b、P215.3.3c、P215.3.3d、P215.3.2e、P215.3.2f、P215.4a、P215.4b、P215.4c、P215.4d、P215.4e、P215.4f、P215.5、P215.6、P217（详见 [PLAN.md](PLAN.md)）
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
-  - P217（当前，post-P215.6 独立审计 P0/P1 修复；issue register: docs/dev/P215_POST_CLOSURE_AUDIT_ISSUES.md）
-  - P218（待做，前置 P217；audit hardening + 24 P2 owner triage）
+  - P218（当前，audit hardening + 24 P2 owner triage）
   - P216（阻塞，外部验证收口；合并 P193.10 / P210.1 / P194.5d）
 
 
 ## 📌 当前真实基线
 
 ```text
-canonical:  4469 passed / 0 failed / 126 deselected / 0 unexecuted (P215.6 run4; static all pass)
-            (last full canonical gate = P215.6 run4; fake-freeze 3cf3972e; see acceptance evidence)
-cache:      5.29 / graph semantics 85 / snapshot 2.0 (P215.6 closed); final gate 4469 passed + static pass
+canonical:  4508 passed / 0 failed / 126 deselected / 0 unexecuted (P217 closure; static all pass)
+            (last full canonical gate = P217 closure; frozen 782da7ab; closure HEAD 50090985)
+cache:      5.29 / graph semantics 86 / snapshot 2.0 (P217 closed); final gate 4508 passed + static pass
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 
