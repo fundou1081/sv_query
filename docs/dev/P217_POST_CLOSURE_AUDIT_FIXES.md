@@ -1,10 +1,15 @@
 # P217 — post-P215.6 independent audit P0/P1 fix design card
 
 Date: 2026-12-24
-Status: **DESIGN ONLY — not closed, no source/test/tool/PLAN change made.**
+Revision: **r2** (responds to independent design review r1 at `e74e54fb`, verdict NOT READY
+P0=0/P1=5/P2=4; see `/tmp/p217_design_review.md`). r2 closes P1-A..P1-E and P2-F..P2-I.
+Status: **DESIGN ONLY — not closed; the design worker made no source/test/tool/PLAN/CLAIMS
+edit and no commit.** (The containing commit `e74e54fb` bumped PLAN r167→r168 and edited
+`docs/INDEX.md`; that is scheduler bookkeeping by another worker, not this design worker —
+see P2-I resolution in §15.)
 Branch: `worker/p217-design` @ base `894ef65e` (PLAN rev167).
-Profile: [`issue_fix`](dev_loop.md) (P0 first) + bounded `arch_update` semantics for the
-two structural P1s; upstream [P215.6 acceptance](P215_6_END_TO_END_ACCEPTANCE.md) §7,
+Profile: [`issue_fix`] (P0 first) + bounded `arch_update` semantics for the two structural P1s;
+upstream [P215.6 acceptance](P215_6_END_TO_END_ACCEPTANCE.md) §7,
 [issue register](P215_POST_CLOSURE_AUDIT_ISSUES.md), and the four raw audit reports under
 `docs/validation/2026-12-24_P215_POST_CLOSURE_AUDIT_*.md`.
 
@@ -12,6 +17,11 @@ two structural P1s; upstream [P215.6 acceptance](P215_6_END_TO_END_ACCEPTANCE.md
 > exact minimal fix, the variant matrix, the oracle, and the gates**. It does **not** claim the
 > P0/P1 fixed, does **not** weaken any test, and does **not** edit
 > source/tests/tools/PLAN/CURRENT_TODO/CLAIMS/INDEX. P2 findings stay in the P218 register.
+>
+> r2 highlights (details inline): Q01 also rewrites **graph bit edges** and requires a
+> `GRAPH_SEMANTICS_VERSION` bump + justified baseline/fingerprint recapture (P1-A/P1-B/P1-C);
+> Q02 must emit a **marker-only** unknown shape (no `query_unknown`, P1-D); I01 must publish an
+> exact path/hop contract where every reported hop is a real data edge (P1-E).
 
 ---
 
@@ -108,10 +118,22 @@ Each dossier: severity · authority site · minimal input · actual · expected 
   reversal; `576c67da` narrowed it to the width-mismatch case and re-pinned
   `test_p198_10` (`top.b[1]` → `top.b[0]`) but **left the reversed source mapping `top.a[5]`**.
   So the P0 is the surviving half of the F8 "fix" plus the canonical-triage re-pin that froze it.
+- **Not query-time-only (r2 / P1-A):** the compiled `BitMapping`s are materialized into the
+  graph as **bit nodes and edges** by `apply_endpoint_edge` (`endpoint_compiler.py:592-610`;
+  callers in the builder passes). Probe on `asc.sv` shows the committed graph edge set contains
+  `top.a[3] -> top.y[3]` and `1'b0 -> top.y[4..7]` today; after removing the reversal the same
+  edge set contains `top.a[0] -> top.y[7] … top.a[3] -> top.y[4]` with zeros on `y[0..3]`.
+  Therefore Q01 changes **graph content**, not just a query projection, and:
+  - the r1 claim "baseline content-neutral / must not change" is **withdrawn**;
+  - a `GRAPH_SEMANTICS_VERSION` bump is required or a warm cache keeps serving the wrong edges
+    (`build_identity.py:15`; manifest gate `unified_tracer.py:568-569`; hydrate forces fresh
+    provenance `:588-627`);
+  - graph baselines and the graph-fingerprint baseline must be handled explicitly (§7.1, §11).
 - **Variant scope (all wrong today, all fixed by removing the reversal):** zero-extension,
   truncation, signed-extension fill, part-select source, non-zero-LSB ranges, fanin, fanout,
-  driver/path/bit claims. Controlled correct variants: equal-width ascending, descending
-  destination, literal/repeat destinations.
+  driver/path/bit claims, and the graph bit-edge set. Controlled correct variants: equal-width
+  ascending, descending destination, literal/repeat destinations, and expression/bitwise
+  destinations (which use `expr_bit_mapping._dst_ir_bit`, not `_compile_pair`; Q01-11 in §5.1).
 
 ### 2.2 AUDIT-Q02 (P1) — dynamic-index driver/path claim falsely `verified`
 
@@ -124,8 +146,12 @@ Each dossier: severity · authority site · minimal input · actual · expected 
   `dynamic_index=true`; but driver claim `y<-top.mem[idx]` = **verified**, path claim
   `top.mem[idx] -> top.y` = **verified**, `machine=null`.
 - **Expected (P215.4c row 19, `P215_4C_TYPED_FIRST_QUERY.md:666`/`:805`):** marker-only dynamic
-  row returns **unknown** (`unknown_kind` = marker kind, no `query_unknown`);
+  row returns **unknown** with `unknown_kind="dynamic_index"` and **no `query_unknown`**;
   never verified/contradicted for the deciding dynamic fact.
+  `MARKER_ONLY_KINDS = {dynamic_index, function_call, runtime_system_call}`
+  (`query_provenance.py:73`); `unknown_dict(..., emit_marker_only=False)` (`:145-149`) already
+  suppresses these, and `_bit_node_unknown` (`verification.py:722-724`) emits `unknown_kind`
+  with **no** `query_unknown`. r2 must match that exact shape (P1-D).
 - **Why:** the claim-projection guard set omits the semantic dynamic marker. Semantic evidence
   exists without a name heuristic: `top.mem[idx]` carries `extra={array_element, dynamic_element,
   dynamic}`, `top.y` carries `extra.dynamic=True`.
@@ -147,6 +173,14 @@ Each dossier: severity · authority site · minimal input · actual · expected 
   stay legacy, and IR-sensitive results stay `legacy_expression_mapping`.
 - **Why:** absence is serialized correctly (markers omitted) but re-interpreted by `from_dict`
   as "default fresh". The no-launder invariant was enforced only in `load_snapshot`.
+- **Cache-hit scope (r2 / P2-F):** the warm-cache path is deliberately **fresh by cache
+  identity**, not a generic `from_dict` consumer: `unified_tracer.py:588` calls `from_dict`,
+  then `:590-627` explicitly re-stamps every authority marker fresh and comments "hydrate does
+  not inspect markers". So the S01 fix is shadowed safely there and must **not** be described as
+  "from_dict is the only load-side authority". The cache path stays fresh-by-identity; the
+  `from_dict` fix is the launder fix for the public `to_json`/`from_dict` roundtrip and for
+  `load_snapshot`'s delegated decision. `snapshot_manager.compare`'s `from_dict` (`:359-360`) is
+  provenance-irrelevant (diff ignores flags). A cache-hit matrix row is required (§5.3 S01-8).
 - **Note:** AUDIT-S02 (v1 envelope carrying a current IR marker) remains **P2/P218**; it needs
   envelope-version awareness that `from_dict` does not have. S01 fix must not attempt S02.
 
@@ -194,6 +228,11 @@ Each dossier: severity · authority site · minimal input · actual · expected 
   normalizes endpoints into bit candidates, PathResolver does not. The two bit-select helpers
   are duplicated inside dataflow — a single shared expansion is needed before PathResolver can
   reuse it.
+- **Output contract is part of the fix (r2 / P1-E):** reachability parity alone is insufficient.
+  For `a→y` on the part-select fixture the only real data hop is `a[5] -> y[0]`; "fold both
+  endpoint hops" would report `[a, y]`, whose single segment `a→y` is **not** a
+  DRIVER/CONNECTION edge and whose `hop_count=1` would misrepresent normalization as a data hop.
+  r2 therefore fixes the exact `paths` path/hop contract in §7.7, not just the boolean.
 
 ### 2.7 AUDIT-I02 (P1) — snapshot/cache roundtrip changes path/dataflow evidence (edge-order drift)
 
@@ -227,16 +266,27 @@ S1  EndpointCompiler is the only DRIVER bit-edge producer for pair/literal/repea
 S2  Bit identity is LSB-first and declaration-direction only changes which declared index is
     the weight bit; numeric assignment is always LSB-aligned. No producer may re-order an
     already-LSB-first spec list.
-S3  Unknown is explicit; marker-only dynamic rows are unknown for claims, never verified.
-S4  Snapshot/payload deserialization is provenance-preserving: absence of a current authority
-    marker means legacy on from_dict/from_json/load_snapshot/SnapshotManager paths alike.
+S3  Unknown is explicit; marker-only dynamic rows are unknown for claims, never verified, and
+    emit unknown_kind WITHOUT query_unknown (MARKER_ONLY_KINDS shape, P215.4c row 19).
+S4  Deserialization is provenance-preserving on the public roundtrip: absence of a current
+    authority marker means legacy on from_dict / from_json / load_snapshot / SnapshotManager.
+    The warm-cache hydrate path is a separate, intentional "fresh by cache identity" path
+    (manifest graph_semantics matched) and is excluded from this rule; a semantics change must
+    bump that identity so stale caches miss.
 S5  One surface contract for query failure: unknown target => failure (ok:false,
     E_SIGNAL_NOT_FOUND / E_SIGNAL_AMBIGUOUS); explicitly empty selection => nothing verified.
-S6  paths --directed and dataflow analyze must agree on reachability for the same pair.
+S6  paths --directed and dataflow analyze must agree on reachability for the same pair, and the
+    reported path must not fabricate a non-data hop.
 S7  Snapshot reload / cache hit is an optimization: byte/logic content may be stored once, but
     the same source + query returns identical evidence regardless of representation.
 S8  Semantic decisions use pyslang semantic markers/metadata, never id/name regex heuristics
     (AGENTS rule 11/15). This card does not use a name heuristic for any fix.
+S9  A change to serialized graph *content* must bump GRAPH_SEMANTICS_VERSION so pre-change
+    caches miss; a change to serialized *order only* must not silently invalidate an
+    order-insensitive gate (fingerprint is canonicalized) but must be covered by a determinism
+    test.
+S10 Pre-fix snapshots are point-in-time artifacts: they remain wrong by design and are not
+    silently corrected or re-stamped.
 ```
 
 ---
@@ -249,11 +299,13 @@ S8  Semantic decisions use pyslang semantic markers/metadata, never id/name rege
 | Width relation | dst=src, dst>src (extend), dst<src (truncate) | Q01 |
 | Signedness | unsigned zero-extend, signed sign-extend, literal fill, repeat | Q01 |
 | Surface | `drivers`, `loads`, `verify claim` (driver/bit/path), fanin/fanout | Q01, Q02, C02 |
-| Precision/provenance | exact, unknown-layout, legacy-IR, dynamic marker | Q02, S01 |
-| Deserialization entry | `from_dict`, `from_json`, `load_snapshot`, `SnapshotManager.save→load`, cache hit | S01 |
+| Precision/provenance | exact, unknown-layout, legacy-IR, dynamic marker (marker-only) | Q02, S01 |
+| Deserialization entry | `from_dict`, `from_json`, `load_snapshot`, `SnapshotManager.save→load`, cache hit (fresh-by-identity, explicit) | S01 |
 | Selection presence | key absent, `[]`, `None`, unknown check name | C01 |
 | Target resolution | exact, not_found, ambiguous, bit_unknown, unknown_layout | C02 |
 | Path representation | live, JSON roundtrip, cache hit, `--from-snapshot` | I01, I02 |
+| Path endpoint | bus endpoints needing no normalization vs bus endpoints requiring bit normalization | I01 |
+| Graph serialization | edge content (Q01) vs edge order only (I02) vs cache identity (`GRAPH_SEMANTICS_VERSION`) | Q01, I02 |
 | Endpoint shape | whole bus, part-select, bit, packed array element, struct member | I01 |
 
 ---
@@ -276,15 +328,18 @@ Legend: **B** = must fail before fix, **A** = required after fix, **C** = contro
 | Q01-8 | equal-width `[0:3] a → [0:3] y` | C | same-index | same-index | P214.0 test |
 | Q01-9 | descending `[3:0] a → [7:0] y` | C | LSB-aligned | unchanged | Verilator |
 | Q01-10 | literal/repeat into ascending dst | C | fill high declared bits | unchanged | existing |
+| Q01-11 | expression/bitwise `[7:0] a,b & → [0:7] y` with materialized src bits | C | `y[4]<-a[3],b[3]`, `y[7]<-a[0],b[0]`; high half 0/unknown | unchanged (uses `expr_bit_mapping._dst_ir_bit`, not `_compile_pair`) | probe + LSB-align |
+| Q01-12 | committed graph bit-edge set for Q01-1 | B | `a[3]->y[3]`, `0->y[4..7]` | `a[0]->y[7] … a[3]->y[4]`, `0->y[0..3]` | `apply_endpoint_edge` + Verilator |
+| Q01-13 | warm cache built before fix | B | hit serves wrong edges | must miss after `GRAPH_SEMANTICS_VERSION` bump | cache identity key/manifest |
 
 ### 5.2 AUDIT-Q02 matrix
 
 | # | Claim | Before | After |
 |---|---|---|---|
-| Q02-1 | driver `y <- mem[idx]` | verified | unknown (`dynamic_index`) |
-| Q02-2 | path `mem[idx] -> y` | verified | unknown |
-| Q02-3 | path with explicit nodes incl. dynamic endpoint | verified | unknown |
-| Q02-4 | bit claim dynamic (control) | unknown | unknown |
+| Q02-1 | driver `y <- mem[idx]` | verified | unknown, `unknown_kind=dynamic_index`, **no `query_unknown`** |
+| Q02-2 | path `mem[idx] -> y` | verified | unknown, marker-only shape |
+| Q02-3 | path with explicit nodes incl. dynamic endpoint | verified | unknown, marker-only shape |
+| Q02-4 | bit claim dynamic (control) | unknown (marker-only) | unchanged marker-only shape |
 | Q02-5 | driver `z <- mem[1]` where trace says precision unknown (F5 P2) | verified/contradicted | unknown (parity with trace; F5 remains P2) |
 | Q02-6 | static exact driver on non-dynamic signal (control) | verified | verified |
 
@@ -299,6 +354,7 @@ Legend: **B** = must fail before fix, **A** = required after fix, **C** = contro
 | S01-5 | unknown/future marker value | fresh? | legacy (value != current) |
 | S01-6 | `SnapshotManager.save(g.to_dict())` legacy (no roundtrip) control | legacy | legacy |
 | S01-7 | v1 envelope + current marker (S02) | fresh | **unchanged — P2/P218** |
+| S01-8 | warm cache hit (fresh-by-identity) | fresh (hydrate re-stamps) | fresh, unchanged; `from_dict` fix shadowed by explicit hydrate re-stamp (not a launder path) |
 
 ### 5.4 AUDIT-C01 matrix
 
@@ -320,6 +376,7 @@ Legend: **B** = must fail before fix, **A** = required after fix, **C** = contro
 | C02-4 | resolvable unknown-layout target | ok:true + query_unknown | unchanged |
 | C02-5 | CLI unknown-target control | ok:false E_SIGNAL_NOT_FOUND | unchanged |
 | C02-6 | session `paths` unknown control | E_SIGNAL_NOT_FOUND | unchanged |
+| C02-7 | session failure **envelope shape** | n/a (success) | `{ok:false, error_code, error{type,message}}`; **no per-signal `resolution` rows** (unlike CLI hybrid `rc:0, ok:false, errors[]`); consumers must not expect hybrid rows from a session failure |
 
 ### 5.6 AUDIT-I01 matrix
 
@@ -329,8 +386,9 @@ Legend: **B** = must fail before fix, **A** = required after fix, **C** = contro
 | I01-2 | 105 base mismatch pairs | disagree | agree |
 | I01-3 | reverse/clock pairs (invariant B) | unreachable directed | unchanged |
 | I01-4 | undirected structural path | reachable | unchanged |
-| I01-5 | returned path endpoints | — | path[0]=src, path[-1]=dst |
+| I01-5 | path/hop contract | under-specified | every reported `path[i]->path[i+1]` is a DATA_EDGE_KIND; `path` endpoints are resolved nodes; requested `src`/`dst` reported separately; `endpoint_normalized` flag; `hop_count == len(path)-1` data hops |
 | I01-6 | dataflow unchanged | reachable | identical result |
+| I01-7 | path needing no normalization (control) | path[0]=src, path[-1]=dst | unchanged |
 
 ### 5.7 AUDIT-I02 matrix
 
@@ -348,17 +406,22 @@ Legend: **B** = must fail before fix, **A** = required after fix, **C** = contro
 
 ```text
 Order (P0 first, then P1; independent P1s may batch after P0):
-  Q01  →  Q02  →  S01  →  C01  →  C02  →  I02  →  I01
+  Q01 (+ graph baseline recapture + GRAPH_SEMANTICS_VERSION bump + fingerprint decision)
+  → Q02 → S01 → C01 → C02 → I02 → I01
 ```
 
 - **Q01** is the only P0; it must land first and be independently reviewed before the P1 batch
-  starts. It is isolated to `_compile_pair` (no shared resolver change).
+  starts. It is isolated to `_compile_pair`, but its effects are not query-only: the compiled
+  plan is materialized into graph edges (`apply_endpoint_edge`), so Q01 also carries the
+  `GRAPH_SEMANTICS_VERSION` bump, the graph-baseline recapture, and the fingerprint decision
+  (§7.1). Sequence these **with** Q01, before I02.
 - **Q02** shares the claim-provenance guard across driver + path (one helper), not a per-claim
   patch. It interacts with the P2 F5 over-taint: P217 must not widen taint, only mirror the
   existing trace `dynamic_index` decision.
 - **S01** is isolated to graph deserialization; it must **preserve** the existing "legacy
   omits markers" serialization and add the missing load-side decision. It must not try to fix
-  S02 (needs envelope version).
+  S02 (needs envelope version), and it must not touch the intentional cache-hit fresh-by-
+  identity hydrate path.
 - **C01/C02** are both session-surface parity fixes; they share a new
   `session_ops`/`graph_session` failure contract but must keep `ok:true` for resolvable-unknown.
 - **I02 before I01.** I01's parity must be proven on a deterministic path order; otherwise the
@@ -370,6 +433,9 @@ Dependency notes:
 
 - I01 and I02 both touch path traversal but at different layers (I02 = graph serialization /
   insertion order; I01 = endpoint normalization). They must not be merged into one change.
+- I02 changes serialized **order only**, so it must not change the (order-insensitive)
+  fingerprint; Q01 changes **content**, so it must change the fingerprint if any fingerprint
+  fixture is affected (scan says none today — §7.1).
 - S01 must not change `to_dict` marker emission; otherwise it interacts with I02's
   serialization change.
 - Q02 must use semantic markers (`extra.dynamic`/`dynamic_element`, parent chain), never the
@@ -380,44 +446,88 @@ Dependency notes:
 
 ## 7. Fix design (minimal, single authority)
 
-### 7.1 Q01 — delete the ascending reversal
+### 7.1 Q01 — delete the ascending reversal (content change + version + baselines)
 
-- **Change:** remove `endpoint_compiler.py:233-236` (the `if _is_ascending(...) ... reversed(...)`
-  block). Keep `_is_ascending` only for the `comparable` legacy-shadow exclusion at `:238-239`.
+- **Core change:** remove `endpoint_compiler.py:233-236` (the `if _is_ascending(...) ...
+  reversed(...)` block). Keep `_is_ascending` only for the `comparable` legacy-shadow
+  exclusion at `:238-239`.
 - **Why minimal:** `endpoint_bit_specs` is already LSB-first; `zip` + `dst_specs[len(src):]`
   fill already implement numeric assignment for both directions. Removing the block supersedes
   both the F8 unconditional reversal and the F8b width-mismatch narrowing (the "special case").
+- **Graph content (P1-A):** the compiled plan is materialized into graph bit nodes/edges by
+  `apply_endpoint_edge` (`endpoint_compiler.py:592-610`), so this is a **graph content** change.
+  The r1 "baseline must not change" claim is withdrawn. Verified scan in this tree (orig vs a
+  runtime-patched no-reversal `_compile_pair`, edge-content set compare):
+  - `golden_mini` filelist: 185 edges before/after, **0 removed / 0 added**;
+  - baseline cases `minimal_3module`, `minimal_arbiter`, `wrapper_chain`, `generate_forms`,
+    `scheduler_minimal`, `inst_demo`: **0 removed / 0 added**.
+  So no current baseline fixture is affected, but the design must still: (i) add a dedicated
+  P217 graph-baseline case containing `asc_zero_ext`/`asc_trunc`/`asc_partsel` and recapture it
+  from empty with Verilator justification (durability — the existing corpus does not cover the
+  P0); (ii) re-run the edge-content scan over every baseline case and record `0/0`; (iii) if a
+  future fixture changes, recapture only with old→new edge evidence, never blind refresh.
+- **Cache identity (P1-B):** bump `GRAPH_SEMANTICS_VERSION` (`build_identity.py:15`) `85→86`
+  in the same change. This changes both the cache key (`BuildIdentity.canonical()`) and the
+  manifest gate (`unified_tracer.py:568-569`), so every pre-fix cache entry misses and cannot
+  re-hydrate the wrong bit edges. Pre-fix **snapshots** stay wrong by design (point-in-time);
+  do not re-stamp or silently correct them. `CACHE_VERSION` need not change because
+  `graph_semantics` is already in the key/manifest.
+- **Graph fingerprint (P1-C):** `tools/check_graph_fingerprint.py` `_graph_payload` uses
+  `graph.to_dict()` and does not sort the `edges` list, so it is order- **and** content-sensitive.
+  Decision: make the fingerprint **edge-order-insensitive** by sorting the `edges` list in
+  `_graph_payload` with a stable `json.dumps(edge, sort_keys=True)` key (content preserved; no
+  edge dropped/merged). Justification: the fingerprint tracks graph **semantics/content**, not
+  serialization order; this also makes I02 (order-only) invisible to it. After sorting:
+  - Q01 content change still changes `graph_sha` iff a fingerprint fixture is affected (scan:
+    none today) — if it ever does, regenerate `tools/graph_fingerprint_baseline.json` with
+    recorded old/new sha + Verilator reason;
+  - I02 order change does not change `graph_sha`; determinism is covered by the I02 test.
+  Add a unit test that `_graph_payload` is invariant under edge-list permutation.
 - **Not allowed:** a new direction-aware sorting helper in the caller, a per-fixture special
-  case, or reversing src instead.
+  case, reversing src instead, leaving a warm cache capable of serving the old edges, or a
+  silent fingerprint `--check` failure.
 - **Re-pins required (independent reason):** see §9.3.
 
-### 7.2 Q02 — one semantic dynamic claim guard
+### 7.2 Q02 — one semantic dynamic claim guard (marker-only shape)
 
 - **Change:** add a single helper (in `verification.py`) e.g.
-  `_claim_dynamic_unknown(graph, node_ids, drivers)` that returns unknown when any deciding node
-  has the semantic dynamic marker on itself or its parent chain
-  (`extra.dynamic` / `extra.dynamic_element`), producing `make_unknown("dynamic_index")`.
-  Call it from:
-  - `_claim_unknown_info` (covers driver claims and projection), and
+  `_claim_dynamic_unknown(graph, node_ids, drivers)` that detects the semantic dynamic marker on
+  the deciding node or its parent chain (`extra.dynamic` / `extra.dynamic_element`) and returns
+  a **marker-only** unknown result, matching `_bit_node_unknown`:
+  `claim_result(..., unknown_kind="dynamic_index")` with **`query_unknown=None`**. Call it from:
+  - `_claim_unknown_info` — return `(reason, "dynamic_index", None)` so callers that do
+    `query_unknown=unknown` receive `None` (this is the exact P1-D fix), and
   - `verify_path` before `_reachable_path`/`_explicit_path` (covers path claims, including
-    explicit node lists).
+    explicit node lists), emitting `unknown_kind` only.
   Keep `_bit_node_unknown` for bit claims; optionally route it through the same helper (no
   behavior change required).
+- **Shape assertion (P1-D):** tests must assert `status=="unknown"`,
+  `unknown_kind=="dynamic_index"`, and **`query_unknown` absent/None** for driver, path, and
+  explicit-node path claims. Do not emit a `QueryUnknown` object (`make_unknown`) through
+  `query_unknown=`; `unknown_dict` would suppress it, but passing the object directly would not.
 - **Why minimal:** the guard is provenance metadata already present; no new marker is created.
-- **Not allowed:** a name/regex check, a per-claim-type copy, or marking dynamic on the fly.
+- **Not allowed:** a name/regex check, a per-claim-type copy, emitting `query_unknown` for a
+  marker-only kind, or marking dynamic on the fly.
 
-### 7.3 S01 — apply provenance during `from_dict`
+### 7.3 S01 — apply provenance during `from_dict` (public roundtrip; cache excluded)
 
 - **Change:** at the end of `SignalGraph.from_dict` (`models.py:937-1123`) call
   `apply_snapshot_provenance(graph, data)` before returning. Make `load_snapshot`
-  (`:1165-1174`) rely on that single decision (remove the now-duplicate external call, or keep
-  it as an idempotent no-op — prefer a comment that `from_dict` is the single load-side
-  authority). Update the `apply_snapshot_provenance` docstring that currently says
+  (`:1165-1174`) rely on that decision (remove the now-duplicate external call, or keep it as an
+  idempotent no-op — with a comment that `from_dict` is the single **public-roundtrip**
+  load-side authority). Update the `apply_snapshot_provenance` docstring that currently says
   "from_dict never decides provenance".
+- **Cache boundary (P2-F):** do **not** describe `from_dict` as the only load-side authority.
+  The warm-cache hydrate path (`unified_tracer.py:588-627`) explicitly re-stamps all markers
+  fresh after `from_dict` ("hydrate does not inspect markers") and is intentionally
+  fresh-by-cache-identity; the `from_dict` fix is shadowed there. Keep that behavior, add a test
+  row (S01-8) proving cache-hit provenance is unchanged, and note `snapshot_manager.compare`'s
+  `from_dict` (`:359-360`) is provenance-irrelevant (diff ignores flags).
 - **Why minimal:** `apply_snapshot_provenance` already encodes "exact current marker = fresh,
   anything else = legacy"; absence is exactly what `to_dict` writes for legacy.
 - **Not allowed:** a `from_json`-only patch that leaves `from_dict` lossy; writing a `legacy`
-  sentinel key (changes schema); touching envelope-version logic (S02).
+  sentinel key (changes schema); touching envelope-version logic (S02); changing the cache
+  hydrate path or claiming it is covered by this fix.
 - **Contract note:** this deliberately changes a documented internal rule (P2-22 "from_dict
   never decides"); the replacement is contract-consistent with D11/I7 no-launder and is the
   independent reason for any test update.
@@ -436,7 +546,7 @@ Dependency notes:
 - **Not allowed:** truthiness `or`, or silently mapping `[]` to a usage error in the session
   (the direct API contract is `checks==[] / verified:false`).
 
-### 7.5 C02 — session unknown-target failure contract
+### 7.5 C02 — session unknown-target failure contract (envelope shape stated)
 
 - **Change:** in `drivers`/`loads` (`graph_session.py:272-311`), after `_query_projection`,
   raise for unresolved identity:
@@ -445,9 +555,17 @@ Dependency notes:
     (`E_SIGNAL_AMBIGUOUS`) modeled on `SignalNotFoundError`,
   while **keeping success** for `bit_unknown`, `packed_element_missing`,
   `array_element_missing`, `unresolved_layout` (resolvable node with explicit unknown).
+- **Envelope shape (P2-H):** the session failure is
+  `{ok:false, [op], [request_id], error_code, error:{type,message}}` (the session failure
+  contract), **not** the CLI hybrid
+  `{rc:0, ok:false, errors:[{error_code, resolution, ...}]}`. Parity is at the level of
+  `ok`/`error_code`, not per-signal rows; document this so a consumer does not expect
+  `drivers:[]`/`resolution` from a session failure. Resolvable-unknown still returns
+  `ok:true` + rows + `query_unknown` (unchanged).
 - **Why minimal:** paths already raises `SignalNotFoundError`; this makes the op set uniform.
 - **Not allowed:** turning resolvable-unknown into a failure; changing CLI hybrid semantics;
-  a blanket `not target.ok` check that would also fail explicit-unknown rows.
+  a blanket `not target.ok` check that would also fail explicit-unknown rows; emitting CLI-style
+  per-signal error rows from the session.
 
 ### 7.6 I02 — canonical edge-insertion order across serialization
 
@@ -464,10 +582,13 @@ Dependency notes:
 - **Not allowed:** sorting edges alphabetically in `to_dict` while leaving adjacency consumers
   order-dependent; a cache-only workaround.
 - **Baseline note:** `tools/graph_snapshot.py` sorts nodes/edges and `diff_snapshots` compares
-  sets (`test_graph_baseline.py`), so this change is baseline-content neutral; still assert the
-  edge set is unchanged and only order changed.
+  sets (`test_graph_baseline.py`), so this change is baseline-content **and order** neutral for
+  that tool; assert the edge set is unchanged and only `to_dict` order changed. It **is**
+  order-sensitive for `tools/check_graph_fingerprint.py` unless that tool is canonicalized
+  (P1-C, §7.1) — with the chosen fix, I02 does not change `graph_sha`. Determinism is asserted
+  by the I02 test (live == roundtrip == cache), not by the fingerprint.
 
-### 7.7 I01 — shared typed-bit endpoint normalization in directed PathResolver
+### 7.7 I01 — shared typed-bit endpoint normalization in directed PathResolver (exact path/hop contract)
 
 - **Change (single authority):** extract the duplicated `_get_bit_select_children` /
   `_get_bit_select_members` (`dataflow.py:486-522`) into one shared helper
@@ -475,17 +596,29 @@ Dependency notes:
   **actual BIT_SELECT edges** (direction child→parent, predecessors of the parent). Use it in:
   - `DataFlowGraph` endpoint candidate construction (replacing both copies), and
   - `PathResolver.find_path(directed=True)`: compute source candidate set
-    `{src} ∪ bit_select_expand(src)` and destination set `{dst} ∪ bit_select_expand(dst)`;
-    BFS over the **data-edge** graph (`_allowed_edge_kinds(directed=True)`) from source
-    candidates to destination candidates; project the result so `path[0]==src` and
-    `path[-1]==dst`, collapsing leading/trailing normalization hops, and document that internal
-    hops are data edges while the folded endpoint normalization is BIT_SELECT (not a data
-    segment). Undirected mode is unchanged.
+    `S = {src} ∪ bit_select_expand(src)` and destination set `D = {dst} ∪ bit_select_expand(dst)`;
+    BFS over the **data-edge** graph (`_allowed_edge_kinds(directed=True)`) from `S` to `D`.
+- **Exact path/hop contract (P1-E, resolves r1 §14 choice):** `found`/`is_reachable` parity is
+  defined on the expanded `S`/`D`. The reported `path` is the **actual data-edge node list**
+  from the chosen source candidate to the chosen destination candidate, so **every adjacent
+  pair `path[i] -> path[i+1]` is a DATA_EDGE_KIND** (test asserts membership in
+  `contracts.DATA_EDGE_KINDS`). The requested endpoints are reported separately and unchanged:
+  `src`/`dst` (requested) and a new `path_src`/`path_dst` (the actual endpoints of `path`),
+  plus `endpoint_normalized: bool = (path_src != src or path_dst != dst)`. `hop_count` is the
+  number of **data** hops (`len(path)-1`) and never counts endpoint normalization. When no
+  normalization is needed (the common case), `path_src == src`, `path_dst == dst`,
+  `endpoint_normalized == false`, and the old invariant "path[0]==src, path[-1]==dst" holds.
+  When normalization is needed, the path is reported at bit level (e.g. `[top.a[5], top.y[0]]`)
+  and consumers must use `src`/`dst`/`endpoint_normalized`; we do **not** fabricate a
+  `[a, y]` hop that is not a data edge. Update `test_path_directed_parity.py` invariant C text
+  and the §5.6 I01-5 row accordingly.
 - **Why minimal:** one shared expansion helper; dataflow behavior unchanged; PathResolver gains
-  endpoint normalization only in directed mode (the mode the parity contract governs).
-- **Not allowed:** treating BIT_SELECT as a path segment (violates P158.1); letting the returned
-  path end at a bit node instead of the user's `dst` (violates invariant C); a second ad-hoc
-  expansion in the CLI.
+  endpoint normalization only in directed mode (the mode the parity contract governs). Every
+  reported hop remains objective data evidence.
+- **Not allowed:** treating BIT_SELECT as a path segment (violates P158.1); fabricating a
+  whole-bus hop that is not a data edge; reporting `hop_count` that includes normalization;
+  letting `path` silently end at a bit node without exposing `path_dst`/`endpoint_normalized`;
+  a second ad-hoc expansion in the CLI.
 
 ---
 
@@ -497,12 +630,17 @@ All fixtures are checked in under `sim/tests/fixtures/p217/` (implementation pha
 | Issue | Fixture(s) | Before assertion (fails at base) | After assertion | Independent oracle |
 |---|---|---|---|---|
 | Q01 | `asc_zero_ext.sv`, `asc_trunc.sv`, `asc_signed.sv`, `asc_partsel.sv`, `asc_nonzero_lsb.sv` | current reversed ids | LSB-aligned ids from table | Verilator 5.048 capture (`p217_bit_oracle.json`) + SV numeric rule |
-| Q02 | `dyn_claim.sv` | claims verified | claims unknown `dynamic_index` | P215.4c row 19 contract + trace `dynamic_index` |
+| Q01 graph | new P217 graph-baseline case (`asc_*`) + existing 6 baseline cases | `a[3]->y[3]`, `0->y[4..7]` | `a[0]->y[7] … a[3]->y[4]`, `0->y[0..3]`; existing cases 0/0 | `apply_endpoint_edge` plan + Verilator; recapture with old→new evidence |
+| Q01 cache | pre-fix warm cache entry | hit serves wrong edges | miss after `GRAPH_SEMANTICS_VERSION 85→86` | cache key + manifest gate |
+| Q02 | `dyn_claim.sv` | claims verified | claims unknown `dynamic_index`, no `query_unknown` | P215.4c row 19 contract + trace `dynamic_index` |
 | S01 | `shift_v1_no_markers.json` | roundtrip fresh | roundtrip legacy | P215.5 D11/I7 + `legacy_expression_ir` |
+| S01 cache | warm cache hit | fresh | fresh (shadowed; not a launder path) | cache manifest identity |
 | C01 | session request `checks:[]` | verified true | verified false | P199.4 direct-API contract |
-| C02 | session `drivers`/`loads` unknown | ok true | ok false + E_SIGNAL_NOT_FOUND | BETA_CONTRACT §7, CLI parity |
-| I01 | `part_select.sv` + 105-pair sweep list | paths false / dataflow true | equal | dataflow as the paired surface + invariant A |
+| C02 | session `drivers`/`loads` unknown | ok true | ok false + E_SIGNAL_NOT_FOUND; session failure envelope shape | BETA_CONTRACT §7, CLI parity (ok/error_code only) |
+| I01 | `part_select.sv` + 105-pair sweep list | paths false / dataflow true | equal reachability; every hop a DATA_EDGE_KIND; bit-level path + `endpoint_normalized` | dataflow as the paired surface + invariant A |
+| I01 ctrl | non-normalized pair | path[0]=src, path[-1]=dst | unchanged | existing parity tests |
 | I02 | `packed_array.sv`, `calc_chain.sv` + sweep | live≠roundtrip | equal | determinism contract + cache/snapshot equality |
+| I02 fingerprint | `golden_mini` permutation of edges | `_graph_payload` order-sensitive | sha invariant under permutation | fingerprint neutrality unit test |
 
 Oracle policy:
 
@@ -517,7 +655,12 @@ Oracle policy:
 - **I01** uses `dataflow analyze` as the paired surface (invariant A) and the reverse/clock
   negative controls from `test_path_directed_parity.py` (invariant B).
 - **I02** uses representation equality (live == JSON roundtrip == cache hit == snapshot load),
-  not a frozen specific path.
+  not a frozen specific path. The fixed representation must also be a valid shortest data path
+  (invariant of `test_path_resolver_semantics.py`), so determinism cannot be bought by
+  fabricating a path.
+- **Q01 graph/fingerprint** evidence is an old→new edge-set diff with Verilator justification
+  for the added `asc_*` baseline case; the existing-case scan result (`0/0`) is recorded. The
+  fingerprint neutrality test is a permutation assertion, not a re-pin.
 
 ---
 
@@ -528,30 +671,42 @@ Oracle policy:
 ```text
 sim/tests/regression/test_p217_q01_ascending_width.py
   - parametrized Q01-1..Q01-7 (zero/truncate/sign/part-select/nonzero-LSB/fanout/claims)
-  - Q01-8..Q01-10 controls
+  - Q01-8..Q01-11 controls (incl. expression/bitwise ascending)
+  - Q01-12 graph bit-edge content
   - compares sv_query bit ids to p217_bit_oracle.json (Verilator-captured)
+sim/tests/unit/test_p217_q01_cache_version.py
+  - pre-fix warm cache entry misses after GRAPH_SEMANTICS_VERSION 85→86
+  - pre-fix snapshot remains wrong by design (no silent correction)
 sim/tests/unit/test_p217_q02_dynamic_claim_unknown.py
-  - driver/path/bit dynamic claims == unknown (marker-only, machine.unknown_kind)
+  - driver/path/bit dynamic claims == unknown, unknown_kind=dynamic_index, NO query_unknown
   - static exact control verified; resolvable-unknown control unchanged
 sim/tests/unit/test_p217_s01_roundtrip_provenance.py
   - S01-1..S01-6; S01-7 pinned as current-P2 (documented, not a pass claim)
+  - S01-8 warm cache hit stays fresh (hydrate re-stamp shadow; not a launder path)
 sim/tests/unit/test_p217_session_checks_empty.py
   - session checks=[] == direct API == CLI rejection (parity C01-1..5)
 sim/tests/unit/test_p217_session_unknown_target.py
-  - C02-1..6 CLI/session/direct parity
+  - C02-1..7 CLI/session/direct parity incl. envelope shape (no hybrid rows)
 sim/tests/unit/test_p217_i02_order_determinism.py
   - live == from_json == cache hit; edge order/content identical; sweep counts == 0 drift
 sim/tests/unit/test_p217_i01_path_dataflow_parity.py
-  - part_select + the 105 mismatch pairs + controls; path endpoints == src/dst
+  - part_select + the 105 mismatch pairs + controls
+  - every adjacent path pair in DATA_EDGE_KINDS; bit-level path + endpoint_normalized;
+    non-normalized control still path[0]==src, path[-1]==dst
 ```
 
 ### 9.2 Gate additions
 
-- Add a static assertion script/test that `_compile_pair` contains **no** `reversed(` on
-  destination specs and that only one bit-select-expansion helper exists (guards root-cause
-  recurrence, not just the fixture).
+- **Recurrence gate (broadened per P2-G):** a differential bit-edge test that covers **both**
+  producers — `_compile_pair` (no `reversed(` on destination specs) and the expression
+  destination-index path `expr_bit_mapping._dst_ir_bit` (`(width)-1-want_bit` ascending branch)
+  — so "no ascending special-case recurrence" is substantiated by behavior, not a single grep.
+  Also assert only one bit-select-expansion helper exists.
 - Extend `test_graph_baseline.py`'s determinism check to serialize-edge-order equality
-  (content + order) across a JSON roundtrip, so I02 cannot regress silently.
+  (content + order) across a JSON roundtrip, so I02 cannot regress silently; keep the existing
+  sorted snapshot diff.
+- **Fingerprint neutrality test:** `_graph_payload` sha is invariant under edge-list permutation
+  (P1-C), and a content change still changes it.
 - Cross-surface parity: one parametrized matrix test over
   `CLI × GraphSession × direct API × snapshot-loaded` for Q02/C01/C02/I01.
 
@@ -567,9 +722,21 @@ Each is a **wrong current pin caused by the P0 reversal**, not a convenience re-
 
 No other current test pins an ascending width-mismatched mapping (checked
 `test_p200_02_a10`, `test_p213_3`, `test_p197_13/19`, `test_p215_4a`: descending / bit /
-expression paths, unaffected). Graph baselines are content/order-insensitive under
-`tools/graph_snapshot.py`; after the I02 change, assert edge **content** is unchanged and
-re-derive only if a semantic edge actually changes (it must not).
+expression paths, unaffected; Q01-11 confirms the expression path is a control).
+
+Graph baselines (P1-A correction): `tools/graph_snapshot.py` is sorted/set-based, so it is
+content- and order-insensitive; the design no longer claims Q01 is baseline-neutral in
+principle. The verified scan shows **no current baseline case changes content**, but the
+implementation must (i) add the dedicated `asc_*` P217 baseline case and capture it from
+empty with Verilator justification, (ii) record the 0/0 scan for the existing 6 cases, and
+(iii) re-derive (never blind-refresh) any later affected case.
+
+Fingerprint baseline (P1-C): canonicalizing `_graph_payload` edge order changes the ordered
+payload **once**, so regenerate `tools/graph_fingerprint_baseline.json` in the same change with
+(a) old/new `graph_sha`, (b) proof the node/edge set is identical (order only), (c) recorded
+run time. After that, run `check_graph_fingerprint.py --check`: I02 order-only is invisible and
+Q01 content is neutral on `golden_mini` today (verified scan). If Q01 ever changes a fingerprint
+fixture, regenerate with old/new sha + Verilator reason.
 
 Re-pin discipline (P215.6 R2): every changed row above must record old→new and cite the
 Verilator capture hash; no blind refresh.
@@ -584,7 +751,7 @@ Verilator capture hash; no blind refresh.
 | GraphSession | same | same | checks=[] no verify | raises E_SIGNAL_NOT_FOUND | same | same |
 | Direct API | EndpointCompiler plan | verification | verify_consistency([]) | n/a | PathResolver/DataFlowGraph | graph roundtrip |
 | Snapshot load | same ids | same unknown | n/a | n/a | same path | same path/dataflow |
-| Cache hit | same ids | same | n/a | n/a | same | same |
+| Cache hit | same ids (after version bump misses pre-fix) | same | n/a | n/a | same | same |
 
 Negative controls that must **not** change:
 
@@ -594,8 +761,9 @@ Negative controls that must **not** change:
 - C01: omitted `checks` still defaults to `connection`; known check list still runs.
 - C02: resolvable-unknown target still `ok:true`; CLI hybrid semantics unchanged.
 - I01: reverse/clock pairs remain unreachable directed; undirected structural reachability
-  unchanged; dataflow result unchanged.
-- I02: node/edge **set** unchanged; only order is canonicalized.
+  unchanged; dataflow result unchanged; non-normalized pairs keep path[0]==src/path[-1]==dst.
+- I02: node/edge **set** unchanged; only order is canonicalized; after the one-time fingerprint canonicalization regen, I02 causes no further sha change.
+- Q01: pre-fix snapshots stay wrong by design (point-in-time), not silently corrected.
 
 ---
 
@@ -614,23 +782,31 @@ Per `TESTING.md` "门禁分层":
 
 Closure criteria (all mandatory):
 
-1. Q01 fixed by removing the reversal; oracle table agrees for every variant; fanout and all
-   claim types corrected; the three wrong pins updated with Verilator citations.
-2. Q02 driver/path (and explicit-node path) dynamic claims return unknown; bit control stays
-   unknown; static controls unchanged.
+1. Q01 fixed by removing the reversal; oracle table agrees for every variant; fanout, all
+   claim types, and the **graph bit-edge set** corrected; `GRAPH_SEMANTICS_VERSION` bumped
+   (85→86) so pre-fix caches miss; the dedicated `asc_*` graph baseline added and captured with
+   old→new evidence; the three wrong pins updated with Verilator citations.
+2. Q02 driver/path (and explicit-node path) dynamic claims return unknown with
+   `unknown_kind=dynamic_index` and **no `query_unknown`**; bit control keeps marker-only shape;
+   static controls unchanged.
 3. S01 `load_snapshot → to_json → from_json → save → load` stays legacy; fresh stays fresh;
    S02 explicitly left P2.
 4. C01 session `checks:[]` == direct API (not verified); omitted key unchanged.
-5. C02 session unknown/ambiguous target fails with the documented codes; resolvable-unknown
-   success unchanged; CLI parity.
+5. C02 session unknown/ambiguous target fails with the documented codes and the session failure
+   envelope shape; resolvable-unknown success unchanged; CLI parity at `ok`/`error_code` level.
 6. I02 live == JSON roundtrip == cache hit == snapshot for the drift fixtures and the sweep
-   (0 drift); edge content unchanged.
+   (0 drift); edge content unchanged; after the one-time fingerprint canonicalization regen, I02 causes no further sha change.
 7. I01 `paths --directed` == `dataflow analyze` on the part-select fixture and the 105-pair
-   sweep; invariants B/C hold; dataflow unchanged.
-8. Independent read-only WIP review finds **P0=0 / P1=0** for the frozen tree; P0/P1 findings
+   sweep; every reported path hop is a DATA_EDGE_KIND; bit-level normalized paths expose
+   `path_src`/`path_dst`/`endpoint_normalized`; invariants B/C hold for non-normalized pairs;
+   dataflow unchanged.
+8. `check_graph_fingerprint.py --check` passes after the one-time edge-order canonicalization
+   re-pin (old/new sha + set-identical proof + run time recorded); graph baselines pass with the
+   new `asc_*` case.
+9. Independent read-only WIP review finds **P0=0 / P1=0** for the frozen tree; P0/P1 findings
    must be re-fixed and re-reviewed by a fresh independent worker (implementer self-review is
    invalid per AGENTS rule 14).
-9. No P2 fix bundled; P2 list unchanged except explicit "P2 still open" references.
+10. No P2 fix bundled; P2 list unchanged except explicit "P2 still open" references.
 
 ---
 
@@ -652,8 +828,11 @@ Closure criteria (all mandatory):
 | Risk | Mitigation |
 |---|---|
 | Q01 re-pins could be mistaken for "make tests green" | three pins only, each with Verilator capture hash + numeric rule |
-| I02 change alters snapshot byte order | baseline tool sorts content; assert edge set unchanged; document order canonicalization |
-| I01 endpoint-normalization changes `paths` output shape | define folded-normalization contract; invariants B/C tests; keep undirected unchanged |
+| Q01 changes cached graph content but a stale cache serves the old edges | `GRAPH_SEMANTICS_VERSION 85→86` (key + manifest gate); cache-miss test; pre-fix snapshots explicitly point-in-time |
+| Q01 changes graph/fingerprint baselines | edge-content scan (0/0 today) + dedicated `asc_*` baseline with old→new evidence; fingerprint canonicalized for order |
+| Fingerprint silently fails after I02 order change / after canonicalization itself | canonicalize `_graph_payload` edge order and regenerate the baseline once with set-identical proof; permutation-invariance test; run `--check` at closure |
+| I02 change alters snapshot byte order | baseline tool sorts content; assert edge set unchanged; document order canonicalization; fingerprint order-insensitive |
+| I01 endpoint-normalization changes `paths` output shape | exact data-hop contract + `path_src`/`path_dst`/`endpoint_normalized`; every-hop DATA_EDGE_KIND assertion; invariants B/C tests; keep undirected unchanged |
 | Q02 guard over-marks static siblings (F5 P2) | use the same semantic parent-chain predicate as trace `dynamic_index` for parity; F5 stays P2/P218 |
 | S01 from_dict authority change surprises library callers | contract update + explicit tests; S02 envelope logic untouched |
 | C02 ambiguous code not currently emitted anywhere in session | add `SignalAmbiguousError` parity; negative control for resolvable-unknown |
@@ -671,21 +850,36 @@ Known residuals deliberately **not** fixed in P217:
 
 ## 14. Design-review readiness
 
-Ready for independent design review as a **design**, with two explicit decisions recorded:
+Ready for **re-review** as r2. Decisions recorded (no open choices blocking review):
 
-1. **Q01:** the fix is deletion of the reversal, not another direction special-case; the
-   three existing wrong pins are corrected with Verilator evidence.
-2. **I02:** chosen "restore true insertion order" over "sort consumers", to keep the live
-   tie-break and avoid a broad re-pin; I01 then builds on deterministic order.
+1. **Q01:** delete the reversal; treat it as a **graph-content** change; add the dedicated
+   `asc_*` baseline, bump `GRAPH_SEMANTICS_VERSION`, canonicalize the fingerprint edge order,
+   and correct the three wrong pins with Verilator evidence.
+2. **Q02:** marker-only unknown shape (`unknown_kind`, no `query_unknown`).
+3. **S01:** `from_dict` is the public-roundtrip provenance authority; cache-hit is an explicit
+   fresh-by-identity path (shadowed safely, S01-8).
+4. **C02:** include `E_SIGNAL_AMBIGUOUS`; state the session failure envelope shape.
+5. **I02:** restore true edge-insertion order (not consumer sorting); fingerprint made
+   order-insensitive.
+6. **I01:** report the actual data-edge node path; requested endpoints and `path_src`/`path_dst`
+   separately; `endpoint_normalized` flag; `hop_count` = data hops; every hop a DATA_EDGE_KIND.
 
-Open choices for the reviewer/user (not blockers to design review):
+**Not claimed:** P217 is not closed; this r2 is a design revision responding to review r1;
+no source/test/tool/PLAN/CLAIMS change was made by the design worker; P215.6 closure does not
+cover these counterexamples.
 
-- C02 ambiguous mapping: add `E_SIGNAL_AMBIGUOUS` (parity with CLI) vs keep only not_found in
-  P217 and register ambiguous as P2. Recommendation: include it, since it is the same code site
-  and the same parity contract.
-- I01 output shape for folded normalization hops: document "path endpoints are the requested
-  src/dst; internal hops are data edges; endpoint normalization is not a path segment" vs expose
-  normalization hops. Recommendation: fold and document (preserves invariant C).
+---
 
-**Not claimed:** P217 is not closed; no source/test/tool/PLAN/CLAIMS change has been made; P215.6
-closure does not cover these counterexamples.
+## 15. r2 response to review r1
+
+| Review finding | r2 resolution |
+|---|---|
+| P1-A Q01 rewrites graph bit edges; baseline claim false | §2.1 + §7.1: withdrawn "must not change"; added `apply_endpoint_edge` graph-content analysis, verified 0/0 scan for current baselines, dedicated `asc_*` baseline recapture with evidence |
+| P1-B no `GRAPH_SEMANTICS_VERSION` bump → warm cache wrong | §7.1 + §9.1/§11: bump 85→86, cache-miss test, pre-fix snapshots point-in-time |
+| P1-C fingerprint order/content-sensitive | §7.1 + §9.2/§9.3/§11: canonicalize `_graph_payload` edge order, permutation test, closure `--check`, conditional content regeneration with reason |
+| P1-D Q02 emits `query_unknown` | §2.2 + §7.2 + §5.2: marker-only shape, `unknown_kind` only, explicit shape assertions |
+| P1-E I01 folded hop contract | §7.7 + §5.6: actual data-edge path; `path_src`/`path_dst`/`endpoint_normalized`; `hop_count` data hops; every-hop DATA_EDGE_KIND; bit-level normalized path (no fabricated `a→y`) |
+| P2-F S01 cache-hit row | §2.3 + §7.3 + §5.3 S01-8 |
+| P2-G Q01-11 expression control + broaden gate | §5.1 Q01-11 + §9.2 recurrence gate |
+| P2-H C02 envelope shape / ambiguous | §7.5 + §5.5 C02-7 |
+| P2-I header false self-claim | header reworded: worker made no PLAN edit; commit bookkeeping noted |
