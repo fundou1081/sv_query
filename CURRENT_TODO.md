@@ -9,8 +9,8 @@
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P193.10 first 2–3 heterogeneous trial users + feedback loop** `[前置: P193.1–P193.9]` `<待做>`（P215 系列已收口；P193.10 audit ready）
-- **前置与选择**: P215.6 已收口，P215 root 已完成；P193.10 的前置 P193.1–P193.9 已完成，audit ready:true，是下一个可做工项；P210.1/P194.5d 仍阻塞。
+- **当前 item**: **P216 external validation closure**（合并 P193.10/P210.1/P194.5d）`[前置: 无]` `<待做>`（等待外部 trial users / fixtures / benchmark 输入，不得伪造）
+- **前置与选择**: 按用户决定，P193.10 / P210.1 / P194.5d 已合并为单一 P216 external validation closure；三份外部证据包全部真实可用后才能收口；当前无其他可执行的 code 工作。
 - **刚完成**: **P215.6 end-to-end acceptance + independent review** `<已完成>`（full canonical run4 4469 passed / 0 failed / 126 deselected + static all pass；GPGPU ok、scope 19、CLI 7 exact、D 51；C-258 verified；final acceptance review READY WITH CAVEATS P0=0/P1=0/P2=7 at 3d56aad0；P215 root 已完成；详见 [P215_6_END_TO_END_ACCEPTANCE.md](docs/dev/P215_6_END_TO_END_ACCEPTANCE.md)）
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
@@ -24,17 +24,15 @@
   - bit layout CLI：signed/zero/truncation 目标路径 PASS。
   - P211 scope matrix：**19 pass / 0 xfail**；root scope 行已收口，P211.6/P211.7 未完成前仍不宣称 issue 完成。
 - **执行顺序（按前置）**:
-  - P215.3.3b（已完成）→ P215.3.3c（已完成）→ P215.3.3d（已完成）→ P215.3.2e（已完成）→ P215.3.2f（已完成）→ P215.3.2g（已完成）→ P215.4c（已完成）→ P215.4d（已完成）→ P215.4e（已完成）→ P215.4f（已完成）→ P215.5（已完成）→ P215.6（已完成）→ **P193.10**（当前）
+  - P215.3.3b（已完成）→ P215.3.3c（已完成）→ P215.3.3d（已完成）→ P215.3.2e（已完成）→ P215.3.2f（已完成）→ P215.3.2g（已完成）→ P215.4c（已完成）→ P215.4d（已完成）→ P215.4e（已完成）→ P215.4f（已完成）→ P215.5（已完成）→ P215.6（已完成）→ **P216**（当前）
   - P215.3.2e 前置：P215.3.3a/b/c/d；P215.3.2f 前置：P215.3.2e；P215.3.2g 前置：P215.3.2f；P215.4c 前置：P215.3.2e/f/g + P215.4a/b；P215.4d 前置：P215.4c；P215.4e/f 前置：P215.4d
   - P215.6 已完成；P215 系列（含 P215.4 及其子项）已完成；当前项 P193.10
-  - P193.10 是当前叶子；`stash@{0}`（c359d7fe…）中的 WIP query slice 不在 main，不算当前计划进展，也不能算闭环
+  - P216 是当前叶子（P193.10/P210.1/P194.5d 已合并）；`stash@{0}`（c359d7fe…）中的 WIP query slice 不在 main，不算当前计划进展，也不能算闭环
   - 已做：P215.1、P215.2、P215.3.1、P215.3.2a-g、P215.3.3a、P215.3.3b、P215.3.3c、P215.3.3d、P215.3.2e、P215.3.2f、P215.4a、P215.4b、P215.4c、P215.4d、P215.4e、P215.4f、P215.5、P215.6（详见 [PLAN.md](PLAN.md)）
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
-  - P193.10（外部 trial users；当前）
-  - P210.1（blocked：外部 fixtures）
-  - P194.5d（blocked，外部 benchmark）
+  - P216（当前，外部验证收口；合并 P193.10 / P210.1 / P194.5d）
 
 
 ## 📌 当前真实基线

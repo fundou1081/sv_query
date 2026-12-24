@@ -28,26 +28,29 @@
 
 ## 计划修订
 
-plan revision : 163
+plan revision : 164
 last update : 2026-12-24
-last changed item : P215.6
+last changed item : P216
 
 ## 当前项
 
-current item : P193.10 first 2–3 heterogeneous trial users + feedback loop [前置: P193.1, P193.2, P193.3, P193.4, P193.5, P193.6, P193.7, P193.8, P193.9] [复核: r163] <待做>
+current item : P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r164] <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P193.10 first 2–3 heterogeneous trial users + feedback loop（待做；P215 root 已完成）。**
+**P216 external validation closure（阻塞；统一追踪三个外部验证依赖，维护成本最小化）。**
 
 ```text
-前置     P193.1–P193.9 已完成
-目的     完成 2–3 个异构 trial users 的试用与反馈闭环
-本步只做 先建 P193.10 执行卡；明确 trial users / 反馈收集方式并做真实试用反馈闭环
-完成判据 2–3 个异构 trial users 的反馈闭环完成
-禁止     伪造用户反馈、用内部测试冒充外部试用
-下一步   P193.10 收口；P210.1/P194.5d 仍阻塞
-选择理由 P215 系列已收口；P193.10 audit ready:true 是下一个可做工项
+前置     外部输入：真实 trial users / external fixtures / external benchmark harness + token measurement
+目的     用三份外部证据共同收口 1.0 admission 的外部验证缺口
+本步只做 等待外部输入；收到后按证据包逐项验证并回写 PLAN/CLAIMS，不伪造用户或 benchmark 数据
+完成判据 三份证据全部完成：
+         (1) P193.10: 2–3 个异构 trial users + feedback loop；
+         (2) P210.1: SPI snapshot + OpenTitan tlul generated file；
+         (3) P194.5d: external benchmark harness + real token measurement
+禁止     伪造用户反馈、用内部测试冒充外部试用、用内部样本冒充 external benchmark
+下一步   P216 三证据包全部有真实证据后收口；缺一不可
+选择理由 P215 系列已收口；原 P193.10/P210.1/P194.5d 已合并为一个阻塞叶，减少维护面
 详细卡   待建
 ```
 
@@ -1229,6 +1232,12 @@ current item : P193.10 first 2–3 heterogeneous trial users + feedback loop [�
 > acceptance review READY WITH CAVEATS P0=0/P1=0/P2=7 at 3d56aad0，safe to close；
 > C-258 verified。当前项切换到 P193.10（P193.1–P193.9 已完成，audit ready）。
 
+> **计划修正（2026-12-24，合并剩余三个外部验证叶为 P216）**：按用户
+> 「可以，合并吧，这样维护成本少」将 P193.10 / P210.1 / P194.5d 合并为单一
+> 阻塞叶 `P216 external validation closure`，内部保留三份证据包。外部输入
+> （真实 trial users、SPI/tlul fixtures、external benchmark harness）未到，不
+> 伪造数据、不宣称完成；当前项 P216 <阻塞>。
+
 ## 计划树
 
 P0 建图层与查询层的结构化拆分 <已完成>
@@ -1806,7 +1815,6 @@ P194.2c local session/server reuse + snapshot persistence <已完成>
 -- P194.5a compact capabilities + compact result/evidence surface <已完成>
 -- P194.5b controlflow semantic labeling + claim schema discoverability <已完成>
 -- P194.5c session/CLI paths parity + JSON-mode quiet default <已完成>
--- P194.5d defensible external benchmark harness + real token measurement (blocked by external benchmark + charter acceptance gates) [前置: P194.5h] [复核: r163] <阻塞>
 -- P194.5e compact trace must preserve uncertainty/truncation markers <已完成>
 -- P194.5f controlflow mixed-driver labeling + semantic inline classification <已完成>
 -- P194.5g session paths endpoint validation + failure parity <已完成>
@@ -2045,13 +2053,12 @@ P211 root-cause scoped-signal resolver (2026-12-09) <已完成>
 -- P211.6 delete duplicate mappers + anti-patch guard + one-time golden refresh (目的: 删重复 mapper 并一次性迁移 golden) <已完成>
 -- P211.7 independent review + full gate + CLAIMS/INDEX closure (目的: 独立 review 收口 scope issue) <已完成>
 
-P210 opensource deferred-suite triage (2026-12-08) <进行中>
--- P210.1 complete external fixtures (SPI snapshot, OpenTitan tlul generated file) [前置: 无] [复核: r163] <阻塞>
+P210 opensource deferred-suite triage (2026-12-08) <阻塞>
 -- P210.2 triage strict_uart/prim_arbiter goldens and pico/serv ground truth <已完成>
 -- P210.3 rerun 126 and update opensource counts/claims <已完成>
 -- P210.4 generate-block RHS scoping for prim_fifo reachability <已完成>
 
-P193 external trial readiness (2026-11-21 review) <进行中>
+P193 external trial readiness (2026-11-21 review) <阻塞>
 -- P193.1 fix sim/tests/config absolute symlink + clone hygiene <已完成>
 -- P193.2 strip private development assets + privacy scan <已完成>
 -- P193.3 migrate bare cli package to sv_query.cli（独立 PR） <已完成>
@@ -2061,7 +2068,6 @@ P193 external trial readiness (2026-11-21 review) <进行中>
 -- P193.7 desensitized miss-report template + local redaction guide <已完成>
 -- P193.8 local-only logs + no-telemetry statement <已完成>
 -- P193.9 external beta contract page（稳定/不承诺/冷启动预期） <已完成>
--- P193.10 first 2–3 heterogeneous trial users + feedback loop [前置: P193.1, P193.2, P193.3, P193.4, P193.5, P193.6, P193.7, P193.8, P193.9] [复核: r163] <待做>
 
 P190 diagnose timescale trigger investigation (2026-11-18 review) <已完成>
 -- P190.1 reproduce MissingTimeScale conditions + fix or retire claim <已完成>
@@ -2168,6 +2174,13 @@ P158 review remediation backlog <已完成>
 -- P158.12.5 benchmark runner task 异常计数（R-027 最小面：异常留行不挂整轮） <已完成>
 -- P158.12.6 R-028 绿色口径统一（报告分离 passed/failed/unknown/skipped/unexecuted） <已完成>
 -- P158.12.7 skills 文档漂移（命令面 39+6；可参考 replay/agent-3530f163 旁路分支内容重做） <已完成>
+
+
+P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r164] <待做>
+  合并证据包 1 (原 P193.10): 2–3 个异构 trial users + feedback loop（前置 P193.1–P193.9 已完成）
+  合并证据包 2 (原 P210.1): complete external fixtures（SPI snapshot、OpenTitan tlul generated file）
+  合并证据包 3 (原 P194.5d): defensible external benchmark harness + real token measurement（P194.5h 已完成，外部 benchmark/charter 仍需外部输入）
+  合并日期 2026-12-24；三份证据独立，全部真实可用前本项保持 <阻塞>，不得部分宣称完成
 
 ## 已完成（保留最近记录，便于核查上一轮）
 
