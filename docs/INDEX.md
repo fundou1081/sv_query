@@ -90,6 +90,7 @@
 | [dev/P215_4F_TASK_FORMAL_PRODUCER.md](dev/P215_4F_TASK_FORMAL_PRODUCER.md) | **P215.4f**: task-formal/output formal-node producer ownership — CLOSED as PLAN item; required gate 478/1 + static pass; C-256 verified; closure at 41ea472c; current leaf P215.5 |
 | [dev/P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md](dev/P215_5_SNAPSHOT_V2_CONTRACT_SYNC.md) | **P215.5**: snapshot v2 + cache version + one-time golden refresh + contract sync — CLOSED as PLAN item; gate 375 + static pass; C-257 verified; closure at 0a2fa3d6; current leaf P215.6 |
 | [dev/P215_6_END_TO_END_ACCEPTANCE.md](dev/P215_6_END_TO_END_ACCEPTANCE.md) | **P215.6**: end-to-end acceptance — **CLOSED**; full canonical run4 4469 passed + static all pass; A–E pass; C-258 verified; P215 root completed |
+| [dev/P217_POST_CLOSURE_AUDIT_FIXES.md](dev/P217_POST_CLOSURE_AUDIT_FIXES.md) | **P217**: post-P215.6 independent audit P0/P1 fixes — design r1; design review pending |
 | [dev/P215_4_QUERY_PROVENANCE.md](dev/P215_4_QUERY_PROVENANCE.md) | **P215.4a**: query provenance root fix (relative BUS offsets, scalar fill, semantic driver stats; re-review READY WITH CAVEATS + delta READY, P2-2 fixed; direct literal claim closed by P215.3.2d, concat/chain/struct/bridge residuals in P215.4b/P215.4) |
 | [dev/SNAPSHOT_SURFACE.md](dev/SNAPSHOT_SURFACE.md) | **快照能力面矩阵 (P158.9.2)**: 字段级保真 / 命令级支持面 / 显式不保证清单 |
 | [dev/CLAIMS.md](dev/CLAIMS.md) | **claim 台账**: 公开能力的证据与状态 |
