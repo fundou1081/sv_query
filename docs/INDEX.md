@@ -94,6 +94,7 @@
 | [dev/P218_AUDIT_HARDENING.md](dev/P218_AUDIT_HARDENING.md) | **P218**: post-P215.6 audit hardening + P2 triage — design r1; design review pending |
 | [validation/reviews/2026-12-24_c230d4f3_p218_design.md](validation/reviews/2026-12-24_c230d4f3_p218_design.md) | **P218 design review r1**: NOT READY; P0=0/P1=2/P2=15; oracle derivation + mutation gate unsound |
 | [validation/reviews/2026-12-24_862c0bec_p218_design_rereview.md](validation/reviews/2026-12-24_862c0bec_p218_design_rereview.md) | **P218 design re-review r2**: READY WITH CAVEATS; P0=0/P1=0/P2=12; design gate open |
+| [validation/reviews/2026-12-25_92800d60_p218_b0_wip.md](validation/reviews/2026-12-25_92800d60_p218_b0_wip.md) | **P218 B0 WIP review**: READY WITH CAVEATS; P0=0/P1=0/P2=9; B0 100 tests + tool gates pass |
 | [validation/reviews/2026-12-24_e74e54fb_p217_design.md](validation/reviews/2026-12-24_e74e54fb_p217_design.md) | **P217 design review r1**: NOT READY; P0=0/P1=5/P2=4; 7 causes verified, design r2 pending |
 | [validation/reviews/2026-12-24_62fb4e25_p217_design_rereview.md](validation/reviews/2026-12-24_62fb4e25_p217_design_rereview.md) | **P217 design re-review r2**: READY WITH CAVEATS; P0=0/P1=0/P2=6; design gate open |
 | [validation/reviews/2026-12-24_be46c8f9_p217_wip.md](validation/reviews/2026-12-24_be46c8f9_p217_wip.md) | **P217 WIP review r1**: READY WITH CAVEATS; P0=0/P1=0/P2=7; gate 372 + static; closure pending |
