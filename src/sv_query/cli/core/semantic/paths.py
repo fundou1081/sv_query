@@ -139,6 +139,10 @@ def paths_cmd(
                 "truncated": False, "truncation_reason": "",
                 "expansions": 0,
             })
+        else:
+            # [P217 I01] one-path mode exposes the actual path endpoints.
+            payload.update({"path_src": None, "path_dst": None,
+                            "endpoint_normalized": False})
         if query_unknown is None:
             payload.pop("query_unknown")
         emit(data=payload, json_output=json_output, pretty=pretty)
@@ -223,11 +227,17 @@ def paths_cmd(
 
     one = resolver.find_path(src_id, dst_id, directed=directed,
                  )
+    path_src = one[0] if one else None
+    path_dst = one[-1] if one else None
+    endpoint_normalized = bool(
+        one and (path_src != src_id or path_dst != dst_id))
     data = {"ok": True, "src": src, "dst": dst, "src_resolved": src_id,
             "dst_resolved": dst_id, "bits": bit_info, "directed": directed,
             "mode": mode,
             "found": one is not None,
-            "hop_count": (len(one) - 1) if one else None, "path": one}
+            "hop_count": (len(one) - 1) if one else None, "path": one,
+            "path_src": path_src, "path_dst": path_dst,
+            "endpoint_normalized": endpoint_normalized}
     if evidence and one:
         data["edge_evidence"] = _edge_ev(one)
     emit(data, json_output, pretty)

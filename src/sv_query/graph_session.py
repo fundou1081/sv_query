@@ -31,6 +31,12 @@ class SignalNotFoundError(ValueError):
     error_code = _errors.E_SIGNAL_NOT_FOUND
 
 
+class SignalAmbiguousError(ValueError):
+    """Structured query error for an ambiguous graph endpoint (P217 C02)."""
+
+    error_code = _errors.E_SIGNAL_AMBIGUOUS
+
+
 class InvalidClaimError(ClaimValidationError):
     """Claim-shape error, as a structured request failure."""
 
@@ -269,12 +275,30 @@ class GraphSession:
             meta["query_unknown"] = payload
         return meta
 
+    @staticmethod
+    def _require_resolved_identity(info: dict) -> None:
+        """[P217 C02] Unknown/ambiguous target is a failure, not count:0.
+
+        Resolvable unknown-layout targets (bit_unknown / *_missing /
+        unresolved_layout) keep ``ok:true`` + ``query_unknown``; only an
+        unresolved identity raises.  Session failure envelope is
+        ``{ok:false, error_code, error:{type,message}}`` (no per-signal rows).
+        """
+        resolution = info["resolution"]
+        if resolution == "ambiguous":
+            raise SignalAmbiguousError(
+                f"signal target is ambiguous: {info['target'].requested!r}")
+        if resolution == "not_found":
+            raise SignalNotFoundError(
+                f"signal id not found in graph: {info['target'].requested!r}")
+
     def drivers(self, signal: str, *, depth: int | None = None,
                 module: str | None = None) -> dict:
         self._ensure_open()
         self._require_mig()
         signal = self._query_path(signal)
         info = self._query_projection(signal, module, "fanin", depth)
+        self._require_resolved_identity(info)
         rows = info["rows"]
         return {
             "signal": signal,
@@ -297,6 +321,7 @@ class GraphSession:
         self._require_mig()
         signal = self._query_path(signal)
         info = self._query_projection(signal, module, "fanout", depth)
+        self._require_resolved_identity(info)
         rows = info["rows"]
         return {
             "signal": signal,
@@ -322,11 +347,16 @@ class GraphSession:
         if resolver is None:
             raise ValueError("path resolver unavailable")
         path = resolver.find_path(src, dst, directed=directed)
+        path_src = path[0] if path else None
+        path_dst = path[-1] if path else None
         return {"src": src, "dst": dst, "directed": directed,
                 "mode": "data" if directed else "structural",
                 "found": path is not None,
                 "hop_count": (len(path) - 1) if path else None,
-                "path": path}
+                "path": path,
+                "path_src": path_src, "path_dst": path_dst,
+                "endpoint_normalized": bool(
+                    path and (path_src != src or path_dst != dst))}
 
     def dataflow(self, src: str, dst: str, *, max_paths: int = 100) -> dict:
         self._ensure_open()
@@ -418,8 +448,14 @@ class GraphSession:
             return self.verify_claim(request.get("claim"))
 
         def verify_consistency(request):
+            # [P217 C01] Distinguish an absent key (default connection) from an
+            # explicitly selected empty set (verify nothing).
+            missing = object()
+            raw_checks = request.get("checks", missing)
+            checks = ("connection",) if raw_checks is missing else raw_checks
+            checks = () if checks is None else checks
             return self.verify_consistency(
-                checks=request.get("checks") or ("connection",),
+                checks=checks,
                 signal=request.get("signal"),
                 max_nodes=int(request.get("max_nodes", 200)),
                 full=bool(request.get("full")),

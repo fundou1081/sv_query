@@ -48,6 +48,7 @@ E_INVALID_REQUEST = _errors.E_INVALID_REQUEST
 E_UNSUPPORTED_OP = _errors.E_UNSUPPORTED_OP
 E_HANDLER_FAILED = _errors.E_HANDLER_FAILED
 E_SIGNAL_NOT_FOUND = _errors.E_SIGNAL_NOT_FOUND
+E_SIGNAL_AMBIGUOUS = _errors.E_SIGNAL_AMBIGUOUS
 _ERROR_TYPES = _errors.ERROR_TYPES
 
 logger = logging.getLogger(__name__)
@@ -74,7 +75,7 @@ SESSION_CONTRACT = {
     "failure": {
         "ok": False,
         "op": "string when known; omitted when the request cannot be parsed",
-        "error_code": "E_INVALID_REQUEST|E_UNSUPPORTED_OP|E_HANDLER_FAILED|E_SIGNAL_NOT_FOUND",
+        "error_code": "E_INVALID_REQUEST|E_UNSUPPORTED_OP|E_HANDLER_FAILED|E_SIGNAL_NOT_FOUND|E_SIGNAL_AMBIGUOUS",
         "error": {"type": "string", "message": "string"},
     },
     "verify_consistency": {

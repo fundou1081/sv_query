@@ -311,9 +311,44 @@ def _call_unknown_kind(graph, sid: str, did: str, drivers: set[str]) -> str:
     return "function_call"
 
 
-def _claim_unknown_info(graph, sid: str, did: str, drivers: set[str]):
-    """Return (reason, kind, QueryUnknown | None) for claim-level guards."""
-    # Legacy snapshot predicates (node/edge/ref) first.
+def _node_has_dynamic_marker(graph, node_id: str) -> bool:
+    """True when the deciding node or its parent chain carries a semantic
+    dynamic-index marker (``extra.dynamic`` / ``extra.dynamic_element``).
+
+    P217 Q02: this is provenance metadata already present on the graph; it is
+    never derived from an id/name regex (AGENTS rule 11).
+    """
+    seen: set[str] = set()
+    node = graph.get_node(node_id)
+    while node is not None and node.id not in seen:
+        seen.add(node.id)
+        extra = getattr(node, "extra", None) or {}
+        if extra.get("dynamic") or extra.get("dynamic_element"):
+            return True
+        parent = getattr(node, "parent", None)
+        node = graph.get_node(parent) if parent else None
+    return False
+
+
+def _dynamic_claim_node(graph, node_ids) -> bool:
+    return any(_node_has_dynamic_marker(graph, nid) for nid in node_ids)
+
+
+def _claim_dynamic_unknown(claim, graph, node_ids) -> dict | None:
+    """Marker-only dynamic unknown shape: ``unknown_kind`` and no query_unknown.
+
+    Matches P215.4c row 19 / ``_bit_node_unknown``: a marker-only kind never
+    emits a ``QueryUnknown`` object.
+    """
+    if not _dynamic_claim_node(graph, node_ids):
+        return None
+    unknown = make_unknown("dynamic_index")
+    return claim_result(claim, "unknown", reason=unknown.reason,
+                        unknown_kind=unknown.kind)
+
+
+def _legacy_claim_unknown(graph, sid: str, did: str):
+    """Legacy snapshot predicates (node/edge/ref), or None."""
     for node_id in (sid, did):
         legacy = evaluate_legacy_unknown(graph, node_id)
         if legacy is not None:
@@ -323,6 +358,20 @@ def _claim_unknown_info(graph, sid: str, did: str, drivers: set[str]):
     legacy = evaluate_legacy_unknown(graph, None, edges=edges)
     if legacy is not None:
         return legacy.reason, legacy.kind, legacy
+    return None
+
+
+def _claim_unknown_info(graph, sid: str, did: str, drivers: set[str]):
+    """Return (reason, kind, QueryUnknown | None) for claim-level guards."""
+    # [P217 Q02] Dynamic-index marker must not be preempted by the layout /
+    # packed-member guards: a deciding dynamic node is unknown for the
+    # dynamic fact, marker-only (no query_unknown).
+    if _dynamic_claim_node(graph, (sid, did, *sorted(drivers))):
+        unknown = make_unknown("dynamic_index")
+        return unknown.reason, "dynamic_index", None
+    legacy = _legacy_claim_unknown(graph, sid, did)
+    if legacy is not None:
+        return legacy
     connection = connection_claim_unknown(graph, [sid, did])
     if connection is not None:
         return connection.reason, connection.kind, connection
@@ -623,6 +672,17 @@ def _direct_path_unknown(claim, graph, sid, did):
     return _unknown_layout_claim(claim, graph, (sid, did))
 
 
+def _verify_path_direct(tracer, claim, graph, sid, did) -> dict:
+    """Path claim with no explicit node list: unknown guards, then reachability."""
+    dynamic = _claim_dynamic_unknown(claim, graph, (sid, did))
+    if dynamic is not None:
+        return dynamic
+    unknown = _direct_path_unknown(claim, graph, sid, did)
+    if unknown is not None:
+        return unknown
+    return _reachable_path(tracer, claim, sid, did)
+
+
 def verify_path(tracer, graph, claim: dict, resolve) -> dict:
     src, dst, nodes = claim.get("from"), claim.get("to"), claim.get("nodes")
     if not src or not dst:
@@ -637,13 +697,15 @@ def verify_path(tracer, graph, claim: dict, resolve) -> dict:
         return error
     sid, did = starget.node.id, dtarget.node.id
     if not nodes:
-        unknown = _direct_path_unknown(claim, graph, sid, did)
-        if unknown is not None:
-            return unknown
-        return _reachable_path(tracer, claim, sid, did)
+        return _verify_path_direct(tracer, claim, graph, sid, did)
     resolved, missing = _resolve_path_nodes(graph, nodes, resolve)
     if missing is not None:
         return _path_missing_claim(claim, missing)
+    # [P217 Q02] A dynamic-index node anywhere on the explicit path makes the
+    # claim unknown for the deciding dynamic fact (marker-only).
+    dynamic = _claim_dynamic_unknown(claim, graph, (sid, did, *resolved))
+    if dynamic is not None:
+        return dynamic
     conn_unknown = _path_connection_unknown(graph, resolved)
     if conn_unknown is not None:
         return claim_result(claim, "unknown", reason=conn_unknown.reason,

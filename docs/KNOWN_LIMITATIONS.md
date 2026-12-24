@@ -127,7 +127,14 @@ pyslang 11 **能**报 `MissingTimeScale`，但条件是**混合设计**：
 **验收**: `sim/tests/unit/test_path_directed_parity.py` 锁定三条不变式 ——
 ① `paths --directed` 与 `dataflow analyze` 对同一对信号结论一致 (6 对)
 ② 逆流查询有向不可达、无向可达 (语义差异显式)
-③ 任何返回路径的最后一项必须等于请求的 dst
+③ 任何返回路径的最后一项必须等于请求的 dst —— **例外 (P217 I01)**: 仅当
+`paths --directed` 无法找到整体总线数据边、需要做 typed-bit 端点归一化时，路径以
+真实数据边在 bit 级给出；此时 `path[0]`/`path[-1]` 是 `path_src`/`path_dst`
+(BIT_SELECT 成员)，请求端点仍单独报告在 `src`/`dst`，并由 `endpoint_normalized:true`
+显式标注；路径每一跳都必须是 `DATA_EDGE_KINDS` (BIT_SELECT 不作路径段)。
+未归一化的对仍满足 `path[0]==src`、`path[-1]==dst`。端点归一化只用于单路径模式
+(`paths` one-path / `GraphSession.paths`)；`--all` / `--canonical` 保持整体总线语义
+(不归一化、不含 `path_src`/`path_dst`/`endpoint_normalized` 字段)。
 
 **遗留**: 影子节点仍留在图里 (占 30~38%)，只用于"按模块定义名查询"。
 `--from-snapshot` 无 MIG 与 `distance` 恒为 1 已分别在 iter_278 修复；

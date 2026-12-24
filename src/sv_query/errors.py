@@ -27,12 +27,16 @@ E_HANDLER_FAILED = "E_HANDLER_FAILED"
 #: A graph query endpoint does not exist (paths/dataflow). (P194.5g)
 E_SIGNAL_NOT_FOUND = "E_SIGNAL_NOT_FOUND"
 
+#: A relative endpoint name matches more than one graph node (P217 C02).
+E_SIGNAL_AMBIGUOUS = "E_SIGNAL_AMBIGUOUS"
+
 #: The complete vocabulary the library `Session` may emit.
 SESSION_ERROR_CODES = frozenset({
     E_INVALID_REQUEST,
     E_UNSUPPORTED_OP,
     E_HANDLER_FAILED,
     E_SIGNAL_NOT_FOUND,
+    E_SIGNAL_AMBIGUOUS,
 })
 
 #: Public ``error.type`` name for each code (locked by contract test).
@@ -41,4 +45,5 @@ ERROR_TYPES = {
     E_UNSUPPORTED_OP: "UnsupportedOperation",
     E_HANDLER_FAILED: "HandlerFailed",
     E_SIGNAL_NOT_FOUND: "SignalNotFound",
+    E_SIGNAL_AMBIGUOUS: "SignalAmbiguous",
 }

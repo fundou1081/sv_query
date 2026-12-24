@@ -1209,10 +1209,12 @@ endmodule
         assert sub["resolution"] == "exact"
         loads = session.loads("a", module="top")
         assert loads["resolution"] == "exact"
-        # Bare duplicate leaf is genuinely ambiguous.
-        bare = session.drivers("a")
-        assert bare["resolution"] == "ambiguous"
-        assert bare["drivers"] == []
+        # Bare duplicate leaf is genuinely ambiguous -> structured failure
+        # (P217 C02: unknown/ambiguous target is ok:false, not count:0).
+        import pytest as _pytest
+        from sv_query.graph_session import SignalAmbiguousError
+        with _pytest.raises(SignalAmbiguousError):
+            session.drivers("a")
 
 
 def test_p1_consistency_missing_bit_is_unknown(tmp_path):

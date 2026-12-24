@@ -12,7 +12,7 @@ from importlib import metadata
 
 from sv_query.session import PACKAGE_VERSION
 
-GRAPH_SEMANTICS_VERSION = "85"  # P215.4f F2: typed formal frame + symbol-scope suppression
+GRAPH_SEMANTICS_VERSION = "86"  # P217 Q01: LSB-aligned ascending width-mismatch bit edges
 GRAPH_CAPABILITY = "graph"
 
 

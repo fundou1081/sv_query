@@ -445,16 +445,45 @@ class PathResolver:
         返回**最短跳数**的那一条 (可能经由实例节点而非模块内部); 要走遍所有
         路线 (含穿越模块内部) 用 `find_all_paths`。
 
+        [P217 I01] ``directed=True`` gains typed-bit endpoint normalization: if
+        no whole-node data path exists, the search expands ``src``/``dst`` into
+        their BIT_SELECT members (the same shared helper dataflow uses) and
+        returns the actual **data-edge** node path.  The returned path then may
+        start/end at a bit node (``path[0]``/``path[-1]`` differ from the
+        requested endpoints); callers must expose that explicitly.  Every
+        adjacent pair in the returned path is a data edge — BIT_SELECT is never
+        reported as a path segment (P158.1).
+
         Args:
             src/dst: 信号 id (如 "inst_demo.in_a" / "sub_adder.sum");
                      用 `svq graph nodes --json` 列可用 id。
         """
         if src == dst:
             return [src]
-        # [iter_268] 不再把 dst 规范化为"模块内部信号"(模块定义命名空间影子节点)。
-        # 旧实现 `dst_target = get_internal_signal(dst) or dst` 会让返回路径的
-        # **最后一项不等于用户请求的 dst** (POC 实测 65~78/120 个采样对端点漂移),
-        # 甚至越过 dst 继续走到影子节点。契约: 路径必须以 dst 结尾。
+        # Preserve the historical whole-node behavior (and the iter_268
+        # invariant "path ends at requested dst") whenever a direct data path
+        # exists.  Endpoint normalization is only a fallback.
+        path = self._bfs_first(src, {dst}, directed)
+        if path is not None or not directed:
+            return path
+        from .graph.bit_endpoints import bit_select_expand
+        src_candidates = [src]
+        src_candidates += [c for c in bit_select_expand(self.signal_graph, src)
+                           if c != src]
+        dst_candidates = {dst}
+        dst_candidates.update(bit_select_expand(self.signal_graph, dst))
+        for candidate in src_candidates:
+            targets = dst_candidates - {candidate}
+            if not targets:
+                continue
+            found = self._bfs_first(candidate, targets, directed)
+            if found is not None:
+                return found
+        return None
+
+    def _bfs_first(self, src: str, targets: set[str],
+                   directed: bool) -> list[str] | None:
+        """Shortest BFS from ``src`` to any node in ``targets``."""
         queue: deque[tuple[str, list[str]]] = deque([(src, [src])])
         visited = {src}
         while queue:
@@ -462,7 +491,7 @@ class PathResolver:
             for neighbor in self._neighbors(current, directed=directed):
                 if neighbor in visited:
                     continue
-                if neighbor == dst:
+                if neighbor in targets:
                     return path + [neighbor]
                 visited.add(neighbor)
                 queue.append((neighbor, path + [neighbor]))

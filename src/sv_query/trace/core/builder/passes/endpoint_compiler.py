@@ -230,10 +230,11 @@ def _compile_pair(graph, edge: TraceEdge) -> list[BitMapping] | None:
     dst_specs = endpoint_bit_specs(graph, edge.dst_end)
     if not src_specs or not dst_specs:
         return None
-    if _is_ascending(graph, edge.dst_end) and len(dst_specs) != len(src_specs):
-        # Width-mismatched ascending destinations pair in numeric/declaration
-        # order; equal-width ascending vectors stay same-index.
-        dst_specs = list(reversed(dst_specs))
+    # [P217 Q01] endpoint_bit_specs is already LSB-first for every declaration
+    # direction; numeric assignment is always LSB-aligned, so a plain zip plus
+    # a high-declared-bit fill is correct. Do NOT re-order destination specs
+    # here: reversing an ascending destination makes a width-mismatched
+    # ascending pair MSB-first (P0).
     precision = edge.precision
     comparable = not (_is_ascending(graph, edge.src_end)
                       or _is_ascending(graph, edge.dst_end))

@@ -89,7 +89,7 @@ def test_version_constants_pinned():
     assert GRAPH_SCHEMA_VERSION == "2.0"
     assert LEGACY_GRAPH_SCHEMA_VERSION == "1.0"
     assert CACHE_VERSION == "5.29"
-    assert GRAPH_SEMANTICS_VERSION == "85"
+    assert GRAPH_SEMANTICS_VERSION == "86"  # [P217 Q01] LSB-aligned ascending bit edges
     assert IR_VERSION == 3
 
 

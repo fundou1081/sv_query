@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Iterator
 
 import networkx as nx
 
+from .bit_endpoints import bit_select_expand
 from .contracts import data_edge_view, is_data_edge
 from .models import SignalGraph
 from .search_budget import SearchBudget
@@ -488,17 +489,9 @@ class DataFlowGraph:
 
             [P158.1] BIT_SELECT 是**结构边**: 只用于**位展开** (端点归一化),
             不作为数据路径的段。所以这里查的是**全图**, 而不是数据边视图。
+            [P217 I01] 复用唯一共享展开 helper。
             """
-            children = []
-            # BIT_SELECT 边的方向是: child → parent (如 byte_data[3:0] → byte_data)
-            # 所以我们需要找 signal 的前驱中有 BIT_SELECT 边的
-            if signal not in full_graph.nodes():
-                return children
-            for pred in full_graph.predecessors(signal):
-                edge = full_graph.get_edge(pred, signal)
-                if edge and edge.kind.name == "BIT_SELECT":
-                    children.append(pred)
-            return children
+            return bit_select_expand(full_graph, signal)
 
         # 获取总线的**位成员节点** (如 top.byte_data → top.byte_data[3:0])
         def _get_bit_select_members(signal):
@@ -512,14 +505,7 @@ class DataFlowGraph:
             让数据路径的**段**全部是数据边 (DRIVER/CONNECTION);
             BIT_SELECT 本身不作为路径的一段 (契约 §2.2)。
             """
-            members = []
-            if signal not in full_graph.nodes():
-                return members
-            for pred in full_graph.predecessors(signal):
-                edge = full_graph.get_edge(pred, signal)
-                if edge and edge.kind.name == "BIT_SELECT":
-                    members.append(pred)
-            return members
+            return bit_select_expand(full_graph, signal)
 
         # [FIX] 处理 struct 成员访问,如 pkt1.data → pkt2.data
         def _get_struct_parent_and_member(signal):

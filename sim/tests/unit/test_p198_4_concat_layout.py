@@ -189,5 +189,5 @@ def test_ascending_part_select_bit_fanin_drops_duplicate_aggregate(tmp_path):
         "endmodule\n")
     tracer = UnifiedTracer(sources={str(sv): sv.read_text()}, log_level="ERROR")
     tracer.build_graph()
-    assert {r.id for r in tracer.trace_fanin("top.y0[0]")} == {"top.a[5]"}
-    assert {r.id for r in tracer.trace_fanin("top.y0[1]")} == {"top.a[4]"}
+    assert {r.id for r in tracer.trace_fanin("top.y0[0]")} == {"top.a[4]"}  # [P217 Q01] Verilator: a[4]=1 -> y0[0]=1
+    assert {r.id for r in tracer.trace_fanin("top.y0[1]")} == {"top.a[5]"}  # [P217 Q01] Verilator: a[5]=1 -> y0[1]=1

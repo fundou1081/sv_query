@@ -48,6 +48,14 @@ def _graph_payload(graph) -> dict:
         loc = edge.get("source_location")
         if isinstance(loc, dict) and loc.get("file"):
             loc["file"] = _norm_path(str(loc["file"]))
+    # [P217 I02] The fingerprint tracks graph *content*, not serialization
+    # order. Canonicalize the edge list so an order-only change (I02) does not
+    # move graph_sha while a content change (Q01) still does. No edge is
+    # dropped or merged.
+    edges = data.get("edges")
+    if isinstance(edges, list):
+        edges.sort(key=lambda edge: json.dumps(edge, sort_keys=True,
+                                               ensure_ascii=False))
     return data
 
 

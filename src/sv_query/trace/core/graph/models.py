@@ -109,9 +109,15 @@ def _apply_provenance_family(graph, data, key, authority, authority_attr,
 def apply_snapshot_provenance(graph: "SignalGraph", data: dict) -> None:
     """Set provenance flags on ``graph`` from a snapshot payload.
 
-    The single loader-side decision (P2-22): an exact current marker is fresh;
-    anything missing/unknown/future is legacy.  ``SignalGraph.from_dict`` never
-    decides provenance by itself.
+    An exact current marker is fresh; anything missing/unknown/future is
+    legacy (P215.5 D11/I7 no-launder).  This is the single load-side decision
+    for every **public deserialization path** (``from_dict`` / ``from_json`` /
+    ``load_snapshot`` / ``SnapshotManager``); absence of a marker is exactly
+    what ``to_dict`` writes for a legacy graph, so a marker-less payload stays
+    legacy.  The warm-cache hydrate path is a separate, intentional
+    "fresh by cache identity" path (it re-stamps fresh after ``from_dict``);
+    a semantics change must bump ``GRAPH_SEMANTICS_VERSION`` so stale caches
+    miss.
     """
     for family in _PROVENANCE_FAMILIES:
         _apply_provenance_family(graph, data, *family)
@@ -552,6 +558,11 @@ class SignalGraph(nx.DiGraph):
         self.expression_ir_authority: str | None = EXPRESSION_IR_AUTHORITY
         self.legacy_expression_ir: bool = False
         self._connection_records = ConnectionRecordTable()
+        # [P217 I02] True edge-insertion order.  ``nx.edges()`` groups by node
+        # adjacency, not by the order edges were added, so serializing from it
+        # loses insertion order and reload reorders in-edges for a shared
+        # destination (order-sensitive consumers then pick different paths).
+        self._edge_sequence: list[TraceEdge] = []
 
     @property
     def connection_records(self) -> ConnectionRecordTable:
@@ -677,6 +688,7 @@ class SignalGraph(nx.DiGraph):
 
         # 添加新边到列表
         self._edge_data[key].append(edge)
+        self._edge_sequence.append(edge)
         # [V8.1 fix] 同步 TraceEdge 属性到 networkx 边, 供 viz_data_builder 使用
         # 注意: expression 可能包含大段源码 (三目等场景), 不传以避免膨胀
         super().add_edge(edge.src, edge.dst,
@@ -860,11 +872,11 @@ class SignalGraph(nx.DiGraph):
                 )
 
         edges_data = []
-        for src, dst in self.edges():
-            edges = self._edge_data.get((src, dst), [])
-            for edge in edges:
-                edges_data.append(
-                    {
+        # [P217 I02] Serialize in true edge-insertion order so a reload
+        # reproduces the live in-edge order (adjacency order would drift).
+        for edge in self._edge_sequence:
+            edges_data.append(
+                {
                         "src": edge.src,
                         "dst": edge.dst,
                         "kind": edge.kind.name if isinstance(edge.kind, EdgeKind) else str(edge.kind),
@@ -1121,6 +1133,11 @@ class SignalGraph(nx.DiGraph):
                         "SignalGraph.from_dict: expr_id does not match assignment "
                         f"{edge.assignment_id!r} on {edge.src} -> {edge.dst}")
 
+        # [P217 S01] Provenance is decided on every public deserialization
+        # path.  A marker-less payload (what to_dict writes for a legacy graph)
+        # must stay legacy; otherwise a to_json/from_json roundtrip launders
+        # legacy provenance to fresh.
+        apply_snapshot_provenance(graph, data)
         return graph
 
     def to_json(self, indent: int = 2) -> str:
@@ -1170,6 +1187,7 @@ class SignalGraph(nx.DiGraph):
             data = json.load(f)
         validate_snapshot_envelope(data)
         validate_graph_payload(data)
-        graph = cls.from_dict(data)
-        apply_snapshot_provenance(graph, data)
-        return graph
+        # ``from_dict`` is the public-roundtrip load-side provenance authority;
+        # it applies provenance from ``data``, so no second external decision is
+        # needed here.
+        return cls.from_dict(data)
