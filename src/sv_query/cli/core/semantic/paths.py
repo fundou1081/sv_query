@@ -24,6 +24,43 @@ from sv_query.trace.core.query.bit_projection import bit_projection_unknown
 from sv_query.trace.core.query.query_provenance import combine_unknown_payloads, unknown_dict
 
 
+def _projection_unknown_payload(tracer, spec, src, dst, src_id, dst_id,
+                                bit_info, directed, all_paths, canonical):
+    """P222 A08: unknown payload, consulted only when the search found nothing.
+
+    A proven data edge/path outranks the projection unknown; the unknown only
+    replaces a negative (``found:false``/empty) conclusion.
+    """
+    if not (spec.positional or spec.named):
+        return None
+    projection = bit_projection_unknown(tracer, (src_id, dst_id))
+    if projection is None:
+        return None
+    bit_info["coarse_fallback"] = True
+    payload = {
+        "ok": True, "src": src, "dst": dst,
+        "src_resolved": src_id, "dst_resolved": dst_id,
+        "bits": bit_info, "directed": directed,
+        "mode": "data" if directed else "structural",
+        "found": None, "hop_count": None, "path": None,
+        "query_unknown": unknown_dict(projection),
+    }
+    if all_paths:
+        payload.update({"count": 0, "truncated": False,
+                        "truncation_reason": "", "expansions": 0,
+                        "all_paths": []})
+    elif canonical:
+        payload.update({"canonical": True,
+                        "canonical_policy": "max_nodes_then_lexicographic",
+                        "candidate_count": 0, "candidate_truncated": False,
+                        "truncated": False, "truncation_reason": "",
+                        "expansions": 0})
+    else:
+        payload.update({"path_src": None, "path_dst": None,
+                        "endpoint_normalized": False})
+    return payload
+
+
 def paths_cmd(
     src: str = typer.Argument(..., help="起点信号 id (如 inst_demo.in_a)"),
     dst: str = typer.Argument(..., help="终点信号 id (如 inst_demo.add_out)"),
@@ -159,36 +196,9 @@ def paths_cmd(
              next=(f"sv_query graph nodes --filelist <filelist> "
                    f"--match {leaf} --json"))
 
-    # P222 A08: a bit endpoint's exactness is decided by the fanin authority
-    # (`drivers`), not layout.  An unsupported projection makes the result
-    # unknown instead of a confident found:false.
-    if spec.positional or spec.named:
-        projection = bit_projection_unknown(tracer, (src_id, dst_id))
-        if projection is not None:
-            bit_info["coarse_fallback"] = True
-            payload = {
-                "ok": True, "src": src, "dst": dst,
-                "src_resolved": src_id, "dst_resolved": dst_id,
-                "bits": bit_info, "directed": directed,
-                "mode": "data" if directed else "structural",
-                "found": None, "hop_count": None, "path": None,
-                "query_unknown": unknown_dict(projection),
-            }
-            if all_paths:
-                payload.update({"count": 0, "truncated": False,
-                                "truncation_reason": "", "expansions": 0,
-                                "all_paths": []})
-            elif canonical:
-                payload.update({"canonical": True,
-                                "canonical_policy": "max_nodes_then_lexicographic",
-                                "candidate_count": 0, "candidate_truncated": False,
-                                "truncated": False, "truncation_reason": "",
-                                "expansions": 0})
-            else:
-                payload.update({"path_src": None, "path_dst": None,
-                                "endpoint_normalized": False})
-            emit(data=payload, json_output=json_output, pretty=pretty)
-            return
+    # P222 A08: the projection unknown is consulted only after a search finds
+    # nothing (see the found:false branches below): a proven data edge/path
+    # outranks an unsupported projection, matching A01 and §3.1.
 
     def _endpoint_projection(path, want_src, want_dst):
         path_src = path[0] if path else None
@@ -203,6 +213,13 @@ def paths_cmd(
             edges = graph.get_edges(a, b)
             out.append(edge_evidence_dict(edges[0]) if edges else None)
         return out
+
+    def _unknown_if_empty(is_empty):
+        if not is_empty:
+            return None
+        return _projection_unknown_payload(
+            tracer, spec, src, dst, src_id, dst_id, bit_info,
+            directed, all_paths, canonical)
 
     if canonical and all_paths:
         fail("--canonical is mutually exclusive with --all", json_output, pretty)
@@ -220,6 +237,10 @@ def paths_cmd(
             directed=directed, max_expansions=max_expansions, deadline=deadline,
         )
         found = result.paths
+        unknown_payload = _unknown_if_empty(not found)
+        if unknown_payload is not None:
+            emit(unknown_payload, json_output, pretty)
+            return
         data = {"ok": True, "src": src, "dst": dst, "src_resolved": src_id,
                 "dst_resolved": dst_id, "bits": bit_info, "directed": directed,
                 "mode": mode,
@@ -248,6 +269,10 @@ def paths_cmd(
         candidates = result.paths
         # 确定性: 节点数最多, tie-break 用字典序最大; 不依赖图遍历顺序。
         best = max(candidates, key=lambda p: (len(p), tuple(p))) if candidates else None
+        unknown_payload = _unknown_if_empty(best is None)
+        if unknown_payload is not None:
+            emit(unknown_payload, json_output, pretty)
+            return
         data = {
             "ok": True, "src": src, "dst": dst, "src_resolved": src_id,
             "dst_resolved": dst_id, "bits": bit_info, "directed": directed,
@@ -273,6 +298,10 @@ def paths_cmd(
 
     one = resolver.find_path(src_id, dst_id, directed=directed,
                  )
+    unknown_payload = _unknown_if_empty(one is None)
+    if unknown_payload is not None:
+        emit(unknown_payload, json_output, pretty)
+        return
     path_src = one[0] if one else None
     path_dst = one[-1] if one else None
     endpoint_normalized = bool(

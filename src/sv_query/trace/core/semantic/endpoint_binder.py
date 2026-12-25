@@ -47,6 +47,11 @@ class EndpointBinder:
                 self.stats.missing_driver += 1
             return False
         if driver.unsupported:
+            # P222 A07 P2-2: a retargeted edge still carries a concrete
+            # resolved destination ref; bind its typed BitRef/RangeRef so the
+            # edge endpoint names the typed destination even though the
+            # driver summary stays unsupported.
+            self._bind_retargeted_destination(edge, driver)
             self.stats.unsupported += 1
             return False
         if self._skip_dynamic(edge, driver):
@@ -82,6 +87,21 @@ class EndpointBinder:
             self.stats.unsupported += 1
         else:
             self.stats.skipped += 1
+
+    def _bind_retargeted_destination(self, edge, driver) -> bool:
+        """Bind only the destination endpoint of a retargeted (A07) edge."""
+        if not (getattr(edge, "extra", None) or {}).get("retargeted_from"):
+            return False
+        if driver.dst_ref is None:
+            return False
+        binding = binding_for_ref(driver.dst_ref)
+        if binding is None:
+            return False
+        dst_end = self._dst_end(edge, binding.end)
+        if dst_end is None:
+            return False
+        edge.dst_end = dst_end
+        return True
 
     def _dst_end(self, edge, end):
         """A typed dst endpoint must name an existing edge.dst, not a summary."""

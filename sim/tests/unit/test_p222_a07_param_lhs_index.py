@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from sim.tests.unit.p222_helpers import FIX, drivers, loads, verify_bit
+from sv_query.trace.core.graph.endpoints import BitRef, RangeRef
 from sv_query.trace.unified_tracer import UnifiedTracer
 
 
@@ -20,6 +21,21 @@ def test_v1_graph_retargets_to_resolved_bit():
     graph = _graph("p1.sv")
     assert graph.get_edge("top.a", "top.y[2]") is not None
     assert graph.get_edge("top.a", "top.y[P]") is None
+
+
+def test_v1_placeholder_node_is_dropped():
+    # P2-1: the zero-degree raw placeholder must not survive the retarget.
+    graph = _graph("p1.sv")
+    assert "top.y[P]" not in set(graph.nodes())
+    assert "top.y[2]" in set(graph.nodes())
+
+
+def test_v1_retargeted_edge_has_typed_dst_end():
+    # P2-2: the retargeted DRIVER edge carries a typed BitRef destination.
+    graph = _graph("p1.sv")
+    edge = graph.get_edge("top.a", "top.y[2]")
+    assert isinstance(edge.dst_end, (BitRef, RangeRef))
+    assert edge.dst_end == BitRef("top.y", 2)
 
 
 def test_v1_drivers_target_unknown_dep_top_a():
@@ -51,3 +67,18 @@ def test_v8_symbolic_range_no_retarget():
     graph = _graph("prange.sv")
     assert graph.get_edge("top.a[5:4]", "top.y[3:2]") is not None
     assert verify_bit("top.a[4]", "top.y[2]", "prange.sv")["status"] == "unknown"
+
+
+def test_v3_ir_bearing_bit_source_not_false_exact():
+    # P2-3: `a[0] & 1'b0` is constant 0; a0 must not be reported as loading y0.
+    row = loads("ic.a[0]", "irconst.sv")
+    ids = {n["id"] for n in row["loads"]}
+    assert "ic.y0" not in ids
+
+
+def test_v3_irless_bit_copy_still_exact():
+    # Control: the IR-less/direct bit copy a[0]->z[0] stays an exact load.
+    row = loads("ic.a[0]", "irconst.sv")
+    ids = {n["id"] for n in row["loads"]}
+    assert ids == {"ic.z[0]"}
+    assert row.get("query_unknown") is None

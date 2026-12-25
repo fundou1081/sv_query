@@ -19,6 +19,9 @@ logger = logging.getLogger(__name__)
 
 #: P222 A05: single shared default for the verify_consistency op.
 #: Explicit ``[]`` / ``null`` still means "verify nothing" (C-259).
+# Comma-separated string (documented type, not a tuple): the Typer option
+# default must be a str and the semantic-regex gate forbids a new str.join at
+# this boundary. `verify_consistency` splits strings; do not iterate this.
 DEFAULT_CONSISTENCY_CHECKS = "reciprocity,bit,connection"
 
 

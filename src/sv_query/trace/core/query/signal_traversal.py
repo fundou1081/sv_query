@@ -1408,6 +1408,10 @@ class SignalTraversal(ExprBitMapper):
                             loads.append(n)
                             seen_ids.add(n.id)
                     continue
+                # An accepted IR that maps this bit to nothing (e.g. `a & 0`)
+                # means the source bit has no dependent load; never fall back
+                # to the coarse destination.
+                continue
 
             node = self.graph.get_node(succ)
             if (node and edge is not None and edge.source is None
@@ -1631,6 +1635,10 @@ class SignalTraversal(ExprBitMapper):
                 if mapped is None:
                     dep = [dst] if dst in self.graph.nodes() else []
                     _record_unknown(unknowns, kind or "legacy_expression_mapping", dep)
+                    continue
+                # An accepted IR mapping to no output bit (e.g. `a & 0`) has no
+                # dependent load; never fall back to the coarse destination.
+                if not mapped:
                     continue
                 if mapped:
                     missing = [m for m in mapped if self.graph.get_node(m) is None]

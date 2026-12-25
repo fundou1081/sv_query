@@ -560,14 +560,25 @@ class ExprBitMapper:
             return None, "unresolved_layout"
         from .query_provenance import classify_node
         dst_layout = classify_node(self.graph, dst_node)
-        # P222 A07: an accepted expression IR must be mapped, never shortcut to
-        # an exact bit answer.  The bit shortcut is reserved for IR-less direct
-        # copies (bit/const source or resolved src_end).
-        src_node_pre = self.graph.get_node(edge.src)
-        src_is_bus_pre = self._source_is_bus(src_node_pre)
-        if dst_layout.precision == "bit" and (
-                not getattr(edge, "expr_id", "") or not src_is_bus_pre):
+        if dst_layout.precision == "bit" and self._bit_dst_shortcut(edge):
             return [dst_id], None
+        return self._map_ir_dst_bits(edge, dst_id, dst_node, dst_layout, src_bit)
+
+    def _bit_dst_shortcut(self, edge) -> bool:
+        """A bit destination may shortcut only for an IR-less/plain copy.
+
+        P222 A07: any other accepted IR — e.g. `a & 1'b0` — must map through
+        the IR; a bus source with a symbolic `a[Q]` is not a plain exact copy
+        either, so it also maps.
+        """
+        if not getattr(edge, "expr_id", ""):
+            return True
+        if not self._plain_source_edge(edge):
+            return False
+        return not self._source_is_bus(self.graph.get_node(edge.src))
+
+    def _map_ir_dst_bits(self, edge, dst_id, dst_node, dst_layout, src_bit):
+        """Map a source bit through the edge's accepted expression IR."""
         dst_w = node_width(dst_node) or 0
         src_node = self.graph.get_node(edge.src)
         src_is_bus = self._source_is_bus(src_node)
@@ -580,7 +591,34 @@ class ExprBitMapper:
         mapped = input_output_bits(ir, edge.src, self._src_ir_bit(src_node, src_bit))
         if mapped is None:
             return None, "unsupported_expression_mapping"
+        mapped = self._drop_constant_output_bits(ir, mapped)
+        if dst_layout.precision == "bit":
+            # A bit destination names itself; the IR outcome decides presence
+            # (empty mapping = no dependency), not an extra ``[b]`` suffix.
+            return ([dst_id] if mapped else []), None
         return self._dst_bits_from_mapped(dst_id, dst_node, dst_w, mapped), None
+
+    @staticmethod
+    def _drop_constant_output_bits(ir, bits):
+        """Drop output bits a bitwise 0/1 operand forces to a literal.
+
+        ``a & 0`` has no output depending on ``a``; ``a | 1`` likewise.  Identity
+        literals (``&1``/``|0``) keep the mapped output.
+        """
+        from ..bit_mapping import constant_bits
+        root = ExprBitMapper._ir_root(ir)
+        keep = []
+        for b in bits:
+            consts = constant_bits(ir, b)
+            flags = _constant_flags(consts) if consts is not None else None
+            if flags is not None:
+                zero, ones = flags
+                if root.op == "And" and zero:
+                    continue
+                if root.op == "Or" and ones:
+                    continue
+            keep.append(b)
+        return keep
 
     def _expr_dst_bits(self, edge, src_bit: int):
         mapped, _kind = self._expr_dst_bits_outcome(edge, src_bit)

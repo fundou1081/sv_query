@@ -252,6 +252,13 @@ def _retargetable_resolved_id(edge, driver, dst_ref):
     return resolved_id
 
 
+def _drop_orphan_node(result, node_id) -> None:
+    """Remove a placeholder destination that no edge references any more."""
+    if any(e.src == node_id or e.dst == node_id for e in result.edges):
+        return
+    result.nodes[:] = [n for n in result.nodes if n.id != node_id]
+
+
 def _retarget_resolved_destination(edge, driver, dst_ref, result, module_name):
     """P222 A07: move an unresolved-RHS DRIVER edge to its typed destination."""
     resolved_id = _retargetable_resolved_id(edge, driver, dst_ref)
@@ -312,11 +319,13 @@ def _attach_driver_contract(assign, module, module_name, genvar_ctx,
         retargeted = _retarget_resolved_destination(
             edge, driver, dst_ref, result, module_name)
         if retargeted is not None:
+            old_dst = edge.dst
             if edge.extra is None:
                 edge.extra = {}
-            edge.extra["retargeted_from"] = edge.dst
+            edge.extra["retargeted_from"] = old_dst
             edge.dst = retargeted.dst
             driver = retargeted
+            _drop_orphan_node(result, old_dst)
         attach_resolved_driver(edge, driver)
 
 
