@@ -156,6 +156,20 @@ def _canonical_node(graph, node_id: str) -> str:
     return node.id if node is not None else node_id
 
 
+def _canonical_hop_conditions(graph, path, key_list):
+    sig = [set() for _ in range(max(0, len(key_list) - 1))]
+    pos = 0
+    for a, b in zip(path, path[1:], strict=False):
+        cb = _canonical_node(graph, b)
+        while pos + 1 < len(key_list) and key_list[pos + 1] != cb:
+            pos += 1
+        if pos + 1 >= len(key_list):
+            continue
+        sig[pos].update(getattr(e, "condition", "") or ""
+                        for e in graph.get_edges(a, b))
+    return tuple(tuple(sorted(s)) for s in sig)
+
+
 def _dedup_parent_bit_paths(graph, paths: list[list[str]]) -> list[list[str]]:
     """One structural path: prefer its typed bit projection over the bus duplicate."""
     best: dict[tuple[str, ...], tuple[int, list[str]]] = {}
@@ -167,10 +181,9 @@ def _dedup_parent_bit_paths(graph, paths: list[list[str]]) -> list[list[str]]:
             if not key_list or key_list[-1] != node:
                 key_list.append(node)
         # Distinct condition lanes are keyed separately so neither is dropped.
-        hop_conditions = tuple(
-            tuple(sorted({getattr(e, "condition", "") or ""
-                          for e in graph.get_edges(a, b)}))
-            for a, b in zip(path, path[1:], strict=False))
+        # Aggregate conditions onto the canonical node sequence so bit/bus
+        # duplicates with different raw hop counts still collapse.
+        hop_conditions = _canonical_hop_conditions(graph, path, key_list)
         key = (tuple(key_list), hop_conditions)
         score = sum(1 for n in path if getattr(graph.get_node(n), "parent", None))
         if key not in best:

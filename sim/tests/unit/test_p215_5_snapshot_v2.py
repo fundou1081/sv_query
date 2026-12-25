@@ -89,7 +89,7 @@ def test_version_constants_pinned():
     assert GRAPH_SCHEMA_VERSION == "2.0"
     assert LEGACY_GRAPH_SCHEMA_VERSION == "1.0"
     assert CACHE_VERSION == "5.29"
-    assert GRAPH_SEMANTICS_VERSION == "88"  # typed dst_end must name edge.dst
+    assert GRAPH_SEMANTICS_VERSION == "89"  # typed dst_end must name edge.dst
     assert IR_VERSION == 3
 
 

@@ -406,11 +406,11 @@ def test_c_cache_and_graph_semantics_identity_is_bumped():
     from sv_query.trace.unified_tracer import UnifiedTracer
 
     assert CACHE_VERSION == "5.29"
-    assert GRAPH_SEMANTICS_VERSION == "88"  # typed dst_end must name edge.dst
+    assert GRAPH_SEMANTICS_VERSION == "89"  # typed dst_end must name edge.dst
     entry = {"graph_data": {"nodes": []}, "module_graph_data": None,
              "manifest": {"capabilities": ["graph"], "graph_semantics": "73"}}
     assert UnifiedTracer._cache_entry_usable(entry, frozenset({"graph"})) is False
-    entry["manifest"]["graph_semantics"] = "88"
+    entry["manifest"]["graph_semantics"] = "89"
     assert UnifiedTracer._cache_entry_usable(entry, frozenset({"graph"})) is True
 
 

@@ -12,7 +12,7 @@ from importlib import metadata
 
 from sv_query.session import PACKAGE_VERSION
 
-GRAPH_SEMANTICS_VERSION = "88"  # P220 I05: typed dst_end must name edge.dst
+GRAPH_SEMANTICS_VERSION = "89"  # dynamic element edge tags its declared base
 GRAPH_CAPABILITY = "graph"
 
 

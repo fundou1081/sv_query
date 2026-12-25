@@ -250,6 +250,10 @@ def node_or_parent_dynamic(graph, node) -> bool:
         seen.add(getattr(cur, "id", None))
         if node_is_dynamic(cur):
             return True
+        # A static array element must not inherit its base's dynamic tag; the
+        # element itself is checked above, so dynamic reads still report true.
+        if (getattr(cur, "extra", None) or {}).get("array_element"):
+            return False
         parent = getattr(cur, "parent", None)
         cur = graph.get_node(parent) if graph is not None and parent else None
     return False

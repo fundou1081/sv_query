@@ -252,7 +252,9 @@ def _run_handler(
         raw_result = handler(request)
     except Exception as exc:
         code = getattr(exc, "error_code", None)
-        if not isinstance(code, str) or not code:
+        if (not isinstance(code, str) or not code
+                or (code not in _ERROR_TYPES
+                    and code != _errors.E_SNAPSHOT_NO_MIG)):
             code = E_HANDLER_FAILED
         return _failure(
             op, request_id, code,

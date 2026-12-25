@@ -627,6 +627,19 @@ def mark_dynamic_provenance(ctx: GraphBuildContext) -> None:
         if node.extra is None:
             node.extra = {}
         node.extra["dynamic"] = True
+    # A dynamic element edge also tags its declared base (contract C-190). The
+    # base tag is metadata for neighbor/dynamic detection; array-element value
+    # queries must not inherit it (see node_or_parent_dynamic).
+    for nid in data_seeds:
+        if not is_dynamic_id(nid):
+            continue
+        node = ctx.graph.get_node(nid)
+        base = getattr(node, "parent", None) if node is not None else None
+        base_node = ctx.graph.get_node(base) if base in graph_nodes else None
+        if base_node is not None:
+            if base_node.extra is None:
+                base_node.extra = {}
+            base_node.extra["dynamic"] = True
     for nid in control_seen:
         node = ctx.graph.get_node(nid)
         if node is None:
