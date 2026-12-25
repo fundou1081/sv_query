@@ -783,7 +783,13 @@ def driver_stats_outcome(graph, node_id: str | None, outcome=None) -> DriverStat
         srcs += len(facts)
         unconditional += len(facts)
     srcs = _reconcile_exact_count(srcs, outcome, stable)
-    return DriverStatsResult(srcs, unconditional >= 2, conditional,
+    multi = unconditional >= 2
+    if not multi and not conditional and outcome is not None:
+        exact_ids = {getattr(n, "id", None) for n in outcome.nodes} - {None}
+        exact_ids.discard(stable)
+        if len(exact_ids) >= 2:
+            multi = True
+    return DriverStatsResult(srcs, multi, conditional,
                              outcome.unknown if outcome is not None else None)
 
 

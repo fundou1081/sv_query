@@ -748,8 +748,9 @@ endmodule
     assert row["multi_driver"] is True
     assert "query_unknown" not in row
     deep = _fanin(sv, "top.y")
-    assert deep["driver_count"] == 1
-    assert deep["multi_driver"] is False
+    # [P223 Q04] distinct exact drivers excluding target/self: y=s[3] has 3.
+    assert deep["driver_count"] == 3
+    assert deep["multi_driver"] is True
     assert "query_unknown" not in deep
 
 
