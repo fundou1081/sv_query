@@ -28,17 +28,17 @@
 
 ## 计划修订
 
-plan revision : 199
+plan revision : 200
 last update : 2026-12-25
-last changed item : P220
+last changed item : P221
 
 ## 当前项
 
-current item : P221 post-P218 B4 CLI/session/docs P2 remediation + audit-hardening closure (目的: 关闭 C03–C11 + observations, 最终 full canonical/closure) [前置: P220] [复核: r199] <待做>
+current item : P221 post-P218 B4 CLI/session/docs P2 remediation + audit-hardening closure (目的: 关闭 C03–C11 + observations, 最终 full canonical/closure) [前置: P220] [复核: r200] <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P221 post-P218 B4 CLI/session/docs P2 remediation + audit-hardening closure（待做；P220 B3 已收口）。**
+**P221 post-P218 B4 CLI/session/docs P2 remediation + audit-hardening closure（待做；B4 merged 8b074b57..372536c8；gate 664 pass + static；WIP review pending；final full canonical pending）。**
 
 ```text
 前置     P220 B3 已完成；P221 是 P218 hardening 的最后 phase
@@ -1433,6 +1433,11 @@ current item : P221 post-P218 B4 CLI/session/docs P2 remediation + audit-hardeni
 > graph semantics 88，scheduler 505 pass + static。**P220 `<已完成>`**；
 > **P221** B4 CLI/session/docs + audit-hardening closure 当前。P216 blocked。
 
+> **计划修正（2026-12-25，P221 B4 gate green）**：B4 61893d19 + broad-gate fixes
+> (9ddfc6ac) + generated schema (302b3927) → main 372536c8。scheduler gate
+> **664 passed** + static PASS；oracle 20, contract 11。graph semantics 89；
+> WIP review pending；之后 final full canonical closure。
+
 ## 计划树
 
 P0 建图层与查询层的结构化拆分 <已完成>
@@ -2371,7 +2376,7 @@ P158 review remediation backlog <已完成>
 -- P158.12.7 skills 文档漂移（命令面 39+6；可参考 replay/agent-3530f163 旁路分支内容重做） <已完成>
 
 
-P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r199] <阻塞>
+P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r200] <阻塞>
   合并证据包 1 (原 P193.10): 2–3 个异构 trial users + feedback loop（前置 P193.1–P193.9 已完成）
   合并证据包 2 (原 P210.1): complete external fixtures（SPI snapshot、OpenTitan tlul generated file）
   合并证据包 3 (原 P194.5d): defensible external benchmark harness + real token measurement（P194.5h 已完成，外部 benchmark/charter 仍需外部输入）
@@ -2411,7 +2416,7 @@ P219 post-P218 B2 snapshot/IR/cache P2 remediation (目的: 关闭 S02–S05 并
 P220 post-P218 B3 structural/path/dataflow P2 remediation (目的: 关闭 I03–I07 + --all endpoint fields; 设计 §8.4/§8.5) [前置: P219] [复核: r198] <已完成>
   设计: docs/dev/P218_AUDIT_HARDENING.md §8.4–8.5 (I03 I04 I05 I06 I07 + --all/--canonical field parity)
 
-P221 post-P218 B4 CLI/session/docs P2 remediation + audit-hardening closure (目的: 关闭 C03–C11 + observations, 最终 full canonical/closure) [前置: P220] [复核: r199] <待做>
+P221 post-P218 B4 CLI/session/docs P2 remediation + audit-hardening closure (目的: 关闭 C03–C11 + observations, 最终 full canonical/closure) [前置: P220] [复核: r200] <待做>
   设计: docs/dev/P218_AUDIT_HARDENING.md §8.3/§8.0; 24 P2 fully triaged across P218–P221
 
 ## 已完成（保留最近记录，便于核查上一轮）
