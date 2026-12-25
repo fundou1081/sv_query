@@ -112,6 +112,7 @@
 | [validation/reviews/2026-12-25_674abb02_p222_design.md](validation/reviews/2026-12-25_674abb02_p222_design.md) | **P222 design review r1**: NOT READY; P0=0/P1=3/P2=12 |
 | [validation/reviews/2026-12-25_afd7de6b_p222_design_rereview.md](validation/reviews/2026-12-25_afd7de6b_p222_design_rereview.md) | **P222 design re-review r2**: NOT READY; P0=0/P1=1/P2=3; A03 contained slice; r3 |
 | [validation/reviews/2026-12-25_1d8d2f85_p222_design_rereview3.md](validation/reviews/2026-12-25_1d8d2f85_p222_design_rereview3.md) | **P222 design re-review r3**: READY WITH CAVEATS; P0=0/P1=0/P2=2; gate open |
+| [validation/reviews/2026-12-25_357fe34b_p222_wip.md](validation/reviews/2026-12-25_357fe34b_p222_wip.md) | **P222 WIP review**: NOT READY; P0=0/P1=1/P2=6; A08 precedence bug |
 | [validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_COMMON.md](validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_COMMON.md) | audit: common workflows |
 | [validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_CORNER.md](validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_CORNER.md) | audit: semantic corner cases |
 | [validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_LONGCHAIN.md](validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_LONGCHAIN.md) | audit: long chains / scale |
