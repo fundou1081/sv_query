@@ -39,7 +39,7 @@
 
 ```text
 canonical:  4746 passed / 0 failed / 126 deselected / 0 unexecuted (P222 closure; static all pass)
-            (last full canonical gate = P222 closure; frozen f7805341; closure HEAD 9311c7d9)
+            (last full canonical gate = P222 closure; frozen f7805341; closure HEAD 0a9f6613)
 cache:      5.29 / graph semantics 90 / snapshot 2.0 (P222 closed); final gate 4746 passed + static pass
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```

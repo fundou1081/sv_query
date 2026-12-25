@@ -1,6 +1,6 @@
 # P222 — post-P221 practical-use audit P0/P1 fix design card (r3)
 
-Status: **DESIGN ONLY (r3) — not implemented, not reviewed-to-close, not closed.**
+Status: **CLOSED at 0a9f6613 (code freeze f7805341); independent closure review READY WITH CAVEATS P0=0/P1=0/P2=3.**
 Revision: **r3** revises r2 after independent design re-review r2 (`afd7de6b`,
 NOT READY P0=0/P1=1/P2=3; report
 `docs/validation/reviews/2026-12-25_afd7de6b_p222_design_rereview.md`). r2 in turn

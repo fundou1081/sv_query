@@ -34,7 +34,7 @@ last changed item : P222
 
 ## 当前项
 
-current item : P223 post-P221 practical-use audit low-risk triage + hardening (目的: 19 low-risk + P221 residuals; common/corner/long-chain regression gates; 最终 closure) [前置: P222] [复核: r218] <待做>
+current item : P223 post-P221 practical-use audit low-risk triage + hardening (目的: 19 low-risk + P221/P222 residuals B20–B23; common/corner/long-chain regression gates; 最终 closure) [前置: P222] [复核: r218] <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
