@@ -8,12 +8,12 @@ from sv_query.trace.core.cache.build_identity import (
 
 
 def test_graph_semantics_version_is_bumped():
-    assert GRAPH_SEMANTICS_VERSION == "89"
+    assert GRAPH_SEMANTICS_VERSION == "90"
 
 
 def test_graph_semantics_changes_cache_key_and_manifest():
     old = BuildIdentity(source_hash="deadbeef", graph_semantics="85")
-    new = BuildIdentity(source_hash="deadbeef", graph_semantics="89")
+    new = BuildIdentity(source_hash="deadbeef", graph_semantics="90")
     assert old.key() != new.key()
     assert old.manifest()["graph_semantics"] == "85"
-    assert new.manifest()["graph_semantics"] == "89"
+    assert new.manifest()["graph_semantics"] == "90"

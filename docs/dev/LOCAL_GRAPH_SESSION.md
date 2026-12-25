@@ -114,6 +114,10 @@ same code. `dataflow` endpoint parity remains P194.5h.
 `verify_consistency` returns a report, not a claim result:
 `{verified,coverage_complete,unknown_checks,checks[]}`; each check has
 `status: pass|fail|unknown`. It has no top-level `status` or `machine`.
+The default (absent `checks` key) is all three checks
+(`reciprocity,bit,connection`), identical to the CLI. An explicit `[]` **or an
+explicit `null`** verifies nothing (`verified:false`, `coverage_complete:false`);
+an explicit subset (e.g. `["connection"]`) runs only that subset.
 
 `request_id`, when supplied, is echoed. `op` is omitted only when the request
 cannot be parsed (parse/startup errors); refresh/handler failures echo it. One

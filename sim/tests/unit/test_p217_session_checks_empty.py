@@ -28,9 +28,17 @@ def test_explicit_empty_checks_verifies_nothing(session):
     assert result["coverage_complete"] is False
 
 
-def test_absent_checks_defaults_to_connection(session):
+def test_absent_checks_defaults_to_all_checks(session):
+    # P222 A05: absent key uses the shared default (all three checks).
     result = session.handlers()["verify_consistency"]({})
-    assert "connection" in {c["check"] for c in result["checks"]}
+    assert {c["check"] for c in result["checks"]} == {
+        "reciprocity", "bit_mapping", "connection"}
+
+
+def test_explicit_null_checks_verifies_nothing(session):
+    result = session.handlers()["verify_consistency"]({"checks": None})
+    assert result["checks"] == []
+    assert result["verified"] is False
 
 
 def test_unknown_target_raises_not_found(session):

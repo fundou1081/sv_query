@@ -17,6 +17,11 @@ from .query_provenance import UNKNOWN_RESOLUTIONS, classify_node, resolve_target
 logger = logging.getLogger(__name__)
 
 
+#: P222 A05: single shared default for the verify_consistency op.
+#: Explicit ``[]`` / ``null`` still means "verify nothing" (C-259).
+DEFAULT_CONSISTENCY_CHECKS = ("reciprocity", "bit", "connection")
+
+
 class SessionQueryError(ValueError):
     """A malformed/unresolvable request, not a handler failure."""
 
@@ -147,7 +152,7 @@ def _consistency_signal_target(graph, signal):
     return [resolved], ""
 
 
-def verify_consistency(tracer, checks=("connection",), signal=None,
+def verify_consistency(tracer, checks=DEFAULT_CONSISTENCY_CHECKS, signal=None,
                        max_nodes=200, full=False) -> dict:
     """Consistency checks shared with CLI: reciprocity/bit/connection."""
     graph = tracer.get_graph()

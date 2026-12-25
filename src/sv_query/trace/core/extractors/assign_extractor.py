@@ -35,7 +35,7 @@
 # 难以归因回归。已单独记录, 建议 Step 4b 处理。
 # ==============================================================================
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable
 
 from ..ast_utils import kind_matches, unwrap
@@ -211,6 +211,39 @@ def _edge_resolved_ref(edge, meta, resolved, result):
     return ref
 
 
+def _retarget_resolved_destination(edge, driver, dst_ref, result, module_name):
+    """P222 A07: move an unresolved-RHS DRIVER edge to its typed destination.
+
+    Only the audited class is retargeted: the RHS is unresolved (driver carries
+    an ``unsupported`` reason), the resolved LHS select is concrete numeric, the
+    resolved id differs from the raw id and is (or is made) a real node.  A
+    literal-RHS assignment (``y[P]=a[4]``) resolves its driver and therefore
+    keeps its already-correct typed child (no duplicate edge); a symbolic range
+    (``select=('range',None,2)``) is never retargetable.
+    """
+    if driver is None or dst_ref is None:
+        return None
+    if not getattr(driver, "unsupported", ""):
+        return None
+    select = getattr(dst_ref, "select", None)
+    if not select or len(select) < 3:
+        return None
+    if select[0] not in ("bit", "range"):
+        return None
+    if not isinstance(select[1], int) or not isinstance(select[2], int):
+        return None
+    resolved_id = getattr(dst_ref, "id", "")
+    if not resolved_id or resolved_id == edge.dst:
+        return None
+    if not any(n.id == resolved_id for n in result.nodes):
+        result.nodes.append(TraceNode(
+            id=resolved_id, name=_relative_id(resolved_id, module_name),
+            module=module_name, kind=NodeKind.SIGNAL,
+            width=tuple(dst_ref.width) if dst_ref.width else None,
+            is_signed=dst_ref.signed))
+    return replace(driver, dst=resolved_id)
+
+
 def _attach_driver_contract(assign, module, module_name, genvar_ctx,
                            result, start: int, *, h) -> None:
     """Attach ResolvedDriver metadata to existing assign edges.
@@ -245,16 +278,24 @@ def _attach_driver_contract(assign, module, module_name, genvar_ctx,
                     direct_copy=driver.direct_copy,
                     unsupported="lhs_not_single_ref",
                     segments=driver.segments)
-            attach_resolved_driver(edge, driver)
         elif repeat is not None:
-            attach_resolved_driver(edge, ResolvedDriver(
+            driver = ResolvedDriver(
                 dst=edge.dst, dst_ref=dst_ref, condition=edge.condition,
-                source_text=resolved.source_text, segments=segments))
+                source_text=resolved.source_text, segments=segments)
         else:
-            attach_resolved_driver(edge, ResolvedDriver(
+            driver = ResolvedDriver(
                 dst=edge.dst, dst_ref=dst_ref, condition=edge.condition,
                 source_text=resolved.source_text,
-                unsupported="unresolved_source"))
+                unsupported="unresolved_source")
+        retargeted = _retarget_resolved_destination(
+            edge, driver, dst_ref, result, module_name)
+        if retargeted is not None:
+            if edge.extra is None:
+                edge.extra = {}
+            edge.extra["retargeted_from"] = edge.dst
+            edge.dst = retargeted.dst
+            driver = retargeted
+        attach_resolved_driver(edge, driver)
 
 
 def _apply_assignment_location(result, start: int, location) -> None:

@@ -13,6 +13,7 @@ import networkx as nx
 from ..graph import contracts
 from ..graph.models import EdgeKind, NodeKind
 from ..semantic.driver_contract import get_resolved_driver
+from .bit_projection import bit_projection_unknown
 from .connection_provenance import connection_claim_unknown
 from .expr_bit_mapping import packed_member_has_unknown_parent_mapping
 from .query_provenance import (
@@ -801,7 +802,17 @@ def verify_bit(tracer, graph, claim: dict, resolve) -> dict:
         unknown = _bit_node_unknown(claim, graph, nid)
         if unknown is not None:
             return unknown
-    return _bit_edge_result(claim, graph, sid, tid)
+    result = _bit_edge_result(claim, graph, sid, tid)
+    if result.get("status") != "verified":
+        # P222 A01: exactness of a bit relation is decided by the same fanin
+        # authority `drivers` uses; an unsupported projection outranks a
+        # contradicted verdict.  Consult BOTH endpoints (parity with A08).
+        projection = bit_projection_unknown(tracer, (sid, tid))
+        if projection is not None:
+            return claim_result(claim, "unknown", reason=projection.reason,
+                                unknown_kind=projection.kind,
+                                query_unknown=projection)
+    return result
 
 
 def verify_claim(tracer, claim: object, resolve) -> dict:

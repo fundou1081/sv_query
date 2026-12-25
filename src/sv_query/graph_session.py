@@ -397,7 +397,7 @@ class GraphSession:
         except ClaimValidationError as exc:
             raise InvalidClaimError(str(exc)) from None
 
-    def verify_consistency(self, *, checks=("connection",), signal=None,
+    def verify_consistency(self, *, checks=session_ops.DEFAULT_CONSISTENCY_CHECKS, signal=None,
                            max_nodes: int = 200, full: bool = False) -> dict:
         self._ensure_open()
         self._require_mig()
@@ -448,11 +448,12 @@ class GraphSession:
             return self.verify_claim(request.get("claim"))
 
         def verify_consistency(request):
-            # [P217 C01] Distinguish an absent key (default connection) from an
-            # explicitly selected empty set (verify nothing).
+            # [P217 C01 / P222 A05] An absent key uses the shared default
+            # (all checks); explicit ``[]`` / ``null`` verify nothing.
             missing = object()
             raw_checks = request.get("checks", missing)
-            checks = ("connection",) if raw_checks is missing else raw_checks
+            checks = (session_ops.DEFAULT_CONSISTENCY_CHECKS
+                      if raw_checks is missing else raw_checks)
             checks = () if checks is None else checks
             return self.verify_consistency(
                 checks=checks,

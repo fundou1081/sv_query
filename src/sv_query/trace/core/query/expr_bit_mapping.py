@@ -560,7 +560,13 @@ class ExprBitMapper:
             return None, "unresolved_layout"
         from .query_provenance import classify_node
         dst_layout = classify_node(self.graph, dst_node)
-        if dst_layout.precision == "bit":
+        # P222 A07: an accepted expression IR must be mapped, never shortcut to
+        # an exact bit answer.  The bit shortcut is reserved for IR-less direct
+        # copies (bit/const source or resolved src_end).
+        src_node_pre = self.graph.get_node(edge.src)
+        src_is_bus_pre = self._source_is_bus(src_node_pre)
+        if dst_layout.precision == "bit" and (
+                not getattr(edge, "expr_id", "") or not src_is_bus_pre):
             return [dst_id], None
         dst_w = node_width(dst_node) or 0
         src_node = self.graph.get_node(edge.src)
@@ -608,6 +614,13 @@ class ExprBitMapper:
     @staticmethod
     def copy_source_covers_bit(edge, src_node, dst_node,
                                dst_physical_bit: int):
+        # P222 A06a: the copy-range heuristic is meaningless for an edge that
+        # carries an expression IR.  Returning False there would silently drop
+        # the parent-bus candidate before the IR mapping can report unknown.
+        # Proven False is reserved for IR-less direct copies (zero/truncation
+        # fill is a graph fact for those).
+        if getattr(edge, "expr_id", ""):
+            return None
         src_info = getattr(edge, "source", None)
         if src_info is None or src_node is None or dst_node is None:
             return None

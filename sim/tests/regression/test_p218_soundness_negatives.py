@@ -107,3 +107,42 @@ def test_q07_packed_multidim_pin():
     claim = _claim("mdim2.sv",
                    {"type": "driver", "signal": "top.y[0]", "driver": "top.d"})
     assert claim["status"] != "verified"
+
+
+# [P222 A06] Depth-1 pruning must not turn an unsupported projection into an
+# exact answer.  These rows mirror the no-depth Q07 pins above.
+def _drivers_depth(name: str, signal: str, depth: int) -> dict:
+    proc = subprocess.run(
+        [sys.executable, "run_cli.py", "drivers", signal, "--file",
+         str(FIX / name), "--depth", str(depth), "--json", "-q"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert proc.returncode == 0, proc.stderr[-600:]
+    return json.loads(proc.stdout)["result"]["signals"][0]
+
+
+def test_p222_depth1_unsupported_projection_unknown():
+    fix = ROOT / "sim/tests/fixtures/p222"
+    cases = ((FIX / "mdim2.sv", "top.y[1]"), (fix / "sext2.sv", "top.q[7]"))
+    for path, signal in cases:
+        proc = subprocess.run(
+            [sys.executable, "run_cli.py", "drivers", signal, "--file",
+             str(path), "--depth", "1", "--json", "-q"],
+            cwd=ROOT, capture_output=True, text=True, timeout=120)
+        assert proc.returncode == 0, proc.stderr[-600:]
+        row = json.loads(proc.stdout)["result"]["signals"][0]
+        assert row.get("query_unknown", {}).get("kind") == \
+            "unsupported_expression_mapping", signal
+        assert row.get("precision") != "bit", signal
+
+
+def test_p222_chain_mdim_depth_boundary_unknown():
+    fix = ROOT / "sim/tests/fixtures/p222"
+    for depth in (2, 3):
+        proc = subprocess.run(
+            [sys.executable, "run_cli.py", "drivers", "top.y[1]", "--file",
+             str(fix / "chain_mdim.sv"), "--depth", str(depth), "--json", "-q"],
+            cwd=ROOT, capture_output=True, text=True, timeout=120)
+        assert proc.returncode == 0, proc.stderr[-600:]
+        row = json.loads(proc.stdout)["result"]["signals"][0]
+        assert row.get("query_unknown", {}).get("kind") == \
+            "unsupported_expression_mapping", depth

@@ -119,9 +119,18 @@ dataflow analyze        → 不生成该路径、不报 latency_cycles
    - 可选 wall-clock timeout；
    - 达到上限时返回 `truncated:true` + `truncation_reason`。
 2. 不允许用“降低默认 depth”假装有界；depth 不是 work budget。
-3. 超限时**不能**返回 `found:false`；必须返回：
+3. 超限/未查完时**不能**返回 `found:false`；必须返回：
    - `ok:false` + `unknown_kind:"search_budget_exhausted"`，或
    - `found:true` + `truncated:true`（如果已找到部分证据）。
+   - P222 A04 口径：预算 reason 的封闭集合是
+     `deadline_reached | max_expansions_reached | max_paths_reached |
+     max_depth_reached`；被剪枝且无路径时 dataflow 返回
+     `is_reachable:null + truncated:true + 对应 reason`（`search_budget_exhausted`
+     仅是产生 query-unknown 的表面上的 umbrella kind，不是 dataflow reason 字符串）。
+3.1 **位投影优先于负结论 (P222 A01/A08)**：位级 claim/path 的精确性只由
+   `bit_projection_outcome`（与 `drivers` 同源的 fanin authority）决定，不能只看
+   endpoint `classify_node`。`unknown(kind,deps)` 优先于 `contradicted`/`found:false`：
+   当任一 endpoint 的投影 unsupported 时，结果必须是 unknown，不得断言不存在。
 4. 无向 `paths` 默认是危险模式，必须文案+输出双重提示；大图应引导 `--directed`。
 5. 所有长查询必须有明确上界；没有上界的查询视为缺陷。
 

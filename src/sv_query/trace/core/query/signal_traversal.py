@@ -211,6 +211,15 @@ class SignalTraversal(ExprBitMapper):
         """
         # ① depth / 命名空间 / 节点存在性（含位查询回退）
         if max_depth is not None and current_depth >= max_depth:
+            # P222 A06b: do not let a depth prune turn an unsupported
+            # projection into an exact-empty answer.  Probe the boundary for
+            # the same unknown the full recursion would have recorded; never
+            # append drivers or recurse here.
+            if (signal_id in self.graph.nodes()
+                    and (not scope_prefix
+                         or self._in_scope(signal_id, scope_prefix))):
+                self._probe_depth_boundary_unknowns(
+                    signal_id, bit_filter, unknowns)
             return
         if scope_prefix and not self._in_scope(signal_id, scope_prefix):
             return
@@ -687,6 +696,46 @@ class SignalTraversal(ExprBitMapper):
                                        (LiteralRef, RepeatRef))):
                     return True
         return False
+
+    def _probe_depth_boundary_unknowns(self, signal_id, bit_filter,
+                                       unknowns=None) -> None:
+        """P222 A06b: record the unsupported-projection unknown at a depth gate.
+
+        Mirrors the suppression and mapping of the normal per-bit path
+        (``_trace_parent_bit_drivers`` / direct driver plan) without appending
+        drivers or extending depth.  Only an edge that carries an expression IR
+        can be unsupported here; IR-less direct copies keep their exact answer.
+        """
+        if unknowns is None:
+            return
+        node = self.graph.get_node(signal_id)
+        if node is None:
+            return
+        bit = bit_filter if bit_filter is not None else self._bit_index_of(signal_id)
+        if bit is None:
+            return
+        parent = getattr(node, "parent", None)
+        for candidate in bit_driver_candidates(self.graph, signal_id, bit):
+            psrc, pedge = candidate.src, candidate.edge
+            if candidate.owner == "bit":
+                if not getattr(pedge, "expr_id", ""):
+                    continue
+                mapped, kind = self._expr_source_bits_outcome(
+                    pedge, signal_id, bit)
+            elif candidate.owner == "parent":
+                if has_typed_child_from(self.graph, signal_id, pedge,
+                                        parent=parent):
+                    continue
+                if direct_edge_superseded(self.graph, signal_id, pedge):
+                    continue
+                mapped, kind = self._expr_source_bits_outcome(
+                    pedge, pedge.dst, bit)
+            else:
+                continue
+            if mapped is None:
+                dep = [psrc] if psrc in self.graph.nodes() else []
+                _record_unknown(
+                    unknowns, kind or "legacy_expression_mapping", dep)
 
     def _trace_parent_bit_drivers(self, signal_id, drivers, seen_ids,
                                   current_depth, max_depth, allow_cross_module,
@@ -1214,6 +1263,58 @@ class SignalTraversal(ExprBitMapper):
                 out.append(nid)
         return out
 
+    def _static_slice_children(self, signal_id: str) -> list[str]:
+        """P222 A03: direct static part-select slices of a bus.
+
+        These are the bus's incoming ``BIT_SELECT`` predecessors with a static
+        (non-dynamic, non-member/element) layout.  Maximality is not a filter:
+        slices contained in or overlapping another slice still own consumers.
+        """
+        out: list[str] = []
+        seen: set[str] = set()
+        for src in self.graph.predecessors(signal_id):
+            if src == signal_id or src in seen:
+                continue
+            edge = self.graph.get_edge(src, signal_id)
+            if edge is None or edge.kind != EdgeKind.BIT_SELECT:
+                continue
+            node = self.graph.get_node(src)
+            if node is None or getattr(node, "parent", None) != signal_id:
+                continue
+            if getattr(node, "parent_bit_start", None) is None:
+                continue
+            extra = node.extra or {}
+            if (extra.get("packed_member") or extra.get("array_element")
+                    or extra.get("struct_member") or is_dynamic_index(src)):
+                continue
+            seen.add(src)
+            out.append(src)
+        return out
+
+    def _project_load_to_bus(self, node_id: str, queried_bus: str) -> str:
+        """Project a bit/slice load up to its real bus parent (A03).
+
+        Only a plain bit/slice child of a bus is promoted; member/element and
+        dynamic ancestors keep their own granularity.  Never promotes to the
+        queried bus itself.
+        """
+        node = self.graph.get_node(node_id)
+        if node is None:
+            return node_id
+        extra = node.extra or {}
+        if (extra.get("packed_member") or extra.get("array_element")
+                or extra.get("struct_member") or is_dynamic_index(node_id)):
+            return node_id
+        parent = getattr(node, "parent", None)
+        if not parent or parent == queried_bus:
+            return node_id
+        parent_node = self.graph.get_node(parent)
+        if parent_node is None:
+            return node_id
+        if classify_node(self.graph, parent).precision == "bus":
+            return parent
+        return node_id
+
     def _structural_concat_child_covers(self, src: str, dst: str) -> bool:
         """A structural coarse concat edge is represented by its bit child."""
         for nid in self.graph.nodes():
@@ -1336,6 +1437,19 @@ class SignalTraversal(ExprBitMapper):
                 if node.id not in seen_ids:
                     loads.append(node)
                     seen_ids.add(node.id)
+        if bit_index is None:
+            for child in self._static_slice_children(signal_id):
+                for node in self._find_loads(
+                        child, allowed_kinds=allowed_kinds,
+                        allow_cross_module=allow_cross_module,
+                        scope_prefix=scope_prefix, bit_index=None,
+                        unknowns=unknowns):
+                    projected = self._project_load_to_bus(node.id, signal_id)
+                    pnode = self.graph.get_node(projected)
+                    if (pnode is not None and pnode.id not in seen_ids
+                            and self._in_scope(pnode.id, scope_prefix)):
+                        loads.append(pnode)
+                        seen_ids.add(pnode.id)
         return loads
 
     def _collect_all_loads(self, signal_id: str, max_depth: int | None = None,
@@ -1371,6 +1485,25 @@ class SignalTraversal(ExprBitMapper):
                                         allow_cross_module=allow_cross_module,
                                         scope_prefix=scope_prefix,
                                         bit_index=None, unknowns=unknowns)
+        if bit_index is None:
+            # A03: a direct BIT_SELECT slice child is at depth 1 of the queried
+            # bus, so recurse it with the remaining budget (never reset to 0).
+            child_depth = None if max_depth is None else max_depth - 1
+            for child in self._static_slice_children(signal_id):
+                if child in seen_ids or child_depth is not None and child_depth < 0:
+                    continue
+                sub = self._collect_all_loads(
+                    child, max_depth=child_depth, allowed_kinds=allowed_kinds,
+                    allow_cross_module=allow_cross_module,
+                    scope_prefix=scope_prefix, bit_index=None,
+                    unknowns=unknowns)
+                for node in sub:
+                    projected = self._project_load_to_bus(node.id, signal_id)
+                    pnode = self.graph.get_node(projected)
+                    if (pnode is not None and pnode.id not in seen_ids
+                            and self._in_scope(pnode.id, scope_prefix)):
+                        loads.append(pnode)
+                        seen_ids.add(pnode.id)
         return loads
 
     def _trace_loads_recursive(

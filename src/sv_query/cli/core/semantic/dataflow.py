@@ -151,6 +151,9 @@ def analyze(
 
     log_level: str = typer.Option("WARNING", "--log-level", help="Compiler log level (DEBUG/INFO/WARNING/ERROR)"),
     max_paths: int = typer.Option(100, "--max-paths", "-n", help="Maximum number of paths to return"),
+    max_depth: int = typer.Option(
+        50, "--max-depth",
+        help="[P222 A04] 路径边数上限; 到限且无路径时返回 is_reachable=null + truncated"),
     max_expansions: int = typer.Option(
         200_000, "--max-expansions",
         help="[P158.11.2b] 搜索 work budget (考察的出边数); 耗尽时返回 truncated, 无路径时为 unknown"),
@@ -240,7 +243,7 @@ def analyze(
                        "bits": bits,
                        "file": str(file) if file else None, "filelist": filelist,
                        "from_snapshot": from_snapshot,
-                       "max_paths": max_paths, "max_expansions": max_expansions,
+                       "max_paths": max_paths, "max_depth": max_depth, "max_expansions": max_expansions,
                        "timeout": timeout_s, "evidence": evidence},
             "result": result_payload,
             "errors": [],
@@ -255,7 +258,8 @@ def analyze(
     main_started = time.monotonic()
     try:
         result = dfg.analyze(from_id, to_id, max_paths=max_paths,
-                             max_expansions=max_expansions, timeout_s=timeout_s)
+                             max_expansions=max_expansions, timeout_s=timeout_s,
+                             max_depth=max_depth)
     except ValueError as e:
         # [ADD 2026-06-11 Req-11] 信号名不存在的友好错误 (Issue 20)
         # ValueError 已含 hint 和 available signals, 不暴露 traceback
@@ -303,7 +307,8 @@ def analyze(
         "params": {"from_signal": from_signal, "to_signal": to_signal, "bits": bits,
                    "file": str(file) if file else None, "filelist": filelist,
                    "from_snapshot": from_snapshot,
-                   "max_paths": max_paths, "max_expansions": max_expansions,
+                   "max_paths": max_paths, "max_depth": max_depth,
+                   "max_expansions": max_expansions,
                    "timeout": timeout_s, "evidence": evidence},
         "result": {
             "from_signal": result.from_signal,

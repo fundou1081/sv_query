@@ -329,6 +329,14 @@ pyslang 11 **能**报 `MissingTimeScale`，但条件是**混合设计**：
 > **P218 Q03 表达式 IR 覆盖**：`~^`（Xnor）与 `{2{a}}`（RepeatRef）目前在
 > 表达式 IR 中解析为 `Unknown`，位查询保持 explicit unknown，绝不当精确；
 > 记为 P219 解析器 follow-up（contract matrix `q03_xnor`/`q03_repeatref`）。
+>
+> **P222 位投影口径（A01/A03/A06/A07/A08）**：含表达式 IR 的参数化索引/
+> repeat/part-select 在低 depth、总线 `loads`、`verify claim bit`、`paths --bits`
+> 上都返回 explicit `unsupported_expression_mapping` unknown，绝不 `contradicted`
+> / `found:false` / 空集。`loads a` 现聚合直接静态 part-select 切片（含被包含/
+> 重叠切片）到其真实总线父；A07 的 `y[P]=a[Q]` 会把 DRIVER 边重定向到已解析的
+> 具体 `y[2]`，但符号范围（`y[P+:2]`）与字面 RHS 保持既有精确边不动。参数常量
+> 代换仍是后续 feature，P222 只保证 sound unknown。
 
 ### 4. 测试已知失败（2026-07-29 历史快照 — 不代表当前状态）
 

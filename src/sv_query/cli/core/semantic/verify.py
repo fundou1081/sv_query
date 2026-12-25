@@ -30,6 +30,7 @@ from sv_query.trace.core.query.query_provenance import (
     classify_node,
     resolve_target,
 )
+from sv_query.trace.core.query.session_ops import DEFAULT_CONSISTENCY_CHECKS
 from sv_query.trace.core.query.structural import StructuralError, symmetry_findings
 from sv_query.trace.core.query.verification import ClaimValidationError
 
@@ -111,7 +112,7 @@ def consistency_cmd(
     from_snapshot: str = typer.Option(None, "--from-snapshot",
                                       help="load snapshot graph; connection check runs when "
                                            "module_graph is present, legacy snapshots report unknown"),
-    checks: str = typer.Option("reciprocity,bit,connection", "--checks",
+    checks: str = typer.Option(",".join(DEFAULT_CONSISTENCY_CHECKS), "--checks",
                                help="comma-separated: reciprocity,bit,connection"),
     signal: str = typer.Option(None, "--signal", "-s", help="limit reciprocity/bit check to one signal"),
     max_nodes: int = typer.Option(200, "--max-nodes", help="reciprocity sample cap"),

@@ -20,7 +20,8 @@ from sv_query.cli.core.semantic._bit_args import normalize_endpoint, parse_bits
 from sv_query.cli.core.semantic._common import build_tracer, emit, fail
 from sv_query.cli.core.semantic.trace_common import _load_tracer_from_snapshot, edge_evidence_dict
 from sv_query.errors import E_SIGNAL_NOT_FOUND
-from sv_query.trace.core.query.query_provenance import combine_unknown_payloads
+from sv_query.trace.core.query.bit_projection import bit_projection_unknown
+from sv_query.trace.core.query.query_provenance import combine_unknown_payloads, unknown_dict
 
 
 def paths_cmd(
@@ -157,6 +158,37 @@ def paths_cmd(
              hint="resolve the id first with graph nodes --match, then retry",
              next=(f"sv_query graph nodes --filelist <filelist> "
                    f"--match {leaf} --json"))
+
+    # P222 A08: a bit endpoint's exactness is decided by the fanin authority
+    # (`drivers`), not layout.  An unsupported projection makes the result
+    # unknown instead of a confident found:false.
+    if spec.positional or spec.named:
+        projection = bit_projection_unknown(tracer, (src_id, dst_id))
+        if projection is not None:
+            bit_info["coarse_fallback"] = True
+            payload = {
+                "ok": True, "src": src, "dst": dst,
+                "src_resolved": src_id, "dst_resolved": dst_id,
+                "bits": bit_info, "directed": directed,
+                "mode": "data" if directed else "structural",
+                "found": None, "hop_count": None, "path": None,
+                "query_unknown": unknown_dict(projection),
+            }
+            if all_paths:
+                payload.update({"count": 0, "truncated": False,
+                                "truncation_reason": "", "expansions": 0,
+                                "all_paths": []})
+            elif canonical:
+                payload.update({"canonical": True,
+                                "canonical_policy": "max_nodes_then_lexicographic",
+                                "candidate_count": 0, "candidate_truncated": False,
+                                "truncated": False, "truncation_reason": "",
+                                "expansions": 0})
+            else:
+                payload.update({"path_src": None, "path_dst": None,
+                                "endpoint_normalized": False})
+            emit(data=payload, json_output=json_output, pretty=pretty)
+            return
 
     def _endpoint_projection(path, want_src, want_dst):
         path_src = path[0] if path else None

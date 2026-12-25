@@ -459,6 +459,12 @@ class DataFlowGraph:
             if self._expandable(current, nxt, target, cutoff):
                 current[nxt] = edge
                 stack.append(iter(graph.edges(nxt)))
+            elif (len(current) - 1 >= cutoff
+                  and target not in current and nxt != target):
+                # P222 A04: the only reason this branch was pruned is the
+                # depth term, so the search is incomplete.  Mark it (never
+                # for the target/seen disjuncts, which are not truncation).
+                state.note("max_depth_reached")
 
     @staticmethod
     def _next_unvisited_edge(
@@ -977,7 +983,7 @@ class DataFlowGraph:
             return DataFlowResult(
                 from_signal=from_signal,
                 to_signal=to_signal,
-                is_reachable=None if state.hard_truncated else False,
+                is_reachable=None if state.truncated else False,
                 paths_count=0,
                 **budget_fields,
             )

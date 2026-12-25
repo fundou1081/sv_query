@@ -89,7 +89,7 @@ SESSION_CONTRACT = {
     },
     "verify_consistency": {
         "checks": ["reciprocity", "bit", "connection"],
-        "default": ["connection"],
+        "default": ["reciprocity", "bit", "connection"],
         "note": "unsupported names are returned as unknown checks",
     },
     "notes": [
