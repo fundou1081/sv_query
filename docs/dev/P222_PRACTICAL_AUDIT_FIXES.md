@@ -1,6 +1,10 @@
-# P222 — post-P221 practical-use audit P0/P1 fix design card
+# P222 — post-P221 practical-use audit P0/P1 fix design card (r2)
 
-Status: **DESIGN ONLY — not implemented, not reviewed, not closed.**
+Status: **DESIGN ONLY (r2) — not implemented, not reviewed-to-close, not closed.**
+Revision: **r2** revises r1 after independent design review r1
+(`674abb02`, NOT READY P0=0/P1=3/P2=12; report
+`docs/validation/reviews/2026-12-25_674abb02_p222_design.md`). See §15 for the
+r1→r2 change log; all three P1s and the 12 P2s are addressed.
 Base: `dc428cca` (worker/p222-design), off `adf49e31`.
 Scope: **A01 (P0) + A02–A08 (P1)** exactly. P223's 19 low-risk items and all P221
 closure residuals are **out of scope**.
@@ -10,6 +14,10 @@ Evidence: the four `docs/validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_*.md`.
 Every root cause below was re-verified read-only in this tree with live
 `run_cli.py` / `UnifiedTracer` probes (fixtures under `/tmp/svq_p222_probe/`,
 `SVQ_CACHE_DIR=/tmp`). Nothing in the repo was modified except this card.
+r2 additionally re-verified: `descendant_bit_nodes('staticsel.a')` over-collects
+(14 nodes incl. per-bit leaves); `p1litR.sv` (`#(P=2) y[P]=a[4]`) already has a
+typed `a[4]→y[2]` edge; the p1 DRIVER edge carries `expr_id` with IR root `Slice`
+and `src_end=None`.
 
 ---
 
@@ -66,8 +74,11 @@ return Exact(nodes)
 - Producer fix A06 makes `trace_fanin_outcome(bit, depth=1)` itself sound (no
   silent cov-drop), and A07 makes an unresolved-destination bit connected, so
   this helper needs no shape-specific knowledge.
-- A01 (`verify_bit`) and A08 (`paths --bits`) both call it on the endpoint(s).
-  They never re-derive exactness from `classify_node` alone.
+- A01 (`verify_bit`) and A08 (`paths --bits`) both call it. **r2 parity scope
+  (review P2-1): A01 consults the helper for BOTH endpoints (source and
+  target), not target-only**, so the "same unknown authority" parity claim is
+  literally true; if either endpoint's fanin is unknown, the claim is unknown.
+  Both consumers therefore never re-derive exactness from `classify_node` alone.
 
 ### 2.2 Explicit-unknown precedence (single rule, used by A01/A08)
 
@@ -96,9 +107,11 @@ The traversal must never turn "I pruned / I could not map" into "exact empty":
   and record the same unknown the full recursion would have recorded, without
   extending depth or appending out-of-depth drivers.
 - **P3 (A07)** attach the DRIVER edge to the typed resolved destination id when
-  `dst_ref.select` is resolved (`top.y[2]`), not the raw `y[P]`; and make the
-  bus→bit mapping shortcut refuse exactness when the source is an unresolved
-  bus index (`src_end is None`, no IR, bus source).
+  `dst_ref.select` is resolved (`top.y[2]`), not the raw `y[P]` **and only when
+  no typed child/edge already reaches it**; and make `_expr_dst_bits_outcome`
+  bypass the bit shortcut whenever an accepted IR exists (map through IR),
+  reserving the shortcut for IR-less direct copies with a bit/const source or a
+  resolved `src_end`.
 
 No new `QueryUnknown` kind is required: the correct kind is the existing
 `unsupported_expression_mapping` (deps = the unresolved base, e.g. `top.y`).
@@ -129,20 +142,20 @@ verify claim bit source=top.a[3] target=top.q[7]
      machine.unknown_kind = null
 ```
 **After (design)**: `status=unknown`, `machine.unknown_kind=unsupported_expression_mapping`,
-`query_unknown.dependencies=["top.a"]` (or `["top.q"]` per producer); **never**
+`query_unknown.dependencies=["top.a"]` (target-side pin; see A07/P2-3); **never**
 `contradicted`. (Soundness contract: `KNOWN_LIMITATIONS.md:317-333` /
 `q03_repeatref` — RepeatRef bit queries stay explicit unknown, never verified.)
 
-**Fix**: in `verify_bit`, after `connection_claim_unknown` and `_bit_node_unknown`,
-if `_bit_edge_result` would be `contradicted`, first consult
-`bit_projection_outcome` (§2.1) for the target bit; unknown wins. Implement by
-making `_bit_edge_result` return a tri-state (`verified|contradicted|unknown`) or
-by preceding it with the authority call — one code path, no per-shape special
-case.
+**Fix (r2)**: in `verify_bit`, after `connection_claim_unknown` and
+`_bit_node_unknown`, if `_bit_edge_result` would be `contradicted`, first consult
+`bit_projection_outcome` (§2.1) for **both** `sid` and `tid` (parity with A08,
+review P2-1); unknown wins. Implement by making `_bit_edge_result` return a
+tri-state (`verified|contradicted|unknown`) or by preceding it with the authority
+call — one code path, no per-shape special case.
 
 **Parameterised variant** `/tmp/svq_p222_probe/p1.sv` (`y[P]=a[Q]`, P=2,Q=4):
 - Before: `contradicted "no direct edge top.a[4] -> top.y[2]"`.
-- After: `unknown` (kind `unsupported_expression_mapping`, deps `top.y`) — the
+- After: `unknown` (kind `unsupported_expression_mapping`, deps `top.a`) — the
   source index `Q` is unresolved in the typed contract (`refs=()`,
   `unsupported=unresolved_source`), so the relation is **not** provable from the
   graph. "Verified" is only acceptable if/when constant substitution resolves
@@ -186,7 +199,11 @@ appear.
    - identical normalized expr → skip
    - complement + `_is_simple_identifier_pair` → `[Mutex]` (dedup once)
    - complement otherwise → contradiction
-   Dedup warnings by `(kind, expr_a, expr_b)` so aggregated duplicates collapse.
+   Dedup warnings by an **unordered/canonicalized** key
+   `(kind, tuple(sorted((expr_a, expr_b))))` (review P2-6) so `en vs !en` and
+   `!en vs en` collapse to one; additionally de-duplicate the condition list
+   itself by normalized expression before pairing. An order-sensitive key would
+   emit two `[Mutex]` for acomb2 and fail V1's "exactly one".
 
 **Variant matrix** (deterministic; `--log-level ERROR`):
 
@@ -221,32 +238,61 @@ query_unknown=null` (with additive `has_bit_select_loads=true` hint only).
 **After**: `count=2`, `loads=[staticsel.y, staticsel.z]` (bus-level targets,
 same convention as whole-bus copy), no unknown; per-bit loads unchanged.
 
-**Fix**: in `_find_loads` **and** `_collect_all_loads`/`_trace_loads_recursive`,
-after the successor walk, also aggregate **static part-select child nodes** of
-the bus (incoming `BIT_SELECT` children that are not `packed_member` /
-`array_element`) by recursing `_find_loads(child, bit_index=None)` and unioning
-by `seen_ids`. Guard against double counting when the bus also has a whole-bus
-successor edge (dedup already via `seen_ids`). Reuse the same child predicate the
-bit-hint uses (`_bit_hints.descendant_bit_nodes`) so hint and truth agree.
+**Fix (r2 — bus-granular aggregation; review P1-1)**:
 
-**Variant matrix**:
+- **Do NOT reuse `_bit_hints.descendant_bit_nodes` as the recursion set.** Probe
+  (verified): for `staticsel.a` it returns `a[0..15]` **and** `a[15:8]`/`a[3:0]`
+  (14 nodes). Recursing all of them unions `{y,z,y[0..7],z[0..3]}` — duplicate
+  bus+bit granularity (the P223-B04 class), so V1 would **not** be `{y,z}`.
+- **Child set = maximal static part-select slices only.** From the bus's direct
+  incoming `BIT_SELECT` children, keep only nodes that are *maximal* (not
+  contained in another selected slice of the same bus) and are not
+  `packed_member` / `array_element` / dynamic-index nodes. A single-bit static
+  slice (`assign y = a[8]`) is its own maximal slice (the range predicate would
+  drop it, so it must be included explicitly).
+- **Then project to bus granularity.** For each maximal slice child `c`, compute
+  `_find_loads(c, bit_index=None)`; for every returned load `n`, project `n` up
+  to its ancestor bus *only when that ancestor is a real bus node and not the
+  queried bus* (so `y[0]` → `y`), otherwise keep `n` (true bit/scalar target).
+  Dedupe by projected id with `seen_ids`. This yields `{y,z}` and never mixes
+  bit and bus rows for the same consumer (bus+grain dedupe is the acceptance).
+- **Do not union the per-bit leaves directly** — they are covered transitively
+  by their maximal slice (and their bit-level trips are projected up).
+- **Unknown propagation** is inherited from `_find_loads(c)` (unsupported slice
+  mapping → unknown, never a silent empty).
+- **Depth semantics** (`_collect_all_loads` / `_trace_loads_recursive`): the
+  static-slice aggregation happens **once at the queried bus**, not as a
+  per-child depth reset. The maximal-slice children are at depth 1 of the
+  queried bus; recursing them must consume the *remaining* budget
+  (`max_depth - 1` when set), because today `_collect_all_loads` restarts each
+  child at `current_depth=0` (`:1365-1373`), which would let part-select
+  consumers escape `--depth`. Keep this child depth contract explicit in the
+  shared helper.
+
+**Variant matrix** (r2 — includes the single-bit case and the bus+grain no-dup case):
 
 | # | RTL | `loads a` expected |
 |---|---|---|
-| V1 | `y=a[15:8]; z=a[3:0];` | `{y,z}` |
+| V1 | `y=a[15:8]; z=a[3:0];` | `{y,z}` (no `y[..]`/`z[..]` rows) |
 | V2 | `y=a;` (whole copy) | `{y}` (unchanged) |
-| V3 | `y=a[15:8]; y2=a;` | `{y,y2}` (no dup) |
+| V3 | `y=a[15:8]; y2=a;` | `{y,y2}` (no dup, no bit rows) |
 | V4 | `y=a[7+:8]` constant base part-select | `{y}` or explicit unknown (never silent 0) |
 | V5 | `y=a[i+:8]` dynamic base | unchanged `dynamic_index` unknown (P223 B01) |
 | V6 | packed-multidim bus `loads p` | unchanged (P218 Q07) |
+| V7 | single-bit static slice `y=a[8]` | `{y}` (must not be dropped by range-only predicate) |
+| V8 | `y=a[8]; z=a[9];` | `{y,z}` (single-bit slices aggregated, projected up) |
+| V9 | `--depth 1` vs no-depth on V1 | identical `{y,z}` (depth contract) |
+| V10 | `--depth 1` where slice consumer is 2 hops | truncated/depth semantics fixed, not silently returned |
 
 ---
 
 ### A04 (P1) — `dataflow` 50-edge cutoff reported complete
 
-**Fixture** `/tmp/svq_p222_probe/chain50.sv` (`a→c0→…→c49→y`, **51** edges; generator
-in §Appendix). Confirmed boundary: chain48 (50 edges) reachable; chain50 (51)
-false.
+**Fixture** `sim/tests/fixtures/p222/chain49.sv.f` (51 edges — the audited boundary)
+and `chain48.sv.f` (50 edges, pass); generator `gen_chain.py` in §Appendix.
+Convention (audit-compatible, review P2-12): `chainN.sv` = `a→c0→…→cN→y`, i.e.
+`N+1` intermediate nodes and **N+2** driver edges. So `chain48` = 50 edges
+(pass), `chain49` = 51 edges (fail), `chain47` = 49 edges.
 
 **Before (this tree)** `dataflow analyze chain_top.a chain_top.y`:
 ```
@@ -259,25 +305,45 @@ while `paths --directed` → `found=true, hop=51`, `verify claim path` → `veri
 `is_reachable=null` (unknown), never `false`/`complete`. If a path is found within
 depth, keep `is_reachable=true, truncated=true` (allowed by contract §3.3).
 
-**Fix**:
+**Fix (r2)**:
 - `_expandable` / `_bounded_simple_paths` must call `state.note("max_depth_reached")`
-  when it prunes at `cutoff` (state passed in).
+  **only on the depth term** `len(current)-1 >= cutoff` (with `nxt != target` /
+  `target not in current`, which are the same predicate's other disjuncts). A
+  literal "note on any `False`" would mark every successful search truncated
+  (review P2-4); the predicate is `_expandable` returning False **because**
+  `len(current)-1 >= cutoff`, not because it reached the target.
 - No-path branch: `is_reachable = None if state.truncated else False` (not only
   `hard_truncated`), because soft depth truncation is still an incomplete search
   (SEMANTIC_CONTRACTS §3.3: "超限时不能返回 found:false").
 - Expose `--max-depth` on `dataflow analyze` (today rejected) for a user escape;
   do **not** silently raise the default (would mask the boundary).
+- **Contract vocabulary (r2, review P2-11)**: SEMANTIC_CONTRACTS §3.3 currently
+  says over-limit → `ok:false + unknown_kind:"search_budget_exhausted"` or
+  `found:true+truncated`. P222's dataflow payload uses
+  `truncation_reason:"max_depth_reached"` (a `SearchBudget._SOFT` reason) with
+  `is_reachable:null`. Reconcile by amending §3.3 to the actual closed vocabulary:
+  budget reasons are `deadline_reached | max_expansions_reached |
+  max_paths_reached | max_depth_reached`; an exhausted-or-pruned search with no
+  path returns `is_reachable:null` + `truncated:true` + the matching reason
+  (equivalently `ok:false`/unknown at the CLI where a payload is not produced).
+  `search_budget_exhausted` is the umbrella `unknown_kind` only on surfaces that
+  emit a query-unknown, not the dataflow reason string. Pin this wording in the
+  same change as the code.
 
-**Variant matrix**:
+**Variant matrix** (r2 — one naming scheme; review P2-12):
 
-| # | edges | expected |
-|---|---|---|
-| V1 | 49 (chain48) | reachable true, truncated false |
-| V2 | 50 | reachable true, truncated false |
-| V3 | 51 (chain50) | truncated true, reason max_depth_reached, is_reachable null |
-| V4 | 51 + `--max-depth 60` | reachable true, no truncation |
-| V5 | diamond12 (many paths) | unchanged `max_paths_reached` |
-| V6 | timeout=0 | unchanged `deadline_reached` + null |
+`chainN.sv` = `a → c0 → … → cN → y`, i.e. **N+2** driver edges. `chain48` = 50
+edges (pass); `chain49` = 51 edges (the red-first boundary row).
+
+| # | fixture | edges | expected |
+|---|---|---|---|
+| V1 | `chain48` | 50 | reachable true, truncated false |
+| V2 | `chain49` | 51 | truncated true, reason max_depth_reached, is_reachable null |
+| V3 | `chain49` + `--max-depth 60` | 51 | reachable true, no truncation |
+| V4 | `chain47` | 49 | reachable true, truncated false |
+| V5 | diamond12 (many paths) | n/a | unchanged `max_paths_reached` |
+| V6 | timeout=0 | n/a | unchanged `deadline_reached` + null |
+| V7 | short reachable (3 hops) in a 60-edge dead-end DAG | >cutoff branch | reachable true (may be truncated true), never null-only |
 
 ---
 
@@ -299,29 +365,39 @@ truthfulness defect the audit flags; (b) SEMANTIC_CONTRACTS §4.2/§4.3 require
 about **explicit empty verifying nothing**, not about connection being the right
 default, so it is amended, not overturned.
 
-**Fix**:
+**Fix (r2)**:
 - New `session_ops.DEFAULT_CONSISTENCY_CHECKS = ("reciprocity","bit","connection")`.
 - `session_ops.verify_consistency(checks=DEFAULT...)`, `graph_session.verify_consistency`,
   serve handler absent-key, and CLI `--checks` default all read that constant.
 - Session absent key → all three; explicit `[]` → verify nothing (C-259 preserved);
   explicit `["connection"]` → connection only (escape hatch documented).
+- **Explicit `null` (review P2-7)**: today the serve handler maps `checks:null → ()`
+  (`graph_session.py:450-458`). P222 **keeps `null` = verify nothing** (same as
+  `[]`), because `null` is an explicit request value and C-259's "explicit empty
+  verifies nothing" extends to it; it is **not** an error and **not** absent-key.
+  Document it in `LOCAL_GRAPH_SESSION.md` next to `[]`.
 - CLI `--checks ""` remains an operational error (no silent verify-nothing).
 
 **Re-pin**: `sim/tests/unit/test_p217_session_checks_empty.py::test_absent_checks_defaults_to_connection`
-→ rename `..._defaults_to_all_checks`, assert `{"reciprocity","bit","connection"}`.
+→ replace with a **new** `test_absent_checks_defaults_to_all_checks` that asserts
+`{c["check"] for c in result["checks"]} == {"reciprocity","bit","connection"}`
+(the old test only asserts `"connection" in checks` and is green pre-fix, so it is
+**not** a red-first assertion; review P2-8). Add a separate pre-fix-red test that
+asserts set equality and `verified is False` on scheduler_minimal.
 Update `session.py:90` `.json_contract.session.verify_consistency.default`, C-259
 wording (CLAIMS), `LOCAL_GRAPH_SESSION.md`, `AGENT_FEATURE_MAP.md`.
 
-**Variant matrix**:
+**Variant matrix** (r2):
 
 | # | surface / arg | expected checks |
 |---|---|---|
 | V1 | CLI default | all three |
 | V2 | session absent | all three |
 | V3 | session `checks:[]` | none, verified=false |
-| V4 | session `checks:["connection"]` | connection only |
-| V5 | CLI `--checks connection` | connection only |
-| V6 | CLI `--checks ""` | rc=1 operational error (unchanged) |
+| V4 | session `checks:null` | none, verified=false (explicit, same as `[]`) |
+| V5 | session `checks:["connection"]` | connection only |
+| V6 | CLI `--checks connection` | connection only |
+| V7 | CLI `--checks ""` | rc=1 operational error (unchanged) |
 
 ---
 
@@ -362,21 +438,32 @@ drivers stay exact (e.g. `y0[0]←a[4]`, chain_mdim depth-1 `b[1]`).
   true unknown (probe: `(None,'unsupported_expression_mapping')` for both
   fixtures at the queried bit).
 - P2: add `_probe_depth_boundary_unknowns(node, bit_filter, unknowns)` invoked
-  **before** the `current_depth >= max_depth` return: classify the node; if it is
-  a bit with an unresolved parent-bus expression driver, record the same kind/dep.
-  It must **not** append drivers or recurse (depth semantics preserved).
+  **before** the `current_depth >= max_depth` return. It must reuse the **same
+  suppression** as the normal per-bit path so it never fabricates unknown for a
+  materialized bit child: call `bit_driver_candidates(node, bit_filter)` and skip
+  a candidate when `has_typed_child_from(...)` or `direct_edge_superseded(...)`
+  holds (this is exactly what `_trace_parent_bit_drivers`/`_find_drivers` already
+  apply; it must not be a second, weaker enumeration). It must operate on the
+  node's **`bit_filter`** (the gate can fire on a bus node whose `bit_filter` is
+  set), not "if the node is a bit". For a surviving parent-bus candidate, call
+  the same `_expr_source_bits_outcome`; if it returns `None`, record that kind/dep.
+  It must **not** append drivers or recurse (depth semantics preserved). This
+  guard is what keeps `test_p198_10_depth_authority` (exact `a[4]`/`b[0]`) and
+  driver-count pins green (review P2-5).
 
-**Variant matrix**:
+**Variant matrix** (r2 — adds chain_mdim depth 2 and suppression guards):
 
 | # | query | expected |
 |---|---|---|
 | V1 | sext2 q[7] depth1 | unknown unsupported |
 | V2 | mdim2 y[1] depth1 | unknown unsupported |
 | V3 | chain_mdim y[1] depth3 | unknown unsupported |
-| V4 | chain_mdim y[1] depth1 | exact `b[1]` (direct, correct) |
-| V5 | p198 asc `y0[0]` depth1 | exact `a[4]` (unchanged) |
-| V6 | zero-extend `b[4]` | exact `1'b0` (unchanged) |
-| V7 | snapshot re-run V1/V2 | identical (not a cache artefact) |
+| V4 | chain_mdim y[1] depth2 | unknown unsupported (probe boundary: `a[1]`'s parent mapping is unsupported) |
+| V5 | chain_mdim y[1] depth1 | exact `b[1]` (direct, correct) |
+| V6 | p198 asc `y0[0]` depth1 | exact `a[4]` (unchanged) |
+| V7 | zero-extend `b[4]` | exact `1'b0` (unchanged) |
+| V8 | materialized typed child present | exact (probe suppressed, no false unknown) |
+| V9 | snapshot re-run V1/V2 | identical (not a cache artefact) |
 
 **Red-first**: extend `sim/tests/regression/test_p218_soundness_negatives.py`
 with `--depth 1` rows for mdim2/sext2 and a new chain_mdim depth-3 row; keep all
@@ -395,42 +482,94 @@ Graph (verified): `top.a -> top.y[P]` DRIVER; `top.y[2] -> top.y` BIT_SELECT;
 **Before**: `drivers y[2]` (any depth) → `bit/0/exact/null`; `loads a[4]` →
 `unknown unsupported_expression_mapping (dep top.y[P])`; `verify claim` → contradicted.
 
-**After**: `drivers y[2]` → `unknown unsupported_expression_mapping (dep top.y)`;
-`loads a[4]` → `unknown unsupported_expression_mapping (dep top.y)` (symmetric);
-`verify claim` → unknown; literal control `p1c.sv` unchanged verified.
+**After**: `drivers y[2]` → `unknown unsupported_expression_mapping (dep top.a)`;
+`loads a[4]` → `unknown unsupported_expression_mapping (dep top.y[2])` (symmetric
+kind, direction-specific dep); `verify claim` → unknown; literal control
+`p1c.sv` unchanged verified.
 
-**Fix** (three coupled, shared):
-1. **Destination identity** — `_prepare_lhs_and_dst` computes `dst_node_id` from
-   the typed resolved destination when `dst_ref.select` is resolved and
-   `dst_ref.id != edge.dst` (verified `top.y[2]`), not raw `y[P]`. Guard against
-   the concat-segment case (`m_concat.a->m_concat.y[1]` has `dst_ref.id='m_concat.y'`,
-   `select=None` → **no** retarget). Reuse `_single_lhs_ref` (already called in
-   `_attach_driver_contract`) — one resolver, no duplicate.
-2. **Bus→bit mapping must not be exact for an unresolved source index** — in
-   `_expr_dst_bits_outcome`, the `dst precision == "bit" → [dst]` shortcut is
-   valid only when the edge source is itself bit/const or has a resolved
-   `src_end`/IR; a bus source with `src_end is None` and no IR returns
-   `(None, "unsupported_expression_mapping")`. This prevents a **false exact**
-   `loads a[4]→y[2]` once the edge is connected (Q may not equal 4 in general).
-   Verified direct bit legs (`a[0]->q[0]`, `x_end=BitRef`) and materialized
-   bus→bit legs (`a[0]->y`) keep exact behaviour.
-3. `verify_bit`/`paths --bits` then inherit unknown via §2.1/§2.2.
+**Fix (r2 — review P1-2/P1-3, P2-2/P2-3/P2-9)** (four coupled, shared):
+
+1. **Destination identity — reuse the existing selected-destination authority
+   (P2-2), and retarget only when the bit is not already connected (P1-2).**
+   `_prepare_lhs_and_dst` already has the authority `_selected_destination_meta`
+   (`assign_extractor.py:700`, used by `_maybe_apply_selected_destination`
+   `:725`) which resolves the selected LHS through `ScopeContext` and returns a
+   `RefMeta` **with `select`**. Use that same resolver (not a second
+   `resolve_expr` path; keep `_single_lhs_ref` as the shared ref extractor) to
+   obtain the resolved destination id. Then retarget the DRIVER edge to
+   `dst_ref.id` **only when all of**:
+   - `dst_ref.select` is resolved (`('bit',i,i)` / range), and
+   - `dst_ref.id != raw_dst`, and
+   - **this same assignment is not already materialized at `dst_ref.id`** —
+     either `has_typed_child_from(graph, dst_ref.id, edge, parent=...)`, or an
+     incoming DRIVER edge to `dst_ref.id` with the **same assignment identity**
+     (`assignment_identity`: source location + assign_type; the shared helper in
+     `bit_drivers.py`) exists. The identity scoping is essential: it skips the
+     **duplicate** edge but must NOT suppress the unknown when a *different*
+     assignment also drives `dst_ref.id` (V7 below). Probe (verified):
+     `#(P=2) assign y[P]=a[4]` (`p1litR.sv`) already contains the same-assignment
+     `top.a[4] -> top.y[2]`; `drivers y[2]` is exact/verified and multiplicity is
+     1. Without this guard the retarget would **duplicate** that edge, inflating
+     counts and drifting the graph.
+   - The concat-segment case is excluded twice: `dst_ref.select is None` and the
+     destination already has its typed child (`m_concat.a->m_concat.y[1]`).
+   Also apply the same destination id in `_attach_driver_contract` so the
+   edge endpoint and the `ResolvedDriver.dst_ref` never disagree; this preserves
+   the existing invariant pinned by `test_p215_*` ("typed `dst_end` must name
+   `edge.dst`") — after retarget, `edge.dst == dst_ref.id` and
+   `dst_end = SignalRef(dst_ref.id)`.
+   The class is **narrower** than r1 stated: the defect requires the **RHS index
+   to be unresolved too** (`a[Q]`), so no typed child is materialized. If only
+   the LHS is parameterised and the RHS is literal (`y[P]=a[4]`), the graph is
+   already correct and **must not change** (new variant V6).
+
+2. **Bus→bit mapping — bypass the bit shortcut whenever an accepted IR exists
+   (P1-3).** In `_expr_dst_bits_outcome`
+   (`expr_bit_mapping.py:555-575`) the `dst precision == "bit" → [dst]`
+   shortcut currently runs **before** IR disposition. Probe (verified): the p1
+   DRIVER edge has `expr_id` (IR root `Slice`), `src_end=None`, source `a`
+   (bus). Under r1's "bit/const source **or** resolved src_end/IR" wording the
+   shortcut would stay valid and return `[top.y[2]]` exact — a false fact
+   (`Q != 4` in general). r2 rule:
+   - if `_edge_ir_disposition(edge)` yields an **accepted IR** → **never** take
+     the bit shortcut; map through `_map_source_ir` / `input_output_bits`
+     (so an unsupported IR yields `(None, "unsupported_expression_mapping")`).
+   - the bit shortcut is reserved for **IR-less direct copies** whose source is
+     a bit/const node (`src_end` is a `BitRef`/`RangeRef` or the src node is
+     bit/const). Materialized bus→bit legs (`a[0]->y`, `a[3]->q[3]`) and
+     per-bit legs (`a[0]->q[0]`) keep exact behaviour.
+   - `_expr_source_bits_outcome` already maps through IR for bus sources; no
+     change beyond ensuring it consults the same disposition.
+
+3. **Unknown dependency pin (P2-3)**: the target-side unknown's dependency is
+   `top.a` (the unresolved-projection source base), matching the observed
+   depth-2 driver outcome (`dependencies:["top.a"]`). The `loads` side may use
+   `top.y[2]`/`top.y`; tests pin the **kind** plus each direction's dep
+   explicitly, and do not accept "or".
+
+4. `verify_bit`/`paths --bits` then inherit unknown via §2.1/§2.2.
 
 **Consumer inventory for the destination-identity change** (rule 8/16):
 `_handle_normal_assign`, `_handle_call_assign`, `_handle_binary_invocation_assign`
-(all go through `_prepare_lhs_and_dst`) share one change; concat handlers
-untouched (`dst_ref.select is None`). No string/name heuristics used —
-discriminator is the typed `DriverRef.select`.
+(all go through `_prepare_lhs_and_dst`) share one change; the existing
+`_selected_destination_meta`/`_maybe_apply_selected_destination` resolver is the
+single authority for "selected LHS" and is reused, not duplicated; concat
+handlers untouched (`dst_ref.select is None` and typed child present). No
+string/name heuristics — discriminators are `DriverRef.select`, the resolved
+id, and the typed-child/incoming-edge guard.
 
-**Variant matrix**:
+**Variant matrix** (r2 — adds the no-duplicate guard and IR gate):
 
-| # | RTL | drivers target | loads src | verify bit |
-|---|---|---|---|---|
-| V1 | `y[P]=a[Q]` P=2 Q=4 | y[2] unknown | a[4] unknown | unknown |
-| V2 | `y[2]=a[4]` literal | verified `a[4]` | exact | verified |
-| V3 | generate `y[i]=a[i]` | exact (no drift) | exact | verified |
-| V4 | concat `{y[1],y[0]}={a,b}` | exact | exact | verified |
-| V5 | packed multidim RHS `y=p[0]` | unchanged unsupported | unchanged | unknown |
+| # | RTL | drivers target | loads src | verify bit | graph change |
+|---|---|---|---|---|---|
+| V1 | `#(P=2,Q=4) y[P]=a[Q]` | y[2] unknown (dep `top.a`) | a[4] unknown | unknown | retarget (no typed child) |
+| V2 | `y[2]=a[4]` literal | verified `a[4]` | exact | verified | none |
+| V3 | generate `y[i]=a[i]` | exact (no drift) | exact | verified | none |
+| V4 | concat `{y[1],y[0]}={a,b}` | exact | exact | verified | none |
+| V5 | packed multidim RHS `y=p[0]` | unchanged unsupported | unchanged | unknown | none |
+| V6 | `#(P=2) y[P]=a[4]` (RHS literal) | **exact `a[4]`, multiplicity 1** | exact | verified | **none (guard skips; no duplicate)** |
+| V7 | `#(P=2,Q=4) y[P]=a[Q]` + a **different** assignment drives `y[2]` | unknown (unresolved relation attached; other driver retained) | unknown | unknown | retarget adds the unresolved edge (not a dup: different assignment) |
+| V8 | `#(P=2) y[P+1:P]=a[4:5]` range | unknown (range unresolved at edge) | unknown | unknown | retarget range |
 
 ---
 
@@ -508,17 +647,31 @@ all fixtures (parity invariant).
 - **A03, A06a, A06b, A04, A02, A05**: **query-time only** — no graph node/edge
   change, no `GRAPH_SEMANTICS_VERSION` bump, no fingerprint/baseline regen.
 - **A07**: graph content changes for the class "continuous assign whose LHS
-  index is a compile-time parameter not textually substituted" — the DRIVER edge
-  destination moves from `top.y[P]` to `top.y[2]` and the placeholder node
-  `top.y[P]` is no longer emitted. **This is a graph-content change**:
+  index is a compile-time parameter not textually substituted **and whose RHS is
+  not already materialized as a typed child**" — the DRIVER edge destination
+  moves from `top.y[P]` to `top.y[2]`. (With a literal RHS, `y[P]=a[4]`, the
+  typed `a[4]→y[2]` edge already exists and the guard skips retarget; no graph
+  change — see A07 V6.) **This is a graph-content change**:
   - bump `GRAPH_SEMANTICS_VERSION` (currently `"89"` in
     `trace/core/cache/build_identity.py:15`) and the cache-key/manifest pin
-    (P217 precedent 85→86);
+    (P217 precedent 85→86). **Literal pins that will fail and must be
+    re-pinned intentionally (review P2-9)**:
+    `sim/tests/unit/test_p217_q01_cache_version.py:11,16,19`;
+    `sim/tests/unit/test_p194_2a_build_identity.py:55,88,109`;
+    `sim/tests/unit/test_p215_3_2f_cutover_deletion.py:335,494`;
+    `sim/tests/unit/test_p215_3_3c_call_assign_layout.py:409,413`;
+    `sim/tests/unit/test_p215_5_snapshot_v2.py:92`.
+    These are expected re-pins ("89"→"90"), recorded in the review artifact,
+    not silent edits. (`test_p215_2_6_parity.py:66 == 89` is a *bind count*, not
+    the version — do not touch it.)
   - run `tools/check_graph_fingerprint.py`; if `tools/graph_fingerprint_baseline.json`
     (only fixture `golden_mini`) changes, regenerate **once** with an explicit
-    diff audit; if it does not change (no `golden_mini` parameterised LHS index —
-    verified: `grep -E "assign\s+\w+\[[A-Z]\w*\]" sim/tests/fixtures` → none),
-    record "no drift" evidence instead of regenerating;
+    diff audit; if it does not change (no `golden_mini` **unresolved** parameter
+    LHS index — verified: genvar `buf1[i+1]` exists but resolves; the
+    `grep -E "assign\s+\w+\[[A-Z]\w*\]"` scan finds none), record "no drift"
+    evidence instead of regenerating;
+  - preserve the P215 invariant "typed `dst_end` must name `edge.dst`" — after
+    retarget they coincide (`edge.dst == dst_ref.id`);
   - snapshot compatibility: legacy snapshots keep old `y[P]` shape; the typed
     `resolved_driver` marker + consumer rules still yield unknown (never exact),
     so legacy snapshots are safe but not upgraded.
@@ -563,17 +716,23 @@ RULE-BIT-UNKNOWN-PRECEDENCE (A01/A08)
   Exactness of a bit is decided ONLY by bit_projection_outcome (= drivers authority),
   never by endpoint classify_node alone.
 
-RULE-DEPTH-NOT-NEGATIVE (A06/A04)
-  A depth/work cutoff that prunes before completion must surface explicit unknown;
-  it may never emit exact-empty / contradicted / is_reachable:false.
+RULE-DEPTH-NOT-NEGATIVE (A06 unsupported projections / A04 path enumeration)
+  Scope (review P2-10): the rule applies to (i) an UNSUPPORTED bit projection
+  reached at a depth boundary, and (ii) INCOMPLETE path enumeration (dataflow).
+  It does NOT change documented depth-1 driver authority: a direct exact bit edge
+  at depth 1 (e.g. a[4], b[0]) stays exact. Depth is not a work budget for
+  fanin; only the missing supported-mapping fact becomes unknown.
+  Concretely: a depth cutoff that prunes an unsupported projection may not emit
+  exact-empty; a path search that stops early may not emit is_reachable:false.
 
 RULE-NEGATION-COMPLEMENT (A02)
   X vs X is never a negation. Complement = one operand is the other + exactly one
   leading '!' (whitespace-normalized). Identifier pairs → [Mutex]; else contradiction.
+  Warning de-dup is on the unordered pair (sorted operands), one per distinct pair.
 
 RULE-CONSISTENCY-DEFAULT (A05)
   One shared default for verify_consistency on every surface:
-  reciprocity,bit,connection. Explicit [] = verify nothing; explicit subset = that subset.
+  reciprocity,bit,connection. Explicit [] or null = verify nothing; explicit subset = that subset.
 ```
 
 ---
@@ -584,22 +743,28 @@ RULE-CONSISTENCY-DEFAULT (A05)
   status `unknown` + kind + deps; assert literal control verified; assert never
   `contradicted`.
 - `sim/tests/unit/test_p222_a02_controlflow_warnings.py` — V1–V6.
-- `sim/tests/unit/test_p222_a03_static_part_select_loads.py` — staticsel V1–V6
-  (bus loads = {y,z}; per-bit unchanged; whole-copy unchanged).
-- `sim/tests/unit/test_p222_a04_dataflow_cutoff.py` — chain48/50/51 + `--max-depth`
-  + diamond12 no-regress.
+- `sim/tests/unit/test_p222_a03_static_part_select_loads.py` — staticsel V1–V10
+  (bus loads = {y,z}, no bit-grain rows; single-bit static slice; depth contract;
+  per-bit unchanged; whole-copy unchanged).
+- `sim/tests/unit/test_p222_a04_dataflow_cutoff.py` — chain47/48/49 (49/50/51
+  edges) + `--max-depth` + diamond12 no-regress + short-in-deep + unreachable
+  finite DAG stays false.
 - `sim/tests/unit/test_p222_a05_consistency_default.py` — CLI vs session parity on
   4 fixtures (scheduler_minimal, wrapper_chain, generate_forms, minimal_arbiter);
-  absent/[]/connection escape.
+  absent/[]/null/connection escape; **new pre-fix-red set-equality assertion**
+  (the old `"connection" in checks` test is not red-first).
 - `sim/tests/regression/test_p218_soundness_negatives.py` — add depth-1 mdim2/sext2
-  + chain_mdim depth-3 rows (keep existing rows).
-- `sim/tests/unit/test_p222_a07_param_lhs_index.py` — V1–V5 + graph shape
-  (`top.y[2]` connected, `top.y[P]` absent) + snapshot parity.
+  + chain_mdim depth-2/depth-3 rows + materialized-child suppression row (keep
+  existing rows).
+- `sim/tests/unit/test_p222_a07_param_lhs_index.py` — V1–V8 + graph shape
+  (`top.y[2]` connected, `top.y[P]` absent when V1), **V6 no-duplicate
+  multiplicity == 1**, IR-gate (`loads a[4]` unknown not exact), snapshot parity.
 - `sim/tests/unit/test_p222_a08_paths_bits_unknown.py` — V1–V6.
 - Keep green: `test_controlflow_mutex`, `test_p200_11_control_dataflow::test_a11`,
   `test_p215_3_2c_bus_fill_policy`, `test_p218_soundness_negatives`,
   `test_p158_11_dataflow_budget`, `test_p198_10_depth_authority`,
-  `test_p217_session_checks_empty` (updated), `test_parallel_drivers`/count tests.
+  `test_p217_session_checks_empty` (updated), `test_parallel_drivers`/count tests,
+  and the version-literal pins listed in §6 (re-pinned intentionally).
 
 ## 11. Gates
 
@@ -615,7 +780,8 @@ RULE-CONSISTENCY-DEFAULT (A05)
 
 1. A01–A08 each have a red-first test that fails on `dc428cca` and passes after.
 2. `verify claim bit`, `paths --bits`, `drivers`, `loads` agree on unknown for
-   every unsupported-shape fixture (no contradicted/found:false).
+   every unsupported-shape fixture (no contradicted/found:false). A01 consults
+   **both** endpoints, so the parity claim is literal (not target-only).
 3. A04: 51-edge chain → `truncated=true, reason=max_depth_reached, is_reachable=null`.
 4. A05: CLI and session identical default and identical `verified/coverage_complete`
    on the 4 fixtures.
@@ -645,11 +811,37 @@ RULE-CONSISTENCY-DEFAULT (A05)
 
 ## 14. Design-review readiness
 
-This card is ready for independent **design review**. It pins: exact root cause
-line references (verified), red-first fixtures and before/after, deterministic
-variant matrices, the shared authority + precedence rule, cross-item ordering,
-re-pin/version policy, doc/contract deltas, gates and closure criteria, and
-explicit residuals. It does **not** claim any item fixed or closed.
+r2 addresses the r1 design review (`674abb02`, P0=0/P1=3/P2=12). It pins: exact
+root cause line references (verified), red-first fixtures and before/after,
+deterministic variant matrices, the shared authority + precedence rule,
+cross-item ordering, re-pin/version policy (incl. literal version pins), doc/
+contract deltas, gates and closure criteria, and explicit residuals. It does
+**not** claim any item fixed or closed. r2 is ready for independent design
+review round 2.
+
+## 15. r1 → r2 change log (review dispositions)
+
+| Review ID | Sev | Disposition in r2 |
+|---|---|---|
+| P1-1 (A03) | P1 | **Fixed.** Rejected `descendant_bit_nodes` as the recursion set (probe: 14 nodes incl. per-bit leaves). Child set = **maximal static part-select slices**; project bit hits up to the bus parent; explicit single-bit slice case; bus+grain dedupe acceptance `{y,z}`; depth contract stated (`_collect_all_loads` child budget is `max_depth-1`, not reset). Variants V1–V10. |
+| P1-2 (A07) | P1 | **Fixed.** Retarget guard: only when `dst_ref.select` resolved, `dst_ref.id != raw`, **and this same assignment is not already materialized at `dst_ref.id`** (typed child or same-identity incoming edge; identity-scoped so a different assignment does not suppress the unknown). New V6 `#(P=2) y[P]=a[4]` (graph unchanged, multiplicity 1) and V7 (different assignment → unknown retained). Class narrowed to "RHS index also unresolved". |
+| P1-3 (A07) | P1 | **Fixed.** Shortcut gate rewritten: **accepted IR ⇒ bypass bit shortcut, map through IR**; shortcut reserved for IR-less direct copies with bit/const source or resolved `src_end`. (Verified p1 edge has IR root `Slice`, `src_end=None`.) |
+| P2-1 (A01/A08 parity) | P2 | **Fixed.** A01 consults the helper for **both** endpoints; closure/§2.1 parity scope made literal. |
+| P2-2 (selected-dest resolver) | P2 | **Fixed.** Reuse `_selected_destination_meta`/`_maybe_apply_selected_destination` as the single selected-LHS authority; `_single_lhs_ref` remains the ref extractor. |
+| P2-3 (A07 deps) | P2 | **Fixed.** Pin target-side dep `top.a`; loads-side dep direction-specific; no "or". |
+| P2-4 (A04 note only depth term) | P2 | **Fixed.** `state.note` only on `len(current)-1 >= cutoff`; "note on any False" explicitly rejected. |
+| P2-5 (A06b guards) | P2 | **Fixed.** Probe reuses `bit_driver_candidates` suppression (`has_typed_child_from`, `direct_edge_superseded`), operates on `bit_filter` (not "is bit"); chain_mdim depth-2 row added (V4) and materialized-child exact row (V8). |
+| P2-6 (A02 dedup order) | P2 | **Fixed.** Unordered/canonicalized dedup key + condition-list dedupe; V1 "exactly one" holds. |
+| P2-7 (A05 null) | P2 | **Fixed.** `checks:null` = verify nothing (same as `[]`), documented; not an error/absent. |
+| P2-8 (A05 red-first cosmetic) | P2 | **Fixed.** New pre-fix-red **set-equality** test; old `"connection" in checks` test acknowledged non-red-first. |
+| P2-9 (version pins) | P2 | **Fixed.** All literal `"89"` pins enumerated for intentional re-pin (`test_p217_q01_cache_version`, `test_p194_2a_build_identity`, `test_p215_3_2f_cutover_deletion`, `test_p215_3_3c_call_assign_layout`, `test_p215_5_snapshot_v2`); `test_p215_2_6_parity:66` explicitly excluded (bind count). |
+| P2-10 (RULE-DEPTH scope) | P2 | **Fixed.** Rule scoped to unsupported projection + incomplete path enumeration; explicit "does not change exact depth-1 authority". |
+| P2-11 (A04 vocabulary) | P2 | **Fixed.** §3.3 reconciliation text: reasons `deadline_reached|max_expansions_reached|max_paths_reached|max_depth_reached`; `search_budget_exhausted` only as umbrella query-unknown. |
+| P2-12 (A04 labeling) | P2 | **Fixed.** `chainN` = N+2 edges (audit-compatible); boundary 51 = `chain49`; matrix/tests one scheme. |
+
+All r1 root-cause lines were confirmed correct by the reviewer; r2 changes only
+the fix specs / matrices / policy (no root-cause revisions except the A06 dual
+mechanism already present in r1).
 
 ---
 
@@ -673,15 +865,17 @@ module staticsel(input logic [15:0] a, output logic [7:0] y, output logic [3:0] 
   assign y = a[15:8]; assign z = a[3:0];
 endmodule
 EOF
-# chain50 generator: a->c0->...->c49->y (51 edges)
+# chainN generator: a->c0->...->cN->y  =>  N+2 driver edges
 python3 - <<'PY'
-n=50
-L=["module chain_top(input logic a, output logic y);","  logic c0;","  assign c0 = a;"]
-L+= [f"  logic c{i};" for i in range(1,n)]
-L+= [f"  assign c{i} = c{i-1};" for i in range(1,n)]
-L+= [f"  assign y = c{n-1};","endmodule"]
-open("/tmp/svq_p222_probe/chain50.sv","w").write("\n".join(L)+"\n")
-open("/tmp/svq_p222_probe/chain50.sv.f","w").write("chain50.sv\n")
+for N in (47, 48, 49):
+    L=["module chain_top(input logic a, output logic y);"]
+    L+= [f"  logic c{i};" for i in range(0, N+1)]
+    L+= ["  assign c0 = a;"]
+    L+= [f"  assign c{i} = c{i-1};" for i in range(1, N+1)]
+    L+= [f"  assign y = c{N};", "endmodule"]
+    open(f"/tmp/svq_p222_probe/chain{N}.sv","w").write("\n".join(L)+"\n")
+    open(f"/tmp/svq_p222_probe/chain{N}.sv.f","w").write(f"chain{N}.sv\n")
+# chain47=49 edges, chain48=50 edges (pass), chain49=51 edges (fail boundary)
 PY
 ```
 
@@ -690,7 +884,7 @@ Probes that produced the "before" evidence (abbreviated):
 run_cli.py verify claim --claim '{"type":"bit","source":"top.a[3]","target":"top.q[7]"}' -f sext2.sv --json -q
 run_cli.py drivers top.y[1] -f sim/tests/fixtures/p218/mdim2.sv --depth 1 --json -q
 run_cli.py loads staticsel.a -f staticsel.sv --depth 1 --json -q
-run_cli.py dataflow analyze chain_top.a chain_top.y --filelist chain50.sv.f --json
+run_cli.py dataflow analyze chain_top.a chain_top.y --filelist chain49.sv.f --json
 run_cli.py verify consistency --filelist sim/tests/fixtures/scheduler_minimal/filelist.f --json
 printf '{"op":"verify_consistency"}\n' | run_cli.py session --serve --filelist sim/tests/fixtures/scheduler_minimal/filelist.f
 run_cli.py paths top.a top.q --directed --bits 3,7 -f sext2.sv --json -q
