@@ -107,6 +107,11 @@
 | [validation/reviews/2026-12-25_3e976425_p221_b4_wip_rereview.md](validation/reviews/2026-12-25_3e976425_p221_b4_wip_rereview.md) | **P221 B4 WIP delta review**: READY WITH CAVEATS; P0=0/P1=0/P2=3; 667 pass; final canonical pending |
 | [validation/reviews/2026-12-25_eaf2cd4d_p221_closure.md](validation/reviews/2026-12-25_eaf2cd4d_p221_closure.md) | **P221 final closure review**: READY WITH CAVEATS; P0=0/P1=0/P2=5; full canonical 4703 pass; P218–P221 closed |
 | [validation/reviews/2026-12-25_401a421c_p221_closure_addendum.md](validation/reviews/2026-12-25_401a421c_p221_closure_addendum.md) | **P221 closure addendum**: READY WITH CAVEATS; P0=0/P1=0/P2=2; planning closure complete |
+| [dev/P222_PRACTICAL_USE_AUDIT_ISSUES.md](dev/P222_PRACTICAL_USE_AUDIT_ISSUES.md) | **P222 practical-use audit issue register**: P0=1/P1=7 + 19 low-risk |
+| [validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_COMMON.md](validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_COMMON.md) | audit: common workflows |
+| [validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_CORNER.md](validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_CORNER.md) | audit: semantic corner cases |
+| [validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_LONGCHAIN.md](validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_LONGCHAIN.md) | audit: long chains / scale |
+| [validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_CONTRACT.md](validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_CONTRACT.md) | audit: CLI/session contracts |
 | [validation/reviews/2026-12-24_e74e54fb_p217_design.md](validation/reviews/2026-12-24_e74e54fb_p217_design.md) | **P217 design review r1**: NOT READY; P0=0/P1=5/P2=4; 7 causes verified, design r2 pending |
 | [validation/reviews/2026-12-24_62fb4e25_p217_design_rereview.md](validation/reviews/2026-12-24_62fb4e25_p217_design_rereview.md) | **P217 design re-review r2**: READY WITH CAVEATS; P0=0/P1=0/P2=6; design gate open |
 | [validation/reviews/2026-12-24_be46c8f9_p217_wip.md](validation/reviews/2026-12-24_be46c8f9_p217_wip.md) | **P217 WIP review r1**: READY WITH CAVEATS; P0=0/P1=0/P2=7; gate 372 + static; closure pending |

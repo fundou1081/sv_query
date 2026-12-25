@@ -28,31 +28,29 @@
 
 ## 计划修订
 
-plan revision : 205
+plan revision : 206
 last update : 2026-12-25
-last changed item : P221
+last changed item : P222
 
 ## 当前项
 
-current item : P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r205] <待做>
+current item : P222 post-P221 practical-use audit P0/P1 fixes (目的: 关闭 common/corner/long-chain/session 实测审计的 1 P0 + 7 P1) [前置: P221] [复核: r206] <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P216 external validation closure（外部阻塞，等待外部输入；P218–P221 audit-hardening 已完成）。**
+**P222 post-P221 practical-use audit P0/P1 fixes（待做；P0=1/P1=7；P223 low-risk 后继）。**
 
 ```text
-注       PLAN status 使用 <待做>（check_plan 禁止 current=<阻塞>）；实际外部输入 pending
-前置     外部输入仍 pending：真实 trial users / external fixtures / benchmark harness
-目的     用三份外部证据共同收口 1.0 admission 的外部验证缺口
-本步只做  等待外部输入；收到后按证据包逐项验证并回写 PLAN/CLAIMS
-完成判据 三份证据全部真实可用并验证：
-         1) P193.10: 2–3 个异构 trial users + feedback loop
-         2) P210.1: SPI snapshot + OpenTitan tlul generated file
-         3) P194.5d: external benchmark harness + real token measurement
-禁止     伪造外部数据；用内部测试冒充
-下一步   P216 外部输入到达后收口
-选择理由 唯一剩余活跃叶子；P217–P221 均已收口
-详细卡   待建
+前置     P221 已收口；post-P221 4-worker 实际使用审计在 adf49e31 发现新 P0/P1
+目的     关闭日常使用、语义 corner、长链路、CLI/session 契约的 P0/P1 缺陷
+本步只做  读 docs/dev/P222_PRACTICAL_USE_AUDIT_ISSUES.md；先建 P222 设计/修复卡；
+         先修 A01 P0 verify-claim contradicted；再修 A02–A08 七个 P1；
+         每项 red-first 回归 + independent WIP review；不改 P223 low-risk
+完成判据 P222 P0/P1=0；all A01–A08 fixed；red-first/gate；independent review ready
+禁止     用 re-pin/特判掩盖；把既有 full canonical 当全覆盖；新增 allowlist
+下一步   P222 收口 → P223 low-risk triage + common/corner/long-chain hardening → P216
+选择理由 新 P0 在 verify claim，属于 false negative/unsupported soundness 高优先级
+详细卡   待建；issue register: docs/dev/P222_PRACTICAL_USE_AUDIT_ISSUES.md
 ```
 
 > **计划修正（2026-12-16）**：P215.3.3a 已完成（shared layout resolver、
@@ -1465,6 +1463,13 @@ current item : P216 external validation closure (P193.10/P210.1/P194.5d merged; 
 > READY WITH CAVEATS P0=0/P1=0/P2=5；C-263 added。P221 `<已完成>`；
 > **P218–P221 hardening 全部关闭，当前只剩 P216（外部阻塞）**。
 
+> **计划修正（2026-12-25，post-P221 practical-use audit → P222/P223）**：4 个
+> 独立 worker 在 adf49e31 做实际使用审计：common/corner/long-chain/session，发现
+> **P0=1 / P1=7 / low-risk=19** 并归档到 docs/dev/P222_PRACTICAL_USE_AUDIT_ISSUES.md。
+> 新增 **P222** 当前（A01–A08：P0 verify-claim contradicted + 7 P1），**P223**
+> 后继（19 low-risk triage + common/corner/long-chain gates + 最终 closure）；
+> P216 回到 `<阻塞>`（外部输入仍 pending）。
+
 ## 计划树
 
 P0 建图层与查询层的结构化拆分 <已完成>
@@ -2403,7 +2408,7 @@ P158 review remediation backlog <已完成>
 -- P158.12.7 skills 文档漂移（命令面 39+6；可参考 replay/agent-3530f163 旁路分支内容重做） <已完成>
 
 
-P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r205] <待做>
+P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r206] <阻塞>
   合并证据包 1 (原 P193.10): 2–3 个异构 trial users + feedback loop（前置 P193.1–P193.9 已完成）
   合并证据包 2 (原 P210.1): complete external fixtures（SPI snapshot、OpenTitan tlul generated file）
   合并证据包 3 (原 P194.5d): defensible external benchmark harness + real token measurement（P194.5h 已完成，外部 benchmark/charter 仍需外部输入）
@@ -2445,6 +2450,15 @@ P220 post-P218 B3 structural/path/dataflow P2 remediation (目的: 关闭 I03–
 
 P221 post-P218 B4 CLI/session/docs P2 remediation + audit-hardening closure (目的: 关闭 C03–C11 + observations, 最终 full canonical/closure) [前置: P220] [复核: r204] <已完成>
   设计: docs/dev/P218_AUDIT_HARDENING.md §8.3/§8.0; 24 P2 fully triaged across P218–P221
+
+P222 post-P221 practical-use audit P0/P1 fixes (目的: 关闭 common/corner/long-chain/session 实测审计的 1 P0 + 7 P1) [前置: P221] [复核: r206] <待做>
+  审计 issue register: docs/dev/P222_PRACTICAL_USE_AUDIT_ISSUES.md
+  范围: A01 (P0 verify claim contradicted); A02–A08 (controlflow warnings, static loads, dataflow depth, consistency default, depth unknown, param LHS, paths bits)
+  完成判据: P0/P1=0 + red-first regressions + independent WIP review; do not touch P223 low-risk scope
+
+P223 post-P221 practical-use audit low-risk triage + hardening (目的: 19 low-risk + P221 residuals; common/corner/long-chain regression gates; 最终 closure) [前置: P222] [复核: r206] <待做>
+  审计 issue register: docs/dev/P222_PRACTICAL_USE_AUDIT_ISSUES.md（B01–B19 + P221 closure P2 residuals）
+  完成判据: 每项 fix/defer/no-action 有 owner + common/corner/long-chain gates + full canonical + independent closure review
 
 ## 已完成（保留最近记录，便于核查上一轮）
 
