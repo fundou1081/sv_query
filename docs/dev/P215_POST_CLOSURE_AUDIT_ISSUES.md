@@ -94,3 +94,9 @@ true. Design §1.1 requires B2–B4 split into separate PLAN leaves.
 S02, S03, S04, S05 fixed; S06 docs-qualified; OBS-S1/S2 folded (S05/S04;
 CLI taxonomy forwarded to C08/P221). final review READY P0=0/P1=0/P2=0 at
 5432ea55; evidence docs/validation/reviews/2026-12-25_5432ea55_p219_b2_final_review.md.
+
+
+## P220 B3 closure (2026-12-25)
+
+I03–I07 fixed; --all/--canonical endpoint fields closed; graph semantics 88;
+final delta review READY P0=0/P1=0/P2=0 at 762a63cf; 505 passed/3 known skips + static.

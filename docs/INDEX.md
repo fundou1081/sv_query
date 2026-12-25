@@ -102,6 +102,7 @@
 | [validation/reviews/2026-12-25_a4652c95_p219_b2_wip_rereview.md](validation/reviews/2026-12-25_a4652c95_p219_b2_wip_rereview.md) | **P219 B2 WIP delta review**: READY WITH CAVEATS; P0=0/P1=0/P2=2; 262 pass; last small cleanup |
 | [validation/reviews/2026-12-25_5432ea55_p219_b2_final_review.md](validation/reviews/2026-12-25_5432ea55_p219_b2_final_review.md) | **P219 B2 final review**: READY; P0=0/P1=0/P2=0; gate 265; B2 closed; P220 current |
 | [validation/reviews/2026-12-25_75d97158_p220_b3_wip.md](validation/reviews/2026-12-25_75d97158_p220_b3_wip.md) | **P220 B3 WIP review**: READY WITH CAVEATS; P0=0/P1=0/P2=2; I03–I07 verified; small cleanup |
+| [validation/reviews/2026-12-25_762a63cf_p220_b3_final_review.md](validation/reviews/2026-12-25_762a63cf_p220_b3_final_review.md) | **P220 B3 final review**: READY; P0=0/P1=0/P2=0; gate 505; B3 closed; P221 current |
 | [validation/reviews/2026-12-24_e74e54fb_p217_design.md](validation/reviews/2026-12-24_e74e54fb_p217_design.md) | **P217 design review r1**: NOT READY; P0=0/P1=5/P2=4; 7 causes verified, design r2 pending |
 | [validation/reviews/2026-12-24_62fb4e25_p217_design_rereview.md](validation/reviews/2026-12-24_62fb4e25_p217_design_rereview.md) | **P217 design re-review r2**: READY WITH CAVEATS; P0=0/P1=0/P2=6; design gate open |
 | [validation/reviews/2026-12-24_be46c8f9_p217_wip.md](validation/reviews/2026-12-24_be46c8f9_p217_wip.md) | **P217 WIP review r1**: READY WITH CAVEATS; P0=0/P1=0/P2=7; gate 372 + static; closure pending |
