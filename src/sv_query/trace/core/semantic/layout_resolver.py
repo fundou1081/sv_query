@@ -260,7 +260,8 @@ def port_member_layout(adapter: Any, scope: Any, member_key: str) -> PortLayout:
 def _mirror_extra_width(node: Any) -> None:
     extra = getattr(node, "extra", None)
     if isinstance(extra, dict) and extra.get("width", _MIRROR_MISSING) is not _MIRROR_MISSING:
-        extra["width"] = getattr(node, "width", None)
+        width = getattr(node, "width", None)
+        extra["width"] = list(width) if isinstance(width, tuple) else width
 
 
 def apply_port_layout(node: Any, layout: PortLayout) -> dict | None:

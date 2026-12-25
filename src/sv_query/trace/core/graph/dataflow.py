@@ -180,6 +180,28 @@ def _dedup_parent_bit_paths(graph, paths: list[list[str]]) -> list[list[str]]:
             best[key] = (score, path)
     return [best[key][1] for key in order]
 
+def _effective_kind(graph, node_id: str) -> str:
+    """Kind of a node, lifting a bit child's kind from its declared parent.
+
+    [P220] Dataflow paths are typed-bit paths; a REG bit child is SIGNAL, so a
+    stage boundary must use the parent REG kind, not the leaf placeholder.
+    """
+    node = graph.get_node(node_id)
+    if node is None:
+        return "?"
+    kind = node.kind.name if hasattr(node.kind, "name") else str(node.kind)
+    parent = getattr(node, "parent", None)
+    if kind == "SIGNAL" and parent:
+        parent_node = graph.get_node(parent)
+        if parent_node is not None:
+            parent_kind = (parent_node.kind.name
+                           if hasattr(parent_node.kind, "name")
+                           else str(parent_node.kind))
+            if parent_kind != "SIGNAL":
+                return parent_kind
+    return kind
+
+
 class DataFlowGraph:
     """数据流图 - 基于 SignalGraph + MIG
 
@@ -1107,10 +1129,8 @@ class DataFlowGraph:
         for _i, seg in enumerate(segments):
             # 这个 segment 的 stage = to_signal (终点) 所属的 stage
             # 起点可能是 stage N, 终点可能是 stage N (组合) or stage N+1 (REG boundary)
-            from_node = self.signal_graph.get_node(seg.from_signal)
-            to_node = self.signal_graph.get_node(seg.to_signal)
-            from_kind = from_node.kind.name if from_node else "?"
-            to_kind = to_node.kind.name if to_node else "?"
+            from_kind = _effective_kind(self.signal_graph, seg.from_signal)
+            to_kind = _effective_kind(self.signal_graph, seg.to_signal)
 
             from_stage = reg_to_stage.get(seg.from_signal)
             to_stage = reg_to_stage.get(seg.to_signal)

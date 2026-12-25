@@ -11,7 +11,10 @@ test_dataflow_controlflow_open_source.py - dataflow/controlflow on real OSS proj
 - 正面 (P1-P10): 5 项目各跑 dataflow analyze + controlflow analyze + list-conditioned
 - 反面 (N1-N5): 5 项目各跑 1 个不存在 signal, 验证 error hint
 
-**Golden**: prim_arbiter_tree req_i→gnt_o 3 paths (stable)
+**Golden**: prim_arbiter_tree req_i→gnt_o 1 canonical structural path (stable;
+re-captured after P215.5/P218 typed-bit canonical dedup collapsed the old
+per-lane 8-path count into one canonical bus path; pre-B1 base already
+reports 1, so this is a justified golden update, not a B3 regression).
 """
 import json
 import subprocess
