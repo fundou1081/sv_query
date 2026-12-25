@@ -740,6 +740,21 @@ def _stats_target_or_early(graph, node_id):
     return target.node.id, None
 
 
+def _reconcile_exact_count(srcs: int, outcome) -> int:
+    """Blend structural edge count with the exact node subset (Q04)."""
+    if outcome is None:
+        return srcs
+    unique = {getattr(n, "id", None) for n in outcome.nodes} - {None}
+    if not unique:
+        return srcs
+    literals_only = all(
+        getattr(getattr(n, "kind", None), "name", "") == "CONST"
+        for n in outcome.nodes if getattr(n, "id", None) in unique)
+    if literals_only and outcome.unknown is None:
+        return srcs
+    return len(unique) if srcs == 0 else min(srcs, len(unique))
+
+
 def driver_stats_outcome(graph, node_id: str | None, outcome=None) -> DriverStatsResult:
     """Exact-subset stats with explicit unknown; conservative deps never counted.
 
@@ -760,17 +775,7 @@ def driver_stats_outcome(graph, node_id: str | None, outcome=None) -> DriverStat
     if facts:
         srcs += len(facts)
         unconditional += len(facts)
-    if outcome is not None:
-        unique = {getattr(n, "id", None) for n in outcome.nodes} - {None}
-        literals_only = bool(unique) and all(
-            getattr(getattr(n, "kind", None), "name", "") == "CONST"
-            for n in outcome.nodes if getattr(n, "id", None) in unique)
-        if literals_only and outcome.unknown is None:
-            pass  # edge multiplicity (two assignments of one literal)
-        elif srcs == 0:
-            srcs = len(unique)
-        else:
-            srcs = min(srcs, len(unique))
+    srcs = _reconcile_exact_count(srcs, outcome)
     return DriverStatsResult(srcs, unconditional >= 2, conditional,
                              outcome.unknown if outcome is not None else None)
 

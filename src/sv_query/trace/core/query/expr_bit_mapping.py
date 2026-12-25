@@ -449,7 +449,8 @@ class ExprBitMapper:
             source = getattr(edge, "source", None)
             op = getattr(source, "op", "") if source is not None else ""
             return op in ("", None)
-        return self._ir_root(ir).op in ("SignalRef", "Slice", "Cast")
+        op = self._ir_root(ir).op
+        return op == "SignalRef" or op == "Slice" or op == "Cast"
 
     def _source_fastpath(self, edge, src_node, dst_layout):
         from .query_provenance import classify_node
