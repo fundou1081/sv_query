@@ -845,3 +845,8 @@ this card is design-only and makes no correctness claim beyond the cited baselin
 - P0 fixed by `d1d29587`; delta WIP review READY P0=0/P1=0/P2=10.
 - S4 trigger true → B2–B4 split into P219 (B2), P220 (B3), P221 (B4 + closure).
 - P218 B0–B1 marked `<已完成>`; full canonical remains P221 closure gate.
+
+
+## P218–P221 final closure
+
+P218 B0–B1 (P0 fix), P219 B2, P220 B3, P221 B4 all complete; final full canonical 4703 passed / 0 failed / 126 deselected + static. Remaining P2s recorded in P221 closure review docs/validation/reviews/2026-12-25_eaf2cd4d_p221_closure.md. P216 is the only active leaf (blocked).

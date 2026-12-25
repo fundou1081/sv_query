@@ -28,28 +28,30 @@
 
 ## 计划修订
 
-plan revision : 204
+plan revision : 205
 last update : 2026-12-25
 last changed item : P221
 
 ## 当前项
 
-current item : P221 post-P218 B4 CLI/session/docs P2 remediation + audit-hardening closure (目的: 关闭 C03–C11 + observations, 最终 full canonical/closure) [前置: P220] [复核: r204] <待做>
+current item : P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r205] <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P221 post-P218 B4 CLI/session/docs P2 remediation + audit-hardening closure（进行中；full canonical 4703 pass/126 deselected + static + oracle/mutation PASS；closure review pending）。**
+**P216 external validation closure（阻塞；P218–P221 audit-hardening 已完成）。**
 
 ```text
-前置     P220 B3 已完成；P221 是 P218 hardening 的最后 phase
-目的     关闭 CLI/session/docs P2（C03–C11 + observations）并完成最终 full canonical closure
-本步只做  读 docs/dev/P218_AUDIT_HARDENING.md §8.3；修 CLI/session/docs P2；
-         最后 frozen-tree full canonical + independent closure review
-完成判据 P0/P1=0； C03–C11 close； final full canonical pass； split leaves closure
-禁止     跳过 full canonical；把 505-green 当全域正确；无独立理由 re-pin
-下一步   P221 closure → P216（external blocked）
-选择理由 P218 design split 的最后 phase；所有 P2 owner 已逐项登记
-详细卡   docs/dev/P218_AUDIT_HARDENING.md；issue register docs/dev/P215_POST_CLOSURE_AUDIT_ISSUES.md
+前置     外部输入仍 pending：真实 trial users / external fixtures / benchmark harness
+目的     用三份外部证据共同收口 1.0 admission 的外部验证缺口
+本步只做  等待外部输入；收到后按证据包逐项验证并回写 PLAN/CLAIMS
+完成判据 三份证据全部真实可用并验证：
+         1) P193.10: 2–3 个异构 trial users + feedback loop
+         2) P210.1: SPI snapshot + OpenTitan tlul generated file
+         3) P194.5d: external benchmark harness + real token measurement
+禁止     伪造外部数据；用内部测试冒充
+下一步   P216 外部输入到达后收口
+选择理由 唯一剩余活跃叶子；P217–P221 均已收口
+详细卡   待建
 ```
 
 > **计划修正（2026-12-16）**：P215.3.3a 已完成（shared layout resolver、
@@ -1457,6 +1459,11 @@ current item : P221 post-P218 B4 CLI/session/docs P2 remediation + audit-hardeni
 > Python mutation pass, SV mutation 20/20; log sha 41e7c9fa…。independent closure
 > review pending。
 
+> **计划修正（2026-12-25，P221 final closure / full canonical 4703）**：P221 full
+> canonical 4703 pass / 0 fail / 126 deselected + static pass；closure review
+> READY WITH CAVEATS P0=0/P1=0/P2=5；C-263 added。P221 `<已完成>`；
+> **P218–P221 hardening 全部关闭，当前只剩 P216（外部阻塞）**。
+
 ## 计划树
 
 P0 建图层与查询层的结构化拆分 <已完成>
@@ -2395,7 +2402,7 @@ P158 review remediation backlog <已完成>
 -- P158.12.7 skills 文档漂移（命令面 39+6；可参考 replay/agent-3530f163 旁路分支内容重做） <已完成>
 
 
-P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r204] <阻塞>
+P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r205] <待做>
   合并证据包 1 (原 P193.10): 2–3 个异构 trial users + feedback loop（前置 P193.1–P193.9 已完成）
   合并证据包 2 (原 P210.1): complete external fixtures（SPI snapshot、OpenTitan tlul generated file）
   合并证据包 3 (原 P194.5d): defensible external benchmark harness + real token measurement（P194.5h 已完成，外部 benchmark/charter 仍需外部输入）
@@ -2435,7 +2442,7 @@ P219 post-P218 B2 snapshot/IR/cache P2 remediation (目的: 关闭 S02–S05 并
 P220 post-P218 B3 structural/path/dataflow P2 remediation (目的: 关闭 I03–I07 + --all endpoint fields; 设计 §8.4/§8.5) [前置: P219] [复核: r198] <已完成>
   设计: docs/dev/P218_AUDIT_HARDENING.md §8.4–8.5 (I03 I04 I05 I06 I07 + --all/--canonical field parity)
 
-P221 post-P218 B4 CLI/session/docs P2 remediation + audit-hardening closure (目的: 关闭 C03–C11 + observations, 最终 full canonical/closure) [前置: P220] [复核: r204] <待做>
+P221 post-P218 B4 CLI/session/docs P2 remediation + audit-hardening closure (目的: 关闭 C03–C11 + observations, 最终 full canonical/closure) [前置: P220] [复核: r204] <已完成>
   设计: docs/dev/P218_AUDIT_HARDENING.md §8.3/§8.0; 24 P2 fully triaged across P218–P221
 
 ## 已完成（保留最近记录，便于核查上一轮）

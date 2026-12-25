@@ -100,3 +100,11 @@ CLI taxonomy forwarded to C08/P221). final review READY P0=0/P1=0/P2=0 at
 
 I03–I07 fixed; --all/--canonical endpoint fields closed; graph semantics 88;
 final delta review READY P0=0/P1=0/P2=0 at 762a63cf; 505 passed/3 known skips + static.
+
+
+## P221 B4 closure (2026-12-25)
+
+C03–C11 and observations closed; 46-failure full-canonical triage followed by
+full canonical 4703 passed / 0 failed / 126 deselected + static; closure review
+READY WITH CAVEATS P0=0/P1=0/P2=5 (residual P2s recorded in review).
+P218–P221 audit-hardening closed; P216 remains external-blocked.

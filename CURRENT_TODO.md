@@ -3,15 +3,15 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-25（P220 B3 已收口；P221 B4 + final closure 当前；graph semantics 88）
+> **最后更新**: 2026-12-25（P218–P221 audit-hardening 全部收口；P221 full canonical 4703 passed；P216 external blocked）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P221 post-P218 B4 CLI/session/docs P2 remediation + audit-hardening closure** `[前置: P220]` `<待做>`（B4 + final full canonical closure）
-- **前置与选择**: P217 已收口（C-259 verified）；P218 是其 hardening 后继，当前优先；P216 外部验证仍阻塞。
-- **刚完成**: **P217 post-P215.6 independent audit P0/P1 fixes** `<已完成>`（full canonical 4508 passed / 0 failed / 126 deselected + static all pass；closure READY P0=0/P1=0/P2=3；C-259 verified；P0 Q01 ascending width-mismatch + 6 P1 fixed；详见 [P217_POST_CLOSURE_AUDIT_FIXES.md](docs/dev/P217_POST_CLOSURE_AUDIT_FIXES.md)）
+- **当前 item**: **P216 external validation closure** `[前置: 无]` `<阻塞>`（三份外部输入仍 pending；无其他可执行叶子）
+- **前置与选择**: P218–P221 已全部收口；唯一剩余活跃叶子是 P216，阻塞等待真实外部输入；不得伪造。
+- **刚完成**: **P221 B4 CLI/session/docs + P218–P221 audit-hardening closure** `<已完成>`（full canonical 4703 passed / 0 failed / 126 deselected + static；closure READY WITH CAVEATS P0=0/P1=0/P2=5；C-263 verified）
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。
@@ -24,24 +24,23 @@
   - bit layout CLI：signed/zero/truncation 目标路径 PASS。
   - P211 scope matrix：**19 pass / 0 xfail**；root scope 行已收口，P211.6/P211.7 未完成前仍不宣称 issue 完成。
 - **执行顺序（按前置）**:
-  - P215.3.3b（已完成）→ P215.3.3c（已完成）→ P215.3.3d（已完成）→ P215.3.2e（已完成）→ P215.3.2f（已完成）→ P215.3.2g（已完成）→ P215.4c（已完成）→ P215.4d（已完成）→ P215.4e（已完成）→ P215.4f（已完成）→ P215.5（已完成）→ P215.6（已完成）→ P216（阻塞）→ P217（已完成）→ **P218**（当前）
+  - P215.3.3b（已完成）→ P215.3.3c（已完成）→ P215.3.3d（已完成）→ P215.3.2e（已完成）→ P215.3.2f（已完成）→ P215.3.2g（已完成）→ P215.4c（已完成）→ P215.4d（已完成）→ P215.4e（已完成）→ P215.4f（已完成）→ P215.5（已完成）→ P215.6（已完成）→ P216（阻塞）→ P217（已完成）→ P218（已完成）→ P219（已完成）→ P220（已完成）→ P221（已完成）→ **P216**（阻塞）
   - P215.3.2e 前置：P215.3.3a/b/c/d；P215.3.2f 前置：P215.3.2e；P215.3.2g 前置：P215.3.2f；P215.4c 前置：P215.3.2e/f/g + P215.4a/b；P215.4d 前置：P215.4c；P215.4e/f 前置：P215.4d
-  - P215.6 已完成；post-closure audit 发现 P0/P1；P217 已完成；当前 P218
-  - P218 是当前叶子（audit hardening / P2 triage）；P216 仍阻塞（P193.10/P210.1/P194.5d 已合并）；`stash@{0}`（c359d7fe…）中的 WIP query slice 不在 main，不算当前计划进展，也不能算闭环
-  - 已做：P215.1、P215.2、P215.3.1、P215.3.2a-g、P215.3.3a、P215.3.3b、P215.3.3c、P215.3.3d、P215.3.2e、P215.3.2f、P215.4a、P215.4b、P215.4c、P215.4d、P215.4e、P215.4f、P215.5、P215.6、P217（详见 [PLAN.md](PLAN.md)）
+  - P215.6 已完成；P217–P221 已完成；唯一活动叶 P216 阻塞
+  - P216 是唯一活动叶（阻塞）；P218–P221 audit hardening 已全部完成；`stash@{0}`（c359d7fe…）中的 WIP query slice 不在 main，不算当前计划进展，也不能算闭环
+  - 已做：P215.1、P215.2、P215.3.1、P215.3.2a-g、P215.3.3a、P215.3.3b、P215.3.3c、P215.3.3d、P215.3.2e、P215.3.2f、P215.4a、P215.4b、P215.4c、P215.4d、P215.4e、P215.4f、P215.5、P215.6、P217、P218、P219、P220、P221（详见 [PLAN.md](PLAN.md)）
 - **发布**: 0.3.17 已发布；tag `v0.3.17` -> `21691418`。
 - **剩余产品叶子**:
 
-  - P218（当前，audit hardening + 24 P2 owner triage）
   - P216（阻塞，外部验证收口；合并 P193.10 / P210.1 / P194.5d）
 
 
 ## 📌 当前真实基线
 
 ```text
-canonical:  4508 passed / 0 failed / 126 deselected / 0 unexecuted (P217 closure; static all pass)
-            (last full canonical gate = P217 closure; frozen 782da7ab; closure HEAD 50090985)
-cache:      5.29 / graph semantics 86 / snapshot 2.0 (P217 closed); final gate 4508 passed + static pass
+canonical:  4703 passed / 0 failed / 126 deselected / 0 unexecuted (P221 closure; static all pass)
+            (last full canonical gate = P221 closure; frozen 0d2a570b; closure HEAD eaf2cd4d)
+cache:      5.29 / graph semantics 89 / snapshot 2.0 (P218–P221 closed); final gate 4703 passed + static pass
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 
