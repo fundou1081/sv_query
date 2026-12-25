@@ -1,11 +1,8 @@
 """P222 A01: verify claim bit must not assert contradicted for an unsupported
 projection; unknown outranks contradicted."""
 from __future__ import annotations
-import sys
-from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from p222_helpers import verify_bit
+from sim.tests.unit.p222_helpers import verify_bit
 
 
 def test_sext2_repeat_bit_claim_unknown():

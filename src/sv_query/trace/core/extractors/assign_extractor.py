@@ -238,6 +238,11 @@ def _retarget_resolved_destination(edge, driver, dst_ref, result, module_name):
     resolved_id = getattr(dst_ref, "id", "")
     if not resolved_id or resolved_id == edge.dst:
         return None
+    # A synthesized child of an already-concrete destination (e.g. a concat
+    # per-bit edge ``top.z[7:4][0]``) already belongs to that destination;
+    # never move it up onto the parent (that would duplicate slice edges).
+    if edge.dst[:len(resolved_id) + 1] == resolved_id + "[":
+        return None
     if not any(n.id == resolved_id for n in result.nodes):
         result.nodes.append(TraceNode(
             id=resolved_id, name=_relative_id(resolved_id, module_name),

@@ -1,14 +1,11 @@
 """P222 A05: one shared verify_consistency default on every surface."""
 from __future__ import annotations
-import sys
-from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from pathlib import Path
 
 import pytest
 
-from p222_helpers import ROOT, run_cli
+from sim.tests.unit.p222_helpers import ROOT, run_cli
 from sv_query.graph_session import GraphSession
 
 SCHED = ROOT / "sim/tests/fixtures/scheduler_minimal/filelist.f"

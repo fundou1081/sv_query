@@ -183,9 +183,14 @@ endmodule''')
         assert out.unknown is None
 
     def test_bus_query_stays_bus(self):
-        """总线查询不做逐位映射（避免把位答案混进总线答案）。"""
+        """Bus query stays at bus granularity (no per-bit rows).
+
+        [P222 A03] a direct static part-select consumer of the bus (``t = a[3]``)
+        is now aggregated and projected to its bus target, so the expected
+        consumer set is ``{s, t}`` — still bus nodes, never ``a[3]``/``t`` bits.
+        """
         tr = _build(AND_BITS)
-        assert _ids(tr, "top.a", kind="fanout") == {"top.s"}
+        assert _ids(tr, "top.a", kind="fanout") == {"top.s", "top.t"}
 
 
 class TestNoWrongBits:

@@ -1337,7 +1337,8 @@ class SignalTraversal(ExprBitMapper):
                     allow_cross_module: bool = True,
                     scope_prefix: str | None = None,
                     bit_index: int | None = None,
-                    unknowns: list | None = None) -> list[TraceNode]:
+                    unknowns: list | None = None,
+                    bit_context: bool = True) -> list[TraceNode]:
         if signal_id not in self.graph.nodes():
             return []
         _node = self.graph.get_node(signal_id)
@@ -1349,7 +1350,7 @@ class SignalTraversal(ExprBitMapper):
             return []
         if layout.unknown is not None:
             _record_unknown(unknowns, layout.unknown.kind, layout.unknown.dependencies)
-        if bit_index is None:
+        if bit_index is None and bit_context:
             bit_index = self._bit_index_of(signal_id)
 
         loads = []
@@ -1443,7 +1444,7 @@ class SignalTraversal(ExprBitMapper):
                         child, allowed_kinds=allowed_kinds,
                         allow_cross_module=allow_cross_module,
                         scope_prefix=scope_prefix, bit_index=None,
-                        unknowns=unknowns):
+                        unknowns=unknowns, bit_context=False):
                     projected = self._project_load_to_bus(node.id, signal_id)
                     pnode = self.graph.get_node(projected)
                     if (pnode is not None and pnode.id not in seen_ids
@@ -1457,7 +1458,8 @@ class SignalTraversal(ExprBitMapper):
                            allow_cross_module: bool = True,
                            scope_prefix: str | None = None,
                            bit_index: int | None = None,
-                           unknowns: list | None = None) -> list[TraceNode]:
+                           unknowns: list | None = None,
+                           bit_context: bool = True) -> list[TraceNode]:
         _node = self.graph.get_node(signal_id) if signal_id in self.graph.nodes() else None
         if _node is not None and _node.kind == NodeKind.CONST:
             return []
@@ -1475,7 +1477,7 @@ class SignalTraversal(ExprBitMapper):
                                     max_depth=max_depth, allowed_kinds=allowed_kinds,
                                     allow_cross_module=allow_cross_module,
                                     scope_prefix=scope_prefix, bit_index=bit_index,
-                                    unknowns=unknowns)
+                                    unknowns=unknowns, bit_context=bit_context)
         for child in self._dynamic_element_children(signal_id):
             if child in seen_ids:
                 continue
@@ -1496,7 +1498,7 @@ class SignalTraversal(ExprBitMapper):
                     child, max_depth=child_depth, allowed_kinds=allowed_kinds,
                     allow_cross_module=allow_cross_module,
                     scope_prefix=scope_prefix, bit_index=None,
-                    unknowns=unknowns)
+                    unknowns=unknowns, bit_context=False)
                 for node in sub:
                     projected = self._project_load_to_bus(node.id, signal_id)
                     pnode = self.graph.get_node(projected)
@@ -1518,8 +1520,9 @@ class SignalTraversal(ExprBitMapper):
         scope_prefix: str | None = None,
         bit_index: int | None = None,
         unknowns: list | None = None,
+        bit_context: bool = True,
     ):
-        if bit_index is None:
+        if bit_index is None and bit_context:
             bit_index = self._bit_index_of(signal_id)
         if max_depth is not None and current_depth >= max_depth:
             return

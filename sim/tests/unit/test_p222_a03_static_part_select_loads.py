@@ -1,10 +1,7 @@
 """P222 A03: bus-level loads must aggregate direct static part-select slices."""
 from __future__ import annotations
-import sys
-from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from p222_helpers import loads
+from sim.tests.unit.p222_helpers import loads
 
 
 def _ids(row: dict) -> set[str]:

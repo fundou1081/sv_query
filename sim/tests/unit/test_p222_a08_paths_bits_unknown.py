@@ -1,10 +1,7 @@
 """P222 A08: paths --bits must report unknown for unsupported projections."""
 from __future__ import annotations
-import sys
-from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from p222_helpers import fixture, run_cli
+from sim.tests.unit.p222_helpers import fixture, run_cli
 
 
 def _paths(src: str, dst: str, name: str, bits: str) -> dict:

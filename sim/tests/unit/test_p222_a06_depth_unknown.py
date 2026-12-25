@@ -1,10 +1,7 @@
 """P222 A06: a depth prune must not turn an unsupported projection into exact."""
 from __future__ import annotations
-import sys
-from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from p222_helpers import drivers
+from sim.tests.unit.p222_helpers import drivers
 
 
 def _kind(row: dict) -> str | None:

@@ -1,10 +1,7 @@
 """P222 A07: parameterised LHS index keeps the resolved destination identity."""
 from __future__ import annotations
-import sys
-from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from p222_helpers import FIX, drivers, loads, verify_bit
+from sim.tests.unit.p222_helpers import FIX, drivers, loads, verify_bit
 from sv_query.trace.unified_tracer import UnifiedTracer
 
 

@@ -1,12 +1,9 @@
 """P222 A02: contradiction/[Mutex] classification (complement only)."""
 from __future__ import annotations
-import sys
-from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from pathlib import Path
 
-from p222_helpers import FIX, run_cli
+from sim.tests.unit.p222_helpers import FIX, run_cli
 
 SIMPLE = """
 module top(input logic en, input logic a, input logic b, output logic y);

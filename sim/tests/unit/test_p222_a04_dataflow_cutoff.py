@@ -1,10 +1,7 @@
 """P222 A04: a depth-pruned dataflow search is incomplete, never complete."""
 from __future__ import annotations
-import sys
-from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from p222_helpers import fixture, run_cli
+from sim.tests.unit.p222_helpers import fixture, run_cli
 
 
 def _analyze(name: str, *extra: str) -> dict:
