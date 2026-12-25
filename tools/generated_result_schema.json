@@ -352,6 +352,8 @@
     "paths": {
       "optional": [
         "all_paths",
+        "all_paths_endpoints",
+        "all_paths_schema",
         "candidate_count",
         "candidate_truncated",
         "canonical",
@@ -371,6 +373,8 @@
       ],
       "properties": {
         "all_paths": {},
+        "all_paths_endpoints": {},
+        "all_paths_schema": {},
         "bits": {},
         "candidate_count": {},
         "candidate_truncated": {},
