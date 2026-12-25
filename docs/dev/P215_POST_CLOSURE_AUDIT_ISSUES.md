@@ -87,3 +87,10 @@ not part of the original audit count (P0=1/P1=6/P2=24).
 
 Review impact: B1 WIP verdict NOT READY P0=1/P1=0/P2=10; split trigger S4
 true. Design §1.1 requires B2–B4 split into separate PLAN leaves.
+
+
+## P219 B2 closure (2026-12-25)
+
+S02, S03, S04, S05 fixed; S06 docs-qualified; OBS-S1/S2 folded (S05/S04;
+CLI taxonomy forwarded to C08/P221). final review READY P0=0/P1=0/P2=0 at
+5432ea55; evidence docs/validation/reviews/2026-12-25_5432ea55_p219_b2_final_review.md.
