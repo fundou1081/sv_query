@@ -1,8 +1,6 @@
 """P222 A05: one shared verify_consistency default on every surface."""
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from sim.tests.unit.p222_helpers import ROOT, run_cli

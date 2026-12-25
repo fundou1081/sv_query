@@ -214,26 +214,32 @@ def _edge_resolved_ref(edge, meta, resolved, result):
 _RETARGETABLE_SELECT_KINDS = frozenset({"bit", "range"})
 
 
-def _retarget_resolved_destination(edge, driver, dst_ref, result, module_name):
-    """P222 A07: move an unresolved-RHS DRIVER edge to its typed destination.
+def _select_is_concretely_retargetable(dst_ref) -> bool:
+    """The resolved LHS select is a concrete numeric bit/range."""
+    select = getattr(dst_ref, "select", None)
+    if not select or len(select) < 3:
+        return False
+    if select[0] not in _RETARGETABLE_SELECT_KINDS:
+        return False
+    return isinstance(select[1], int) and isinstance(select[2], int)
 
-    Only the audited class is retargeted: the RHS is unresolved (driver carries
-    an ``unsupported`` reason), the resolved LHS select is concrete numeric, the
-    resolved id differs from the raw id and is (or is made) a real node.  A
-    literal-RHS assignment (``y[P]=a[4]``) resolves its driver and therefore
-    keeps its already-correct typed child (no duplicate edge); a symbolic range
-    (``select=('range',None,2)``) is never retargetable.
+
+def _retargetable_resolved_id(edge, driver, dst_ref):
+    """P222 A07: the concrete destination id a driver edge may be moved to.
+
+    Only the audited class is retargetable: the RHS is unresolved (driver
+    carries an ``unsupported`` reason), the resolved LHS select is concrete
+    numeric, the resolved id differs from the raw id, and it is not a
+    synthesized child of an already-concrete destination.  A literal-RHS
+    assignment (``y[P]=a[4]``) resolves its driver and therefore keeps its
+    already-correct typed child; a symbolic range (``select=('range',None,2)``)
+    is never retargetable.
     """
     if driver is None or dst_ref is None:
         return None
     if not getattr(driver, "unsupported", ""):
         return None
-    select = getattr(dst_ref, "select", None)
-    if not select or len(select) < 3:
-        return None
-    if select[0] not in _RETARGETABLE_SELECT_KINDS:
-        return None
-    if not isinstance(select[1], int) or not isinstance(select[2], int):
+    if not _select_is_concretely_retargetable(dst_ref):
         return None
     resolved_id = getattr(dst_ref, "id", "")
     if not resolved_id or resolved_id == edge.dst:
@@ -242,6 +248,14 @@ def _retarget_resolved_destination(edge, driver, dst_ref, result, module_name):
     # per-bit edge ``top.z[7:4][0]``) already belongs to that destination;
     # never move it up onto the parent (that would duplicate slice edges).
     if edge.dst[:len(resolved_id) + 1] == resolved_id + "[":
+        return None
+    return resolved_id
+
+
+def _retarget_resolved_destination(edge, driver, dst_ref, result, module_name):
+    """P222 A07: move an unresolved-RHS DRIVER edge to its typed destination."""
+    resolved_id = _retargetable_resolved_id(edge, driver, dst_ref)
+    if resolved_id is None:
         return None
     if not any(n.id == resolved_id for n in result.nodes):
         result.nodes.append(TraceNode(

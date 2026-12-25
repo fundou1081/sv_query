@@ -459,12 +459,19 @@ class DataFlowGraph:
             if self._expandable(current, nxt, target, cutoff):
                 current[nxt] = edge
                 stack.append(iter(graph.edges(nxt)))
-            elif (len(current) - 1 >= cutoff
-                  and target not in current and nxt != target):
+            elif self._depth_pruned(current, nxt, target, cutoff):
                 # P222 A04: the only reason this branch was pruned is the
                 # depth term, so the search is incomplete.  Mark it (never
                 # for the target/seen disjuncts, which are not truncation).
                 state.note("max_depth_reached")
+
+    @staticmethod
+    def _depth_pruned(
+        current: dict, nxt: str, target: str, cutoff: int
+    ) -> bool:
+        """The branch was pruned solely by the depth term (A04 truncation)."""
+        return (len(current) - 1 >= cutoff
+                and target not in current and nxt != target)
 
     @staticmethod
     def _next_unvisited_edge(

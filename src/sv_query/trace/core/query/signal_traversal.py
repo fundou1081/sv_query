@@ -60,6 +60,13 @@ def _load_unknown_blocks(layout) -> bool:
     return layout.unknown is not None and layout.unknown.kind != DYNAMIC_INDEX_UNKNOWN
 
 
+def _is_member_or_dynamic(node, node_id: str) -> bool:
+    """True when a node is a member/array element or carries a dynamic index."""
+    extra = node.extra or {}
+    return bool(extra.get("packed_member") or extra.get("array_element")
+                or extra.get("struct_member") or is_dynamic_index(node_id))
+
+
 class SignalTraversal(ExprBitMapper):
     """Graph traversal internals; SignalTracer is the public facade."""
 
@@ -716,26 +723,36 @@ class SignalTraversal(ExprBitMapper):
             return
         parent = getattr(node, "parent", None)
         for candidate in bit_driver_candidates(self.graph, signal_id, bit):
-            psrc, pedge = candidate.src, candidate.edge
-            if candidate.owner == "bit":
-                if not getattr(pedge, "expr_id", ""):
-                    continue
-                mapped, kind = self._expr_source_bits_outcome(
-                    pedge, signal_id, bit)
-            elif candidate.owner == "parent":
-                if has_typed_child_from(self.graph, signal_id, pedge,
-                                        parent=parent):
-                    continue
-                if direct_edge_superseded(self.graph, signal_id, pedge):
-                    continue
-                mapped, kind = self._expr_source_bits_outcome(
-                    pedge, pedge.dst, bit)
-            else:
+            outcome = self._depth_boundary_outcome(
+                candidate, signal_id, bit, parent)
+            if outcome is None:
                 continue
+            psrc, mapped, kind = outcome
             if mapped is None:
-                dep = [psrc] if psrc in self.graph.nodes() else []
-                _record_unknown(
-                    unknowns, kind or "legacy_expression_mapping", dep)
+                self._record_depth_boundary_unknown(unknowns, psrc, kind)
+
+    def _depth_boundary_outcome(self, candidate, signal_id, bit, parent):
+        """Map one bit-driver candidate at the depth gate; None means skip."""
+        psrc, pedge = candidate.src, candidate.edge
+        if candidate.owner == "bit":
+            if not getattr(pedge, "expr_id", ""):
+                return None
+            mapped, kind = self._expr_source_bits_outcome(
+                pedge, signal_id, bit)
+            return (psrc, mapped, kind)
+        if candidate.owner != "parent":
+            return None
+        if has_typed_child_from(self.graph, signal_id, pedge, parent=parent):
+            return None
+        if direct_edge_superseded(self.graph, signal_id, pedge):
+            return None
+        mapped, kind = self._expr_source_bits_outcome(pedge, pedge.dst, bit)
+        return (psrc, mapped, kind)
+
+    def _record_depth_boundary_unknown(self, unknowns, psrc, kind) -> None:
+        dep = [psrc] if psrc in self.graph.nodes() else []
+        _record_unknown(
+            unknowns, kind or "legacy_expression_mapping", dep)
 
     def _trace_parent_bit_drivers(self, signal_id, drivers, seen_ids,
                                   current_depth, max_depth, allow_cross_module,
@@ -1273,23 +1290,25 @@ class SignalTraversal(ExprBitMapper):
         out: list[str] = []
         seen: set[str] = set()
         for src in self.graph.predecessors(signal_id):
-            if src == signal_id or src in seen:
-                continue
-            edge = self.graph.get_edge(src, signal_id)
-            if edge is None or edge.kind != EdgeKind.BIT_SELECT:
-                continue
-            node = self.graph.get_node(src)
-            if node is None or getattr(node, "parent", None) != signal_id:
-                continue
-            if getattr(node, "parent_bit_start", None) is None:
-                continue
-            extra = node.extra or {}
-            if (extra.get("packed_member") or extra.get("array_element")
-                    or extra.get("struct_member") or is_dynamic_index(src)):
+            if src in seen or not self._is_static_slice_child(src, signal_id):
                 continue
             seen.add(src)
             out.append(src)
         return out
+
+    def _is_static_slice_child(self, src: str, signal_id: str) -> bool:
+        """A direct BIT_SELECT predecessor with a static (non-member) layout."""
+        if src == signal_id:
+            return False
+        edge = self.graph.get_edge(src, signal_id)
+        if edge is None or edge.kind != EdgeKind.BIT_SELECT:
+            return False
+        node = self.graph.get_node(src)
+        if node is None or getattr(node, "parent", None) != signal_id:
+            return False
+        if getattr(node, "parent_bit_start", None) is None:
+            return False
+        return not _is_member_or_dynamic(node, src)
 
     def _project_load_to_bus(self, node_id: str, queried_bus: str) -> str:
         """Project a bit/slice load up to its real bus parent (A03).
@@ -1299,11 +1318,7 @@ class SignalTraversal(ExprBitMapper):
         queried bus itself.
         """
         node = self.graph.get_node(node_id)
-        if node is None:
-            return node_id
-        extra = node.extra or {}
-        if (extra.get("packed_member") or extra.get("array_element")
-                or extra.get("struct_member") or is_dynamic_index(node_id)):
+        if node is None or _is_member_or_dynamic(node, node_id):
             return node_id
         parent = getattr(node, "parent", None)
         if not parent or parent == queried_bus:
@@ -1464,11 +1479,8 @@ class SignalTraversal(ExprBitMapper):
         if _node is not None and _node.kind == NodeKind.CONST:
             return []
         layout = classify_node(self.graph, signal_id)
-        if _load_unknown_blocks(layout):
-            _record_unknown(unknowns, layout.unknown.kind, layout.unknown.dependencies)
+        if not self._record_load_layout(layout, unknowns):
             return []
-        if layout.unknown is not None:
-            _record_unknown(unknowns, layout.unknown.kind, layout.unknown.dependencies)
         loads = []
         seen_ids = set()
         if allowed_kinds is None:
@@ -1478,6 +1490,37 @@ class SignalTraversal(ExprBitMapper):
                                     allow_cross_module=allow_cross_module,
                                     scope_prefix=scope_prefix, bit_index=bit_index,
                                     unknowns=unknowns, bit_context=bit_context)
+        self._trace_dynamic_element_loads(
+            signal_id, loads, seen_ids, max_depth=max_depth,
+            allowed_kinds=allowed_kinds, allow_cross_module=allow_cross_module,
+            scope_prefix=scope_prefix, unknowns=unknowns)
+        if bit_index is None:
+            loads.extend(self._collect_static_slice_loads(
+                signal_id, seen_ids, max_depth=max_depth,
+                allowed_kinds=allowed_kinds,
+                allow_cross_module=allow_cross_module,
+                scope_prefix=scope_prefix, unknowns=unknowns))
+        return loads
+
+    @staticmethod
+    def _record_load_layout(layout, unknowns: list | None) -> bool:
+        """Record layout unknowns; return False when the query must stop."""
+        if _load_unknown_blocks(layout):
+            _record_unknown(unknowns, layout.unknown.kind,
+                            layout.unknown.dependencies)
+            return False
+        if layout.unknown is not None:
+            _record_unknown(unknowns, layout.unknown.kind,
+                            layout.unknown.dependencies)
+        return True
+
+    def _trace_dynamic_element_loads(
+        self, signal_id: str, loads: list[TraceNode], seen_ids: set, *,
+        max_depth: int | None, allowed_kinds: set | None,
+        allow_cross_module: bool, scope_prefix: str | None,
+        unknowns: list | None,
+    ) -> None:
+        """Recurse into dynamic element children of the queried signal."""
         for child in self._dynamic_element_children(signal_id):
             if child in seen_ids:
                 continue
@@ -1487,26 +1530,46 @@ class SignalTraversal(ExprBitMapper):
                                         allow_cross_module=allow_cross_module,
                                         scope_prefix=scope_prefix,
                                         bit_index=None, unknowns=unknowns)
-        if bit_index is None:
-            # A03: a direct BIT_SELECT slice child is at depth 1 of the queried
-            # bus, so recurse it with the remaining budget (never reset to 0).
-            child_depth = None if max_depth is None else max_depth - 1
-            for child in self._static_slice_children(signal_id):
-                if child in seen_ids or child_depth is not None and child_depth < 0:
-                    continue
-                sub = self._collect_all_loads(
-                    child, max_depth=child_depth, allowed_kinds=allowed_kinds,
-                    allow_cross_module=allow_cross_module,
-                    scope_prefix=scope_prefix, bit_index=None,
-                    unknowns=unknowns, bit_context=False)
-                for node in sub:
-                    projected = self._project_load_to_bus(node.id, signal_id)
-                    pnode = self.graph.get_node(projected)
-                    if (pnode is not None and pnode.id not in seen_ids
-                            and self._in_scope(pnode.id, scope_prefix)):
-                        loads.append(pnode)
-                        seen_ids.add(pnode.id)
-        return loads
+
+    def _collect_static_slice_loads(
+        self, signal_id: str, seen_ids: set, *,
+        max_depth: int | None, allowed_kinds: set | None,
+        allow_cross_module: bool, scope_prefix: str | None,
+        unknowns: list | None,
+    ) -> list[TraceNode]:
+        """A03: recurse direct static BIT_SELECT slices with the remaining budget.
+
+        A slice child sits at depth 1 of the queried bus, so it is never reset
+        to depth 0; its loads are projected back up to the bus parent.
+        """
+        out: list[TraceNode] = []
+        child_depth = None if max_depth is None else max_depth - 1
+        for child in self._static_slice_children(signal_id):
+            if not self._slice_child_allowed(child, seen_ids, child_depth):
+                continue
+            sub = self._collect_all_loads(
+                child, max_depth=child_depth, allowed_kinds=allowed_kinds,
+                allow_cross_module=allow_cross_module,
+                scope_prefix=scope_prefix, bit_index=None,
+                unknowns=unknowns, bit_context=False)
+            for node in sub:
+                pnode = self.graph.get_node(
+                    self._project_load_to_bus(node.id, signal_id))
+                if self._accept_projected_load(pnode, seen_ids, scope_prefix):
+                    out.append(pnode)
+                    seen_ids.add(pnode.id)
+        return out
+
+    @staticmethod
+    def _slice_child_allowed(child: str, seen_ids: set,
+                             child_depth: int | None) -> bool:
+        return child not in seen_ids and (
+            child_depth is None or child_depth >= 0)
+
+    def _accept_projected_load(self, pnode, seen_ids: set,
+                               scope_prefix: str | None) -> bool:
+        return (pnode is not None and pnode.id not in seen_ids
+                and self._in_scope(pnode.id, scope_prefix))
 
     def _trace_loads_recursive(
         self,

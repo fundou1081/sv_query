@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from sim.tests.unit.p222_helpers import FIX, run_cli
+from sim.tests.unit.p222_helpers import run_cli
 
 SIMPLE = """
 module top(input logic en, input logic a, input logic b, output logic y);
