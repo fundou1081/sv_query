@@ -3,15 +3,15 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-25（post-P221 实际使用审计 P0=1/P1=7/low=19；新当前 P222 P0/P1 fixes；P223 后继；P216 外部阻塞）
+> **最后更新**: 2026-12-25（P222 已收口；P223 low-risk triage/hardening 当前；full canonical 4746 passed；P216 blocked）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P222 post-P221 practical-use audit P0/P1 fixes** `[前置: P221]` `<待做>`（A01 P0 + A02–A08 P1；[issue register](docs/dev/P222_PRACTICAL_USE_AUDIT_ISSUES.md)）
-- **前置与选择**: P218–P221 已收口；post-P221 实际使用审计发现 1 P0+7 P1+19 low，新 current P222；P223 low-risk 后继；P216 外部验证仍阻塞。
-- **刚完成**: **P221 B4 + P218–P221 audit-hardening closure** `<已完成>`（full canonical 4703 passed；C-263 verified）；post-P221 practical-use audit 已归档并开 P222。
+- **当前 item**: **P223 post-P221 practical-use audit low-risk triage + hardening** `[前置: P222]` `<待做>`（19 low-risk + residuals + final canonical closure）
+- **前置与选择**: P222 P0/P1 已收口；P223 处理 19 low-risk + P221/P222 residual 并做最后 closure；P216 blocked。
+- **刚完成**: **P222 post-P221 practical-use audit P0/P1 fixes** `<已完成>`（full canonical 4746 passed / 0 failed / 126 deselected + static；C-264 verified；closure READY P0=0/P1=0/P2=3）
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。
@@ -38,9 +38,9 @@
 ## 📌 当前真实基线
 
 ```text
-canonical:  4703 passed / 0 failed / 126 deselected / 0 unexecuted (P221 closure; static all pass)
-            (last full canonical gate = P221 closure; frozen 0d2a570b; closure HEAD eaf2cd4d)
-cache:      5.29 / graph semantics 89 / snapshot 2.0 (P218–P221 closed); final gate 4703 passed + static pass
+canonical:  4746 passed / 0 failed / 126 deselected / 0 unexecuted (P222 closure; static all pass)
+            (last full canonical gate = P222 closure; frozen f7805341; closure HEAD 9311c7d9)
+cache:      5.29 / graph semantics 90 / snapshot 2.0 (P222 closed); final gate 4746 passed + static pass
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 

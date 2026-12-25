@@ -9,7 +9,7 @@
 
 | 项 | 值（引自 INDEX） | 说明 |
 |---|---|---|
-| 全量 (canonical) | **4703 passed / 0 failed / 126 deselected** | `sim/tests/`, `-m "not opensource"`；0 skipped / 0 unexecuted / 126 deferred；35 subtests（2026-12-25 P221 closure；full canonical pass；cache 5.29 / graph semantics 89 / snapshot 2.0；log sha 41e7c9fa…）。**0 skipped 不代表测试健康**，见 §语义测试 |
+| 全量 (canonical) | **4746 passed / 0 failed / 126 deselected** | `sim/tests/`, `-m "not opensource"`；0 skipped / 0 unexecuted / 126 deferred；35 subtests（2026-12-25 P222 closure；full canonical pass；cache 5.29 / graph semantics 90 / snapshot 2.0；log sha abae400e…）。**0 skipped 不代表测试健康**，见 §语义测试 |
 | 回归基线 (unit + regression) | 见 INDEX | `-m "not opensource"` |
 | CLI / integration | 见 INDEX | `sim/tests/cli sim/tests/integration` |
 

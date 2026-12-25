@@ -12,7 +12,7 @@
 |---|---|---|
 | 源码规模 | 207 文件 / 68,853 行 | `find src -name "*.py"`（2026-12-20 实测） |
 | 测试规模 | 612 测试文件 / 93,369 行 + 196 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"` / `-name "*.v"`（2026-12-17 实测） |
-| 全量 (canonical) | **4703 passed / 0 failed / 126 deselected** ✅ (`sim/tests/`, `-m "not opensource"`; 35 subtests) | **2026-12-25 P221 closure**: full canonical pass; static gates all pass; graph fingerprint 8343bebc3304; cache 5.29 / graph semantics 89 / snapshot 2.0; closure evidence [validation/reviews/2026-12-25_eaf2cd4d_p221_closure.md](validation/reviews/2026-12-25_eaf2cd4d_p221_closure.md); prior baselines 4508 passed; 4469 passed; 4158 passed; prior P215.6 evidence [validation/P215_6_ACCEPTANCE_EVIDENCE.md](validation/P215_6_ACCEPTANCE_EVIDENCE.md) |
+| 全量 (canonical) | **4746 passed / 0 failed / 126 deselected** ✅ (`sim/tests/`, `-m "not opensource"`; 35 subtests) | **2026-12-25 P222 closure**: full canonical pass; static gates all pass; graph fingerprint 8343bebc3304; cache 5.29 / graph semantics 90 / snapshot 2.0; closure evidence [validation/reviews/2026-12-25_9311c7d9_p222_closure.md](validation/reviews/2026-12-25_9311c7d9_p222_closure.md); prior baselines 4703 passed; 4508 passed; 4469 passed; 4158 passed; prior P215.6 evidence [validation/P215_6_ACCEPTANCE_EVIDENCE.md](validation/P215_6_ACCEPTANCE_EVIDENCE.md) |
 | [validation/2026-12-24_P215_POST_CLOSURE_DOC_AUDIT.md](validation/2026-12-24_P215_POST_CLOSURE_DOC_AUDIT.md) | **P215 post-closure doc audit**: stale status/version/limits/session op docs corrected; functional CLI spot checks pass |
 | [validation/2026-12-24_P215_POST_CLOSURE_AUDIT_SUMMARY.md](validation/2026-12-24_P215_POST_CLOSURE_AUDIT_SUMMARY.md) | **post-P215 independent audit**: 4 workers; P0=1 (ascending width-mismatch), P1=6, P2=24; needs follow-up fix |
 | [dev/P215_POST_CLOSURE_AUDIT_ISSUES.md](dev/P215_POST_CLOSURE_AUDIT_ISSUES.md) | **post-P215 audit issue register**: P0=1/P1=6/P2=24; P217 current fix leaf |
@@ -108,12 +108,13 @@
 | [validation/reviews/2026-12-25_eaf2cd4d_p221_closure.md](validation/reviews/2026-12-25_eaf2cd4d_p221_closure.md) | **P221 final closure review**: READY WITH CAVEATS; P0=0/P1=0/P2=5; full canonical 4703 pass; P218–P221 closed |
 | [validation/reviews/2026-12-25_401a421c_p221_closure_addendum.md](validation/reviews/2026-12-25_401a421c_p221_closure_addendum.md) | **P221 closure addendum**: READY WITH CAVEATS; P0=0/P1=0/P2=2; planning closure complete |
 | [dev/P222_PRACTICAL_USE_AUDIT_ISSUES.md](dev/P222_PRACTICAL_USE_AUDIT_ISSUES.md) | **P222 practical-use audit issue register**: P0=1/P1=7 + 19 low-risk |
-| [dev/P222_PRACTICAL_AUDIT_FIXES.md](dev/P222_PRACTICAL_AUDIT_FIXES.md) | **P222**: practical-use audit P0/P1 fix design r1; design review pending |
+| [dev/P222_PRACTICAL_AUDIT_FIXES.md](dev/P222_PRACTICAL_AUDIT_FIXES.md) | **P222**: practical-use audit P0/P1 fixes — CLOSED; P223 low-risk current |
 | [validation/reviews/2026-12-25_674abb02_p222_design.md](validation/reviews/2026-12-25_674abb02_p222_design.md) | **P222 design review r1**: NOT READY; P0=0/P1=3/P2=12 |
 | [validation/reviews/2026-12-25_afd7de6b_p222_design_rereview.md](validation/reviews/2026-12-25_afd7de6b_p222_design_rereview.md) | **P222 design re-review r2**: NOT READY; P0=0/P1=1/P2=3; A03 contained slice; r3 |
 | [validation/reviews/2026-12-25_1d8d2f85_p222_design_rereview3.md](validation/reviews/2026-12-25_1d8d2f85_p222_design_rereview3.md) | **P222 design re-review r3**: READY WITH CAVEATS; P0=0/P1=0/P2=2; gate open |
 | [validation/reviews/2026-12-25_357fe34b_p222_wip.md](validation/reviews/2026-12-25_357fe34b_p222_wip.md) | **P222 WIP review**: NOT READY; P0=0/P1=1/P2=6; A08 precedence bug |
 | [validation/reviews/2026-12-25_c9f12b5b_p222_wip_rereview.md](validation/reviews/2026-12-25_c9f12b5b_p222_wip_rereview.md) | **P222 WIP delta review**: READY WITH CAVEATS; P0=0/P1=0/P2=4; full canonical pending |
+| [validation/reviews/2026-12-25_9311c7d9_p222_closure.md](validation/reviews/2026-12-25_9311c7d9_p222_closure.md) | **P222 final closure review**: READY WITH CAVEATS; P0=0/P1=0/P2=3; full canonical 4746 pass; P222 closed, P223 current |
 | [validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_COMMON.md](validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_COMMON.md) | audit: common workflows |
 | [validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_CORNER.md](validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_CORNER.md) | audit: semantic corner cases |
 | [validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_LONGCHAIN.md](validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_LONGCHAIN.md) | audit: long chains / scale |

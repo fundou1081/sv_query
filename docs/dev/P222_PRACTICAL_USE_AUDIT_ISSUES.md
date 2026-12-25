@@ -63,3 +63,14 @@ driver_count consistency, error-type vocabulary, C07 hard-coded location, C08
 - P223: triage the 19 low-risk items (fix/defer/no-action with rationale) and
   harden common/corner/long-chain regression gates; no silent allowlist.
 - P216 remains external-blocked.
+
+
+## P222 closure residuals (2026-12-25)
+
+P222 A01–A08 closed; closure review READY WITH CAVEATS P0=0/P1=0/P2=3 (docs-only).
+Residual P2s from WIP delta review (owned by P223):
+- P222-B20 dedicated variant matrices incomplete (A02/A03/A04/A06 rows).
+- P222-B21 scalar-bit `a0 & 1'b0` remains false-exact; bit-select case fixed.
+- P222-B22 `_drop_orphan_node` does not check node.parent references.
+- P222-B23 A08 unknown payload hardcodes `truncated=False`.
+Also add P223: docs/INDEX P222 row, C-259 wording (fixed now), closure note.
