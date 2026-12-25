@@ -1,10 +1,11 @@
-# P222 — post-P221 practical-use audit P0/P1 fix design card (r2)
+# P222 — post-P221 practical-use audit P0/P1 fix design card (r3)
 
-Status: **DESIGN ONLY (r2) — not implemented, not reviewed-to-close, not closed.**
-Revision: **r2** revises r1 after independent design review r1
-(`674abb02`, NOT READY P0=0/P1=3/P2=12; report
-`docs/validation/reviews/2026-12-25_674abb02_p222_design.md`). See §15 for the
-r1→r2 change log; all three P1s and the 12 P2s are addressed.
+Status: **DESIGN ONLY (r3) — not implemented, not reviewed-to-close, not closed.**
+Revision: **r3** revises r2 after independent design re-review r2 (`afd7de6b`,
+NOT READY P0=0/P1=1/P2=3; report
+`docs/validation/reviews/2026-12-25_afd7de6b_p222_design_rereview.md`). r2 in turn
+revised r1 (`674abb02`, P0=0/P1=3/P2=12). See §15 (r1→r2) and §16 (r2→r3); all
+open P1/P2 are addressed.
 Base: `dc428cca` (worker/p222-design), off `adf49e31`.
 Scope: **A01 (P0) + A02–A08 (P1)** exactly. P223's 19 low-risk items and all P221
 closure residuals are **out of scope**.
@@ -12,12 +13,18 @@ Issues register: [P222_PRACTICAL_USE_AUDIT_ISSUES.md](P222_PRACTICAL_USE_AUDIT_I
 Evidence: the four `docs/validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_*.md`.
 
 Every root cause below was re-verified read-only in this tree with live
-`run_cli.py` / `UnifiedTracer` probes (fixtures under `/tmp/svq_p222_probe/`,
-`SVQ_CACHE_DIR=/tmp`). Nothing in the repo was modified except this card.
-r2 additionally re-verified: `descendant_bit_nodes('staticsel.a')` over-collects
-(14 nodes incl. per-bit leaves); `p1litR.sv` (`#(P=2) y[P]=a[4]`) already has a
-typed `a[4]→y[2]` edge; the p1 DRIVER edge carries `expr_id` with IR root `Slice`
-and `src_end=None`.
+`run_cli.py` / `UnifiedTracer` probes (fixtures under `/tmp/svq_p222_probe/` and
+`/tmp/svq_p222_r3/`, `SVQ_CACHE_DIR=/tmp`). Nothing in the repo was modified
+except this card. r2 additionally re-verified: `descendant_bit_nodes('staticsel.a')`
+over-collects (14 nodes incl. per-bit leaves); `p1litR.sv` (`#(P=2) y[P]=a[4]`)
+already has a typed `a[4]→y[2]` edge; the p1 DRIVER edge carries `expr_id` with
+IR root `Slice`, `src_end=None`. r3 additionally re-verified:
+`mixedbit.sv` (`z=a[8]` contained in `a[15:8]`) and `overlap.sv`
+(`z=a[11:4]` overlapping `a[15:8]`) both give `loads a` `count=0` while
+`loads a[8]` = `[y[0],z]`; `prange.sv` (`#(P=2) y[P+1:P]=a[5:4]`) already has the
+resolved `a[5:4]→y[3:2]` edge with symbolic `dst_ref='top.y[P + :2]'`
+(`select=('range',None,2)`, not a graph node); literal `y[2]=a[4]` uses
+`dst_end=BitRef(top.y,2)`, not `SignalRef`.
 
 ---
 
@@ -79,6 +86,12 @@ return Exact(nodes)
   target), not target-only**, so the "same unknown authority" parity claim is
   literally true; if either endpoint's fanin is unknown, the claim is unknown.
   Both consumers therefore never re-derive exactness from `classify_node` alone.
+  **r3 residual (review P2-3)**: the helper is a *fanin* authority; a path's
+  source-side exactness is really a **fanout/load projection**, not fanin. For
+  the P222 fixtures the unknown is target-side (`q[7]`, `y[1]`, `y[2]`), so this
+  is not a false fact today; source-side-only unsupported projections are a
+  known conservatism/coverage residual (R7), optionally closed later by adding a
+  shared fanout-outcome check. P222 does not claim source-side fanout coverage.
 
 ### 2.2 Explicit-unknown precedence (single rule, used by A01/A08)
 
@@ -238,38 +251,42 @@ query_unknown=null` (with additive `has_bit_select_loads=true` hint only).
 **After**: `count=2`, `loads=[staticsel.y, staticsel.z]` (bus-level targets,
 same convention as whole-bus copy), no unknown; per-bit loads unchanged.
 
-**Fix (r2 — bus-granular aggregation; review P1-1)**:
+**Fix (r3 — recurse ALL direct static slices; review P1-A03n)**:
 
 - **Do NOT reuse `_bit_hints.descendant_bit_nodes` as the recursion set.** Probe
   (verified): for `staticsel.a` it returns `a[0..15]` **and** `a[15:8]`/`a[3:0]`
   (14 nodes). Recursing all of them unions `{y,z,y[0..7],z[0..3]}` — duplicate
   bus+bit granularity (the P223-B04 class), so V1 would **not** be `{y,z}`.
-- **Child set = maximal static part-select slices only.** From the bus's direct
-  incoming `BIT_SELECT` children, keep only nodes that are *maximal* (not
-  contained in another selected slice of the same bus) and are not
-  `packed_member` / `array_element` / dynamic-index nodes. A single-bit static
-  slice (`assign y = a[8]`) is its own maximal slice (the range predicate would
-  drop it, so it must be included explicitly).
-- **Then project to bus granularity.** For each maximal slice child `c`, compute
+- **Child set = ALL direct static part-select slices (r3 fix).** From the bus's
+  direct incoming `BIT_SELECT` children, recurse **every** static slice — both
+  maximal slices and slices *contained* in another slice — excluding only
+  `packed_member` / `array_element` / dynamic-index nodes. **Maximality is used
+  only to order/dedupe, never to exclude a slice from traversal.** A contained
+  slice can have its own distinct consumer; probe (verified):
+  `y=a[15:8]; z=a[8]` → `loads a[8] = [y[0], z]` while `loads a[15:8] = [y]`,
+  so a maximal-only rule would silently drop `z` (same class as the audited
+  defect). Likewise overlapping slices `y=a[15:8]; z=a[11:4]` both retain their
+  consumers.
+- **Then project to bus granularity.** For each static slice child `c`, compute
   `_find_loads(c, bit_index=None)`; for every returned load `n`, project `n` up
   to its ancestor bus *only when that ancestor is a real bus node and not the
   queried bus* (so `y[0]` → `y`), otherwise keep `n` (true bit/scalar target).
-  Dedupe by projected id with `seen_ids`. This yields `{y,z}` and never mixes
-  bit and bus rows for the same consumer (bus+grain dedupe is the acceptance).
-- **Do not union the per-bit leaves directly** — they are covered transitively
-  by their maximal slice (and their bit-level trips are projected up).
+  Dedupe by projected id with `seen_ids`. This yields `{y,z}` for V1, V11 and V12
+  and never mixes bit and bus rows for the same consumer. A single-bit static
+  slice (`assign y = a[8]`) is a direct slice and is included like any other.
 - **Unknown propagation** is inherited from `_find_loads(c)` (unsupported slice
   mapping → unknown, never a silent empty).
 - **Depth semantics** (`_collect_all_loads` / `_trace_loads_recursive`): the
   static-slice aggregation happens **once at the queried bus**, not as a
-  per-child depth reset. The maximal-slice children are at depth 1 of the
-  queried bus; recursing them must consume the *remaining* budget
-  (`max_depth - 1` when set), because today `_collect_all_loads` restarts each
-  child at `current_depth=0` (`:1365-1373`), which would let part-select
-  consumers escape `--depth`. Keep this child depth contract explicit in the
-  shared helper.
+  per-child depth reset. The direct slice children are at depth 1 of the queried
+  bus; recursing them must consume the *remaining* budget (`max_depth - 1` when
+  set), because today `_collect_all_loads` restarts each child at
+  `current_depth=0` (`:1365-1373`), which would let part-select consumers escape
+  `--depth`. Keep this child depth contract explicit in the shared helper.
+  (A `BIT_SELECT` hop itself is not a data hop, consistent with the
+  `depth==1 → _find_loads` dispatch.)
 
-**Variant matrix** (r2 — includes the single-bit case and the bus+grain no-dup case):
+**Variant matrix** (r3 — adds contained-slice and overlap cases):
 
 | # | RTL | `loads a` expected |
 |---|---|---|
@@ -279,10 +296,12 @@ same convention as whole-bus copy), no unknown; per-bit loads unchanged.
 | V4 | `y=a[7+:8]` constant base part-select | `{y}` or explicit unknown (never silent 0) |
 | V5 | `y=a[i+:8]` dynamic base | unchanged `dynamic_index` unknown (P223 B01) |
 | V6 | packed-multidim bus `loads p` | unchanged (P218 Q07) |
-| V7 | single-bit static slice `y=a[8]` | `{y}` (must not be dropped by range-only predicate) |
+| V7 | single-bit static slice `y=a[8]` | `{y}` (included like any direct slice) |
 | V8 | `y=a[8]; z=a[9];` | `{y,z}` (single-bit slices aggregated, projected up) |
 | V9 | `--depth 1` vs no-depth on V1 | identical `{y,z}` (depth contract) |
 | V10 | `--depth 1` where slice consumer is 2 hops | truncated/depth semantics fixed, not silently returned |
+| **V11** | **`y=a[15:8]; z=a[8];`** (contained single-bit slice) | **`{y,z}`** (must not be dropped by maximal-only) |
+| **V12** | **`y=a[15:8]; z=a[11:4];`** (overlapping slices) | **`{y,z}`** (both retained, no duplicate bus row) |
 
 ---
 
@@ -498,8 +517,13 @@ kind, direction-specific dep); `verify claim` → unknown; literal control
    `resolve_expr` path; keep `_single_lhs_ref` as the shared ref extractor) to
    obtain the resolved destination id. Then retarget the DRIVER edge to
    `dst_ref.id` **only when all of**:
-   - `dst_ref.select` is resolved (`('bit',i,i)` / range), and
-   - `dst_ref.id != raw_dst`, and
+   - `dst_ref.select` is **concrete numeric** on both ends — a bit
+     `('bit', i, i)` or a range with numeric `msb`/`lsb` (`select[1]` and
+     `select[2]` are ints). A symbolic range (`select=('range', None, 2)`, e.g.
+     `y[P + :2]`) is **not** retargetable (review P2-1); and
+   - `dst_ref.id in graph.nodes()` — the resolved id must already be a concrete
+     node. If `dst_ref.id` is symbolic/nonexistent, do **not** retarget (leaving
+     the already-correct resolved edge in place), and `dst_ref.id != raw_dst`; and
    - **this same assignment is not already materialized at `dst_ref.id`** —
      either `has_typed_child_from(graph, dst_ref.id, edge, parent=...)`, or an
      incoming DRIVER edge to `dst_ref.id` with the **same assignment identity**
@@ -511,13 +535,27 @@ kind, direction-specific dep); `verify claim` → unknown; literal control
      `top.a[4] -> top.y[2]`; `drivers y[2]` is exact/verified and multiplicity is
      1. Without this guard the retarget would **duplicate** that edge, inflating
      counts and drifting the graph.
+   - **Range V8 is a no-retarget case (review P2-1).** Probe (verified)
+     `#(P=2) y[P+1:P]=a[5:4]`: the DRIVER edge is **already** the resolved
+     `top.a[5:4] -> top.y[3:2]`; `dst_ref.id='top.y[P + :2]'` is symbolic
+     (`select=('range',None,2)`, not a graph node), `unsupported='binding_unavailable'`.
+     `drivers y[3:2]` / `loads a[5:4]` are already exact at slice granularity.
+     Retargeting would move the edge onto a nonexistent node → graph corruption.
+     So the concrete-id guard **skips** it; unknown (if any) is surfaced only at
+     the bit-verification layer (`verify claim bit a[4]→y[2]` → unknown), never by
+     moving the slice edge.
    - The concat-segment case is excluded twice: `dst_ref.select is None` and the
      destination already has its typed child (`m_concat.a->m_concat.y[1]`).
    Also apply the same destination id in `_attach_driver_contract` so the
-   edge endpoint and the `ResolvedDriver.dst_ref` never disagree; this preserves
-   the existing invariant pinned by `test_p215_*` ("typed `dst_end` must name
-   `edge.dst`") — after retarget, `edge.dst == dst_ref.id` and
-   `dst_end = SignalRef(dst_ref.id)`.
+   edge endpoint and the `ResolvedDriver.dst_ref` never disagree. **Reuse the
+   existing typed endpoint convention — `dst_end` is a `BitRef`/`RangeRef`, not a
+   hand-built `SignalRef`** (review P2-2). Probe (verified) literal `y[2]=a[4]`:
+   `dst_end = BitRef(signal_id='top.y', index=2)`, `src_end = BitRef(...)`, and
+   `bit_drivers._edge_selected_range`/coverage helpers key on `BitRef`/`RangeRef`.
+   A `SignalRef('top.y[2]')` would change slice-coverage/round-trip behaviour and
+   break the P215 invariant "typed `dst_end` must name `edge.dst`". Let
+   `EndpointBinder` produce `dst_end` from the (same) resolved `dst_ref`, so
+   `edge.dst == dst_ref.id` and `dst_end` is the typed `BitRef`/`RangeRef`.
    The class is **narrower** than r1 stated: the defect requires the **RHS index
    to be unresolved too** (`a[Q]`), so no typed child is materialized. If only
    the LHS is parameterised and the RHS is literal (`y[P]=a[4]`), the graph is
@@ -558,7 +596,7 @@ handlers untouched (`dst_ref.select is None` and typed child present). No
 string/name heuristics — discriminators are `DriverRef.select`, the resolved
 id, and the typed-child/incoming-edge guard.
 
-**Variant matrix** (r2 — adds the no-duplicate guard and IR gate):
+**Variant matrix** (r3 — adds the no-duplicate guard, IR gate, and concrete-id/no-retarget rule):
 
 | # | RTL | drivers target | loads src | verify bit | graph change |
 |---|---|---|---|---|---|
@@ -569,7 +607,7 @@ id, and the typed-child/incoming-edge guard.
 | V5 | packed multidim RHS `y=p[0]` | unchanged unsupported | unchanged | unknown | none |
 | V6 | `#(P=2) y[P]=a[4]` (RHS literal) | **exact `a[4]`, multiplicity 1** | exact | verified | **none (guard skips; no duplicate)** |
 | V7 | `#(P=2,Q=4) y[P]=a[Q]` + a **different** assignment drives `y[2]` | unknown (unresolved relation attached; other driver retained) | unknown | unknown | retarget adds the unresolved edge (not a dup: different assignment) |
-| V8 | `#(P=2) y[P+1:P]=a[4:5]` range | unknown (range unresolved at edge) | unknown | unknown | retarget range |
+| V8 | `#(P=2) y[P+1:P]=a[5:4]` (symbolic range) | **slice granularity exact `a[5:4]`** (already resolved) | **exact `y[3:2]`** | bit `a[4]→y[2]` unknown | **none (no retarget; symbolic id)** |
 
 ---
 
@@ -743,8 +781,9 @@ RULE-CONSISTENCY-DEFAULT (A05)
   status `unknown` + kind + deps; assert literal control verified; assert never
   `contradicted`.
 - `sim/tests/unit/test_p222_a02_controlflow_warnings.py` — V1–V6.
-- `sim/tests/unit/test_p222_a03_static_part_select_loads.py` — staticsel V1–V10
-  (bus loads = {y,z}, no bit-grain rows; single-bit static slice; depth contract;
+- `sim/tests/unit/test_p222_a03_static_part_select_loads.py` — staticsel V1–V12
+  (bus loads = {y,z}, no bit-grain rows; contained slice V11 and overlapping
+  slices V12 both retain consumers; single-bit static slice; depth contract;
   per-bit unchanged; whole-copy unchanged).
 - `sim/tests/unit/test_p222_a04_dataflow_cutoff.py` — chain47/48/49 (49/50/51
   edges) + `--max-depth` + diamond12 no-regress + short-in-deep + unreachable
@@ -781,7 +820,9 @@ RULE-CONSISTENCY-DEFAULT (A05)
 1. A01–A08 each have a red-first test that fails on `dc428cca` and passes after.
 2. `verify claim bit`, `paths --bits`, `drivers`, `loads` agree on unknown for
    every unsupported-shape fixture (no contradicted/found:false). A01 consults
-   **both** endpoints, so the parity claim is literal (not target-only).
+   **both** endpoints, so the parity claim is literal (not target-only);
+   source-side fanin conservatism remains residual R7 (not claimed as fanout
+   coverage).
 3. A04: 51-edge chain → `truncated=true, reason=max_depth_reached, is_reachable=null`.
 4. A05: CLI and session identical default and identical `verified/coverage_complete`
    on the 4 fixtures.
@@ -808,22 +849,29 @@ RULE-CONSISTENCY-DEFAULT (A05)
 - No claim of verification of `q[7]=a[3]` from RTL semantics: the typed graph
   intentionally lacks that bit edge; P222 guarantees **not contradicted**, not
   verified.
+- **R7 (source-side projection, review P2-3)**: `bit_projection_outcome` is a
+  *fanin* authority. A01/A08 consult it for both endpoints, but a source
+  endpoint's exactness is semantically a fanout/load projection. P222's
+  fixtures are target-side; source-side-only unsupported projections are not
+  covered and remain conservative (no false fact). Optional follow-up: add a
+  shared fanout-outcome helper and use it for the source endpoint. Do not
+  overclaim source-side authority in P222 closure.
 
 ## 14. Design-review readiness
 
-r2 addresses the r1 design review (`674abb02`, P0=0/P1=3/P2=12). It pins: exact
+r3 addresses the design re-review r2 (`afd7de6b`, P0=0/P1=1/P2=3). It pins: exact
 root cause line references (verified), red-first fixtures and before/after,
 deterministic variant matrices, the shared authority + precedence rule,
 cross-item ordering, re-pin/version policy (incl. literal version pins), doc/
 contract deltas, gates and closure criteria, and explicit residuals. It does
-**not** claim any item fixed or closed. r2 is ready for independent design
-review round 2.
+**not** claim any item fixed or closed. r3 is ready for independent design
+review round 3.
 
 ## 15. r1 → r2 change log (review dispositions)
 
 | Review ID | Sev | Disposition in r2 |
 |---|---|---|
-| P1-1 (A03) | P1 | **Fixed.** Rejected `descendant_bit_nodes` as the recursion set (probe: 14 nodes incl. per-bit leaves). Child set = **maximal static part-select slices**; project bit hits up to the bus parent; explicit single-bit slice case; bus+grain dedupe acceptance `{y,z}`; depth contract stated (`_collect_all_loads` child budget is `max_depth-1`, not reset). Variants V1–V10. |
+| P1-1 (A03) | P1 | **Fixed (superseded by r3 P1-A03n).** Rejected `descendant_bit_nodes` as the recursion set (probe: 14 nodes incl. per-bit leaves). Child set = **maximal static part-select slices**; project bit hits up to the bus parent; explicit single-bit slice case; bus+grain dedupe acceptance `{y,z}`; depth contract stated (`_collect_all_loads` child budget is `max_depth-1`, not reset). Variants V1–V10. **r3 correction: maximal-only excluded contained slices; see §16.** |
 | P1-2 (A07) | P1 | **Fixed.** Retarget guard: only when `dst_ref.select` resolved, `dst_ref.id != raw`, **and this same assignment is not already materialized at `dst_ref.id`** (typed child or same-identity incoming edge; identity-scoped so a different assignment does not suppress the unknown). New V6 `#(P=2) y[P]=a[4]` (graph unchanged, multiplicity 1) and V7 (different assignment → unknown retained). Class narrowed to "RHS index also unresolved". |
 | P1-3 (A07) | P1 | **Fixed.** Shortcut gate rewritten: **accepted IR ⇒ bypass bit shortcut, map through IR**; shortcut reserved for IR-less direct copies with bit/const source or resolved `src_end`. (Verified p1 edge has IR root `Slice`, `src_end=None`.) |
 | P2-1 (A01/A08 parity) | P2 | **Fixed.** A01 consults the helper for **both** endpoints; closure/§2.1 parity scope made literal. |
@@ -842,6 +890,18 @@ review round 2.
 All r1 root-cause lines were confirmed correct by the reviewer; r2 changes only
 the fix specs / matrices / policy (no root-cause revisions except the A06 dual
 mechanism already present in r1).
+
+## 16. r2 → r3 change log (re-review dispositions)
+
+| Review ID | Sev | Disposition in r3 |
+|---|---|---|
+| P1-A03n | P1 | **Fixed.** Recurse **ALL direct static slices** (maximal *and* contained); maximality only orders/dedupes, never excludes. Project to bus parent + dedupe; single-bit slice included. New variants **V11** `y=a[15:8]; z=a[8]` → `{y,z}` and **V12** `y=a[15:8]; z=a[11:4]` → `{y,z}`. Probe re-verified `loads a[8]=[y[0],z]`, `loads a` currently 0. |
+| P2-1 (A07 V8) | P2 | **Fixed.** Retarget requires **concrete numeric `select` (int msb+lsb) and `dst_ref.id in graph.nodes()`**; symbolic range (`select=('range',None,2)`, `top.y[P + :2]`) is **no-retarget**, leaving the already-resolved `a[5:4]→y[3:2]` slice edge. V8 corrected to exact slice granularity + bit-claim unknown. |
+| P2-2 (A07 dst_end) | P2 | **Fixed.** Removed `SignalRef(...)`; `dst_end` must be the existing typed `BitRef`/`RangeRef` produced by EndpointBinder from the same `dst_ref`. Probe: literal control uses `dst_end=BitRef(top.y,2)`. |
+| P2-3 (source-side) | P2 | **Fixed (stated residual).** A01/A08 both-endpoint parity uses a fanin authority; source-side exactness is a fanout projection, not covered by P222. Recorded as residual R7 and removed from closure claims; optional follow-up helper. |
+
+Prior r2 P1-2/P1-3 were accepted closed by the re-review; no rework. All prior
+r1 P2s remain addressed.
 
 ---
 
@@ -889,4 +949,12 @@ run_cli.py verify consistency --filelist sim/tests/fixtures/scheduler_minimal/fi
 printf '{"op":"verify_consistency"}\n' | run_cli.py session --serve --filelist sim/tests/fixtures/scheduler_minimal/filelist.f
 run_cli.py paths top.a top.q --directed --bits 3,7 -f sext2.sv --json -q
 run_cli.py controlflow analyze acomb2.y -f acomb2.sv --json -q
+# r3 A03 contained/overlap slices (probe: current loads m.a = 0):
+run_cli.py loads m.a -f mixedbit.sv --depth 1 --json -q      # must become {y,z}
+run_cli.py loads 'm.a[8]' -f mixedbit.sv --depth 1 --json -q # [y[0], z]
+run_cli.py loads m.a -f overlap.sv --depth 1 --json -q       # must become {y,z}
+# r3 A07 symbolic range (already resolved; no retarget):
+run_cli.py drivers 'top.y[3:2]' -f prange.sv --depth 1 --json -q   # exact a[5:4]
+run_cli.py loads 'top.a[5:4]' -f prange.sv --depth 1 --json -q     # exact y[3:2]
+run_cli.py verify claim --claim '{"type":"bit","source":"top.a[4]","target":"top.y[2]"}' -f prange.sv --json -q  # unknown
 ```
