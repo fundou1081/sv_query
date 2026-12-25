@@ -338,6 +338,10 @@ class ControlFlowAnalyzer:
                         "(reset/clock branch has no data DRIVER edge; "
                         "condition from timing edge)")
 
+    @staticmethod
+    def _canon_cond(text: str) -> str:
+        return (text or "").replace(" ", "")
+
     def _check_warnings(self, result: ControlFlowAnalysis):
         """Warn on contradictions, but recognize legal if/else mutex branches.
 
@@ -352,7 +356,7 @@ class ControlFlowAnalyzer:
         unique: list = []
         seen_exprs: set[str] = set()
         for c in conds:
-            expr = (c.expr or "").strip()
+            expr = self._canon_cond(c.expr)
             if expr in seen_exprs:
                 continue
             seen_exprs.add(expr)
@@ -363,8 +367,8 @@ class ControlFlowAnalyzer:
             for c2 in unique[i + 1:]:
                 if not self._is_negation(c1.expr, c2.expr):
                     continue
-                ea = (c1.expr or "").strip()
-                eb = (c2.expr or "").strip()
+                ea = self._canon_cond(c1.expr)
+                eb = self._canon_cond(c2.expr)
                 key: tuple[str, str] = (ea, eb) if ea <= eb else (eb, ea)
                 if self._is_simple_identifier_pair(c1.expr, c2.expr):
                     if key in mutex_keys:
@@ -409,12 +413,12 @@ class ControlFlowAnalyzer:
         deliberately not reported (conservative: prefer no false
         contradiction).
         """
-        n1 = (expr1 or "").strip()
-        n2 = (expr2 or "").strip()
+        n1 = self._canon_cond(expr1)
+        n2 = self._canon_cond(expr2)
         if n1 == n2:
             return False
-        if n1.startswith("!") and not n1.startswith("!!"):
-            return n1[1:].lstrip() == n2
-        if n2.startswith("!") and not n2.startswith("!!"):
-            return n2[1:].lstrip() == n1
+        if (n1[:1] == "!" and n1[1:2] != "!" and n1[1:2] != "("):
+            return n1[1:] == n2
+        if (n2[:1] == "!" and n2[1:2] != "!" and n2[1:2] != "("):
+            return n2[1:] == n1
         return False

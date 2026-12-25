@@ -152,7 +152,9 @@ def test_a02_session_default_unresolved_signal_is_not_verified():
 
     struct = ROOT / "sim/tests/fixtures/json_contract/struct.sv"
     for signal, checks, expected in (
-            ("top.u.y[3]", None, True),
+            # [P222 A05] absent checks now default to all three; a bit target
+            # makes reciprocity unknown, so the default verdict is not verified.
+            ("top.u.y[3]", None, False),
             ("no_such_signal", None, False),
             ("top.u.y[3]", ("connection",), True)):
         gs = GraphSession(file=str(struct))

@@ -17,14 +17,14 @@ def _row(claim_id: str) -> str:
 
 def test_a27_claim_rows_match_evidence():
     assert "E_ELABORATION_FAILED" in _row("C-26")
-    assert "37" in _row("C-39")
+    assert "38" in _row("C-39")
     assert "test_p200_08_query_service.py" in _row("C-58")
-    assert "scanner 2542 findings/10 allowed/0 new" in _row("C-104")
+    assert "scanner 2539 findings/10 allowed/0 new" in _row("C-104")
 
     sys.path.insert(0, str(ROOT / "tools"))
     import check_core_except as gate
-    # [P215.6 F7] core file census is 37 (CLAIMS C-39 updated).
-    assert "37" in _row("C-39") and len(gate.CORE_FILES) == 37
+    # [P222] core file census is 38 (bit_projection.py added; CLAIMS C-39 updated).
+    assert "38" in _row("C-39") and len(gate.CORE_FILES) == 38
 
 
 def test_a27_scanner_count_matches_claim():
@@ -39,7 +39,7 @@ def test_a27_scanner_count_matches_claim():
     # membership scans; no new findings, no allowlist additions).
     # [P219] 2543 -> 2542: graph_version absent-vs-null sentinel replaces a
     # string-membership scan (no new findings, no allowlist additions).
-    assert len(data["findings"]) == 2542
+    assert len(data["findings"]) == 2539
 
 
 def test_a27_paths_and_filelist_wording():

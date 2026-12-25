@@ -211,6 +211,9 @@ def _edge_resolved_ref(edge, meta, resolved, result):
     return ref
 
 
+_RETARGETABLE_SELECT_KINDS = frozenset({"bit", "range"})
+
+
 def _retarget_resolved_destination(edge, driver, dst_ref, result, module_name):
     """P222 A07: move an unresolved-RHS DRIVER edge to its typed destination.
 
@@ -228,7 +231,7 @@ def _retarget_resolved_destination(edge, driver, dst_ref, result, module_name):
     select = getattr(dst_ref, "select", None)
     if not select or len(select) < 3:
         return None
-    if select[0] not in ("bit", "range"):
+    if select[0] not in _RETARGETABLE_SELECT_KINDS:
         return None
     if not isinstance(select[1], int) or not isinstance(select[2], int):
         return None

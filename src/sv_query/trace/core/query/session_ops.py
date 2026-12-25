@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 #: P222 A05: single shared default for the verify_consistency op.
 #: Explicit ``[]`` / ``null`` still means "verify nothing" (C-259).
-DEFAULT_CONSISTENCY_CHECKS = ("reciprocity", "bit", "connection")
+DEFAULT_CONSISTENCY_CHECKS = "reciprocity,bit,connection"
 
 
 class SessionQueryError(ValueError):
