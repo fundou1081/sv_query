@@ -85,6 +85,34 @@ def test_i05_binder_guards_summary_dst_end():
     binder._graph = graph
     assert binder._dst_end(edge, SignalRef("top.y")) is None
     assert binder._dst_end(edge, SignalRef("top.f")).id == "top.f"
+    # Missing destination node is also invalid even when the id matches.
+    empty = SignalGraph()
+    empty.add_trace_node(TraceNode(id="top.a", name="a", module="top",
+                                   kind=NodeKind.SIGNAL, width=(0, 0)))
+    binder._graph = empty
+    assert binder._dst_end(edge, SignalRef("top.f")) is None
+
+
+def test_i05_version88_content_change_evidence():
+    """The guard actually removes 14 mismatched dst_end values in two fixtures."""
+    from sv_query.trace.core.endpoint_binding import binding_for_ref
+    from sv_query.trace.core.semantic.driver_contract import get_resolved_driver
+
+    names = ("golden_dataflow_27_generate_loop.sv",
+             "golden_dataflow_29_generate_for_chain.sv")
+    cleared = []
+    for name in names:
+        graph = _tracer(ROOT / "sim/tests/fixtures/golden_mini" / name).get_graph()
+        for src, dst in graph.edges():
+            for edge in graph.get_edges(src, dst):
+                driver = get_resolved_driver(edge)
+                if driver is None or driver.dst_ref is None:
+                    continue
+                binding = binding_for_ref(driver.dst_ref)
+                end_id = getattr(getattr(binding, "end", None), "id", None)
+                if end_id is not None and end_id != dst and edge.dst_end is None:
+                    cleared.append((name, src, dst, end_id))
+    assert len(cleared) == 14, cleared
 
 
 def test_i06_duplicate_predicate_keeps_endpoint_precision():

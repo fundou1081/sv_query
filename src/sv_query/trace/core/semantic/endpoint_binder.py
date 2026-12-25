@@ -84,7 +84,10 @@ class EndpointBinder:
             self.stats.skipped += 1
 
     def _dst_end(self, edge, end):
-        """A typed dst endpoint must name edge.dst, not a summary."""
+        """A typed dst endpoint must name an existing edge.dst, not a summary."""
+        graph = getattr(self, "_graph", None)
+        if graph is not None and edge.dst not in graph.nodes():
+            return None
         if isinstance(end, SignalRef) and end.id != edge.dst:
             return None
         return end
