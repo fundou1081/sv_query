@@ -62,7 +62,11 @@ def _reciprocity_fanin(n, node, fanin, graph, fanout, excluded, violations):
             continue
         if not _has_data_edge(graph, d, n):
             continue
-        if n not in fanout(d):
+        fanout_d = fanout(d)
+        if fanout_d is None:
+            excluded["unknown"] += 1
+            continue
+        if n not in fanout_d:
             violations.append({"check": "reciprocity", "kind": "fanin_not_reciprocal",
                                "node": n, "driver": d,
                                "message": f"{d} in fanin({n}) but {n} not in fanout({d})"})
@@ -83,7 +87,11 @@ def _reciprocity_fanout(n, node, fanout_ids, graph, fanin, excluded, violations)
             continue
         if not _has_data_edge(graph, n, load):
             continue
-        if n not in fanin(load):
+        fanin_load = fanin(load)
+        if fanin_load is None:
+            excluded["unknown"] += 1
+            continue
+        if n not in fanin_load:
             violations.append({"check": "reciprocity", "kind": "fanout_not_reciprocal",
                                "node": n, "load": load,
                                "message": f"{load} in fanout({n}) but {n} not in fanin({load})"})

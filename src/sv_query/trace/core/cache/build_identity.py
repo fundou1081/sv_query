@@ -12,7 +12,7 @@ from importlib import metadata
 
 from sv_query.session import PACKAGE_VERSION
 
-GRAPH_SEMANTICS_VERSION = "87"  # P218 Q03: deterministic expression source-bit materialization
+GRAPH_SEMANTICS_VERSION = "88"  # P220 I05: typed dst_end must name edge.dst
 GRAPH_CAPABILITY = "graph"
 
 

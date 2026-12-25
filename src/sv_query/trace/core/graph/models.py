@@ -152,7 +152,8 @@ def _filter_json_safe(d: dict | None) -> dict:
         except (TypeError, ValueError):
             continue
         out[k] = v
-    return out
+    # [P220 I07] Normalize tuple -> list exactly as a JSON roundtrip would.
+    return _json.loads(_json.dumps(out))
 
 
 # [Stage 1] TraceEdge.source_location 字段用 SourceLocation
@@ -694,6 +695,9 @@ class SignalGraph(nx.DiGraph):
                 and existing_edge.bit_slice == edge.bit_slice
                 and existing_edge.source_location == edge.source_location
                 and existing_edge.condition_chain == edge.condition_chain
+                and existing_edge.src_end == edge.src_end
+                and existing_edge.dst_end == edge.dst_end
+                and existing_edge.precision == edge.precision
             ):
                 return  # 完全重复，跳过
 
@@ -941,7 +945,8 @@ class SignalGraph(nx.DiGraph):
             "runtime_system_nodes": sorted(self._runtime_system_nodes),
             "expr_trees": dict(self._expr_trees),
             "const_map": dict(self._const_map),
-            "func_info": dict(self._func_info),
+            "func_info": {k: (list(v) if v is not None else None)
+                          for k, v in self._func_info.items()},
             "expression_store": self._expression_store.to_dict(),
             "assignments": {aid: a.to_ref_dict()
                             for aid, a in sorted(self._assignments.items())},

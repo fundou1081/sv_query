@@ -158,6 +158,13 @@ def paths_cmd(
              next=(f"sv_query graph nodes --filelist <filelist> "
                    f"--match {leaf} --json"))
 
+    def _endpoint_projection(path, want_src, want_dst):
+        path_src = path[0] if path else None
+        path_dst = path[-1] if path else None
+        return {"path_src": path_src, "path_dst": path_dst,
+                "endpoint_normalized": bool(
+                    path and (path_src != want_src or path_dst != want_dst))}
+
     def _edge_ev(path):
         out = []
         for a, b in zip(path, path[1:]):
@@ -189,6 +196,12 @@ def paths_cmd(
                 "truncated": result.truncated,
                 "truncation_reason": result.truncation_reason,
                 "expansions": result.expansions,
+                # [P220] per-element endpoint projection (one-path fields are
+                # top-level; --all keeps node-list schema and exposes the same
+                # endpoint facts positionally).
+                "all_paths_endpoints": [
+                    _endpoint_projection(p, src_id, dst_id) for p in found],
+                "all_paths_schema": "node_id_lists",
                 "all_paths": found}
         if evidence:
             data["edge_evidence"] = [_edge_ev(p) for p in found]
@@ -218,6 +231,7 @@ def paths_cmd(
             "found": best is not None,
             "hop_count": (len(best) - 1) if best else None,
             "path": best,
+            **_endpoint_projection(best, src_id, dst_id),
         }
         if evidence and best:
             data["edge_evidence"] = _edge_ev(best)

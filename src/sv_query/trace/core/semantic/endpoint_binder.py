@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from ..endpoint_binding import binding_for_ref, edge_precision, is_dynamic_ref
-from ..graph.endpoints import LiteralRef, Precision, RepeatRef
+from ..graph.endpoints import LiteralRef, Precision, RepeatRef, SignalRef
 from ..graph.models import EdgeKind
 from .driver_contract import ResolvedDriver, attach_resolved_driver, get_resolved_driver
 
@@ -29,6 +29,7 @@ class EndpointBinder:
         self.mark_unsupported = mark_unsupported
 
     def bind_graph(self, graph) -> BindStats:
+        self._graph = graph
         for src, dst in graph.edges():
             for edge in graph.get_edges(src, dst):
                 if edge.kind == EdgeKind.DRIVER:
@@ -82,6 +83,12 @@ class EndpointBinder:
         else:
             self.stats.skipped += 1
 
+    def _dst_end(self, edge, end):
+        """[P220 I05] A typed dst endpoint must name edge.dst, not a summary."""
+        if isinstance(end, SignalRef) and end.id != edge.dst:
+            return None
+        return end
+
     def _bind_constant(self, edge, driver) -> bool:
         if not driver.constants:
             return False
@@ -89,7 +96,7 @@ class EndpointBinder:
         if dst_binding is None:
             return False
         edge.src_end = LiteralRef(edge.src)
-        edge.dst_end = dst_binding.end
+        edge.dst_end = self._dst_end(edge, dst_binding.end)
         edge.precision = Precision.COARSE
         self.stats.bound += 1
         return True
@@ -106,7 +113,7 @@ class EndpointBinder:
         if src_binding is None or dst_binding is None:
             return False
         edge.src_end = src_binding.end
-        edge.dst_end = dst_binding.end
+        edge.dst_end = self._dst_end(edge, dst_binding.end)
         edge.precision = edge_precision(src_binding, dst_binding,
                                         direct_copy=driver.direct_copy)
         self.stats.bound += 1
@@ -121,7 +128,7 @@ class EndpointBinder:
         segment = driver.segments[0]
         edge.src_end = RepeatRef(str(segment["base_id"]), int(segment["msb"]),
                                  int(segment["lsb"]), int(segment["count"]))
-        edge.dst_end = dst_binding.end
+        edge.dst_end = self._dst_end(edge, dst_binding.end)
         edge.precision = Precision.COARSE
         self.stats.bound += 1
         return True

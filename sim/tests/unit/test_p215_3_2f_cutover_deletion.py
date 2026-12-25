@@ -332,7 +332,7 @@ endmodule""")
 
 def test_cache_and_graph_semantics_versions():
     assert CACHE_VERSION == "5.29"
-    assert GRAPH_SEMANTICS_VERSION == "87"  # [P218 Q03/B1]
+    assert GRAPH_SEMANTICS_VERSION == "88"  # [P220 I05]
 
 
 def test_snapshot_marker_is_additive_and_consumed(tmp_path, monkeypatch):
@@ -491,7 +491,7 @@ def test_p2_3_old_graph_semantics_cache_is_rejected():
                           "graph_semantics": "77"}}
     assert UnifiedTracer._cache_entry_usable(
         entry, frozenset({"graph"})) is False
-    entry["manifest"]["graph_semantics"] = "87"
+    entry["manifest"]["graph_semantics"] = "88"
     assert UnifiedTracer._cache_entry_usable(
         entry, frozenset({"graph"})) is True
 

@@ -874,3 +874,11 @@ Multi-dimensional instance arrays (e.g. `leaf arr[2][2]`) are not supported;
 currently this can surface as an `E_INTERNAL` `InstanceArraySymbol` error rather
 than a structured `E_UNSUPPORTED_ARRAY` result. 1D instance arrays are covered
 by P202.6.
+
+### 3.30 P220 O-1 bounded residual (recorded)
+
+The P218 O-1 `parent_range_out_of_bounds` residual is pinned by
+`sim/tests/regression/test_p218_invariants.py` as an exact multiset:
+`golden_dataflow_39_cordic_pipeline` = 24 nodes, `golden_dataflow_41_...` = 4.
+The P218 design estimate said 20+4; the measured base count is 24+4 (nested
+`iteration[1..3]` nodes). Any new/removed violation fails the test.

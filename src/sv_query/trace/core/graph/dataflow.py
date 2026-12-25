@@ -166,7 +166,12 @@ def _dedup_parent_bit_paths(graph, paths: list[list[str]]) -> list[list[str]]:
         for node in canonical:
             if not key_list or key_list[-1] != node:
                 key_list.append(node)
-        key = tuple(key_list)
+        # [P220 I04] Distinct condition lanes must not collapse into one path.
+        hop_conditions = tuple(
+            tuple(sorted({getattr(e, "condition", "") or ""
+                          for e in graph.get_edges(a, b)}))
+            for a, b in zip(path, path[1:], strict=False))
+        key = (tuple(key_list), hop_conditions)
         score = sum(1 for n in path if getattr(graph.get_node(n), "parent", None))
         if key not in best:
             order.append(key)
