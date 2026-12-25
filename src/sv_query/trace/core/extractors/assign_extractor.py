@@ -256,6 +256,10 @@ def _drop_orphan_node(result, node_id) -> None:
     """Remove a placeholder destination that no edge references any more."""
     if any(e.src == node_id or e.dst == node_id for e in result.edges):
         return
+    # A surviving child (``node.parent == node_id``) keeps the node alive even
+    # when no edge mentions it (P222 B22); dropping it would orphan the parent ref.
+    if any(getattr(n, "parent", None) == node_id for n in result.nodes):
+        return
     result.nodes[:] = [n for n in result.nodes if n.id != node_id]
 
 

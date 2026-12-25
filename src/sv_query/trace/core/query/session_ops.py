@@ -24,6 +24,33 @@ logger = logging.getLogger(__name__)
 # this boundary. `verify_consistency` splits strings; do not iterate this.
 DEFAULT_CONSISTENCY_CHECKS = "reciprocity,bit,connection"
 
+#: Canonical A05 order; the single checks vocabulary for CLI and session.
+CONSISTENCY_CHECKS = ("reciprocity", "bit", "connection")
+
+
+def parse_checks(raw, allowed) -> list[str]:
+    """Canonicalise a checks selection against ``allowed``; unknown kept last.
+
+    Generic single parser shared by ``verify consistency`` and
+    ``verify structural``; never raises, canonical order wins.
+    """
+    if isinstance(raw, str):
+        wanted = [c.strip() for c in raw.split(",") if c.strip()]
+    else:
+        wanted = [str(c) for c in raw]
+    ordered = tuple(allowed)
+    return ([c for c in ordered if c in wanted]
+            + [c for c in wanted if c not in ordered])
+
+
+def parse_consistency_checks(raw) -> list[str]:
+    """Canonicalise a checks selection; unknown names are kept as unknown rows.
+
+    Never raises: absent/known/unknown/empty all produce a list.  Canonical
+    order wins (A05 parity pin); unknown names follow in caller order.
+    """
+    return parse_checks(raw, CONSISTENCY_CHECKS)
+
 
 class SessionQueryError(ValueError):
     """A malformed/unresolvable request, not a handler failure."""
@@ -35,6 +62,20 @@ class TargetNotFoundError(SessionQueryError):
     """A scope/instance target does not exist (E_TARGET_NOT_FOUND)."""
 
     error_code = _errors.E_TARGET_NOT_FOUND
+
+
+class InvalidRequestError(SessionQueryError):
+    """A required request field is missing (E_INVALID_REQUEST, not not-found)."""
+
+    error_code = _errors.E_INVALID_REQUEST
+
+
+def require(request, *keys: str) -> None:
+    """Raise ``InvalidRequestError`` for any missing/None required field."""
+    missing = [k for k in keys if request.get(k) is None]
+    if missing:
+        raise InvalidRequestError(
+            f"missing required argument(s): {', '.join(missing)}")
 
 
 def normalize_query_path(path: object) -> str:
@@ -158,14 +199,15 @@ def _consistency_signal_target(graph, signal):
 def verify_consistency(tracer, checks=DEFAULT_CONSISTENCY_CHECKS, signal=None,
                        max_nodes=200, full=False) -> dict:
     """Consistency checks shared with CLI: reciprocity/bit/connection."""
+    return consistency_results(tracer, checks, signal=signal,
+                               max_nodes=max_nodes, full=full)
+
+
+def consistency_results(tracer, checks=DEFAULT_CONSISTENCY_CHECKS, signal=None,
+                        max_nodes=200, full=False) -> dict:
+    """Shared summary + results; CLI embeds this verbatim (no local formula)."""
     graph = tracer.get_graph()
-    if isinstance(checks, str):
-        wanted = [c.strip() for c in checks.split(",") if c.strip()]
-    else:
-        wanted = [str(c) for c in checks]
-    canonical = ("reciprocity", "bit", "connection")
-    wanted = ([c for c in canonical if c in wanted]
-              + [c for c in wanted if c not in canonical])
+    wanted = parse_consistency_checks(checks)
     signals = None
     resolve_error = ""
     if signal:
@@ -267,31 +309,60 @@ def _scope_signals(tracer, path: str) -> list[dict]:
     return sorted(out, key=lambda x: x["name"])
 
 
-def _scope_parameters(tracer, path: str) -> list[dict]:
+def _find_instance_symbol(tracer, path: str):
+    """Resolve an instance symbol: emitted instances, then native topInstances."""
     try:
         adapter = tracer._get_adapter()
         for wrapper in adapter.get_module_instances():
             sym = getattr(wrapper, "_symbol", None)
-            if getattr(sym, "hierarchicalPath", None) != path:
-                continue
-            body = getattr(sym, "body", None)
-            rows = []
-            for p in getattr(body, "parameters", []) or []:
-                val = getattr(p, "value", None)
-                try:
-                    text = val.toString() if hasattr(val, "toString") else str(val)
-                except Exception as exc:
-                    logger.debug("parameter stringify failed: %s", exc)
-                    text = None
-                rows.append({"name": str(getattr(p, "name", "")),
-                             "value": text,
-                             "is_overridden": bool(getattr(p, "isOverridden", False)),
-                             "is_local_param": bool(getattr(p, "isLocalParam", False))})
-            return rows
+            if getattr(sym, "hierarchicalPath", None) == path:
+                return sym
     except Exception as exc:
-        logger.debug("scope parameter scan failed: %s", exc)
-        return []
-    return []
+        logger.debug("emitted-instance parameter scan failed: %s", exc)
+    try:
+        root = tracer._get_compiler().get_root()
+    except Exception as exc:
+        logger.debug("top-instance parameter scan failed: %s", exc)
+        return None
+    for top in getattr(root, "topInstances", []) or []:
+        try:
+            hp = str(getattr(top, "hierarchicalPath", ""))
+            name = str(getattr(top, "name", ""))
+        except (UnicodeDecodeError, TypeError):
+            continue
+        if path in (hp, name):
+            return top
+    return None
+
+
+def params_for_instance(tracer, path: str) -> list[dict] | None:
+    """Effective parameter rows for an emitted instance **or** a top module.
+
+    Returns ``None`` only when both the emitted-instance walk and the native
+    ``topInstances`` walk miss (the caller decides the command error); an
+    existing symbol with no parameters returns ``[]``.
+    """
+    sym = _find_instance_symbol(tracer, path)
+    if sym is None:
+        return None
+    body = getattr(sym, "body", None)
+    rows = []
+    for p in getattr(body, "parameters", []) or []:
+        val = getattr(p, "value", None)
+        try:
+            text = val.toString() if hasattr(val, "toString") else str(val)
+        except Exception as exc:
+            logger.debug("parameter stringify failed: %s", exc)
+            text = None
+        rows.append({"name": str(getattr(p, "name", "")),
+                     "value": text,
+                     "is_overridden": bool(getattr(p, "isOverridden", False)),
+                     "is_local_param": bool(getattr(p, "isLocalParam", False))})
+    return rows
+
+
+def _scope_parameters(tracer, path: str) -> list[dict]:
+    return params_for_instance(tracer, path) or []
 
 
 def _scope_ports(tracer, path: str, inst) -> list[dict]:

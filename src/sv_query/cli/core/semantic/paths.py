@@ -25,7 +25,8 @@ from sv_query.trace.core.query.query_provenance import combine_unknown_payloads,
 
 
 def _projection_unknown_payload(tracer, spec, src, dst, src_id, dst_id,
-                                bit_info, directed, all_paths, canonical):
+                                bit_info, directed, all_paths, canonical,
+                                search_result=None):
     """P222 A08: unknown payload, consulted only when the search found nothing.
 
     A proven data edge/path outranks the projection unknown; the unknown only
@@ -46,15 +47,19 @@ def _projection_unknown_payload(tracer, spec, src, dst, src_id, dst_id,
         "query_unknown": unknown_dict(projection),
     }
     if all_paths:
-        payload.update({"count": 0, "truncated": False,
-                        "truncation_reason": "", "expansions": 0,
+        payload.update({"count": 0,
+                        "truncated": bool(getattr(search_result, "truncated", False)),
+                        "truncation_reason": getattr(search_result, "truncation_reason", ""),
+                        "expansions": getattr(search_result, "expansions", 0),
                         "all_paths": []})
     elif canonical:
         payload.update({"canonical": True,
                         "canonical_policy": "max_nodes_then_lexicographic",
-                        "candidate_count": 0, "candidate_truncated": False,
-                        "truncated": False, "truncation_reason": "",
-                        "expansions": 0})
+                        "candidate_count": 0,
+                        "candidate_truncated": bool(getattr(search_result, "truncated", False)),
+                        "truncated": bool(getattr(search_result, "truncated", False)),
+                        "truncation_reason": getattr(search_result, "truncation_reason", ""),
+                        "expansions": getattr(search_result, "expansions", 0)})
     else:
         payload.update({"path_src": None, "path_dst": None,
                         "endpoint_normalized": False})
@@ -214,12 +219,12 @@ def paths_cmd(
             out.append(edge_evidence_dict(edges[0]) if edges else None)
         return out
 
-    def _unknown_if_empty(is_empty):
+    def _unknown_if_empty(is_empty, search_result=None):
         if not is_empty:
             return None
         return _projection_unknown_payload(
             tracer, spec, src, dst, src_id, dst_id, bit_info,
-            directed, all_paths, canonical)
+            directed, all_paths, canonical, search_result=search_result)
 
     if canonical and all_paths:
         fail("--canonical is mutually exclusive with --all", json_output, pretty)
@@ -237,7 +242,7 @@ def paths_cmd(
             directed=directed, max_expansions=max_expansions, deadline=deadline,
         )
         found = result.paths
-        unknown_payload = _unknown_if_empty(not found)
+        unknown_payload = _unknown_if_empty(not found, result)
         if unknown_payload is not None:
             emit(unknown_payload, json_output, pretty)
             return
@@ -269,7 +274,7 @@ def paths_cmd(
         candidates = result.paths
         # 确定性: 节点数最多, tie-break 用字典序最大; 不依赖图遍历顺序。
         best = max(candidates, key=lambda p: (len(p), tuple(p))) if candidates else None
-        unknown_payload = _unknown_if_empty(best is None)
+        unknown_payload = _unknown_if_empty(best is None, result)
         if unknown_payload is not None:
             emit(unknown_payload, json_output, pretty)
             return

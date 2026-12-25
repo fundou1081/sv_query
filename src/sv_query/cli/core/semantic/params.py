@@ -7,6 +7,7 @@ pyslang 的 `InstanceSymbol.body.parameters` 给出**求值后**的参数 (Const
 """
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import typer
@@ -30,30 +31,27 @@ def params_cmd(
     if tracer is None:
         return
 
-    target = None
-    for w in tracer._get_adapter().get_module_instances():
-        sym = getattr(w, "_symbol", None)
-        if getattr(sym, "hierarchicalPath", None) == path:
-            target = w
-            break
-    if target is None:
+    if getattr(tracer, "_hydrated_without_sources", False):
+        fail("parameter lookup requires live sources (snapshot has no symbol bodies)",
+             json_output, pretty, path=path,
+             hint="run against --file/--filelist instead of --from-snapshot")
+
+    from sv_query.trace.core.query.session_ops import params_for_instance
+    rows = params_for_instance(tracer, path)
+    if rows is None:
         fail("instance not found", json_output, pretty, path=path,
              hint="用 `sv_query instances --json` 列可用实例")
 
-    body = getattr(target._symbol, "body", None)
-    rows = []
-    for p in getattr(body, "parameters", []) or []:
-        val = getattr(p, "value", None)
-        try:
-            text = val.toString() if hasattr(val, "toString") else str(val)
-        except Exception:
-            text = None
-        rows.append({
-            "name": str(getattr(p, "name", "")),
-            "value": text,
-            "is_overridden": bool(getattr(p, "isOverridden", False)),
-            "is_local_param": bool(getattr(p, "isLocalParam", False)),
-        })
-    mtype = getattr(getattr(target, "type", None), "value", None)
+    target_sym = None
+    try:
+        adapter = tracer._get_adapter()
+        for w in adapter.get_module_instances():
+            sym = getattr(w, "_symbol", None)
+            if getattr(sym, "hierarchicalPath", None) == path:
+                target_sym = sym
+                break
+    except Exception as exc:
+        logging.getLogger(__name__).debug("module type lookup failed: %s", exc)
+    mtype = getattr(getattr(target_sym, "type", None), "value", None)
     emit({"ok": True, "instance": path, "module_type": str(mtype) if mtype else None,
           "count": len(rows), "parameters": rows}, json_output, pretty)

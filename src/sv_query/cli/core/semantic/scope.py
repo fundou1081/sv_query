@@ -112,9 +112,9 @@ def scope_cmd(
         raise
     except CompilationError as e:
         handle_compilation_error(e)
-    except SessionQueryError:
+    except SessionQueryError as exc:
         data = {"ok": False, "command": "scope", "params": params,
-                "error": "scope not found", "error_code": "E_TARGET_NOT_FOUND",
+                "error": "scope not found", "error_code": exc.error_code,
                 "result": None,
                 "errors": [{"error": "scope not found", "path": path,
                             "hint": ("RTL scope 只支持 module/instance；"

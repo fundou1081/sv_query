@@ -253,6 +253,7 @@ class UnifiedTracer:
         self._cache_key: str | None = None
         self._built_capabilities: frozenset[str] = frozenset()
         self._hydrated_without_sources = False
+        self._snapshot_top_modules: list[str] | None = None
         self._preprocessed = False  # 标记是否已 preprocess
         self._top_modules = list(top_modules) if top_modules else None  # [iter_145]
         self._defines = dict(defines or {})
@@ -862,6 +863,9 @@ class UnifiedTracer:
         mig = ModuleInstanceGraph.from_dict(mig_data) if mig_data else None
         self._graph = graph
         self._module_graph = mig
+        raw_tops = snapshot.get("top_modules")
+        self._snapshot_top_modules = (
+            [str(t) for t in raw_tops] if isinstance(raw_tops, list) else None)
         # Snapshot carries graph + MIG only; class/covergroup state is absent.
         self._class_hierarchy = None
         self._class_build_errors = []
@@ -1460,6 +1464,9 @@ class UnifiedTracer:
 
     def list_top_modules(self) -> list:
         """当前编译的顶层模块名（排序，去重）。"""
+        if self._hydrated_without_sources:
+            tops = self._snapshot_top_modules
+            return sorted(set(tops)) if tops is not None else []
         self.build_graph()
         try:
             root = self._get_compiler().get_root()
@@ -1475,6 +1482,16 @@ class UnifiedTracer:
         except Exception as e:
             _main_logger.warning("顶层模块枚举失败: %s", e)
             return []
+
+    def top_modules_authoritative(self) -> bool:
+        """Whether ``list_top_modules`` reflects real elaboration.
+
+        A hydrated snapshot without persisted ``top_modules`` is legacy: the
+        caller must treat its top state as unknown (``None``), never ``[]``.
+        """
+        if self._hydrated_without_sources:
+            return self._snapshot_top_modules is not None
+        return True
 
     def list_classes(self) -> list:
         """[iter_167] 编译域 class 名列表 (查询层槽展开判定用).

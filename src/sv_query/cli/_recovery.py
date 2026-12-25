@@ -86,6 +86,12 @@ RECOVERY: dict[str, dict[str, object]] = {
         "doc": "docs/agent/CAPABILITIES_EN.md",
         "retryable": False,
     },
+    "E_SNAPSHOT_NOT_FOUND": {
+        "hint": "list saved snapshots and retry with a valid tag",
+        "next": "sv_query snapshot list --json",
+        "doc": "docs/dev/SNAPSHOT_SURFACE.md",
+        "retryable": False,
+    },
 }
 
 

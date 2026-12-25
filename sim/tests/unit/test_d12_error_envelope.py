@@ -42,10 +42,14 @@ import sv_query.errors as session_errors  # noqa: E402
 from sv_query.cli import _session_adapter  # noqa: E402
 from sv_query.cli.errors import ErrorCode  # noqa: E402
 from sv_query.errors import (  # noqa: E402
+    E_FILELIST_NOT_FOUND,
     E_HANDLER_FAILED,
     E_INVALID_REQUEST,
     E_SIGNAL_AMBIGUOUS,
     E_SIGNAL_NOT_FOUND,
+    E_SNAPSHOT_NO_MIG,
+    E_SNAPSHOT_NOT_FOUND,
+    E_TARGET_NOT_FOUND,
     E_UNSUPPORTED_OP,
     SESSION_ERROR_CODES,
 )
@@ -62,6 +66,11 @@ def test_session_error_codes_are_exactly_the_four_used_by_session():
         E_HANDLER_FAILED,
         E_SIGNAL_NOT_FOUND,
         E_SIGNAL_AMBIGUOUS,  # [P217 C02] ambiguous graph endpoint
+        # [P223] shared handler vocabulary widened to snapshot/target/filelist
+        E_TARGET_NOT_FOUND,
+        E_FILELIST_NOT_FOUND,
+        E_SNAPSHOT_NO_MIG,
+        E_SNAPSHOT_NOT_FOUND,
     }
     assert session_errors.ERROR_TYPES.keys() == SESSION_ERROR_CODES
 

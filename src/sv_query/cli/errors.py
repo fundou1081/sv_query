@@ -23,6 +23,7 @@ from typing import Any
 
 from sv_query import errors as session_errors
 from sv_query.errors import FilelistNotFoundError as FilelistNotFoundError
+from sv_query.errors import SnapshotNotFoundError as SnapshotNotFoundError
 
 
 class ErrorCode(StrEnum):
@@ -64,11 +65,13 @@ class ErrorCode(StrEnum):
     E_NO_DATA = "E_NO_DATA"  # 命令成功但无结果
     E_PARTIAL_RESULT = "E_PARTIAL_RESULT"  # 部分完成 (图不完整)
     E_SNAPSHOT_NO_MIG = "E_SNAPSHOT_NO_MIG"  # snapshot 无 module_graph，MIG 命令不可用
+    E_SNAPSHOT_NOT_FOUND = session_errors.E_SNAPSHOT_NOT_FOUND  # snapshot tag 不存在
 
 
 # 异常类型 → error code 映射 (供各 command 用)
 EXCEPTION_TO_CODE: dict[type, ErrorCode] = {
     FileNotFoundError: ErrorCode.E_FILE_NOT_FOUND,
+    SnapshotNotFoundError: ErrorCode.E_SNAPSHOT_NOT_FOUND,
     NotADirectoryError: ErrorCode.E_FILE_NOT_FOUND,
     PermissionError: ErrorCode.E_INVALID_INPUT,
     ValueError: ErrorCode.E_INVALID_INPUT,

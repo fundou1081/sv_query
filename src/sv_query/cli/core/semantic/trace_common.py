@@ -740,11 +740,18 @@ def _stats_target_or_early(graph, node_id):
     return target.node.id, None
 
 
-def _reconcile_exact_count(srcs: int, outcome) -> int:
-    """Blend structural edge count with the exact node subset (Q04)."""
+def _reconcile_exact_count(srcs: int, outcome, node_id: str | None = None) -> int:
+    """Blend structural edge count with the exact node subset (Q04).
+
+    The contract is "distinct exact drivers excluding the target/self node": a
+    self-loop keeps the driver list (``[a, y]``) but counts ``1``.  ``srcs`` is
+    kept only when the subset is empty or all-constant (conservative unknown).
+    """
     if outcome is None:
         return srcs
     unique = {getattr(n, "id", None) for n in outcome.nodes} - {None}
+    if node_id is not None:
+        unique.discard(node_id)
     if not unique:
         return srcs
     literals_only = all(
@@ -752,7 +759,7 @@ def _reconcile_exact_count(srcs: int, outcome) -> int:
         for n in outcome.nodes if getattr(n, "id", None) in unique)
     if literals_only and outcome.unknown is None:
         return srcs
-    return len(unique) if srcs == 0 else min(srcs, len(unique))
+    return len(unique)
 
 
 def driver_stats_outcome(graph, node_id: str | None, outcome=None) -> DriverStatsResult:
@@ -775,7 +782,7 @@ def driver_stats_outcome(graph, node_id: str | None, outcome=None) -> DriverStat
     if facts:
         srcs += len(facts)
         unconditional += len(facts)
-    srcs = _reconcile_exact_count(srcs, outcome)
+    srcs = _reconcile_exact_count(srcs, outcome, stable)
     return DriverStatsResult(srcs, unconditional >= 2, conditional,
                              outcome.unknown if outcome is not None else None)
 
@@ -1405,12 +1412,10 @@ def _load_tracer_from_snapshot(
     Raises:
         ValueError: snapshot tag not found.
     """
-    from sv_query.trace.core.snapshot_manager import SnapshotManager
+    from sv_query.trace.core.snapshot_manager import SnapshotManager, require_snapshot
 
     manager = SnapshotManager()
-    snap = manager.load(tag)
-    if snap is None:
-        raise ValueError(f"Snapshot not found: {tag}")
+    snap = require_snapshot(manager, tag)
 
     tracer = UnifiedTracer(
         sources={}, log_level=log_level, preprocess_macros=preprocess_macros,

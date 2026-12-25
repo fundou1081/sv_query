@@ -25,13 +25,13 @@ def test_a20_snapshot_json_errors_are_structured(tmp_path):
            "SVQ_CACHE_DIR": str(tmp_path / "cache")}
     proc, data = _run(["snapshot", "list", "missing"], env)
     assert proc.returncode != 0
-    assert data["ok"] is False and data["error_code"] == "E_INVALID_REQUEST"
+    assert data["ok"] is False and data["error_code"] == "E_SNAPSHOT_NOT_FOUND"
     proc, data = _run(["snapshot", "compare", "missing", "other"], env)
     assert proc.returncode != 0
-    assert data["ok"] is False and data["error_code"] == "E_INVALID_REQUEST"
+    assert data["ok"] is False and data["error_code"] == "E_SNAPSHOT_NOT_FOUND"
     proc, data = _run(["snapshot", "delete", "missing"], env)
     assert proc.returncode != 0
-    assert data["ok"] is False and data["error_code"] == "E_INVALID_REQUEST"
+    assert data["ok"] is False and data["error_code"] == "E_SNAPSHOT_NOT_FOUND"
 
 
 def test_a20_delete_json_never_prompts(tmp_path):

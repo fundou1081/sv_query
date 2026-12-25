@@ -570,6 +570,8 @@ def profile(
                        "failed_signals": len(errors)},
             "errors": errors,
         }
+        if errors:
+            data["error_code"] = errors[0].get("error_code")
         if json_output:
             emit_json(data, pretty)
         else:

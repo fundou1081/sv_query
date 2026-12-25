@@ -88,10 +88,17 @@ def test_legacy_ir_claim_not_verified():
 
 
 def test_missing_claim_field_unknown_unverifiable():
-    result = _claim("copy_trunc.sv",
-                    {"type": "driver", "signal": "top.y[1]"})
-    assert result["status"] == "unknown"
-    assert result["machine"]["unknown_kind"] == "unverifiable"
+    # P223 B14: a missing required field is a request error, not an
+    # unverifiable verdict. ``_claim`` hard-asserts rc=0, so bypass it.
+    proc = subprocess.run(
+        [sys.executable, "run_cli.py", "verify", "claim", "--file",
+         str(FIX / "copy_trunc.sv"), "--claim",
+         json.dumps({"type": "driver", "signal": "top.y[1]"}), "--json"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert proc.returncode == 1, proc.stdout[-600:]
+    data = json.loads(proc.stdout)
+    assert data["ok"] is False
+    assert data["error_code"] == "E_INVALID_REQUEST"
 
 
 def test_q07_packed_multidim_pin():

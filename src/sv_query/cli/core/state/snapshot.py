@@ -15,8 +15,10 @@ from sv_query.cli._paths import PROJECT_ROOT, ensure_on_path  # noqa: E402
 ensure_on_path(PROJECT_ROOT)
 
 
-from sv_query.trace.core.snapshot_manager import SnapshotManager
+from sv_query.trace.core.snapshot_manager import SnapshotManager, require_snapshot
 from sv_query.trace.unified_tracer import UnifiedTracer
+
+from sv_query.errors import SnapshotNotFoundError as _SnapshotNotFoundError
 
 snapshot_app = typer.Typer(help="Snapshot management for graph diff")
 
@@ -84,7 +86,7 @@ def _get_tracer_from_filelist(filelist, preprocess_macros=True):
 
 @snapshot_app.command()
 def save(
-    path: Path = typer.Argument(..., help="File or directory to snapshot"),
+    path: Path = typer.Argument(None, help="File or directory to snapshot (optional when --filelist is given)"),
     tag: str = typer.Option("", "--tag", "-t", help="Snapshot tag (e.g., v1.2.3)"),
     git: bool = typer.Option(False, "--git", "-g", help="Auto-capture git commit hash"),
     filelist: str = typer.Option(None, "--filelist", help="[Req-20 2026-06-12] Path to filelist (.f/.fl) for multi-file projects"),
@@ -112,9 +114,14 @@ def save(
                 logger.warning("%s: 忽略 Exception: %s", __name__, e)
 
         # 构建 tracer
+        ignored_path = None
         if filelist:
+            if path is not None:
+                ignored_path = str(path)
             tracer, files = _get_tracer_from_filelist(filelist, preprocess_macros=preprocess_macros)
         else:
+            if path is None:
+                raise ValueError("either PATH or --filelist is required")
             tracer, files = _get_tracer_from_file(
                 path, preprocess_macros=preprocess_macros)
         graph = tracer.get_graph()
@@ -174,7 +181,8 @@ def save(
             bridge_layout_authority=bridge_authority,
             array_element_authority=array_authority,
             driver_contract_authority=driver_authority,
-            connection_provenance_authority=connection_authority)
+            connection_provenance_authority=connection_authority,
+            top_modules=tracer.list_top_modules())
         snapshot_bytes = Path(saved_path).stat().st_size
 
         if json_output:
@@ -187,9 +195,13 @@ def save(
                 "snapshot_bytes": snapshot_bytes,
                 "elaboration_errors": len(elaboration_errors),
                 "failed_files": [str(f) for f in (failed_files or [])],
+                **({"ignored_path": ignored_path} if ignored_path else {}),
             }, indent=2 if pretty else None, ensure_ascii=False))
             return
 
+        if ignored_path:
+            print(f"Warning: PATH {ignored_path} ignored because --filelist was given",
+                  file=sys.stderr)
         print(f"✅ Snapshot saved: {tag}")
         print(f"   Path: {saved_path}")
         print(f"   Files: {len(files)}")
@@ -214,8 +226,8 @@ def save(
 
     except Exception as e:
         if json_output:
-            print(json.dumps({"ok": False, "error_code": "E_INVALID_REQUEST",
-                              "error": str(e)},
+            from sv_query.cli.errors import code_for_exception, make_error
+            print(json.dumps(make_error(code_for_exception(e), str(e)),
                              indent=2 if pretty else None, ensure_ascii=False))
         else:
             print(f"Error: {e}", file=sys.stderr)
@@ -283,12 +295,25 @@ def list_cmd(
 
 def _emit_snapshot_detail(manager, tag: str, json_output: bool) -> None:
     """[iter_262] 单个快照详情 (原 `snapshot show` 的实现, 由 `snapshot list TAG` 分派)。"""
+    try:
+        require_snapshot(manager, tag)
+    except _SnapshotNotFoundError:
+        if json_output:
+            print(json.dumps({"ok": False, "tag": tag,
+                              "error": "snapshot not found",
+                              "error_code": "E_SNAPSHOT_NOT_FOUND"},
+                             indent=2))
+        else:
+            print(f"Snapshot not found: {tag}")
+        raise typer.Exit(code=1) from None
+    except ValueError:
+        pass  # corrupt payload: show() surfaces the structured error below
     info = manager.show(tag)
     if not info:
         if json_output:
             print(json.dumps({"ok": False, "tag": tag,
                               "error": "snapshot not found",
-                              "error_code": "E_INVALID_REQUEST"},
+                              "error_code": "E_SNAPSHOT_NOT_FOUND"},
                              indent=2))
         else:
             print(f"Snapshot not found: {tag}")
@@ -343,15 +368,19 @@ def delete(
 ):
     """Delete a snapshot"""
     manager = SnapshotManager()
-    if not manager.show(tag):
+    try:
+        require_snapshot(manager, tag)
+    except _SnapshotNotFoundError:
         if json_output:
             print(json.dumps({"ok": False, "tag": tag, "deleted": False,
                               "error": "snapshot not found",
-                              "error_code": "E_INVALID_REQUEST"},
+                              "error_code": "E_SNAPSHOT_NOT_FOUND"},
                              indent=2 if pretty else None, ensure_ascii=False))
-            raise typer.Exit(code=1)
+            raise typer.Exit(code=1) from None
         print(f"Snapshot not found: {tag}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from None
+    except ValueError:
+        pass  # corrupt payload still exists on disk and can be deleted
     _delete_json_guard(tag, force, json_output, pretty)
     if not force:
         confirm = input(f"Delete snapshot '{tag}'? [y/N]: ")
@@ -385,7 +414,7 @@ def _snapshot_compare_error(tag: str, json_output: bool, pretty: bool) -> None:
     if json_output:
         print(json.dumps({"ok": False, "command": "snapshot_compare",
                           "error": f"Snapshot not found: {tag}",
-                          "error_code": "E_INVALID_REQUEST"},
+                          "error_code": "E_SNAPSHOT_NOT_FOUND"},
                          indent=2 if pretty else None, ensure_ascii=False))
     else:
         print(f"Snapshot not found: {tag}")
@@ -414,13 +443,12 @@ def compare(
         return
 
     manager = SnapshotManager()
-    snap1 = manager.load(tag1)
-    snap2 = manager.load(tag2)
-
-    if not snap1:
-        _snapshot_compare_error(tag1, json_output, pretty)
-    if not snap2:
-        _snapshot_compare_error(tag2, json_output, pretty)
+    try:
+        snap1 = require_snapshot(manager, tag1)
+        snap2 = require_snapshot(manager, tag2)
+    except _SnapshotNotFoundError as exc:
+        missing = str(exc).rsplit(": ", 1)[-1]
+        _snapshot_compare_error(missing, json_output, pretty)
 
     # [FIX 2026-06-12] 直接用 SnapshotManager.compare (内置逻辑)
     result = manager.compare(tag1, tag2) or {}

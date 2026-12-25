@@ -373,6 +373,8 @@ def evidence(
             },
             "errors": per_signal_errors,
         }
+        if per_signal_errors:
+            data["error_code"] = per_signal_errors[0].get("error_code")
 
         # [FIX 2026-07-05] single-signal backward compat: 顶级 evidence field
         if len(signals_result) == 1 and not chain:

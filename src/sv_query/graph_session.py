@@ -21,7 +21,6 @@ from .trace.core.query.query_provenance import (
 )
 from .trace.core.query.session_ops import SessionQueryError  # noqa: F401
 from .trace.core.query.verification import ClaimValidationError
-from .trace.core.snapshot_manager import SnapshotManager
 from .trace.unified_tracer import SnapshotCapabilityError, UnifiedTracer
 
 
@@ -66,9 +65,11 @@ class GraphSession:
         if from_snapshot:
             if file or filelist:
                 raise ValueError("from_snapshot is mutually exclusive with file/filelist")
-            snapshot = SnapshotManager().load(from_snapshot)
-            if snapshot is None:
-                raise ValueError(f"Snapshot not found: {from_snapshot}")
+            from sv_query.trace.core.snapshot_manager import (
+                SnapshotManager,
+                require_snapshot,
+            )
+            snapshot = require_snapshot(SnapshotManager(), from_snapshot)
             self.tracer = UnifiedTracer(sources={}, log_level=log_level)
             self.tracer.load_snapshot(snapshot)
         else:
@@ -421,18 +422,22 @@ class GraphSession:
             )
 
         def drivers(request):
+            session_ops.require(request, "signal")
             return self.drivers(request.get("signal"), depth=request.get("depth"),
                                 module=request.get("module"))
 
         def loads(request):
+            session_ops.require(request, "signal")
             return self.loads(request.get("signal"), depth=request.get("depth"),
                               module=request.get("module"))
 
         def paths(request):
+            session_ops.require(request, "src", "dst")
             return self.paths(request.get("src"), request.get("dst"),
                               directed=bool(request.get("directed")))
 
         def dataflow(request):
+            session_ops.require(request, "src", "dst")
             return self.dataflow(request.get("src"), request.get("dst"),
                                  max_paths=int(request.get("max_paths", 100)))
 
@@ -442,9 +447,11 @@ class GraphSession:
                                   depth=request.get("depth"))
 
         def scope(request):
+            session_ops.require(request, "path")
             return self.scope(request.get("path"))
 
         def verify_claim(request):
+            session_ops.require(request, "claim")
             return self.verify_claim(request.get("claim"))
 
         def verify_consistency(request):

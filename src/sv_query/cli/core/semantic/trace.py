@@ -47,6 +47,7 @@ logger = logging.getLogger(__name__)
 # JSON 输出格式化函数
 from sv_query.cli.core.semantic._bit_args import normalize_endpoint, parse_bits  # [iter_309 P15]
 from sv_query.cli.core.semantic._bit_hints import bit_hint_payload
+from sv_query.cli.core.semantic._request_params import request_params
 from sv_query.cli.core.semantic.condition_analysis import (
     driver_conflict_analysis,
     driver_conflict_facts,
@@ -414,7 +415,14 @@ def _prepare_trace_tracer(file, filelist, top, prune, from_snapshot,
     tracer = _build_trace_tracer(
         file, filelist, top, prune, from_snapshot, preprocess_macros, no_cache)
     tops = tracer.list_top_modules()
-    return tracer, tops, len(tops) > 1 and top is None
+    if tracer.top_modules_authoritative():
+        top_list = tops
+        top_ambiguous = len(tops) > 1 and top is None
+    else:
+        # Legacy snapshot without persisted tops: absence is unknown, not false.
+        top_list = [top] if top else None
+        top_ambiguous = None
+    return tracer, top_list, top_ambiguous
 
 @dataclass
 class _TraceFacts:
@@ -770,14 +778,14 @@ def _build_trace_data(direction, signal, batch_file, batch, file, depth,
     data = {
         "ok": not errors,
         "command": f"trace_{direction}",
-        "params": {
-            "signals": signals, "file": str(file), "depth": depth,
-            "max_results": max_results, "batch_file": batch_file,
-            "batch": batch, "type": type_filter, "module": module_filter,
-            "width_min": width_min, "width_max": width_max,
-            "exclude": exclude, "from_snapshot": from_snapshot,
-            "no_cache": no_cache,
-        },
+        "params": request_params(
+            file, filelist, signals=signals, depth=depth,
+            max_results=max_results, batch_file=batch_file,
+            batch=batch, type=type_filter, module=module_filter,
+            width_min=width_min, width_max=width_max,
+            exclude=exclude, from_snapshot=from_snapshot,
+            no_cache=no_cache,
+        ),
         "result": {
             "signals": rows, "total_signals": len(signals),
             "total_count": total_count,
@@ -1171,7 +1179,7 @@ def impact(
         data = {
             "ok": per_signal_errors == [],
             "command": "trace_impact",
-            "params": {"signals": signals, "bits": bits, "file": str(file), "min_risk": min_risk, "batch_file": batch_file, "batch": batch, "from_snapshot": from_snapshot, "no_cache": no_cache},
+            "params": request_params(file, filelist, signals=signals, bits=bits, min_risk=min_risk, batch_file=batch_file, batch=batch, from_snapshot=from_snapshot, no_cache=no_cache),
             "result": {
                 # [iter_266] 显式标注风险分的模型, 避免消费方把启发式当成标定过的度量
                 "risk_model": "heuristic_v1 (未标定; 仅用于相对排序)",

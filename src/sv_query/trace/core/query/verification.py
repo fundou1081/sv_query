@@ -59,17 +59,19 @@ class ClaimValidationError(ValueError):
 _CLAIM_TYPES = ("driver", "path", "connection", "bit")
 _BOOL_FIELDS = ("transitive", "bidirectional")
 
+#: Single claim-schema authority (shared with ``capabilities``).
+CLAIM_REQUIRED_FIELDS = {
+    "driver": ("signal", "driver"),
+    "path": ("from", "to"),
+    "connection": ("instance", "port", "internal"),
+    "bit": ("target", "source"),
+}
+
 
 def _validate_claim_fields(claim: dict, typ: str) -> None:
-    string_fields = {
-        "driver": ("signal", "driver"),
-        "path": ("from", "to"),
-        "connection": ("instance", "port", "internal"),
-        "bit": ("source", "target"),
-    }[typ]
-    for field in string_fields:
-        if field in claim and not isinstance(claim[field], str):
-            raise ClaimValidationError(f"claim.{field} must be a string")
+    for field in CLAIM_REQUIRED_FIELDS[typ]:
+        if field not in claim or not isinstance(claim.get(field), str):
+            raise ClaimValidationError(f"claim.{field} is required (string)")
     nodes = claim.get("nodes")
     if nodes is not None and (not isinstance(nodes, list)
                               or not all(isinstance(n, str) for n in nodes)):

@@ -28,6 +28,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from sv_query.session import SESSION_CONTRACT
+from sv_query.trace.core.query.verification import CLAIM_REQUIRED_FIELDS
 
 
 # ---------------------------------------------------------------------------
@@ -407,12 +408,14 @@ JSON_CONTRACT = {
     "session": SESSION_CONTRACT,
     "claim_schema": {
         "types": {
-            "driver": {"required": ["signal", "driver"], "optional": ["transitive"],
+            "driver": {"required": list(CLAIM_REQUIRED_FIELDS["driver"]),
+                       "optional": ["transitive"],
                        "note": "direct driver by default; transitive=true for deep fanin"},
-            "path": {"required": ["from", "to"], "optional": ["nodes", "bidirectional"],
+            "path": {"required": list(CLAIM_REQUIRED_FIELDS["path"]),
+                     "optional": ["nodes", "bidirectional"],
                      "note": "nodes checks explicit data edges; otherwise directed reachability"},
-            "connection": {"required": ["instance", "port", "internal"]},
-            "bit": {"required": ["target", "source"]},
+            "connection": {"required": list(CLAIM_REQUIRED_FIELDS["connection"])},
+            "bit": {"required": list(CLAIM_REQUIRED_FIELDS["bit"])},
         },
         "verdicts": ["verified", "contradicted", "unknown"],
         "unknown_rule": "unresolved endpoint or unsupported claim type => unknown, not false",

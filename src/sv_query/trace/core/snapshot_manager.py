@@ -27,6 +27,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .cache.ast_cache import resolve_cache_dir  # [iter_239] 缓存目录解析
+from sv_query.errors import SnapshotNotFoundError
 from .snapshot_schema import (  # P215.5 single version owner
     LEGACY_GRAPH_SCHEMA_VERSION,
     LEGACY_SNAPSHOT_VERSION,
@@ -108,9 +109,22 @@ def _stamp_graph_schema(data: dict) -> None:
             "mean legacy 1.0)")
 
 
+def require_snapshot(manager: "SnapshotManager", tag: str,
+                     *, allow_legacy: bool = True) -> dict:
+    """Load a snapshot or raise the one shared ``SnapshotNotFoundError``.
+
+    ``SnapshotManager.load`` keeps its documented ``None`` contract for
+    ``show``/``compare``; every consumer that must fail loudly goes through
+    this helper so snapshot-missing is exactly one exception/code.
+    """
+    data = manager.load(tag)
+    if data is None:
+        raise SnapshotNotFoundError(f"Snapshot not found: {tag}")
+    return data
+
+
 class SnapshotManager:
     """[Golden] 快照管理器 - CRUD 操作
-
     金标准操作:
     - save: 保存新快照
     - list: 列出所有快照
@@ -206,7 +220,8 @@ class SnapshotManager:
              array_element_authority: str | None = None,
              driver_contract_authority: str | None = None,
              connection_provenance_authority: str | None = None,
-             formal_frame_authority: str | None = None) -> str:
+             formal_frame_authority: str | None = None,
+             top_modules: list[str] | None = None) -> str:
         """[Golden] 保存快照
 
         Args:
@@ -250,6 +265,8 @@ class SnapshotManager:
         _set_marker(data, "connection_provenance_authority",
                     connection_provenance_authority)
         _set_marker(data, "formal_frame_authority", formal_frame_authority)
+        if top_modules is not None:
+            data["top_modules"] = [str(t) for t in top_modules]
 
         validate_graph_payload(data)
         payload = json.dumps(data, indent=2, ensure_ascii=False)

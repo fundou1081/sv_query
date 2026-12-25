@@ -39,11 +39,21 @@ E_TARGET_NOT_FOUND = "E_TARGET_NOT_FOUND"
 #: A snapshot lacks MIG capability (CLI/session shared explicit code).
 E_SNAPSHOT_NO_MIG = "E_SNAPSHOT_NO_MIG"
 
+#: A requested snapshot tag does not exist (CLI + GraphSession shared code).
+E_SNAPSHOT_NOT_FOUND = "E_SNAPSHOT_NOT_FOUND"
+
 
 class FilelistNotFoundError(FileNotFoundError):
     """Missing filelist path; carries the stable CLI error code."""
 
     error_code = E_FILELIST_NOT_FOUND
+
+
+class SnapshotNotFoundError(FileNotFoundError):
+    """Missing snapshot tag; one code for CLI snapshot surfaces and GraphSession."""
+
+    error_code = E_SNAPSHOT_NOT_FOUND
+    retryable = False
 
 
 #: The complete vocabulary the library `Session` may emit.
@@ -53,6 +63,10 @@ SESSION_ERROR_CODES = frozenset({
     E_HANDLER_FAILED,
     E_SIGNAL_NOT_FOUND,
     E_SIGNAL_AMBIGUOUS,
+    E_TARGET_NOT_FOUND,
+    E_FILELIST_NOT_FOUND,
+    E_SNAPSHOT_NO_MIG,
+    E_SNAPSHOT_NOT_FOUND,
 })
 
 #: Public ``error.type`` name for each code (locked by contract test).
@@ -62,4 +76,8 @@ ERROR_TYPES = {
     E_HANDLER_FAILED: "HandlerFailed",
     E_SIGNAL_NOT_FOUND: "SignalNotFound",
     E_SIGNAL_AMBIGUOUS: "SignalAmbiguous",
+    E_TARGET_NOT_FOUND: "TargetNotFound",
+    E_FILELIST_NOT_FOUND: "FilelistNotFound",
+    E_SNAPSHOT_NO_MIG: "SnapshotNoMig",
+    E_SNAPSHOT_NOT_FOUND: "SnapshotNotFound",
 }

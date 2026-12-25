@@ -144,8 +144,9 @@ def _emit_instance_detail(tracer, all_inst: list[dict], path: str,
     """输出单个实例的详情 (类型/父/子/端口); 找不到 → 结构化失败 rc=1。"""
     me = next((i for i in all_inst if i["full_path"] == path), None)
     if me is None:
+        from sv_query.errors import E_TARGET_NOT_FOUND
         typer.echo(json.dumps({"ok": False, "error": "instance not found",
-                               "error_code": "E_TARGET_NOT_FOUND", "path": path,
+                               "error_code": E_TARGET_NOT_FOUND, "path": path,
                                "hint": "用 `sv_query instances --json` 看可用实例"},
                               indent=2 if pretty else None, ensure_ascii=False))
         raise typer.Exit(code=1)
