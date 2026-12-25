@@ -28,17 +28,17 @@
 
 ## 计划修订
 
-plan revision : 195
+plan revision : 196
 last update : 2026-12-25
-last changed item : P219
+last changed item : P220
 
 ## 当前项
 
-current item : P220 post-P218 B3 structural/path/dataflow P2 remediation (目的: 关闭 I03–I07 + --all endpoint fields; 设计 §8.4/§8.5) [前置: P219] [复核: r195] <待做>
+current item : P220 post-P218 B3 structural/path/dataflow P2 remediation (目的: 关闭 I03–I07 + --all endpoint fields; 设计 §8.4/§8.5) [前置: P219] [复核: r196] <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P220 post-P218 B3 structural/path/dataflow P2 remediation（待做；P219 B2 已收口；设计 §8.4/§8.5）。**
+**P220 post-P218 B3 structural/path/dataflow P2 remediation（待做；B3 merged 65733115..4cb0afdd；gate 504 pass + static；WIP review pending）。**
 
 ```text
 前置     P219 B2 已完成；P220 当前
@@ -1414,6 +1414,11 @@ current item : P220 post-P218 B3 structural/path/dataflow P2 remediation (目的
 > final P2 全闭，gate 265+static）。**P219 `<已完成>`**；**P220** B3 structural
 > 当前，P221 B4 最后。P216 仍阻塞。
 
+> **计划修正（2026-12-25，P220 B3 gate green）**：B3 8136d872 + follow-ups
+> (d1a03509, 5d5e50dd, 25d78b2e) → main 4cb0afdd。scheduler broad gate:
+> **504 passed / 3 skipped (known external fixtures)**, static PASS; oracle 20,
+> contract 11。graph semantics 88, fingerprint 8343bebc3304。WIP review pending。
+
 ## 计划树
 
 P0 建图层与查询层的结构化拆分 <已完成>
@@ -2352,7 +2357,7 @@ P158 review remediation backlog <已完成>
 -- P158.12.7 skills 文档漂移（命令面 39+6；可参考 replay/agent-3530f163 旁路分支内容重做） <已完成>
 
 
-P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r195] <阻塞>
+P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r196] <阻塞>
   合并证据包 1 (原 P193.10): 2–3 个异构 trial users + feedback loop（前置 P193.1–P193.9 已完成）
   合并证据包 2 (原 P210.1): complete external fixtures（SPI snapshot、OpenTitan tlul generated file）
   合并证据包 3 (原 P194.5d): defensible external benchmark harness + real token measurement（P194.5h 已完成，外部 benchmark/charter 仍需外部输入）
@@ -2389,10 +2394,10 @@ P218 post-P215.6 audit hardening: durable adversarial acceptance + P2 triage (�
 P219 post-P218 B2 snapshot/IR/cache P2 remediation (目的: 关闭 S02–S05 并 qualify S06; 设计 §8.2) [前置: P218] [复核: r194] <已完成>
   设计: docs/dev/P218_AUDIT_HARDENING.md §8.2 (S02 S03 S04 S05 fix; S06 docs qualification; OBS-S1/S2 folded)
 
-P220 post-P218 B3 structural/path/dataflow P2 remediation (目的: 关闭 I03–I07 + --all endpoint fields; 设计 §8.4/§8.5) [前置: P219] [复核: r195] <待做>
+P220 post-P218 B3 structural/path/dataflow P2 remediation (目的: 关闭 I03–I07 + --all endpoint fields; 设计 §8.4/§8.5) [前置: P219] [复核: r196] <待做>
   设计: docs/dev/P218_AUDIT_HARDENING.md §8.4–8.5 (I03 I04 I05 I06 I07 + --all/--canonical field parity)
 
-P221 post-P218 B4 CLI/session/docs P2 remediation + audit-hardening closure (目的: 关闭 C03–C11 + observations, 最终 full canonical/closure) [前置: P220] [复核: r195] <待做>
+P221 post-P218 B4 CLI/session/docs P2 remediation + audit-hardening closure (目的: 关闭 C03–C11 + observations, 最终 full canonical/closure) [前置: P220] [复核: r196] <待做>
   设计: docs/dev/P218_AUDIT_HARDENING.md §8.3/§8.0; 24 P2 fully triaged across P218–P221
 
 ## 已完成（保留最近记录，便于核查上一轮）
