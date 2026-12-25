@@ -89,7 +89,7 @@ def test_version_constants_pinned():
     assert GRAPH_SCHEMA_VERSION == "2.0"
     assert LEGACY_GRAPH_SCHEMA_VERSION == "1.0"
     assert CACHE_VERSION == "5.29"
-    assert GRAPH_SEMANTICS_VERSION == "86"  # [P217 Q01] LSB-aligned ascending bit edges
+    assert GRAPH_SEMANTICS_VERSION == "87"  # [P217 Q01] LSB-aligned ascending bit edges
     assert IR_VERSION == 3
 
 
@@ -231,9 +231,10 @@ def test_f8b_missing_graph_literal_rejected_direct_and_saved(tmp_path):
         SignalGraph.from_dict(payload)
 
     manager = SnapshotManager(base_dir=str(tmp_path / "snaps"))
-    path = manager.save("nograph", dict(payload))
+    # [P218 S03/S05] save validates the payload; malformed legacy payloads
+    # never get silently written.
     with pytest.raises(ValueError, match="requires graph schema"):
-        SignalGraph.load_snapshot(path)
+        manager.save("nograph", dict(payload))
 
 
 def test_f21_cross_rule_direct_from_dict():

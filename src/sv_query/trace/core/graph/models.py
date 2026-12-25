@@ -16,6 +16,7 @@ from ..coverage_models import SourceLocation
 from ..expression_ir import AssignmentExpr, ExpressionStore
 from ..snapshot_schema import (
     GRAPH_SCHEMA_VERSION,
+    LEGACY_SNAPSHOT_VERSION,
     SNAPSHOT_VERSION,
     validate_graph_payload,
     validate_snapshot_envelope,
@@ -119,7 +120,17 @@ def apply_snapshot_provenance(graph: "SignalGraph", data: dict) -> None:
     a semantics change must bump ``GRAPH_SEMANTICS_VERSION`` so stale caches
     miss.
     """
+    legacy_envelope = (isinstance(data, dict)
+                       and data.get("version") == LEGACY_SNAPSHOT_VERSION)
     for family in _PROVENANCE_FAMILIES:
+        if legacy_envelope:
+            # [P218 S02] A v1 envelope never guarantees current provenance;
+            # a present marker must not launder it to fresh. Absent envelope
+            # (direct from_dict/from_json) keeps the marker rule (D12).
+            _key, _value, authority_attr, legacy_attr = family
+            setattr(graph, authority_attr, None)
+            setattr(graph, legacy_attr, True)
+            continue
         _apply_provenance_family(graph, data, *family)
 
 

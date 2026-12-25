@@ -148,7 +148,8 @@ class SnapshotManager:
                 if body_tag is not None and body_tag != path.stem:
                     entry["tag_mismatch"] = str(body_tag)
                 snapshots.append(entry)
-            except (OSError, ValueError, TypeError, AttributeError, json.JSONDecodeError) as e:
+            except (OSError, ValueError, TypeError, AttributeError,
+                json.JSONDecodeError, RecursionError) as e:
                 logger.warning("Failed to read snapshot %s: %s", path, e)
                 snapshots.append({
                     "tag": path.stem,
@@ -198,8 +199,13 @@ class SnapshotManager:
         # P215.5: stamp the graph schema only when absent, always as legacy 1.0
         # (never derived from the envelope).  A fresh to_dict already carries
         # graph_version=2.0, so this is a no-op there.
-        if data.get("graph_version") is None:
+        if "graph_version" not in data:
             data["graph_version"] = LEGACY_GRAPH_SCHEMA_VERSION
+        elif data["graph_version"] is None:
+            # [P218 S03] present-null is malformed, not absent: never coerce.
+            raise ValueError(
+                "invalid snapshot: graph_version is null (omit the key to "
+                "mean legacy 1.0)")
         data["version"] = SNAPSHOT_VERSION
         data["tag"] = tag
         data["git_commit"] = git_commit
@@ -220,6 +226,7 @@ class SnapshotManager:
                     connection_provenance_authority)
         _set_marker(data, "formal_frame_authority", formal_frame_authority)
 
+        validate_graph_payload(data)
         payload = json.dumps(data, indent=2, ensure_ascii=False)
         size_bytes = len(payload.encode("utf-8"))
         if self.max_bytes > 0 and size_bytes > self.max_bytes:
@@ -264,7 +271,8 @@ class SnapshotManager:
         try:
             with open(path, encoding="utf-8") as f:
                 data = json.load(f)
-        except (OSError, json.JSONDecodeError, UnicodeDecodeError) as e:
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError,
+                RecursionError) as e:
             raise ValueError(f"invalid snapshot {tag}: {e}") from e
         if not isinstance(data, dict):
             raise ValueError(f"invalid snapshot {tag}: root is not an object")

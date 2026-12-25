@@ -98,3 +98,12 @@ PLAN P165 方案 C 暂缓决策）。
 2. 命令增删 --from-snapshot → 同步 §2 矩阵；
 3. 任何"半保真"状态（字段有时在有时不在）都是 P0 级回归，验收口径见
    SEMANTIC_CONTRACTS §3。
+
+## 5. Old-reader compatibility qualification (P218 S06)
+
+"旧 reader 拒绝 v2" 只对 `SnapshotManager` / `UnifiedTracer` / CLI 这些走
+`validate_snapshot_envelope` + `validate_graph_payload` 的入口成立。已发布旧版本
+（历史 `0442b28e`）的公开 `SignalGraph.load_snapshot` 类方法不做 envelope 版本
+拒绝，因此对 v2 文件可能"读入"而不报错。该历史二进制无法修改：本矩阵按
+"Manager/Tracer/CLI reject；old `SignalGraph.load_snapshot` does not" 限定声明，
+不得把它推广为所有旧 reader 都拒绝 v2。

@@ -326,6 +326,9 @@ pyslang 11 **能**报 `MissingTimeScale`，但条件是**混合设计**：
 > `[1:0][3:0]`）只对 `y[0]` 给出 coarse_fallback/bus；`y[1..3]` 为
 > `unsupported_expression_mapping` explicit unknown，绝不 `verified`。该逐位
 > 不一致是已接受 scope，soundness pin 见 `test_p218_soundness_negatives.py`。
+> **P218 Q03 表达式 IR 覆盖**：`~^`（Xnor）与 `{2{a}}`（RepeatRef）目前在
+> 表达式 IR 中解析为 `Unknown`，位查询保持 explicit unknown，绝不当精确；
+> 记为 P219 解析器 follow-up（contract matrix `q03_xnor`/`q03_repeatref`）。
 
 ### 4. 测试已知失败（2026-07-29 历史快照 — 不代表当前状态）
 

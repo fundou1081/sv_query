@@ -40,9 +40,16 @@ def effective_graph_version(data: dict) -> str:
     """Return the payload graph-schema version.
 
     Missing ``graph_version`` means the legacy ``1.0`` schema, **always** — it
-    is never inferred from, or mirrored to, the envelope ``version``.
+    is never inferred from, or mirrored to, the envelope ``version``.  A
+    present but non-string value (including ``null``) is a structured invalid
+    snapshot, not a hashability ``TypeError``.
     """
-    return data.get("graph_version", LEGACY_GRAPH_SCHEMA_VERSION)
+    value = data.get("graph_version", LEGACY_GRAPH_SCHEMA_VERSION)
+    if not isinstance(value, str):
+        raise ValueError(
+            f"invalid snapshot: graph_version must be a string, "
+            f"got {value!r}")
+    return value
 
 
 def validate_snapshot_envelope(data: dict, tag: str = "") -> None:
@@ -69,6 +76,10 @@ def _validate_edge_end_kinds(edge: dict, allowed: frozenset[str]) -> None:
         kind = end.get("kind")
         if kind is None:
             continue
+        if not isinstance(kind, str):
+            raise ValueError(
+                f"invalid snapshot: endpoint kind must be a string on edge "
+                f"{src} -> {dst}, got {kind!r}")
         if kind not in ALL_ENDPOINT_KINDS:
             raise ValueError(
                 f"unknown endpoint kind {kind!r} on edge {src} -> {dst}")
@@ -88,6 +99,39 @@ def _validate_cross_rule(data: dict, graph_version: str) -> None:
             f"envelope 1.0 cannot carry graph schema {graph_version!r}")
 
 
+_MAX_SNAPSHOT_DEPTH = 200
+
+
+def _check_depth(value, max_depth: int = _MAX_SNAPSHOT_DEPTH) -> None:
+    """Iteratively bound JSON nesting; a too-deep payload is invalid."""
+    stack = [(value, 0)]
+    while stack:
+        node, depth = stack.pop()
+        if depth > max_depth:
+            raise ValueError(
+                f"invalid snapshot: nesting depth exceeds {max_depth}")
+        if isinstance(node, dict):
+            stack.extend((child, depth + 1) for child in node.values())
+        elif isinstance(node, list):
+            stack.extend((child, depth + 1) for child in node)
+
+
+def _validate_containers(data: dict) -> None:
+    """``nodes``/``edges`` must be lists of objects when present."""
+    for key in ("nodes", "edges"):
+        if key not in data:
+            continue
+        value = data[key]
+        if not isinstance(value, list):
+            raise ValueError(
+                f"invalid snapshot: {key} must be a list, got {type(value).__name__}")
+        for item in value:
+            if not isinstance(item, dict):
+                raise ValueError(
+                    f"invalid snapshot: {key} entries must be objects, "
+                    f"got {type(item).__name__}")
+
+
 def validate_graph_payload(data: dict) -> None:
     """Validate graph schema version, endpoint kinds, and the ``V``/``G`` cross-rule.
 
@@ -103,6 +147,8 @@ def validate_graph_payload(data: dict) -> None:
     Structural precision/field parsing stays in ``edge_end_from_dict`` /
     ``precision_from_value``; this function never preempts those messages.
     """
+    _check_depth(data)
+    _validate_containers(data)
     graph_version = effective_graph_version(data)
     allowed = ENDPOINT_KINDS_BY_GRAPH_VERSION.get(graph_version)
     if allowed is None:
