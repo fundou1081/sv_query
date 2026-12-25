@@ -1,7 +1,7 @@
 """P222 A07: parameterised LHS index keeps the resolved destination identity."""
 from __future__ import annotations
 
-from sim.tests.unit.p222_helpers import FIX, drivers, loads, verify_bit
+from sim.tests.unit.p222_helpers import FIX, ROOT, drivers, loads, verify_bit
 from sv_query.trace.core.graph.endpoints import BitRef, RangeRef
 from sv_query.trace.unified_tracer import UnifiedTracer
 
@@ -82,3 +82,14 @@ def test_v3_irless_bit_copy_still_exact():
     ids = {n["id"] for n in row["loads"]}
     assert ids == {"ic.z[0]"}
     assert row.get("query_unknown") is None
+
+
+def test_v5_plain_bus_copy_bit_projection_is_not_legacy_unknown():
+    # Regression (canonical test_trace_profile::test_bit_fallback_metadata):
+    # `pop_data_o = data_out` is a direct SignalRef IR, not an expression.  Its
+    # truncating copy must not turn a bit node's fanout into a legacy unknown.
+    src = str(ROOT / "sim/tests/integration/dataflow_fixtures/sync_fifo.sv")
+    tracer = UnifiedTracer(files=[src], log_level="ERROR")
+    tracer.build_graph(use_cache=False)
+    outcome = tracer.trace_fanout_outcome("sync_fifo.data_out[3]", depth=1)
+    assert outcome.unknown is None

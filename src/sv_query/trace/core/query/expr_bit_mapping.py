@@ -565,17 +565,33 @@ class ExprBitMapper:
         return self._map_ir_dst_bits(edge, dst_id, dst_node, dst_layout, src_bit)
 
     def _bit_dst_shortcut(self, edge) -> bool:
-        """A bit destination may shortcut only for an IR-less/plain copy.
+        """A bit destination may shortcut only for a direct/plain copy.
 
-        P222 A07: any other accepted IR — e.g. `a & 1'b0` — must map through
-        the IR; a bus source with a symbolic `a[Q]` is not a plain exact copy
-        either, so it also maps.
+        P222 A07: an accepted expression IR — e.g. `a & 1'b0` — must map
+        through the IR; a bus source with a symbolic `a[Q]` slice must map too.
+        But a direct whole-signal reference IR (`y = data_out`, possibly cast)
+        is a plain copy and keeps the pre-P222 exact bit shortcut; otherwise an
+        unrelated truncating copy poisons a bit node's profile precision.
         """
         if not getattr(edge, "expr_id", ""):
+            return True
+        if self._is_signal_ref_copy(edge):
             return True
         if not self._plain_source_edge(edge):
             return False
         return not self._source_is_bus(self.graph.get_node(edge.src))
+
+    def _is_signal_ref_copy(self, edge) -> bool:
+        """True when the edge IR root (after Cast) is a plain SignalRef."""
+        eid = getattr(edge, "expr_id", "")
+        store = getattr(self.graph, "expression_store", None)
+        if not eid or store is None:
+            return False
+        try:
+            expr = store.get(eid)
+        except KeyError:
+            return False
+        return self._ir_root(expr).op == "SignalRef"
 
     def _map_ir_dst_bits(self, edge, dst_id, dst_node, dst_layout, src_bit):
         """Map a source bit through the edge's accepted expression IR."""
