@@ -106,6 +106,7 @@
 | [validation/reviews/2026-12-25_86c188ab_p221_b4_wip.md](validation/reviews/2026-12-25_86c188ab_p221_b4_wip.md) | **P221 B4 WIP review**: READY WITH CAVEATS; P0=0/P1=0/P2=3; CLI/session parity residuals |
 | [validation/reviews/2026-12-25_3e976425_p221_b4_wip_rereview.md](validation/reviews/2026-12-25_3e976425_p221_b4_wip_rereview.md) | **P221 B4 WIP delta review**: READY WITH CAVEATS; P0=0/P1=0/P2=3; 667 pass; final canonical pending |
 | [validation/reviews/2026-12-25_eaf2cd4d_p221_closure.md](validation/reviews/2026-12-25_eaf2cd4d_p221_closure.md) | **P221 final closure review**: READY WITH CAVEATS; P0=0/P1=0/P2=5; full canonical 4703 pass; P218–P221 closed |
+| [validation/reviews/2026-12-25_401a421c_p221_closure_addendum.md](validation/reviews/2026-12-25_401a421c_p221_closure_addendum.md) | **P221 closure addendum**: READY WITH CAVEATS; P0=0/P1=0/P2=2; planning closure complete |
 | [validation/reviews/2026-12-24_e74e54fb_p217_design.md](validation/reviews/2026-12-24_e74e54fb_p217_design.md) | **P217 design review r1**: NOT READY; P0=0/P1=5/P2=4; 7 causes verified, design r2 pending |
 | [validation/reviews/2026-12-24_62fb4e25_p217_design_rereview.md](validation/reviews/2026-12-24_62fb4e25_p217_design_rereview.md) | **P217 design re-review r2**: READY WITH CAVEATS; P0=0/P1=0/P2=6; design gate open |
 | [validation/reviews/2026-12-24_be46c8f9_p217_wip.md](validation/reviews/2026-12-24_be46c8f9_p217_wip.md) | **P217 WIP review r1**: READY WITH CAVEATS; P0=0/P1=0/P2=7; gate 372 + static; closure pending |

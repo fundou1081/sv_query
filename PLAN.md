@@ -38,9 +38,10 @@ current item : P216 external validation closure (P193.10/P210.1/P194.5d merged; 
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P216 external validation closure（阻塞；P218–P221 audit-hardening 已完成）。**
+**P216 external validation closure（外部阻塞，等待外部输入；P218–P221 audit-hardening 已完成）。**
 
 ```text
+注       PLAN status 使用 <待做>（check_plan 禁止 current=<阻塞>）；实际外部输入 pending
 前置     外部输入仍 pending：真实 trial users / external fixtures / benchmark harness
 目的     用三份外部证据共同收口 1.0 admission 的外部验证缺口
 本步只做  等待外部输入；收到后按证据包逐项验证并回写 PLAN/CLAIMS
