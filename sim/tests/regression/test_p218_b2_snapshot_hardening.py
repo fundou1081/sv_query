@@ -68,6 +68,16 @@ def test_s02_save_path_v1_markers_never_launder(tmp_path):
     assert loaded.legacy_expression_ir is True
 
 
+@pytest.mark.parametrize("bad_version", ["0.9", 1, None])
+def test_s02_save_path_unknown_envelope_rejected(tmp_path, bad_version):
+    manager = SnapshotManager(base_dir=str(tmp_path / "snaps"))
+    crafted = _fresh().to_dict()
+    crafted["version"] = bad_version
+    with pytest.raises(ValueError, match="unsupported input envelope version"):
+        manager.save("badver", crafted)
+    assert not (tmp_path / "snaps" / "badver.json").exists()
+
+
 def test_s03_explicit_null_graph_version_rejected(tmp_path):
     data = _fresh().to_dict()
     data["graph_version"] = None

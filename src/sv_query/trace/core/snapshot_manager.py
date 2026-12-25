@@ -77,10 +77,21 @@ def _set_marker(data: dict, key: str, value: str | None) -> None:
         data[key] = value
 
 
-def _strip_legacy_provenance(data: dict) -> None:
-    """A v1 envelope never certifies current provenance (P219 P2-1)."""
-    if data.get("version") != LEGACY_SNAPSHOT_VERSION:
+def _normalize_input_provenance(data: dict) -> None:
+    """Validate an optional input envelope before re-stamping (P219 P2-1).
+
+    Absent envelope = caller passed a bare ``to_dict`` payload (normal save
+    path). Current 2.0 keeps markers; 1.0 strips them so legacy cannot launder
+    to fresh. Any other present value (0.9/1/None/...) is a structured error.
+    """
+    version = data.get("version", _MISSING)
+    if version is _MISSING or version == SNAPSHOT_VERSION:
         return
+    if version != LEGACY_SNAPSHOT_VERSION:
+        raise ValueError(
+            f"invalid snapshot: unsupported input envelope version "
+            f"{version!r}; expected {SNAPSHOT_VERSION!r}/"
+            f"{LEGACY_SNAPSHOT_VERSION!r} or absent")
     from .graph.models import _PROVENANCE_FAMILIES
     for key, *_rest in _PROVENANCE_FAMILIES:
         data.pop(key, None)
@@ -218,7 +229,7 @@ class SnapshotManager:
         path = self._snapshot_path(tag)
 
         data = dict(graph_data)  # 拷贝
-        _strip_legacy_provenance(data)
+        _normalize_input_provenance(data)
         _stamp_graph_schema(data)
         data["version"] = SNAPSHOT_VERSION
         data["tag"] = tag
