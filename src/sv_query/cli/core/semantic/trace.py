@@ -786,6 +786,8 @@ def _build_trace_data(direction, signal, batch_file, batch, file, depth,
         },
         "errors": errors,
     }
+    if errors:
+        data["error_code"] = errors[0].get("error_code")
     if prune:
         data["prune"] = getattr(tracer, "_svq_prune_info", None)
     if compact:

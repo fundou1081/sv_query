@@ -62,8 +62,8 @@ def _serve(filelist: str | None, from_snapshot: str | None, file: str | None) ->
         )
     except Exception as exc:
         try:
-            print(_json.dumps(error_response(None, E_INVALID_REQUEST, str(exc))),
-                  flush=True)
+            code = getattr(exc, "error_code", E_INVALID_REQUEST) or E_INVALID_REQUEST
+            print(_json.dumps(error_response(None, code, str(exc))), flush=True)
         except BrokenPipeError:
             return
         raise typer.Exit(code=1) from None

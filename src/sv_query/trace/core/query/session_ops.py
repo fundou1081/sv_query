@@ -23,6 +23,12 @@ class SessionQueryError(ValueError):
     error_code = _errors.E_INVALID_REQUEST
 
 
+class TargetNotFoundError(SessionQueryError):
+    """A scope/instance target does not exist (E_TARGET_NOT_FOUND)."""
+
+    error_code = _errors.E_TARGET_NOT_FOUND
+
+
 def normalize_query_path(path: object) -> str:
     """Strip ``$root.`` / whitespace; ``$root`` itself means the top scope."""
     text = str(path).strip()
@@ -185,7 +191,7 @@ def _instance_ports(tracer, path: str) -> list[dict]:
 def _instance_detail(tracer, rows: list[dict], path: str) -> dict:
     me = next((r for r in rows if r["full_path"] == path), None)
     if me is None:
-        raise SessionQueryError(f"instance not found: {path}")
+        raise TargetNotFoundError(f"instance not found: {path}")
     return {"instance": me,
             "children": [r for r in rows if r["parent"] == path],
             "ports": _instance_ports(tracer, path)}
@@ -374,7 +380,7 @@ def scope(tracer, path: str) -> dict:
     if inst is None and top is None:
         fallback = _scope_fallback(tracer, path)
         if fallback is None:
-            raise SessionQueryError(f"scope not found: {path}")
+            raise TargetNotFoundError(f"scope not found: {path}")
         return fallback
     children = [{"full_path": i.full_path, "name": i.name,
                  "module_type": i.module_type, "canonical_id": i.full_path}

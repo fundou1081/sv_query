@@ -98,3 +98,44 @@ def test_c11_version_rejects_non_mapping_arguments():
     response = Session().execute({"op": "version", "arguments": []})
     assert response["ok"] is False
     assert response["error_code"] == E_INVALID_REQUEST
+
+
+def test_p1_session_instances_scope_target_not_found_parity():
+    with GraphSession(filelist=FILELIST, use_cache=False) as gs:
+        session = Session(handlers=gs.handlers())
+        for req in ({"op": "instances", "path": "nope.inst"},
+                    {"op": "scope", "path": "nope.scope"}):
+            response = session.execute(req)
+            assert response["error_code"] == "E_TARGET_NOT_FOUND", response
+    # CLI parity (same missing targets).
+    for args in (("instances", "nope.inst"), ("scope", "nope.scope")):
+        rc, data = _cli(*args, "--filelist", str(FILELIST))
+        assert rc != 0
+        assert data["error_code"] == "E_TARGET_NOT_FOUND"
+
+
+def test_p2_serve_missing_filelist_is_filelist_not_found():
+    proc = subprocess.run(
+        [sys.executable, "run_cli.py", "session", "--serve",
+         "--filelist", "no/such/file.f"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert proc.returncode != 0
+    data = json.loads(proc.stdout.strip().splitlines()[0])
+    assert data["ok"] is False
+    assert data["error_code"] == "E_FILELIST_NOT_FOUND"
+
+
+def test_p3_cli_graphonly_snapshot_top_level_error_code(tmp_path, monkeypatch):
+    monkeypatch.setenv("SVQ_SNAPSHOT_DIR", str(tmp_path / "snaps"))
+    tracer = UnifiedTracer(sources={str(FIX): FIX.read_text()}, log_level="ERROR")
+    tracer.build_graph(use_cache=False)
+    SnapshotManager().save("graphonly", tracer.get_graph().to_dict())
+    proc = subprocess.run(
+        [sys.executable, "run_cli.py", "drivers", "top.y",
+         "--from-snapshot", "graphonly", "--json"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120,
+        env={**__import__("os").environ, "SVQ_SNAPSHOT_DIR": str(tmp_path / "snaps")})
+    data = json.loads(proc.stdout)
+    assert data["ok"] is False
+    assert data["error_code"] == "E_SNAPSHOT_NO_MIG"
+    assert data["result"]["signals"][0]["error_code"] == "E_SNAPSHOT_NO_MIG"

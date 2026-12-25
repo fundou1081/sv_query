@@ -39,8 +39,11 @@ def test_startup_failure_is_structured():
     assert len(lines) == 1
     line = lines[0]
     assert line["ok"] is False
-    assert line["error_code"] == "E_INVALID_REQUEST"
-    assert line["error"]["type"] == "InvalidRequest"
+    # Serve startup uses the shared filelist resolution code (not a generic
+    # invalid request); the envelope type falls back to HandlerFailed because
+    # the session vocabulary is deliberately limited.
+    assert line["error_code"] == "E_FILELIST_NOT_FOUND"
+    assert line["error"]["type"] == "HandlerFailed"
     assert "op" not in line
 
 

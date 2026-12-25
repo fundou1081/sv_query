@@ -33,6 +33,9 @@ E_SIGNAL_AMBIGUOUS = "E_SIGNAL_AMBIGUOUS"
 #: A CLI filelist path does not exist (single resolution vocabulary).
 E_FILELIST_NOT_FOUND = "E_FILELIST_NOT_FOUND"
 
+#: A requested module/instance/scope target does not exist.
+E_TARGET_NOT_FOUND = "E_TARGET_NOT_FOUND"
+
 #: A snapshot lacks MIG capability (CLI/session shared explicit code).
 E_SNAPSHOT_NO_MIG = "E_SNAPSHOT_NO_MIG"
 
