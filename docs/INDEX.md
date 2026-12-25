@@ -111,6 +111,7 @@
 | [dev/P222_PRACTICAL_AUDIT_FIXES.md](dev/P222_PRACTICAL_AUDIT_FIXES.md) | **P222**: practical-use audit P0/P1 fixes — CLOSED; P223 low-risk current |
 | [dev/P223_LOW_RISK_TRIAGE_HARDENING.md](dev/P223_LOW_RISK_TRIAGE_HARDENING.md) | **P223**: low-risk triage + hardening — design r1; design review pending |
 | [validation/reviews/2026-12-25_b3b44f26_p223_design.md](validation/reviews/2026-12-25_b3b44f26_p223_design.md) | **P223 design review r1**: NOT READY; P0=0/P1=1/P2=8 |
+| [validation/reviews/2026-12-25_8a119767_p223_design_rereview.md](validation/reviews/2026-12-25_8a119767_p223_design_rereview.md) | **P223 design re-review r2**: READY WITH CAVEATS; P0=0/P1=0/P2=2; gate open |
 | [validation/reviews/2026-12-25_674abb02_p222_design.md](validation/reviews/2026-12-25_674abb02_p222_design.md) | **P222 design review r1**: NOT READY; P0=0/P1=3/P2=12 |
 | [validation/reviews/2026-12-25_afd7de6b_p222_design_rereview.md](validation/reviews/2026-12-25_afd7de6b_p222_design_rereview.md) | **P222 design re-review r2**: NOT READY; P0=0/P1=1/P2=3; A03 contained slice; r3 |
 | [validation/reviews/2026-12-25_1d8d2f85_p222_design_rereview3.md](validation/reviews/2026-12-25_1d8d2f85_p222_design_rereview3.md) | **P222 design re-review r3**: READY WITH CAVEATS; P0=0/P1=0/P2=2; gate open |
