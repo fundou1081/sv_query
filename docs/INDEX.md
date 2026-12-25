@@ -110,6 +110,7 @@
 | [dev/P222_PRACTICAL_USE_AUDIT_ISSUES.md](dev/P222_PRACTICAL_USE_AUDIT_ISSUES.md) | **P222 practical-use audit issue register**: P0=1/P1=7 + 19 low-risk |
 | [dev/P222_PRACTICAL_AUDIT_FIXES.md](dev/P222_PRACTICAL_AUDIT_FIXES.md) | **P222**: practical-use audit P0/P1 fix design r1; design review pending |
 | [validation/reviews/2026-12-25_674abb02_p222_design.md](validation/reviews/2026-12-25_674abb02_p222_design.md) | **P222 design review r1**: NOT READY; P0=0/P1=3/P2=12 |
+| [validation/reviews/2026-12-25_afd7de6b_p222_design_rereview.md](validation/reviews/2026-12-25_afd7de6b_p222_design_rereview.md) | **P222 design re-review r2**: NOT READY; P0=0/P1=1/P2=3; A03 contained slice; r3 |
 | [validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_COMMON.md](validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_COMMON.md) | audit: common workflows |
 | [validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_CORNER.md](validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_CORNER.md) | audit: semantic corner cases |
 | [validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_LONGCHAIN.md](validation/2026-12-25_P221_PRACTICAL_USE_AUDIT_LONGCHAIN.md) | audit: long chains / scale |
