@@ -71,11 +71,11 @@ def test_ascending_slice_destination_preserves_dependencies(tmp_path):
     assert st._expr_source_bits(edge, "top.y[2:5]", 0) == ["top.a[1]"]
     assert st._expr_source_bits(edge, "top.y[2:5]", 1) == ["top.a[0]"]
     assert st._expr_source_bits(edge, "top.y[2:5]", 2) == []
-    # missing bit target is explicit unknown (no parent-bus fallback)
-    outcome = tracer._signal_tracer.trace_fanin_outcome("top.y[2]")
-    assert outcome.nodes == ()
-    assert outcome.unknown is not None
-    assert outcome.unknown.kind == "bit_node_missing"
+    # Fixed-shift source bits are materialized (Q03); the slice lanes are exact.
+    lanes = {sig: [n.id for n in tracer._signal_tracer.trace_fanin(sig)]
+             for sig in ("top.y[2]", "top.y[3]", "top.y[4]", "top.y[5]")}
+    assert lanes == {"top.y[2]": ["top.a[1]"], "top.y[3]": ["top.a[0]"],
+                     "top.y[4]": [], "top.y[5]": []}
 
 
 def test_descending_source_to_ascending_destination_fanout(tmp_path):
@@ -94,8 +94,7 @@ def test_descending_slice_destination_preserves_dependencies(tmp_path):
     from sv_query.trace.unified_tracer import UnifiedTracer
     tracer = UnifiedTracer(sources={str(sv): sv.read_text()}, log_level="ERROR")
     tracer.build_graph()
-    for sig in ("top.y[2]", "top.y[3]", "top.y[4]", "top.y[5]"):
-        outcome = tracer._signal_tracer.trace_fanin_outcome(sig)
-        assert outcome.nodes == ()
-        assert outcome.unknown is not None
-        assert outcome.unknown.kind == "bit_node_missing"
+    lanes = {sig: [n.id for n in tracer._signal_tracer.trace_fanin(sig)]
+             for sig in ("top.y[2]", "top.y[3]", "top.y[4]", "top.y[5]")}
+    assert lanes == {"top.y[2]": [], "top.y[3]": [],
+                     "top.y[4]": ["top.a[0]"], "top.y[5]": ["top.a[1]"]}

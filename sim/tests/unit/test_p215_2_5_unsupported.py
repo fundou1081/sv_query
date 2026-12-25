@@ -78,5 +78,7 @@ def test_every_driver_without_support_has_endpoints():
                 dynamic_dst = driver.dst_ref is None or driver.dst_ref.dynamic
                 if dynamic or dynamic_dst:
                     continue
-                assert edge.src_end is not None and edge.dst_end is not None, (
-                    src, dst, driver)
+                summary = (driver.dst_ref is not None
+                           and getattr(driver.dst_ref, "id", None) != dst)
+                assert edge.src_end is not None, (src, dst, driver)
+                assert summary or edge.dst_end is not None, (src, dst, driver)

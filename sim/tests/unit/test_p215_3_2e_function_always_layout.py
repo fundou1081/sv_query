@@ -41,7 +41,14 @@ def _edge_between(graph, src, dst):
 def _assert_bound(edge):
     assert edge is not None
     assert edge.src_end is not None, f"unbound src_end on {edge.src}->{edge.dst}"
-    assert edge.dst_end is not None, f"unbound dst_end on {edge.src}->{edge.dst}"
+    driver = get_resolved_driver(edge)
+    # A function/summary edge names an outer destination; it must not carry a
+    # false typed dst_end (P220 I05), so None is the contract for that shape.
+    summary = (driver is not None and driver.dst_ref is not None
+               and getattr(driver.dst_ref, "id", None) != edge.dst)
+    if not summary:
+        assert edge.dst_end is not None, (
+            f"unbound dst_end on {edge.src}->{edge.dst}")
     assert edge.precision is not None, f"unbound precision on {edge.src}->{edge.dst}"
 
 
@@ -377,8 +384,12 @@ endmodule""",
                 driver = get_resolved_driver(edge)
                 assert driver is not None, (s, t)
                 if driver.unsupported == "":
-                    assert edge.src_end is not None and edge.dst_end is not None, \
-                        f"unbound edge without disposition: {s}->{t}"
+                    summary = (driver.dst_ref is not None
+                               and getattr(driver.dst_ref, "id", None) != t)
+                    assert edge.src_end is not None, (
+                        f"unbound edge without disposition: {s}->{t}")
+                    assert summary or edge.dst_end is not None, (
+                        f"unbound edge without disposition: {s}->{t}")
                 else:
                     assert edge.src_end is None and edge.dst_end is None, \
                         f"unsupported edge with partial endpoints: {s}->{t}"

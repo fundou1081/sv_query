@@ -89,13 +89,13 @@ def test_a19_invalid_claim_and_missing_scope_envelopes(tmp_path):
         assert bad["ok"] is False and bad["error_code"] == "E_INVALID_REQUEST"
         missing = session.execute({"op": "scope", "path": "no.such.scope"})
         assert missing["ok"] is False
-        assert missing["error_code"] == "E_INVALID_REQUEST"
+        assert missing["error_code"] == "E_TARGET_NOT_FOUND"
     finally:
         gs.close()
 
     rc, cli_missing = _cli("scope", "no.such.scope", "--filelist", FIXTURE)
     assert rc != 0
-    assert cli_missing["error_code"] == "E_INVALID_REQUEST"
+    assert cli_missing["error_code"] == "E_TARGET_NOT_FOUND"
 
 
 def test_a19_root_verify_claim_parity(tmp_path):
@@ -151,11 +151,11 @@ def test_a19_snapshot_scope_and_missing_instance(tmp_path, monkeypatch):
         try:
             gs.instances(path="no.such.instance")
         except SessionQueryError as exc:
-            assert exc.error_code == "E_INVALID_REQUEST"
+            assert exc.error_code == "E_TARGET_NOT_FOUND"
         else:
             raise AssertionError("missing instance did not raise")
         session = Session(gs.handlers())
         bad = session.execute({"op": "instances", "path": "no.such.instance"})
-        assert bad["ok"] is False and bad["error_code"] == "E_INVALID_REQUEST"
+        assert bad["ok"] is False and bad["error_code"] == "E_TARGET_NOT_FOUND"
     finally:
         gs.close()

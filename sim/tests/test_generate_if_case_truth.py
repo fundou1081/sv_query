@@ -149,6 +149,9 @@ class TestGenerateIfAluTruth(unittest.TestCase):
                     f"{self.m}.instr_sra", f"{self.m}.instr_srai",
                     f"{self.m}.reg_op1", f"{self.m}.reg_op1[31]",
                     f"{self.m}.reg_op2", f"{self.m}.reg_op2[4:0]"}
+        # Q03 materializes fixed-shift source bits deterministically.
+        expected |= {f"{self.m}.alu_shl[{i}]" for i in range(32)}
+        expected |= {f"{self.m}.alu_shr[{i}]" for i in range(32)}
         self.assertEqual(set(self.g.nodes()), expected, "generate_if_alu 节点集偏离")
         self.assertNotIn("TWO_CYCLE_ALU", set(self.g.nodes()), "参数不应在图中")
 

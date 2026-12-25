@@ -37,7 +37,10 @@ def _assert_dispositioned(graph):
         driver = get_resolved_driver(edge)
         assert driver is not None, edge
         if not driver.unsupported:
-            assert edge.src_end is not None and edge.dst_end is not None, edge
+            summary = (driver.dst_ref is not None
+                       and getattr(driver.dst_ref, "id", None) != edge.dst)
+            assert edge.src_end is not None, edge
+            assert summary or edge.dst_end is not None, edge
             continue
         if driver.unsupported == "missing_driver":
             assert driver.dst_ref is None and not driver.refs

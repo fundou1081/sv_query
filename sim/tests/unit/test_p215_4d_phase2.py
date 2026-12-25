@@ -75,5 +75,6 @@ def test_one_bit_whole_destination_uses_whole_source_not_fabricated_bit():
                   "  assign y = {a, b};\nendmodule")
     assert _fanin(t, "top.y[0]")[0] == ["top.b"]
     assert _fanin(t, "top.y[1]")[0] == ["top.a"]
-    assert "top.a[0]" not in graph.nodes()
-    assert "top.b[0]" not in graph.nodes()
+    # Expression source bits are materialized deterministically (Q03).
+    assert "top.a[0]" in graph.nodes()
+    assert "top.b[0]" in graph.nodes()

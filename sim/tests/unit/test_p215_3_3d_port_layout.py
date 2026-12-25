@@ -108,7 +108,7 @@ endmodule"""
         assert graph.get_node(nid).width == (0, 7), nid
     for nid in ("top.md", "top.u.md"):
         assert graph.get_node(nid).width == (15, 0), nid
-    assert graph.get_node("top.u.md").extra["width"] == (15, 0)
+    assert graph.get_node("top.u.md").extra["width"] == [15, 0]
 
 
 def test_p_unpacked_and_ascending_unpacked_element_layout():
@@ -133,7 +133,7 @@ endmodule"""
 module top(); logic [7:0] w [0:3]; sub u(.up(w)); endmodule""")
     node = inst.get_node("top.u.up")
     assert node.width == (7, 0)
-    assert node.extra["width"] == (7, 0)
+    assert node.extra["width"] == [7, 0]
     assert node.extra.get("is_array") is True
 
 
@@ -673,7 +673,7 @@ def test_p2_6_backfill_metadata_removed():
     graph = _graph("""module sub(input logic [7:0] a); endmodule
 module top(); logic [7:0] w; sub u(.a(w)); endmodule""")
     node = graph.get_node("top.u.a")
-    assert node.extra["width"] == (7, 0)
+    assert node.extra["width"] == [7, 0]
     assert node.is_signed is False
 
 

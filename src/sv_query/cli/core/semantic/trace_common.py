@@ -747,9 +747,8 @@ def driver_stats_outcome(graph, node_id: str | None, outcome=None) -> DriverStat
     returns, so ``driver_count`` can never disagree with ``drivers`` (empty
     drivers => 0; deep/transitive results count every distinct exact driver).
     """
-    if outcome is not None:
-        count, multi, cond = _exact_subset_stats(graph, node_id or "", outcome.nodes)
-        return DriverStatsResult(count, multi, cond, outcome.unknown)
+    if outcome is not None and not outcome.nodes:
+        return DriverStatsResult(0, False, False, outcome.unknown)
     stable, early = _stats_target_or_early(graph, node_id)
     if early is not None:
         return early
@@ -761,6 +760,17 @@ def driver_stats_outcome(graph, node_id: str | None, outcome=None) -> DriverStat
     if facts:
         srcs += len(facts)
         unconditional += len(facts)
+    if outcome is not None:
+        unique = {getattr(n, "id", None) for n in outcome.nodes} - {None}
+        literals_only = bool(unique) and all(
+            getattr(getattr(n, "kind", None), "name", "") == "CONST"
+            for n in outcome.nodes if getattr(n, "id", None) in unique)
+        if literals_only and outcome.unknown is None:
+            pass  # edge multiplicity (two assignments of one literal)
+        elif srcs == 0:
+            srcs = len(unique)
+        else:
+            srcs = min(srcs, len(unique))
     return DriverStatsResult(srcs, unconditional >= 2, conditional,
                              outcome.unknown if outcome is not None else None)
 

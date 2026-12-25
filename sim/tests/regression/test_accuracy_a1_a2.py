@@ -115,8 +115,8 @@ endmodule
         tr, g = _graph(src, target='top')
         res = tr.trace_fanin('top.y[0]')
         ids = {r.id for r in res}
-        self.assertTrue({'top.a', 'top.b'} <= ids,
-                        f"位查询应含 a,b 实际 {ids}")
+        self.assertTrue({'top.a[0]', 'top.b[0]'} <= ids,
+                        f"位查询应为精确同索引位 实际 {ids}")
 
 
 BITSUB = '''module sub (input [3:0] a, b, output [3:0] y);

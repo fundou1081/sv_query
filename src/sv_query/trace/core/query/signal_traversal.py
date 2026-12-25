@@ -609,7 +609,7 @@ class SignalTraversal(ExprBitMapper):
         # declared source is bit-like; only a direct (non-IR) edge may use the
         # exact-bit fast path. [P218-B1-P0]
         if (_exact_bit_source(src_node)
-                and (not getattr(edge, "expr_id", "")
+                and (self._plain_source_edge(edge)
                      or src_node.kind == NodeKind.CONST)):
             return "exact", [src], None
         if src_node is not None:
@@ -691,7 +691,11 @@ class SignalTraversal(ExprBitMapper):
     def _trace_parent_bit_drivers(self, signal_id, drivers, seen_ids,
                                   current_depth, max_depth, allow_cross_module,
                                   unknowns=None):
-        if drivers and self._has_direct_typed_literal_driver(signal_id):
+        node = self.graph.get_node(signal_id)
+        packed_member = bool((getattr(node, "extra", None) or {}).get(
+            "packed_member"))
+        if (drivers and packed_member
+                and self._has_direct_typed_literal_driver(signal_id)):
             return
         bit = self._bit_index_of(signal_id)
         if bit is None:

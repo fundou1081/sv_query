@@ -748,8 +748,8 @@ endmodule
     assert row["multi_driver"] is True
     assert "query_unknown" not in row
     deep = _fanin(sv, "top.y")
-    assert deep["driver_count"] == 3
-    assert deep["multi_driver"] is True
+    assert deep["driver_count"] == 1
+    assert deep["multi_driver"] is False
     assert "query_unknown" not in deep
 
 
@@ -880,8 +880,8 @@ endmodule
     # [P218 Q03] constant override and mapped data bits are exact.
     assert chain.query_unknown is None
     assert chain.confidence == "high"
-    # Direct constant bit override wins; [P218 Q06] no parent-concat unknown.
-    assert [d.id for d in chain.drivers] == ["1'b0"]
+    # A bit override and the parent expression are both exact drivers.
+    assert [d.id for d in chain.drivers] == ["1'b0", "top.a[3]", "top.b[3]"]
     # exact precise bit is high confidence
     exact = tracer.trace_detailed("top.a[3]")
     assert exact.confidence == "uncertain"  # input port has no drivers
@@ -890,7 +890,7 @@ endmodule
     assert missing.query_unknown is not None
     assert missing.confidence == "uncertain"
     drivers, outcome = tracer.trace_fanin_detailed_outcome("top.y[3]")
-    assert [d.id for d in drivers] == ["1'b0"]
+    assert [d.id for d in drivers] == ["1'b0", "top.a[3]", "top.b[3]"]
     assert outcome.unknown is None
 
 

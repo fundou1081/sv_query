@@ -440,10 +440,21 @@ class ExprBitMapper:
             return False
         return self._ir_input_in_range(root, pos, self._edge_source_bounds(edge))
 
+    def _plain_source_edge(self, edge) -> bool:
+        """True for direct copies: no IR, literal, or plain SignalRef/Slice."""
+        if not getattr(edge, "expr_id", ""):
+            return True
+        ir = self._edge_expression_ir(edge)
+        if ir is None:
+            source = getattr(edge, "source", None)
+            op = getattr(source, "op", "") if source is not None else ""
+            return op in ("", None)
+        return self._ir_root(ir).op in ("SignalRef", "Slice", "Cast")
+
     def _source_fastpath(self, edge, src_node, dst_layout):
         from .query_provenance import classify_node
         if (src_node is not None and dst_layout.precision == "bit"
-                and (not getattr(edge, "expr_id", "")
+                and (self._plain_source_edge(edge)
                      or src_node.kind == NodeKind.CONST)):
             if src_node.kind == NodeKind.CONST:
                 return [edge.src]

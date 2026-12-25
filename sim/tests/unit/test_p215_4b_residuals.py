@@ -293,7 +293,9 @@ endmodule
     row = _fanin(sv, "top.b[0]")
     assert {d["id"] for d in row["drivers"]} == {
         "top.a[0]", "top.a[2]", "top.a[3]"}
-    assert row["driver_count"] == 4
+    # Q04: driver_count is the distinct exact driver subset (3), not the raw
+    # assignment count (4).
+    assert row["driver_count"] == 3
     assert row["driver_conflict"] == "possible"
     assert _claim(sv, type="driver", signal="top.b[0]",
                   driver="top.a[0]")["status"] == "verified"

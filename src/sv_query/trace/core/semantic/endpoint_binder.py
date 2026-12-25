@@ -89,6 +89,12 @@ class EndpointBinder:
         if graph is not None and edge.dst not in graph.nodes():
             return None
         if isinstance(end, SignalRef) and end.id != edge.dst:
+            dst_node = graph.get_node(edge.dst) if graph is not None else None
+            if (dst_node is not None
+                    and getattr(dst_node, "parent", None) == end.id):
+                # The resolved driver names the declared parent bus; the edge
+                # destination is its exact typed child. Bind to the child.
+                return SignalRef(edge.dst)
             return None
         return end
 
