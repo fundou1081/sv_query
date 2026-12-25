@@ -114,7 +114,7 @@ def scope_cmd(
         handle_compilation_error(e)
     except SessionQueryError:
         data = {"ok": False, "command": "scope", "params": params,
-                "error": "scope not found", "error_code": "E_INVALID_REQUEST",
+                "error": "scope not found", "error_code": "E_TARGET_NOT_FOUND",
                 "result": None,
                 "errors": [{"error": "scope not found", "path": path,
                             "hint": ("RTL scope 只支持 module/instance；"

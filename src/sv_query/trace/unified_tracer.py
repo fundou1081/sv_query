@@ -140,6 +140,7 @@ class SnapshotCapabilityError(RuntimeError):
             "rebuild from sources or use a complete snapshot")
         self.required = required
         self.available = available
+        self.error_code = "E_SNAPSHOT_NO_MIG"
 
 
 def _literal_include_target(line: str) -> str:

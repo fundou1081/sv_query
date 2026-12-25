@@ -157,9 +157,9 @@ They keep query semantics, including truncation/unknown markers
 and enclosing source chains. Use the default output when the full trees are
 needed.
 
-`stats` is not exposed in the session. `verify_consistency` currently
-implements the `connection` check; unsupported checks return `unknown`, not a
-false `verified`. Session `paths` carries `directed` and `mode`
+`stats` is not exposed in the session. `verify_consistency` implements all
+three checks (`connection`, `reciprocity`, `bit`); unsupported check names
+return `unknown`, not a false `verified`. Session `paths` carries `directed` and `mode`
 (`data`/`structural`); it is the same graph view as CLI `paths --directed` when
 `directed=true`. The machine-readable contract is in:
 

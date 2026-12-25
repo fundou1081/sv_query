@@ -364,7 +364,7 @@ class GraphSession:
         src, dst = self._query_path(src), self._query_path(dst)
         graph = self.graph
         if src not in graph.nodes() or dst not in graph.nodes():
-            raise ValueError("signal id not found in graph")
+            raise SignalNotFoundError("signal id not found in graph")
         result = DataFlowGraph(graph, self.tracer.get_module_graph()).analyze(
             src, dst, max_paths=max_paths)
         return {

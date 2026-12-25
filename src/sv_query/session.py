@@ -59,15 +59,24 @@ _BUILTIN_OPS = frozenset({"version"})
 #: CLI registry; see tools/gen_session_ops.py).
 #: CLI capabilities that the local session deliberately does not expose yet.
 
+def _op_descriptor() -> str:
+    names = sorted(set(SESSION_QUERY_OPS) | _BUILTIN_OPS | {"capabilities"})
+    text = names[0]
+    for name in names[1:]:
+        text += "|" + name
+    return text
+
+
 #: Machine-readable protocol contract; surfaced through capabilities.json_contract.
 SESSION_CONTRACT = {
     "transport": "stdio-json-lines",
-    "entrypoint": "sv_query session --serve --filelist PATH [--no-cache]",
+    "entrypoint": "sv_query session --serve --filelist PATH",
     "ops": sorted(SESSION_QUERY_OPS),
     "builtin_ops": sorted(_BUILTIN_OPS),
+    "serve_only_ops": ["capabilities"],
     "unsupported_ops": sorted(SESSION_UNSUPPORTED_OPS),
     "request": {
-        "op": "graph_nodes|graph_edges|drivers|loads|paths|dataflow|version",
+        "op": _op_descriptor(),
         "request_id": "optional string, echoed on success/failure",
         "arguments": "optional mapping of op-specific fields; merged into the request (top-level fields also accepted)",
     },
@@ -87,6 +96,8 @@ SESSION_CONTRACT = {
         "one graph per process; refresh checks source identity per request",
         "snapshot sessions are immutable",
         "signals/scope/instances/verify ops use the same one graph",
+        "serve cache is always on (no --no-cache flag)",
+        "capabilities is serve-only and listed in serve_only_ops",
     ],
 }
 
@@ -132,14 +143,14 @@ class Session:
         if failure is not None:
             return failure
         assert op is not None
+        normalized, failure = _merge_arguments(request)
+        if failure is not None:
+            return failure
         if op == "version":
             return _success(op, request_id, _version_result())
         handler = self._handlers.get(op)
         if handler is None:
             return _failure(op, request_id, E_UNSUPPORTED_OP, f"unsupported op: {op}")
-        normalized, failure = _merge_arguments(request)
-        if failure is not None:
-            return failure
         return _run_handler(op, request_id, handler, normalized)
 
 
@@ -240,8 +251,8 @@ def _run_handler(
     try:
         raw_result = handler(request)
     except Exception as exc:
-        code = getattr(exc, "error_code", E_HANDLER_FAILED)
-        if code not in _ERROR_TYPES:
+        code = getattr(exc, "error_code", None)
+        if not isinstance(code, str) or not code:
             code = E_HANDLER_FAILED
         return _failure(
             op, request_id, code,
@@ -299,7 +310,8 @@ def _failure(
     if request_id is not _MISSING:
         response["request_id"] = request_id
     response["error_code"] = error_code
-    response["error"] = {"type": _ERROR_TYPES[error_code], "message": message}
+    response["error"] = {"type": _ERROR_TYPES.get(error_code, "HandlerFailed"),
+                         "message": message}
     return response
 
 

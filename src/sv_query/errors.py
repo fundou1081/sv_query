@@ -30,6 +30,16 @@ E_SIGNAL_NOT_FOUND = "E_SIGNAL_NOT_FOUND"
 #: A relative endpoint name matches more than one graph node (P217 C02).
 E_SIGNAL_AMBIGUOUS = "E_SIGNAL_AMBIGUOUS"
 
+#: A CLI filelist path does not exist (single resolution vocabulary).
+E_FILELIST_NOT_FOUND = "E_FILELIST_NOT_FOUND"
+
+
+class FilelistNotFoundError(FileNotFoundError):
+    """Missing filelist path; carries the stable CLI error code."""
+
+    error_code = E_FILELIST_NOT_FOUND
+
+
 #: The complete vocabulary the library `Session` may emit.
 SESSION_ERROR_CODES = frozenset({
     E_INVALID_REQUEST,

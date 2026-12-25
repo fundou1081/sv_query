@@ -145,7 +145,7 @@ def _emit_instance_detail(tracer, all_inst: list[dict], path: str,
     me = next((i for i in all_inst if i["full_path"] == path), None)
     if me is None:
         typer.echo(json.dumps({"ok": False, "error": "instance not found",
-                               "error_code": "E_INVALID_REQUEST", "path": path,
+                               "error_code": "E_TARGET_NOT_FOUND", "path": path,
                                "hint": "用 `sv_query instances --json` 看可用实例"},
                               indent=2 if pretty else None, ensure_ascii=False))
         raise typer.Exit(code=1)

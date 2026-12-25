@@ -74,7 +74,9 @@ def _build_tracer(
 
     if _resolved_filelist:
         if not Path(_resolved_filelist).exists():
-            raise FileNotFoundError(f"Filelist not found: {_resolved_filelist}")
+            from sv_query.cli.errors import FilelistNotFoundError
+            raise FilelistNotFoundError(
+                f"Filelist not found: {_resolved_filelist}")
         # [FIX 2026-06-11 Req-9] 手动读 filelist 转 sources, 避免 add_filelist
         # 处理 relative path 失败的 bug. 用 cwd 作为 base_dir
         # (filelist 里 relative path 相对项目根, 符合开发者心智模型)
@@ -134,7 +136,8 @@ def _build_pruned_tracer(
     """
     fl = Path(filelist)
     if not fl.exists():
-        raise FileNotFoundError(f"Filelist not found: {filelist}")
+        from sv_query.errors import FilelistNotFoundError
+        raise FilelistNotFoundError(f"Filelist not found: {filelist}")
     if not top:
         raise ValueError("--prune requires --top")
     sources, incdirs, defines = _read_filelist_full(

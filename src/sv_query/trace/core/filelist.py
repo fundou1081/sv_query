@@ -62,10 +62,10 @@ def _expand_env(text: str, env: dict[str, str]) -> str:
     """展开 ${VAR} 与 $VAR (与 SVCompiler._expand_env 行为一致)。"""
     import re
 
-    def _braced(m: "re.Match[str]") -> str:
+    def _braced(m) -> str:
         return env.get(m.group(1), m.group(0))
 
-    def _simple(m: "re.Match[str]") -> str:
+    def _simple(m) -> str:
         return env.get(m.group(1), m.group(0))
 
     text = re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}", _braced, text)
@@ -136,7 +136,8 @@ def _parse_one(
     spec.filelists.append(str(path))
 
     if not path.is_file():
-        raise FileNotFoundError(f"Filelist not found: {path}")
+        from sv_query.errors import FilelistNotFoundError
+        raise FilelistNotFoundError(f"Filelist not found: {path}")
 
     candidates = [path.parent, *base_dirs]
 

@@ -22,6 +22,7 @@ from enum import StrEnum
 from typing import Any
 
 from sv_query import errors as session_errors
+from sv_query.errors import FilelistNotFoundError as FilelistNotFoundError
 
 
 class ErrorCode(StrEnum):
