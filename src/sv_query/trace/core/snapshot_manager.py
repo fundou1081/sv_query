@@ -55,6 +55,7 @@ def validate_snapshot_version(data: dict, tag: str = "") -> None:
 ENV_SNAPSHOT_DIR = "SVQ_SNAPSHOT_DIR"
 ENV_SNAPSHOT_MAX_MB = "SVQ_SNAPSHOT_MAX_MB"
 DEFAULT_SNAPSHOT_MAX_MB = 64.0
+_MISSING = object()
 #: 历史默认位置 (仅用于提示/迁移, 不再作为默认写入目标)
 LEGACY_SNAPSHOT_DIR = ".svq/snapshots"
 
@@ -199,9 +200,10 @@ class SnapshotManager:
         # P215.5: stamp the graph schema only when absent, always as legacy 1.0
         # (never derived from the envelope).  A fresh to_dict already carries
         # graph_version=2.0, so this is a no-op there.
-        if "graph_version" not in data:
+        graph_version = data.get("graph_version", _MISSING)
+        if graph_version is _MISSING:
             data["graph_version"] = LEGACY_GRAPH_SCHEMA_VERSION
-        elif data["graph_version"] is None:
+        elif graph_version is None:
             # [P218 S03] present-null is malformed, not absent: never coerce.
             raise ValueError(
                 "invalid snapshot: graph_version is null (omit the key to "
