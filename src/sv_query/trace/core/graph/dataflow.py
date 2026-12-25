@@ -166,7 +166,7 @@ def _dedup_parent_bit_paths(graph, paths: list[list[str]]) -> list[list[str]]:
         for node in canonical:
             if not key_list or key_list[-1] != node:
                 key_list.append(node)
-        # [P220 I04] Distinct condition lanes must not collapse into one path.
+        # Distinct condition lanes are keyed separately so neither is dropped.
         hop_conditions = tuple(
             tuple(sorted({getattr(e, "condition", "") or ""
                           for e in graph.get_edges(a, b)}))
@@ -183,7 +183,7 @@ def _dedup_parent_bit_paths(graph, paths: list[list[str]]) -> list[list[str]]:
 def _effective_kind(graph, node_id: str) -> str:
     """Kind of a node, lifting a bit child's kind from its declared parent.
 
-    [P220] Dataflow paths are typed-bit paths; a REG bit child is SIGNAL, so a
+    Dataflow paths are typed-bit paths; a REG bit child is SIGNAL, so a
     stage boundary must use the parent REG kind, not the leaf placeholder.
     """
     node = graph.get_node(node_id)

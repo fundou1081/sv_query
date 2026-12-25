@@ -152,7 +152,7 @@ def _filter_json_safe(d: dict | None) -> dict:
         except (TypeError, ValueError):
             continue
         out[k] = v
-    # [P220 I07] Normalize tuple -> list exactly as a JSON roundtrip would.
+    # Normalize tuple -> list exactly as a JSON roundtrip would.
     return _json.loads(_json.dumps(out))
 
 

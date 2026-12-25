@@ -84,7 +84,7 @@ class EndpointBinder:
             self.stats.skipped += 1
 
     def _dst_end(self, edge, end):
-        """[P220 I05] A typed dst endpoint must name edge.dst, not a summary."""
+        """A typed dst endpoint must name edge.dst, not a summary."""
         if isinstance(end, SignalRef) and end.id != edge.dst:
             return None
         return end

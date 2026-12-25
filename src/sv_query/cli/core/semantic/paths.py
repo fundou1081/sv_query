@@ -196,7 +196,7 @@ def paths_cmd(
                 "truncated": result.truncated,
                 "truncation_reason": result.truncation_reason,
                 "expansions": result.expansions,
-                # [P220] per-element endpoint projection (one-path fields are
+                # per-element endpoint projection (one-path fields are
                 # top-level; --all keeps node-list schema and exposes the same
                 # endpoint facts positionally).
                 "all_paths_endpoints": [
