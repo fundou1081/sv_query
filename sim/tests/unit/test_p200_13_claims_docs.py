@@ -19,7 +19,7 @@ def test_a27_claim_rows_match_evidence():
     assert "E_ELABORATION_FAILED" in _row("C-26")
     assert "37" in _row("C-39")
     assert "test_p200_08_query_service.py" in _row("C-58")
-    assert "scanner 2543 findings/10 allowed/0 new" in _row("C-104")
+    assert "scanner 2542 findings/10 allowed/0 new" in _row("C-104")
 
     sys.path.insert(0, str(ROOT / "tools"))
     import check_core_except as gate
@@ -37,7 +37,9 @@ def test_a27_scanner_count_matches_claim():
     # [P215.6 F7] proven scanner delta 2717 -> 2546 (171 structural removals);
     # [P217] removes 2545 -> 2543 (key-presence sentinel replaces string
     # membership scans; no new findings, no allowlist additions).
-    assert len(data["findings"]) == 2543
+    # [P219] 2543 -> 2542: graph_version absent-vs-null sentinel replaces a
+    # string-membership scan (no new findings, no allowlist additions).
+    assert len(data["findings"]) == 2542
 
 
 def test_a27_paths_and_filelist_wording():

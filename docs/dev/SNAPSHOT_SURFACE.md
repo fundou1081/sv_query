@@ -107,3 +107,11 @@ PLAN P165 方案 C 暂缓决策）。
 拒绝，因此对 v2 文件可能"读入"而不报错。该历史二进制无法修改：本矩阵按
 "Manager/Tracer/CLI reject；old `SignalGraph.load_snapshot` does not" 限定声明，
 不得把它推广为所有旧 reader 都拒绝 v2。
+
+Empty-graph decision (P219 S05): an explicit `"nodes": [], "edges": []` is a
+valid empty graph; a payload that omits either container is malformed and is
+rejected with `invalid snapshot: missing <container>`.
+
+OBS-S2 (P219 S04 partial): the manager surface returns one structured
+`ValueError` for malformed envelope/schema values. CLI error-code unification
+(`E_INVALID_REQUEST`/`E_INVALID_INPUT`/`E_INTERNAL`) remains C08 / P221.

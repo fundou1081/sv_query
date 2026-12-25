@@ -332,7 +332,7 @@ endmodule""")
 
 def test_cache_and_graph_semantics_versions():
     assert CACHE_VERSION == "5.29"
-    assert GRAPH_SEMANTICS_VERSION == "87"  # [P217 Q01]
+    assert GRAPH_SEMANTICS_VERSION == "87"  # [P218 Q03/B1]
 
 
 def test_snapshot_marker_is_additive_and_consumed(tmp_path, monkeypatch):

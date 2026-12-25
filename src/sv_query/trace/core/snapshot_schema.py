@@ -100,6 +100,7 @@ def _validate_cross_rule(data: dict, graph_version: str) -> None:
 
 
 _MAX_SNAPSHOT_DEPTH = 200
+_MISSING = object()
 
 
 def _check_depth(value, max_depth: int = _MAX_SNAPSHOT_DEPTH) -> None:
@@ -119,9 +120,12 @@ def _check_depth(value, max_depth: int = _MAX_SNAPSHOT_DEPTH) -> None:
 def _validate_containers(data: dict) -> None:
     """``nodes``/``edges`` must be lists of objects when present."""
     for key in ("nodes", "edges"):
-        if key not in data:
-            continue
-        value = data[key]
+        value = data.get(key, _MISSING)
+        if value is _MISSING:
+            # Absent containers are malformed (unknown graph shape), while an
+            # explicit empty list is a valid empty graph.
+            raise ValueError(
+                f"invalid snapshot: missing {key} container")
         if not isinstance(value, list):
             raise ValueError(
                 f"invalid snapshot: {key} must be a list, got {type(value).__name__}")

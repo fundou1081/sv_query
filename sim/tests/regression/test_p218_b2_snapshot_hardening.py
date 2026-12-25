@@ -54,6 +54,20 @@ def test_s02_v2_envelope_with_marker_stays_fresh():
 
 # ---------------------------------------------------------------- S03
 
+def test_s02_save_path_v1_markers_never_launder(tmp_path):
+    manager = SnapshotManager(base_dir=str(tmp_path / "snaps"))
+    crafted = _fresh().to_dict()
+    crafted["version"] = "1.0"
+    crafted["graph_version"] = "1.0"
+    crafted.pop("literal_edge", None)
+    path = manager.save("crafted", crafted)
+    saved = json.loads(Path(path).read_text(encoding="utf-8"))
+    assert saved["version"] == "2.0"
+    assert "expression_ir_authority" not in saved
+    loaded = SignalGraph.load_snapshot(path)
+    assert loaded.legacy_expression_ir is True
+
+
 def test_s03_explicit_null_graph_version_rejected(tmp_path):
     data = _fresh().to_dict()
     data["graph_version"] = None
@@ -111,6 +125,21 @@ def test_s04_show_reports_structured_error(tmp_path):
 def test_s05_malformed_containers_rejected(payload):
     with pytest.raises(ValueError, match="invalid snapshot"):
         validate_graph_payload(payload)
+
+
+def test_s05_absent_containers_rejected_but_empty_list_valid():
+    with pytest.raises(ValueError, match="missing nodes container"):
+        validate_graph_payload({"version": "2.0", "graph_version": "2.0",
+                                "edges": []})
+    with pytest.raises(ValueError, match="missing edges container"):
+        validate_graph_payload({"version": "2.0", "graph_version": "2.0",
+                                "nodes": []})
+    # Explicit empty lists are a documented valid empty graph.
+    validate_graph_payload({"version": "2.0", "graph_version": "2.0",
+                            "nodes": [], "edges": []})
+    graph = SignalGraph.from_dict({"graph_version": "2.0",
+                                   "nodes": [], "edges": []})
+    assert list(graph.nodes()) == []
 
 
 def test_s05_deep_nesting_rejected_and_list_survives(tmp_path):

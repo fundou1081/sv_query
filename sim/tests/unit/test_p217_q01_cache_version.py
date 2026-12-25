@@ -1,4 +1,4 @@
-"""P217 Q01-13 — graph-semantics bump invalidates warm caches (key + manifest)."""
+"""Cache graph-semantics bump invalidation (P217 Q01; pin 87 = P218 Q03/B1)."""
 from __future__ import annotations
 
 from sv_query.trace.core.cache.build_identity import (

@@ -29,6 +29,7 @@ from pathlib import Path
 from .cache.ast_cache import resolve_cache_dir  # [iter_239] 缓存目录解析
 from .snapshot_schema import (  # P215.5 single version owner
     LEGACY_GRAPH_SCHEMA_VERSION,
+    LEGACY_SNAPSHOT_VERSION,
     SNAPSHOT_VERSION,
     validate_graph_payload,
     validate_snapshot_envelope,
@@ -74,6 +75,26 @@ def _set_marker(data: dict, key: str, value: str | None) -> None:
     """Add a provenance marker only when absent and a producer supplied one."""
     if data.get(key) is None and value is not None:
         data[key] = value
+
+
+def _strip_legacy_provenance(data: dict) -> None:
+    """A v1 envelope never certifies current provenance (P219 P2-1)."""
+    if data.get("version") != LEGACY_SNAPSHOT_VERSION:
+        return
+    from .graph.models import _PROVENANCE_FAMILIES
+    for key, *_rest in _PROVENANCE_FAMILIES:
+        data.pop(key, None)
+
+
+def _stamp_graph_schema(data: dict) -> None:
+    """Stamp legacy 1.0 only when absent; present-null is malformed (S03)."""
+    graph_version = data.get("graph_version", _MISSING)
+    if graph_version is _MISSING:
+        data["graph_version"] = LEGACY_GRAPH_SCHEMA_VERSION
+    elif graph_version is None:
+        raise ValueError(
+            "invalid snapshot: graph_version is null (omit the key to "
+            "mean legacy 1.0)")
 
 
 class SnapshotManager:
@@ -197,17 +218,8 @@ class SnapshotManager:
         path = self._snapshot_path(tag)
 
         data = dict(graph_data)  # 拷贝
-        # P215.5: stamp the graph schema only when absent, always as legacy 1.0
-        # (never derived from the envelope).  A fresh to_dict already carries
-        # graph_version=2.0, so this is a no-op there.
-        graph_version = data.get("graph_version", _MISSING)
-        if graph_version is _MISSING:
-            data["graph_version"] = LEGACY_GRAPH_SCHEMA_VERSION
-        elif graph_version is None:
-            # [P218 S03] present-null is malformed, not absent: never coerce.
-            raise ValueError(
-                "invalid snapshot: graph_version is null (omit the key to "
-                "mean legacy 1.0)")
+        _strip_legacy_provenance(data)
+        _stamp_graph_schema(data)
         data["version"] = SNAPSHOT_VERSION
         data["tag"] = tag
         data["git_commit"] = git_commit

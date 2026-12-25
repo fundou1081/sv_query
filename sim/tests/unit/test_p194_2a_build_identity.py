@@ -52,7 +52,7 @@ def test_manifest_declares_graph_capability_only():
     manifest = _identity().manifest()
     assert manifest["capabilities"] == ["graph"]
     assert _identity().manifest({"graph", "mig"})["capabilities"] == ["graph", "mig"]
-    assert manifest["graph_semantics"] == "87"  # [P217 Q01]
+    assert manifest["graph_semantics"] == "87"  # [P218 Q03/B1]
     assert manifest["cache_schema"] == "5.28"
     from sv_query.trace.core.cache.ast_cache import CACHE_VERSION
     assert CACHE_VERSION == "5.29"
@@ -85,7 +85,7 @@ def test_graph_semantics_bump_invalidates_old_assignment_cache():
     for previous in (str(n) for n in range(2, 86)):
         old = _identity(graph_semantics=previous)
         assert old.key() != _identity().key()
-    assert _identity().manifest()["graph_semantics"] == "87"  # [P217 Q01]
+    assert _identity().manifest()["graph_semantics"] == "87"  # [P218 Q03/B1]
 
 
 def test_old_semantics_entry_cannot_hydrate_new_cache(tmp_path):
