@@ -42,13 +42,16 @@ def _fake_runner(argv: tuple[str, ...],
 
 
 def test_failure_manifest_is_one_entry_per_core_standard_command():
-    assert len(envelope_tool.CORE_FAILURE_MANIFEST) == 26
+    # P223 B19: 26 not-found rows + 4 dedicated hybrid ambiguity rows = 30.
+    assert len(envelope_tool.CORE_FAILURE_MANIFEST) == 30
     assert failure_manifest_problems() == []
-    names = [case.command for case in envelope_tool.CORE_FAILURE_MANIFEST]
+    notfound = [case.command for case in envelope_tool.CORE_FAILURE_MANIFEST
+                if case.expected_error_code is None]
     success_names = [case.command for case in envelope_tool.CORE_SUCCESS_MANIFEST]
-    assert names == success_names
-    assert names == envelope_tool.core_standard_commands()
-    assert len(set(names)) == 26
+    assert notfound == success_names
+    assert notfound == envelope_tool.core_standard_commands()
+    assert len(set(notfound)) == 26
+    assert len(set(case.command for case in envelope_tool.CORE_FAILURE_MANIFEST)) == 26
 
 
 def test_manifest_fixtures_exist_and_are_referenced():
@@ -63,7 +66,7 @@ def test_manifest_fixtures_exist_and_are_referenced():
         if case.fixture is not None:
             assert (ROOT / case.fixture).is_file(), case.fixture
             assert case.fixture in case.argv, case.command
-    assert covered + missing_input == 26
+    assert covered + missing_input == 30
 
 
 def test_observe_failure_extracts_rc_ok_and_classifies():
@@ -97,10 +100,10 @@ def test_observe_failure_extracts_rc_ok_and_classifies():
 
 def test_failure_inventory_extracts_rc_ok_from_fake_runner():
     data = envelope_tool.failure_inventory(_fake_runner, env={})
-    assert data["summary"]["entries"] == 26
-    assert data["summary"]["observed"] == 26
+    assert data["summary"]["entries"] == 30
+    assert data["summary"]["observed"] == 30
     rows = {row["command"]: row for row in data["rows"]}
-    assert len(rows) == 26
+    assert len(rows) == 30
 
     drivers = rows["drivers"]["observation"]
     assert drivers["rc"] == 0
@@ -112,8 +115,9 @@ def test_failure_inventory_extracts_rc_ok_from_fake_runner():
     assert stats["error_code"] == "E_FILE_NOT_FOUND"
     assert stats["classification"] == "operational_error"
 
-    assert data["summary"]["business_ok_false"] == 1
-    assert data["summary"]["operational_error"] == 25
+    # drivers (not-found + ambiguous) both hit the fake hybrid branch.
+    assert data["summary"]["business_ok_false"] == 2
+    assert data["summary"]["operational_error"] == 28
 
 
 def test_no_failure_input_is_marked_without_inventing_input():
@@ -137,9 +141,9 @@ def test_current_tree_failure_inventory_is_stable_and_non_gating():
     data = json.loads(first.stdout)
     assert data["inventory"] == "P182.1d"
     assert data["manifest_problems"] == []
-    assert len(data["rows"]) == 26
-    assert data["summary"]["entries"] == 26
-    assert data["summary"]["observed"] + data["summary"]["no_failure_input"] == 26
+    assert len(data["rows"]) == 30
+    assert data["summary"]["entries"] == 30
+    assert data["summary"]["observed"] + data["summary"]["no_failure_input"] == 30
     assert data["rows"] == json.loads(second.stdout)["rows"]
 
 
@@ -152,7 +156,7 @@ def test_failure_inventory_does_not_mutate_cli_registry(monkeypatch, capsys):
 
     assert envelope_tool.main(["--failure-inventory", "--json"]) == 0
     data = json.loads(capsys.readouterr().out)
-    assert len(data["rows"]) == 26
+    assert len(data["rows"]) == 30
     assert [
         (c.key, c.layer, c.envelope, c.listed) for c in envelope_tool.COMMANDS
     ] == commands_before

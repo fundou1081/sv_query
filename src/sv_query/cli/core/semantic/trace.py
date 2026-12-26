@@ -1191,6 +1191,8 @@ def impact(
             },
             "errors": per_signal_errors,
         }
+        if per_signal_errors:
+            data["error_code"] = per_signal_errors[0].get("error_code")
         if json_output:
             emit_json(data, pretty)
         elif format == "json":

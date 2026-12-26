@@ -19,6 +19,7 @@ from sv_query.trace.core.snapshot_manager import SnapshotManager, require_snapsh
 from sv_query.trace.unified_tracer import UnifiedTracer
 
 from sv_query.errors import SnapshotNotFoundError as _SnapshotNotFoundError
+from sv_query.cli._recovery import recovery_for
 
 snapshot_app = typer.Typer(help="Snapshot management for graph diff")
 
@@ -301,7 +302,8 @@ def _emit_snapshot_detail(manager, tag: str, json_output: bool) -> None:
         if json_output:
             print(json.dumps({"ok": False, "tag": tag,
                               "error": "snapshot not found",
-                              "error_code": "E_SNAPSHOT_NOT_FOUND"},
+                              "error_code": "E_SNAPSHOT_NOT_FOUND",
+                              **recovery_for("E_SNAPSHOT_NOT_FOUND")},
                              indent=2))
         else:
             print(f"Snapshot not found: {tag}")
@@ -313,7 +315,8 @@ def _emit_snapshot_detail(manager, tag: str, json_output: bool) -> None:
         if json_output:
             print(json.dumps({"ok": False, "tag": tag,
                               "error": "snapshot not found",
-                              "error_code": "E_SNAPSHOT_NOT_FOUND"},
+                              "error_code": "E_SNAPSHOT_NOT_FOUND",
+                              **recovery_for("E_SNAPSHOT_NOT_FOUND")},
                              indent=2))
         else:
             print(f"Snapshot not found: {tag}")
@@ -374,7 +377,8 @@ def delete(
         if json_output:
             print(json.dumps({"ok": False, "tag": tag, "deleted": False,
                               "error": "snapshot not found",
-                              "error_code": "E_SNAPSHOT_NOT_FOUND"},
+                              "error_code": "E_SNAPSHOT_NOT_FOUND",
+                              **recovery_for("E_SNAPSHOT_NOT_FOUND")},
                              indent=2 if pretty else None, ensure_ascii=False))
             raise typer.Exit(code=1) from None
         print(f"Snapshot not found: {tag}")
@@ -414,7 +418,8 @@ def _snapshot_compare_error(tag: str, json_output: bool, pretty: bool) -> None:
     if json_output:
         print(json.dumps({"ok": False, "command": "snapshot_compare",
                           "error": f"Snapshot not found: {tag}",
-                          "error_code": "E_SNAPSHOT_NOT_FOUND"},
+                          "error_code": "E_SNAPSHOT_NOT_FOUND",
+                          **recovery_for("E_SNAPSHOT_NOT_FOUND")},
                          indent=2 if pretty else None, ensure_ascii=False))
     else:
         print(f"Snapshot not found: {tag}")

@@ -19,6 +19,8 @@ def params_cmd(
     path: str = typer.Argument(..., help="实例路径 (如 top.u_dut)"),
     file: Path = typer.Option(None, "--file", "-f", help="SystemVerilog source file"),
     filelist: str = typer.Option(None, "--filelist", help="filelist (.f/.fl) for multi-file projects"),
+    from_snapshot: str = typer.Option(None, "--from-snapshot",
+                                      help="load snapshot graph (parameters require live sources; explicit limitation)"),
     json_output: bool = typer.Option(False, "--json", "-j", help="Output JSON"),
     pretty: bool = typer.Option(False, "--pretty", "-p", help="Pretty-print JSON"),
     log_level: str = typer.Option("WARNING", "--log-level"),
@@ -27,9 +29,16 @@ def params_cmd(
 
     例: sv_query params top.u_child --filelist project.f --json
     """
-    tracer = build_tracer(file, filelist, log_level)
-    if tracer is None:
-        return
+    if from_snapshot:
+        if file or filelist:
+            fail("--from-snapshot is mutually exclusive with --file/--filelist",
+                 json_output, pretty)
+        from sv_query.cli.core.semantic.trace_common import _load_tracer_from_snapshot
+        tracer = _load_tracer_from_snapshot(from_snapshot, log_level=log_level)
+    else:
+        tracer = build_tracer(file, filelist, log_level)
+        if tracer is None:
+            return
 
     if getattr(tracer, "_hydrated_without_sources", False):
         fail("parameter lookup requires live sources (snapshot has no symbol bodies)",

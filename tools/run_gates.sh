@@ -24,6 +24,7 @@ python3 tools/check_iter_markers.py
 python3 tools/check_test_hygiene.py
 python3 tools/check_graph_fingerprint.py --check
 python3 tools/check_cli_layers.py
+python3 tools/check_envelope_contract.py --matrix-failure
 python3 tools/gen_cli_surface.py --check
 python3 tools/gen_agent_skill.py --check
 python3 tools/sync_agent_skill.py --check

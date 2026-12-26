@@ -472,17 +472,27 @@ def _command_label() -> str:
 
 
 def _filter_quiet_args(argv: list[str]) -> list[str]:
-    """Keep flags before the command; drop unknown global flags after it."""
-    quiet_flags = {"--quiet", "-q", "--verbose"}
+    """Keep flags before the command; drop unknown global flags after it.
+
+    ``--verbose`` is preserved after ``session`` because session defines its
+    own per-command ``--verbose`` (P223 B17 serve diagnostics); elsewhere it
+    stays a global flag stripped at the command boundary.
+    """
+    quiet_flags = {"--quiet", "-q"}
+    global_flags = quiet_flags | {"--verbose"}
     out: list[str] = []
     seen_command = False
+    command = ""
     for arg in argv:
         if not seen_command:
             out.append(arg)
-            if not arg.startswith("-") and arg not in quiet_flags:
+            if not arg.startswith("-") and arg not in global_flags:
                 seen_command = True
+                command = arg
             continue
         if arg in quiet_flags:
+            continue
+        if arg == "--verbose" and command != "session":
             continue
         out.append(arg)
     return out
