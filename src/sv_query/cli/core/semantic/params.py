@@ -31,7 +31,7 @@ def _module_type(tracer, path: str):
         for w in tracer._get_adapter().get_module_instances():
             sym = getattr(w, "_symbol", None)
             if getattr(sym, "hierarchicalPath", None) == path:
-                mtype = getattr(getattr(sym, "type", None), "value", None)
+                mtype = getattr(getattr(w, "type", None), "value", None)
                 return str(mtype) if mtype else None
     except Exception as exc:
         logging.getLogger(__name__).debug("module type lookup failed: %s", exc)

@@ -154,8 +154,10 @@ def analyze(
     if not _res["ok"]:
         code = ("E_SIGNAL_AMBIGUOUS" if _res["status"] == "ambiguous"
                 else "E_SIGNAL_NOT_FOUND")
-        status_text = "not found" if _res["status"] == "not_found" else _res["status"]
-        msg = f"signal {signal!r} {status_text}"
+        if _res["status"] == "not_found":
+            msg = f"signal not found: {signal!r}"
+        else:
+            msg = f"signal {signal!r} {_res['status']}"
         data = {"ok": False, "command": "controlflow", "error": msg,
                 "error_code": code,
                 "errors": [{"signal": signal, "resolution": _res["status"],

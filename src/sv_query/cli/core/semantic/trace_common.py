@@ -740,12 +740,16 @@ def _stats_target_or_early(graph, node_id):
     return target.node.id, None
 
 
-def _reconcile_exact_count(srcs: int, outcome, node_id: str | None = None) -> int:
+def _reconcile_exact_count(srcs: int, outcome, node_id: str | None = None,
+                           exact_expands: bool = False) -> int:
     """Blend structural edge count with the exact node subset (Q04).
 
     The contract is "distinct exact drivers excluding the target/self node": a
     self-loop keeps the driver list (``[a, y]``) but counts ``1``.  ``srcs`` is
     kept only when the subset is empty or all-constant (conservative unknown).
+    When a whole target is driven by a bit-select source, structural stats see
+    one edge while the exact subset expands the bit through its parent bus, so
+    the exact subset is authoritative for that expansion.
     """
     if outcome is None:
         return srcs
@@ -759,7 +763,40 @@ def _reconcile_exact_count(srcs: int, outcome, node_id: str | None = None) -> in
         for n in outcome.nodes if getattr(n, "id", None) in unique)
     if literals_only and outcome.unknown is None:
         return srcs
-    return len(unique)
+    if srcs == 0 or exact_expands:
+        return len(unique)
+    return min(srcs, len(unique))
+
+
+def _is_multi_bit_node(node) -> bool:
+    width = getattr(node, "width", None) if node is not None else None
+    return (isinstance(width, (tuple, list)) and len(width) >= 2
+            and int(width[0]) != int(width[1]))
+
+
+def _has_driver_edge(graph, src: str, dst: str) -> bool:
+    return any(e.kind == EdgeKind.DRIVER
+               for e in graph.get_edges(src, dst))
+
+
+def _bit_select_source_expansion(graph, node_id: str,
+                                 stats_nodes: set[str]) -> bool:
+    """True when a multi-bit target has a DRIVER source that is a bit child.
+
+    Structural ``_driver_sets`` counts such a bit-select edge as one source,
+    but the exact fanin subset expands the bit via its parent bus drivers.
+    """
+    if not _is_multi_bit_node(graph.get_node(node_id)):
+        return False
+    for src, dst in graph.edges():
+        if dst not in stats_nodes:
+            continue
+        snode = graph.get_node(src)
+        if snode is None or not getattr(snode, "parent", None):
+            continue
+        if _has_driver_edge(graph, src, dst):
+            return True
+    return False
 
 
 def driver_stats_outcome(graph, node_id: str | None, outcome=None) -> DriverStatsResult:
@@ -776,24 +813,27 @@ def driver_stats_outcome(graph, node_id: str | None, outcome=None) -> DriverStat
         return early
     node = graph.get_node(stable)
     parent = getattr(node, "parent", None) if node is not None else None
+    stats_nodes = _stats_nodes(graph, stable)
     srcs, unconditional, conditional = _driver_sets(
-        graph, _stats_nodes(graph, stable), stable, parent)
+        graph, stats_nodes, stable, parent)
     facts = connection_facts(graph, stable)
     if facts:
         srcs += len(facts)
         unconditional += len(facts)
-    srcs = _reconcile_exact_count(srcs, outcome, stable)
-    multi = _exact_multi_driver(stable, unconditional, conditional, outcome)
+    exact_expands = _bit_select_source_expansion(graph, stable, stats_nodes)
+    srcs = _reconcile_exact_count(srcs, outcome, stable, exact_expands)
+    multi = _exact_multi_driver(stable, unconditional, conditional, outcome,
+                                exact_expands)
     return DriverStatsResult(srcs, multi, conditional,
                              outcome.unknown if outcome is not None else None)
 
 
 def _exact_multi_driver(stable, unconditional: int, conditional: bool,
-                        outcome) -> bool:
+                        outcome, exact_expands: bool = False) -> bool:
     """Q04: deep-expanded exact subset with >=2 non-self drivers is multi."""
     if unconditional >= 2:
         return True
-    if conditional or outcome is None:
+    if conditional or outcome is None or not exact_expands:
         return False
     exact_ids = {getattr(n, "id", None) for n in outcome.nodes} - {None, stable}
     return len(exact_ids) >= 2

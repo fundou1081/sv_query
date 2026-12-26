@@ -73,3 +73,34 @@ def test_unknown_outcome_stays_conservative(tmp_path):
     assert row.get("query_unknown") is not None
     assert row["driver_count"] == 0
     assert row["multi_driver"] is False
+
+
+def test_chain_provenance_is_not_an_extra_target_driver(tmp_path):
+    sv = write_sv(tmp_path, "chain_provenance.sv", """module top();
+  logic [3:0] m;
+  logic [3:0] x;
+  logic [7:0] y;
+  assign m = 4'hA;
+  assign x = m;
+  assign y = x;
+endmodule
+""")
+    x_row = _row(sv, "top.x[0]")
+    assert x_row["driver_count"] == 1
+    assert x_row["multi_driver"] is False
+    y_row = _row(sv, "top.y[0]")
+    assert y_row["driver_count"] == 1
+    assert y_row["multi_driver"] is False
+
+
+def test_ternary_arms_share_one_assignment_identity(tmp_path):
+    sv = write_sv(tmp_path, "ternary_identity.sv", """module top(input logic sel);
+  logic [3:0] b;
+  logic [7:0] mixed;
+  assign mixed = 8'hAB;
+  assign mixed[7:4] = sel ? b : 4'hF;
+endmodule
+""")
+    row = _row(sv, "top.mixed[4]")
+    assert set(_ids(row)) == {"1'b0", "4'd15", "top.b"}
+    assert row["driver_count"] == 2
