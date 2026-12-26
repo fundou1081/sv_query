@@ -115,6 +115,7 @@
 | [validation/reviews/2026-12-26_3ecdca6a_p223_wip.md](validation/reviews/2026-12-26_3ecdca6a_p223_wip.md) | **P223 WIP review**: READY WITH CAVEATS; P0=0/P1=0/P2=4; small cleanup, full canonical pending |
 | [validation/reviews/2026-12-26_7bca1397_p223_wip_rereview.md](validation/reviews/2026-12-26_7bca1397_p223_wip_rereview.md) | **P223 WIP delta review**: READY; P0=0/P1=0/P2=0; full canonical pending |
 | [validation/reviews/2026-12-26_225e175d_p223_closure.md](validation/reviews/2026-12-26_225e175d_p223_closure.md) | **P223 final closure review**: READY WITH CAVEATS; P0=0/P1=0/P2=3 (docs); full canonical 4845 pass; P223 closed |
+| [validation/reviews/2026-12-26_c99a767b_p223_closure_addendum.md](validation/reviews/2026-12-26_c99a767b_p223_closure_addendum.md) | **P223 closure addendum**: READY WITH CAVEATS; P0=0/P1=0/P2=2; docs-only; P223 closed |
 | [validation/reviews/2026-12-25_674abb02_p222_design.md](validation/reviews/2026-12-25_674abb02_p222_design.md) | **P222 design review r1**: NOT READY; P0=0/P1=3/P2=12 |
 | [validation/reviews/2026-12-25_afd7de6b_p222_design_rereview.md](validation/reviews/2026-12-25_afd7de6b_p222_design_rereview.md) | **P222 design re-review r2**: NOT READY; P0=0/P1=1/P2=3; A03 contained slice; r3 |
 | [validation/reviews/2026-12-25_1d8d2f85_p222_design_rereview3.md](validation/reviews/2026-12-25_1d8d2f85_p222_design_rereview3.md) | **P222 design re-review r3**: READY WITH CAVEATS; P0=0/P1=0/P2=2; gate open |

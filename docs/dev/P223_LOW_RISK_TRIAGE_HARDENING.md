@@ -1,6 +1,8 @@
 # P223 — post-P221 practical-use audit low-risk triage + hardening (design card r2)
 
-Status: **DESIGN r2 — revised after independent design review r1**
+Status: **CLOSED at c99a767b (code freeze bac6d26f); final closure review READY WITH CAVEATS P0=0/P1=0/P2=3.**
+
+Original design status: **r2** — revised after independent design review r1
 (`/tmp/p223_design_review.md`, target `b3b44f26`: NOT READY P0=0/P1=1/P2=8). r2 closes
 P1-1 (B15 live `GraphSession`/serve callsite) and P2-1..P2-8; see §15 for the
 disposition table. Ready for design re-review.
