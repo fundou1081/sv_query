@@ -77,6 +77,17 @@ def _res_slice(expr, out_bit, source_filter):
     return _result(expr.children[0], min(expr.bit_range) + out_bit, source_filter)
 
 
+def _out_of_range_cast_result(expr, child, source_filter):
+    if not (expr.signed or child.signed):
+        return [ConstBit("1'b0")] if expr.width is not None else []
+    if child.op == "Literal":
+        sign = _token_literal_bit(child.literal, child.width - 1)
+        if sign is not None and expr.width is not None:
+            return [ConstBit(sign)]
+        return []
+    return _result(child, child.width - 1, source_filter)
+
+
 def _res_cast(expr, out_bit, source_filter):
     if not expr.children:
         return None
@@ -84,9 +95,7 @@ def _res_cast(expr, out_bit, source_filter):
     if child.op in ("ShiftLeftArithmetic", "ShiftRightArithmetic"):
         return _result(child, out_bit, source_filter)
     if child.width is not None and out_bit >= child.width:
-        if child.op == "Literal" or not (expr.signed or child.signed):
-            return [ConstBit("1'b0")] if expr.width is not None else []
-        return _result(child, child.width - 1, source_filter)
+        return _out_of_range_cast_result(expr, child, source_filter)
     return _result(child, out_bit, source_filter)
 
 

@@ -1608,7 +1608,7 @@ current item : P224 post-P223 deferred semantic residuals (目的: 关闭 P223 d
 > longchain test queried top.s0 vacuous）已修；full canonical next。
 
 > **计划修正（2026-12-26，P224 full canonical fail）**：frozen 6c0b45fd full canonical:
-> 4864 passed / 19 failed / 126 deselected (log /tmp/gate_p224_full.log, sha adb1dbcb…).
+> 4864 pass / 19 failed / 126 deselected (log /tmp/gate_p224_full.log, sha adb1dbcb…).
 > Clusters: bit query drift, rhs_syntax 0 results, extra const, unknown kind drift.
 > triage/fix pending。
 

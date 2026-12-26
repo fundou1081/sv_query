@@ -726,6 +726,7 @@ class SignalTraversal(ExprBitMapper):
         return (edge is not None
                 and bool(getattr(edge, "expr_id", ""))
                 and not self._plain_source_edge(edge)
+                and self._edge_expression_ir(edge) is not None
                 and is_scalar_whole_bit(self.graph, signal_id))
 
     def _edge_projection_bit(self, edge, signal_id):
@@ -761,6 +762,8 @@ class SignalTraversal(ExprBitMapper):
             if src_layout.unknown is not None:
                 return "unknown", [], src_layout.unknown.kind
         mapped, kind = self._expr_source_bits_outcome(edge, signal_id, bit_filter)
+        if mapped is None and is_scalar_whole_bit(self.graph, signal_id):
+            return "exact", [src], None
         return self._plan_from_mapped(mapped, kind)
 
     def _plan_from_mapped(self, mapped, kind):

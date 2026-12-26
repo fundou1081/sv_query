@@ -471,21 +471,29 @@ class ExprBitMapper:
         return [f"{base}[{lsb_offset_to_physical(src_node, b.bit)}]"
                 for b in mapped]
 
-    def _canonical_mapped_ids(self, src_node, src_is_bus, base, mapped):
+    def _canonical_mapped_ids(self, src_node, src_is_bus, base, mapped,
+                              dst_id):
         from .constant_fold import is_scalar_whole_bit
         if (src_node is not None and mapped
-                and is_scalar_whole_bit(self.graph, src_node.id)):
+                and is_scalar_whole_bit(self.graph, src_node.id)
+                and is_scalar_whole_bit(self.graph, dst_id)):
             return [src_node.id]
         if not src_is_bus:
             return [f"{base}[{b.bit}]" for b in mapped]
         return self._source_bus_ids(mapped, src_node, base)
 
     @staticmethod
-    def _merge_folded_ids(ids, folded):
-        for token in folded:
-            if token not in ids:
-                ids.append(token)
-        return ids
+    def _merge_folded_ids(ids, folded, ir):
+        root_op = ExprBitMapper._ir_root(ir).op
+        if root_op in _XOR_OPS:
+            return ids
+        folded = _drop_identity_constants(root_op, folded)
+        zero, ones = _constant_flags(folded)
+        if root_op == "And" and zero:
+            return [_CONST_ZERO_ID]
+        if root_op == "Or" and ones:
+            return [_CONST_ONE_ID]
+        return _merge_ids(ids, folded)
 
     def _map_source_ir(self, edge, src_node, dst_node, dst_id, want_bit,
                        src_is_bus):
@@ -502,11 +510,12 @@ class ExprBitMapper:
         base = self._bit_base(edge.src)
         if base is None and (mapped or folded):
             return None, "unsupported_expression_mapping"
-        ids = self._canonical_mapped_ids(src_node, src_is_bus, base, mapped)
+        ids = self._canonical_mapped_ids(
+            src_node, src_is_bus, base, mapped, dst_id)
         if ids is None:
             return None, "unsupported_expression_mapping"
         ids = self._with_constants(ir, ir_bit, ids)
-        return self._merge_folded_ids(ids, folded), None
+        return self._merge_folded_ids(ids, folded, ir), None
 
     @staticmethod
     def _with_constants(ir, ir_bit, ids):

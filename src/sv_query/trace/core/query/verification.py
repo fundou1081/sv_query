@@ -509,9 +509,6 @@ def _resolve_verify_targets(graph, claim: dict, sig, drv, resolve):
     if error is not None:
         return None, None, error
     dtarget = _target_from_resolve(graph, drv, resolve)
-    error = _target_unknown_claim(claim, dtarget)
-    if error is not None:
-        return None, None, error
     return starget, dtarget, None
 
 

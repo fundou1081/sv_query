@@ -22,15 +22,13 @@ def test_bit_index_prefers_metadata_over_misleading_id():
     assert tracer._bit_index_of("top.b[9]") is None
 
 
-def test_expand_bit_children_uses_parent_metadata(monkeypatch):
+def test_expand_bit_children_uses_parent_metadata():
     graph = SignalGraph()
     graph.add_trace_node(_node("top.bus"))
     graph.add_trace_node(_node("top.bus[3]", parent="top.bus", bit_start=3, bit_end=3))
     graph.add_trace_node(_node("top.bus[4]", parent="top.other", bit_start=4, bit_end=4))
     graph.add_trace_node(_node("top.bus[WIDTH-1:0]"))
     tracer = SignalTracer(graph)
-    called = []
-    monkeypatch.setattr(tracer, "_trace_drivers_recursive",
-                        lambda nid, *args, **kwargs: called.append(nid))
-    tracer._expand_bit_children("top.bus", [], set(), 0, None, True)
-    assert set(called) == {"top.bus[3]"}
+    requests = list(tracer._expand_bit_children(
+        "top.bus", [], set(), 0, None, True))
+    assert {req[0] for req in requests} == {"top.bus[3]"}
