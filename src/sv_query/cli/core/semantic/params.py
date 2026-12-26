@@ -13,6 +13,10 @@ from pathlib import Path
 import typer
 
 from sv_query.cli.core.semantic._common import build_tracer, emit, fail
+from sv_query.trace.core.query.session_ops import (
+    instance_module_type,
+    params_for_instance,
+)
 
 
 def _load_params_tracer(file, filelist, from_snapshot, log_level: str,
@@ -56,16 +60,29 @@ def params_cmd(
         file, filelist, from_snapshot, log_level, json_output, pretty)
     if tracer is None:
         return
-    if getattr(tracer, "_hydrated_without_sources", False):
-        fail("parameter lookup requires live sources (snapshot has no symbol bodies)",
+    hydrated = getattr(tracer, "_hydrated_without_sources", False)
+    authoritative = (tracer.parameters_authoritative()
+                     if hasattr(tracer, "parameters_authoritative") else True)
+    if hydrated and not authoritative:
+        fail("parameter lookup requires instance parameter metadata "
+             "(snapshot has no symbol bodies or parameter metadata); "
+             "re-save the snapshot or use live sources",
              json_output, pretty, path=path,
              hint="run against --file/--filelist instead of --from-snapshot")
+    if hydrated and authoritative:
+        rows = params_for_instance(tracer, path)
+        if rows is None:
+            fail("instance not found", json_output, pretty, path=path,
+                 hint="用 `sv_query instances --json` 列可用实例")
+        emit({"ok": True, "instance": path,
+              "module_type": instance_module_type(tracer, path),
+              "count": len(rows), "parameters": rows}, json_output, pretty)
+        return
 
-    from sv_query.trace.core.query.session_ops import params_for_instance
     rows = params_for_instance(tracer, path)
     if rows is None:
         fail("instance not found", json_output, pretty, path=path,
              hint="用 `sv_query instances --json` 列可用实例")
     emit({"ok": True, "instance": path,
-          "module_type": _module_type(tracer, path),
+          "module_type": instance_module_type(tracer, path),
           "count": len(rows), "parameters": rows}, json_output, pretty)

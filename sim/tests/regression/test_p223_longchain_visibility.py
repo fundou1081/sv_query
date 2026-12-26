@@ -54,13 +54,26 @@ def test_paths_all_truncation_is_visible_and_max_depth_recovers(tmp_path):
     assert recovered["count"] == 1
 
 
-def test_500_stage_fanin_fails_loudly_not_ok_empty(tmp_path):
+def test_500_stage_fanin_succeeds_exact(tmp_path):
     _sv, fl = _chain(tmp_path, 499, "c500")
     rc, data, _ = run_cli_raw("trace", "fanin", "chain_top.y",
                               "--filelist", fl, "--json")
-    assert data.get("ok") is False, (rc, data)
-    # Explicit failure (error code or errors[]), never ok=true + empty w/o error.
-    assert data.get("error_code") or data.get("errors"), data
+    assert data.get("ok") is True, (rc, data)
+    row = data["result"]["signals"][0]
+    assert row["query_unknown"] is None if "query_unknown" in row else True
+    assert row["count"] == 501
+
+
+def test_explicit_depth_budget_failure_stays_explicit(tmp_path):
+    sv = write_sv(tmp_path, "depth_budget.sv", """module top(input logic a, output logic y);
+  logic b;
+  assign b = a;
+  assign y = b;
+endmodule
+""")
+    data = run_cli("drivers", "top.y", "-f", sv, "--depth", "1")
+    row = data["result"]["signals"][0]
+    assert row["truncated_by_depth"] is True
 
 
 def test_diamond_determinism(tmp_path):

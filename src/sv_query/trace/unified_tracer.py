@@ -254,6 +254,8 @@ class UnifiedTracer:
         self._built_capabilities: frozenset[str] = frozenset()
         self._hydrated_without_sources = False
         self._snapshot_top_modules: list[str] | None = None
+        self._snapshot_instance_parameters: dict | None = None
+        self._snapshot_parameters_authoritative = False
         self._preprocessed = False  # 标记是否已 preprocess
         self._top_modules = list(top_modules) if top_modules else None  # [iter_145]
         self._defines = dict(defines or {})
@@ -866,6 +868,13 @@ class UnifiedTracer:
         raw_tops = snapshot.get("top_modules")
         self._snapshot_top_modules = (
             [str(t) for t in raw_tops] if isinstance(raw_tops, list) else None)
+        raw_params = snapshot.get("instance_parameters")
+        if isinstance(raw_params, dict):
+            self._snapshot_instance_parameters = raw_params
+            self._snapshot_parameters_authoritative = True
+        else:
+            self._snapshot_instance_parameters = None
+            self._snapshot_parameters_authoritative = False
         # Snapshot carries graph + MIG only; class/covergroup state is absent.
         self._class_hierarchy = None
         self._class_build_errors = []
@@ -877,6 +886,13 @@ class UnifiedTracer:
         self._hydrated_without_sources = not bool(self._sources)
         self._build_phase = "hydrated"
         self._build_error = None
+
+    def parameters_authoritative(self) -> bool:
+        """True when instance-parameter metadata is available (live/fresh)."""
+        if getattr(self, "_hydrated_without_sources", False):
+            return bool(getattr(
+                self, "_snapshot_parameters_authoritative", False))
+        return True
 
     def get_graph(self) -> SignalGraph | None:
         return self._graph

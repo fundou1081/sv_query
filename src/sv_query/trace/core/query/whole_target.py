@@ -1,7 +1,9 @@
 """M3/Q3 whole-target driver-fact projection (P215.4d)."""
 from __future__ import annotations
 
+from ..graph.endpoints import BitRef, RangeRef
 from ..graph.models import EdgeKind
+from .bit_drivers import assignment_identity
 
 
 def direct_driver_nodes(graph, signal_id):
@@ -127,6 +129,69 @@ def _is_override_edge(graph, src, dst) -> bool:
     return False
 
 
+def _override_source_edges(graph, target_id):
+    prefix = target_id + "["
+    for node_id in list(graph.nodes()):
+        if node_id == target_id or node_id[:len(prefix)] != prefix:
+            continue
+        node = graph.get_node(node_id)
+        if node is None or getattr(node, "parent", None) != target_id:
+            continue
+        for src in graph.predecessors(node_id):
+            if not _is_override_edge(graph, src, node_id):
+                continue
+            src_node = graph.get_node(src)
+            if src_node is None:
+                continue
+            for edge in graph.get_edges(src, node_id):
+                if edge.kind == EdgeKind.DRIVER and not (
+                        edge.extra or {}).get("typed_applicability_parent"):
+                    yield src_node, edge
+
+
+def _source_physical_bit(src_node, edge):
+    start = getattr(src_node, "parent_bit_start", None)
+    if start is not None:
+        return int(start)
+    src_end = getattr(edge, "src_end", None)
+    if isinstance(src_end, BitRef):
+        return int(src_end.index)
+    if isinstance(src_end, RangeRef):
+        return min(int(src_end.msb), int(src_end.lsb))
+    return None
+
+
+def _concat_materialized_covered(graph, target_id, src_node, edge, kept):
+    """A concat-materialized bit child covered by a coarse concat segment."""
+    extra = edge.extra or {}
+    if not extra.get("concat_materialized"):
+        return False
+    identity = assignment_identity(edge)
+    if identity is None:
+        return False
+    src_bit = _source_physical_bit(src_node, edge)
+    parent = getattr(src_node, "parent", None)
+    if src_bit is None or not parent:
+        return False
+    for coarse in kept:
+        if coarse.id == src_node.id:
+            continue
+        if getattr(coarse, "parent", None) != parent:
+            continue
+        pbs = getattr(coarse, "parent_bit_start", None)
+        pbe = getattr(coarse, "parent_bit_end", None)
+        if pbs is None or pbe is None:
+            continue
+        lo, hi = sorted((int(pbs), int(pbe)))
+        if not lo <= src_bit <= hi:
+            continue
+        for cedge in graph.get_edges(coarse.id, target_id):
+            if (cedge.kind == EdgeKind.DRIVER
+                    and assignment_identity(cedge) == identity):
+                return True
+    return False
+
+
 def project_whole_target_overrides(graph, target_id, result):
     """Whole target = base source(s) + explicit bit/slice override facts."""
     target = graph.get_node(target_id)
@@ -134,8 +199,11 @@ def project_whole_target_overrides(graph, target_id, result):
         return result
     kept = _drop_base_children(result)
     seen = {n.id for n in kept}
-    for src_node in _override_source_nodes(graph, target_id):
+    for src_node, edge in _override_source_edges(graph, target_id):
+        if _concat_materialized_covered(graph, target_id, src_node, edge, kept):
+            continue
         if src_node.id not in seen:
             kept.append(src_node)
             seen.add(src_node.id)
     return kept
+

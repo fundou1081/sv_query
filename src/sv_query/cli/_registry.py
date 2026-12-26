@@ -1393,6 +1393,7 @@ JSON_CONTRACT = {
         "children": {"type": "array<scope_child>", "desc": "direct children"},
         "ports": {"type": "array<scope_port>", "desc": "ports + canonical ids"},
         "parameters": {"type": "array<scope_param>", "desc": "effective parameters"},
+        "parameters_authoritative": {"type": "boolean", "desc": "true live/fresh snapshot metadata; false legacy snapshot"},
         "signals": {"type": "array<scope_signal>", "desc": "direct child signals"},
         "members": {"type": "array<class_member>", "desc": "class members (class scope)"},
         "instances": {"type": "array<class_instance>", "desc": "class instances (class scope)"},

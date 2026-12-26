@@ -136,17 +136,86 @@ def _validate_containers(data: dict) -> None:
                     f"got {type(item).__name__}")
 
 
-def validate_graph_payload(data: dict) -> None:
-    """Validate graph schema version, endpoint kinds, and the ``V``/``G`` cross-rule.
+_PARAM_ENTRY_KEYS = frozenset({"module_type", "parameters"})
+_PARAM_ROW_KEYS = frozenset(
+    {"name", "value", "is_overridden", "is_local_param"})
 
-    Owns exactly three checks (P2-A/P2-G):
+
+def _validate_param_row(path: str, index: int, row) -> None:
+    if not isinstance(row, dict):
+        raise ValueError(
+            f"invalid snapshot: instance_parameters[{path!r}].parameters"
+            f"[{index}] must be an object")
+    keys = set(row)
+    if keys != _PARAM_ROW_KEYS:
+        raise ValueError(
+            f"invalid snapshot: instance_parameters[{path!r}].parameters"
+            f"[{index}] keys must be {sorted(_PARAM_ROW_KEYS)}")
+    if not isinstance(row["name"], str):
+        raise ValueError(
+            f"invalid snapshot: parameter name must be a string at {path}")
+    if row["value"] is not None and not isinstance(row["value"], str):
+        raise ValueError(
+            f"invalid snapshot: parameter value must be string|null at {path}")
+    for key in ("is_overridden", "is_local_param"):
+        if not isinstance(row[key], bool):
+            raise ValueError(
+                f"invalid snapshot: parameter {key} must be a boolean at {path}")
+
+
+def validate_instance_parameters(data: dict) -> None:
+    """Strict additive ``instance_parameters`` metadata validation.
+
+    Absent or explicit ``null`` = legacy unknown (allowed).  Present must be an
+    object mapping non-empty path -> object with only ``module_type``
+    (string|null) and ``parameters`` (list of row objects with exactly
+    ``name``/``value``/``is_overridden``/``is_local_param``).
+    """
+    value = data.get("instance_parameters", None)
+    if value is None:
+        return
+    if not isinstance(value, dict):
+        raise ValueError(
+            "invalid snapshot: instance_parameters must be an object")
+    for path, entry in value.items():
+        if not isinstance(path, str) or not path:
+            raise ValueError(
+                "invalid snapshot: instance_parameters keys must be non-empty "
+                "strings")
+        if not isinstance(entry, dict):
+            raise ValueError(
+                f"invalid snapshot: instance_parameters[{path!r}] must be an "
+                "object")
+        keys = set(entry)
+        if keys != _PARAM_ENTRY_KEYS:
+            raise ValueError(
+                f"invalid snapshot: instance_parameters[{path!r}] keys must be "
+                f"{sorted(_PARAM_ENTRY_KEYS)}")
+        mtype = entry["module_type"]
+        if mtype is not None and not isinstance(mtype, str):
+            raise ValueError(
+                f"invalid snapshot: module_type must be string|null at {path}")
+        rows = entry["parameters"]
+        if not isinstance(rows, list):
+            raise ValueError(
+                f"invalid snapshot: parameters must be a list at {path}")
+        for index, row in enumerate(rows):
+            _validate_param_row(path, index, row)
+
+
+def validate_graph_payload(data: dict) -> None:
+    """Validate graph schema/endpoints, the ``V``/``G`` cross-rule, and metadata.
+
+    Owns four checks (P2-A/P2-G + P224 Authority C):
 
     * graph-schema version membership (``graph_version``);
     * endpoint **kind** membership against the effective schema;
     * the envelope-``1.0``-cannot-carry-graph-``2.0`` cross-rule, only when a
       *recognized* envelope version is present (an unknown envelope ``version``
       is left to :func:`validate_snapshot_envelope`; a direct ``from_dict`` is
-      not an envelope reader — P2-4).
+      not an envelope reader — P2-4);
+    * additive ``instance_parameters`` strict metadata schema (absent/null is
+      legacy unknown; present malformed is an explicit invalid snapshot).
 
     Structural precision/field parsing stays in ``edge_end_from_dict`` /
     ``precision_from_value``; this function never preempts those messages.
@@ -164,3 +233,4 @@ def validate_graph_payload(data: dict) -> None:
     for edge in data.get("edges") or ():
         if isinstance(edge, dict):
             _validate_edge_end_kinds(edge, allowed)
+    validate_instance_parameters(data)

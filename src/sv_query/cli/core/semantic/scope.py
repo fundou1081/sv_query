@@ -16,31 +16,6 @@ from sv_query.cli._output import emit_json
 from sv_query.trace.core.compiler import CompilationError
 
 
-def _params_for(tracer, path: str) -> list[dict]:
-    try:
-        adapter = tracer._get_adapter()
-        for w in adapter.get_module_instances():
-            sym = getattr(w, "_symbol", None)
-            if getattr(sym, "hierarchicalPath", None) != path:
-                continue
-            body = getattr(sym, "body", None)
-            rows = []
-            for p in getattr(body, "parameters", []) or []:
-                val = getattr(p, "value", None)
-                try:
-                    text = val.toString() if hasattr(val, "toString") else str(val)
-                except Exception:
-                    text = None
-                rows.append({"name": str(getattr(p, "name", "")),
-                             "value": text,
-                             "is_overridden": bool(getattr(p, "isOverridden", False)),
-                             "is_local_param": bool(getattr(p, "isLocalParam", False))})
-            return rows
-    except Exception:
-        return []
-    return []
-
-
 def _signals_under(tracer, path: str) -> list[dict]:
     """[iter_345 / PLAN P44.5] scope 的直接子信号/端口（不展开因果）。"""
     graph = tracer.get_graph()

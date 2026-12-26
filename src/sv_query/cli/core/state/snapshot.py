@@ -182,6 +182,10 @@ def save(
         connection_authority = (
             None if getattr(graph, "legacy_connection_provenance", False)
             else getattr(graph, "connection_provenance_authority", None))
+        from sv_query.trace.core.query.session_ops import (
+            collect_instance_parameters,
+        )
+        instance_parameters = collect_instance_parameters(tracer)
         saved_path = manager.save(
             tag, graph_data, git_commit=git_commit, files=files,
             port_layout_authority=authority,
@@ -194,7 +198,8 @@ def save(
             array_element_authority=array_authority,
             driver_contract_authority=driver_authority,
             connection_provenance_authority=connection_authority,
-            top_modules=tracer.list_top_modules())
+            top_modules=tracer.list_top_modules(),
+            instance_parameters=instance_parameters)
         snapshot_bytes = Path(saved_path).stat().st_size
 
         if json_output:

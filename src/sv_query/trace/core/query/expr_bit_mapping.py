@@ -477,22 +477,30 @@ class ExprBitMapper:
         if ir is None:
             return None, kind
         ir_bit = self._dst_ir_bit(dst_node, dst_id, want_bit, ir)
-        from ..bit_mapping import output_source_bits
-        mapped = output_source_bits(ir, ir_bit, edge.src)
+        from ..bit_mapping import output_source_bits_outcome
+        mapped, folded = output_source_bits_outcome(ir, ir_bit, edge.src)
         if mapped is None:
             return None, "unsupported_expression_mapping"
         if not self._ir_matches_edge_source(edge, ir, mapped):
             return None, "unsupported_expression_mapping"
         base = self._bit_base(edge.src)
-        if base is None:
+        if base is None and (mapped or folded):
             return None, "unsupported_expression_mapping"
-        if not src_is_bus:
+        from .constant_fold import is_scalar_whole_bit
+        if (src_node is not None and mapped
+                and is_scalar_whole_bit(self.graph, src_node.id)):
+            ids = [src_node.id]
+        elif not src_is_bus:
             ids = [f"{base}[{b.bit}]" for b in mapped]
         else:
             ids = self._source_bus_ids(mapped, src_node, base)
             if ids is None:
                 return None, "unsupported_expression_mapping"
-        return self._with_constants(ir, ir_bit, ids), None
+        ids = self._with_constants(ir, ir_bit, ids)
+        for token in folded:
+            if token not in ids:
+                ids.append(token)
+        return ids, None
 
     @staticmethod
     def _with_constants(ir, ir_bit, ids):
@@ -532,8 +540,12 @@ class ExprBitMapper:
             self._source_is_bus(src_node))
 
     def _expr_source_bits(self, edge, dst_id: str, want_bit: int):
+        """Legacy list-only adapter: folded constants are dropped."""
         mapped, _kind = self._expr_source_bits_outcome(edge, dst_id, want_bit)
-        return mapped
+        if mapped is None:
+            return None
+        from .constant_fold import is_constant_id
+        return [sid for sid in mapped if not is_constant_id(sid)]
 
     @staticmethod
     def _source_is_bus(src_node) -> bool:

@@ -54,7 +54,7 @@ endmodule
 """)
     row = _row(sv, "top.y")
     assert row["driver_count"] == len(set(_ids(row)))
-    assert row["driver_count"] == 10  # B04 granularity not yet folded (P224)
+    assert row["driver_count"] == 2  # P224 B04 canonical concat granularity
 
 
 def test_self_loop_excludes_self_from_count_but_keeps_driver_list(tmp_path):

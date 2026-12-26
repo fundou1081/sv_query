@@ -18,7 +18,11 @@ from dataclasses import dataclass
 
 from ..graph.conditional_branch import is_conditional_branch
 from ..graph.endpoints import BitRef, LiteralRef, RangeRef, RepeatRef
-from ..graph.models import EdgeKind
+from ..graph.models import EdgeKind, NodeKind
+from .constant_fold import (
+    edge_condition_truth,
+    is_scalar_whole_bit,
+)
 from .expr_bit_mapping import ExprBitMapper, has_typed_child_from
 
 
@@ -228,3 +232,226 @@ def direct_edge_superseded(graph, node_id: str, edge) -> bool:
     node = graph.get_node(node_id)
     return has_typed_child_from(
         graph, node_id, edge, parent=getattr(node, "parent", None))
+
+
+@dataclass(frozen=True)
+class BitDriverFact:
+    """Canonical per-bit/scalar-whole driver fact (P224 Authority B)."""
+
+    driver_id: str
+    node: object
+    edge: object
+    condition: str
+    condition_chain: tuple
+    assignment_identity: object
+    branch_identity: object
+    distance: int = 1
+    origin: str = "bit"
+
+
+def edge_condition_text(edge) -> str:
+    """Single condition text authority for an edge (chain-aware)."""
+    chain = getattr(edge, "condition_chain", None) or []
+    parts = [str(c).strip() for c in chain if c and str(c).strip()]
+    if len(parts) > 1:
+        return " && ".join(parts)
+    text = (getattr(edge, "condition", "") or "").strip()
+    if text:
+        return text
+    if parts:
+        return parts[0]
+    return (getattr(edge, "effective_condition", "") or "").strip()
+
+
+def _fact_condition(edge):
+    """Condition text normalized by constant fold: False -> None (skip)."""
+    truth = edge_condition_truth(edge)
+    if truth is False:
+        return None
+    if truth is True:
+        return ""
+    return edge_condition_text(edge)
+
+
+def _projected_ids(graph, edge, dst, bit):
+    """Canonical driver ids for an edge mapped at ``bit`` (constants kept)."""
+    from .expr_bit_mapping import _GraphBitMapper
+    mapper = _GraphBitMapper(graph)
+    src_node = graph.get_node(edge.src)
+    if (src_node is not None and _exact_bit_source_node(src_node)
+            and (mapper._plain_source_edge(edge)
+                 or src_node.kind == NodeKind.CONST)):
+        return [edge.src]
+    if bit is None:
+        return [edge.src]
+    mapped, _kind = mapper._expr_source_bits_outcome(edge, dst, bit)
+    return list(mapped or ())
+
+
+def _exact_bit_source_node(node) -> bool:
+    if node is None:
+        return False
+    if node.kind == NodeKind.CONST:
+        return True
+    return (getattr(node, "parent", None) is not None
+            and getattr(node, "parent_bit_start", None) is not None
+            and getattr(node, "parent_bit_start", None)
+            == getattr(node, "parent_bit_end", None))
+
+
+def _make_fact(graph, driver_id, edge, origin):
+    cond = _fact_condition(edge)
+    if cond is None:
+        return None
+    node = None
+    if graph.get_node(driver_id) is not None:
+        node = graph.get_node(driver_id)
+    else:
+        from .constant_fold import constant_node, is_constant_id
+        if is_constant_id(driver_id):
+            node = constant_node(graph, driver_id)
+    return BitDriverFact(
+        driver_id=driver_id, node=node, edge=edge, condition=cond,
+        condition_chain=tuple(getattr(edge, "condition_chain", ()) or ()),
+        assignment_identity=assignment_identity(edge),
+        branch_identity=_branch_identity(edge), distance=1, origin=origin)
+
+
+def _bit_facts_for_node(graph, node_id, bit, origin_default):
+    node = graph.get_node(node_id)
+    if node is None:
+        return []
+    facts = []
+    seen = set()
+    for candidate in bit_driver_candidates(graph, node_id, bit):
+        if candidate.src in (node_id, node, getattr(node, "parent", None)):
+            continue
+        if candidate.owner == "bit":
+            ids = _projected_ids(graph, candidate.edge, node_id, bit)
+            origin = "bit"
+        elif candidate.owner == "slice":
+            ids = [candidate.src]
+            origin = "slice"
+        else:
+            ids = _projected_ids(graph, candidate.edge, candidate.dst, bit)
+            origin = "parent"
+        for cid in ids:
+            if cid in (node_id, node, getattr(node, "parent", None)):
+                continue
+            key = (cid, id(candidate.edge))
+            if key in seen:
+                continue
+            seen.add(key)
+            fact = _make_fact(graph, cid, candidate.edge, origin)
+            if fact is not None:
+                facts.append(fact)
+    return facts
+
+
+def _scalar_whole_facts(graph, node_id):
+    """Materialized bit-child DRIVER facts for a scalar-whole target."""
+    facts = []
+    seen = set()
+    for child in graph.predecessors(node_id):
+        cnode = graph.get_node(child)
+        if cnode is None or getattr(cnode, "parent", None) != node_id:
+            continue
+        select = graph.get_edge(child, node_id)
+        if (select is None or select.kind != EdgeKind.BIT_SELECT
+                and getattr(cnode, "parent_bit_start", None) is None):
+            if getattr(cnode, "parent_bit_start", None) is None:
+                continue
+        for candidate in direct_driver_candidates(graph, child):
+            if candidate.src in (node_id, child):
+                continue
+            ids = [candidate.src]
+            for cid in ids:
+                key = (cid, id(candidate.edge))
+                if key in seen:
+                    continue
+                seen.add(key)
+                fact = _make_fact(graph, cid, candidate.edge, "parent")
+                if fact is not None:
+                    facts.append(fact)
+    return facts
+
+
+def bit_driver_facts(graph, node_id: str, bit: int | None = None):
+    """Canonical per-bit / scalar-whole driver facts (P224 Authority B).
+
+    Covers explicit bit targets (direct/parent/slice candidates), scalar whole
+    1-bit targets (materialized bit children / BIT_SELECT expansion), and
+    constant-projected fill facts.  Whole-bus targets yield ``[]`` (their
+    condition paths are direct graph edges, unchanged).
+    """
+    if graph is None or node_id not in graph.nodes():
+        return []
+    from .query_provenance import semantic_bit_index
+    node = graph.get_node(node_id)
+    if node is None:
+        return []
+    if is_scalar_whole_bit(graph, node_id):
+        return _scalar_whole_facts(graph, node_id)
+    idx = bit if bit is not None else semantic_bit_index(graph, node_id)
+    start = getattr(node, "parent_bit_start", None)
+    end = getattr(node, "parent_bit_end", None)
+    if idx is None and start is not None and end is not None and start == end:
+        idx = int(start)
+    parent = getattr(node, "parent", None)
+    if idx is None and not parent:
+        return []
+    return _bit_facts_for_node(graph, node_id, idx, "bit")
+
+
+def bit_virtual_condition_paths(graph, node_id: str, root: str,
+                                max_depth: int = 64):
+    """Composed condition paths for bit/scalar-whole driver items.
+
+    Builds the virtual bit-edge adjacency from Authority B facts (driver ->
+    target) over the cluster reachable from ``root`` and returns paths from
+    ``node_id`` to ``root`` as condition-text lists (node -> root order).
+    """
+    if graph is None or node_id == root or node_id not in graph.nodes():
+        return []
+    adjacency: dict[str, list[tuple[str, str]]] = {}
+    pending = [root]
+    expanded = set()
+    while pending:
+        target = pending.pop(0)
+        if target in expanded:
+            continue
+        expanded.add(target)
+        if len(expanded) > 512:
+            break
+        facts = bit_driver_facts(graph, target)
+        for fact in facts:
+            did = fact.driver_id
+            if not did or did == target:
+                continue
+            adjacency.setdefault(did, []).append((target, fact.condition))
+            if did in graph.nodes() and did not in expanded:
+                tnode = graph.get_node(did)
+                if (is_scalar_whole_bit(graph, did)
+                        or getattr(tnode, "parent_bit_start", None) is not None
+                        or getattr(tnode, "parent", None) is not None):
+                    pending.append(did)
+    paths: list[list[str]] = []
+    visited = {node_id}
+
+    def dfs(cur: str, edges: list[str], depth: int) -> None:
+        if len(paths) >= 8 or depth > max_depth:
+            return
+        if cur == root:
+            paths.append(list(edges))
+            return
+        for nxt, cond in adjacency.get(cur, ()):
+            if nxt in visited:
+                continue
+            visited.add(nxt)
+            edges.append(cond)
+            dfs(nxt, edges, depth + 1)
+            edges.pop()
+            visited.remove(nxt)
+
+    dfs(node_id, [], 0)
+    return paths

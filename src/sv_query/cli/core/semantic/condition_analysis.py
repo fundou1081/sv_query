@@ -100,11 +100,17 @@ class _Parser:
 
 
 def _is_true(node) -> bool:
-    return node[0] == "atom" and node[1] in ("1'b1", "1", "1'b1 ")  # normalized later
+    if node[0] != "atom":
+        return False
+    from sv_query.trace.core.query.constant_fold import const_atom_truth
+    return const_atom_truth(node[1]) is True
 
 
 def _is_false(node) -> bool:
-    return node[0] == "atom" and node[1] in ("1'b0", "0")
+    if node[0] != "atom":
+        return False
+    from sv_query.trace.core.query.constant_fold import const_atom_truth
+    return const_atom_truth(node[1]) is False
 
 
 def _key(node):

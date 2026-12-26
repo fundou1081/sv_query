@@ -75,7 +75,7 @@ def test_ascending_slice_destination_preserves_dependencies(tmp_path):
     lanes = {sig: [n.id for n in tracer._signal_tracer.trace_fanin(sig)]
              for sig in ("top.y[2]", "top.y[3]", "top.y[4]", "top.y[5]")}
     assert lanes == {"top.y[2]": ["top.a[1]"], "top.y[3]": ["top.a[0]"],
-                     "top.y[4]": [], "top.y[5]": []}
+                     "top.y[4]": ["1'b0"], "top.y[5]": ["1'b0"]}
 
 
 def test_descending_source_to_ascending_destination_fanout(tmp_path):
@@ -96,5 +96,5 @@ def test_descending_slice_destination_preserves_dependencies(tmp_path):
     tracer.build_graph()
     lanes = {sig: [n.id for n in tracer._signal_tracer.trace_fanin(sig)]
              for sig in ("top.y[2]", "top.y[3]", "top.y[4]", "top.y[5]")}
-    assert lanes == {"top.y[2]": [], "top.y[3]": [],
+    assert lanes == {"top.y[2]": ["1'b0"], "top.y[3]": ["1'b0"],
                      "top.y[4]": ["top.a[0]"], "top.y[5]": ["top.a[1]"]}

@@ -332,13 +332,102 @@ def _find_instance_symbol(tracer, path: str):
     return None
 
 
+def _parameters_authoritative(tracer) -> bool:
+    fn = getattr(tracer, "parameters_authoritative", None)
+    if callable(fn):
+        return bool(fn())
+    return not getattr(tracer, "_hydrated_without_sources", False)
+
+
+def _snapshot_param_entry(tracer, path: str):
+    """Persisted parameter entry for an authoritative snapshot, else None."""
+    if not getattr(tracer, "_hydrated_without_sources", False):
+        return None
+    if not _parameters_authoritative(tracer):
+        return None
+    mapping = getattr(tracer, "_snapshot_instance_parameters", None)
+    if not isinstance(mapping, dict):
+        return None
+    entry = mapping.get(path)
+    return entry if isinstance(entry, dict) else None
+
+
+def _live_module_type(tracer, path: str):
+    try:
+        for w in tracer._get_adapter().get_module_instances():
+            sym = getattr(w, "_symbol", None)
+            if getattr(sym, "hierarchicalPath", None) == path:
+                mtype = getattr(getattr(w, "type", None), "value", None)
+                return str(mtype) if mtype else None
+    except Exception as exc:
+        logger.debug("module type lookup failed: %s", exc)
+    return None
+
+
+def instance_module_type(tracer, path: str):
+    """Effective module_type: live wrapper value or persisted snapshot value."""
+    if getattr(tracer, "_hydrated_without_sources", False):
+        entry = _snapshot_param_entry(tracer, path)
+        if entry is not None:
+            value = entry.get("module_type")
+            return value if isinstance(value, str) else None
+        return None
+    return _live_module_type(tracer, path)
+
+
+def collect_instance_parameters(tracer) -> dict:
+    """Capture live instance parameter metadata (Authority C, single helper).
+
+    Uses the same path enumerator as the live resolver: emitted-instance
+    symbols plus ``root.topInstances`` (hierarchicalPath/name aliases).
+    """
+    if getattr(tracer, "_hydrated_without_sources", False):
+        return dict(getattr(tracer, "_snapshot_instance_parameters", None) or {})
+    paths: set[str] = set()
+    try:
+        adapter = tracer._get_adapter()
+        for wrapper in adapter.get_module_instances():
+            sym = getattr(wrapper, "_symbol", None)
+            hp = getattr(sym, "hierarchicalPath", None)
+            if hp:
+                paths.add(str(hp))
+    except Exception as exc:
+        logger.debug("emitted-instance parameter enumeration failed: %s", exc)
+    try:
+        root = tracer._get_compiler().get_root()
+        for top in getattr(root, "topInstances", []) or []:
+            try:
+                hp = str(getattr(top, "hierarchicalPath", ""))
+                name = str(getattr(top, "name", ""))
+            except (UnicodeDecodeError, TypeError):
+                continue
+            for candidate in (hp, name):
+                if candidate:
+                    paths.add(candidate)
+    except Exception as exc:
+        logger.debug("top-instance parameter enumeration failed: %s", exc)
+    result = {}
+    for path in sorted(paths):
+        rows = params_for_instance(tracer, path)
+        entry = {"module_type": _live_module_type(tracer, path),
+                 "parameters": rows if rows is not None else []}
+        result[path] = entry
+    return result
+
+
 def params_for_instance(tracer, path: str) -> list[dict] | None:
     """Effective parameter rows for an emitted instance **or** a top module.
 
     Returns ``None`` only when both the emitted-instance walk and the native
     ``topInstances`` walk miss (the caller decides the command error); an
-    existing symbol with no parameters returns ``[]``.
+    existing symbol with no parameters returns ``[]``.  An authoritative
+    snapshot returns persisted rows; a legacy snapshot returns ``None``.
     """
+    if getattr(tracer, "_hydrated_without_sources", False):
+        entry = _snapshot_param_entry(tracer, path)
+        if entry is None:
+            return None
+        return [dict(row) for row in entry.get("parameters", [])]
     sym = _find_instance_symbol(tracer, path)
     if sym is None:
         return None
@@ -347,7 +436,9 @@ def params_for_instance(tracer, path: str) -> list[dict] | None:
     for p in getattr(body, "parameters", []) or []:
         val = getattr(p, "value", None)
         try:
-            text = val.toString() if hasattr(val, "toString") else str(val)
+            text = (val.toString()
+                    if val is not None and hasattr(val, "toString")
+                    else str(val))
         except Exception as exc:
             logger.debug("parameter stringify failed: %s", exc)
             text = None
@@ -417,10 +508,12 @@ def _scope_fallback(tracer, path: str) -> dict | None:
         node is not None and getattr(getattr(node, "kind", None), "name", "") == "CLASS")
     if not under and not is_class:
         return None
+    authoritative = _parameters_authoritative(tracer)
     if is_class:
         return {"scope": path, "canonical_id": path,
                 "kind": "class", "module_type": path, "parent": None,
                 "children": [], "ports": [], "parameters": [],
+                "parameters_authoritative": authoritative,
                 "signals": [],
                 "members": session_ops_node_dicts(tracer.trace_class_members(path)),
                 "instances": session_ops_node_dicts(tracer.trace_class_instances(path))}
@@ -434,12 +527,14 @@ def _scope_fallback(tracer, path: str) -> dict | None:
                  for s in signals if s.get("is_port")]
         return {"scope": path, "canonical_id": path, "kind": "instance",
                 "module_type": path, "parent": None, "children": children,
-                "ports": ports, "parameters": [], "signals": signals,
-                "members": [], "instances": []}
+                "ports": ports, "parameters": _scope_parameters(tracer, path),
+                "parameters_authoritative": authoritative,
+                "signals": signals, "members": [], "instances": []}
     return {"scope": path, "canonical_id": path,
             "kind": "generate", "module_type": "generate",
             "parent": path.rsplit(".", 1)[0] if "." in path else None,
             "children": [], "ports": [], "parameters": [],
+            "parameters_authoritative": authoritative,
             "signals": _scope_signals(tracer, path),
             "members": [], "instances": []}
 
@@ -468,6 +563,7 @@ def scope(tracer, path: str) -> dict:
             "parent": inst.parent if inst is not None else None,
             "children": children, "ports": _scope_ports(tracer, path, inst),
             "parameters": _scope_parameters(tracer, path),
+            "parameters_authoritative": _parameters_authoritative(tracer),
             "signals": _scope_signals(tracer, path),
             "members": [], "instances": []}
 

@@ -222,7 +222,8 @@ class SnapshotManager:
              driver_contract_authority: str | None = None,
              connection_provenance_authority: str | None = None,
              formal_frame_authority: str | None = None,
-             top_modules: list[str] | None = None) -> str:
+             top_modules: list[str] | None = None,
+             instance_parameters: dict | None = None) -> str:
         """[Golden] 保存快照
 
         Args:
@@ -268,6 +269,8 @@ class SnapshotManager:
         _set_marker(data, "formal_frame_authority", formal_frame_authority)
         if top_modules is not None:
             data["top_modules"] = [str(t) for t in top_modules]
+        if instance_parameters is not None:
+            data["instance_parameters"] = instance_parameters
 
         validate_graph_payload(data)
         payload = json.dumps(data, indent=2, ensure_ascii=False)

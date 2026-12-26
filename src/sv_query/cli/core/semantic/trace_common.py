@@ -23,13 +23,16 @@ from sv_query.trace.core.graph.typed_parent import (
 )
 from sv_query.trace.core.query.bit_drivers import (
     bit_driver_candidates,
+    bit_virtual_condition_paths,
     conditional_branch_key,
+    edge_condition_text,
     slice_assignment_key,
 )
 from sv_query.trace.core.query.connection_provenance import (
     connection_facts,
     connection_stats_unknown,
 )
+from sv_query.trace.core.query.constant_fold import edge_condition_truth
 from sv_query.trace.core.query.expr_bit_mapping import (
     ExprBitMapper,
     has_typed_child_from,
@@ -38,6 +41,7 @@ from sv_query.trace.core.query.expr_bit_mapping import (
 from sv_query.trace.core.query.query_provenance import (
     QueryUnknown,
     classify_node,
+    is_dynamic_index,
     resolve_target,
     semantic_bit_index,
     semantic_node_precision,
@@ -52,7 +56,6 @@ def _sanitize_trace_dot_id(s: str) -> str:
     [Phase 2 2026-07-09] Required because trace DOT uses signal IDs as node names.
     E.g. "top.q" → "top_q", "openofdm_tx.dot11_tx.i_clk" → "openofdm_tx_dot11_tx_i_clk".
     """
-    import re
     return re.sub(r"[^A-Za-z0-9_]", "_", s)
 
 
@@ -220,9 +223,6 @@ def _collect_signals(
     return deduped
 
 
-_DYNAMIC_INDEX_RE = re.compile(r"\[[^\]]*[A-Za-z_?][^\]]*\]$")
-
-
 def node_is_runtime_system_call(node) -> bool:
     """[iter_322 / PLAN P26.2] 运行期系统调用结果节点（$random 等）。"""
     return bool((getattr(node, "extra", None) or {}).get("runtime_system_call"))
@@ -264,11 +264,6 @@ def node_has_dynamic_control(node) -> bool:
     return bool((getattr(node, "extra", None) or {}).get("dynamic_control"))
 
 
-def is_dynamic_index(node_id: str) -> bool:
-    """[iter_308 / PLAN P14.1] 动态索引（`mem[i]` / `bus[?:?]`）→ 运行期决定。"""
-    return bool(_DYNAMIC_INDEX_RE.search(node_id or ""))
-
-
 def _neighbor_dynamic(graph, node_id: str, incoming: bool) -> bool:
     neighbors = (graph.predecessors(node_id) if incoming
                  else graph.successors(node_id))
@@ -277,7 +272,7 @@ def _neighbor_dynamic(graph, node_id: str, incoming: bool) -> bool:
             return True
         edge = (graph.get_edge(other, node_id) if incoming
                 else graph.get_edge(node_id, other))
-        if edge is not None and _DYNAMIC_INDEX_RE.search(
+        if edge is not None and is_dynamic_index(
                 getattr(edge, "expression", "") or ""):
             return True
     return False
@@ -762,7 +757,7 @@ def _reconcile_exact_count(srcs: int, outcome, node_id: str | None = None,
         getattr(getattr(n, "kind", None), "name", "") == "CONST"
         for n in outcome.nodes if getattr(n, "id", None) in unique)
     if literals_only and outcome.unknown is None:
-        return srcs
+        return min(srcs, len(unique)) if srcs else len(unique)
     if srcs == 0 or exact_expands:
         return len(unique)
     return min(srcs, len(unique))
@@ -1098,18 +1093,8 @@ def resolution_fields(result: dict) -> dict:
 
 
 def _edge_condition_text(edge) -> str:
-    """[iter_318 / PLAN P22.1] 单条边的条件文本（优先 condition，退化 chain/effective）。"""
-    chain = getattr(edge, "condition_chain", None) or []
-    parts = [c.strip() for c in chain if c and c.strip()]
-    if len(parts) > 1:
-        # [iter_319] 嵌套 if/ternary: condition 只存最外层，chain 才是完整条件
-        return " && ".join(parts)
-    text = (getattr(edge, "condition", "") or "").strip()
-    if text:
-        return text
-    if parts:
-        return parts[0]
-    return (getattr(edge, "effective_condition", "") or "").strip()
+    """Single condition-text authority (bit_drivers.edge_condition_text)."""
+    return edge_condition_text(edge)
 
 
 # [iter_320 / PLAN P24.1] 多路径枚举上限：防止组合爆炸
@@ -1132,6 +1117,8 @@ def _build_condition_adjacency(graph, reverse: bool) -> dict[str, list[tuple[str
     for src, dst in graph.edges():
         for edge in graph.get_edges(src, dst):
             if not _condition_edges(edge):
+                continue
+            if edge_condition_truth(edge) is False:
                 continue
             if reverse:
                 adj.setdefault(src, []).append((dst, edge))
@@ -1182,10 +1169,27 @@ def _find_paths(node: str, root: str, back_adj: dict) -> tuple[list[list], bool]
     return paths, truncated
 
 
-def _path_condition(path: list, reverse: bool) -> tuple[str, list[str]]:
-    """一条路径的条件：path 是 node→root 的边序列；fanout 反向成 root→node。"""
+def _path_condition(path: list, reverse: bool) -> tuple[str | None, list[str]]:
+    """一条路径的条件：path 是 node→root 的边序列；fanout 反向成 root→node。
+
+    Returns ``(None, [])`` when any edge condition is provably false.  A path
+    whose every edge is provably true is unconditionally contributing: raw
+    path text is preserved while the selected condition text is empty.
+    """
     ordered = path if reverse else list(reversed(path))
-    parts = [c for c in (_edge_condition_text(e) for e in ordered) if c]
+    parts = []
+    all_true = True
+    for e in ordered:
+        truth = edge_condition_truth(e)
+        if truth is False:
+            return None, []
+        if truth is not True:
+            all_true = False
+        text = _edge_condition_text(e)
+        if text:
+            parts.append(text)
+    if all_true:
+        return "", parts
     combined = " && ".join(f"({c})" if len(parts) > 1 else c for c in parts)
     return combined, parts
 
@@ -1211,8 +1215,15 @@ def _direct_paths(graph, nid: str, eps: list[str], reverse: bool) -> list[dict]:
         for edge in graph.get_edges(src, dst):
             if getattr(edge.kind, "name", "") == "BIT_SELECT":
                 continue
+            truth = edge_condition_truth(edge)
+            if truth is False:
+                continue
             text = _edge_condition_text(edge)
-            paths.append({"condition": text, "path": [text] if text else []})
+            raw_path = [text] if text else []
+            if truth is True:
+                paths.append({"condition": "", "path": raw_path})
+            else:
+                paths.append({"condition": text, "path": raw_path})
     return paths
 
 
@@ -1307,10 +1318,19 @@ def attach_edge_conditions(graph, items: list[dict], endpoints: list[str | None]
             paths, truncated = _find_paths(nid, root, adj)
             for path in paths:
                 text, raw = _path_condition(path, reverse)
+                if text is None:
+                    continue
                 path_infos.append({"condition": text, "path": raw})
         if not path_infos:
             # depth=1，或位提升等图上无完整路径：回退直接边（不猜测路径）
             path_infos = _direct_paths(graph, nid, eps, reverse)
+            truncated = False
+        if not path_infos and nid and root and nid != root:
+            for conds in bit_virtual_condition_paths(graph, nid, root):
+                parts = [c for c in conds if c]
+                combined = " && ".join(
+                    f"({c})" if len(parts) > 1 else c for c in parts)
+                path_infos.append({"condition": combined, "path": parts})
             truncated = False
         for c in _apply_paths(item, path_infos, truncated):
             if c not in all_conditions:

@@ -66,8 +66,11 @@ def test_q03_fixed_shift_exact_and_constant_low_bit():
     assert set(ids) == {"top.a[0]"}
     assert outcome.unknown is None
     low_ids, low = _fanin("fixed_shift.sv", "top.y[0]")
-    assert low_ids == []
+    assert low_ids == ["1'b0"]
     assert low.unknown is None
+    low1_ids, low1 = _fanin("fixed_shift.sv", "top.y[1]")
+    assert low1_ids == ["1'b0"]
+    assert low1.unknown is None
 
 
 def test_p0_nested_concat_and_per_bit_projection():
@@ -97,9 +100,9 @@ def test_q03_arithmetic_shift_exact():
 
 def test_q04_driver_count_matches_empty_exact_subset():
     row = _row("shift_only.sv", "top.y[7]")
-    assert row["drivers"] == []
-    assert row["driver_count"] == 0
-    assert row["count"] == 0
+    assert [d["id"] for d in row["drivers"]] == ["1'b0"]
+    assert row["driver_count"] == 1
+    assert row["count"] == 1
     assert "query_unknown" not in row
 
 

@@ -144,8 +144,13 @@ def unknown_dict(unknown: QueryUnknown | None, *,
     if unknown is None:
         return None
     if unknown.kind in MARKER_ONLY_KINDS and not emit_marker_only:
-        return None
-    if unknown.kind not in NEW_QUERY_UNKNOWN_KINDS and not emit_marker_only:
+        # Chain-mismatch dynamic-index classification records its node as an
+        # explicit dependency and must surface; generic marker-only nodes carry
+        # no QueryUnknown object at all (golden-neutral).
+        if not (unknown.kind == DYNAMIC_INDEX_UNKNOWN
+                and unknown.dependencies):
+            return None
+    elif unknown.kind not in NEW_QUERY_UNKNOWN_KINDS and not emit_marker_only:
         return None
     return {
         "kind": unknown.kind,
@@ -917,6 +922,9 @@ def classify_node(graph, node_or_id) -> NodeLayout:
 
     chain = _classify_array_chain(graph, node)
     if chain is not None and chain.unknown is not None:
+        if marker == "dynamic_index":
+            return NodeLayout(
+                "unknown", make_unknown("dynamic_index", (node.id,)), marker)
         return chain
     if marker is not None:
         return NodeLayout("unknown", None, marker)

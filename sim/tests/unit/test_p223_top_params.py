@@ -58,16 +58,27 @@ def test_shared_resolver_returns_none_on_miss(tmp_path):
     assert session_ops.params_for_instance(tracer, "nope") is None
 
 
-def test_snapshot_mode_reports_live_source_limitation(tmp_path):
+def test_snapshot_mode_fresh_parity_and_legacy_limitation(tmp_path):
+    import json
     sv = write_sv(tmp_path, "p.sv", SV)
     env = {"SVQ_SNAPSHOT_DIR": str(tmp_path / "snaps"),
            "SVQ_CACHE_DIR": str(tmp_path / "cache")}
+    live_rc, live_data, _ = run_cli_raw("params", "top", "-f", sv, "--json")
+    assert live_rc == 0 and live_data["ok"] is True
     rc, saved, _ = run_cli_raw("snapshot", "save", sv, "--tag", "p",
                                "--json", env=env)
     assert rc == 0 and saved["ok"] is True
     rc, data, _ = run_cli_raw("params", "top", "--from-snapshot", "p",
                               "--json", env=env)
-    # Snapshot has no symbol bodies: explicit live-source error, never fabricated rows.
-    assert data["ok"] is False
-    assert "parameters" not in data
-    assert "live sources" in data["error"]
+    assert rc == 0 and data["ok"] is True
+    assert data["parameters"] == live_data["parameters"]
+    assert data["module_type"] == live_data["module_type"]
+    snap_path = tmp_path / "snaps" / "p.json"
+    snap = json.loads(snap_path.read_text())
+    snap.pop("instance_parameters", None)
+    (tmp_path / "snaps" / "legacy.json").write_text(json.dumps(snap))
+    rc, legacy, _ = run_cli_raw("params", "top", "--from-snapshot", "legacy",
+                                "--json", env=env)
+    assert legacy["ok"] is False
+    assert "parameters" not in legacy
+    assert "live sources" in legacy["error"]

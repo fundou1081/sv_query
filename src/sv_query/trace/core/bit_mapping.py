@@ -18,6 +18,13 @@ class SourceBit:
     bit: int
 
 
+@dataclass(frozen=True)
+class ConstBit:
+    """A folded constant output bit (e.g. ``1'b0`` shift fill)."""
+
+    token: str
+
+
 def _base_name(signal: str) -> str:
     name = signal.rsplit(".", 1)[-1]
     return name.split("[", 1)[0]
@@ -78,7 +85,7 @@ def _res_cast(expr, out_bit, source_filter):
         return _result(child, out_bit, source_filter)
     if child.width is not None and out_bit >= child.width:
         if child.op == "Literal" or not (expr.signed or child.signed):
-            return []  # known zero extension
+            return [ConstBit("1'b0")] if expr.width is not None else []
         return _result(child, child.width - 1, source_filter)
     return _result(child, out_bit, source_filter)
 
@@ -90,11 +97,16 @@ def _res_shift(expr, out_bit, source_filter):
     child = expr.children[0]
     left = expr.op in ("ShiftLeft", "ShiftLeftArithmetic")
     delta = out_bit - amount if left else out_bit + amount
+    in_width = (expr.width is None
+                or 0 <= out_bit < expr.width)
     if (expr.op == "ShiftRightArithmetic" and child.width is not None
             and delta >= child.width):
         if child.signed:
             return _result(child, child.width - 1, source_filter)
-        return []
+        return [ConstBit("1'b0")] if in_width else []
+    if child.width is not None and (delta < 0 or delta >= child.width):
+        # In-result-width fill position of a constant shift is 1'b0.
+        return [ConstBit("1'b0")] if in_width else []
     return _result(child, delta, source_filter)
 
 
@@ -135,6 +147,12 @@ def _res_binary(expr, out_bit, source_filter):
 def _res_ternary(expr, out_bit, source_filter):
     if len(expr.children) != 3:
         return None
+    from .query.constant_fold import constant_expr_truth
+    truth = constant_expr_truth(expr.children[0])
+    if truth is True:
+        return _result(expr.children[1], out_bit, source_filter)
+    if truth is False:
+        return _result(expr.children[2], out_bit, source_filter)
     left = _result(expr.children[1], out_bit, source_filter)
     right = _result(expr.children[2], out_bit, source_filter)
     if left is None or right is None:
@@ -159,9 +177,30 @@ def _result(expr: Expr, out_bit: int, source_filter: str | None):
     return handler(expr, out_bit, source_filter) if handler else None
 
 
+def _split_outcome(items):
+    if items is None:
+        return None, ()
+    sources = [it for it in items if isinstance(it, SourceBit)]
+    constants = [it.token for it in items if isinstance(it, ConstBit)]
+    return sources, tuple(constants)
+
+
+def output_source_bits_outcome(expr: Expr, out_bit: int, source: str):
+    """Return ``(sources, constants)`` for output bit ``out_bit``.
+
+    ``sources is None`` means unsupported mapping; ``([], ())`` means a
+    genuine no-dependency / literal-constant output.
+    """
+    return _split_outcome(_result(expr, out_bit, source))
+
+
 def output_source_bits(expr: Expr, out_bit: int, source: str) -> list[SourceBit] | None:
-    """Bits of ``source`` that determine output bit ``out_bit``."""
-    return _result(expr, out_bit, source)
+    """Legacy list-only adapter: bits of ``source`` determining ``out_bit``.
+
+    Folded constants are dropped for legacy graph-build callers.
+    """
+    sources, _constants = _split_outcome(_result(expr, out_bit, source))
+    return sources
 
 
 def _in_signal(expr, source, bit, offset):
@@ -258,6 +297,12 @@ def _in_binary(expr, source, bit, offset):
 def _in_ternary(expr, source, bit, offset):
     if len(expr.children) != 3:
         return None
+    from .query.constant_fold import constant_expr_truth
+    truth = constant_expr_truth(expr.children[0])
+    if truth is True:
+        return _input(expr.children[1], source, bit, offset)
+    if truth is False:
+        return _input(expr.children[2], source, bit, offset)
     left = _input(expr.children[1], source, bit, offset)
     right = _input(expr.children[2], source, bit, offset)
     if left is None or right is None:
