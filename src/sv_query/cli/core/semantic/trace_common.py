@@ -647,26 +647,34 @@ def _whole_target_needs_overrides(node, parent) -> bool:
             and not extra.get("packed_member") and not extra.get("array_element"))
 
 
-def _collect_override_facts(graph, node_id, srcs, unconditional) -> bool:
-    conditional = False
+def _override_bit_children(graph, node_id):
     for nid in list(graph.nodes()):
         cnode = graph.get_node(nid)
-        if cnode is None or getattr(cnode, "parent", None) != node_id:
-            continue
-        for osrc in graph.predecessors(nid):
-            for oedge in graph.get_edges(osrc, nid):
-                if oedge.kind != EdgeKind.DRIVER:
-                    continue
-                if (oedge.extra or {}).get("typed_applicability_parent"):
-                    continue
-                state = _folded_edge_conditional(oedge)
-                if state is None:
-                    continue
-                srcs.add(osrc)
-                if state:
-                    conditional = True
-                else:
-                    unconditional.add(osrc)
+        if cnode is not None and getattr(cnode, "parent", None) == node_id:
+            yield nid
+
+
+def _override_child_edges(graph, nid):
+    for osrc in graph.predecessors(nid):
+        for oedge in graph.get_edges(osrc, nid):
+            if (oedge.kind == EdgeKind.DRIVER
+                    and not (oedge.extra or {}).get(
+                        "typed_applicability_parent")):
+                yield osrc, oedge
+
+
+def _collect_override_facts(graph, node_id, srcs, unconditional) -> bool:
+    conditional = False
+    for nid in _override_bit_children(graph, node_id):
+        for osrc, oedge in _override_child_edges(graph, nid):
+            state = _folded_edge_conditional(oedge)
+            if state is None:
+                continue
+            srcs.add(osrc)
+            if state:
+                conditional = True
+            else:
+                unconditional.add(osrc)
     return conditional
 
 
@@ -749,25 +757,33 @@ def _stats_target_or_early(graph, node_id):
     return target.node.id, None
 
 
+def _literal_target_ids(graph, node_id: str) -> list[str]:
+    targets = [node_id]
+    prefix = node_id + "["
+    for nid in graph.nodes():
+        if nid[:len(prefix)] != prefix:
+            continue
+        node = graph.get_node(nid)
+        if node is not None and getattr(node, "parent", None) == node_id:
+            targets.append(nid)
+    return targets
+
+
+def _target_driver_identities(graph, dst: str):
+    for src in graph.predecessors(dst):
+        for edge in graph.get_edges(src, dst):
+            if edge.kind == EdgeKind.DRIVER:
+                identity = assignment_identity(edge)
+                if identity is not None:
+                    yield identity
+
+
 def _literal_assignment_identities(graph, node_id: str | None) -> int:
     if graph is None or not node_id:
         return 0
     identities = set()
-    targets = [node_id]
-    prefix = node_id + "["
-    for nid in graph.nodes():
-        if nid[:len(prefix)] == prefix:
-            node = graph.get_node(nid)
-            if node is not None and getattr(node, "parent", None) == node_id:
-                targets.append(nid)
-    for dst in targets:
-        for src in graph.predecessors(dst):
-            for edge in graph.get_edges(src, dst):
-                if edge.kind != EdgeKind.DRIVER:
-                    continue
-                identity = assignment_identity(edge)
-                if identity is not None:
-                    identities.add(identity)
+    for dst in _literal_target_ids(graph, node_id):
+        identities.update(_target_driver_identities(graph, dst))
     return len(identities)
 
 
@@ -793,17 +809,25 @@ def _reconcile_exact_count(srcs: int, outcome, node_id: str | None = None,
         unique.discard(node_id)
     if not unique:
         return srcs
-    literals_only = all(
-        getattr(getattr(n, "kind", None), "name", "") == "CONST"
-        for n in outcome.nodes if getattr(n, "id", None) in unique)
-    if literals_only and outcome.unknown is None:
-        identities = _literal_assignment_identities(graph, node_id)
-        if identities <= 1:
-            return min(srcs, len(unique)) if srcs else len(unique)
-        return srcs
+    if _all_const_exact(outcome, unique) and outcome.unknown is None:
+        return _literal_exact_count(srcs, len(unique), node_id, graph)
     if srcs == 0 or exact_expands:
         return len(unique)
     return min(srcs, len(unique))
+
+
+def _all_const_exact(outcome, unique) -> bool:
+    return all(
+        getattr(getattr(n, "kind", None), "name", "") == "CONST"
+        for n in outcome.nodes if getattr(n, "id", None) in unique)
+
+
+def _literal_exact_count(srcs: int, unique_count: int,
+                         node_id: str | None, graph) -> int:
+    identities = _literal_assignment_identities(graph, node_id)
+    if identities <= 1:
+        return min(srcs, unique_count) if srcs else unique_count
+    return srcs
 
 
 def _is_multi_bit_node(node) -> bool:

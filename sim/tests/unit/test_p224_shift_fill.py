@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from sim.tests.unit.p223_helpers import ROOT, run_cli, write_sv
+from sv_query.trace.unified_tracer import UnifiedTracer
 
 
 def _row(sv: str, sig: str) -> dict:
@@ -68,8 +70,6 @@ endmodule
 
 
 def test_out_of_result_width_query_stays_empty(tmp_path):
-    from sv_query.trace.unified_tracer import UnifiedTracer
-    from pathlib import Path
     sv = write_sv(tmp_path, "oor.sv", """module top(input logic [7:0] a,
   output logic [7:0] yshl);
   assign yshl = a << 2;

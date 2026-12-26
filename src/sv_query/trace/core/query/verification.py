@@ -503,22 +503,63 @@ def _verify_constant_driver(tracer, claim, sid, did, depth):
                           "actual_drivers": sorted(drivers)[:50]}])
 
 
+def _resolve_verify_targets(graph, claim: dict, sig, drv, resolve):
+    starget = _target_from_resolve(graph, sig, resolve)
+    error = _target_unknown_claim(claim, starget)
+    if error is not None:
+        return None, None, error
+    dtarget = _target_from_resolve(graph, drv, resolve)
+    error = _target_unknown_claim(claim, dtarget)
+    if error is not None:
+        return None, None, error
+    return starget, dtarget, None
+
+
+def _claim_depth(claim: dict) -> int | None:
+    return None if claim.get("transitive") else 1
+
+
+def _is_query_const_driver(drv, dtarget) -> bool:
+    from .constant_fold import is_constant_id as _is_const
+    return (_is_const(str(drv)) and dtarget.node is not None
+            and getattr(dtarget.node, "kind", None) == NodeKind.CONST)
+
+
+def _control_edge_result(graph, claim: dict, sid: str, did: str) -> dict | None:
+    if not _control_edge_between(graph, did, sid):
+        return None
+    return claim_result(
+        claim, "contradicted",
+        reason=f"{did} is a clock/reset control edge, not a data driver of {sid}",
+        counterevidence=[{"kind": "control_edge", "signal": sid,
+                          "source": did}])
+
+
+def _final_verify_result(tracer, graph, claim: dict, sid: str, did: str,
+                         depth, snode, dnode) -> dict:
+    early, drivers = _claim_projection(graph, tracer, claim, sid, did, depth)
+    if early is not None:
+        return early
+    matched = _driver_membership_result(
+        graph, claim, sid, did, drivers, depth, snode, dnode)
+    if matched is not None:
+        return matched
+    return claim_result(claim, "contradicted",
+                        reason=f"{did} is not in fanin({sid}, depth={depth})",
+                        counterevidence=[{"kind": "fanin", "signal": sid,
+                                          "actual_drivers": sorted(drivers)[:50]}])
+
+
 def verify_driver(tracer, graph, claim: dict, resolve) -> dict:
     sig, drv = claim.get("signal"), claim.get("driver")
     if not sig or not drv:
         return claim_result(claim, "unknown", reason="claim requires signal + driver")
-    starget = _target_from_resolve(graph, sig, resolve)
-    error = _target_unknown_claim(claim, starget)
+    starget, dtarget, error = _resolve_verify_targets(
+        graph, claim, sig, drv, resolve)
     if error is not None:
         return error
-    dtarget = _target_from_resolve(graph, drv, resolve)
-    error = _target_unknown_claim(claim, dtarget)
-    if error is not None:
-        return error
-    depth = None if claim.get("transitive") else 1
-    from .constant_fold import is_constant_id as _is_const
-    if _is_const(str(drv)) and dtarget.node is not None and (
-            getattr(dtarget.node, "kind", None) == NodeKind.CONST):
+    depth = _claim_depth(claim)
+    if _is_query_const_driver(drv, dtarget):
         return _verify_constant_driver(
             tracer, claim, starget.node.id, dtarget.node.id, depth)
     q7 = _q7_contract_claim(graph, claim, starget, dtarget)
@@ -528,25 +569,11 @@ def verify_driver(tracer, graph, claim: dict, resolve) -> dict:
     if error is not None:
         return error
     sid, did = starget.node.id, dtarget.node.id
-    if _control_edge_between(graph, did, sid):
-        return claim_result(
-            claim, "contradicted",
-            reason=f"{did} is a clock/reset control edge, not a data driver of {sid}",
-            counterevidence=[{"kind": "control_edge", "signal": sid,
-                              "source": did}])
-    depth = None if claim.get("transitive") else 1
-    early, drivers = _claim_projection(graph, tracer, claim, sid, did, depth)
-    if early is not None:
-        return early
-    matched = _driver_membership_result(
-        graph, claim, sid, did, drivers, depth,
-        starget.node, dtarget.node)
-    if matched is not None:
-        return matched
-    return claim_result(claim, "contradicted",
-                        reason=f"{did} is not in fanin({sid}, depth={depth})",
-                        counterevidence=[{"kind": "fanin", "signal": sid,
-                                          "actual_drivers": sorted(drivers)[:50]}])
+    control = _control_edge_result(graph, claim, sid, did)
+    if control is not None:
+        return control
+    return _final_verify_result(
+        tracer, graph, claim, sid, did, depth, starget.node, dtarget.node)
 
 
 def _driver_membership_result(graph, claim, sid, did, drivers, depth,

@@ -1519,114 +1519,205 @@ class SignalTraversal(ExprBitMapper):
             scope_prefix=scope_prefix, bit_index=bit_index,
             unknowns=unknowns, bit_context=bit_context))
 
+    def _loads_target_ready(self, signal_id: str,
+                            unknowns: list | None) -> bool:
+        if signal_id not in self.graph.nodes():
+            return False
+        node = self.graph.get_node(signal_id)
+        if node is not None and node.kind == NodeKind.CONST:
+            return False
+        layout = classify_node(self.graph, signal_id)
+        if _load_unknown_blocks(layout):
+            _record_unknown(unknowns, layout.unknown.kind,
+                            layout.unknown.dependencies)
+            return False
+        if layout.unknown is not None:
+            _record_unknown(unknowns, layout.unknown.kind,
+                            layout.unknown.dependencies)
+        return True
+
+    def _resolve_load_bit_index(self, signal_id: str,
+                                bit_index: int | None,
+                                bit_context: bool) -> int | None:
+        if bit_index is not None or not bit_context:
+            return bit_index
+        resolved = self._bit_index_of(signal_id)
+        if resolved is not None:
+            return resolved
+        return target_bit_for_projection(self.graph, signal_id)
+
     def _find_loads_gen(self, signal_id: str, allowed_kinds: set | None = None,
                         allow_cross_module: bool = True,
                         scope_prefix: str | None = None,
                         bit_index: int | None = None,
                         unknowns: list | None = None,
                         bit_context: bool = True):
-        if signal_id not in self.graph.nodes():
+        if not self._loads_target_ready(signal_id, unknowns):
             return []
-        _node = self.graph.get_node(signal_id)
-        if _node is not None and _node.kind == NodeKind.CONST:
-            return []
-        layout = classify_node(self.graph, signal_id)
-        if _load_unknown_blocks(layout):
-            _record_unknown(unknowns, layout.unknown.kind, layout.unknown.dependencies)
-            return []
-        if layout.unknown is not None:
-            _record_unknown(unknowns, layout.unknown.kind, layout.unknown.dependencies)
-        if bit_index is None and bit_context:
-            bit_index = self._bit_index_of(signal_id)
-            if bit_index is None:
-                bit_index = target_bit_for_projection(self.graph, signal_id)
-
+        bit_index = self._resolve_load_bit_index(
+            signal_id, bit_index, bit_context)
         loads = []
         seen_ids = set()
         if allowed_kinds is None:
             allowed_kinds = set(DATA_EDGE_KINDS)
+        self._collect_direct_loads(
+            signal_id, allowed_kinds, scope_prefix, bit_index, unknowns,
+            loads, seen_ids)
+        if bit_index is not None:
+            self._collect_parent_driver_loads(
+                signal_id, bit_index, scope_prefix, unknowns,
+                loads, seen_ids)
+        yield self._dynamic_child_loads_gen(
+            signal_id, allowed_kinds, allow_cross_module, scope_prefix,
+            unknowns, loads, seen_ids)
+        if bit_index is None:
+            yield self._static_child_loads_gen(
+                signal_id, allowed_kinds, allow_cross_module, scope_prefix,
+                unknowns, loads, seen_ids)
+        return loads
 
+    def _skip_conditional_edge(self, edge) -> bool:
+        return (edge is not None and edge.kind == EdgeKind.DRIVER
+                and edge_condition_truth(edge) is False)
+
+    def _bit_mapped_driver_edge(self, edge, bit_index: int | None) -> bool:
+        return (bit_index is not None and edge is not None
+                and edge.kind == EdgeKind.DRIVER
+                and self._load_edge_maps_bit(edge))
+
+    def _append_unique_load(self, node_id: str, scope_prefix: str | None,
+                            loads: list, seen_ids: set) -> None:
+        node = self.graph.get_node(node_id)
+        if (node is None or node.id in seen_ids
+                or not self._in_scope(node.id, scope_prefix)):
+            return
+        loads.append(node)
+        seen_ids.add(node.id)
+
+    def _append_direct_load(self, signal_id: str, succ: str, edge,
+                            scope_prefix: str | None,
+                            loads: list, seen_ids: set) -> None:
+        node = self.graph.get_node(succ)
+        if (node and edge is not None and edge.source is None
+                and self._structural_concat_child_covers(signal_id, succ)):
+            return
+        if (node and node.id not in seen_ids
+                and self._in_scope(node.id, scope_prefix)):
+            loads.append(node)
+            seen_ids.add(node.id)
+
+    def _collect_concat_mapped_load(self, succ: str, edge,
+                                    bit_index: int,
+                                    scope_prefix: str | None,
+                                    loads: list, seen_ids: set) -> None:
+        mapped, _kind = self._expr_dst_bits_outcome(edge, bit_index)
+        if mapped and len(set(mapped)) > 1:
+            self._append_unique_load(succ, scope_prefix, loads, seen_ids)
+
+    def _collect_projected_bit_loads(self, succ: str, edge,
+                                     bit_index: int,
+                                     scope_prefix: str | None,
+                                     unknowns: list | None,
+                                     loads: list, seen_ids: set) -> None:
+        mapped, kind = self._expr_dst_bits_outcome(edge, bit_index)
+        if mapped is None:
+            dep = [succ] if succ in self.graph.nodes() else []
+            _record_unknown(unknowns,
+                            kind or "legacy_expression_mapping", dep)
+            return
+        if not mapped:
+            return
+        missing = [m for m in mapped if self.graph.get_node(m) is None]
+        if missing:
+            dep = [succ] if succ in self.graph.nodes() else []
+            _record_unknown(unknowns, "bit_node_missing", dep)
+        for mapped_id in mapped:
+            self._append_unique_load(
+                mapped_id, scope_prefix, loads, seen_ids)
+
+    def _collect_mapped_bit_load(self, succ: str, edge, bit_index: int,
+                                 scope_prefix: str | None,
+                                 unknowns: list | None,
+                                 loads: list, seen_ids: set) -> None:
+        if self._is_concat_expression_edge(edge):
+            self._collect_concat_mapped_load(
+                succ, edge, bit_index, scope_prefix, loads, seen_ids)
+            return
+        self._collect_projected_bit_loads(
+            succ, edge, bit_index, scope_prefix, unknowns, loads, seen_ids)
+
+    def _collect_direct_loads(self, signal_id: str, allowed_kinds: set,
+                              scope_prefix: str | None,
+                              bit_index: int | None,
+                              unknowns: list | None,
+                              loads: list, seen_ids: set) -> None:
         for succ in self.graph.successors(signal_id):
             if succ == signal_id:
                 continue
             edge = self.graph.get_edge(signal_id, succ)
             if edge and edge.kind not in allowed_kinds:
                 continue
-
-            if edge is not None and edge.kind == EdgeKind.DRIVER:
-                if edge_condition_truth(edge) is False:
-                    continue
-            if (bit_index is not None and edge is not None
-                    and edge.kind == EdgeKind.DRIVER
-                    and self._load_edge_maps_bit(edge)):
-                if self._is_concat_expression_edge(edge):
-                    mapped, _kind = self._expr_dst_bits_outcome(edge, bit_index)
-                    if mapped and len(set(mapped)) > 1:
-                        node = self.graph.get_node(succ)
-                        if (node is not None and node.id not in seen_ids
-                                and self._in_scope(node.id, scope_prefix)):
-                            loads.append(node)
-                            seen_ids.add(node.id)
-                    continue
-                mapped, kind = self._expr_dst_bits_outcome(edge, bit_index)
-                if mapped is None:
-                    dep = [succ] if succ in self.graph.nodes() else []
-                    _record_unknown(unknowns, kind or "legacy_expression_mapping", dep)
-                    continue
-                if mapped:
-                    missing = [m for m in mapped if self.graph.get_node(m) is None]
-                    if missing:
-                        dep = [succ] if succ in self.graph.nodes() else []
-                        _record_unknown(unknowns, "bit_node_missing", dep)
-                    for m in mapped:
-                        n = self.graph.get_node(m)
-                        if n is not None and n.id not in seen_ids and self._in_scope(
-                                n.id, scope_prefix):
-                            loads.append(n)
-                            seen_ids.add(n.id)
-                    continue
-                # An accepted IR that maps this bit to nothing (e.g. `a & 0`)
-                # means the source bit has no dependent load; never fall back
-                # to the coarse destination.
+            if self._skip_conditional_edge(edge):
                 continue
-
-            node = self.graph.get_node(succ)
-            if (node and edge is not None and edge.source is None
-                    and self._structural_concat_child_covers(signal_id, succ)):
+            if self._bit_mapped_driver_edge(edge, bit_index):
+                self._collect_mapped_bit_load(
+                    succ, edge, bit_index, scope_prefix, unknowns,
+                    loads, seen_ids)
                 continue
-            if node and node.id not in seen_ids and self._in_scope(node.id, scope_prefix):
+            self._append_direct_load(
+                signal_id, succ, edge, scope_prefix, loads, seen_ids)
+
+    def _parent_load_bit(self, signal_id: str, bit_index: int) -> int:
+        node = self.graph.get_node(signal_id)
+        if (node is not None and (node.extra or {}).get("packed_member")
+                and node.parent_bit_start is not None):
+            return (min(node.parent_bit_start, node.parent_bit_end)
+                    + bit_index)
+        return bit_index
+
+    def _append_parent_mapped_loads(self, pedge, mapped,
+                                    scope_prefix: str | None,
+                                    unknowns: list | None,
+                                    loads: list, seen_ids: set) -> None:
+        for did in mapped:
+            if did in seen_ids:
+                continue
+            node = self.graph.get_node(did)
+            if node is None:
+                dep = [pedge.dst] if pedge.dst in self.graph.nodes() else []
+                _record_unknown(unknowns, "bit_node_missing", dep)
+                continue
+            if self._in_scope(node.id, scope_prefix):
                 loads.append(node)
                 seen_ids.add(node.id)
 
-        if bit_index is not None:
-            for _succ, pedge in self._parent_driver_loads(signal_id):
-                if edge_condition_truth(pedge) is False:
-                    continue
-                if has_typed_child_for_load(self.graph, signal_id, pedge):
-                    continue
-                _node = self.graph.get_node(signal_id)
-                _rel = bit_index
-                if (_node is not None and (_node.extra or {}).get("packed_member")
-                        and _node.parent_bit_start is not None):
-                    _rel = min(_node.parent_bit_start, _node.parent_bit_end) + bit_index
-                mapped, kind = self._expr_dst_bits_outcome(pedge, _rel)
-                if mapped is None:
-                    dep = [pedge.dst] if pedge.dst in self.graph.nodes() else []
-                    _record_unknown(unknowns, kind or "legacy_expression_mapping", dep)
-                    continue
-                if not mapped:
-                    continue
-                for did in mapped:
-                    if did in seen_ids:
-                        continue
-                    node = self.graph.get_node(did)
-                    if node is None:
-                        dep = [pedge.dst] if pedge.dst in self.graph.nodes() else []
-                        _record_unknown(unknowns, "bit_node_missing", dep)
-                        continue
-                    if self._in_scope(node.id, scope_prefix):
-                        loads.append(node)
-                        seen_ids.add(node.id)
+    def _collect_parent_driver_loads(self, signal_id: str,
+                                     bit_index: int,
+                                     scope_prefix: str | None,
+                                     unknowns: list | None,
+                                     loads: list, seen_ids: set) -> None:
+        for _succ, pedge in self._parent_driver_loads(signal_id):
+            if edge_condition_truth(pedge) is False:
+                continue
+            if has_typed_child_for_load(self.graph, signal_id, pedge):
+                continue
+            rel = self._parent_load_bit(signal_id, bit_index)
+            mapped, kind = self._expr_dst_bits_outcome(pedge, rel)
+            if mapped is None:
+                dep = [pedge.dst] if pedge.dst in self.graph.nodes() else []
+                _record_unknown(unknowns,
+                                kind or "legacy_expression_mapping", dep)
+                continue
+            if not mapped:
+                continue
+            self._append_parent_mapped_loads(
+                pedge, mapped, scope_prefix, unknowns, loads, seen_ids)
+
+    def _dynamic_child_loads_gen(self, signal_id: str, allowed_kinds: set,
+                                 allow_cross_module: bool,
+                                 scope_prefix: str | None,
+                                 unknowns: list | None,
+                                 loads: list, seen_ids: set):
         for child in self._dynamic_element_children(signal_id):
             sub = yield self._find_loads_gen(
                 child, allowed_kinds=allowed_kinds,
@@ -1637,21 +1728,25 @@ class SignalTraversal(ExprBitMapper):
                 if node.id not in seen_ids:
                     loads.append(node)
                     seen_ids.add(node.id)
-        if bit_index is None:
-            for child in self._static_slice_children(signal_id):
-                sub = yield self._find_loads_gen(
-                    child, allowed_kinds=allowed_kinds,
-                    allow_cross_module=allow_cross_module,
-                    scope_prefix=scope_prefix, bit_index=None,
-                    unknowns=unknowns, bit_context=False)
-                for node in sub:
-                    projected = self._project_load_to_bus(node.id, signal_id)
-                    pnode = self.graph.get_node(projected)
-                    if (pnode is not None and pnode.id not in seen_ids
-                            and self._in_scope(pnode.id, scope_prefix)):
-                        loads.append(pnode)
-                        seen_ids.add(pnode.id)
-        return loads
+
+    def _static_child_loads_gen(self, signal_id: str, allowed_kinds: set,
+                                allow_cross_module: bool,
+                                scope_prefix: str | None,
+                                unknowns: list | None,
+                                loads: list, seen_ids: set):
+        for child in self._static_slice_children(signal_id):
+            sub = yield self._find_loads_gen(
+                child, allowed_kinds=allowed_kinds,
+                allow_cross_module=allow_cross_module,
+                scope_prefix=scope_prefix, bit_index=None,
+                unknowns=unknowns, bit_context=False)
+            for node in sub:
+                projected = self._project_load_to_bus(node.id, signal_id)
+                pnode = self.graph.get_node(projected)
+                if (pnode is not None and pnode.id not in seen_ids
+                        and self._in_scope(pnode.id, scope_prefix)):
+                    loads.append(pnode)
+                    seen_ids.add(pnode.id)
 
     def _collect_all_loads(self, signal_id: str, max_depth: int | None = None,
                            allowed_kinds: set | None = None,
