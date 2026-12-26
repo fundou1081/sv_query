@@ -219,10 +219,14 @@ Unresolved endpoints and unsupported claim types return `unknown`, not false.
 A claim missing a required field (or with a non-string field) is a request error
 `E_INVALID_REQUEST`, not an `unknown` verdict.
 
-`verify consistency --checks`: absent = all three checks in canonical order
-(`reciprocity,bit_mapping,connection`); explicit empty (`""`/`[]`/`null`) =
-verify nothing (`verified:false`, `coverage_complete:false`); unknown names are
-`unknown` rows (`ok:true`, `verified:false`). CLI and session share one parser.
+`verify consistency --checks` **input tokens** are `reciprocity,bit,connection`
+(canonical order; the result row for the `bit` check is named `bit_mapping`).
+CLI: absent = all three checks; `--checks ""` (empty string) = verify nothing
+(`verified:false`, `coverage_complete:false`). CLI has no JSON array/null option:
+`--checks "[]"` / `--checks null` are literal tokens → `unknown` rows. Session
+request: absent = all three; `checks: []` / `null` = verify nothing. Unknown
+names are `unknown` rows (`ok:true`, `verified:false`). CLI and session share
+one parser/summary.
 
 `params <path>` also resolves a top-module name in live mode; snapshot mode has
 no symbol bodies and reports an explicit live-source limitation instead of

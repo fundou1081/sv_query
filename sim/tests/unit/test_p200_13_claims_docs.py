@@ -19,7 +19,7 @@ def test_a27_claim_rows_match_evidence():
     assert "E_ELABORATION_FAILED" in _row("C-26")
     assert "38" in _row("C-39")
     assert "test_p200_08_query_service.py" in _row("C-58")
-    assert "scanner 2530 findings/10 allowed/0 new" in _row("C-104")
+    assert "scanner 2532 findings/10 allowed/0 new" in _row("C-104")
 
     sys.path.insert(0, str(ROOT / "tools"))
     import check_core_except as gate
@@ -39,9 +39,10 @@ def test_a27_scanner_count_matches_claim():
     # membership scans; no new findings, no allowlist additions).
     # [P219] 2543 -> 2542: graph_version absent-vs-null sentinel replaces a
     # string-membership scan (no new findings, no allowlist additions).
-    # [P223] 2539 -> 2530: consolidated checks parsing/required-arg paths drop
-    # 9 legacy string-method hits; no new findings, no allowlist additions.
-    assert len(data["findings"]) == 2530
+    # [P223] 2539 -> 2532: consolidated paths drop 9 legacy string-method hits
+    # and checks tokenisation stays in its baselined consistency_cmd context;
+    # no new findings, no allowlist additions.
+    assert len(data["findings"]) == 2532
 
 
 def test_a27_paths_and_filelist_wording():

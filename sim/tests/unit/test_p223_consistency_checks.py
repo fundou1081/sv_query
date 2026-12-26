@@ -112,3 +112,15 @@ def test_unknown_check_is_unknown_row_not_error(tmp_path):
     assert cli == ses
     assert cli[2] == ["bogus"]
     assert cli[0] is False
+
+
+def test_cli_params_echo_uses_input_token_vocabulary(tmp_path):
+    sv = write_sv(tmp_path, "t.sv", SV)
+    bit = run_cli("verify", "consistency", "--checks", "bit", "-f", sv)
+    assert bit["params"]["checks"] == ["bit"]
+    assert [c["check"] for c in bit["result"]["checks"]] == ["bit_mapping"]
+    ordered = run_cli("verify", "consistency", "--checks",
+                      "connection,reciprocity", "-f", sv)
+    assert ordered["params"]["checks"] == ["reciprocity", "connection"]
+    empty = run_cli("verify", "consistency", "--checks", "", "-f", sv)
+    assert empty["params"]["checks"] == []

@@ -283,10 +283,12 @@ member：`id/name/kind/module/width`；instance：`id/name/kind/module/width`。
 - **snapshot 不存在**：统一为 `error_code=E_SNAPSHOT_NOT_FOUND`（`retryable=false`），
   覆盖 `snapshot list/compare/delete`、`--from-snapshot` 以及 live
   `GraphSession`/`session --serve`；不再混用 `E_INVALID_REQUEST`/`E_INVALID_INPUT`。
-- **verify consistency checks**：缺失 = 三个检查（规范顺序
-  `reciprocity,bit_mapping,connection`）；显式空（`""`/`[]`/`null`）= 不验证
-  （`verified=false`、`coverage_complete=false`）；未知名字是 `unknown` 行；
-  CLI 与 session 共用同一解析与 summary（P223 B12）。
+- **verify consistency checks**：接受输入 token `reciprocity,bit,connection`（规范
+  顺序；结果行中 `bit` 检查的 `check` 名为 `bit_mapping`）。CLI 缺省 = 三个检查，
+  `--checks ""` = 不验证；CLI 的 `--checks "[]"` / `--checks null` 是字面 token →
+  `unknown` 行。session 缺省 = 三个检查，`checks: []` / `null` = 不验证；未知名字是
+  `unknown` 行；CLI 与 session 共用同一解析与 summary（P223 B12）。
+  `params.checks` 回显规范化后的请求输入 token（`--checks bit` → `["bit"]`）。
 - **claim 必填字段**：`CLAIM_REQUIRED_FIELDS`（driver `signal,driver`；path
   `from,to`；connection `instance,port,internal`；bit `target,source`）缺失或非
   字符串 → `E_INVALID_REQUEST`（CLI 与 session），不再是 `ok=true/unknown`。

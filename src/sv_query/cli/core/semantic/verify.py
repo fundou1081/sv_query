@@ -121,7 +121,12 @@ def consistency_cmd(
         tracer = _build(file, filelist, log_level, from_snapshot=from_snapshot,
                         preprocess_macros=preprocess_macros)
         graph = tracer.get_graph()
-        from sv_query.trace.core.query.session_ops import verify_consistency
+        from sv_query.trace.core.query.session_ops import (
+            parse_consistency_checks,
+            verify_consistency,
+        )
+        wanted = [c.strip() for c in checks.split(",") if c.strip()]
+        wanted = parse_consistency_checks(wanted)
         if signal:
             r = resolve_signal(graph, signal)
             if not r["ok"]:
@@ -136,8 +141,7 @@ def consistency_cmd(
                 _emit(data, json_output, pretty)
                 raise typer.Exit(code=1)
         summary = verify_consistency(
-            tracer, checks=checks, signal=signal, max_nodes=max_nodes, full=full)
-        wanted = [c["check"] for c in summary["checks"]]
+            tracer, checks=wanted, signal=signal, max_nodes=max_nodes, full=full)
         data = {
             "ok": True,
             "command": "verify_consistency",

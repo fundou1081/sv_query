@@ -455,12 +455,12 @@ JSON_CONTRACT = {
             "desc": "exact bit/range query whose exact drivers/loads include a bus/constant node; false for whole-bus and UNKNOWN rows",
         },
         "top_modules": {
-            "type": "array<string>",
-            "desc": "compiled top modules (requires --top if multiple for bit fallback)",
+            "type": "array<string>|null",
+            "desc": "compiled top modules; null when a legacy snapshot lacks top metadata (unknown, not empty)",
         },
         "top_ambiguous": {
-            "type": "boolean",
-            "desc": "multiple tops and no --top; use --top for an explicit scope",
+            "type": "boolean|null",
+            "desc": "multiple tops and no --top; null when top metadata is unavailable (legacy snapshot)",
         },
         "bit_fallback": {
             "type": "boolean",

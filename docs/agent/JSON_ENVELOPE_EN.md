@@ -73,12 +73,17 @@ additive; existing `ok`/`error`/`error_code` semantics do not change.
 
 ## Consistency checks (`verify consistency`)
 
-- absent `--checks` / request key: all three checks in canonical order
-  `reciprocity, bit_mapping, connection`;
-- explicit empty (`--checks ""`, `[]`, `null`): verify nothing →
+- accepted **input tokens** (canonical order): `reciprocity,bit,connection`;
+  the `bit` check produces a result row whose `check` name is `bit_mapping`;
+- absent `--checks` / request key: all three checks; session `checks: []` /
+  `null` and CLI `--checks ""` verify nothing →
   `verified=false`, `coverage_complete=false`, `checks=[]`;
+- CLI has no JSON-typed option: `--checks "[]"` / `--checks null` are literal
+  unknown tokens → `unknown` rows, not empty;
 - unknown check names are `unknown` rows (not an operational error; `ok=true`,
   `verified=false`);
+- `params.checks` echoes the canonicalised request input tokens (e.g.
+  `--checks bit` → `["bit"]`), never result-row names;
 - CLI and session embed the same parser/summary formula (P223 B12).
 - Ambiguity / unresolved `--signal` remains a structured failure (`rc=1`) with
   `E_SIGNAL_AMBIGUOUS` / `E_SIGNAL_NOT_FOUND`.
