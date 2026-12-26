@@ -111,6 +111,7 @@
 | [dev/P222_PRACTICAL_AUDIT_FIXES.md](dev/P222_PRACTICAL_AUDIT_FIXES.md) | **P222**: practical-use audit P0/P1 fixes — CLOSED; P223 low-risk current |
 | [dev/P223_LOW_RISK_TRIAGE_HARDENING.md](dev/P223_LOW_RISK_TRIAGE_HARDENING.md) | **P223**: low-risk triage + hardening — CLOSED; P224 deferred current |
 | [dev/P224_DEFERRED_RESIDUALS.md](dev/P224_DEFERRED_RESIDUALS.md) | **P224**: deferred semantic residuals — design r1; design review pending |
+| [validation/reviews/2026-12-26_abbcedec_p224_design.md](validation/reviews/2026-12-26_abbcedec_p224_design.md) | **P224 design review r1**: NOT READY; P0=0/P1=5/P2=8 |
 | [validation/reviews/2026-12-25_b3b44f26_p223_design.md](validation/reviews/2026-12-25_b3b44f26_p223_design.md) | **P223 design review r1**: NOT READY; P0=0/P1=1/P2=8 |
 | [validation/reviews/2026-12-25_8a119767_p223_design_rereview.md](validation/reviews/2026-12-25_8a119767_p223_design_rereview.md) | **P223 design re-review r2**: READY WITH CAVEATS; P0=0/P1=0/P2=2; gate open |
 | [validation/reviews/2026-12-26_3ecdca6a_p223_wip.md](validation/reviews/2026-12-26_3ecdca6a_p223_wip.md) | **P223 WIP review**: READY WITH CAVEATS; P0=0/P1=0/P2=4; small cleanup, full canonical pending |
