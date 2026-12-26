@@ -206,7 +206,7 @@ coverage: {mode, checked, total, truncated, reason}
 `driver_count` 是**不同 exact driver 的去重数量，排除目标/自身节点**。
 自驱动行（`assign y = y | a`）保留 driver 列表 `[top.a, top.y]`（长度 2），
 但 `driver_count = 1`；因此 `driver_count` 与 `len(drivers)` 不保证相等，
-自环场景必须分别断言。未知/全常量保守子集保留结构计数（`srcs`）；concat 的
+自环场景必须分别断言。普通精确路径仍以 `min(structural srcs, distinct exact)` 为上限，literal-only 数值保留；仅当多比特目标的直接 driver source 是 bit-select 并经 parent bus 展开时使用 distinct exact（deep `y=s[3]` → 3）。未知/全常量保守子集保留结构计数（`srcs`）；concat 的
 切片+位粒度去重留待 P224 B04。
 
 ---

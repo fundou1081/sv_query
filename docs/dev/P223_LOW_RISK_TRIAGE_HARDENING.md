@@ -611,3 +611,6 @@ dedicated ambiguity rows.
 | **P3 path citations** | **Closed:** corrected `trace/core/builder/passes/instances.py`, `trace_common.py:1413`, `src/sv_query/trace/core/bit_mapping.py`, and the `trace.py` params-block anchors. |
 | **P3 parity observations** | **Closed:** §10 records the three audit parity observations as documented/not-defects, out of P223 scope. |
 | **Scope/size recommendation** | **Closed:** §7 now pre-commits Phase 2 to P224 on the first Phase-1 P0/P1 (not only after two rounds), and isolates B22 last for fingerprint/bump quarantine. |
+
+
+**Closure correction (2026-12-26)**: Q04 implementation keeps `min(structural srcs, distinct exact)` after self-exclusion and literal-only multiplicity; it uses distinct exact only when a multi-bit target direct driver source is a bit-select expanded through its parent bus. The earlier “no min” wording is superseded by the full-canonical fix and C-265.

@@ -74,3 +74,6 @@ Residual P2s from WIP delta review (owned by P223):
 - P222-B22 `_drop_orphan_node` does not check node.parent references.
 - P222-B23 A08 unknown payload hardcodes `truncated=False`.
 Also add P223: docs/INDEX P222 row, C-259 wording (fixed now), closure note.
+
+
+P223 closure deferred ownership: P224 (B01/B03–B06/B08/B21 + B02 snapshot top-params). P223 selected fixes and prior P221 residuals closed.
