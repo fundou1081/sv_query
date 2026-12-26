@@ -4,9 +4,8 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
-from pathlib import Path
 
-from sim.tests.unit.p223_helpers import ROOT, FIX_MIN3, run_cli_raw
+from sim.tests.unit.p223_helpers import FIX_MIN3, ROOT, run_cli_raw
 
 
 def _run_with_rc(*args: str) -> tuple[int, dict]:

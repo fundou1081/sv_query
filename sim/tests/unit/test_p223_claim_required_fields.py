@@ -5,10 +5,9 @@ import json
 
 import pytest
 
+from sim.tests.unit.p223_helpers import run_cli_raw, write_sv
 from sv_query import Session
 from sv_query.graph_session import GraphSession
-
-from sim.tests.unit.p223_helpers import run_cli_raw, write_sv
 
 SV = ("module top(input logic a, output logic y);\n"
       "  assign y = a;\n"

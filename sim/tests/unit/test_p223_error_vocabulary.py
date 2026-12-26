@@ -1,8 +1,6 @@
 """P223 P221-vocab/C07: error vocabulary completeness + no literal target code."""
 from __future__ import annotations
 
-from pathlib import Path
-
 import sv_query.errors as errors
 from sv_query.cli import errors as cli_errors
 

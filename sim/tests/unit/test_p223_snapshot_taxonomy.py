@@ -3,10 +3,9 @@ from __future__ import annotations
 
 import pytest
 
+from sim.tests.unit.p223_helpers import run_cli_raw, write_sv
 from sv_query.errors import SnapshotNotFoundError
 from sv_query.graph_session import GraphSession
-
-from sim.tests.unit.p223_helpers import run_cli_raw, write_sv
 
 
 def _env(tmp_path):

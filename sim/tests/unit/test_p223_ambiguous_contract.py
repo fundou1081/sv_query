@@ -3,10 +3,9 @@ from __future__ import annotations
 
 import json
 
+from sim.tests.unit import p223_helpers as helpers
 from sv_query import Session
 from sv_query.graph_session import GraphSession
-
-from sim.tests.unit import p223_helpers as helpers
 
 
 def _cli(*argv: str):

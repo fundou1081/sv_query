@@ -1,10 +1,8 @@
 """P223 B02: top-instance parameters via one shared resolver."""
 from __future__ import annotations
 
-from sv_query.graph_session import GraphSession
-from sv_query.trace.core.query import session_ops
-
 from sim.tests.unit.p223_helpers import run_cli_raw, write_sv
+from sv_query.trace.core.query import session_ops
 
 SV = """module child #(parameter int W = 2)();
 endmodule

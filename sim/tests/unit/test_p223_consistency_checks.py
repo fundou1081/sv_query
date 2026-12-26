@@ -1,10 +1,9 @@
 """P223 B12: one consistency-checks authority (CLI == session)."""
 from __future__ import annotations
 
+from sim.tests.unit.p223_helpers import run_cli, write_sv
 from sv_query import Session
 from sv_query.graph_session import GraphSession
-
-from sim.tests.unit.p223_helpers import run_cli, write_sv
 
 SV = ("module top(input logic a, output logic y);\n"
       "  assign y = a;\n"

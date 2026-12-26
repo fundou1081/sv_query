@@ -1,8 +1,7 @@
 """P223 B10: truthful request echo (no "None" file, filelist preserved)."""
 from __future__ import annotations
 
-from sim.tests.unit.p223_helpers import FIX_MIN3, run_cli
-from sim.tests.unit.p223_helpers import run_cli_raw
+from sim.tests.unit.p223_helpers import FIX_MIN3, run_cli, run_cli_raw
 
 
 def _params_filelist():
