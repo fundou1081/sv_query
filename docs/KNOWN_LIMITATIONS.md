@@ -900,17 +900,10 @@ driver list but counts 1, so `driver_count != len(drivers)` is documented);
 B22 orphan-parent ref; B23 projection unknown carries truncation budget;
 P221-Q04/vocab/C07/C08.
 
-**P223 deferred to P224 — fixed by P224 below (this block is historical)**:
-- B01 dynamic-read `req_i[ptr]` classification/completeness (still explicit
-  unknown `unknown_layout`, never false exact);
-- B03 bit-ternary branch conditions; B04 concat slice+bit granularity
-  (`driver_count` stays `len(distinct)` until then); B05 constant-false ternary;
-  B06 shift-fill constant; B21 scalar-bit `a0 & 1'b0` — one shared
-  constant-folding/projection authority in P224;
-- B08 iterative deep fanin (~500 stages raises explicit error, never
-  `ok=true`+empty);
-- B02 snapshot `params <top>`/`scope.parameters` (no symbol bodies after
-  hydration; live mode fixed).
+**P223 deferred these eight items to P224 (historical; all now fixed — see the
+P224 section below)**: B01, B03, B04, B05, B06, B08, B21, and B02-snapshot.
+The old per-item “still broken” descriptions are superseded by the P224 fixed
+block below.
 
 **B07 (no-action)**: `paths --all/--canonical` default depth truncation is
 labelled (`truncated` + `truncation_reason=max_depth_reached`) and

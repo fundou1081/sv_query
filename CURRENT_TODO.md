@@ -3,7 +3,7 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-27（P224 已收口；P216 external blocked；full canonical 4883 passed）
+> **最后更新**: 2026-12-27（P225 docs hygiene 完成；P224 已收口；P216 external blocked；full canonical 4883 passed）
 
 ---
 
@@ -11,7 +11,7 @@
 
 - **当前 item**: **P216 external validation closure** `[前置: 无]` `<待做>`（外部阻塞；三份证据，无本地可执行项）
 - **前置与选择**: P224 已收口；只剩 P216 external validation closure，等待外部输入。
-- **刚完成**: **P224 post-P223 deferred semantic residuals** `<已完成>`（full canonical 4883 passed / 0 failed / 126 deselected + static；C-266 verified；closure READY WITH CAVEATS P0=0/P1=0/P2=3）。P223 历史基线 4845 passed。
+- **刚完成**: **P225 post-P224 closure P3 docs hygiene** `<已完成>`（docs-only 修复 CURRENT_TODO closure HEAD/addendum label 与 KNOWN_LIMITATIONS 历史 stale wording；无代码/测试改动）。此前 **P224** 已完成：full canonical 4883 passed / 0 failed / 126 deselected + static；C-266 verified；P223 历史基线 4845 passed。
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。
@@ -39,7 +39,7 @@
 
 ```text
 canonical:  4883 passed / 0 failed / 126 deselected / 0 unexecuted (P224 closure; static all pass)
-            (last full canonical gate = P224 closure; frozen a6ab4c15; closure review target d2691f67; closure docs HEAD c41579d4)
+            (last full canonical gate = P224 closure; frozen a6ab4c15; closure review target d2691f67; closure docs HEAD c41579d4; closure addendum HEAD cde4ccd7)
 cache:      5.29 / graph semantics 90 / snapshot 2.0 (P224 closed); final gate 4883 passed + static pass
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```

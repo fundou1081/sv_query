@@ -28,24 +28,24 @@
 
 ## 计划修订
 
-plan revision : 241
+plan revision : 243
 last update : 2026-12-27
-last changed item : P224
+last changed item : P225
 
 ## 当前项
 
-current item : P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r241] <待做>
+current item : P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r243] <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P216 external validation closure（外部阻塞；等待三份外部证据）。**
+**P216 external validation closure（外部阻塞；P225 docs hygiene 已完成）。**
 
 ```text
 前置     无
 目的     三份真实外部证据（trial users / fixtures / benchmark）
-本步只做  P224 已收口；等待外部输入，不用本地模拟替代
+本步只做  P225 已收口；等待外部输入，不用本地模拟替代
 完成判据 三份外部证据可复核；不得部分宣称完成
-禁止     把 P216 blocked 写成完成；重开 P224 已闭项
+禁止     把 P216 blocked 写成完成；重开 P224/P225 已闭项
 下一步   外部输入到齐后恢复 P216
 来源     PLAN P216；P193.10/P210.1/P194.5d
 ```
@@ -1619,6 +1619,10 @@ current item : P216 external validation closure (P193.10/P210.1/P194.5d merged; 
 > CAVEATS P0=0/P1=0/P2=3 (docs-only, folded)。P224 `<已完成>`；current → P216
 > external-blocked（用 `<待做>` 仅因 current 不能 `<阻塞>`）；无其他非阻塞 leaf。
 
+> **计划修正（2026-12-27，P225 docs hygiene）**：P224 closure review P3 两个 docs nit（CURRENT_TODO closure HEAD label、KNOWN_LIMITATIONS 历史 block stale wording）做成 P225 docs-only leaf；P216 回 `<阻塞>`；当前 P225。
+
+> **计划修正（2026-12-27，P225 docs hygiene closed）**：P225 已完成（CURRENT_TODO closure HEAD/addendum label; KNOWN_LIMITATIONS 历史 block 已收敛）；current 回到 P216 external-blocked。无其他非阻塞 leaf。
+
 ## 计划树
 
 P0 建图层与查询层的结构化拆分 <已完成>
@@ -2557,7 +2561,7 @@ P158 review remediation backlog <已完成>
 -- P158.12.7 skills 文档漂移（命令面 39+6；可参考 replay/agent-3530f163 旁路分支内容重做） <已完成>
 
 
-P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r241] <待做>
+P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r243] <待做>
   合并证据包 1 (原 P193.10): 2–3 个异构 trial users + feedback loop（前置 P193.1–P193.9 已完成）
   合并证据包 2 (原 P210.1): complete external fixtures（SPI snapshot、OpenTitan tlul generated file）
   合并证据包 3 (原 P194.5d): defensible external benchmark harness + real token measurement（P194.5h 已完成，外部 benchmark/charter 仍需外部输入）
@@ -2613,6 +2617,10 @@ P224 post-P223 deferred semantic residuals (目的: 关闭 P223 deferred B01/B03
   来源: P223 design §7/§10/§13; P222 issue register B01/B03–B06/B08/B21 + snapshot top-params
   范围: dynamic-index child layout, ternary condition/conflict, concat granularity, constant-false ternary, shift fill zero, deep recursion, scalar IR false exact, top params snapshot
   完成判据: 逐项 fix/defer no-action + owner；common/corner/long-chain 回归；最终 full canonical + closure
+
+P225 post-P224 closure P3 docs hygiene (目的: fold P224 closure review docs-only P3 nits; keep P216 external blocked) [前置: P224] [复核: r242] <已完成>
+  范围: CURRENT_TODO closure HEAD/addendum label; KNOWN_LIMITATIONS P223 historical block stale wording; no code/test
+  完成判据: docs/plan/ledger checks pass; no code/test change, no full canonical
 
 ## 已完成（保留最近记录，便于核查上一轮）
 
