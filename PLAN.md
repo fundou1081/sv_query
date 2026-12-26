@@ -1592,7 +1592,7 @@ current item : P224 post-P223 deferred semantic residuals (目的: 关闭 P223 d
 
 > **计划修正（2026-12-26，P224 implementation gate green）**：implementation
 > 5df3860..ee897fc7 merged; lead approved 5 condition-text semantic-regex baseline
-> entries; broad gate **1138 passed / 3 skipped**, static PASS; WIP review pending。
+> entries; broad gate **1138 pass / 3 skipped**, static PASS; WIP review pending。
 
 > **计划修正（2026-12-26，P224 WIP READY）**：WIP review READY WITH CAVEATS
 > P0=0/P1=0/P2=6：docs/claims pack; Q04 literal-only wording; B05 metadata;
