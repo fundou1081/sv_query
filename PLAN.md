@@ -1550,7 +1550,7 @@ current item : P223 post-P221 practical-use audit low-risk triage + hardening (�
 > docs/contracts、static/full gates。P223 未 closure；下一轮继续。
 
 > **计划修正（2026-12-26，P223 implementation gate green）**：P223 implementation
-> e3fd5007..79141558 merged; broad gate **1038 passed / 3 skipped**, static PASS;
+> e3fd5007..79141558 merged; broad gate **1038 pass / 3 skipped**, static PASS;
 > tests/docs/envelope gate included; WIP review pending。
 
 > **计划修正（2026-12-26，P223 WIP READY）**：WIP review READY WITH CAVEATS
