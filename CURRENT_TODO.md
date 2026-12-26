@@ -39,7 +39,7 @@
 
 ```text
 canonical:  4883 passed / 0 failed / 126 deselected / 0 unexecuted (P224 closure; static all pass)
-            (last full canonical gate = P224 closure; frozen a6ab4c15; closure HEAD d2691f67)
+            (last full canonical gate = P224 closure; frozen a6ab4c15; closure review target d2691f67; closure docs HEAD c41579d4)
 cache:      5.29 / graph semantics 90 / snapshot 2.0 (P224 closed); final gate 4883 passed + static pass
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
