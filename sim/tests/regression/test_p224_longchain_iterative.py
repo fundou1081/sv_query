@@ -92,9 +92,9 @@ def test_500_stage_slice_chain_fanout_loads(tmp_path):
     sv = write_sv(tmp_path, "slice_chain.sv", "\n".join(lines) + "\n")
     fl = tmp_path / "slice_chain.f"
     fl.write_text(sv)
-    loads = run_cli("loads", "top.s0", "--filelist", str(fl))
-    assert loads["result"]["signals"][0]["count"] >= 0
-    fan = run_cli("trace", "fanout", "top.s0", "--filelist", str(fl))
-    assert fan["result"]["signals"][0]["count"] >= 0
-    assert "result" in fan
-
+    loads = run_cli("loads", "slice_chain.s0", "--filelist", str(fl))
+    assert loads["ok"] is True
+    assert loads["result"]["signals"][0]["count"] == 501
+    fan = run_cli("trace", "fanout", "slice_chain.s0", "--filelist", str(fl))
+    assert fan["ok"] is True
+    assert fan["result"]["signals"][0]["count"] == 501

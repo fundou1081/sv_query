@@ -900,7 +900,7 @@ driver list but counts 1, so `driver_count != len(drivers)` is documented);
 B22 orphan-parent ref; B23 projection unknown carries truncation budget;
 P221-Q04/vocab/C07/C08.
 
-**Deferred to P224 (not fixed; owner P224)**:
+**P223 deferred to P224 — fixed by P224 below (this block is historical)**:
 - B01 dynamic-read `req_i[ptr]` classification/completeness (still explicit
   unknown `unknown_layout`, never false exact);
 - B03 bit-ternary branch conditions; B04 concat slice+bit granularity
