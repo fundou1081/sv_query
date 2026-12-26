@@ -28,17 +28,17 @@
 
 ## 计划修订
 
-plan revision : 226
+plan revision : 227
 last update : 2026-12-26
 last changed item : P223
 
 ## 当前项
 
-current item : P223 post-P221 practical-use audit low-risk triage + hardening (目的: 19 low-risk + P221 residuals; common/corner/long-chain regression gates; 最终 closure) [前置: P222] [复核: r226] <待做>
+current item : P223 post-P221 practical-use audit low-risk triage + hardening (目的: 19 low-risk + P221 residuals; common/corner/long-chain regression gates; 最终 closure) [前置: P222] [复核: r227] <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P223 post-P221 practical-use audit low-risk triage + hardening（待做；WIP P2 cleanup e193340e merged；gate 1044 pass + static；delta review then full canonical）。**
+**P223 post-P221 practical-use audit low-risk triage + hardening（待做；WIP delta review READY P0=0/P1=0/P2=0；final full canonical pending）。**
 
 ```text
 前置     P222 已收口（A01–A08 fixed）；当前 P223
@@ -1560,6 +1560,9 @@ current item : P223 post-P221 practical-use audit low-risk triage + hardening (�
 > **计划修正（2026-12-26，P223 WIP cleanup gate green）**：WIP P2s fixed;
 > main e193340e; broad gate **1044 pass / 3 skipped**, static PASS. delta WIP review pending。
 
+> **计划修正（2026-12-26，P223 WIP delta READY）**：delta review 判 READY
+> P0=0/P1=0/P2=0；1044 pass/static。final full canonical + closure pending。
+
 ## 计划树
 
 P0 建图层与查询层的结构化拆分 <已完成>
@@ -2498,7 +2501,7 @@ P158 review remediation backlog <已完成>
 -- P158.12.7 skills 文档漂移（命令面 39+6；可参考 replay/agent-3530f163 旁路分支内容重做） <已完成>
 
 
-P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r226] <阻塞>
+P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r227] <阻塞>
   合并证据包 1 (原 P193.10): 2–3 个异构 trial users + feedback loop（前置 P193.1–P193.9 已完成）
   合并证据包 2 (原 P210.1): complete external fixtures（SPI snapshot、OpenTitan tlul generated file）
   合并证据包 3 (原 P194.5d): defensible external benchmark harness + real token measurement（P194.5h 已完成，外部 benchmark/charter 仍需外部输入）
@@ -2546,7 +2549,7 @@ P222 post-P221 practical-use audit P0/P1 fixes (目的: 关闭 common/corner/lon
   范围: A01 (P0 verify claim contradicted); A02–A08 (controlflow warnings, static loads, dataflow depth, consistency default, depth unknown, param LHS, paths bits)
   完成判据: P0/P1=0 + red-first regressions + independent WIP review; do not touch P223 low-risk scope
 
-P223 post-P221 practical-use audit low-risk triage + hardening (目的: 19 low-risk + P221 residuals; common/corner/long-chain regression gates; 最终 closure) [前置: P222] [复核: r226] <待做>
+P223 post-P221 practical-use audit low-risk triage + hardening (目的: 19 low-risk + P221 residuals; common/corner/long-chain regression gates; 最终 closure) [前置: P222] [复核: r227] <待做>
   审计 issue register: docs/dev/P222_PRACTICAL_USE_AUDIT_ISSUES.md（B01–B19 + P221 closure P2 residuals）
   完成判据: 每项 fix/defer/no-action 有 owner + common/corner/long-chain gates + full canonical + independent closure review
 
