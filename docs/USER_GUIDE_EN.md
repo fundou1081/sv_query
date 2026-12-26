@@ -228,9 +228,12 @@ request: absent = all three; `checks: []` / `null` = verify nothing. Unknown
 names are `unknown` rows (`ok:true`, `verified:false`). CLI and session share
 one parser/summary.
 
-`params <path>` also resolves a top-module name in live mode; snapshot mode has
-no symbol bodies and reports an explicit live-source limitation instead of
-fabricating parameters. `snapshot save PATH --filelist F` builds from the
+`params <path>` also resolves a top-module name in live mode. Fresh snapshots persist
+additive `instance_parameters` (rows + `module_type`), so `params --from-snapshot`
+matches live full results; legacy snapshots (missing metadata or explicit null) report
+the explicit live-sources/re-save limitation and never fabricate rows. `scope` results
+include `parameters_authoritative` on all branches (live/fresh=true, legacy=false).
+`snapshot save PATH --filelist F` builds from the
 filelist, ignores PATH, and reports `ignored_path` (non-fatal).
 
 Claim results are:

@@ -1,7 +1,7 @@
 """P224 B21: scalar 1-bit target projects IR at bit 0 exactly."""
 from __future__ import annotations
 
-from sim.tests.unit.p223_helpers import run_cli, write_sv
+from sim.tests.unit.p223_helpers import ROOT, run_cli, write_sv
 
 
 def _row(sv: str, sig: str) -> dict:
@@ -35,3 +35,12 @@ def test_bus_behavior_unchanged(tmp_path):
 endmodule
 """)
     assert _ids(_row(sv, "top.y[0]")) == ["1'b0"]
+
+
+def test_packed_member_explicit_metadata_unchanged():
+    fixture = ROOT / "sim/tests/fixtures/p218/struct_member.sv"
+    g = _row(str(fixture), "top.s.g")
+    assert [d["id"] for d in g["drivers"]] == ["1'd1"]
+    assert g["precision"] == "bit"
+    f0 = _row(str(fixture), "top.s.f[0]")
+    assert [d["id"] for d in f0["drivers"]] == ["top.a[0]"]

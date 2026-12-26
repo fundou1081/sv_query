@@ -484,6 +484,25 @@ def _control_edge_between(graph, src: str, dst: str) -> bool:
             return True
     return False
 
+def _verify_constant_driver(tracer, claim, sid, did, depth):
+    """Query-local CONST driver claim (B06 fill constants not in graph)."""
+    outcome = _outcome_for_tracer(tracer, sid, depth)
+    if outcome.unknown is not None:
+        return claim_result(
+            claim, "unknown", reason=outcome.unknown.reason,
+            unknown_kind=outcome.unknown.kind, query_unknown=outcome.unknown)
+    drivers = {x.id for x in outcome.nodes}
+    if did in drivers:
+        return claim_result(claim, "verified", evidence=[
+            {"kind": "fanin", "signal": sid, "driver": did,
+             "transitive": depth is None}])
+    return claim_result(
+        claim, "contradicted",
+        reason=f"{did} is not in fanin({sid}, depth={depth})",
+        counterevidence=[{"kind": "fanin", "signal": sid,
+                          "actual_drivers": sorted(drivers)[:50]}])
+
+
 def verify_driver(tracer, graph, claim: dict, resolve) -> dict:
     sig, drv = claim.get("signal"), claim.get("driver")
     if not sig or not drv:
@@ -493,6 +512,15 @@ def verify_driver(tracer, graph, claim: dict, resolve) -> dict:
     if error is not None:
         return error
     dtarget = _target_from_resolve(graph, drv, resolve)
+    error = _target_unknown_claim(claim, dtarget)
+    if error is not None:
+        return error
+    depth = None if claim.get("transitive") else 1
+    from .constant_fold import is_constant_id as _is_const
+    if _is_const(str(drv)) and dtarget.node is not None and (
+            getattr(dtarget.node, "kind", None) == NodeKind.CONST):
+        return _verify_constant_driver(
+            tracer, claim, starget.node.id, dtarget.node.id, depth)
     q7 = _q7_contract_claim(graph, claim, starget, dtarget)
     if q7 is not None:
         return q7

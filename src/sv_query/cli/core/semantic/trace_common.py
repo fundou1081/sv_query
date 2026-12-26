@@ -22,6 +22,7 @@ from sv_query.trace.core.graph.typed_parent import (
     typed_parent_identity,
 )
 from sv_query.trace.core.query.bit_drivers import (
+    assignment_identity,
     bit_driver_candidates,
     bit_virtual_condition_paths,
     conditional_branch_key,
@@ -478,6 +479,16 @@ def _parent_edge_redundant(graph, node_id, edge, parent) -> bool:
     return False
 
 
+def _folded_edge_conditional(edge) -> bool | None:
+    """Conditional state after constant fold: None = provably-false (skip)."""
+    truth = edge_condition_truth(edge)
+    if truth is False:
+        return None
+    if truth is True:
+        return False
+    return bool(getattr(edge, "condition", ""))
+
+
 def _driver_edge_state(graph, edge, dst: str, node_id: str, parent: str | None,
                        target_bit: int | None,
                        member_id: str | None = None) -> bool | None:
@@ -485,12 +496,12 @@ def _driver_edge_state(graph, edge, dst: str, node_id: str, parent: str | None,
     if getattr(edge.kind, "name", "") != "DRIVER":
         return None
     if parent is None or dst != parent or node_id == parent:
-        return bool(getattr(edge, "condition", ""))
+        return _folded_edge_conditional(edge)
     if _parent_edge_redundant(graph, node_id, edge, parent):
         return None
     if not _parent_edge_counts(graph, edge, parent, target_bit, member_id):
         return None
-    return bool(getattr(edge, "condition", ""))
+    return _folded_edge_conditional(edge)
 
 
 def _typed_driver_keys(graph, edge, node_id: str,
@@ -648,8 +659,11 @@ def _collect_override_facts(graph, node_id, srcs, unconditional) -> bool:
                     continue
                 if (oedge.extra or {}).get("typed_applicability_parent"):
                     continue
+                state = _folded_edge_conditional(oedge)
+                if state is None:
+                    continue
                 srcs.add(osrc)
-                if getattr(oedge, "condition", ""):
+                if state:
                     conditional = True
                 else:
                     unconditional.add(osrc)
@@ -735,16 +749,42 @@ def _stats_target_or_early(graph, node_id):
     return target.node.id, None
 
 
+def _literal_assignment_identities(graph, node_id: str | None) -> int:
+    if graph is None or not node_id:
+        return 0
+    identities = set()
+    targets = [node_id]
+    prefix = node_id + "["
+    for nid in graph.nodes():
+        if nid[:len(prefix)] == prefix:
+            node = graph.get_node(nid)
+            if node is not None and getattr(node, "parent", None) == node_id:
+                targets.append(nid)
+    for dst in targets:
+        for src in graph.predecessors(dst):
+            for edge in graph.get_edges(src, dst):
+                if edge.kind != EdgeKind.DRIVER:
+                    continue
+                identity = assignment_identity(edge)
+                if identity is not None:
+                    identities.add(identity)
+    return len(identities)
+
+
 def _reconcile_exact_count(srcs: int, outcome, node_id: str | None = None,
-                           exact_expands: bool = False) -> int:
+                           exact_expands: bool = False,
+                           graph=None) -> int:
     """Blend structural edge count with the exact node subset (Q04).
 
     The contract is "distinct exact drivers excluding the target/self node": a
-    self-loop keeps the driver list (``[a, y]``) but counts ``1``.  ``srcs`` is
-    kept only when the subset is empty or all-constant (conservative unknown).
-    When a whole target is driven by a bit-select source, structural stats see
-    one edge while the exact subset expands the bit through its parent bus, so
-    the exact subset is authoritative for that expansion.
+    self-loop keeps the driver list (``[a, y]``) but counts ``1``.  An all-
+    constant (literal-only) exact subset uses ``min(structural srcs, distinct
+    exact)`` (or distinct exact when structural stats see no sources), so a
+    constant-folded bitwise target (``(a & b) & 1'b0`` -> ``["1'b0"]``) counts
+    the canonical folded literal, not the superseded signal operands.  When a
+    whole target is driven by a bit-select source, structural stats see one
+    edge while the exact subset expands the bit through its parent bus, so the
+    exact subset is authoritative for that expansion.
     """
     if outcome is None:
         return srcs
@@ -757,7 +797,10 @@ def _reconcile_exact_count(srcs: int, outcome, node_id: str | None = None,
         getattr(getattr(n, "kind", None), "name", "") == "CONST"
         for n in outcome.nodes if getattr(n, "id", None) in unique)
     if literals_only and outcome.unknown is None:
-        return min(srcs, len(unique)) if srcs else len(unique)
+        identities = _literal_assignment_identities(graph, node_id)
+        if identities <= 1:
+            return min(srcs, len(unique)) if srcs else len(unique)
+        return srcs
     if srcs == 0 or exact_expands:
         return len(unique)
     return min(srcs, len(unique))
@@ -816,7 +859,8 @@ def driver_stats_outcome(graph, node_id: str | None, outcome=None) -> DriverStat
         srcs += len(facts)
         unconditional += len(facts)
     exact_expands = _bit_select_source_expansion(graph, stable, stats_nodes)
-    srcs = _reconcile_exact_count(srcs, outcome, stable, exact_expands)
+    srcs = _reconcile_exact_count(srcs, outcome, stable, exact_expands,
+                                  graph=graph)
     multi = _exact_multi_driver(stable, unconditional, conditional, outcome,
                                 exact_expands)
     return DriverStatsResult(srcs, multi, conditional,
@@ -1183,9 +1227,9 @@ def _path_condition(path: list, reverse: bool) -> tuple[str | None, list[str]]:
         truth = edge_condition_truth(e)
         if truth is False:
             return None, []
-        if truth is not True:
-            all_true = False
         text = _edge_condition_text(e)
+        if text and truth is not True:
+            all_true = False
         if text:
             parts.append(text)
     if all_true:
@@ -1276,7 +1320,8 @@ def _apply_paths(item: dict, path_infos: list[dict], truncated: bool) -> list[st
         "confidence": ("unknown" if any(a["analysis_incomplete"] for a in analyses)
                        else "atom_identity"),
         "four_state_safe": all(a["four_state_safe"] for a in analyses),
-        "tautology": any(a["tautology"] for a in analyses),
+        "tautology": (uncond is True) or any(
+            a["tautology"] for a in analyses),
         "unsat": bool(analyses) and all(a["unsat"] for a in analyses),
         "analysis_incomplete": any(a["analysis_incomplete"] for a in analyses),
         "error": None,

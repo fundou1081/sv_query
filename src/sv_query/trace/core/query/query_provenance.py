@@ -1368,6 +1368,10 @@ def resolve_target(graph, raw: str, *, accept_unique_segment_gap: bool = False) 
         guarded = _exact_unknown_parent(graph, text)
         return guarded if guarded is not None else _existing_target(
             graph, text, text, "exact")
+    from .constant_fold import constant_node, is_constant_id
+    if is_constant_id(text):
+        return TargetOutcome(text, text, "exact", True,
+                             constant_node(graph, text), None)
 
     base_outcome: TargetOutcome | None = None
     split = _split_suffix(text)

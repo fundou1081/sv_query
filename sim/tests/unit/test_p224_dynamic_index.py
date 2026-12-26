@@ -50,10 +50,17 @@ def test_q05_static_sibling_exact_and_dynamic_unknown(tmp_path):
 def test_golden_fanin_2signals_mem_driver_no_query_unknown():
     golden = json.loads(
         (ROOT / "sim/tests/golden/trace_batch/fanin_2signals.json").read_text())
-    text = json.dumps(golden)
-    assert "uart_top.rx_fifo.mem" in text
-    # Generic marker-only mem driver rows stay neutral (no query_unknown row).
-    assert '"dynamic_index": true' in text or "dynamic_index" in text
+    rows = [s for s in golden["result"]["signals"]
+            if any(d.get("id", "").endswith(".mem")
+                   for d in s.get("drivers", []))]
+    assert rows, "golden fixture should contain uart_top.rx_fifo.mem driver"
+    row = rows[0]
+    assert "query_unknown" not in row
+    mem = next(d for d in row["drivers"]
+               if d.get("id", "").endswith(".mem"))
+    assert mem["precision"] == "unknown"
+    assert mem["dynamic_index"] is True
+    assert "query_unknown" not in mem
 
 
 def test_generic_marker_only_dynamic_keeps_unknown_none():

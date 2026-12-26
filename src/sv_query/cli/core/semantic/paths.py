@@ -192,7 +192,10 @@ def paths_cmd(
         return
 
     known = set(graph.nodes()) if graph is not None else set()
-    unknown = [x for x in (src_id, dst_id) if x not in known]
+    from sv_query.trace.core.query.constant_fold import is_constant_id
+    from sv_query.trace.core.query.query_provenance import resolve_target
+    unknown = [x for x in (src_id, dst_id)
+               if x not in known and resolve_target(graph, x).node is None]
     if unknown:
         leaf = unknown[0].rsplit(".", 1)[-1]
         fail("signal id not found in graph", json_output, pretty, unknown=unknown,
@@ -200,6 +203,44 @@ def paths_cmd(
              hint="resolve the id first with graph nodes --match, then retry",
              next=(f"sv_query graph nodes --filelist <filelist> "
                    f"--match {leaf} --json"))
+
+    if is_constant_id(src_id) or is_constant_id(dst_id):
+        found, path = _constant_path_info(tracer, src_id, dst_id, directed)
+        mode = "data" if directed else "structural"
+        path_src = path[0] if path else None
+        path_dst = path[-1] if path else None
+        base = {"ok": True, "src": src, "dst": dst, "src_resolved": src_id,
+                "dst_resolved": dst_id, "bits": bit_info, "directed": directed,
+                "mode": mode}
+        if all_paths:
+            data = {**base, "count": 1 if found else 0, "truncated": False,
+                    "truncation_reason": "", "expansions": 0,
+                    "all_paths_endpoints": ([{
+                        "path_src": path_src, "path_dst": path_dst,
+                        "endpoint_normalized": bool(path)}] if found else []),
+                    "all_paths_schema": "node_id_lists",
+                    "all_paths": [path] if found else []}
+            emit(data, json_output, pretty)
+            return
+        if canonical:
+            data = {**base, "canonical": True,
+                    "canonical_policy": "max_nodes_then_lexicographic",
+                    "candidate_count": 1 if found else 0,
+                    "candidate_truncated": False, "truncated": False,
+                    "truncation_reason": "", "expansions": 0,
+                    "found": found,
+                    "hop_count": (len(path) - 1) if path else None,
+                    "path": path,
+                    "path_src": path_src, "path_dst": path_dst,
+                    "endpoint_normalized": bool(path)}
+            emit(data, json_output, pretty)
+            return
+        data = {**base, "found": found,
+                "hop_count": (len(path) - 1) if path else None,
+                "path": path, "path_src": path_src, "path_dst": path_dst,
+                "endpoint_normalized": bool(path)}
+        emit(data, json_output, pretty)
+        return
 
     # P222 A08: the projection unknown is consulted only after a search finds
     # nothing (see the found:false branches below): a proven data edge/path
@@ -321,3 +362,27 @@ def paths_cmd(
     if evidence and one:
         data["edge_evidence"] = _edge_ev(one)
     emit(data, json_output, pretty)
+
+
+def _constant_path_info(tracer, src_id, dst_id, directed):
+    from sv_query.trace.core.query.constant_fold import is_constant_id
+    if is_constant_id(src_id):
+        const_id, sig_id, const_is_dst = src_id, dst_id, False
+    elif is_constant_id(dst_id):
+        const_id, sig_id, const_is_dst = dst_id, src_id, True
+    else:
+        return None
+    if is_constant_id(sig_id):
+        return False, None
+    trace = getattr(tracer, "trace_fanin_outcome", None)
+    if trace is None:
+        return False, None
+    outcome = trace(sig_id, depth=1)
+    drivers = {x.id for x in outcome.nodes}
+    found = const_id in drivers
+    if found and const_is_dst and directed:
+        found = False
+    return found, ([src_id, dst_id] if found else None)
+
+
+

@@ -104,3 +104,44 @@ endmodule
     row = _row(sv, "top.mixed[4]")
     assert set(_ids(row)) == {"1'b0", "4'd15", "top.b"}
     assert row["driver_count"] == 2
+
+
+def test_literal_only_folded_single_assignment_counts_distinct(tmp_path):
+    sv = write_sv(tmp_path, "lit_fold.sv", """module top(input logic a0,
+  input logic b0, output logic y0);
+  assign y0 = (a0 & b0) & 1'b0;
+endmodule
+""")
+    row = _row(sv, "top.y0")
+    assert _ids(row) == ["1'b0"]
+    assert row["driver_count"] == 1
+
+
+def test_literal_only_multiple_assignments_preserve_multiplicity(tmp_path):
+    sv = write_sv(tmp_path, "lit_multi.sv", """module top(output logic [3:0] y);
+  logic [7:0] same;
+  assign same = 8'hAB;
+  assign same = 8'hAB;
+  assign y = {2'b01, 2'b10};
+endmodule
+""")
+    row = _row(sv, "top.same[5]")
+    assert _ids(row) == ["1'b1"]
+    assert row["driver_count"] == 2
+    assert row["multi_driver"] is True
+    yrow = _row(sv, "top.y")
+    assert sorted(_ids(yrow)) == ["2'd1", "2'd2"]
+    assert yrow["driver_count"] == 2
+
+
+def test_literal_only_conditional_arms_share_one_assignment(tmp_path):
+    sv = write_sv(tmp_path, "lit_cond.sv", """module top(input logic sel);
+  logic [7:0] qc;
+  assign qc = 8'hAB;
+  always_comb qc[7:4] = $signed(sel ? 4'hA : 4'hB);
+endmodule
+""")
+    row = _row(sv, "top.qc[4]")
+    assert row["driver_count"] == 2
+    assert row["conditional_drivers"] is True
+    assert row["multi_driver"] is False

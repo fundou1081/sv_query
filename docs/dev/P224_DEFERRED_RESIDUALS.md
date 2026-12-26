@@ -1,8 +1,10 @@
 # P224 — post-P223 deferred semantic residuals (design card r2)
 
-Status: **DESIGN r2 — revised after independent design review r1; ready for design
-re-review** (design-only; no source/tests/tools/PLAN/CURRENT_TODO/CLAIMS/INDEX
-edits; no commit).
+Status: **IMPLEMENTATION — WIP P2-closure pack (not closed)** — design r2 implemented
+(checkpoint chain through 823059e6 + P2 closure pack); WIP review READY WITH CAVEATS
+P0=0/P1=0/P2=6 at `/tmp/p224_wip_review.md`, all six P2s closed in this pack; full
+canonical + independent closure review remain before claiming CLOSED. PLAN/
+CURRENT_TODO/INDEX remain scheduler-owned.
 Base design tree: `fe75ecb0` (source/test/tool tree identical at review target
 `abbcedec`; PLAN rev230 P224).
 Review r1: `/tmp/p224_design_review.md` — NOT READY P0=0/P1=5/P2=8/P3=3; all P1s
@@ -1121,3 +1123,36 @@ convention before claiming closure.
 | **P3-1** is_dynamic_index equivalence/rule-15 | **Addressed:** §1.1 states identical bracket-suffix acceptance; numeric-base rule-15 residual stays open/out of scope (§9). |
 | **P3-2** B21 explicit-metadata consumers | **Addressed:** §1.7/§3.7 state `semantic_bit_index` remains explicit-metadata-only for packed/fanout member targeting (`signal.py:215-233`, `_packed_parent_step`), with regression. |
 | **P3-3** concat `driver_count == len(distinct canonical drivers)` wording | **Addressed:** §3.3/§6/§7.1 require SEMANTIC_CONTRACTS §4.5 wording update. |
+
+---
+
+## 16. Implementation closure-prep / WIP P2 dispositions
+
+- **P2-1 docs/claims/contracts pack**: KNOWN_LIMITATIONS P223 audit moved
+  B01/B03-B06/B08/B21/B02-snapshot to Fixed(P224) with retained boundaries;
+  SEMANTIC_CONTRACTS §4.5 + P224 clauses; SNAPSHOT_SURFACE additive
+  instance_parameters/strict schema/legacy tri-state/scope authoritative matrix;
+  USER_GUIDE/EN snapshot params/scope; TESTING P224 matrices; CLAIMS C-266 + C-265
+  amendment; card status/closure-prep (PLAN/CURRENT_TODO/INDEX scheduler-owned).
+- **P2-2 Q04 literal-only**: contract amendment — single folded assignment collapses
+  by assignment identity to distinct exact; multiple assignment identities/distinct
+  literals/conditional arms preserve structural multiplicity; Q04 regressions added.
+- **P2-3 B05 metadata**: folded false edges skipped from structural stats; surviving
+  provably-true arms report unconditional, `condition_analysis.tautology=true`,
+  `conditional_drivers=false`, raw condition_path kept; unconditional+true path
+  composition fixed; tests/verify-claim arms added.
+- **P2-4 B06 consumers/delta**: query-local CONST resolution wired into verify-claim
+  (verified) and paths (`1'b0 -> bit` virtual edge JSON), drivers/stats/conflict/
+  profile/evidence covered; whole-bus shift_only override projection returns
+  `["1'b0"]` (count/dc 1, conflict none) pinned; out-of-result-width IR `[]` asserted.
+- **P2-5 B08**: longchain asserts exact order/distances/condition contract/repeat
+  byte-equality, exact counts 501/1001, A06b probe retained, paths truncation
+  visible, 500-stage slice-chain loads/fanout smoke; `_find_loads`/
+  `_collect_all_loads`/static-slice recursion converted to iterative generator
+  trampoline.
+- **P2-6 matrix gaps**: golden mem row explicit no-query_unknown/precision/dynamic;
+  snapshot null legacy/missing keys/class+generate authoritative; surface fresh key;
+  B06 verify/paths/evidence/out-of-width; B21 packed metadata; B05 tautology/
+  conditional_drivers assertions.
+- **Open closure-blocking items**: full canonical `bash tools/run_gates.sh` on frozen
+  tree, independent closure review, scheduler-owned PLAN/CURRENT_TODO/INDEX closure.

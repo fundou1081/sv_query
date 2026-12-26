@@ -27,6 +27,25 @@ endmodule
     assert [x["id"] for x in loads_a["loads"]] == ["top.y1"]
     loads_b = run_cli("loads", "top.b", "-f", sv)["result"]["signals"][0]
     assert [x["id"] for x in loads_b["loads"]] == ["top.y0"]
+    for sig, raw in (("top.y0", "!(1'b0)"), ("top.y1", "1'b1")):
+        row = _row(sv, sig)
+        drv = row["drivers"][0]
+        assert row["conditional_drivers"] is False
+        assert drv["condition"] == ""
+        assert drv["conditions"] == []
+        assert drv["condition_status"] == "unconditional"
+        assert drv["condition_path"] == [raw]
+        assert drv["condition_analysis"]["tautology"] is True
+    import json
+    def _claim(signal, driver):
+        payload = json.dumps({"type": "driver", "signal": signal,
+                              "driver": driver})
+        return run_cli("verify", "claim", "--claim", payload, "-f", sv)[
+            "result"]["status"]
+    assert _claim("top.y0", "top.a") == "contradicted"
+    assert _claim("top.y0", "top.b") == "verified"
+    assert _claim("top.y1", "top.a") == "verified"
+    assert _claim("top.y1", "top.b") == "contradicted"
 
 
 def test_x_z_not_folded(tmp_path):

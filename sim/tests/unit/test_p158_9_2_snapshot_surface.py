@@ -210,6 +210,12 @@ class TestCliSnapshotParity:
         # stdout 为单个 JSON 对象 (日志走 stderr); 从首个 { 起解析, 容忍前导行
         return json.loads(r.stdout[r.stdout.find("{"):])
 
+    def test_fresh_snapshot_has_instance_parameters_key(self, snapshot_tag):
+        tag, env = snapshot_tag
+        snap = json.loads((Path(env["SVQ_SNAPSHOT_DIR"]) / f"{tag}.json").read_text())
+        assert "instance_parameters" in snap
+        assert isinstance(snap["instance_parameters"], dict)
+
     def test_dataflow_conditions_parity_live_vs_snapshot(self, snapshot_tag):
         tag, env = snapshot_tag
         live = self._dataflow(

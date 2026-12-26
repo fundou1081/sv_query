@@ -13,6 +13,8 @@
 | 回归基线 (unit + regression) | 见 INDEX | `-m "not opensource"` |
 | CLI / integration | 见 INDEX | `sim/tests/cli sim/tests/integration` |
 
+**P224 matrices**: unit `test_p224_dynamic_index.py`, `test_p224_bit_ternary.py`, `test_p224_concat_granularity.py`, `test_p224_const_ternary.py`, `test_p224_shift_fill.py`, `test_p224_scalar_bit_exact.py`, `test_p224_snapshot_params.py`; regression `test_p224_longchain_iterative.py`; deliberate re-pins P223 deferred invariants/Q04/top-params/longchain, P218 Q03/Q04 shift, P197.13 slice lanes, `test_p158_9_2_snapshot_surface.py` instance_parameters key. Static: semantic-regex scanner (5 lead-approved condition-text fingerprints, 2527/10 allowed/0 new), fingerprint 8343bebc3304, CRAP/lint, core-except 39 files, docs/plan/ledger/agent-docs. Full canonical remains the closure gate.
+
 **Tool（Node）测试 —— 与上面的 Python 基线是两套，互不加总**：
 
 | 项 | 值 | 说明 |
@@ -26,6 +28,17 @@ python3 -m pytest sim/tests/ -m "not opensource" -q -p no:randomly
 # 提交前全量门禁（Node tool，独立于 Python 基线）
 cd tools/agent/svq-query-tool && npm test
 ```
+
+## P224 deferred-residual matrices
+
+P224 targets B01/B03/B04/B05/B06/B08/B21/B02-snapshot in the new
+`sim/tests/unit/test_p224_*.py` + `sim/tests/regression/test_p224_longchain_iterative.py`
+suites, with deliberate re-pins in P218/P197.13/P223 suites. Query-local CONST
+consumers (drivers/stats/conflict/verify-claim/paths/evidence), literal-only Q04
+multiplicity, B05 folded-condition metadata, whole-bus partial-shift semantics,
+iterative 100/200/400 equivalence + 500/1000 exact scale, and fresh/legacy/malformed
+snapshot parameter metadata are pinned. Focused gate:
+`python3 -m pytest sim/tests/unit/test_p224_*.py sim/tests/regression/test_p224_longchain_iterative.py sim/tests/unit/test_p223_* sim/tests/unit/test_p200_13_claims_docs.py sim/tests/cli/test_json_contract.py -q -p no:randomly` plus reconstructed static gates.
 
 ## 门禁分层（修复迭代 vs 最终收口）
 

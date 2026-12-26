@@ -206,8 +206,19 @@ coverage: {mode, checked, total, truncated, reason}
 `driver_count` 是**不同 exact driver 的去重数量，排除目标/自身节点**。
 自驱动行（`assign y = y | a`）保留 driver 列表 `[top.a, top.y]`（长度 2），
 但 `driver_count = 1`；因此 `driver_count` 与 `len(drivers)` 不保证相等，
-自环场景必须分别断言。普通精确路径仍以 `min(structural srcs, distinct exact)` 为上限，literal-only 数值保留；仅当多比特目标的直接 driver source 是 bit-select 并经 parent bus 展开时使用 distinct exact（deep `y=s[3]` → 3）。未知/全常量保守子集保留结构计数（`srcs`）；concat 的
-切片+位粒度去重留待 P224 B04。
+自环场景必须分别断言。普通精确路径仍以 `min(structural srcs, distinct exact)` 为上限；
+literal-only 精确子集沿用结构 `srcs` 以保留多次独立赋值/条件分支的 multiplicity，
+仅当所有 target driver 边共享同一 assignment identity（例如
+`(a0 & b0) & 1'b0` → `["1'b0"]`）时折叠为 `min(srcs, distinct exact)`（P224 B21）；
+多比特目标的直接 driver source 是 bit-select 并经 parent bus 展开时使用 distinct exact
+（deep `y=s[3]` → 3）。P224 B04 起 concat whole-bus 由 coarse concat-segment sources
+覆盖 materialized bit children，canonical 结果 `[a[3:0], b[7:4]]`、`driver_count=2`，
+bit 查询保持 bit-exact。P224 clauses: B01 chain-mismatch dynamic child explicit
+`dynamic_index` unknown; B03 bit/scalar-whole ternary conditions/conflict match bus
+(composed paths); B05 full-conjunction constant ternary folds (4-state x/z conservative);
+B06 in-result-width shift fill `1'b0` (out-of-result-width `[]`, builder graph neutral);
+B08 iterative fanin/loads traversal order-equivalent; B21 scalar 1-bit projection bit 0;
+B02 snapshot `instance_parameters` additive/tri-state (`parameters_authoritative`).
 
 ---
 

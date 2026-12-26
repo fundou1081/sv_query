@@ -440,6 +440,22 @@ class SignalTraversal(ExprBitMapper):
                 allowed_kinds, allow_cross_module, scope_prefix, bit_index,
                 unknowns, bit_context)
 
+    @staticmethod
+    def _run_value_gen(root_gen):
+        """Drive nested generators that yield child generators (return values)."""
+        stack = [root_gen]
+        value = None
+        while stack:
+            try:
+                req = stack[-1].send(value)
+            except StopIteration as exc:
+                stack.pop()
+                value = exc.value
+                continue
+            value = None
+            stack.append(req)
+        return value
+
     def _has_incoming_driver(self, signal_id: str) -> bool:
         """DRIVER edges; an unknown placeholder is superseded by bit children."""
         for src in self.graph.predecessors(signal_id):
@@ -1497,6 +1513,18 @@ class SignalTraversal(ExprBitMapper):
                     bit_index: int | None = None,
                     unknowns: list | None = None,
                     bit_context: bool = True) -> list[TraceNode]:
+        return self._run_value_gen(self._find_loads_gen(
+            signal_id, allowed_kinds=allowed_kinds,
+            allow_cross_module=allow_cross_module,
+            scope_prefix=scope_prefix, bit_index=bit_index,
+            unknowns=unknowns, bit_context=bit_context))
+
+    def _find_loads_gen(self, signal_id: str, allowed_kinds: set | None = None,
+                        allow_cross_module: bool = True,
+                        scope_prefix: str | None = None,
+                        bit_index: int | None = None,
+                        unknowns: list | None = None,
+                        bit_context: bool = True):
         if signal_id not in self.graph.nodes():
             return []
         _node = self.graph.get_node(signal_id)
@@ -1600,21 +1628,23 @@ class SignalTraversal(ExprBitMapper):
                         loads.append(node)
                         seen_ids.add(node.id)
         for child in self._dynamic_element_children(signal_id):
-            for node in self._find_loads(
-                    child, allowed_kinds=allowed_kinds,
-                    allow_cross_module=allow_cross_module,
-                    scope_prefix=scope_prefix, bit_index=None,
-                    unknowns=unknowns):
+            sub = yield self._find_loads_gen(
+                child, allowed_kinds=allowed_kinds,
+                allow_cross_module=allow_cross_module,
+                scope_prefix=scope_prefix, bit_index=None,
+                unknowns=unknowns)
+            for node in sub:
                 if node.id not in seen_ids:
                     loads.append(node)
                     seen_ids.add(node.id)
         if bit_index is None:
             for child in self._static_slice_children(signal_id):
-                for node in self._find_loads(
-                        child, allowed_kinds=allowed_kinds,
-                        allow_cross_module=allow_cross_module,
-                        scope_prefix=scope_prefix, bit_index=None,
-                        unknowns=unknowns, bit_context=False):
+                sub = yield self._find_loads_gen(
+                    child, allowed_kinds=allowed_kinds,
+                    allow_cross_module=allow_cross_module,
+                    scope_prefix=scope_prefix, bit_index=None,
+                    unknowns=unknowns, bit_context=False)
+                for node in sub:
                     projected = self._project_load_to_bus(node.id, signal_id)
                     pnode = self.graph.get_node(projected)
                     if (pnode is not None and pnode.id not in seen_ids
@@ -1630,6 +1660,20 @@ class SignalTraversal(ExprBitMapper):
                            bit_index: int | None = None,
                            unknowns: list | None = None,
                            bit_context: bool = True) -> list[TraceNode]:
+        return self._run_value_gen(self._collect_all_loads_gen(
+            signal_id, max_depth=max_depth, allowed_kinds=allowed_kinds,
+            allow_cross_module=allow_cross_module,
+            scope_prefix=scope_prefix, bit_index=bit_index,
+            unknowns=unknowns, bit_context=bit_context))
+
+    def _collect_all_loads_gen(self, signal_id: str,
+                               max_depth: int | None = None,
+                               allowed_kinds: set | None = None,
+                               allow_cross_module: bool = True,
+                               scope_prefix: str | None = None,
+                               bit_index: int | None = None,
+                               unknowns: list | None = None,
+                               bit_context: bool = True):
         _node = self.graph.get_node(signal_id) if signal_id in self.graph.nodes() else None
         if _node is not None and _node.kind == NodeKind.CONST:
             return []
@@ -1650,11 +1694,12 @@ class SignalTraversal(ExprBitMapper):
             allowed_kinds=allowed_kinds, allow_cross_module=allow_cross_module,
             scope_prefix=scope_prefix, unknowns=unknowns)
         if bit_index is None:
-            loads.extend(self._collect_static_slice_loads(
+            sub = yield self._collect_static_slice_loads_gen(
                 signal_id, seen_ids, max_depth=max_depth,
                 allowed_kinds=allowed_kinds,
                 allow_cross_module=allow_cross_module,
-                scope_prefix=scope_prefix, unknowns=unknowns))
+                scope_prefix=scope_prefix, unknowns=unknowns)
+            loads.extend(sub)
         return loads
 
     @staticmethod
@@ -1692,17 +1737,25 @@ class SignalTraversal(ExprBitMapper):
         allow_cross_module: bool, scope_prefix: str | None,
         unknowns: list | None,
     ) -> list[TraceNode]:
-        """A03: recurse direct static BIT_SELECT slices with the remaining budget.
+        return self._run_value_gen(self._collect_static_slice_loads_gen(
+            signal_id, seen_ids, max_depth=max_depth,
+            allowed_kinds=allowed_kinds,
+            allow_cross_module=allow_cross_module,
+            scope_prefix=scope_prefix, unknowns=unknowns))
 
-        A slice child sits at depth 1 of the queried bus, so it is never reset
-        to depth 0; its loads are projected back up to the bus parent.
-        """
+    def _collect_static_slice_loads_gen(
+        self, signal_id: str, seen_ids: set, *,
+        max_depth: int | None, allowed_kinds: set | None,
+        allow_cross_module: bool, scope_prefix: str | None,
+        unknowns: list | None,
+    ):
+        """A03: iterate direct static BIT_SELECT slices with the remaining budget."""
         out: list[TraceNode] = []
         child_depth = None if max_depth is None else max_depth - 1
         for child in self._static_slice_children(signal_id):
             if not self._slice_child_allowed(child, seen_ids, child_depth):
                 continue
-            sub = self._collect_all_loads(
+            sub = yield self._collect_all_loads_gen(
                 child, max_depth=child_depth, allowed_kinds=allowed_kinds,
                 allow_cross_module=allow_cross_module,
                 scope_prefix=scope_prefix, bit_index=None,

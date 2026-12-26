@@ -26,6 +26,7 @@ source 11/11 丢、node.extra 16 条丢 —— 本迭代已全部补齐。
 | TraceEdge.precision（P213.1） | ✅ 序列化 | `bit` / `bus` / `coarse`；`null` = 尚未 typed；未知值显式 `ValueError`，不回退 |
 | MIG（module_graph） | ✅ 序列化 | `snapshot save` 恒随图保存（`state/snapshot.py:124`） |
 | 顶层 payload `top_modules`（P223 B18） | ✅ 加法元数据 | fresh save 写入有序去重顶层模块名；hydrate 后 `list_top_modules()` 返回它；**缺失 = legacy/unknown**：trace 的 `top_modules`/`top_ambiguous` 返回 `null/null`（不是 `[]/false`）。快照不存在统一 `E_SNAPSHOT_NOT_FOUND` (`retryable=false`) |
+| 顶层 payload `instance_parameters`（P224 B02） | ✅ 加法元数据 | fresh save 写入 live 解析器枚举的实例/顶层路径 → `{module_type: string|null, parameters: [{name,value,is_overridden,is_local_param}]}`；缺失或显式 `null` = legacy unknown（`parameters_authoritative=false`，params 显式限制错误）；present 时共享 `validate_graph_payload` 严格校验（未知额外键/缺必填/类型错误 → `invalid snapshot` `ValueError`）。envelope 仍 2.0 |
 | class hierarchy / covergroup | ❌ **显式不保证** | `load_snapshot` 显式置 None/[]（`unified_tracer.py:470`），不静默沿用陈旧状态 |
 | 顶层 payload `port_layout_authority`（P215.3.3d） | ✅ 加法元数据 | 值为 `p215.3.3d-v1` 时端口声明布局可用；缺失/未知/未来值按 legacy 端口声明策略加载（端口相关 claim 拒绝）。P215.5 起为 `SignalGraph.to_dict` 字段（fresh graph 自描述）；缺失/未知/未来值按 legacy 加载 |
 | 顶层 payload `element_layout_authority` / `expression_layout_authority`（P215.3.2e-1） | ✅ 加法元数据 | 值分别为 `p215.3.2e-element-v1` / `p215.3.2e-expr-v1` 时元素/表达式布局可用；缺失/未知/未来值按该 fact family 的 legacy 加载，claim 路径强制元素/选择引用为显式 unknown（`query/verification.py`），不是 inert marker。P215.5 起为 `SignalGraph.to_dict` 字段（fresh graph 自描述）；缺失/未知/未来值按 legacy 加载 |
@@ -86,7 +87,8 @@ empty -> building -> ready
 | `tb_join` | RTL 侧快照（`--from-snapshot` 必填）+ **TB 源文件仍 live 读取** | RTL 免 parse；TB 侧仍需 `--tb-file` |
 | `trace evidence` | graph + **源码文本（semantic adapter）** | **降级为 location-only**：source_location（file/line）完整，源码 snippets 不可用（快照不存源码文本）。实测确认（2026-11-11） |
 | `verify consistency` / `verify claim` | graph + MIG | 等价（结构一致性检查不依赖源码文本） |
-| `params`（P223 B02） | 无符号体（仅 live 可用） | `--from-snapshot` 显式报 "requires live sources"，不伪造参数列表（live 顶层参数已修） |
+| `params`（P224 B02） | graph + `instance_parameters` | fresh snapshot 与 live full-result 等价（rows + `module_type`）；legacy/缺键或 `null` 显式报限制错误（含 "live sources"），不伪造参数列表 |
+| `scope`（P224 B02） | graph + `instance_parameters` | 所有 branch 输出 `parameters_authoritative`（fresh/live true；legacy false）；fresh 顶层参数等于 live，legacy 顶层 `parameters=[]`（显式 flag） |
 
 ## 3. 不支持 --from-snapshot 的命令（现状记录）
 

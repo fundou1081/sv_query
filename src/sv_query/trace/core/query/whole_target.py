@@ -136,7 +136,7 @@ def _override_edges_into(graph, src, dst):
     for edge in graph.get_edges(src, dst):
         if (edge.kind == EdgeKind.DRIVER
                 and not (edge.extra or {}).get("typed_applicability_parent")):
-            yield src_node, edge
+            yield src_node, edge, dst
 
 
 def _target_bit_children(graph, target_id):
@@ -154,6 +154,26 @@ def _override_source_edges(graph, target_id):
         for src in graph.predecessors(node_id):
             if _is_override_edge(graph, src, node_id):
                 yield from _override_edges_into(graph, src, node_id)
+
+
+def _override_fact_nodes(graph, node_id, edge, src_node):
+    """Projected override sources (constant-fold aware) for one bit child."""
+    try:
+        from .bit_drivers import bit_driver_facts
+        facts = [f for f in bit_driver_facts(graph, node_id)
+                 if getattr(f, "edge", None) is edge
+                 and getattr(f, "node", None) is not None]
+    except Exception:
+        facts = []
+    if facts:
+        out = []
+        seen = set()
+        for fact in facts:
+            if fact.node.id not in seen:
+                seen.add(fact.node.id)
+                out.append(fact.node)
+        return out
+    return [src_node]
 
 
 def _source_physical_bit(src_node, edge):
@@ -206,11 +226,13 @@ def project_whole_target_overrides(graph, target_id, result):
         return result
     kept = _drop_base_children(result)
     seen = {n.id for n in kept}
-    for src_node, edge in _override_source_edges(graph, target_id):
+    for src_node, edge, node_id in _override_source_edges(graph, target_id):
         if _concat_materialized_covered(graph, target_id, src_node, edge, kept):
             continue
-        if src_node.id not in seen:
-            kept.append(src_node)
-            seen.add(src_node.id)
+        for mapped_node in _override_fact_nodes(
+                graph, node_id, edge, src_node):
+            if mapped_node.id not in seen:
+                kept.append(mapped_node)
+                seen.add(mapped_node.id)
     return kept
 

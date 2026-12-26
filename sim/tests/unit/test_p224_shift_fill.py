@@ -1,7 +1,9 @@
 """P224 B06: in-result-width shift fill constants."""
 from __future__ import annotations
 
-from sim.tests.unit.p223_helpers import run_cli, write_sv
+import json
+
+from sim.tests.unit.p223_helpers import ROOT, run_cli, write_sv
 
 
 def _row(sv: str, sig: str) -> dict:
@@ -51,6 +53,44 @@ endmodule
     ev = run_cli("drivers", "top.yshl[0]", "-f", sv, "--evidence")
     row = ev["result"]["signals"][0]
     assert _ids(row) == ["1'b0"]
+    assert row["count"] == 1 and row["driver_count"] == 1
+    assert row["driver_conflict"] == "none"
+    claim = json.dumps({"type": "driver", "signal": "top.yshl[0]",
+                        "driver": "1'b0"})
+    verdict = run_cli("verify", "claim", "--claim", claim, "-f", sv)
+    assert verdict["ok"] is True
+    assert verdict["result"]["status"] == "verified"
+    paths = run_cli("paths", "1'b0", "top.yshl[0]", "-f", sv, "--directed")
+    assert paths["ok"] is True
+    assert paths["found"] is True
+    assert paths["path"] == ["1'b0", "top.yshl[0]"]
+    assert paths["hop_count"] == 1
+
+
+def test_out_of_result_width_query_stays_empty(tmp_path):
+    from sv_query.trace.unified_tracer import UnifiedTracer
+    from pathlib import Path
+    sv = write_sv(tmp_path, "oor.sv", """module top(input logic [7:0] a,
+  output logic [7:0] yshl);
+  assign yshl = a << 2;
+endmodule
+""")
+    tracer = UnifiedTracer(sources={sv: Path(sv).read_text()}, log_level="ERROR")
+    tracer.build_graph(use_cache=False)
+    graph = tracer.get_graph()
+    edge = next(e for s in graph.predecessors("top.yshl")
+                for e in graph.get_edges(s, "top.yshl"))
+    assert tracer._signal_tracer._expr_source_bits_outcome(
+        edge, "top.yshl", 8) == ([], None)
+
+
+def test_whole_bus_partial_shift_fill_is_constant():
+    fixture = ROOT / "sim/tests/fixtures/p218/shift_only.sv"
+    row = _row(str(fixture), "top.y")
+    assert _ids(row) == ["1'b0"]
+    assert row["count"] == 1
+    assert row["driver_count"] == 1
+    assert row["driver_conflict"] == "none"
 
 
 def test_dynamic_shift_stays_explicit_unknown(tmp_path):
