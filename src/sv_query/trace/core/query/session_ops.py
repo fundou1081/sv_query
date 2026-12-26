@@ -375,15 +375,7 @@ def instance_module_type(tracer, path: str):
     return _live_module_type(tracer, path)
 
 
-def collect_instance_parameters(tracer) -> dict:
-    """Capture live instance parameter metadata (Authority C, single helper).
-
-    Uses the same path enumerator as the live resolver: emitted-instance
-    symbols plus ``root.topInstances`` (hierarchicalPath/name aliases).
-    """
-    if getattr(tracer, "_hydrated_without_sources", False):
-        return dict(getattr(tracer, "_snapshot_instance_parameters", None) or {})
-    paths: set[str] = set()
+def _add_emitted_param_paths(tracer, paths: set[str]) -> None:
     try:
         adapter = tracer._get_adapter()
         for wrapper in adapter.get_module_instances():
@@ -393,26 +385,47 @@ def collect_instance_parameters(tracer) -> dict:
                 paths.add(str(hp))
     except Exception as exc:
         logger.debug("emitted-instance parameter enumeration failed: %s", exc)
+
+
+def _add_top_path_aliases(top, paths: set[str]) -> None:
+    try:
+        hp = str(getattr(top, "hierarchicalPath", ""))
+        name = str(getattr(top, "name", ""))
+    except (UnicodeDecodeError, TypeError):
+        return
+    for candidate in (hp, name):
+        if candidate:
+            paths.add(candidate)
+
+
+def _add_top_param_paths(tracer, paths: set[str]) -> None:
     try:
         root = tracer._get_compiler().get_root()
         for top in getattr(root, "topInstances", []) or []:
-            try:
-                hp = str(getattr(top, "hierarchicalPath", ""))
-                name = str(getattr(top, "name", ""))
-            except (UnicodeDecodeError, TypeError):
-                continue
-            for candidate in (hp, name):
-                if candidate:
-                    paths.add(candidate)
+            _add_top_path_aliases(top, paths)
     except Exception as exc:
         logger.debug("top-instance parameter enumeration failed: %s", exc)
-    result = {}
-    for path in sorted(paths):
-        rows = params_for_instance(tracer, path)
-        entry = {"module_type": _live_module_type(tracer, path),
-                 "parameters": rows if rows is not None else []}
-        result[path] = entry
-    return result
+
+
+def _capture_param_entry(tracer, path: str) -> dict:
+    rows = params_for_instance(tracer, path)
+    return {"module_type": _live_module_type(tracer, path),
+            "parameters": rows if rows is not None else []}
+
+
+def collect_instance_parameters(tracer) -> dict:
+    """Capture live instance parameter metadata (Authority C, single helper).
+
+    Uses the same path enumerator as the live resolver: emitted-instance
+    symbols plus ``root.topInstances`` (hierarchicalPath/name aliases).
+    """
+    if getattr(tracer, "_hydrated_without_sources", False):
+        return dict(getattr(tracer, "_snapshot_instance_parameters", None) or {})
+    paths: set[str] = set()
+    _add_emitted_param_paths(tracer, paths)
+    _add_top_param_paths(tracer, paths)
+    return {path: _capture_param_entry(tracer, path)
+            for path in sorted(paths)}
 
 
 def params_for_instance(tracer, path: str) -> list[dict] | None:

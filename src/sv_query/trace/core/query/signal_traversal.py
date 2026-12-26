@@ -224,6 +224,162 @@ class SignalTraversal(ExprBitMapper):
                 continue
             stack.append(self._drivers_node_gen(*req))
 
+    def _probe_depth_at_gate(self, signal_id, bit_filter, scope_prefix,
+                             unknowns) -> None:
+        if signal_id not in self.graph.nodes():
+            return
+        if scope_prefix and not self._in_scope(signal_id, scope_prefix):
+            return
+        self._probe_depth_boundary_unknowns(signal_id, bit_filter, unknowns)
+
+    def _drivers_layout_unknown(self, signal_id, layout, bit_filter,
+                                unknowns) -> bool:
+        if layout.unknown.kind in MARKER_DRIVER_KINDS:
+            if unknowns is not None:
+                unknowns.append(layout.unknown)
+            return True
+        has_preds = any(True for _ in self.graph.predecessors(signal_id))
+        if bit_filter is not None or has_preds:
+            if unknowns is not None:
+                unknowns.append(layout.unknown)
+            return False
+        return True
+
+    def _drivers_enter(self, signal_id, seen_ids, current_depth, max_depth,
+                       scope_prefix, bit_filter, unknowns):
+        if max_depth is not None and current_depth >= max_depth:
+            self._probe_depth_at_gate(
+                signal_id, bit_filter, scope_prefix, unknowns)
+            return False, bit_filter
+        if scope_prefix and not self._in_scope(signal_id, scope_prefix):
+            return False, bit_filter
+        if signal_id not in self.graph.nodes():
+            return False, bit_filter
+        layout = classify_node(self.graph, signal_id)
+        if layout.unknown is not None and not self._drivers_layout_unknown(
+                signal_id, layout, bit_filter, unknowns):
+            return False, bit_filter
+        seen_ids.add(signal_id)
+        own_bit = self._bit_index_of(signal_id)
+        if own_bit is not None and bit_filter is None:
+            bit_filter = own_bit
+        return True, bit_filter
+
+    def _drivers_expand_phase(self, signal_id, has_driver_edge, drivers,
+                              seen_ids, current_depth, max_depth,
+                              allow_cross_module, bit_filter, unknowns):
+        if has_driver_edge:
+            return
+        yield from self._expand_incoming_bit_select(
+            signal_id, drivers, seen_ids, current_depth, max_depth,
+            allow_cross_module, bit_filter, unknowns)
+        if (bit_filter is None and not drivers
+                and not self._has_incoming_connection(signal_id)):
+            yield from self._expand_bit_children(
+                signal_id, drivers, seen_ids, current_depth, max_depth,
+                allow_cross_module, unknowns)
+
+    @staticmethod
+    def _drivers_packed_parent_ok(parent_id, signal_id, seen_ids,
+                                  has_any_incoming, has_bit_select) -> bool:
+        return (parent_id not in seen_ids and has_any_incoming
+                and has_bit_select)
+
+    def _drivers_packed_phase(self, signal_id, has_driver_edge, drivers,
+                              seen_ids, current_depth, max_depth,
+                              allow_cross_module, scope_prefix, bit_filter,
+                              unknowns):
+        if (bit_filter is None or has_driver_edge
+                or self._has_incoming_connection(signal_id)):
+            return False
+        step = self._packed_parent_step(signal_id, bit_filter)
+        if step is None:
+            return False
+        parent_id, parent_bit = step
+        if self._drivers_packed_parent_ok(
+                parent_id, signal_id, seen_ids,
+                self._has_any_incoming(parent_id),
+                self._has_bit_select_edge(signal_id, parent_id)):
+            yield self._driver_req(
+                parent_id, drivers, seen_ids, current_depth + 1, max_depth,
+                allow_cross_module, scope_prefix, parent_bit, unknowns)
+        return bool(drivers)
+
+    def _bit_filter_excludes(self, src, edge, bit_filter) -> bool:
+        if bit_filter is None or edge is None:
+            return False
+        return (edge.kind == EdgeKind.BIT_SELECT
+                and not self._bit_in_range(src, bit_filter))
+
+    def _bit_filter_supersedes(self, signal_id, direct_edge,
+                               bit_filter) -> bool:
+        if bit_filter is None:
+            return False
+        return (direct_edge.kind == EdgeKind.DRIVER
+                and direct_edge_superseded(
+                    self.graph, signal_id, direct_edge))
+
+    def _drivers_non_driver_gen(self, src, signal_id, edge, drivers,
+                                seen_ids, current_depth, max_depth,
+                                allow_cross_module, unknowns):
+        if self._is_control_edge(edge.kind):
+            return
+        if edge.kind == EdgeKind.CONNECTION:
+            yield from self._handle_connection_source(
+                src, drivers, seen_ids, current_depth, max_depth,
+                allow_cross_module, unknowns, dst_id=signal_id)
+            return
+        yield from self._recurse_if_unseen(
+            src, drivers, seen_ids, current_depth + 1, max_depth,
+            allow_cross_module, unknowns)
+
+    def _drivers_driver_edges_gen(self, src, edges, signal_id, bit_filter,
+                                  drivers, seen_ids, current_depth, max_depth,
+                                  allow_cross_module, unknowns):
+        for direct_edge in edges:
+            if self._bit_filter_supersedes(
+                    signal_id, direct_edge, bit_filter):
+                continue
+            yield from self._trace_direct_driver_edge(
+                src, direct_edge, signal_id, bit_filter, drivers, seen_ids,
+                current_depth, max_depth, allow_cross_module, unknowns)
+
+    def _drivers_predecessor_gen(self, src, signal_id, direct, bit_filter,
+                                 drivers, seen_ids, current_depth, max_depth,
+                                 allow_cross_module, unknowns):
+        if src == signal_id:
+            self._handle_self_loop(src, drivers)
+            return
+        edge = direct[0] if direct else self._pick_driver_edge(src, signal_id)
+        if self._bit_filter_excludes(src, edge, bit_filter):
+            return
+        if edge is None:
+            yield from self._recurse_if_unseen(
+                src, drivers, seen_ids, current_depth + 1, max_depth,
+                allow_cross_module, unknowns)
+            return
+        if edge.kind != EdgeKind.DRIVER:
+            yield from self._drivers_non_driver_gen(
+                src, signal_id, edge, drivers, seen_ids, current_depth,
+                max_depth, allow_cross_module, unknowns)
+            return
+        yield from self._drivers_driver_edges_gen(
+            src, direct if direct else [edge], signal_id, bit_filter,
+            drivers, seen_ids, current_depth, max_depth, allow_cross_module,
+            unknowns)
+
+    def _drivers_predecessor_phase(self, signal_id, bit_filter, drivers,
+                                   seen_ids, current_depth, max_depth,
+                                   allow_cross_module, unknowns):
+        direct_by_src = {}
+        for candidate in direct_driver_candidates(self.graph, signal_id):
+            direct_by_src.setdefault(candidate.src, []).append(candidate.edge)
+        for src in self.graph.predecessors(signal_id):
+            yield from self._drivers_predecessor_gen(
+                src, signal_id, direct_by_src.get(src), bit_filter, drivers,
+                seen_ids, current_depth, max_depth, allow_cross_module,
+                unknowns)
+
     def _drivers_node_gen(
         self,
         signal_id: str,
@@ -236,153 +392,30 @@ class SignalTraversal(ExprBitMapper):
         bit_filter: int | None = None,
         unknowns: list | None = None,
     ):
-        """Generator node frame (order-identical to recursive traversal).
-
-        [iter_281 / PLAN P0.2] 原 343 行巨型函数按 6 类规则拆开：
-          ① 节点缺失/位查询回退   → `_trace_missing_node`
-          ② BIT_SELECT 位提升     → `_expand_incoming_bit_select` + `_maybe_lift_to_parent_bus`
-          ③ 自环分类              → `_handle_self_loop`
-          ④ 边类型过滤            → `_is_control_edge`
-          ⑤ 连接边源分类          → `_handle_connection_source`
-          ⑥ 驱动边追加/递归       → `_append_source` + `_recurse_if_unseen`
-
-        行为与原实现逐项一致（由 `sim/tests/golden/graph_baseline` 与全量门禁证明）。
-        """
-        # ① depth / 命名空间 / 节点存在性（含位查询回退）
-        if max_depth is not None and current_depth >= max_depth:
-            # P222 A06b: do not let a depth prune turn an unsupported
-            # projection into an exact-empty answer.  Probe the boundary for
-            # the same unknown the full recursion would have recorded; never
-            # append drivers or recurse here.
-            if (signal_id in self.graph.nodes()
-                    and (not scope_prefix
-                         or self._in_scope(signal_id, scope_prefix))):
-                self._probe_depth_boundary_unknowns(
-                    signal_id, bit_filter, unknowns)
+        """Generator node frame (order-identical to recursive traversal)."""
+        entered, bit_filter = self._drivers_enter(
+            signal_id, seen_ids, current_depth, max_depth, scope_prefix,
+            bit_filter, unknowns)
+        if not entered:
             return
-        if scope_prefix and not self._in_scope(signal_id, scope_prefix):
-            return
-        if signal_id not in self.graph.nodes():
-            return
-
-        # Explicit unknown layout: do not traverse edges or answer.
-        # A leaf source node with no own predecessors only participates as an
-        # exact graph endpoint of the whole-target edge; its layout is checked
-        # when queried/claimed directly.
-        layout = classify_node(self.graph, signal_id)
-        if layout.unknown is not None:
-            if layout.unknown.kind in MARKER_DRIVER_KINDS:
-                if unknowns is not None:
-                    unknowns.append(layout.unknown)
-            else:
-                if (bit_filter is not None
-                        or any(True for _ in self.graph.predecessors(signal_id))):
-                    if unknowns is not None:
-                        unknowns.append(layout.unknown)
-                return
-
-        seen_ids.add(signal_id)
-
-        # [iter_294 / PLAN P6.1] 位节点自动带位上下文：表达式驱动按位映射
-        # （`s[3]` 或回退到总线 s 且 bit_filter=3 时，s[i]←操作数位）
-        _own_bit = self._bit_index_of(signal_id)
-        if _own_bit is not None and bit_filter is None:
-            bit_filter = _own_bit
-
-        # 类型级 class 属性 = 结构宿主非数据端点（iter_154 C4-A / D3）
         _node = self.graph.get_node(signal_id)
         if _node is not None and _node.kind == NodeKind.CLASS_PROPERTY:
             return
-
-        # ② 位级：先看"位 → 本节点"的子节点，再看"本节点 → 父总线"的提升
         has_driver_edge = self._has_incoming_driver(signal_id)
-        if not has_driver_edge:
-            yield from self._expand_incoming_bit_select(
-                signal_id, drivers, seen_ids, current_depth, max_depth,
-                allow_cross_module, bit_filter, unknowns)
-            if (bit_filter is None and not drivers
-                    and not self._has_incoming_connection(signal_id)):
-                yield from self._expand_bit_children(
-                    signal_id, drivers, seen_ids, current_depth, max_depth,
-                    allow_cross_module, unknowns)
+        yield from self._drivers_expand_phase(
+            signal_id, has_driver_edge, drivers, seen_ids, current_depth,
+            max_depth, allow_cross_module, bit_filter, unknowns)
         yield from self._maybe_lift_to_parent_bus(
             signal_id, has_driver_edge, drivers, seen_ids, current_depth,
             max_depth, allow_cross_module, bit_filter, unknowns)
-
-        # [iter_300 / PLAN P12] packed 成员位：换到父聚合位后继续追（p.a[1] → p[5]）
-        if (bit_filter is not None and not has_driver_edge
-                and not self._has_incoming_connection(signal_id)):
-            step = self._packed_parent_step(signal_id, bit_filter)
-            if step is not None:
-                parent_id, parent_bit = step
-                if (parent_id not in seen_ids
-                        and self._has_any_incoming(parent_id)
-                        and self._has_bit_select_edge(signal_id, parent_id)):
-                    yield self._driver_req(
-                        parent_id, drivers, seen_ids, current_depth + 1,
-                        max_depth, allow_cross_module, scope_prefix,
-                        parent_bit, unknowns)
-                if drivers:
-                    return
-
-        # ③~⑥ 只遍历本信号的前驱（O(入度)，不是全图 O(E)）
-        direct_by_src = {}
-        for candidate in direct_driver_candidates(self.graph, signal_id):
-            direct_by_src.setdefault(candidate.src, []).append(candidate.edge)
-        for src in self.graph.predecessors(signal_id):
-            dst = signal_id
-
-            # ③ 自环（state = state）
-            if src == signal_id:
-                self._handle_self_loop(src, drivers)
-                continue
-
-            direct = direct_by_src.get(src)
-            edge = direct[0] if direct else self._pick_driver_edge(src, dst)
-
-            # [iter_290 / P5.1 F1] 位级回退时, 父总线的 BIT_SELECT 子节点只取
-            # 覆盖该位的那个切片 —— 否则 y[5] 会把 y[3:0] 的驱动也带回来。
-            if (bit_filter is not None and edge is not None
-                    and edge.kind == EdgeKind.BIT_SELECT
-                    and not self._bit_in_range(src, bit_filter)):
-                continue
-
-            # 边不存在：按"其他边类型"继续向上追溯（原实现行为）
-            if edge is None:
-                yield from self._recurse_if_unseen(
-                    src, drivers, seen_ids, current_depth + 1, max_depth,
-                    allow_cross_module, unknowns)
-                continue
-
-            if edge.kind != EdgeKind.DRIVER:
-                # ④ 控制类边（时钟/复位/分支/case）：不 append、不递归
-                if self._is_control_edge(edge.kind):
-                    continue
-                # ⑤ 连接边：按源节点类别分流
-                if edge.kind == EdgeKind.CONNECTION:
-                    yield from self._handle_connection_source(
-                        src, drivers, seen_ids, current_depth, max_depth,
-                        allow_cross_module, unknowns, dst_id=signal_id)
-                    continue
-                yield from self._recurse_if_unseen(
-                    src, drivers, seen_ids, current_depth + 1, max_depth,
-                    allow_cross_module, unknowns)
-                continue
-
-            # ⑥ 驱动边：共享 resolver 已枚举该 (src,dst) 的全部 DRIVER 边。
-            for direct_edge in (direct if direct else [edge]):
-                if (bit_filter is not None
-                        and direct_edge.kind == EdgeKind.DRIVER
-                        and direct_edge_superseded(
-                            self.graph, signal_id, direct_edge)):
-                    continue
-                yield from self._trace_direct_driver_edge(
-                    src, direct_edge, signal_id, bit_filter, drivers, seen_ids,
-                    current_depth, max_depth, allow_cross_module, unknowns)
-
-        # [iter_295 / PLAN P7.1] 位节点已有自己的位驱动（多驱动/位覆盖）时，
-        # F2 的父总线提升不会触发；这里补父总线的表达式/拷贝驱动（按位映射），
-        # 保证多驱动场景两个源都在（如 assign y=a; assign y[3]=1'b1）。
+        if (yield from self._drivers_packed_phase(
+                signal_id, has_driver_edge, drivers, seen_ids, current_depth,
+                max_depth, allow_cross_module, scope_prefix, bit_filter,
+                unknowns)):
+            return
+        yield from self._drivers_predecessor_phase(
+            signal_id, bit_filter, drivers, seen_ids, current_depth,
+            max_depth, allow_cross_module, unknowns)
         if bit_filter is not None and has_driver_edge:
             yield from self._trace_parent_bit_drivers(
                 signal_id, drivers, seen_ids, current_depth, max_depth,
@@ -730,25 +763,14 @@ class SignalTraversal(ExprBitMapper):
             drivers.append(node)
             seen_ids.add(sid)
 
-    def _trace_direct_driver_edge(self, src, edge, signal_id, bit_filter,
-                                  drivers, seen_ids, current_depth, max_depth,
-                                  allow_cross_module, unknowns=None):
-        if edge_condition_truth(edge) is False:
-            return
-        contract = driver_contract_unknown(edge)
-        if contract is not None:
-            if unknowns is not None:
-                unknowns.append(contract)
-            return
-        plan, ids, kind = self._direct_source_plan(src, edge, signal_id, bit_filter)
-        if plan == "none":
-            return
-        if plan == "unknown":
-            dep = [src] if src in self.graph.nodes() else []
-            _record_unknown(unknowns, kind, dep)
-            self._append_unknown_marker(
-                self.graph.get_node(src), src, drivers, seen_ids, kind)
-            return
+    def _trace_unknown_plan(self, src, kind, drivers, seen_ids, unknowns):
+        dep = [src] if src in self.graph.nodes() else []
+        _record_unknown(unknowns, kind, dep)
+        self._append_unknown_marker(
+            self.graph.get_node(src), src, drivers, seen_ids, kind)
+
+    def _trace_mapped_driver_ids(self, ids, drivers, seen_ids, current_depth,
+                                 max_depth, allow_cross_module, unknowns):
         for sid in ids:
             if sid in seen_ids:
                 continue
@@ -766,6 +788,29 @@ class SignalTraversal(ExprBitMapper):
             yield self._driver_req(
                 sid, drivers, seen_ids, current_depth + 1, max_depth,
                 allow_cross_module, None, self._bit_index_of(sid), unknowns)
+
+    def _trace_direct_driver_edge(self, src, edge, signal_id, bit_filter,
+                                  drivers, seen_ids, current_depth, max_depth,
+                                  allow_cross_module, unknowns=None):
+        if edge_condition_truth(edge) is False:
+            return
+        contract = driver_contract_unknown(edge)
+        if contract is not None:
+            if unknowns is not None:
+                unknowns.append(contract)
+            return
+        plan, ids, kind = self._direct_source_plan(
+            src, edge, signal_id, bit_filter)
+        if plan == "none":
+            return
+        if plan == "unknown":
+            self._trace_unknown_plan(
+                src, kind or "legacy_expression_mapping", drivers, seen_ids,
+                unknowns)
+            return
+        yield from self._trace_mapped_driver_ids(
+            ids, drivers, seen_ids, current_depth, max_depth,
+            allow_cross_module, unknowns)
 
     def _has_direct_typed_literal_driver(self, signal_id) -> bool:
         """[P218 Q06] A direct typed literal edge wins over parent concat.
@@ -1708,6 +1753,208 @@ class SignalTraversal(ExprBitMapper):
                 continue
             stack.append(self._loads_node_gen(*req))
 
+    def _loads_projection_bit(self, signal_id, bit_index, bit_context):
+        if bit_index is not None or not bit_context:
+            return bit_index
+        bit_index = self._bit_index_of(signal_id)
+        if bit_index is not None:
+            return bit_index
+        return target_bit_for_projection(self.graph, signal_id)
+
+    def _loads_blocked(self, signal_id, seen_ids, current_depth, max_depth,
+                       scope_prefix) -> bool:
+        if max_depth is not None and current_depth >= max_depth:
+            return True
+        if signal_id in seen_ids:
+            return True
+        if scope_prefix and not self._in_scope(signal_id, scope_prefix):
+            return True
+        return signal_id not in self.graph.nodes()
+
+    @staticmethod
+    def _loads_record_layout(layout, unknowns) -> bool:
+        if _load_unknown_blocks(layout):
+            _record_unknown(unknowns, layout.unknown.kind,
+                            layout.unknown.dependencies)
+            return False
+        if layout.unknown is not None:
+            _record_unknown(unknowns, layout.unknown.kind,
+                            layout.unknown.dependencies)
+        return True
+
+    def _loads_enter(self, signal_id, seen_ids, current_depth, max_depth,
+                     scope_prefix, bit_index, bit_context, unknowns):
+        bit_index = self._loads_projection_bit(
+            signal_id, bit_index, bit_context)
+        if self._loads_blocked(signal_id, seen_ids, current_depth, max_depth,
+                               scope_prefix):
+            return False, bit_index
+        layout = classify_node(self.graph, signal_id)
+        if not self._loads_record_layout(layout, unknowns):
+            return False, bit_index
+        seen_ids.add(signal_id)
+        return True, bit_index
+
+    def _loads_skip_successor(self, signal_id, dst, edge, allowed_kinds,
+                              scope_prefix) -> bool:
+        if edge and edge.kind not in allowed_kinds:
+            return True
+        if not self._in_scope(dst, scope_prefix):
+            return True
+        if edge is not None and edge.kind == EdgeKind.DRIVER:
+            return edge_condition_truth(edge) is False
+        return False
+
+    def _loads_concat_mapped_gen(self, dst, edge, bit_index, loads, seen_ids,
+                                 current_depth, max_depth, allowed_kinds,
+                                 allow_cross_module, scope_prefix, unknowns):
+        mapped, _kind = self._expr_dst_bits_outcome(edge, bit_index)
+        if mapped and len(set(mapped)) > 1:
+            node = self.graph.get_node(dst)
+            if node and node.id not in seen_ids:
+                loads.append(node)
+            if dst in self.graph.nodes():
+                yield self._loads_req(
+                    dst, loads, seen_ids, current_depth + 1, max_depth,
+                    allowed_kinds, allow_cross_module, scope_prefix, None,
+                    unknowns, True)
+
+    def _loads_mapped_dest_gen(self, mapped, loads, seen_ids, current_depth,
+                               max_depth, allowed_kinds, allow_cross_module,
+                               scope_prefix, unknowns):
+        for did in mapped:
+            if did in seen_ids:
+                continue
+            dnode = self.graph.get_node(did)
+            if dnode is None:
+                continue
+            loads.append(dnode)
+            yield self._loads_req(
+                did, loads, seen_ids, current_depth + 1, max_depth,
+                allowed_kinds, allow_cross_module, scope_prefix,
+                self._bit_index_of(did), unknowns, True)
+
+    def _loads_bit_mapped_gen(self, dst, edge, bit_index, loads, seen_ids,
+                              current_depth, max_depth, allowed_kinds,
+                              allow_cross_module, scope_prefix, unknowns):
+        if self._is_concat_expression_edge(edge):
+            yield from self._loads_concat_mapped_gen(
+                dst, edge, bit_index, loads, seen_ids, current_depth,
+                max_depth, allowed_kinds, allow_cross_module, scope_prefix,
+                unknowns)
+            return
+        mapped, kind = self._expr_dst_bits_outcome(edge, bit_index)
+        if mapped is None:
+            dep = [dst] if dst in self.graph.nodes() else []
+            _record_unknown(unknowns, kind or "legacy_expression_mapping", dep)
+            return
+        if not mapped:
+            return
+        if any(self.graph.get_node(m) is None for m in mapped):
+            dep = [dst] if dst in self.graph.nodes() else []
+            _record_unknown(unknowns, "bit_node_missing", dep)
+        yield from self._loads_mapped_dest_gen(
+            mapped, loads, seen_ids, current_depth, max_depth, allowed_kinds,
+            allow_cross_module, scope_prefix, unknowns)
+
+    def _loads_coarse_gen(self, signal_id, dst, edge, loads, seen_ids,
+                          current_depth, max_depth, allowed_kinds,
+                          allow_cross_module, scope_prefix, unknowns):
+        node = self.graph.get_node(dst)
+        if (node and edge is not None and edge.source is None
+                and self._structural_concat_child_covers(signal_id, dst)):
+            return
+        if node and node.id not in seen_ids:
+            loads.append(node)
+        if dst in self.graph.nodes():
+            yield self._loads_req(
+                dst, loads, seen_ids, current_depth + 1, max_depth,
+                allowed_kinds, allow_cross_module, scope_prefix, None,
+                unknowns, True)
+
+    def _loads_successor_gen(self, signal_id, dst, loads, seen_ids,
+                             current_depth, max_depth, allowed_kinds,
+                             allow_cross_module, scope_prefix, bit_index,
+                             unknowns):
+        edge = self.graph.get_edge(signal_id, dst)
+        if self._loads_skip_successor(
+                signal_id, dst, edge, allowed_kinds, scope_prefix):
+            return
+        if (bit_index is not None and edge is not None
+                and edge.kind == EdgeKind.DRIVER
+                and self._load_edge_maps_bit(edge)):
+            yield from self._loads_bit_mapped_gen(
+                dst, edge, bit_index, loads, seen_ids, current_depth,
+                max_depth, allowed_kinds, allow_cross_module, scope_prefix,
+                unknowns)
+            return
+        yield from self._loads_coarse_gen(
+            signal_id, dst, edge, loads, seen_ids, current_depth, max_depth,
+            allowed_kinds, allow_cross_module, scope_prefix, unknowns)
+
+    def _loads_successors_phase(self, signal_id, loads, seen_ids,
+                                current_depth, max_depth, allowed_kinds,
+                                allow_cross_module, scope_prefix, bit_index,
+                                unknowns):
+        for src, dst in self._outgoing_pairs(signal_id):
+            if src != signal_id:
+                continue
+            yield from self._loads_successor_gen(
+                signal_id, dst, loads, seen_ids, current_depth, max_depth,
+                allowed_kinds, allow_cross_module, scope_prefix, bit_index,
+                unknowns)
+
+    def _loads_parent_rel(self, signal_id, bit_index):
+        node = self.graph.get_node(signal_id)
+        if (node is not None
+                and (node.extra or {}).get("packed_member")
+                and node.parent_bit_start is not None):
+            return min(node.parent_bit_start, node.parent_bit_end) + bit_index
+        return bit_index
+
+    def _loads_parent_skip(self, signal_id, succ, pedge, scope_prefix) -> bool:
+        if not self._in_scope(succ, scope_prefix):
+            return True
+        if edge_condition_truth(pedge) is False:
+            return True
+        return has_typed_child_for_load(self.graph, signal_id, pedge)
+
+    def _loads_parent_driver_gen(self, signal_id, succ, pedge, bit_index,
+                                 loads, seen_ids, current_depth, max_depth,
+                                 allowed_kinds, allow_cross_module,
+                                 scope_prefix, unknowns):
+        if self._loads_parent_skip(signal_id, succ, pedge, scope_prefix):
+            return
+        rel = self._loads_parent_rel(signal_id, bit_index)
+        mapped, kind = self._expr_dst_bits_outcome(pedge, rel)
+        if mapped is None:
+            dep = [succ] if succ in self.graph.nodes() else []
+            _record_unknown(unknowns, kind or "legacy_expression_mapping", dep)
+            return
+        for did in mapped:
+            if did in seen_ids:
+                continue
+            dnode = self.graph.get_node(did)
+            if dnode is None:
+                dep = [succ] if succ in self.graph.nodes() else []
+                _record_unknown(unknowns, "bit_node_missing", dep)
+                continue
+            loads.append(dnode)
+            yield self._loads_req(
+                did, loads, seen_ids, current_depth + 1, max_depth,
+                allowed_kinds, allow_cross_module, scope_prefix,
+                self._bit_index_of(did), unknowns, True)
+
+    def _loads_parent_drivers_phase(self, signal_id, bit_index, loads,
+                                    seen_ids, current_depth, max_depth,
+                                    allowed_kinds, allow_cross_module,
+                                    scope_prefix, unknowns):
+        for succ, pedge in self._parent_driver_loads(signal_id):
+            yield from self._loads_parent_driver_gen(
+                signal_id, succ, pedge, bit_index, loads, seen_ids,
+                current_depth, max_depth, allowed_kinds, allow_cross_module,
+                scope_prefix, unknowns)
+
     def _loads_node_gen(
         self,
         signal_id: str,
@@ -1722,125 +1969,22 @@ class SignalTraversal(ExprBitMapper):
         unknowns: list | None = None,
         bit_context: bool = True,
     ):
-        if bit_index is None and bit_context:
-            bit_index = self._bit_index_of(signal_id)
-            if bit_index is None:
-                bit_index = target_bit_for_projection(self.graph, signal_id)
-        if max_depth is not None and current_depth >= max_depth:
+        entered, bit_index = self._loads_enter(
+            signal_id, seen_ids, current_depth, max_depth, scope_prefix,
+            bit_index, bit_context, unknowns)
+        if not entered:
             return
-        if signal_id in seen_ids:
-            return
-        if scope_prefix and not self._in_scope(signal_id, scope_prefix):
-            return
-        if signal_id not in self.graph.nodes():
-            return
-        layout = classify_node(self.graph, signal_id)
-        if _load_unknown_blocks(layout):
-            _record_unknown(unknowns, layout.unknown.kind, layout.unknown.dependencies)
-            return
-        if layout.unknown is not None:
-            _record_unknown(unknowns, layout.unknown.kind, layout.unknown.dependencies)
-        seen_ids.add(signal_id)
         if allowed_kinds is None:
             allowed_kinds = set(DATA_EDGE_KINDS)
-
-        for src, dst in self._outgoing_pairs(signal_id):
-            if src != signal_id:
-                continue
-            edge = self.graph.get_edge(src, dst)
-            if edge and edge.kind not in allowed_kinds:
-                continue
-            if not self._in_scope(dst, scope_prefix):
-                continue
-            if edge is not None and edge.kind == EdgeKind.DRIVER:
-                if edge_condition_truth(edge) is False:
-                    continue
-            if (bit_index is not None and edge is not None
-                    and edge.kind == EdgeKind.DRIVER
-                    and self._load_edge_maps_bit(edge)):
-                if self._is_concat_expression_edge(edge):
-                    mapped, _kind = self._expr_dst_bits_outcome(edge, bit_index)
-                    if mapped and len(set(mapped)) > 1:
-                        node = self.graph.get_node(dst)
-                        if node and node.id not in seen_ids:
-                            loads.append(node)
-                        if dst in self.graph.nodes():
-                            yield self._loads_req(
-                                dst, loads, seen_ids, current_depth + 1,
-                                max_depth, allowed_kinds, allow_cross_module,
-                                scope_prefix, None, unknowns, True)
-                    continue
-                mapped, kind = self._expr_dst_bits_outcome(edge, bit_index)
-                if mapped is None:
-                    dep = [dst] if dst in self.graph.nodes() else []
-                    _record_unknown(unknowns, kind or "legacy_expression_mapping", dep)
-                    continue
-                # An accepted IR mapping to no output bit (e.g. `a & 0`) has no
-                # dependent load; never fall back to the coarse destination.
-                if not mapped:
-                    continue
-                if mapped:
-                    missing = [m for m in mapped if self.graph.get_node(m) is None]
-                    if missing:
-                        dep = [dst] if dst in self.graph.nodes() else []
-                        _record_unknown(unknowns, "bit_node_missing", dep)
-                    for did in mapped:
-                        if did in seen_ids:
-                            continue
-                        dnode = self.graph.get_node(did)
-                        if dnode is None:
-                            continue
-                        loads.append(dnode)
-                        yield self._loads_req(
-                            did, loads, seen_ids, current_depth + 1, max_depth,
-                            allowed_kinds, allow_cross_module, scope_prefix,
-                            self._bit_index_of(did), unknowns, True)
-                    # Mapped destination bits are the exact answer; never fall
-                    # back to the coarse destination when a mapped bit is absent.
-                    continue
-            node = self.graph.get_node(dst)
-            if (node and edge is not None and edge.source is None
-                    and self._structural_concat_child_covers(signal_id, dst)):
-                continue
-            if node and node.id not in seen_ids:
-                loads.append(node)
-            if dst in self.graph.nodes():
-                yield self._loads_req(
-                    dst, loads, seen_ids, current_depth + 1, max_depth,
-                    allowed_kinds, allow_cross_module, scope_prefix, None,
-                    unknowns, True)
-
+        yield from self._loads_successors_phase(
+            signal_id, loads, seen_ids, current_depth, max_depth,
+            allowed_kinds, allow_cross_module, scope_prefix, bit_index,
+            unknowns)
         if bit_index is not None:
-            for succ, pedge in self._parent_driver_loads(signal_id):
-                if not self._in_scope(succ, scope_prefix):
-                    continue
-                if edge_condition_truth(pedge) is False:
-                    continue
-                if has_typed_child_for_load(self.graph, signal_id, pedge):
-                    continue
-                _node = self.graph.get_node(signal_id)
-                _rel = bit_index
-                if (_node is not None and (_node.extra or {}).get("packed_member")
-                        and _node.parent_bit_start is not None):
-                    _rel = min(_node.parent_bit_start, _node.parent_bit_end) + bit_index
-                mapped, kind = self._expr_dst_bits_outcome(pedge, _rel)
-                if mapped is None:
-                    dep = [succ] if succ in self.graph.nodes() else []
-                    _record_unknown(unknowns, kind or "legacy_expression_mapping", dep)
-                    continue
-                for did in mapped:
-                    if did in seen_ids:
-                        continue
-                    dnode = self.graph.get_node(did)
-                    if dnode is None:
-                        dep = [succ] if succ in self.graph.nodes() else []
-                        _record_unknown(unknowns, "bit_node_missing", dep)
-                        continue
-                    loads.append(dnode)
-                    yield self._loads_req(
-                        did, loads, seen_ids, current_depth + 1, max_depth,
-                        allowed_kinds, allow_cross_module, scope_prefix,
-                        self._bit_index_of(did), unknowns, True)
+            yield from self._loads_parent_drivers_phase(
+                signal_id, bit_index, loads, seen_ids, current_depth,
+                max_depth, allowed_kinds, allow_cross_module, scope_prefix,
+                unknowns)
 
     def _append_control_drivers(self, signal_id, result,
                                 include_clock: bool, include_reset: bool) -> None:

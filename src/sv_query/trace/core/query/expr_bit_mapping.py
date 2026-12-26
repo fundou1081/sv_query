@@ -471,6 +471,22 @@ class ExprBitMapper:
         return [f"{base}[{lsb_offset_to_physical(src_node, b.bit)}]"
                 for b in mapped]
 
+    def _canonical_mapped_ids(self, src_node, src_is_bus, base, mapped):
+        from .constant_fold import is_scalar_whole_bit
+        if (src_node is not None and mapped
+                and is_scalar_whole_bit(self.graph, src_node.id)):
+            return [src_node.id]
+        if not src_is_bus:
+            return [f"{base}[{b.bit}]" for b in mapped]
+        return self._source_bus_ids(mapped, src_node, base)
+
+    @staticmethod
+    def _merge_folded_ids(ids, folded):
+        for token in folded:
+            if token not in ids:
+                ids.append(token)
+        return ids
+
     def _map_source_ir(self, edge, src_node, dst_node, dst_id, want_bit,
                        src_is_bus):
         ir, kind = self._edge_ir_disposition(edge)
@@ -486,21 +502,11 @@ class ExprBitMapper:
         base = self._bit_base(edge.src)
         if base is None and (mapped or folded):
             return None, "unsupported_expression_mapping"
-        from .constant_fold import is_scalar_whole_bit
-        if (src_node is not None and mapped
-                and is_scalar_whole_bit(self.graph, src_node.id)):
-            ids = [src_node.id]
-        elif not src_is_bus:
-            ids = [f"{base}[{b.bit}]" for b in mapped]
-        else:
-            ids = self._source_bus_ids(mapped, src_node, base)
-            if ids is None:
-                return None, "unsupported_expression_mapping"
+        ids = self._canonical_mapped_ids(src_node, src_is_bus, base, mapped)
+        if ids is None:
+            return None, "unsupported_expression_mapping"
         ids = self._with_constants(ir, ir_bit, ids)
-        for token in folded:
-            if token not in ids:
-                ids.append(token)
-        return ids, None
+        return self._merge_folded_ids(ids, folded), None
 
     @staticmethod
     def _with_constants(ir, ir_bit, ids):

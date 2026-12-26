@@ -905,6 +905,15 @@ def _classify_pre_typed(graph, node, extra):
     return None, marker
 
 
+def _chain_unknown_layout(chain, marker, node) -> NodeLayout | None:
+    if chain is None or chain.unknown is None:
+        return None
+    if marker == "dynamic_index":
+        return NodeLayout(
+            "unknown", make_unknown("dynamic_index", (node.id,)), marker)
+    return chain
+
+
 def classify_node(graph, node_or_id) -> NodeLayout:
     node = _get_node(graph, node_or_id) if isinstance(node_or_id, str) else node_or_id
     if node is None:
@@ -921,11 +930,9 @@ def classify_node(graph, node_or_id) -> NodeLayout:
         return typed
 
     chain = _classify_array_chain(graph, node)
-    if chain is not None and chain.unknown is not None:
-        if marker == "dynamic_index":
-            return NodeLayout(
-                "unknown", make_unknown("dynamic_index", (node.id,)), marker)
-        return chain
+    chain_result = _chain_unknown_layout(chain, marker, node)
+    if chain_result is not None:
+        return chain_result
     if marker is not None:
         return NodeLayout("unknown", None, marker)
     if chain is not None:

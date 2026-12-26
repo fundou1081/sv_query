@@ -348,32 +348,53 @@ def _bit_facts_for_node(graph, node_id, bit, origin_default):
     return facts
 
 
+def _append_new_fact(facts, graph, seen, driver_id, edge, origin):
+    key = (driver_id, id(edge))
+    if key in seen:
+        return
+    seen.add(key)
+    fact = _make_fact(graph, driver_id, edge, origin)
+    if fact is not None:
+        facts.append(fact)
+
+
+def _scalar_child_ok(graph, child, node_id) -> bool:
+    cnode = graph.get_node(child)
+    if cnode is None or getattr(cnode, "parent", None) != node_id:
+        return False
+    if getattr(cnode, "parent_bit_start", None) is not None:
+        return True
+    select = graph.get_edge(child, node_id)
+    return select is not None and select.kind == EdgeKind.BIT_SELECT
+
+
 def _scalar_whole_facts(graph, node_id):
     """Materialized bit-child DRIVER facts for a scalar-whole target."""
     facts = []
     seen = set()
     for child in graph.predecessors(node_id):
-        cnode = graph.get_node(child)
-        if cnode is None or getattr(cnode, "parent", None) != node_id:
+        if not _scalar_child_ok(graph, child, node_id):
             continue
-        select = graph.get_edge(child, node_id)
-        if (select is None or select.kind != EdgeKind.BIT_SELECT
-                and getattr(cnode, "parent_bit_start", None) is None):
-            if getattr(cnode, "parent_bit_start", None) is None:
-                continue
         for candidate in direct_driver_candidates(graph, child):
             if candidate.src in (node_id, child):
                 continue
-            ids = [candidate.src]
-            for cid in ids:
-                key = (cid, id(candidate.edge))
-                if key in seen:
-                    continue
-                seen.add(key)
-                fact = _make_fact(graph, cid, candidate.edge, "parent")
-                if fact is not None:
-                    facts.append(fact)
+            _append_new_fact(facts, graph, seen, candidate.src,
+                             candidate.edge, "parent")
     return facts
+
+
+def _resolve_bit_idx(graph, node, node_id, bit):
+    if bit is not None:
+        return bit
+    from .query_provenance import semantic_bit_index
+    idx = semantic_bit_index(graph, node_id)
+    if idx is not None:
+        return idx
+    start = getattr(node, "parent_bit_start", None)
+    end = getattr(node, "parent_bit_end", None)
+    if start is not None and end is not None and start == end:
+        return int(start)
+    return None
 
 
 def bit_driver_facts(graph, node_id: str, bit: int | None = None):
@@ -386,34 +407,28 @@ def bit_driver_facts(graph, node_id: str, bit: int | None = None):
     """
     if graph is None or node_id not in graph.nodes():
         return []
-    from .query_provenance import semantic_bit_index
     node = graph.get_node(node_id)
     if node is None:
         return []
     if is_scalar_whole_bit(graph, node_id):
         return _scalar_whole_facts(graph, node_id)
-    idx = bit if bit is not None else semantic_bit_index(graph, node_id)
-    start = getattr(node, "parent_bit_start", None)
-    end = getattr(node, "parent_bit_end", None)
-    if idx is None and start is not None and end is not None and start == end:
-        idx = int(start)
-    parent = getattr(node, "parent", None)
-    if idx is None and not parent:
+    idx = _resolve_bit_idx(graph, node, node_id, bit)
+    if idx is None and not getattr(node, "parent", None):
         return []
     return _bit_facts_for_node(graph, node_id, idx, "bit")
 
 
-def bit_virtual_condition_paths(graph, node_id: str, root: str,
-                                max_depth: int = 64):
-    """Composed condition paths for bit/scalar-whole driver items.
+def _virtual_expandable(graph, driver_id, expanded) -> bool:
+    if driver_id in expanded or driver_id not in graph.nodes():
+        return False
+    tnode = graph.get_node(driver_id)
+    return (is_scalar_whole_bit(graph, driver_id)
+            or getattr(tnode, "parent_bit_start", None) is not None
+            or getattr(tnode, "parent", None) is not None)
 
-    Builds the virtual bit-edge adjacency from Authority B facts (driver ->
-    target) over the cluster reachable from ``root`` and returns paths from
-    ``node_id`` to ``root`` as condition-text lists (node -> root order).
-    """
-    if graph is None or node_id == root or node_id not in graph.nodes():
-        return []
-    adjacency: dict[str, list[tuple[str, str]]] = {}
+
+def _virtual_adjacency(graph, root):
+    adjacency = {}
     pending = [root]
     expanded = set()
     while pending:
@@ -423,22 +438,21 @@ def bit_virtual_condition_paths(graph, node_id: str, root: str,
         expanded.add(target)
         if len(expanded) > 512:
             break
-        facts = bit_driver_facts(graph, target)
-        for fact in facts:
+        for fact in bit_driver_facts(graph, target):
             did = fact.driver_id
             if not did or did == target:
                 continue
             adjacency.setdefault(did, []).append((target, fact.condition))
-            if did in graph.nodes() and did not in expanded:
-                tnode = graph.get_node(did)
-                if (is_scalar_whole_bit(graph, did)
-                        or getattr(tnode, "parent_bit_start", None) is not None
-                        or getattr(tnode, "parent", None) is not None):
-                    pending.append(did)
-    paths: list[list[str]] = []
+            if _virtual_expandable(graph, did, expanded):
+                pending.append(did)
+    return adjacency
+
+
+def _dfs_virtual_paths(adjacency, node_id, root, max_depth):
+    paths = []
     visited = {node_id}
 
-    def dfs(cur: str, edges: list[str], depth: int) -> None:
+    def dfs(cur, edges, depth):
         if len(paths) >= 8 or depth > max_depth:
             return
         if cur == root:
@@ -455,3 +469,17 @@ def bit_virtual_condition_paths(graph, node_id: str, root: str,
 
     dfs(node_id, [], 0)
     return paths
+
+
+def bit_virtual_condition_paths(graph, node_id: str, root: str,
+                                max_depth: int = 64):
+    """Composed condition paths for bit/scalar-whole driver items.
+
+    Builds the virtual bit-edge adjacency from Authority B facts (driver ->
+    target) over the cluster reachable from ``root`` and returns paths from
+    ``node_id`` to ``root`` as condition-text lists (node -> root order).
+    """
+    if graph is None or node_id == root or node_id not in graph.nodes():
+        return []
+    adjacency = _virtual_adjacency(graph, root)
+    return _dfs_virtual_paths(adjacency, node_id, root, max_depth)

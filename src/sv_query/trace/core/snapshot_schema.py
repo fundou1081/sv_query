@@ -163,6 +163,27 @@ def _validate_param_row(path: str, index: int, row) -> None:
                 f"invalid snapshot: parameter {key} must be a boolean at {path}")
 
 
+def _validate_param_entry(path: str, entry) -> None:
+    if not isinstance(entry, dict):
+        raise ValueError(
+            f"invalid snapshot: instance_parameters[{path!r}] must be an "
+            "object")
+    if set(entry) != _PARAM_ENTRY_KEYS:
+        raise ValueError(
+            f"invalid snapshot: instance_parameters[{path!r}] keys must be "
+            f"{sorted(_PARAM_ENTRY_KEYS)}")
+    mtype = entry["module_type"]
+    if mtype is not None and not isinstance(mtype, str):
+        raise ValueError(
+            f"invalid snapshot: module_type must be string|null at {path}")
+    rows = entry["parameters"]
+    if not isinstance(rows, list):
+        raise ValueError(
+            f"invalid snapshot: parameters must be a list at {path}")
+    for index, row in enumerate(rows):
+        _validate_param_row(path, index, row)
+
+
 def validate_instance_parameters(data: dict) -> None:
     """Strict additive ``instance_parameters`` metadata validation.
 
@@ -182,25 +203,7 @@ def validate_instance_parameters(data: dict) -> None:
             raise ValueError(
                 "invalid snapshot: instance_parameters keys must be non-empty "
                 "strings")
-        if not isinstance(entry, dict):
-            raise ValueError(
-                f"invalid snapshot: instance_parameters[{path!r}] must be an "
-                "object")
-        keys = set(entry)
-        if keys != _PARAM_ENTRY_KEYS:
-            raise ValueError(
-                f"invalid snapshot: instance_parameters[{path!r}] keys must be "
-                f"{sorted(_PARAM_ENTRY_KEYS)}")
-        mtype = entry["module_type"]
-        if mtype is not None and not isinstance(mtype, str):
-            raise ValueError(
-                f"invalid snapshot: module_type must be string|null at {path}")
-        rows = entry["parameters"]
-        if not isinstance(rows, list):
-            raise ValueError(
-                f"invalid snapshot: parameters must be a list at {path}")
-        for index, row in enumerate(rows):
-            _validate_param_row(path, index, row)
+        _validate_param_entry(path, entry)
 
 
 def validate_graph_payload(data: dict) -> None:

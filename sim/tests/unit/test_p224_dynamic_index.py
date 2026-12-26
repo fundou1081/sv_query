@@ -2,9 +2,8 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
-from sim.tests.unit.p223_helpers import ROOT, run_cli, write_sv
+from sim.tests.unit.p223_helpers import ROOT, run_cli
 
 MIN_ARBITER = str(ROOT / "sim/tests/fixtures/minimal_arbiter/filelist.f")
 
@@ -67,6 +66,7 @@ def test_generic_marker_only_dynamic_keeps_unknown_none():
     tracer.build_graph(use_cache=False)
     graph = tracer.get_graph()
     layouts = [classify_node(graph, n) for n in graph.nodes()]
-    generic = [l for l in layouts
-               if l.marker_kind == "dynamic_index" and l.unknown is None]
+    generic = [layout for layout in layouts
+               if layout.marker_kind == "dynamic_index"
+               and layout.unknown is None]
     assert generic, "expected generic marker-only dynamic node"

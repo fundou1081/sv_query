@@ -90,23 +90,35 @@ def _res_cast(expr, out_bit, source_filter):
     return _result(child, out_bit, source_filter)
 
 
+_NO_SHIFT_FILL = object()
+
+
+def _shift_in_width(expr, out_bit) -> bool:
+    if expr.width is None:
+        return True
+    return 0 <= out_bit < expr.width
+
+
+def _shift_fill_result(expr, out_bit, child, delta, source_filter):
+    if child.width is None or not (delta < 0 or delta >= child.width):
+        return _NO_SHIFT_FILL
+    in_width = _shift_in_width(expr, out_bit)
+    if (expr.op == "ShiftRightArithmetic" and delta >= child.width
+            and child.signed):
+        return _result(child, child.width - 1, source_filter)
+    return [ConstBit("1'b0")] if in_width else []
+
+
 def _res_shift(expr, out_bit, source_filter):
     amount = _shift_amount(expr)
     if amount is None or not expr.children:
         return None
     child = expr.children[0]
-    left = expr.op in ("ShiftLeft", "ShiftLeftArithmetic")
+    left = expr.op == "ShiftLeft" or expr.op == "ShiftLeftArithmetic"
     delta = out_bit - amount if left else out_bit + amount
-    in_width = (expr.width is None
-                or 0 <= out_bit < expr.width)
-    if (expr.op == "ShiftRightArithmetic" and child.width is not None
-            and delta >= child.width):
-        if child.signed:
-            return _result(child, child.width - 1, source_filter)
-        return [ConstBit("1'b0")] if in_width else []
-    if child.width is not None and (delta < 0 or delta >= child.width):
-        # In-result-width fill position of a constant shift is 1'b0.
-        return [ConstBit("1'b0")] if in_width else []
+    fill = _shift_fill_result(expr, out_bit, child, delta, source_filter)
+    if fill is not _NO_SHIFT_FILL:
+        return fill
     return _result(child, delta, source_filter)
 
 

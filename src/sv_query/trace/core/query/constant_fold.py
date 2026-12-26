@@ -13,16 +13,16 @@ from __future__ import annotations
 from .bit_algebra import parse_const_token
 
 
+def _is_ws(ch: str) -> bool:
+    return ch == " " or ch == "\t" or ch == "\r" or ch == "\n"
+
+
 def _trim(value: str) -> str:
     start = 0
     end = len(value)
-    while start < end and (
-            value[start] == " " or value[start] == "\t"
-            or value[start] == "\r" or value[start] == "\n"):
+    while start < end and _is_ws(value[start]):
         start += 1
-    while end > start and (
-            value[end - 1] == " " or value[end - 1] == "\t"
-            or value[end - 1] == "\r" or value[end - 1] == "\n"):
+    while end > start and _is_ws(value[end - 1]):
         end -= 1
     return value[start:end]
 
@@ -47,49 +47,54 @@ def const_atom_truth(text: str) -> bool | None:
     return None
 
 
+def _token_punctuation(value: str, i: int):
+    ch = value[i]
+    pair = value[i:i + 2]
+    if pair == "&&":
+        return ("op", "&&"), i + 2
+    if pair == "||":
+        return ("op", "||"), i + 2
+    if ch == "!" and pair != "!=":
+        return ("not", "!"), i + 1
+    if ch == "(":
+        return ("lp", "("), i + 1
+    if ch == ")":
+        return ("rp", ")"), i + 1
+    return None, i
+
+
+def _is_atom_break(value: str, i: int) -> bool:
+    ch = value[i]
+    pair = value[i:i + 2]
+    return (ch == "(" or ch == ")" or pair == "&&" or pair == "||"
+            or (ch == "!" and pair != "!="))
+
+
+def _atom_end(value: str, i: int) -> int:
+    n = len(value)
+    while i < n and not _is_atom_break(value, i):
+        i += 1
+    return i
+
+
 def _tokenize(value: str) -> list[tuple[str, str]]:
     toks: list[tuple[str, str]] = []
     i = 0
     n = len(value)
     while i < n:
-        ch = value[i]
-        if ch == " " or ch == "\t" or ch == "\r" or ch == "\n":
+        if _is_ws(value[i]):
             i += 1
             continue
-        pair = value[i:i + 2]
-        if pair == "&&":
-            toks.append(("op", "&&"))
-            i += 2
+        token, next_i = _token_punctuation(value, i)
+        if token is not None:
+            toks.append(token)
+            i = next_i
             continue
-        if pair == "||":
-            toks.append(("op", "||"))
-            i += 2
-            continue
-        if ch == "!" and pair != "!=":
-            toks.append(("not", "!"))
-            i += 1
-            continue
-        if ch == "(":
-            toks.append(("lp", "("))
-            i += 1
-            continue
-        if ch == ")":
-            toks.append(("rp", ")"))
-            i += 1
-            continue
-        start_i = i
-        while i < n:
-            c = value[i]
-            if c == "(" or c == ")":
-                break
-            if value[i:i + 2] == "&&" or value[i:i + 2] == "||":
-                break
-            if c == "!" and value[i:i + 2] != "!=":
-                break
-            i += 1
-        atom = _trim(value[start_i:i])
+        end = _atom_end(value, i)
+        atom = _trim(value[i:end])
         if atom:
             toks.append(("atom", atom))
+        i = end if end > i else i + 1
     return toks
 
 
@@ -200,56 +205,85 @@ def constant_conjunction_truth(elements) -> bool | None:
     return None
 
 
+def _edge_condition_parts(edge):
+    chain = [_trim(str(c)) for c in (
+        getattr(edge, "condition_chain", ()) or ())]
+    condition = _trim(str(getattr(edge, "condition", "") or ""))
+    elements = [c for c in chain if c]
+    if not elements and condition:
+        elements = [condition]
+    return elements, condition, chain
+
+
 def edge_condition_truth(edge) -> bool | None:
     """Constant truth of a conditional edge's full condition conjunction."""
     if edge is None:
         return None
-    chain = [str(c) for c in (getattr(edge, "condition_chain", ()) or ())]
-    condition = _trim(str(getattr(edge, "condition", "") or ""))
-    elements = [c for c in chain if _trim(c)]
-    if not elements and condition:
-        elements = [condition]
+    elements, condition, chain = _edge_condition_parts(edge)
     if not elements:
         return None
     result = constant_conjunction_truth(elements)
     if result is False:
         return False
-    # Evaluate the whole condition text only when it is entirely constant
-    # (never partial-match inside "1'b1 && en").
     if condition:
         whole = constant_condition_truth(condition)
         if whole is False:
             return False
-        if whole is True and len(elements) == 1 and chain == [condition]:
+        if (whole is True and len(elements) == 1
+                and chain == [condition]):
             return True
     return result
+
+
+def _truth_literal(expr):
+    return const_atom_truth(getattr(expr, "literal", ""))
+
+
+def _truth_first_child(expr):
+    children = getattr(expr, "children", ())
+    return constant_expr_truth(children[0]) if children else None
+
+
+def _truth_not(expr):
+    inner = _truth_first_child(expr)
+    return None if inner is None else not inner
+
+
+def _child_truths(expr):
+    return [constant_expr_truth(c)
+            for c in getattr(expr, "children", ())]
+
+
+def _truth_and(expr):
+    truths = _child_truths(expr)
+    if any(t is False for t in truths):
+        return False
+    return True if truths and all(t is True for t in truths) else None
+
+
+def _truth_or(expr):
+    truths = _child_truths(expr)
+    if any(t is True for t in truths):
+        return True
+    return False if truths and all(t is False for t in truths) else None
+
+
+_EXPR_TRUTH_HANDLERS = {
+    "Literal": _truth_literal,
+    "Cast": _truth_first_child,
+    "Paren": _truth_first_child,
+    "Not": _truth_not,
+    "And": _truth_and,
+    "Or": _truth_or,
+}
 
 
 def constant_expr_truth(expr) -> bool | None:
     """Constant truth of an expression-IR condition (4-state safe)."""
     if expr is None:
         return None
-    op = getattr(expr, "op", "")
-    if op == "Literal":
-        return const_atom_truth(getattr(expr, "literal", ""))
-    if op == "Cast" or op == "Paren":
-        children = getattr(expr, "children", ())
-        return constant_expr_truth(children[0]) if children else None
-    if op == "Not":
-        children = getattr(expr, "children", ())
-        inner = constant_expr_truth(children[0]) if children else None
-        return None if inner is None else not inner
-    if op == "And" or op == "Or":
-        children = getattr(expr, "children", ())
-        truths = [constant_expr_truth(c) for c in children]
-        if op == "And":
-            if any(t is False for t in truths):
-                return False
-            return True if truths and all(t is True for t in truths) else None
-        if any(t is True for t in truths):
-            return True
-        return False if truths and all(t is False for t in truths) else None
-    return None
+    handler = _EXPR_TRUTH_HANDLERS.get(getattr(expr, "op", ""))
+    return handler(expr) if handler is not None else None
 
 
 def is_constant_id(token: str) -> bool:
