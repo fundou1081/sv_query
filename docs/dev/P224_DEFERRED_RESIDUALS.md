@@ -1,10 +1,6 @@
 # P224 — post-P223 deferred semantic residuals (design card r2)
 
-Status: **IMPLEMENTATION — WIP P2-closure pack (not closed)** — design r2 implemented
-(checkpoint chain through 823059e6 + P2 closure pack); WIP review READY WITH CAVEATS
-P0=0/P1=0/P2=6 at `/tmp/p224_wip_review.md`, all six P2s closed in this pack; full
-canonical + independent closure review remain before claiming CLOSED. PLAN/
-CURRENT_TODO/INDEX remain scheduler-owned.
+Status: **CLOSED (2026-12-27)** — design r2 implemented; code frozen `a6ab4c15`; full canonical **4883 passed / 0 failed / 126 deselected** (log sha `0487d0fd…`); static PASS log sha `02c79886…`; closure review READY WITH CAVEATS P0=0/P1=0/P2=3 (docs-only; folded) at `docs/validation/reviews/2026-12-27_d2691f67_p224_closure.md`. WIP review history and closure gates in §14/§16 below.
 Base design tree: `fe75ecb0` (source/test/tool tree identical at review target
 `abbcedec`; PLAN rev230 P224).
 Review r1: `/tmp/p224_design_review.md` — NOT READY P0=0/P1=5/P2=8/P3=3; all P1s
@@ -1094,14 +1090,16 @@ written under `docs/dev/`.
 
 ---
 
-## 14. Closure status placeholder
+## 14. Closure status
 
-P224 is **not closed**; this card is design r2. Implementation/closure side must
-update this header to CLOSED and add the closure segment (gate log hash, frozen
-tree hashes, WIP/review history, closure review verdict, residuals) per P223
-convention before claiming closure.
-
----
+**CLOSED (2026-12-27).** Final code freeze `a6ab4c15`; closure-review target
+`d2691f67`; full canonical 4883 passed / 0 failed / 126 deselected (log
+`/tmp/gate_p224_full2.log`, sha `0487d0fd…`); static PASS (sha `02c79886…`);
+closure gates oracle 20 / contract 11 / Python mutation RC0 / SV 20/20 (log sha
+`9a6e1295…`); WIP review r1 READY WITH CAVEATS P2=6 → delta P2=2 → closure
+READY WITH CAVEATS P0=0/P1=0/P2=3 docs-only; all eight P224 IDs fixed, no
+P224 deferred residual. Evidence:
+`docs/validation/reviews/2026-12-27_d2691f67_p224_closure.md`.
 
 ## 15. Design review r1 disposition (r2 changes)
 
@@ -1161,5 +1159,4 @@ convention before claiming closure.
   snapshot null legacy/missing keys/class+generate authoritative; surface fresh key;
   B06 verify/paths/evidence/out-of-width; B21 packed metadata; B05 tautology/
   conditional_drivers assertions.
-- **Open closure-blocking items**: full canonical `bash tools/run_gates.sh` on frozen
-  tree, independent closure review, scheduler-owned PLAN/CURRENT_TODO/INDEX closure.
+- **Closed**: full canonical `bash tools/run_gates.sh` on frozen tree, independent closure review, scheduler-owned PLAN/CURRENT_TODO/INDEX closure completed 2026-12-27.

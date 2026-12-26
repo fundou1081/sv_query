@@ -12,7 +12,7 @@
 |---|---|---|
 | 源码规模 | 207 文件 / 68,853 行 | `find src -name "*.py"`（2026-12-20 实测） |
 | 测试规模 | 612 测试文件 / 93,369 行 + 196 SV fixture | `find sim/tests -name "*.py"` / `-name "*.sv"` / `-name "*.v"`（2026-12-17 实测） |
-| 全量 (canonical) | **4883 passed / 0 failed / 126 deselected** ✅ (`sim/tests/`, `-m "not opensource"`; 35 subtests) | **2026-12-27 P224 full canonical pass**: static gates all pass; graph fingerprint 8343bebc3304; cache 5.29 / graph semantics 90 / snapshot 2.0; closure evidence pending; prior baselines 4845 passed; 4746 passed; 4703 passed; 4508 passed; 4469 passed; 4158 passed; prior P215.6 evidence [validation/P215_6_ACCEPTANCE_EVIDENCE.md](validation/P215_6_ACCEPTANCE_EVIDENCE.md) |
+| 全量 (canonical) | **4883 passed / 0 failed / 126 deselected** ✅ (`sim/tests/`, `-m "not opensource"`; 35 subtests) | **2026-12-27 P224 full canonical pass**: static gates all pass; graph fingerprint 8343bebc3304; cache 5.29 / graph semantics 90 / snapshot 2.0; closure evidence [validation/reviews/2026-12-27_d2691f67_p224_closure.md](validation/reviews/2026-12-27_d2691f67_p224_closure.md); prior baselines 4845 passed; 4746 passed; 4703 passed; 4508 passed; 4469 passed; 4158 passed; prior P215.6 evidence [validation/P215_6_ACCEPTANCE_EVIDENCE.md](validation/P215_6_ACCEPTANCE_EVIDENCE.md) |
 | [validation/2026-12-24_P215_POST_CLOSURE_DOC_AUDIT.md](validation/2026-12-24_P215_POST_CLOSURE_DOC_AUDIT.md) | **P215 post-closure doc audit**: stale status/version/limits/session op docs corrected; functional CLI spot checks pass |
 | [validation/2026-12-24_P215_POST_CLOSURE_AUDIT_SUMMARY.md](validation/2026-12-24_P215_POST_CLOSURE_AUDIT_SUMMARY.md) | **post-P215 independent audit**: 4 workers; P0=1 (ascending width-mismatch), P1=6, P2=24; needs follow-up fix |
 | [dev/P215_POST_CLOSURE_AUDIT_ISSUES.md](dev/P215_POST_CLOSURE_AUDIT_ISSUES.md) | **post-P215 audit issue register**: P0=1/P1=6/P2=24; P217 current fix leaf |
@@ -109,12 +109,13 @@
 | [validation/reviews/2026-12-25_401a421c_p221_closure_addendum.md](validation/reviews/2026-12-25_401a421c_p221_closure_addendum.md) | **P221 closure addendum**: READY WITH CAVEATS; P0=0/P1=0/P2=2; planning closure complete |
 | [dev/P222_PRACTICAL_USE_AUDIT_ISSUES.md](dev/P222_PRACTICAL_USE_AUDIT_ISSUES.md) | **P222 practical-use audit issue register**: P0=1/P1=7 + 19 low-risk |
 | [dev/P222_PRACTICAL_AUDIT_FIXES.md](dev/P222_PRACTICAL_AUDIT_FIXES.md) | **P222**: practical-use audit P0/P1 fixes — CLOSED; P223 low-risk current |
-| [dev/P223_LOW_RISK_TRIAGE_HARDENING.md](dev/P223_LOW_RISK_TRIAGE_HARDENING.md) | **P223**: low-risk triage + hardening — CLOSED; P224 deferred current |
-| [dev/P224_DEFERRED_RESIDUALS.md](dev/P224_DEFERRED_RESIDUALS.md) | **P224**: deferred semantic residuals — design r1; design review pending |
+| [dev/P223_LOW_RISK_TRIAGE_HARDENING.md](dev/P223_LOW_RISK_TRIAGE_HARDENING.md) | **P223**: low-risk triage + hardening — CLOSED; P224 closed; P216 only external-blocked |
+| [dev/P224_DEFERRED_RESIDUALS.md](dev/P224_DEFERRED_RESIDUALS.md) | **P224**: deferred semantic residuals — CLOSED; full canonical 4883 pass; closure READY WITH CAVEATS P2=3 |
 | [validation/reviews/2026-12-26_abbcedec_p224_design.md](validation/reviews/2026-12-26_abbcedec_p224_design.md) | **P224 design review r1**: NOT READY; P0=0/P1=5/P2=8 |
 | [validation/reviews/2026-12-26_c095d69d_p224_design_rereview2.md](validation/reviews/2026-12-26_c095d69d_p224_design_rereview2.md) | **P224 design re-review r2**: READY WITH CAVEATS; P0=0/P1=0/P2=4; gate open |
 | [validation/reviews/2026-12-26_54977d77_p224_wip.md](validation/reviews/2026-12-26_54977d77_p224_wip.md) | **P224 WIP review**: READY WITH CAVEATS; P0=0/P1=0/P2=6; cleanup before full canonical |
 | [validation/reviews/2026-12-26_f90ed7ad_p224_wip_rereview.md](validation/reviews/2026-12-26_f90ed7ad_p224_wip_rereview.md) | **P224 WIP delta review**: READY WITH CAVEATS; P0=0/P1=0/P2=2; both residuals fixed; full canonical next |
+| [validation/reviews/2026-12-27_d2691f67_p224_closure.md](validation/reviews/2026-12-27_d2691f67_p224_closure.md) | **P224 final closure review**: READY WITH CAVEATS; P0=0/P1=0/P2=3; full canonical 4883 pass; P224 closed |
 | [validation/reviews/2026-12-25_b3b44f26_p223_design.md](validation/reviews/2026-12-25_b3b44f26_p223_design.md) | **P223 design review r1**: NOT READY; P0=0/P1=1/P2=8 |
 | [validation/reviews/2026-12-25_8a119767_p223_design_rereview.md](validation/reviews/2026-12-25_8a119767_p223_design_rereview.md) | **P223 design re-review r2**: READY WITH CAVEATS; P0=0/P1=0/P2=2; gate open |
 | [validation/reviews/2026-12-26_3ecdca6a_p223_wip.md](validation/reviews/2026-12-26_3ecdca6a_p223_wip.md) | **P223 WIP review**: READY WITH CAVEATS; P0=0/P1=0/P2=4; small cleanup, full canonical pending |

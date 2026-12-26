@@ -3,15 +3,15 @@
 > **计划源**: 代码修改计划以 [PLAN.md](PLAN.md) 为**全局唯一真相源**；本文件只记录"此刻"的上下文。
 > **产品方向**: [product_direction_2026-10-31](docs/architecture/product_direction_2026-10-31.md) — agent RTL 查询 + 客观校验。
 > **状态**: 0.3.17 已发布（PyPI/GitHub tag v0.3.17 -> 21691418）；0.3.16 为上一版。
-> **最后更新**: 2026-12-26（P223 已收口；P224 deferred semantics current；full canonical 4883 passed；P216 blocked）
+> **最后更新**: 2026-12-27（P224 已收口；P216 external blocked；full canonical 4883 passed）
 
 ---
 
 ## 🎯 当前计划（以 [PLAN.md](PLAN.md) 为准）
 
-- **当前 item**: **P224 post-P223 deferred semantic residuals** `[前置: P223]` `<待做>`（B01/B03–B06/B08/B21 + B02 snapshot top-params）
-- **前置与选择**: P223 已收口；P224 处理 deferred semantic residuals；P216 外部验证 blocked。
-- **刚完成**: **P223 post-P221 practical-use audit low-risk triage + hardening** `<已完成>`（full canonical 4883 passed / 0 failed / 126 deselected + static；C-265 verified；closure READY P0=0/P1=0/P2=3）
+- **当前 item**: **P216 external validation closure** `[前置: 无]` `<待做>`（外部阻塞；三份证据，无本地可执行项）
+- **前置与选择**: P224 已收口；只剩 P216 external validation closure，等待外部输入。
+- **刚完成**: **P224 post-P223 deferred semantic residuals** `<已完成>`（full canonical 4883 passed / 0 failed / 126 deselected + static；C-266 verified；closure READY WITH CAVEATS P0=0/P1=0/P2=3）。P223 历史基线 4845 passed。
 - **阶段结论**:
   - P214 是**可修复性证明**，不是最终架构：typed 路径能工作，但仍是
     `is_target_edge` 白名单 + legacy 双 producer。
@@ -39,8 +39,8 @@
 
 ```text
 canonical:  4883 passed / 0 failed / 126 deselected / 0 unexecuted (P224 closure; static all pass)
-            (last full canonical gate = P223 closure; frozen a6ab4c15; closure HEAD 7e2e78b5)
-cache:      5.29 / graph semantics 90 / snapshot 2.0 (P223 closed); final gate 4883 passed + static pass
+            (last full canonical gate = P224 closure; frozen a6ab4c15; closure HEAD d2691f67)
+cache:      5.29 / graph semantics 90 / snapshot 2.0 (P224 closed); final gate 4883 passed + static pass
 opensource: 121 passed / 5 skipped / 0 failed (2026-12-09 after P210.4; CVA6 + SPI/tlul skips)
 ```
 

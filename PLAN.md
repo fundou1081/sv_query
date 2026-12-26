@@ -28,29 +28,27 @@
 
 ## 计划修订
 
-plan revision : 240
+plan revision : 241
 last update : 2026-12-27
 last changed item : P224
 
 ## 当前项
 
-current item : P224 post-P223 deferred semantic residuals (目的: 关闭 P223 deferred B01/B03–B06/B08/B21 + B02 snapshot-top-params) [前置: P223] [复核: r240] <待做>
+current item : P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r241] <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P224 post-P223 deferred semantic residuals（进行中；full canonical 4883 pass/0 fail/126 deselected + static；closure review pending）。**
+**P216 external validation closure（外部阻塞；等待三份外部证据）。**
 
 ```text
-前置     P223 已收口（4845 passed + static，closure READY）
-目的     关闭 P223 deferred 语义 residual：B01/B03–B06/B08/B21 + B02 snapshot-top-params
-本步只做  先建 P224 design 卡；逐项 fix/defer with owner；加回归与 gate
-完成判据 所有 deferred 项有 owner/结论；相关回归 + 最终 full canonical + closure review
-禁止     把 P223 的 deferred 项当已修；无理由 re-pin；新增 allowlist
-下一步   P224 收口后，仅剩 P216 external-blocked
-选择理由 P223 closure review P2：owner P224 尚无 PLAN 叶子；补上唯一非外部待办
-详细卡   [P224_DEFERRED_RESIDUALS.md](docs/dev/P224_DEFERRED_RESIDUALS.md)；来源 docs/dev/P223_LOW_RISK_TRIAGE_HARDENING.md
+前置     无
+目的     三份真实外部证据（trial users / fixtures / benchmark）
+本步只做  P224 已收口；等待外部输入，不用本地模拟替代
+完成判据 三份外部证据可复核；不得部分宣称完成
+禁止     把 P216 blocked 写成完成；重开 P224 已闭项
+下一步   外部输入到齐后恢复 P216
+来源     PLAN P216；P193.10/P210.1/P194.5d
 ```
-
 > **计划修正（2026-12-16）**：P215.3.3a 已完成（shared layout resolver、
 > canonical hierarchy、interface-port member、flat multidim packed、net-init
 > guard；见 [P215_3_3A_LAYOUT_RESOLVER.md](docs/dev/P215_3_3A_LAYOUT_RESOLVER.md)）。
@@ -1616,6 +1614,11 @@ current item : P224 post-P223 deferred semantic residuals (目的: 关闭 P223 d
 > (a6ab4c15) full2 **4883 passed / 0 failed / 126 deselected** + static PASS;
 > closure-only gates pass; closure review pending。
 
+> **计划修正（2026-12-27，P224 closure / 只余 P216）**：P224 full canonical
+> 4883 passed/0 failed/126 deselected + static PASS；closure review READY WITH
+> CAVEATS P0=0/P1=0/P2=3 (docs-only, folded)。P224 `<已完成>`；current → P216
+> external-blocked（用 `<待做>` 仅因 current 不能 `<阻塞>`）；无其他非阻塞 leaf。
+
 ## 计划树
 
 P0 建图层与查询层的结构化拆分 <已完成>
@@ -2554,7 +2557,7 @@ P158 review remediation backlog <已完成>
 -- P158.12.7 skills 文档漂移（命令面 39+6；可参考 replay/agent-3530f163 旁路分支内容重做） <已完成>
 
 
-P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r240] <阻塞>
+P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r241] <待做>
   合并证据包 1 (原 P193.10): 2–3 个异构 trial users + feedback loop（前置 P193.1–P193.9 已完成）
   合并证据包 2 (原 P210.1): complete external fixtures（SPI snapshot、OpenTitan tlul generated file）
   合并证据包 3 (原 P194.5d): defensible external benchmark harness + real token measurement（P194.5h 已完成，外部 benchmark/charter 仍需外部输入）
@@ -2606,7 +2609,7 @@ P223 post-P221 practical-use audit low-risk triage + hardening (目的: 19 low-r
   审计 issue register: docs/dev/P222_PRACTICAL_USE_AUDIT_ISSUES.md（B01–B19 + P221 closure P2 residuals）
   完成判据: 每项 fix/defer/no-action 有 owner + common/corner/long-chain gates + full canonical + independent closure review
 
-P224 post-P223 deferred semantic residuals (目的: 关闭 P223 deferred B01/B03–B06/B08/B21 + B02 snapshot-top-params) [前置: P223] [复核: r240] <待做>
+P224 post-P223 deferred semantic residuals (目的: 关闭 P223 deferred B01/B03–B06/B08/B21 + B02 snapshot-top-params) [前置: P223] [复核: r240] <已完成>
   来源: P223 design §7/§10/§13; P222 issue register B01/B03–B06/B08/B21 + snapshot top-params
   范围: dynamic-index child layout, ternary condition/conflict, concat granularity, constant-false ternary, shift fill zero, deep recursion, scalar IR false exact, top params snapshot
   完成判据: 逐项 fix/defer no-action + owner；common/corner/long-chain 回归；最终 full canonical + closure
