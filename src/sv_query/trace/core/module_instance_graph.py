@@ -16,15 +16,14 @@ module_instance_graph.py - 模块实例层级图
 """
 
 import logging
-import time
-from typing import Any
-
 from collections import deque
+from typing import Any
 
 import networkx as nx
 
-from .._safe import _safe_attr, _safe_str, safe_attr, safe_str
+from .._safe import _safe_attr, _safe_str, safe_attr
 from .graph import contracts
+from .graph.models import EdgeKind
 from .graph.search_budget import SearchBudget
 
 logger = logging.getLogger(__name__)
@@ -226,22 +225,9 @@ class ModuleInstanceGraph:
                                 if inst_type not in self._module_ports:
                                     self._module_ports[inst_type] = {}
 
-                                # 获取端口方向 (标准化为字符串: input/output/inout)
-                                direction = "unknown"
-                                if hasattr(port_sym, "direction"):
-                                    dir_str = str(port_sym.direction).strip()
-                                    # 移除 "ArgumentDirection." 前缀
-                                    if "ArgumentDirection." in dir_str:
-                                        dir_str = dir_str.split(".")[-1]
-                                    # 标准化方向字符串
-                                    if dir_str.lower() in ("in", "input"):
-                                        direction = "input"
-                                    elif dir_str.lower() in ("out", "output"):
-                                        direction = "output"
-                                    elif dir_str.lower() in ("inout", "in_out"):
-                                        direction = "inout"
-                                    else:
-                                        direction = dir_str.lower()
+                                # P215.4e M5: single semantic direction authority.
+                                from .semantic.port_direction import port_direction
+                                direction = port_direction(port_sym)
 
                                 # 获取端口位宽
                                 width = (0, 0)
@@ -420,9 +406,38 @@ class PathResolver:
             except (KeyError, nx.NetworkXError) as _e:
                 logger.debug("取边失败 (正常): %s", _e)
                 continue
-            if any(getattr(e, "kind", None) in allowed for e in edges):
+            if self._is_allowed_neighbor(edges, allowed, src, forward):
                 out.append(cand)
         return out
+
+    def _is_allowed_neighbor(self, edges, allowed: frozenset, src: str,
+                             forward: bool) -> bool:
+        """True if one allowed edge links the pair for structural traversal.
+
+        P215.4e: typed bit CONNECTION edges add sub-signal nodes.  Traversing
+        the *owner -> sub-signal* side of a ``BIT_SELECT`` back-edge lets a
+        structural whole-signal path detour through every bit of every port and
+        explode path enumeration (small designs exceed ``max_paths``).  The
+        whole-signal node still reaches its module via its own ``BIT_SELECT``;
+        only the reverse owner->sub-signal hop is suppressed.  Detection uses
+        the node's structural ``parent`` field, never an id string.
+        """
+        for edge in edges:
+            if getattr(edge, "kind", None) not in allowed:
+                continue
+            if (edge.kind is EdgeKind.BIT_SELECT and not forward
+                    and self._is_single_bit_sub_signal(src)):
+                continue
+            return True
+        return False
+
+    def _is_single_bit_sub_signal(self, node_id: str) -> bool:
+        node = self.signal_graph.get_node(node_id)
+        if node is None or not getattr(node, "parent", None):
+            return False
+        pbs = getattr(node, "parent_bit_start", None)
+        pbe = getattr(node, "parent_bit_end", None)
+        return pbs is not None and pbe is not None and int(pbs) == int(pbe)
 
     def find_path(self, src: str, dst: str, directed: bool = False) -> list[str] | None:
         """查找从 src 到 dst 的一条路径 (BFS, 跨模块感知)。
@@ -430,16 +445,46 @@ class PathResolver:
         返回**最短跳数**的那一条 (可能经由实例节点而非模块内部); 要走遍所有
         路线 (含穿越模块内部) 用 `find_all_paths`。
 
+        [P217 I01] ``directed=True`` gains typed-bit endpoint normalization: if
+        no whole-node data path exists, the search expands ``src``/``dst`` into
+        their BIT_SELECT members (the same shared helper dataflow uses) and
+        returns the actual **data-edge** node path.  The returned path then may
+        start/end at a bit node (``path[0]``/``path[-1]`` differ from the
+        requested endpoints); callers must expose that explicitly.  Every
+        adjacent pair in the returned path is a data edge — BIT_SELECT is never
+        reported as a path segment (P158.1).
+
         Args:
             src/dst: 信号 id (如 "inst_demo.in_a" / "sub_adder.sum");
                      用 `svq graph nodes --json` 列可用 id。
         """
         if src == dst:
             return [src]
-        # [iter_268] 不再把 dst 规范化为"模块内部信号"(模块定义命名空间影子节点)。
-        # 旧实现 `dst_target = get_internal_signal(dst) or dst` 会让返回路径的
-        # **最后一项不等于用户请求的 dst** (POC 实测 65~78/120 个采样对端点漂移),
-        # 甚至越过 dst 继续走到影子节点。契约: 路径必须以 dst 结尾。
+        # Preserve the historical whole-node behavior (and the iter_268
+        # invariant "path ends at requested dst") whenever a direct data path
+        # exists.  Endpoint normalization is only a fallback.
+        path = self._bfs_first(src, {dst}, directed)
+        if path is not None or not directed:
+            return path
+        from .graph.bit_endpoints import bit_select_expand
+        src_candidates = [src]
+        src_candidates += [c for c in bit_select_expand(self.signal_graph, src)
+                           if c != src]
+        dst_candidates = {dst}
+        dst_candidates.update(bit_select_expand(self.signal_graph, dst))
+        best: list[str] | None = None
+        for candidate in src_candidates:
+            targets = dst_candidates - {candidate}
+            if not targets:
+                continue
+            found = self._bfs_first(candidate, targets, directed)
+            if found is not None and (best is None or len(found) < len(best)):
+                best = found
+        return best
+
+    def _bfs_first(self, src: str, targets: set[str],
+                   directed: bool) -> list[str] | None:
+        """Shortest BFS from ``src`` to any node in ``targets``."""
         queue: deque[tuple[str, list[str]]] = deque([(src, [src])])
         visited = {src}
         while queue:
@@ -447,7 +492,7 @@ class PathResolver:
             for neighbor in self._neighbors(current, directed=directed):
                 if neighbor in visited:
                     continue
-                if neighbor == dst:
+                if neighbor in targets:
                     return path + [neighbor]
                 visited.add(neighbor)
                 queue.append((neighbor, path + [neighbor]))
@@ -497,6 +542,27 @@ class PathResolver:
         state = _SearchBudget(max_expansions=max_expansions, deadline=deadline,
                               max_paths=max_paths, max_depth=max_depth)
         self._dfs_paths(src, dst, paths, state, directed)
+        if directed and not paths:
+            # [P217 I01] Same typed-bit endpoint normalization as find_path so
+            # --all/--canonical see the same reachability as dataflow.
+            from .graph.bit_endpoints import bit_select_expand
+            src_candidates = [src] + [
+                c for c in bit_select_expand(self.signal_graph, src) if c != src]
+            dst_candidates = {dst}
+            dst_candidates.update(
+                bit_select_expand(self.signal_graph, dst))
+            # Sort destination candidates so --all enumeration order is
+            # deterministic across processes (PYTHONHASHSEED does not leak
+            # through set iteration).
+            for s in src_candidates:
+                for t in sorted(dst_candidates):
+                    if s == t:
+                        continue
+                    self._dfs_paths(s, t, paths, state, directed)
+                    if state.exhausted:
+                        break
+                if state.exhausted:
+                    break
         return PathSearchResult(
             paths=paths,
             truncated=state.truncated,

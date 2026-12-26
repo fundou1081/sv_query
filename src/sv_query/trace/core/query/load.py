@@ -29,6 +29,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from sv_query.trace.core.graph.models import SignalGraph
+from sv_query.trace.core.query.query_provenance import QueryUnknown, classify_node, resolve_target
 from sv_query.trace.core.query.signal import SignalTracer
 
 
@@ -44,6 +45,8 @@ class LoadChain:
     confidence: str = "high"  # 置信度
     # 保留字段: 当前无消费者, 不填值 (历史遗留; 删除会破坏外部构造 LoadChain 的代码)
     path: list[str] = field(default_factory=list)
+    precision: str | None = None
+    query_unknown: QueryUnknown | None = None
 
 
 def _dedupe(nodes: list) -> list:
@@ -95,16 +98,25 @@ class LoadTracer:
             LoadChain: 包含所有后继; 节点不存在时 `confidence="unknown"`
         """
         signal_id = self._signal_tracer.make_id(signal_name, module_name)
-
-        if signal_id not in self.graph.nodes():
-            return LoadChain(root=signal_id, loads=[], confidence="unknown")
-
-        # 唯一真相源: 遍历在 SignalTracer.trace_fanout (含 MIG 跨模块 + 作用域规则)
-        nodes = self._signal_tracer.trace_fanout(signal_name, module_name, depth=depth)
-        unique_loads = _dedupe(nodes)
+        target = resolve_target(self.graph, signal_id)
+        if target.unknown is not None:
+            return LoadChain(root=signal_id, loads=[], confidence="uncertain",
+                             precision="unknown", query_unknown=target.unknown)
+        if not target.ok or target.node is None:
+            if target.resolution in ("ambiguous", "not_found"):
+                return LoadChain(root=signal_id, loads=[], confidence="unknown")
+            return LoadChain(root=signal_id, loads=[], confidence="uncertain",
+                             precision="unknown", query_unknown=target.unknown)
+        signal_id = target.resolved_signal or signal_id
+        outcome = self._signal_tracer.trace_fanout_outcome(
+            signal_name, module_name, depth=depth)
+        unique_loads = _dedupe(list(outcome.nodes))
+        layout = classify_node(self.graph, signal_id)
         confidence = self._evaluate_confidence(unique_loads)
-
-        return LoadChain(root=signal_id, loads=unique_loads, confidence=confidence)
+        if outcome.unknown is not None:
+            confidence = "uncertain"
+        return LoadChain(root=signal_id, loads=unique_loads, confidence=confidence,
+                         precision=layout.precision, query_unknown=outcome.unknown)
 
     def get_loads(self, signal_id: str) -> list[str]:
         """获取 signal_id 的所有后继节点 ID

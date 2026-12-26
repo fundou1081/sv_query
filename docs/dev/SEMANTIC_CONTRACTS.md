@@ -119,9 +119,21 @@ dataflow analyze        → 不生成该路径、不报 latency_cycles
    - 可选 wall-clock timeout；
    - 达到上限时返回 `truncated:true` + `truncation_reason`。
 2. 不允许用“降低默认 depth”假装有界；depth 不是 work budget。
-3. 超限时**不能**返回 `found:false`；必须返回：
+3. 超限/未查完时**不能**返回 `found:false`；必须返回：
    - `ok:false` + `unknown_kind:"search_budget_exhausted"`，或
    - `found:true` + `truncated:true`（如果已找到部分证据）。
+   - P222 A04 口径：预算 reason 的封闭集合是
+     `deadline_reached | max_expansions_reached | max_paths_reached |
+     max_depth_reached`；被剪枝且无路径时 dataflow 返回
+     `is_reachable:null + truncated:true + 对应 reason`（`search_budget_exhausted`
+     仅是产生 query-unknown 的表面上的 umbrella kind，不是 dataflow reason 字符串）。
+3.1 **位投影优先于负结论 (P222 A01/A08)**：位级 claim/path 的精确性只由
+   `bit_projection_outcome`（与 `drivers` 同源的 fanin authority）决定，不能只看
+   endpoint `classify_node`。`unknown(kind,deps)` 优先于 `contradicted`/`found:false`，
+   但**绝不覆盖已证实的数据边/路径**：搜索必须先按正常端点解析执行，只有搜索
+   结果为 `found:false`（无路径/无边）时才用投影 unknown 取代否定结论；一旦
+   `verify claim bit` 或 `paths` 已证明边/路径存在（verified/found），结果保持
+   verified/found。即 unknown 只压过“没有”的结论，不压过“有”的证据。
 4. 无向 `paths` 默认是危险模式，必须文案+输出双重提示；大图应引导 `--directed`。
 5. 所有长查询必须有明确上界；没有上界的查询视为缺陷。
 
@@ -188,6 +200,25 @@ coverage: {mode, checked, total, truncated, reason}
 
 **验收**：P158.6 增加截断/sample/unknown 状态机测试；SPI reciprocity
 默认 sample 结果不得再顶层 `verified:true`。
+
+### 4.5 driver_count 契约（P223 Q04）
+
+`driver_count` 是**不同 exact driver 的去重数量，排除目标/自身节点**。
+自驱动行（`assign y = y | a`）保留 driver 列表 `[top.a, top.y]`（长度 2），
+但 `driver_count = 1`；因此 `driver_count` 与 `len(drivers)` 不保证相等，
+自环场景必须分别断言。普通精确路径仍以 `min(structural srcs, distinct exact)` 为上限；
+literal-only 精确子集沿用结构 `srcs` 以保留多次独立赋值/条件分支的 multiplicity，
+仅当所有 target driver 边共享同一 assignment identity（例如
+`(a0 & b0) & 1'b0` → `["1'b0"]`）时折叠为 `min(srcs, distinct exact)`（P224 B21）；
+多比特目标的直接 driver source 是 bit-select 并经 parent bus 展开时使用 distinct exact
+（deep `y=s[3]` → 3）。P224 B04 起 concat whole-bus 由 coarse concat-segment sources
+覆盖 materialized bit children，canonical 结果 `[a[3:0], b[7:4]]`、`driver_count=2`，
+bit 查询保持 bit-exact。P224 clauses: B01 chain-mismatch dynamic child explicit
+`dynamic_index` unknown; B03 bit/scalar-whole ternary conditions/conflict match bus
+(composed paths); B05 full-conjunction constant ternary folds (4-state x/z conservative);
+B06 in-result-width shift fill `1'b0` (out-of-result-width `[]`, builder graph neutral);
+B08 iterative fanin/loads traversal order-equivalent; B21 scalar 1-bit projection bit 0;
+B02 snapshot `instance_parameters` additive/tri-state (`parameters_authoritative`).
 
 ---
 

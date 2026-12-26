@@ -42,9 +42,14 @@ import sv_query.errors as session_errors  # noqa: E402
 from sv_query.cli import _session_adapter  # noqa: E402
 from sv_query.cli.errors import ErrorCode  # noqa: E402
 from sv_query.errors import (  # noqa: E402
+    E_FILELIST_NOT_FOUND,
     E_HANDLER_FAILED,
     E_INVALID_REQUEST,
+    E_SIGNAL_AMBIGUOUS,
     E_SIGNAL_NOT_FOUND,
+    E_SNAPSHOT_NO_MIG,
+    E_SNAPSHOT_NOT_FOUND,
+    E_TARGET_NOT_FOUND,
     E_UNSUPPORTED_OP,
     SESSION_ERROR_CODES,
 )
@@ -60,14 +65,22 @@ def test_session_error_codes_are_exactly_the_four_used_by_session():
         E_UNSUPPORTED_OP,
         E_HANDLER_FAILED,
         E_SIGNAL_NOT_FOUND,
+        E_SIGNAL_AMBIGUOUS,  # [P217 C02] ambiguous graph endpoint
+        # [P223] shared handler vocabulary widened to snapshot/target/filelist
+        E_TARGET_NOT_FOUND,
+        E_FILELIST_NOT_FOUND,
+        E_SNAPSHOT_NO_MIG,
+        E_SNAPSHOT_NOT_FOUND,
     }
     assert session_errors.ERROR_TYPES.keys() == SESSION_ERROR_CODES
 
 
 @pytest.mark.parametrize(
     "code",
-    [E_INVALID_REQUEST, E_UNSUPPORTED_OP, E_HANDLER_FAILED, E_SIGNAL_NOT_FOUND],
-    ids=[E_INVALID_REQUEST, E_UNSUPPORTED_OP, E_HANDLER_FAILED, E_SIGNAL_NOT_FOUND],
+    [E_INVALID_REQUEST, E_UNSUPPORTED_OP, E_HANDLER_FAILED, E_SIGNAL_NOT_FOUND,
+     E_SIGNAL_AMBIGUOUS],
+    ids=[E_INVALID_REQUEST, E_UNSUPPORTED_OP, E_HANDLER_FAILED, E_SIGNAL_NOT_FOUND,
+         E_SIGNAL_AMBIGUOUS],
 )
 def test_cli_error_code_accepts_every_session_code_with_the_same_value(code):
     assert code in set(ErrorCode)
@@ -78,13 +91,13 @@ def test_session_module_reexports_the_same_code_objects():
     import sv_query.session as session_module
 
     for name in ("E_INVALID_REQUEST", "E_UNSUPPORTED_OP", "E_HANDLER_FAILED",
-                 "E_SIGNAL_NOT_FOUND"):
+                 "E_SIGNAL_NOT_FOUND", "E_SIGNAL_AMBIGUOUS"):
         assert getattr(session_module, name) == getattr(session_errors, name)
 
 
 @pytest.mark.parametrize(
     "code", [E_INVALID_REQUEST, E_UNSUPPORTED_OP, E_HANDLER_FAILED,
-             E_SIGNAL_NOT_FOUND]
+             E_SIGNAL_NOT_FOUND, E_SIGNAL_AMBIGUOUS]
 )
 def test_session_does_not_redefine_error_code_literals(code):
     """码值只允许在 sv_query/errors.py 写一遍，session.py 只引用名字。"""
@@ -369,13 +382,29 @@ def _normalise_human_p205(text: str) -> str:
         "core=42", "core=39").replace("(42 个)", "(39 个)")
 
 
+
+
+def _schema_paths(obj, prefix: str = "") -> set[str]:
+    """Key paths only: preserves contract/schema visibility without doc text."""
+    paths: set[str] = set()
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            path = f"{prefix}/{key}"
+            paths.add(path)
+            paths |= _schema_paths(value, path)
+    return paths
+
 def _normalise_intentional_paths_metadata(stdout: str, *, drop_skill: bool = False) -> dict:
     """P182.1c paths-direct + P195.5 additive session contract are intentional."""
     data = json.loads(stdout)
     if drop_skill:
         data = _normalise_p205_skill(data)
-    data["json_contract"].pop("session", None)
-    data["json_contract"].pop("claim_schema", None)
+    # [P215.6 F7] schema/wording growth is intentional; D12 checks envelope
+    # success shape, not the full capabilities contract payload.
+    data.pop("json_contract", None)
+    # [P215.6 F7] typed-first contract text (explicit-unknown wording) is
+    # intentionally updated; shape/codes remain identical.
+    data.pop("bit_precision", None)
     for command in data["commands"]:
         if command["name"] == "paths":
             command["envelope"] = "<P182.1c: direct>"
@@ -496,6 +525,14 @@ def test_capabilities_success_output_matches_baseline_except_paths_metadata(
             "primary_latency_cycles"]["type"] == "integer|null"
         assert current["json_contract"]["stats_result"][
             "elaboration_errors"]["type"] == "array<object>"
+        # [P215.6 F7 P1] Contract text/additions are intentional, but every
+        # baseline key must survive: a removed/renamed schema key fails.
+        before_data = json.loads(before.stdout)
+        after_data = json.loads(after.stdout)
+        assert _schema_paths(before_data["json_contract"]) <= _schema_paths(
+            after_data["json_contract"]), "capabilities json_contract lost keys"
+        assert _schema_paths(before_data["bit_precision"]) <= _schema_paths(
+            after_data["bit_precision"]), "bit_precision lost keys"
         assert _normalise_intentional_paths_metadata(before.stdout) == \
             _normalise_intentional_paths_metadata(after.stdout, drop_skill=True)
     elif name == "help":
@@ -586,3 +623,10 @@ def test_cli_error_code_references_session_names_not_literal_only():
         assert f'"{name}"' not in cli_errors
     assert ErrorCode.E_HANDLER_FAILED.value == session_errors.E_HANDLER_FAILED
     assert ErrorCode.E_SIGNAL_NOT_FOUND.value == session_errors.E_SIGNAL_NOT_FOUND
+
+
+def test_d12_schema_path_negative_control():
+    before = {"json_contract": {"a": {"b": 1}, "c": 2}}
+    after = {"json_contract": {"a": {"b": 2}}}
+    assert not (_schema_paths(before["json_contract"])
+                <= _schema_paths(after["json_contract"]))

@@ -11,12 +11,14 @@ test_dataflow_controlflow_open_source.py - dataflow/controlflow on real OSS proj
 - 正面 (P1-P10): 5 项目各跑 dataflow analyze + controlflow analyze + list-conditioned
 - 反面 (N1-N5): 5 项目各跑 1 个不存在 signal, 验证 error hint
 
-**Golden**: prim_arbiter_tree req_i→gnt_o 3 paths (stable)
+**Golden**: prim_arbiter_tree req_i→gnt_o 1 canonical structural path (stable;
+re-captured after P215.5/P218 typed-bit canonical dedup collapsed the old
+per-lane 8-path count into one canonical bus path; pre-B1 base already
+reports 1, so this is a justified golden update, not a B3 regression).
 """
 import json
-import subprocess
 import os
-import sys
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -55,7 +57,7 @@ def test_p1_naplespu_dataflow_analyze():
     assert "Reachable: True" in r.stdout
     assert "Paths:" in r.stdout
     # 至少有 1 条路径
-    paths_line = [l for l in r.stdout.split("\n") if l.strip().startswith("Paths:")][0]
+    paths_line = [line for line in r.stdout.split("\n") if line.strip().startswith("Paths:")][0]
     n = int(paths_line.split("Paths:")[1].strip())
     assert n >= 1
     print(f"✅ P1 NaplesPU dataflow: {n} paths sync0→data_o")
@@ -78,7 +80,7 @@ def test_p3_opentitan_arbiter_dataflow_analyze():
     assert r.returncode == 0, f"rc={r.returncode} stderr={r.stderr[:300]}"
     assert "Reachable: True" in r.stdout
     # 期望 3 paths (跟 golden 一致)
-    paths_line = [l for l in r.stdout.split("\n") if l.strip().startswith("Paths:")][0]
+    paths_line = [line for line in r.stdout.split("\n") if line.strip().startswith("Paths:")][0]
     n = int(paths_line.split("Paths:")[1].strip())
     assert n >= 1, f"expected >= 1 paths, got {n}"
     print(f"✅ P3 OpenTitan prim_arbiter_tree dataflow: {n} paths req_i→gnt_o")
@@ -100,7 +102,7 @@ def test_p5_opentitan_full_dataflow_analyze():
              "--filelist", str(FILELIST_DIR / "opentitan_prim_full.f"))
     assert r.returncode == 0, f"rc={r.returncode} stderr={r.stderr[:300]}"
     assert "Reachable: True" in r.stdout
-    paths_line = [l for l in r.stdout.split("\n") if l.strip().startswith("Paths:")][0]
+    paths_line = [line for line in r.stdout.split("\n") if line.strip().startswith("Paths:")][0]
     n = int(paths_line.split("Paths:")[1].strip())
     assert n >= 1
     print(f"✅ P5 OpenTitan prim_full dataflow: {n} paths")

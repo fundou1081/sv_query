@@ -21,10 +21,11 @@ from sv_query.cli._output import emit_json
 from sv_query.cli.core.semantic.trace_common import _load_tracer_from_snapshot, resolve_signal
 from sv_query.trace.core.compiler import CompilationError
 from sv_query.trace.core.query import verification as shared_verify
-from sv_query.trace.core.query.consistency import (
+from sv_query.trace.core.query.consistency import (  # noqa: F401
     _check_bit_mapping,
     _check_reciprocity,
 )
+from sv_query.trace.core.query.session_ops import DEFAULT_CONSISTENCY_CHECKS
 from sv_query.trace.core.query.structural import StructuralError, symmetry_findings
 from sv_query.trace.core.query.verification import ClaimValidationError
 
@@ -106,7 +107,7 @@ def consistency_cmd(
     from_snapshot: str = typer.Option(None, "--from-snapshot",
                                       help="load snapshot graph; connection check runs when "
                                            "module_graph is present, legacy snapshots report unknown"),
-    checks: str = typer.Option("reciprocity,bit,connection", "--checks",
+    checks: str = typer.Option(DEFAULT_CONSISTENCY_CHECKS, "--checks",
                                help="comma-separated: reciprocity,bit,connection"),
     signal: str = typer.Option(None, "--signal", "-s", help="limit reciprocity/bit check to one signal"),
     max_nodes: int = typer.Option(200, "--max-nodes", help="reciprocity sample cap"),
@@ -120,40 +121,27 @@ def consistency_cmd(
         tracer = _build(file, filelist, log_level, from_snapshot=from_snapshot,
                         preprocess_macros=preprocess_macros)
         graph = tracer.get_graph()
+        from sv_query.trace.core.query.session_ops import (
+            parse_consistency_checks,
+            verify_consistency,
+        )
         wanted = [c.strip() for c in checks.split(",") if c.strip()]
-        unknown = [c for c in wanted if c not in ("reciprocity", "bit", "connection")]
-        if unknown:
-            raise ValueError(f"unknown check(s): {', '.join(unknown)}")
-        signals = None
-        resolution_error = ""
+        wanted = parse_consistency_checks(wanted)
         if signal:
             r = resolve_signal(graph, signal)
             if not r["ok"]:
+                code = ("E_SIGNAL_AMBIGUOUS" if r.get("status") == "ambiguous"
+                        else "E_SIGNAL_NOT_FOUND")
                 data = {"ok": False, "command": "verify_consistency",
                         "error": f"signal {signal!r} {r['status']}",
+                        "error_code": code,
                         "errors": [{"signal": signal, "resolution": r["status"],
                                     "candidates": r.get("candidates", []),
                                     "suggestions": r.get("suggestions", [])}]}
                 _emit(data, json_output, pretty)
                 raise typer.Exit(code=1)
-            if r.get("status") == "bit_base_fallback":
-                resolution_error = "bit node missing; only parent bus exists"
-            signals = [r["resolved"]]
-        if not wanted:
-            raise ValueError("no checks selected (use --checks reciprocity,bit,connection)")
-        results = []
-        if "reciprocity" in wanted:
-            results.append(_check_reciprocity(tracer, graph, signals, max_nodes, full))
-        if "bit" in wanted:
-            results.append(_check_bit_mapping(graph, signals))
-        if "connection" in wanted:
-            results.append(_check_connections(tracer, graph))
-        total = sum(len(c.get("violations", [])) for c in results)
-        all_known = all(c.get("status") in ("pass", "fail") for c in results)
-        partial_checks = [c["check"] for c in results if c.get("truncated") is True]
-        unknown_checks = [c["check"] for c in results
-                          if c.get("status") not in ("pass", "fail")]
-        coverage_complete = _coverage_complete(results) and not resolution_error
+        summary = verify_consistency(
+            tracer, checks=wanted, signal=signal, max_nodes=max_nodes, full=full)
         data = {
             "ok": True,
             "command": "verify_consistency",
@@ -161,16 +149,7 @@ def consistency_cmd(
                        "from_snapshot": from_snapshot,
                        "checks": wanted, "signal": signal, "max_nodes": max_nodes,
                        "full": full},
-            "result": {
-                "verified": total == 0 and all_known and coverage_complete,
-                "coverage_complete": coverage_complete,
-                "partial_checks": partial_checks,
-                "total_violations": total,
-                "unknown_checks": unknown_checks,
-                "checks": results,
-                **({"signal_error": resolution_error}
-                   if resolution_error else {}),
-            },
+            "result": summary,
             "errors": [],
         }
         _emit(data, json_output, pretty)
@@ -179,8 +158,9 @@ def consistency_cmd(
     except CompilationError as e:
         handle_compilation_error(e)
     except Exception as e:
-        data = {"ok": False, "command": "verify_consistency", "error": str(e),
-                "errors": [str(e)]}
+        from sv_query.cli.errors import code_for_exception, make_error
+        data = make_error(code_for_exception(e), str(e),
+                          command="verify_consistency")
         _emit(data, json_output, pretty)
         raise typer.Exit(code=1) from None
 
@@ -249,9 +229,17 @@ def structural_cmd(
     """结构审查：sibling 端口集合对称性；只输出候选 + 证据。"""
     try:
         wanted = [c.strip() for c in checks.split(",") if c.strip()]
+        from sv_query.trace.core.query.session_ops import parse_checks
+        wanted = parse_checks(wanted, ("symmetry",))
         unknown = [c for c in wanted if c != "symmetry"]
         if unknown:
-            raise ValueError(f"unknown check(s): {', '.join(unknown)}")
+            from sv_query.cli.errors import ErrorCode, make_error
+            data = make_error(ErrorCode.E_INVALID_INPUT,
+                              f"unknown check(s): {', '.join(unknown)}",
+                              command="verify_structural",
+                              checked=unknown)
+            _emit(data, json_output, pretty)
+            raise typer.Exit(code=1) from None
         tracer = _build(file, filelist, log_level)
         graph = tracer.get_graph()
         result = symmetry_findings(graph, max_findings=max_findings)
@@ -265,16 +253,20 @@ def structural_cmd(
             "errors": [],
         }
         _emit(data, json_output, pretty)
+    except typer.Exit:
+        raise
     except CompilationError as e:
         handle_compilation_error(e)
     except StructuralError as e:
-        data = {"ok": False, "command": "verify_structural", "error": str(e),
-                "errors": [str(e)]}
+        from sv_query.cli.errors import code_for_exception, make_error
+        data = make_error(code_for_exception(e), str(e),
+                          command="verify_structural")
         _emit(data, json_output, pretty)
         raise typer.Exit(code=1) from None
     except Exception as e:
-        data = {"ok": False, "command": "verify_structural", "error": str(e),
-                "errors": [str(e)]}
+        from sv_query.cli.errors import code_for_exception, make_error
+        data = make_error(code_for_exception(e), str(e),
+                          command="verify_structural")
         _emit(data, json_output, pretty)
         raise typer.Exit(code=1) from None
 

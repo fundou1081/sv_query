@@ -182,20 +182,31 @@ def _resolve_subgraph_seeds(graph, seeds):
     errors = []
     for raw in seeds:
         r = resolve_signal(graph, raw)
+        unknown = r.get("query_unknown")
         rows.append({
             "requested": raw,
             "resolved": r.get("resolved"),
             "status": r.get("status"),
         })
-        if r.get("ok") and r.get("resolved") in graph:
+        if (r.get("ok") and r.get("resolved") in graph
+                and unknown is None and r.get("status") not in (
+                    "bit_unknown", "packed_element_missing",
+                    "array_element_missing", "unresolved_layout")):
             valid.append(r["resolved"])
         else:
-            errors.append({
+            entry = {
                 "requested": raw,
                 "status": r.get("status"),
                 "candidates": r.get("candidates", []),
                 "suggestions": r.get("suggestions", []),
-            })
+            }
+            if unknown is not None:
+                entry["reason"] = unknown.reason
+                entry["query_unknown"] = {
+                    "kind": unknown.kind, "reason": unknown.reason,
+                    "dependencies": list(unknown.dependencies),
+                }
+            errors.append(entry)
     return valid, rows, errors
 
 

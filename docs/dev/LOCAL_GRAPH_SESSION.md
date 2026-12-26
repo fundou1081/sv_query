@@ -1,6 +1,6 @@
 # Local GraphSession — P194.2d / P195.5
 
-> **Status**: local/stdio query session; verify/scope/instances explicitly unsupported.
+> **Status**: local/stdio query session; all graph/query/verify ops supported (only `stats` unsupported).
 > **Entry**: Python `GraphSession`, hidden `sv_query session --serve`.
 > **Date**: 2026-11-21
 
@@ -85,7 +85,9 @@ version (builtin)
 ```
 
 All graph/query/verify ops are supported; the only deliberately unsupported op
-is `stats` (`E_UNSUPPORTED_OP`).
+is `stats` (`E_UNSUPPORTED_OP`). `capabilities` is a serve-only op (not a
+GraphSession handler). Serve mode always uses the cache; there is no
+`--no-cache` flag.
 
 The machine-readable version is
 `capabilities --json` → `json_contract.session`. It is the source of truth for
@@ -112,6 +114,10 @@ same code. `dataflow` endpoint parity remains P194.5h.
 `verify_consistency` returns a report, not a claim result:
 `{verified,coverage_complete,unknown_checks,checks[]}`; each check has
 `status: pass|fail|unknown`. It has no top-level `status` or `machine`.
+The default (absent `checks` key) is all three checks
+(`reciprocity,bit,connection`), identical to the CLI. An explicit `[]` **or an
+explicit `null`** verifies nothing (`verified:false`, `coverage_complete:false`);
+an explicit subset (e.g. `["connection"]`) runs only that subset.
 
 `request_id`, when supplied, is echoed. `op` is omitted only when the request
 cannot be parsed (parse/startup errors); refresh/handler failures echo it. One

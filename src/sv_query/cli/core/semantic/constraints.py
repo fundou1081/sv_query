@@ -65,6 +65,12 @@ def _relative_hint(property: str, graph) -> dict:
 
 def _query(tracer, graph, property: str):
     r = resolve_signal(graph, property)
+    if r.get("query_unknown") is not None or r.get("status") in (
+            "bit_unknown", "packed_element_missing",
+            "array_element_missing", "unresolved_layout"):
+        unknown = r.get("query_unknown")
+        reason = unknown.reason if unknown is not None else r.get("status")
+        raise ValueError(f"property {property!r} unknown: {reason}")
     if r.get("ok") and r.get("resolved") in graph:
         resolved = r["resolved"]
     else:

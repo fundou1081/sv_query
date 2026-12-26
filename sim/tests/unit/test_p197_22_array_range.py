@@ -85,5 +85,13 @@ def test_connected_instance_array_keeps_drivers(tmp_path):
         "endmodule\n")
     tracer = UnifiedTracer(sources={str(sv): sv.read_text()}, log_level="ERROR")
     tracer.build_graph()
+    # P215.4d R9: a connected array element takes the declared element
+    # contract and resolves exactly (u.o[0] connection, 32'd1 driver).
     chain = tracer.trace_detailed("top.mem[0]")
-    assert chain.drivers, "instance-array driver was lost"
+    assert {d.id for d in chain.drivers} == {"top.u.o[0]", "32'd1"}
+    assert chain.query_unknown is None
+    element = tracer.get_graph().get_node("top.mem[0]")
+    assert element.width == (31, 0)
+    assert getattr(element, "parent_bit_start", None) is None
+    assert (element.extra or {}).get("array_bounds") or (
+        tracer.get_graph().get_node("top.mem").extra or {}).get("array_bounds")

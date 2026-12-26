@@ -61,6 +61,36 @@ module m_gen_case(input logic a, output logic y);
   endcase
 endmodule
 
+module m_same_const(output logic q);
+  always_comb begin
+    q = 1'b0;
+    q = 1'b1;
+  end
+endmodule
+
+module m_shared_branch(input logic sel, input logic a, input logic b,
+                       output logic q);
+  always_comb begin
+    if (sel) q = a + b;
+    else     q = a;
+  end
+endmodule
+
+module m_same_cond(input logic a, input logic b, input logic c, output logic q);
+  always_comb begin
+    q = a + b;
+    q = c;
+  end
+endmodule
+
+module m_multi_branch(input logic sel, input logic a, input logic b,
+                      input logic c, output logic q);
+  always_comb begin
+    if (sel) q = a + b;
+    else     q = c;
+  end
+endmodule
+
 module m_always_comb(input logic en, input logic d, output logic q);
   if (1) begin : g
     logic loc;
@@ -74,6 +104,71 @@ module m_always_ff(input clk, input logic en, input logic d, output logic q);
     logic loc;
     assign loc = d;
     always_ff @(posedge clk) q <= en ? loc : 1'b0;
+  end
+endmodule
+
+module m_tern_shadow(input logic c, input logic a, input logic b, output logic y);
+  if (1) begin : g
+    logic c;
+    logic loc;
+    assign c = 1'b1;
+    assign loc = c ? a : b;
+    assign y = loc;
+  end
+endmodule
+
+module m_tern_nested(input logic a, input logic b, output logic y);
+  if (1) begin : g1
+    logic c;
+    assign c = 1'b1;
+    if (1) begin : g2
+      logic loc;
+      assign loc = c ? a : b;
+      assign y = loc;
+    end
+  end
+endmodule
+
+module m_tern_gen(input logic c, input logic a, input logic b, output logic y);
+  if (1) begin : g
+    logic loc;
+    assign loc = c ? a : b;
+    assign y = loc;
+  end
+endmodule
+
+module m_func_ctx(input logic clk, input logic rst_n, input logic en,
+                  input logic a, output logic q, output logic q2);
+  function automatic logic f(input logic x);
+    return x;
+  endfunction
+  always_ff @(posedge clk) begin
+    if (!rst_n) q <= 1'b0;
+    else if (en) q <= f(a);
+  end
+  always_comb begin
+    if (en) q2 = f(a);
+  end
+endmodule
+
+module m_gen_func(input logic a, output logic q);
+  function automatic logic f(input logic x);
+    return x;
+  endfunction
+  if (1) begin : g
+    logic loc;
+    always_comb loc = f(a);
+    always_comb q = loc;
+  end
+endmodule
+
+module m_nested_gen(input logic a, output logic q);
+  if (1) begin : g1
+    logic loc;
+    always_comb loc = a;
+    if (1) begin : g2
+      always_comb q = loc;
+    end
   end
 endmodule
 

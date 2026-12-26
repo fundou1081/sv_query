@@ -7,6 +7,7 @@
     "batch_file": null,
     "depth": null,
     "exclude": null,
+    "filelist": "PROJECT_ROOT/sim/tests/fixtures/strict_uart/filelist.f",
     "from_snapshot": null,
     "max_results": null,
     "module": null,
@@ -31,16 +32,16 @@
         "conditions": [
           "!(!rst_ni) && pop_i && !empty_o"
         ],
-        "count": 2,
+        "count": 1,
         "cycles_detected": false,
-        "driver_conflict": "possible",
+        "driver_conflict": "none",
         "driver_conflict_analysis": {
           "confidence": "exact",
           "four_state_safe": true,
-          "method": "unconditional_driver",
-          "status": "possible"
+          "method": "count",
+          "status": "none"
         },
-        "driver_count": 0,
+        "driver_count": 1,
         "drivers": [
           {
             "bit_range": null,
@@ -90,50 +91,14 @@
               "rst_ni && pop_i && !empty_o"
             ],
             "distance": 2,
-            "dynamic_index": false,
+            "dynamic_index": true,
             "function_call": false,
             "id": "uart_top.rx_fifo.mem",
             "is_signed": false,
             "kind": "SIGNAL",
             "module": "uart_top.rx_fifo",
             "parent": null,
-            "precision": "bus",
-            "runtime_system_call": false,
-            "width": 8,
-            "width_lsb": 0,
-            "width_msb": 7
-          },
-          {
-            "bit_range": null,
-            "condition": "",
-            "condition_analysis": {
-              "analysis_incomplete": false,
-              "changed": false,
-              "confidence": "atom_identity",
-              "error": null,
-              "four_state_safe": true,
-              "method": "local_bool_v1",
-              "tautology": false,
-              "unsat": false
-            },
-            "condition_analysis_incomplete": false,
-            "condition_path": [],
-            "condition_paths": [],
-            "condition_simplified": "",
-            "condition_status": "unknown",
-            "condition_truncated": false,
-            "condition_unconditional": null,
-            "conditions": [],
-            "conditions_simplified": [],
-            "distance": 4,
-            "dynamic_index": false,
-            "function_call": false,
-            "id": "uart_top.rx_fifo.push_data_i",
-            "is_signed": false,
-            "kind": "PORT_IN",
-            "module": "uart_top.rx_fifo",
-            "parent": null,
-            "precision": "bus",
+            "precision": "unknown",
             "runtime_system_call": false,
             "width": 8,
             "width_lsb": 0,
@@ -145,7 +110,7 @@
         "function_call": false,
         "index": 0,
         "multi_driver": false,
-        "pre_filter_count": 2,
+        "pre_filter_count": 1,
         "precision": "unknown",
         "resolution": "exact",
         "resolved_signal": "uart_top.rx_data_o",
@@ -346,8 +311,8 @@
         "truncated_by_depth": false
       }
     ],
-    "total_count": 4,
-    "total_pre_filter": 4,
+    "total_count": 3,
+    "total_pre_filter": 3,
     "total_signals": 2,
     "truncated": false
   }

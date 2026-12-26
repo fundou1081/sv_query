@@ -15,7 +15,9 @@ from sv_query.cli._paths import PROJECT_ROOT, ensure_on_path  # noqa: E402
 ensure_on_path(PROJECT_ROOT)
 
 
-from sv_query.trace.core.snapshot_manager import SnapshotManager
+from sv_query.cli._recovery import recovery_for
+from sv_query.errors import SnapshotNotFoundError as _SnapshotNotFoundError
+from sv_query.trace.core.snapshot_manager import SnapshotManager, require_snapshot
 from sv_query.trace.unified_tracer import UnifiedTracer
 
 snapshot_app = typer.Typer(help="Snapshot management for graph diff")
@@ -82,9 +84,19 @@ def _get_tracer_from_filelist(filelist, preprocess_macros=True):
     return tracer, file_paths_list
 
 
+def _emit_save_error(code: str, message: str, json_output: bool, pretty: bool):
+    if json_output:
+        from sv_query.cli.errors import ErrorCode, make_error
+        print(json.dumps(make_error(ErrorCode(code), message),
+                         indent=2 if pretty else None, ensure_ascii=False))
+    else:
+        print(f"Error: {message}", file=sys.stderr)
+    raise typer.Exit(code=1) from None
+
+
 @snapshot_app.command()
 def save(
-    path: Path = typer.Argument(..., help="File or directory to snapshot"),
+    path: Path = typer.Argument(None, help="File or directory to snapshot (optional when --filelist is given)"),
     tag: str = typer.Option("", "--tag", "-t", help="Snapshot tag (e.g., v1.2.3)"),
     git: bool = typer.Option(False, "--git", "-g", help="Auto-capture git commit hash"),
     filelist: str = typer.Option(None, "--filelist", help="[Req-20 2026-06-12] Path to filelist (.f/.fl) for multi-file projects"),
@@ -112,9 +124,16 @@ def save(
                 logger.warning("%s: 忽略 Exception: %s", __name__, e)
 
         # 构建 tracer
+        ignored_path = None
         if filelist:
+            if path is not None:
+                ignored_path = str(path)
             tracer, files = _get_tracer_from_filelist(filelist, preprocess_macros=preprocess_macros)
         else:
+            if path is None:
+                _emit_save_error("E_INVALID_INPUT",
+                                 "either PATH or --filelist is required",
+                                 json_output, pretty)
             tracer, files = _get_tracer_from_file(
                 path, preprocess_macros=preprocess_macros)
         graph = tracer.get_graph()
@@ -142,7 +161,45 @@ def save(
         graph_data["strict_mode"] = True  # [iter_224] strict 已彻底移除, 语义恒为 True
         if files is None:
             files = []
-        saved_path = manager.save(tag, graph_data, git_commit=git_commit, files=files)
+        authority = (None if getattr(graph, "legacy_port_layout", False)
+                     else getattr(graph, "port_layout_authority", None))
+        element_authority = (None if getattr(graph, "legacy_element_layout", False)
+                             else getattr(graph, "element_layout_authority", None))
+        expression_authority = (None if getattr(graph, "legacy_expression_layout", False)
+                                else getattr(graph, "expression_layout_authority", None))
+        procedural_authority = (None if getattr(graph, "legacy_procedural_layout", False)
+                                else getattr(graph, "procedural_layout_authority", None))
+        typed_authority = (None if getattr(graph, "legacy_typed_applicability", False)
+                           else getattr(graph, "typed_applicability_authority", None))
+        concat_authority = (None if getattr(graph, "legacy_concat_layout", False)
+                            else getattr(graph, "concat_layout_authority", None))
+        bridge_authority = (None if getattr(graph, "legacy_bridge_layout", False)
+                            else getattr(graph, "bridge_layout_authority", None))
+        array_authority = (None if getattr(graph, "legacy_array_element_layout", False)
+                           else getattr(graph, "array_element_authority", None))
+        driver_authority = (None if getattr(graph, "legacy_driver_contract_layout", False)
+                            else getattr(graph, "driver_contract_authority", None))
+        connection_authority = (
+            None if getattr(graph, "legacy_connection_provenance", False)
+            else getattr(graph, "connection_provenance_authority", None))
+        from sv_query.trace.core.query.session_ops import (
+            collect_instance_parameters,
+        )
+        instance_parameters = collect_instance_parameters(tracer)
+        saved_path = manager.save(
+            tag, graph_data, git_commit=git_commit, files=files,
+            port_layout_authority=authority,
+            element_layout_authority=element_authority,
+            expression_layout_authority=expression_authority,
+            procedural_layout_authority=procedural_authority,
+            typed_applicability_authority=typed_authority,
+            concat_layout_authority=concat_authority,
+            bridge_layout_authority=bridge_authority,
+            array_element_authority=array_authority,
+            driver_contract_authority=driver_authority,
+            connection_provenance_authority=connection_authority,
+            top_modules=tracer.list_top_modules(),
+            instance_parameters=instance_parameters)
         snapshot_bytes = Path(saved_path).stat().st_size
 
         if json_output:
@@ -155,9 +212,13 @@ def save(
                 "snapshot_bytes": snapshot_bytes,
                 "elaboration_errors": len(elaboration_errors),
                 "failed_files": [str(f) for f in (failed_files or [])],
+                **({"ignored_path": ignored_path} if ignored_path else {}),
             }, indent=2 if pretty else None, ensure_ascii=False))
             return
 
+        if ignored_path:
+            print(f"Warning: PATH {ignored_path} ignored because --filelist was given",
+                  file=sys.stderr)
         print(f"✅ Snapshot saved: {tag}")
         print(f"   Path: {saved_path}")
         print(f"   Files: {len(files)}")
@@ -180,14 +241,10 @@ def save(
                 more = f", ... +{len(failed_files) - 5}" if len(failed_files) > 5 else ""
                 print(f"      Failed files: {shown}{more}")
 
+    except typer.Exit:
+        raise
     except Exception as e:
-        if json_output:
-            print(json.dumps({"ok": False, "error_code": "E_INVALID_REQUEST",
-                              "error": str(e)},
-                             indent=2 if pretty else None, ensure_ascii=False))
-        else:
-            print(f"Error: {e}", file=sys.stderr)
-        raise typer.Exit(code=1) from None
+        _emit_save_error("E_INVALID_REQUEST", str(e), json_output, pretty)
 
 
 def _edge_count_text(info: dict) -> str:
@@ -249,18 +306,47 @@ def list_cmd(
                   f"{_edge_count_text(s):<12} {files}")
 
 
+def _emit_snapshot_not_found(tag: str, json_output: bool,
+                            pretty: bool = False, deleted: bool = False):
+    payload = {"ok": False, "tag": tag, "error": "snapshot not found",
+               "error_code": "E_SNAPSHOT_NOT_FOUND",
+               **recovery_for("E_SNAPSHOT_NOT_FOUND")}
+    if deleted:
+        payload["deleted"] = False
+    if json_output:
+        print(json.dumps(payload, indent=2 if pretty else None,
+                         ensure_ascii=False))
+    else:
+        print(f"Snapshot not found: {tag}")
+    raise typer.Exit(code=1) from None
+
+
+def _print_snapshot_detail_text(info: dict, tag: str) -> None:
+    print(f"Tag: {tag}")
+    print(f"Created: {info.get('created_at', '')}")
+    print(f"Git commit: {info.get('git_commit', 'N/A')}")
+    print(f"Files: {len(info.get('files', []))}")
+    for f in info.get("files", []):
+        print(f"  - {f}")
+    print(f"Nodes: {info['node_count']}")
+    raw = info.get('edge_record_count', 0)
+    print(f"Edges: {info['edge_count']} unique / {raw} records" if raw
+          else f"Edges: {info['edge_count']} unique / unknown records")
+    if info.get("elaboration_errors"):
+        print(f"\nElaboration errors: {len(info['elaboration_errors'])}")
+
+
 def _emit_snapshot_detail(manager, tag: str, json_output: bool) -> None:
     """[iter_262] 单个快照详情 (原 `snapshot show` 的实现, 由 `snapshot list TAG` 分派)。"""
+    try:
+        require_snapshot(manager, tag)
+    except _SnapshotNotFoundError:
+        _emit_snapshot_not_found(tag, json_output)
+    except ValueError as exc:
+        logger.debug("corrupt snapshot %s; show() surfaces the error: %s", tag, exc)
     info = manager.show(tag)
     if not info:
-        if json_output:
-            print(json.dumps({"ok": False, "tag": tag,
-                              "error": "snapshot not found",
-                              "error_code": "E_INVALID_REQUEST"},
-                             indent=2))
-        else:
-            print(f"Snapshot not found: {tag}")
-        raise typer.Exit(code=1)
+        _emit_snapshot_not_found(tag, json_output)
 
     if info.get("error"):
         if json_output:
@@ -272,23 +358,12 @@ def _emit_snapshot_detail(manager, tag: str, json_output: bool) -> None:
 
     if info.get("tag_mismatch"):
         print(f"Warning: filename tag {tag!r} != body tag {info['tag_mismatch']!r}",
-              file=__import__("sys").stderr)
+              file=sys.stderr)
 
     if json_output:
         print(json.dumps(info, indent=2))
     else:
-        print(f"Tag: {tag}")
-        print(f"Created: {info.get('created_at', '')}")
-        print(f"Git commit: {info.get('git_commit', 'N/A')}")
-        print(f"Files: {len(info.get('files', []))}")
-        for f in info.get("files", []):
-            print(f"  - {f}")
-        print(f"Nodes: {info['node_count']}")
-        raw = info.get('edge_record_count', 0)
-        print(f"Edges: {info['edge_count']} unique / {raw} records" if raw
-              else f"Edges: {info['edge_count']} unique / unknown records")
-        if info.get("elaboration_errors"):
-            print(f"\nElaboration errors: {len(info['elaboration_errors'])}")
+        _print_snapshot_detail_text(info, tag)
 
 
 def _delete_json_guard(tag: str, force: bool, json_output: bool,
@@ -311,15 +386,13 @@ def delete(
 ):
     """Delete a snapshot"""
     manager = SnapshotManager()
-    if not manager.show(tag):
-        if json_output:
-            print(json.dumps({"ok": False, "tag": tag, "deleted": False,
-                              "error": "snapshot not found",
-                              "error_code": "E_INVALID_REQUEST"},
-                             indent=2 if pretty else None, ensure_ascii=False))
-            raise typer.Exit(code=1)
-        print(f"Snapshot not found: {tag}")
-        raise typer.Exit(code=1)
+    try:
+        require_snapshot(manager, tag)
+    except _SnapshotNotFoundError:
+        _emit_snapshot_not_found(tag, json_output, pretty=pretty, deleted=True)
+    except ValueError as exc:
+        logger.debug("corrupt snapshot %s still exists and can be deleted: %s",
+                     tag, exc)
     _delete_json_guard(tag, force, json_output, pretty)
     if not force:
         confirm = input(f"Delete snapshot '{tag}'? [y/N]: ")
@@ -353,7 +426,8 @@ def _snapshot_compare_error(tag: str, json_output: bool, pretty: bool) -> None:
     if json_output:
         print(json.dumps({"ok": False, "command": "snapshot_compare",
                           "error": f"Snapshot not found: {tag}",
-                          "error_code": "E_INVALID_REQUEST"},
+                          "error_code": "E_SNAPSHOT_NOT_FOUND",
+                          **recovery_for("E_SNAPSHOT_NOT_FOUND")},
                          indent=2 if pretty else None, ensure_ascii=False))
     else:
         print(f"Snapshot not found: {tag}")
@@ -382,12 +456,13 @@ def compare(
         return
 
     manager = SnapshotManager()
-    snap1 = manager.load(tag1)
-    snap2 = manager.load(tag2)
-
-    if not snap1:
+    try:
+        snap1 = require_snapshot(manager, tag1)
+    except _SnapshotNotFoundError:
         _snapshot_compare_error(tag1, json_output, pretty)
-    if not snap2:
+    try:
+        snap2 = require_snapshot(manager, tag2)
+    except _SnapshotNotFoundError:
         _snapshot_compare_error(tag2, json_output, pretty)
 
     # [FIX 2026-06-12] 直接用 SnapshotManager.compare (内置逻辑)

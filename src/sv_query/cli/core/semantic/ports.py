@@ -18,8 +18,8 @@ from sv_query.cli.core.semantic.trace_common import _load_tracer_from_snapshot
 from sv_query.trace.core.graph.models import NodeKind
 
 _PORT_KINDS = {NodeKind.PORT_IN, NodeKind.PORT_OUT, NodeKind.PORT_INOUT}
-_DIRECTIONS = {NodeKind.PORT_IN: "input", NodeKind.PORT_OUT: "output",
-               NodeKind.PORT_INOUT: "inout"}
+_DIRECTIONS = ("input", "output", "inout", "ref", "interface", "unknown")
+_KIND_FALLBACK = {NodeKind.PORT_OUT: "output", NodeKind.PORT_INOUT: "inout"}
 
 
 def _module_port_directions(tracer, module: str) -> dict[str, str]:
@@ -32,13 +32,8 @@ def _module_port_directions(tracer, module: str) -> dict[str, str]:
             out = {}
             for port in adapter.get_port_declarations(mod):
                 name, direction = adapter.get_port_name_and_direction(port)
-                raw = str(direction).lower()
-                if "inout" in raw:
-                    out[name] = "inout"
-                elif "out" in raw:
-                    out[name] = "output"
-                elif "in" in raw:
-                    out[name] = "input"
+                if direction in _DIRECTIONS:
+                    out[name] = direction
             return out
     except Exception as e:
         import logging
@@ -79,13 +74,22 @@ def _scope_module_type(tracer, scope: str) -> str:
     return scope
 
 
-def _port_direction(port, declared: dict[str, str]) -> str | None:
-    direction = _DIRECTIONS.get(port.kind)
-    if direction is None:
-        direction = (getattr(port, "extra", {}) or {}).get("direction", "")
-    if direction not in {"input", "output", "inout"}:
-        direction = declared.get(getattr(port, "name", ""), "")
-    return direction if direction in {"input", "output", "inout"} else None
+def _port_direction(graph, port, declared: dict[str, str]) -> str:
+    """Closed-enum direction from the M5 fact/record, never NodeKind proof."""
+    extra_direction = (getattr(port, "extra", {}) or {}).get("direction")
+    if extra_direction in _DIRECTIONS:
+        return extra_direction
+    try:
+        records = graph.connection_records.for_port_node(port.id)
+    except Exception:
+        records = []
+    for record in records:
+        if record.direction in _DIRECTIONS:
+            return record.direction
+    declared_direction = declared.get(getattr(port, "name", ""))
+    if declared_direction in _DIRECTIONS:
+        return declared_direction
+    return _KIND_FALLBACK.get(port.kind, "unknown")
 
 
 def _port_row(graph, nid: str, port, scope: str,
@@ -93,9 +97,7 @@ def _port_row(graph, nid: str, port, scope: str,
     port_name = getattr(port, "name", "")
     if port.kind not in _PORT_KINDS and not getattr(port, "is_port", False):
         return None
-    direction = _port_direction(port, declared)
-    if direction is None:
-        return None
+    direction = _port_direction(graph, port, declared)
     return {
         "port": port_name,
         "id": port.id,

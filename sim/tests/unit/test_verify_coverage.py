@@ -27,9 +27,13 @@ def test_consistency_command_wires_unknown_to_coverage(monkeypatch, capsys):
             return object()
 
     monkeypatch.setattr(verify, "_build", lambda *a, **k: Tracer())
-    monkeypatch.setattr(verify, "_check_connections", lambda *a, **k: {
-        "check": "connection", "status": "unknown", "checked": 0,
-        "skipped": 0, "violations": [],
+    from sv_query.trace.core.query import session_ops
+    monkeypatch.setattr(session_ops, "consistency_results", lambda *a, **k: {
+        "verified": False, "coverage_complete": False,
+        "partial_checks": [], "total_violations": 0,
+        "unknown_checks": ["connection"],
+        "checks": [{"check": "connection", "status": "unknown", "checked": 0,
+                    "skipped": 0, "violations": [], "error": "unknown check"}],
     })
     verify.consistency_cmd(file=None, filelist=None, from_snapshot=None,
                             checks="connection", signal=None, max_nodes=200,

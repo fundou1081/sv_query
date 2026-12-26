@@ -26,11 +26,11 @@ from .ast_utils import unwrap  # [V6.3+3 2026-07-27] (kind_matches 已随 Step 6
 from .builder.subroutine_expander import SubroutineExpander  # [Step 7] CallSiteInfo 已随 function_extractor 拆走
 from .edge_factory import TraceEdgeFactory
 from .extractor_models import ExtractorResult  # [P1 cycle 9] 共享
-from .extractors._common import get_signal, scope_signal_name
+from .extractors._common import get_signal, trailing_bit_slice
 from .graph.models import EdgeKind, NodeKind, SignalSource, TraceNode
+from .semantic.layout_resolver import apply_port_layout, port_layout
+from .semantic.scope_resolver import ScopeContext
 from .semantic_adapter import SemanticAdapter
-
-# [V6.9] SignalExpressionVisitor removed — using semantic_adapter
 
 logger = logging.getLogger(__name__)
 
@@ -238,15 +238,15 @@ class DriverExtractor:
         """[Phase 8 / Fix F 2026-7-14 + 2026-7-15] Like _get_all_signals but filters out
         compile-time constants (Parameter, EnumValue, localparam, etc.).
 
-        These symbols look like signals but are not real hardware signals.
-        Returning them as drivers would pollute trace_fanin results.
-
         [FIX 2026-7-15] `module` enables resolution of Syntax AST nodes (IdentifierNameSyntax)
         via safe_attr(module, "body", []).lookupName().
         """
         if signal is None:
             return []
-        names = [scope_signal_name(n, genvar_ctx) for n in (
+        module_name = (self.adapter.get_module_name(module)
+                       if module is not None else "")
+        scope = ScopeContext.from_legacy_ctx(module_name, genvar_ctx, module)
+        names = [scope.relative_name(n) for n in (
             self._signal_visitor._extract_signals_from_expr(signal, genvar_ctx) or [])]
         return self._filter_compile_time_signal_names(signal, names, module=module)
 
@@ -444,21 +444,25 @@ class DriverExtractor:
             port_id = f"{module_name}.{port_name}"
             if port_id not in [n.id for n in result.nodes]:
                 kind = self._infer_port_kind(direction)
-                port_width = self._extract_port_width_as_tuple(port_decl, module)
                 port_file, port_line, _, _ = self.adapter.get_source_location(port_decl)
-                result.nodes.append(
-                    TraceNode(
-                        id=port_id,
-                        name=port_name,
-                        module=module_name,
-                        kind=kind,
-                        width=port_width,
-                        is_port=True,
-                        file=port_file,
-                        line=port_line,
-                        is_signed=self.adapter.extract_port_signed(port_decl),
-                    )
+                node = TraceNode(
+                    id=port_id,
+                    name=port_name,
+                    module=module_name,
+                    kind=kind,
+                    width=None,
+                    is_port=True,
+                    file=port_file,
+                    line=port_line,
+                    is_signed=None,
                 )
+                layout = port_layout(self.adapter, module, port_name)
+                diagnostic = apply_port_layout(node, layout)
+                if diagnostic is not None:
+                    result.unknowns.append(diagnostic)
+                if layout.array_count is not None:
+                    node.extra["array_count"] = layout.array_count
+                result.nodes.append(node)
 
     def _infer_port_kind(self, direction: str) -> NodeKind:
         """根据方向字符串推断 port kind."""
@@ -468,23 +472,6 @@ class DriverExtractor:
         if "output" in d:
             return NodeKind.PORT_OUT
         return NodeKind.PORT_IN
-
-    def _extract_port_width_as_tuple(self, port_decl, module) -> tuple:
-        """[FIX] extract_port_width 返回 dict 时转换为 (msb, lsb) tuple."""
-        port_width = self.adapter.extract_port_width(port_decl, scope=module)
-        if not isinstance(port_width, dict):
-            return port_width
-        msb = port_width.get("msb_eval", port_width.get("msb_raw", 0))
-        lsb = port_width.get("lsb_eval", port_width.get("lsb_raw", 0))
-        try:
-            msb = int(msb) if msb is not None else 0
-        except (ValueError, TypeError):
-            msb = 0
-        try:
-            lsb = int(lsb) if lsb is not None else 0
-        except (ValueError, TypeError):
-            lsb = 0
-        return (msb, lsb)
 
     def _collect_port_names(self, module) -> set:
         """[REFACTOR 2026-06-26] 收集模块的所有 port name (用于 var decl dedup)."""
@@ -576,11 +563,11 @@ class DriverExtractor:
         """
         if node_id in [n.id for n in result.nodes]:
             return
-        # '?' 是 _extract_base_chain / get_signal 对无法静态解析位选的一致占位标记
-        width = None if ("?" in node_id or "?" in name) else (1, 0)
+        # P215.3.3b: the generic helper has no declaration-layout fact; a new
+        # node is explicit unknown until a declaration owner repairs it.
         result.nodes.append(
             TraceNode(id=node_id, name=name, module=module_name, kind=NodeKind.SIGNAL,
-                      width=width, file=file, line=line)
+                      width=None, file=file, line=line)
         )
 
     # [REFACTOR 2026-06-26 B-Phase 5] 抽 assign phase: 4 sub-method + dispatch
@@ -786,10 +773,10 @@ class DriverExtractor:
         signal = rhs_name
         bit_start = None
         bit_end = None
-
-        if "[" in rhs_name and "]" in rhs_name:
-            signal = rhs_name.split("[", 1)[0]
-            bit_part = rhs_name[rhs_name.index("["):]
+        bit_suffix = trailing_bit_slice(rhs_name)
+        if bit_suffix:
+            signal = rhs_name[:-len(bit_suffix)]
+            bit_part = bit_suffix
             import re
 
             m = re.match(r"\[(\d+):(\d+)\]", bit_part)
@@ -1006,7 +993,8 @@ class DriverExtractor:
         signal = rhs_name
         bit_start = None
         bit_end = None
-        if "[" in rhs_name and "]" in rhs_name:
+        bit_suffix = trailing_bit_slice(rhs_name)
+        if bit_suffix:
             signal, bit_start, bit_end = self._parse_bit_range(rhs_name)
             if signal is None:
                 return None
@@ -1031,7 +1019,7 @@ class DriverExtractor:
         if not op and rhs_expr is not None and signal:
             rhs_kind = str(getattr(rhs_expr, "kind", ""))
             # 位选择: sum[7:0], a[15:8] 等
-            if "[" in rhs_name and "]" in rhs_name:
+            if bit_suffix:
                 op = "Slice"
                 is_binary = True
             # 拼接: {a, b} → Concat

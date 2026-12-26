@@ -6,7 +6,10 @@
 """exprs_drivers 域: 赋值/数据声明/驱动/任务函数参数"""
 import logging
 
+from pyslang import ast as _past
+
 from ..._safe import _safe_attr, safe_attr
+from ..ast_utils import kind_matches
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +31,229 @@ from ._expr_helpers import (  # noqa: E402
     _expr_scoped_name,
     _expr_unary,
 )
+from .scope_resolver import type_layout  # noqa: E402
+
+_LITERAL_KINDS = {
+    _past.ExpressionKind.IntegerLiteral,
+    _past.ExpressionKind.UnbasedUnsizedIntegerLiteral,
+}
+
+
+def _type_bits(expr):
+    typ = getattr(expr, "type", None)
+    return getattr(typ, "bitWidth", None), bool(getattr(typ, "isSigned", False))
+
+
+def _mask_value(raw: int, width, signed: bool) -> int:
+    if not width:
+        return raw
+    return raw & ((1 << int(width)) - 1)
+
+
+def _unknown_literal_token(expr) -> str:
+    """Preserve raw X/Z literal text; unary operators are left to explicit unknown."""
+    current = expr
+    for _ in range(8):
+        if current is None:
+            return ""
+        if getattr(current, "kind", None) == _past.ExpressionKind.UnaryOp:
+            return ""
+        value = getattr(current, "value", None)
+        if value is not None:
+            if getattr(value, "hasUnknown", False):
+                return str(value)
+            return ""
+        current = getattr(current, "operand", None)
+    return ""
+
+
+def _eval_unary_op(op, raw: int):
+    if op == _past.UnaryOperator.Plus:
+        return raw
+    if op == _past.UnaryOperator.Minus:
+        return -raw
+    if op == _past.UnaryOperator.BitwiseNot:
+        return ~raw
+    if op == _past.UnaryOperator.LogicalNot:
+        return 1 if raw == 0 else 0
+    return None
+
+
+def _eval_conversion(expr, depth: int):
+    width, signed = _type_bits(expr)
+    inner = _literal_eval(getattr(expr, "operand", None), depth + 1)
+    if inner is None:
+        return None
+    return _mask_value(inner[0], width, signed), width, signed
+
+
+def _eval_unary_node(expr, depth: int):
+    width, signed = _type_bits(expr)
+    inner = _literal_eval(getattr(expr, "operand", None), depth + 1)
+    if inner is None:
+        return None
+    value = _eval_unary_op(getattr(expr, "op", None), inner[0])
+    if value is None:
+        return None
+    return _mask_value(value, width, signed), width, signed
+
+
+def _literal_eval(expr, depth: int = 0):
+    """Evaluate a constant expression to (raw two's-complement value, bits, signed)."""
+    if expr is None or depth > 10:
+        return None
+    kind = getattr(expr, "kind", None)
+    if kind in _LITERAL_KINDS:
+        value = getattr(expr, "value", None)
+        if value is None or getattr(value, "hasUnknown", False):
+            return None
+        width, signed = _type_bits(expr)
+        return int(value), width, signed
+    if kind == _past.ExpressionKind.Conversion:
+        return _eval_conversion(expr, depth)
+    if kind == _past.ExpressionKind.UnaryOp:
+        return _eval_unary_node(expr, depth)
+    return None
+
+
+def _format_literal(raw: int, width, signed: bool) -> str:
+    if not width:
+        return f"{raw}"
+    raw = _mask_value(raw, width, signed)
+    if signed and raw >= (1 << (int(width) - 1)):
+        raw -= 1 << int(width)
+    suffix = "sd" if signed else "d"
+    return f"{int(width)}'{suffix}{raw}"
+
+
+def _literal_token(expr) -> str:
+    """Whole constant expression value; unary operators are evaluated exactly."""
+    unknown = _unknown_literal_token(expr)
+    if unknown:
+        return unknown
+    result = _literal_eval(expr)
+    if result is None:
+        return ""
+    return _format_literal(*result)
+
+
+_RUNTIME_CALL_NAMES = {
+    "$random", "$urandom", "$urandom_range", "$time", "$stime",
+    "$realtime", "$value$plusargs", "$test$plusargs",
+}
+
+
+def _runtime_call_token(expr) -> str:
+    """Return the runtime system-call token inside a constant expression."""
+    if expr is None or not hasattr(expr, "visit"):
+        return ""
+    found = [""]
+
+    def visit(node) -> bool:
+        if getattr(node, "kind", None) == _past.ExpressionKind.Call:
+            sub = getattr(node, "subroutine", None)
+            name = getattr(sub, "name", None) if sub is not None else None
+            if name is None:
+                name = getattr(node, "subroutineName", None)
+            if name in _RUNTIME_CALL_NAMES:
+                found[0] = name
+        return True
+
+    expr.visit(visit)
+    return found[0]
+
+
+def _rhs_sources(rhs, rhs_signals: list[str]) -> list[str]:
+    runtime_token = _runtime_call_token(rhs)
+    if runtime_token:
+        rhs_signals = [runtime_token] + rhs_signals
+    if rhs_signals:
+        return rhs_signals
+    literal = _literal_token(rhs)
+    return [literal] if literal else []
+
+
+def _collect_signal_symbols(adapter, module, children, out, *, top_level) -> bool:
+    module_path = str(getattr(module, "hierarchicalPath", "") or "")
+    complete = True
+    for child in children:
+        if getattr(child, "isUninstantiated", False):
+            continue
+        if kind_matches(child, "Variable", "Net"):
+            _add_signal_symbol(adapter, child, module_path, out,
+                               top_level=top_level)
+        elif kind_matches(child, "InterfacePort"):
+            if not _add_interface_port_symbols(adapter, child, module_path, out):
+                complete = False
+        elif kind_matches(child, "GenerateBlock", "GenerateBlockArray"):
+            sub_children, child_complete = adapter._iter_children_checked(child)
+            if not child_complete:
+                complete = False
+            if not _collect_signal_symbols(adapter, module, sub_children,
+                                           out, top_level=False):
+                complete = False
+    return complete
+
+
+def _interface_port_member_symbols(adapter, port) -> tuple[list[tuple[str, object]], bool]:
+    connection = getattr(port, "connection", None)
+    if not connection:
+        return [], True
+    body = getattr(connection[0], "body", None)
+    if body is None:
+        return [], True
+    members = []
+    children, complete = adapter._iter_children_checked(body)
+    for member in children or []:
+        if not kind_matches(member, "Variable", "Net"):
+            continue
+        name = adapter.clean_name(str(getattr(member, "name", "") or ""))
+        if name:
+            members.append((name, member))
+    return members, complete
+
+
+def _add_interface_port_symbols(adapter, port, module_path: str, out: dict) -> bool:
+    """Expose interface-port members under ``<port>.<member>`` keys.
+
+    Interface ports have no separate InstanceSymbol module in adapter.get_modules();
+    the connection instance body carries the member Variable/Net symbols.  Returns
+    the interface-member body traversal completeness (P215.3.3d P2-23).
+    """
+    port_name = adapter.clean_name(str(getattr(port, "name", "") or ""))
+    if not port_name:
+        return True
+    members, complete = _interface_port_member_symbols(adapter, port)
+    for name, member in members:
+        keys = [f"{port_name}.{name}"]
+        if module_path:
+            keys.append(f"{module_path}.{port_name}.{name}")
+        for key in keys:
+            out.setdefault(key, member)
+    return complete
+
+
+def _signal_lookup_keys(adapter, symbol, module_path, *, top_level):
+    name = adapter.clean_name(str(getattr(symbol, "name", "") or ""))
+    if not name:
+        return ()
+    path = str(getattr(symbol, "hierarchicalPath", "") or "")
+    keys = [name] if top_level else []
+    if not path:
+        return keys
+    keys.append(path)
+    prefix = module_path + "."
+    if module_path and path[:len(prefix)] == prefix:
+        keys.append(path[len(prefix):])
+    return keys
+
+
+def _add_signal_symbol(adapter, symbol, module_path, out, *, top_level):
+    keys = _signal_lookup_keys(adapter, symbol, module_path,
+                               top_level=top_level)
+    for key in keys:
+        if key not in out:
+            out[key] = symbol
 
 
 class ExprsDriversMixin:
@@ -376,26 +602,54 @@ class ExprsDriversMixin:
 
 
     def get_function_declarations(self, module) -> list:
-        """获取模块的 function 声明"""
-        funcs = []
+        """获取模块的 function 声明 (含 generate 块内的 function).
+
+        P215.3.2e-2: the module-body-only scan missed generate-local functions.
+        Generate block/array members are iterated (`list(scope)`) so the
+        semantic symbol's canonical ``hierarchicalPath`` is available for
+        scope-aware callee resolution and return-node identity.
+        """
+        funcs: list = []
+
+        def _is_function(member) -> bool:
+            sk = getattr(member, "subroutineKind", None)
+            return getattr(sk, "name", "") == "Function"
+
+        def _add(member) -> bool:
+            if kind_matches(member, "Subroutine"):
+                if _is_function(member):
+                    funcs.append(member)
+                return True
+            if kind_matches(member, "Function"):
+                funcs.append(member)
+                return True
+            return False
+
+        def _collect_scope(scope, depth: int) -> None:
+            if depth > 40:
+                return
+            try:
+                children = list(scope)
+            except TypeError:
+                return
+            for child in children:
+                if _add(child):
+                    continue
+                if kind_matches(child, "GenerateBlock"):
+                    _collect_scope(child, depth + 1)
 
         if hasattr(module, "body") and safe_attr(module, "body", []):
             for member in safe_attr(module, "body", []):
-                kind = str(getattr(member, "kind", ""))
-                # Semantic AST: SubroutineSymbol with subroutineKind=Function
-                if "Subroutine" in kind:
-                    sk = getattr(member, "subroutineKind", None)
-                    if sk and "Function" in str(sk):
-                        funcs.append(member)
-                elif "Function" in kind:
-                    funcs.append(member)
+                if _add(member):
+                    continue
+                if kind_matches(member, "GenerateBlock"):
+                    _collect_scope(member, 1)
 
         # Also check CU-level functions (top-level functions outside any module)
         if hasattr(module, "body"):
             cu_funcs = self.get_top_level_subroutines()
             for f in cu_funcs:
-                sk = getattr(f, "subroutineKind", None)
-                if sk and "Function" in str(sk):
+                if _is_function(f):
                     funcs.append(f)
 
         return funcs
@@ -487,10 +741,8 @@ class ExprsDriversMixin:
                 "array_index": arr_idx,
                 "hierarchical_path": hp_str,
                 "loop_var": loop_var,
-                # [iter_101] 缺陷 B: 带声明位宽, net_decl_extractor 建节点用
-                "width": self.extract_data_width(child),
-                # [iter_297 / PLAN P9.1] signedness（加宽扩展方向）
-                "signed": self.extract_data_signed(child),
+                # P215.3.3b: width/signed are not a second declaration source;
+                # net_decl_extractor resolves them through layout_resolver.
                 "source_location": (
                     (self.get_source_location(child)[:3])
                     if self.get_source_location(child)[0] else None
@@ -774,11 +1026,9 @@ class ExprsDriversMixin:
         if not lhs_name:
             return
 
-        # Extract RHS signal names
-        rhs_signals = self._extract_signals_from_expr(rhs)
-
-        # Only update if we have actual signal sources (not just literals)
-        # This prevents overwriting real drivers with empty results from literals
+        # Extract RHS signal names; runtime token + literal fallback are owned
+        # by the shared source resolver (P215.4f).
+        rhs_signals = _rhs_sources(rhs, self._extract_signals_from_expr(rhs))
         if rhs_signals:
             drivers[lhs_name] = rhs_signals
 
@@ -875,6 +1125,11 @@ class ExprsDriversMixin:
         # Semantic AST: 尝试从 declaredType 获取位宽
         declared_type = getattr(data_decl, "declaredType", None)
         if declared_type:
+            dtt = getattr(declared_type, "type", None)
+            if dtt is not None:
+                layout, _signed = type_layout(dtt)
+                if layout is not None:
+                    return layout
             # [iter_101] NetSymbol 主路径: declaredType.type.getBitVectorRange()
             # → '[15:0]' 字符串 (实测 pyslang 11, 含非零 lsb 也正确)
             try:
@@ -907,20 +1162,6 @@ class ExprsDriversMixin:
                         return (0, 0) if int(ebw) == 1 else (int(ebw) - 1, 0)
                     except (TypeError, ValueError) as _e:
                         logger.debug("unpacked array 元素宽度提取失败: %s", _e)
-            # [iter_299 / PLAN P11.1] packed struct/union 的 typedef 类型：
-            # TypeAliasType 没有 getBitVectorRange/width，但有 bitWidth
-            dtt = getattr(declared_type, "type", None)
-            if dtt is not None and type(dtt).__name__ in (
-                    "TypeAliasType", "PackedStructType", "PackedUnionType"):
-                bw = getattr(dtt, "bitWidth", None)
-                if bw:
-                    try:
-                        if int(bw) == 1:
-                            return (0, 0)   # [P195.3] scalar canonical width
-                        if int(bw) > 0:
-                            return (int(bw) - 1, 0)
-                    except (TypeError, ValueError) as _e:
-                        logger.debug("bitWidth 提取失败: %s", _e)
 
         # [iter_307 / PLAN P13.6] 语义符号本身是 unpacked array（无 declaredType 时）
         st = getattr(data_decl, "type", None)
@@ -1093,6 +1334,34 @@ class ExprsDriversMixin:
                 if name:
                     out[name] = member
         return out
+
+    def get_signal_symbols(self, module) -> dict:
+        """Scope-aware declaration map: variables/nets incl. generate blocks.
+
+        Short-name keys are only emitted for module-body declarations; a
+        generate-local symbol can never shadow a module-level one. Generate
+        symbols are reachable by full and module-relative hierarchical path,
+        e.g. ``g[0].b``. Ambiguous names resolve to the module-body binding.
+        """
+        return self.get_signal_symbols_state(module)[0]
+
+    def get_signal_symbols_state(self, module) -> tuple[dict, bool]:
+        """Return ``(symbols, complete)`` for one owning scope.
+
+        ``complete`` is False when any child traversal reported an exception
+        (generate block, interface-member body or the owning body itself).  The
+        port-layout authority uses it to distinguish a genuine map miss from an
+        infrastructure-incomplete map; it never infers completeness from a
+        missing symbol.
+        """
+        out = {}
+        children, complete = self._iter_children_checked(
+            safe_attr(module, "body", []) or [])
+        if not _collect_signal_symbols(self, module, children, out,
+                                       top_level=True):
+            complete = False
+        return out, complete
+
 
     def extract_data_signed(self, data_decl) -> bool | None:
         """[iter_297 / PLAN P9.1] 声明是否 signed（None = 无法判定）。

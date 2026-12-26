@@ -32,6 +32,12 @@ from sv_query.cli._evidence_helpers import (
 from sv_query.cli._output import emit_json
 from sv_query.trace.core.covergroup_extractor import CovergroupExtractor
 from sv_query.trace.core.graph.models import EdgeKind
+from sv_query.trace.core.query.query_provenance import (
+    QueryOutcome,
+    merge_unknown,
+    resolve_target,
+    unknown_dict,
+)
 from sv_query.trace.core.sva_extractor import SVAExtractor
 from sv_query.trace.unified_tracer import UnifiedTracer
 
@@ -41,7 +47,11 @@ logger = logging.getLogger(__name__)
 # JSON 输出格式化函数
 from sv_query.cli.core.semantic._bit_args import normalize_endpoint, parse_bits  # [iter_309 P15]
 from sv_query.cli.core.semantic._bit_hints import bit_hint_payload
-from sv_query.cli.core.semantic.condition_analysis import driver_conflict_analysis  # [iter_349 P48]
+from sv_query.cli.core.semantic._request_params import request_params
+from sv_query.cli.core.semantic.condition_analysis import (
+    driver_conflict_analysis,
+    driver_conflict_facts,
+)
 from sv_query.cli.core.semantic.trace_common import (
     SignalResolutionError,
     _apply_filters,
@@ -53,11 +63,11 @@ from sv_query.cli.core.semantic.trace_common import (
     attach_edge_conditions,  # [iter_318 P22.1]
     attach_edge_evidence,  # [iter_333 P37.1]
     detect_cycles,  # [iter_321 P26.1]
-    driver_stats,
+    driver_stats_outcome,
     node_has_dynamic_control,
-    node_is_dynamic,
     node_is_function_call,
     node_is_runtime_system_call,  # [iter_322 P26.2]
+    node_or_parent_dynamic,
     query_precision,  # [iter_303 P13.2]
     resolution_error_message,
     resolution_fields,
@@ -405,7 +415,14 @@ def _prepare_trace_tracer(file, filelist, top, prune, from_snapshot,
     tracer = _build_trace_tracer(
         file, filelist, top, prune, from_snapshot, preprocess_macros, no_cache)
     tops = tracer.list_top_modules()
-    return tracer, tops, len(tops) > 1 and top is None
+    if tracer.top_modules_authoritative():
+        top_list = tops
+        top_ambiguous = len(tops) > 1 and top is None
+    else:
+        # Legacy snapshot without persisted tops: absence is unknown, not false.
+        top_list = [top] if top else None
+        top_ambiguous = None
+    return tracer, top_list, top_ambiguous
 
 @dataclass
 class _TraceFacts:
@@ -422,11 +439,22 @@ class _TraceFacts:
     dynamic_control: bool
     function_call: bool
     runtime_system_call: bool
-    driver_stats: tuple | None = None
+    query_unknown: dict | None = None
+    driver_stats: object | None = None
 
 
-def _query_trace_items(tracer, direction, query_sig, depth,
-                       include_clock, include_reset, include_control):
+def _query_trace_outcome(tracer, direction, query_sig, depth,
+                         include_clock, include_reset, include_control):
+    method = ("trace_fanin_outcome" if direction == "fanin"
+              else "trace_fanout_outcome")
+    if hasattr(tracer, method):
+        if direction == "fanin":
+            return getattr(tracer, method)(
+                query_sig, depth=depth, include_clock=include_clock,
+                include_reset=include_reset, include_control=include_control)
+        return getattr(tracer, method)(
+            query_sig, depth=depth, include_clock=include_clock,
+            include_reset=include_reset, include_control=include_control)
     if direction == "fanin":
         raw = tracer.trace_fanin(
             query_sig, depth=depth, include_clock=include_clock,
@@ -435,8 +463,17 @@ def _query_trace_items(tracer, direction, query_sig, depth,
         raw = tracer.trace_fanout(
             query_sig, depth=depth, include_clock=include_clock,
             include_reset=include_reset, include_control=include_control)
-    return [_node_to_dict(n) for n in (raw if hasattr(raw, "__iter__") else [])
-            if hasattr(n, "id")]
+    return QueryOutcome(tuple(n for n in raw if hasattr(n, "id")), None)
+
+
+def _query_trace_items(tracer, direction, query_sig, depth,
+                       include_clock, include_reset, include_control):
+    outcome = _query_trace_outcome(
+        tracer, direction, query_sig, depth,
+        include_clock, include_reset, include_control)
+    meta = unknown_dict(outcome.unknown)
+    return [_node_to_dict(n, tracer.get_graph() if hasattr(tracer, "get_graph") else None)
+            for n in outcome.nodes], meta
 
 
 def _attach_trace_metadata(graph, direction, sig, query_sig, items, depth):
@@ -451,7 +488,7 @@ def _attach_trace_metadata(graph, direction, sig, query_sig, items, depth):
         conditions = attach_edge_conditions(
             graph, items, [query_sig, root], reverse=False, depth=depth)
     flags = {
-        "dynamic_index": (node_is_dynamic(root_node)
+        "dynamic_index": (node_or_parent_dynamic(graph, root_node)
                           or any(x.get("dynamic_index") for x in items)),
         "function_call": (node_is_function_call(root_node)
                           or any(x.get("function_call") for x in items)),
@@ -487,17 +524,24 @@ def _filter_and_cap(items, type_filter, module_filter, width_min,
 def _trace_signal_facts(tracer, direction, sig, query_sig, depth,
                         include_clock, include_reset, include_control,
                         type_filter, module_filter, width_min, width_max,
-                        exclude, max_results, evidence):
+                        exclude, max_results, evidence, res=None):
     graph = tracer.get_graph()
-    # Ordering is a semantic contract (P171.4.2):
-    #   driver_stats/precision/conditions/cycles = pre-filter
-    #   driver_conflict_analysis = post-filter (inside _success_row)
-    items = _query_trace_items(
+    target = resolve_target(graph, query_sig)
+    outcome = _query_trace_outcome(
         tracer, direction, query_sig, depth,
         include_clock, include_reset, include_control)
+    unknown = merge_unknown(target.unknown, outcome.unknown)
+    if unknown is None and res is not None:
+        unknown = res.get("query_unknown")
+    items = [_node_to_dict(n, graph) for n in outcome.nodes]
     meta = _attach_trace_metadata(graph, direction, sig, query_sig, items, depth)
-    stats = driver_stats(graph, meta["root"]) if direction == "fanin" else None
-    precision, coarse_fallback = query_precision(query_sig, list(items), graph)
+    if direction == "fanin":
+        stats = driver_stats_outcome(graph, query_sig, QueryOutcome(
+            outcome.nodes, unknown))
+    else:
+        stats = None
+    precision, coarse_fallback = query_precision(
+        query_sig, list(items), graph, target=target, unknown=unknown)
     items, pre_filter_count, truncated = _filter_and_cap(
         items, type_filter, module_filter, width_min, width_max,
         exclude, max_results)
@@ -518,6 +562,7 @@ def _trace_signal_facts(tracer, direction, sig, query_sig, depth,
         dynamic_control=meta["dynamic_control"],
         function_call=meta["function_call"],
         runtime_system_call=meta["runtime_system_call"],
+        query_unknown=unknown_dict(unknown),
         driver_stats=stats,
     ), truncated
 
@@ -532,11 +577,27 @@ def _success_row(direction, sig, index, res, facts, truncated,
         "truncated": truncated, "precision": facts.precision,
         "coarse_fallback": facts.coarse_fallback, "top_modules": tops,
         "top_ambiguous": top_ambiguous,
-        "bit_fallback": res.get("status") == "bit_base_fallback",
+        "bit_fallback": res.get("status") == "bit_unknown",
     }
+    if facts.query_unknown is not None:
+        base["query_unknown"] = facts.query_unknown
     if direction == "fanin":
-        driver_count, multi_driver, conditional = facts.driver_stats
-        conflict = driver_conflict_analysis(facts.items)
+        stats = facts.driver_stats
+        driver_count = stats.count
+        multi_driver = stats.multi_driver
+        conditional = stats.conditional
+        if stats.unknown is not None:
+            conflict = {
+                "status": "unknown", "method": "query_unknown",
+                "confidence": "unknown", "four_state_safe": False,
+                "tautology": False, "unsat": False,
+                "analysis_incomplete": True, "error": None,
+            }
+        else:
+            conflict_items = facts.items
+            if facts.precision == "bit":
+                conflict_items = driver_conflict_facts(facts.items, driver_count)
+            conflict = driver_conflict_analysis(conflict_items)
         base.update({
             "driver_count": driver_count, "multi_driver": multi_driver,
             "driver_conflict": conflict["status"],
@@ -610,7 +671,7 @@ def _trace_one_row(direction, tracer, sig, index, tops, top_ambiguous, args):
             args["include_clock"], args["include_reset"], args["include_control"],
             args["type_filter"], args["module_filter"], args["width_min"],
             args["width_max"], args["exclude"], args["max_results"],
-            args["evidence"])
+            args["evidence"], res=res)
         row = _success_row(direction, sig, index, res, facts, truncated,
                            tops, top_ambiguous)
         return row, None
@@ -650,7 +711,7 @@ _COMPACT_ROW = (
     "coarse_fallback", "top_modules", "top_ambiguous", "bit_fallback",
     "driver_count", "multi_driver", "driver_conflict", "conditional_drivers",
     "resolved_signal", "resolution", "error", "error_code",
-    "hint", "next", "doc", "retryable",
+    "hint", "next", "doc", "retryable", "query_unknown",
     # uncertainty/truncation markers are never optional in compact mode
     "dynamic_index", "dynamic_control", "function_call", "runtime_system_call",
     "truncated_by_depth", "condition_truncated", "cycles_detected",
@@ -717,14 +778,14 @@ def _build_trace_data(direction, signal, batch_file, batch, file, depth,
     data = {
         "ok": not errors,
         "command": f"trace_{direction}",
-        "params": {
-            "signals": signals, "file": str(file), "depth": depth,
-            "max_results": max_results, "batch_file": batch_file,
-            "batch": batch, "type": type_filter, "module": module_filter,
-            "width_min": width_min, "width_max": width_max,
-            "exclude": exclude, "from_snapshot": from_snapshot,
-            "no_cache": no_cache,
-        },
+        "params": request_params(
+            file, filelist, signals=signals, depth=depth,
+            max_results=max_results, batch_file=batch_file,
+            batch=batch, type=type_filter, module=module_filter,
+            width_min=width_min, width_max=width_max,
+            exclude=exclude, from_snapshot=from_snapshot,
+            no_cache=no_cache,
+        ),
         "result": {
             "signals": rows, "total_signals": len(signals),
             "total_count": total_count,
@@ -733,6 +794,8 @@ def _build_trace_data(direction, signal, batch_file, batch, file, depth,
         },
         "errors": errors,
     }
+    if errors:
+        data["error_code"] = errors[0].get("error_code")
     if prune:
         data["prune"] = getattr(tracer, "_svq_prune_info", None)
     if compact:
@@ -932,7 +995,7 @@ def impact(
     bits: str = typer.Option(
         None, "--bits",
         help="[iter_309 P15] 位级信号: 单个位索引（单信号）或逗号列表（batch，与 signals 对齐）；"
-             "位节点缺失时回落总线并标 coarse_fallback"),
+             "位节点缺失/布局未知时输出显式 unknown"),
     no_cache: bool = typer.Option(False, "--no-cache", help="[A1 2026-07-04] Disable AST cache (default: cache enabled for repeat invocations)."),
 ) -> None:
     """Analyze impact of changing a signal
@@ -1035,6 +1098,30 @@ def impact(
                     )
                 ep = normalize_endpoint(graph, _res["resolved"], _bits[i])
                 resolved = ep["resolved"]
+                unknown_ep = (ep.get("precision") == "unknown"
+                              or resolved is None)
+                if unknown_ep:
+                    row = {
+                        "signal": sig,
+                        "index": i,
+                        "resolved_signal": None,
+                        "resolution": ep.get("kind", "unresolved_layout"),
+                        "error": "",
+                        "candidates": _res.get("candidates", []),
+                        "suggestions": _res.get("suggestions", []),
+                        "requested_bit": ep.get("requested_bit"),
+                        "requested_range": ep.get("requested_range"),
+                        "precision": "unknown",
+                        "coarse_fallback": False,
+                        "total_paths": 0,
+                        "high_risk_count": 0,
+                        "modules": [],
+                        "paths": [],
+                    }
+                    if ep.get("query_unknown") is not None:
+                        row["query_unknown"] = ep["query_unknown"]
+                    signals_result.append(row)
+                    continue
                 load_nodes = tracer.trace_fanout(resolved, depth=None)
                 paths = _build_impact_paths(resolved, load_nodes, graph, sva_signals, cov_signals, min_risk)
                 modules = _extract_modules(paths)
@@ -1050,6 +1137,7 @@ def impact(
                     "candidates": _res.get("candidates", []),
                     "suggestions": _res.get("suggestions", []),
                     "requested_bit": ep["requested_bit"],
+                    "requested_range": ep.get("requested_range"),
                     "precision": ep["precision"],
                     "coarse_fallback": ep["coarse_fallback"],
                     "total_paths": len(paths),
@@ -1091,7 +1179,7 @@ def impact(
         data = {
             "ok": per_signal_errors == [],
             "command": "trace_impact",
-            "params": {"signals": signals, "bits": bits, "file": str(file), "min_risk": min_risk, "batch_file": batch_file, "batch": batch, "from_snapshot": from_snapshot, "no_cache": no_cache},
+            "params": request_params(file, filelist, signals=signals, bits=bits, min_risk=min_risk, batch_file=batch_file, batch=batch, from_snapshot=from_snapshot, no_cache=no_cache),
             "result": {
                 # [iter_266] 显式标注风险分的模型, 避免消费方把启发式当成标定过的度量
                 "risk_model": "heuristic_v1 (未标定; 仅用于相对排序)",
@@ -1103,6 +1191,8 @@ def impact(
             },
             "errors": per_signal_errors,
         }
+        if per_signal_errors:
+            data["error_code"] = per_signal_errors[0].get("error_code")
         if json_output:
             emit_json(data, pretty)
         elif format == "json":

@@ -1,4 +1,4 @@
-# ruff: noqa: E402
+# ruff: noqa: E402, I001
 """
 pytest configuration — test markers + auto symlink setup (V6.7)
 
@@ -13,7 +13,6 @@ pytest configuration — test markers + auto symlink setup (V6.7)
   pytest -m "not slow"           # 跳过慢测试
 """
 
-import os
 import os
 import sys
 from pathlib import Path
@@ -33,6 +32,12 @@ if _src not in sys.path:
     sys.path.insert(0, _src)
 if _tools not in sys.path:
     sys.path.insert(0, _tools)
+# Subprocess CLI tests (console `sv_query` / `run_cli.py`) must exercise this
+# checkout's src, not a coincidentally editable-installed other worktree.
+_existing_pythonpath = os.environ.get("PYTHONPATH", "")
+os.environ["PYTHONPATH"] = (
+    _src if not _existing_pythonpath
+    else _src + os.pathsep + _existing_pythonpath)
 
 from datetime import datetime  # noqa: E402
 

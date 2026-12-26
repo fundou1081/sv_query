@@ -12,16 +12,22 @@ from sv_query.cli.core.semantic._bit_hints import (  # noqa: E402
     descendant_bit_nodes,
     split_bit_range,
 )
-from sv_query.trace.core.graph.models import SignalGraph  # noqa: E402
+from sv_query.trace.core.graph.models import NodeKind, SignalGraph, TraceNode  # noqa: E402
 
 
 def _graph() -> SignalGraph:
     graph = SignalGraph()
-    graph.add_node("top.bus")
-    graph.add_node("top.bus[7:0]")
-    graph.add_node("top.bus[0]")
-    graph.add_node("top.other[1]")
-    graph.add_node("top.src")
+    graph.add_trace_node(TraceNode("top.bus", "bus", "top", NodeKind.SIGNAL, (7, 0)))
+    graph.add_trace_node(TraceNode(
+        "top.bus[7:0]", "bus", "top", NodeKind.SIGNAL, (7, 0),
+        parent="top.bus", bit_range="[7:0]"))
+    graph.add_trace_node(TraceNode(
+        "top.bus[0]", "bus", "top", NodeKind.SIGNAL, (0, 0),
+        parent="top.bus", parent_bit_start=0, parent_bit_end=0, bit_range="[0]"))
+    graph.add_trace_node(TraceNode("top.other[1]", "other", "top",
+                                   NodeKind.SIGNAL, (0, 0)))
+    graph.add_trace_node(TraceNode("top.src", "src", "top",
+                                   NodeKind.SIGNAL, (0, 0)))
     graph.add_edge("top.src", "top.bus[0]")
     return graph
 

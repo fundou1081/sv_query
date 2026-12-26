@@ -6,6 +6,7 @@ from pathlib import Path
 from sv_query.trace.core.semantic.scope_resolver import (
     ScopeContext,
     ScopedSignalResolver,
+    type_layout,
 )
 
 
@@ -58,15 +59,15 @@ def test_resolved_names_are_deduplicated_in_order():
     assert got == ("m.g.loc", "m.a")
 
 
-def test_naming_core_matches_legacy_scope_helper():
-    from sv_query.trace.core.extractors._common import scope_signal_name
-
+def test_naming_core_contract_table():
     legacy = {"__scope_path__": "g", "__scope_local_map__": {"loc": "g"},
               "__scope_locals__": {"loc"}}
     ctx = ScopeContext.from_legacy_ctx("m", legacy)
     resolver = ScopedSignalResolver()
-    for name in ("loc", "loc[3:0]", "a", "u.y"):
-        assert resolver.qualify(name, ctx) == f"m.{scope_signal_name(name, legacy)}"
+    assert resolver.qualify("loc", ctx) == "m.g.loc"
+    assert resolver.qualify("loc[3:0]", ctx) == "m.g.loc[3:0]"
+    assert resolver.qualify("a", ctx) == "m.a"
+    assert resolver.qualify("u.y", ctx) == "m.u.y"
 
 
 def _rhs_by_lhs():
@@ -210,3 +211,47 @@ def test_ref_meta_carries_semantic_layout():
     assert meta.array_element is True
     assert meta.width == (7, 0)
     assert meta.dynamic is True
+
+
+class _RangeType:
+    isSigned = False
+    hasFixedRange = True
+
+    def __init__(self, left: int, right: int):
+        self._range = f"[{left}:{right}]"
+
+    def getBitVectorRange(self):
+        return self._range
+
+
+class _AliasType:
+    isSigned = False
+    hasFixedRange = True
+
+    def __init__(self, target):
+        self.canonicalType = target
+
+
+class _BitWidthType:
+    isSigned = False
+    hasFixedRange = True
+
+    def __init__(self, width):
+        self.bitWidth = width
+
+
+def test_type_layout_alias_keeps_nonzero_lsb():
+    assert type_layout(_AliasType(_RangeType(15, 8))) == ((15, 8), False)
+
+
+def test_type_layout_alias_keeps_ascending_range():
+    assert type_layout(_AliasType(_RangeType(0, 7))) == ((0, 7), False)
+
+
+def test_type_layout_nested_alias_uses_canonical_range():
+    nested = _AliasType(_AliasType(_RangeType(31, 0)))
+    assert type_layout(nested) == ((31, 0), False)
+
+
+def test_type_layout_zero_bitwidth_is_unknown():
+    assert type_layout(_BitWidthType(0)) == (None, False)

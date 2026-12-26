@@ -135,8 +135,11 @@ module top(input [7:0] a, output [7:0] y);
 endmodule''')
         ids = _ids(tr, "top.y[4]")
         assert "1'b1" not in ids, f"y[4] 不应含 bit3 的驱动: {ids}"
-        assert ids == {"top.a"}, ids
-        assert _ids(tr, "top.y[3]") == {"1'b1", "top.a"}
+        # [P215.6 F1 re-pin] exact typed bit is canonical; the no-cross-bit
+        # assertion above is unchanged. Old whole-bus {"top.a"} (and
+        # {"1'b1","top.a"} for y[3]) -> exact per-bit typed facts.
+        assert ids == {"top.a[4]"}, ids
+        assert _ids(tr, "top.y[3]") == {"1'b1", "top.a[3]"}
 
     def test_overlapping_slices_only_covering_ones(self):
         tr = _build('''
@@ -166,25 +169,40 @@ endmodule''')
 # ---------------------------------------------------------------------------
 class TestDeadEndBitLifts:
     def test_expression_bit(self):
+        """[P215.6 F1] Exact same-index bitwise; no bus fallback.
+
+        Old: {'top.s[3]', 'top.a', 'top.b'} legacy parent-bus fallback.
+        New: exact typed bits {s[3], a[3], b[3]}, no unknown.
+        """
         tr = _build('''
 module top(input [7:0] a, b, output y);
   wire [7:0] s;
   assign s = a & b;
   assign y = s[3];
 endmodule''')
-        ids = _ids(tr, "top.y")
-        assert "top.s[3]" in ids
-        assert {"top.a", "top.b"} <= ids, f"应补到父总线驱动: {ids}"
+        out = tr.trace_fanin_outcome("top.y")
+        ids = {n.id for n in out.nodes}
+        # [P218 Q03] source bit nodes are materialized deterministically.
+        assert ids == {"top.s[3]", "top.a[3]", "top.b[3]"}
+        assert out.unknown is None
 
     def test_ternary_bit(self):
+        """[P215.6 F1] Exact same-index ternary bits; no bus fallback.
+
+        Old: {'top.m[3]', 'top.a', 'top.b'} legacy bus fallback. New: exact
+        typed bits {m[3], a[3], b[3]}, no unknown.
+        """
         tr = _build('''
 module top(input sel, input [7:0] a, b, output y);
   wire [7:0] m;
   assign m = sel ? a : b;
   assign y = m[3];
 endmodule''')
-        ids = _ids(tr, "top.y")
-        assert {"top.m[3]", "top.a", "top.b"} <= ids, ids
+        out = tr.trace_fanin_outcome("top.y")
+        ids = {n.id for n in out.nodes}
+        # [P218 Q03] branch data bits are materialized deterministically.
+        assert ids == {"top.m[3]", "top.a[3]", "top.b[3]"}
+        assert out.unknown is None
 
     def test_wire_from_submodule_bit(self):
         tr = _build('''
@@ -325,7 +343,10 @@ module top(input [7:0] a, b, output y);
   assign s = a & b;
   assign y = s[3];
 endmodule''')
+        # [P218 Q03] mapped source bit exists and propagates to the expression.
         assert _ids(tr, "top.a[3]", kind="fanout") == {"top.s[3]", "top.y"}
+        out = tr.trace_fanout_outcome("top.a[3]")
+        assert out.unknown is None
 
 
 # ---------------------------------------------------------------------------
@@ -346,16 +367,22 @@ endmodule''')
         assert _ids(tr, "top.y") == {"top.s[5]", "top.a[1]"}
         assert _ids(tr, "top.u") == {"top.s[1]", "top.b[1]"}
 
-    def test_concat_without_bits_is_coarse(self):
+    def test_concat_without_bits_is_typed(self):
+        """[P215.6 F1] Concat bits are typed (old coarse bus fallback retired)."""
         tr = _build('''
 module top(input [3:0] a, b, output [7:0] y);
   assign y = {a, b};
 endmodule''')
         ids = _ids(tr, "top.y[2]")
-        assert ids, "拼接位查询不应空答"
-        assert "top.b" in ids and "top.a" not in ids  # bit2 属 b 段，回落 b
+        assert ids == {"top.b[2]"}
 
-    def test_pure_bus_connection_is_coarse(self):
+    def test_pure_bus_connection_bit_query_is_exact(self):
+        """[P215.6 P215.4e authoritative] A typed port CONNECTION bit is exact.
+
+        Old "documented coarse" expectation returned only the instance output
+        bus.  The connection record now owns an exact per-bit relation, so the
+        answer is the same-index source bit through both port sides.
+        """
         tr = _build('''
 module sub(input [7:0] a, output [7:0] y);
   assign y = a;
@@ -363,7 +390,7 @@ endmodule
 module top(input [7:0] a, output [7:0] y);
   sub u_sub(.a(a), .y(y));
 endmodule''')
-        assert _ids(tr, "top.y[3]") == {"top.u_sub.y"}
+        assert _ids(tr, "top.y[3]") == {"top.a[3]", "top.u_sub.a[3]"}
 
     def test_fanout_load_side_bitwise_mapped(self):
         """[iter_294 P6] load 方向：位运算按同索引映射（不再是总线负载）。"""
@@ -373,7 +400,9 @@ module top(input [7:0] a, b, output y);
   assign s = a & b;
   assign y = s[3];
 endmodule''')
+        # [P218 Q03] mapped source bit exists and propagates to the expression.
         assert _ids(tr, "top.a[3]", kind="fanout") == {"top.s[3]", "top.y"}
+        assert tr.trace_fanout_outcome("top.a[3]").unknown is None
 
 
 def test_bus_query_still_aggregates_all_slices():

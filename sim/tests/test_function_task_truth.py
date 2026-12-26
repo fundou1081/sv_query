@@ -42,6 +42,18 @@ def _edge_triples(graph):
     return out
 
 
+
+def _base_nodes(graph) -> set[str]:
+    out=set()
+    for nid in graph.nodes():
+        n=graph.get_node(nid)
+        pbs=getattr(n,"parent_bit_start",None) if n is not None else None
+        pbe=getattr(n,"parent_bit_end",None) if n is not None else None
+        if pbs is not None and pbs==pbe:
+            continue
+        out.add(nid)
+    return out
+
 class TestFunctionMultiTruth(unittest.TestCase):
     """[1:1 truth] golden_dataflow_19_function_multi: function 组合"""
 
@@ -55,9 +67,13 @@ class TestFunctionMultiTruth(unittest.TestCase):
         expected = {f"{self.m}.a", f"{self.m}.b", f"{self.m}.c", f"{self.m}.sel",
                     f"{self.m}.y", f"{self.m}.z", f"{self.m}.overflow",
                     f"{self.m}.sat_add", f"{self.m}.clamp",
-                    f"{self.m}.x", f"{self.m}.x[7]",
+                    f"{self.m}.abs_val",
+                    f"{self.m}.abs_val.x",
+                    f"{self.m}.sat_add.x", f"{self.m}.sat_add.y",
+                    f"{self.m}.clamp.x", f"{self.m}.clamp.lo",
+                    f"{self.m}.clamp.hi",
                     f"{self.m}.y.ternary_sel"}
-        self.assertEqual(set(self.g.nodes()), expected, "function_multi 节点集偏离")
+        self.assertEqual(_base_nodes(self.g), expected, "function_multi 节点集偏离")
 
     def test_function_call_edges(self):
         """function 调用: 实参驱动 function 节点, function 节点驱动输出."""
@@ -67,12 +83,23 @@ class TestFunctionMultiTruth(unittest.TestCase):
             (f"{m}.b", f"{m}.sat_add", "DRIVER"),
             (f"{m}.c", f"{m}.sat_add", "DRIVER"),
             (f"{m}.sat_add", f"{m}.overflow", "DRIVER"),  # sat_add(a,b) > 200
+            (f"{m}.a", f"{m}.overflow", "DRIVER"),       # P211.5 arg summary
+            (f"{m}.b", f"{m}.overflow", "DRIVER"),
+            (f"{m}.c", f"{m}.overflow", "DRIVER"),
             (f"{m}.clamp", f"{m}.z", "DRIVER"),      # clamp(...) → z
             (f"{m}.a", f"{m}.y", "DRIVER"),          # abs_val(a) 分支
             (f"{m}.b", f"{m}.y", "DRIVER"),
-            (f"{m}.x[7]", f"{m}.x", "BIT_SELECT"),   # abs_val 内部 x[7]
+            (f"{m}.abs_val.x[7]", f"{m}.abs_val.x", "BIT_SELECT"),
             (f"{m}.sel", f"{m}.y.ternary_sel", "BRANCH_CONDITION"),
             (f"{m}.y.ternary_sel", f"{m}.y", "BRANCH_RESULT"),
+            # P215.4f D4 subroutine-scope internal driver subgraph.
+            (f"{m}.abs_val.x", f"{m}.abs_val", "DRIVER"),
+            (f"{m}.abs_val.x[7]", f"{m}.abs_val", "DRIVER"),
+            (f"{m}.sat_add.x", f"{m}.sat_add", "DRIVER"),
+            (f"{m}.sat_add.y", f"{m}.sat_add", "DRIVER"),
+            (f"{m}.clamp.x", f"{m}.clamp", "DRIVER"),
+            (f"{m}.clamp.lo", f"{m}.clamp", "DRIVER"),
+            (f"{m}.clamp.hi", f"{m}.clamp", "DRIVER"),
         }
         self.assertEqual(_edge_triples(self.g), expected,
                          "function_multi 调用边偏离")
@@ -95,19 +122,22 @@ class TestTaskCallTruth(unittest.TestCase):
 
     def test_node_set_exact(self):
         """节点集精确: din, dout (task formal 不泄漏)."""
-        self.assertEqual(set(self.g.nodes()), {"top.din", "top.dout"},
-                         "task_call 节点集偏离")
+        self.assertEqual(
+            set(self.g.nodes()),
+            {"top.din", "top.dout", "top.my_task.a", "top.my_task.b"},
+            "task_call 节点集偏离")
 
     def test_param_mapping_edge(self):
         """真边: din→dout DRIVER (input 实参 → output 实参, 无占位边)."""
-        expected = {("top.din", "top.dout", "DRIVER")}
+        expected = {("top.din", "top.dout", "DRIVER"),
+                    ("top.my_task.a", "top.my_task.b", "DRIVER")}
         self.assertEqual(_edge_triples(self.g), expected,
                          "task 形参映射边偏离")
 
     def test_no_placeholder_edges(self):
         """总边数 = 1 — 无 EmptyArgument 占位边/多余边."""
         n = sum(1 for _ in self.g.edges())
-        self.assertEqual(n, 1, f"task 调用应恰好 1 条边, got {n}")
+        self.assertEqual(n, 2, f"task 调用应恰好 2 条边, got {n}")
 
 
 if __name__ == "__main__":

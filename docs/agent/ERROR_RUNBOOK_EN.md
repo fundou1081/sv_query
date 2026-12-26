@@ -34,8 +34,9 @@ sv_query capabilities --json
 | `E_SIGNAL_AMBIGUOUS` | relative name matches multiple nodes | use a full hierarchical path or `--module` |
 | `E_TARGET_NOT_FOUND` | module/instance not found | `hierarchy` / `instances`; check spelling |
 | `E_SNAPSHOT_NO_MIG` | snapshot lacks MIG | rebuild the snapshot with the current version |
+| `E_SNAPSHOT_NOT_FOUND` | snapshot tag not found | `snapshot list --json`; retry with a valid tag (`retryable=false`) |
 | `E_UNSUPPORTED_OP` | session op not exposed | `capabilities --json` → `json_contract.session` |
-| `E_INVALID_REQUEST` | malformed session request | include a non-empty string `op`; see the session contract |
+| `E_INVALID_REQUEST` | malformed request / missing required field | include non-empty `op` and required handler args (`signal`, `src`/`dst`, `path`, `claim`); a claim missing a required field is a request error, not an unverifiable verdict |
 | `E_INTERNAL` | unexpected implementation error | retry once; attach rc/stdout/command to a bug report |
 | `E_INVALID_INPUT` | input shape/flags invalid | read `hint`; `sv_query <command> --help` |
 | `E_SKILL_TARGET_EXISTS` | install target non-empty | choose an empty dir or pass `--force` |

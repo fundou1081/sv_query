@@ -11,8 +11,42 @@ from __future__ import annotations
 
 import logging
 import re
+from dataclasses import dataclass
 
 from sv_query.cli.core.semantic.condition_analysis import analyze_condition
+from sv_query.trace.core.graph.endpoints import LiteralRef, RepeatRef
+from sv_query.trace.core.graph.models import EdgeKind
+from sv_query.trace.core.graph.typed_parent import (
+    identity_key,
+    typed_parent_identities,
+    typed_parent_identity,
+)
+from sv_query.trace.core.query.bit_drivers import (
+    assignment_identity,
+    bit_driver_candidates,
+    bit_virtual_condition_paths,
+    conditional_branch_key,
+    edge_condition_text,
+    slice_assignment_key,
+)
+from sv_query.trace.core.query.connection_provenance import (
+    connection_facts,
+    connection_stats_unknown,
+)
+from sv_query.trace.core.query.constant_fold import edge_condition_truth
+from sv_query.trace.core.query.expr_bit_mapping import (
+    ExprBitMapper,
+    has_typed_child_from,
+    packed_member_source_participates,
+)
+from sv_query.trace.core.query.query_provenance import (
+    QueryUnknown,
+    classify_node,
+    is_dynamic_index,
+    resolve_target,
+    semantic_bit_index,
+    semantic_node_precision,
+)
 from sv_query.trace.unified_tracer import UnifiedTracer
 
 logger = logging.getLogger(__name__)
@@ -23,7 +57,6 @@ def _sanitize_trace_dot_id(s: str) -> str:
     [Phase 2 2026-07-09] Required because trace DOT uses signal IDs as node names.
     E.g. "top.q" → "top_q", "openofdm_tx.dot11_tx.i_clk" → "openofdm_tx_dot11_tx_i_clk".
     """
-    import re
     return re.sub(r"[^A-Za-z0-9_]", "_", s)
 
 
@@ -191,13 +224,6 @@ def _collect_signals(
     return deduped
 
 
-_BIT_SUFFIX_RE = re.compile(r"\[\d+\]$")
-_CONST_WIDTH_RE = re.compile(r"^-?(\d+)'[sS]?[bodhBODH][0-9a-fA-F_]+$")
-
-
-_DYNAMIC_INDEX_RE = re.compile(r"\[[^\]]*[A-Za-z_?][^\]]*\]$")
-
-
 def node_is_runtime_system_call(node) -> bool:
     """[iter_322 / PLAN P26.2] 运行期系统调用结果节点（$random 等）。"""
     return bool((getattr(node, "extra", None) or {}).get("runtime_system_call"))
@@ -217,14 +243,26 @@ def node_is_dynamic(node) -> bool:
     return is_dynamic_index(getattr(node, "id", "") or "")
 
 
+def node_or_parent_dynamic(graph, node) -> bool:
+    """Semantic dynamic marker on node or its parent chain."""
+    cur = node
+    seen = set()
+    while cur is not None and getattr(cur, "id", None) not in seen:
+        seen.add(getattr(cur, "id", None))
+        if node_is_dynamic(cur):
+            return True
+        # A static array element must not inherit its base's dynamic tag; the
+        # element itself is checked above, so dynamic reads still report true.
+        if (getattr(cur, "extra", None) or {}).get("array_element"):
+            return False
+        parent = getattr(cur, "parent", None)
+        cur = graph.get_node(parent) if graph is not None and parent else None
+    return False
+
+
 def node_has_dynamic_control(node) -> bool:
     """P208.2c — control-only dynamic provenance (not a value unknown)."""
     return bool((getattr(node, "extra", None) or {}).get("dynamic_control"))
-
-
-def is_dynamic_index(node_id: str) -> bool:
-    """[iter_308 / PLAN P14.1] 动态索引（`mem[i]` / `bus[?:?]`）→ 运行期决定。"""
-    return bool(_DYNAMIC_INDEX_RE.search(node_id or ""))
 
 
 def _neighbor_dynamic(graph, node_id: str, incoming: bool) -> bool:
@@ -235,7 +273,7 @@ def _neighbor_dynamic(graph, node_id: str, incoming: bool) -> bool:
             return True
         edge = (graph.get_edge(other, node_id) if incoming
                 else graph.get_edge(node_id, other))
-        if edge is not None and _DYNAMIC_INDEX_RE.search(
+        if edge is not None and is_dynamic_index(
                 getattr(edge, "expression", "") or ""):
             return True
     return False
@@ -255,36 +293,14 @@ def has_dynamic_index(graph, node_id: str | None, incoming: bool = True) -> bool
     return _neighbor_dynamic(graph, node_id, incoming)
 
 
-def node_precision(node) -> str:
-    """[iter_303 / PLAN P13.2] 单个结果节点的粒度: bit / bus / constant。
-
-    - `1'b0/1'b1`：位常量
-    - `N'...`（N>1）：常量总线（未分解）
-    - id 带 `[k]` 或宽度 1：位
-    - 其余：总线/切片/成员聚合
-    """
-    nid = getattr(node, "id", "") or ""
-    if (getattr(node, "extra", None) or {}).get("array_element"):
-        # An unpacked array element is a whole element, even when its index
-        # looks like a packed bit suffix.
-        return "bus"
-    if node_is_function_call(node) or node_is_runtime_system_call(node) or is_dynamic_index(nid):
+def node_precision(node, graph=None) -> str:
+    """Shared semantic node precision (bit | bus | constant | unknown)."""
+    if node is None:
         return "unknown"
-    if re.match(r"^1'b[01]$", nid):
-        return "bit"
-    m = _CONST_WIDTH_RE.match(nid)
-    if m:
-        return "bit" if int(m.group(1)) == 1 else "constant"
-    width = 0
-    wt = getattr(node, "width", None)
-    if isinstance(wt, (tuple, list)) and len(wt) >= 2:
-        try:
-            width = max(0, int(wt[0]) - int(wt[1]) + 1)
-        except (TypeError, ValueError):
-            width = 0
-    if _BIT_SUFFIX_RE.search(nid) or width == 1:
-        return "bit"
-    return "bus"
+    if (node_is_function_call(node) or node_is_runtime_system_call(node)
+            or node_is_dynamic(node)):
+        return "unknown"
+    return semantic_node_precision(node, graph)
 
 
 def _is_scalar_node(node) -> bool:
@@ -298,133 +314,599 @@ def _is_scalar_node(node) -> bool:
             and int(width[0]) == int(width[1]))
 
 
-def query_precision(signal: str, items: list[dict], graph=None) -> tuple[str, bool]:
-    """[iter_303 / PLAN P13.2] 本次查询的粒度结论 + 是否粗粒度回退。
-
-    返回 `(precision, coarse_fallback)`：
-      - 非位查询（总线/切片）→ `("bus", False)`（总线粒度是查询本身的粒度）
-      - 位查询空结果 → `("unknown", False)`
-      - 位查询且结果全是位 → `("bit", False)`
-      - 位查询但混入总线/常量总线 → `("bus", True)`（回落/混合，agent 应降级解读）
-    """
-    node = graph.get_node(signal) if graph is not None else None
-    if node is not None and (node.extra or {}).get("array_element"):
-        # An unpacked array element is a whole element, not a packed bit slice.
-        return "bus", False
-    bit_query = bool(_BIT_SUFFIX_RE.search((signal or "").strip()))
-    if not bit_query:
-        # A whole scalar (known width [0,0]) is a bit query, not a bus query.
-        # Historically this returned "bus" for `drivers top.y`, which made the
-        # P208.1 one-bit port fix invisible to users.
-        return ("bit" if _is_scalar_node(node) else "bus"), False
-    if not items:
+def _precision_from_layout(layout, items: list[dict]) -> tuple[str, bool]:
+    if layout.precision == "unknown":
         return "unknown", False
-    precs = {it.get("precision", "bus") for it in items}
-    if precs <= {"bit"}:
+    if layout.precision != "bit":
+        return "bus", False
+    if not items:
+        return "bit", False
+    if {it.get("precision", "bus") for it in items} <= {"bit"}:
         return "bit", False
     return "bus", True
 
 
-def resolve_node_id(graph, signal_id: str) -> str | None:
-    """[iter_307 / PLAN P13.6] 驱动统计用节点 id。
+def _target_precision(graph, target, items: list[dict]) -> tuple[str, bool]:
+    if target.unknown is not None or not target.ok or target.node is None:
+        return "unknown", False
+    if node_is_dynamic(target.node):
+        return "unknown", False
+    return _precision_from_layout(classify_node(graph, target.node), items)
 
-    位查询默认用**位节点**统计；仅当父总线还有 whole-bus DRIVER 时回到父总线
-    统计（否则会漏掉 whole-bus 冲突边）。
-    unpacked array 元素节点例外（它本身是完整元素）。
-    """
+
+def query_precision(signal: str, items: list[dict], graph=None,
+                    *, target=None, unknown: QueryUnknown | None = None
+                    ) -> tuple[str, bool]:
+    """Shared query precision + exact-row coarse_fallback rule (§3.4)."""
+    if unknown is not None:
+        return "unknown", False
+    if target is None and graph is not None:
+        target = resolve_target(graph, signal)
+    if target is not None:
+        return _target_precision(graph, target, items)
+    node = graph.get_node(signal) if graph is not None else None
+    if node is None:
+        return "bus", False
+    if node_is_dynamic(node):
+        return "unknown", False
+    return _precision_from_layout(classify_node(graph, node), items)
+
+
+def resolve_node_id(graph, signal_id: str) -> str | None:
+    """Shared semantic target id for stats/conditions/cycle root."""
     if graph is None:
         return None
-    node = graph.get_node(signal_id)
-    if node is not None:
-        if is_dynamic_index(signal_id):
-            return signal_id  # 动态索引节点自身就是"未知"来源，不再回退父数组
-        parent = getattr(node, "parent", None)
-        parent_node = graph.get_node(parent) if parent in graph else None
-        if (parent_node is not None
-                and (parent_node.extra or {}).get("dynamic")):
-            return parent
-        if (parent in graph and not (node.extra or {}).get("array_element")
-                and _BIT_SUFFIX_RE.search(signal_id)):
-            # Single-bit node can still carry (1,0) width; keep it so
-            # driver_stats can merge slice and whole-bus drivers.
-            return signal_id
-        if (parent in graph and not (node.extra or {}).get("array_element")):
-            w = getattr(node, "width", None)
-            width = 0
-            if isinstance(w, (tuple, list)) and len(w) >= 2:
-                try:
-                    width = int(w[0]) - int(w[1]) + 1
-                except (TypeError, ValueError):
-                    width = 0
-            if width == 1:
-                # Bit stats merge this bit node with whole-bus parent drivers;
-                # returning only the parent would hide overlapping slice drivers.
-                return signal_id
-        if not (node.extra or {}).get("array_element") and "[" in signal_id:
-            base = signal_id.rsplit("[", 1)[0]
-            if base in graph:
-                return base
-        return signal_id
-    if "[" in signal_id:
-        base = signal_id.rsplit("[", 1)[0]
-        if base in graph:
-            return base
+    target = resolve_target(graph, signal_id)
+    if target.ok and target.node is not None:
+        return target.node.id
     return None
+
+
+def _is_bit_node_for_stats(graph, node, node_id: str) -> bool:
+    if semantic_bit_index(graph, node_id) is not None:
+        return True
+    return (node is not None
+            and getattr(node, "parent_bit_start", None) is not None
+            and getattr(node, "parent_bit_end", None) is not None
+            and node.parent_bit_start == node.parent_bit_end)
 
 
 def _stats_nodes(graph, node_id: str) -> set[str]:
     """Node ids whose DRIVER edges contribute to a bit/parent stats answer."""
     nodes = {node_id}
     node = graph.get_node(node_id)
-    parent = getattr(node, "parent", None) if node is not None else None
-    is_bit_node = (getattr(node, "parent_bit_start", None) is not None
-                   or bool(_BIT_SUFFIX_RE.search(node_id)))
-    if (parent in graph and not (node.extra or {}).get("array_element")
-            and is_bit_node):
+    if node is None:
+        return nodes
+    parent = getattr(node, "parent", None)
+    if parent not in graph or (node.extra or {}).get("array_element"):
+        return nodes
+    is_member = bool((node.extra or {}).get("packed_member"))
+    if _is_bit_node_for_stats(graph, node, node_id) or is_member:
         nodes.add(parent)
     return nodes
 
 
+def _target_physical_bit(node_id: str, node) -> int | None:
+    """Metadata-only physical packed index of a bit node."""
+    start = getattr(node, "parent_bit_start", None) if node is not None else None
+    if start is not None:
+        return int(start)
+    return None
+
+
+def _parent_edge_counts(graph, edge, parent: str, bit: int | None,
+                        member_id: str | None = None) -> bool:
+    """Parent BUS source participates only if it covers the queried member/bit.
+
+    Direct whole/slice copies past an unsigned source's MSB are zero fill
+    (constant 1'b0), so the parent source is not a semantic driver of that bit.
+    Packed members use the same per-bit mapping across their whole range;
+    expression operators, signed fills and unknown layouts stay conservative.
+    """
+    if bit is None:
+        return True
+    member = graph.get_node(member_id) if member_id else None
+    if member is not None and (member.extra or {}).get("packed_member"):
+        participated = packed_member_source_participates(graph, edge, member)
+        if participated is False:
+            return False
+        if participated is True:
+            return True
+    src_node = graph.get_node(edge.src)
+    dst_node = graph.get_node(parent)
+    covered = ExprBitMapper.copy_source_covers_bit(
+        edge, src_node, dst_node, bit)
+    return covered is not False
+
+
+def _slice_aggregate_range(node):
+    """(root, lo, hi) for a multi-bit slice node, else None."""
+    if node is None:
+        return None
+    root = getattr(node, "parent", None)
+    start = getattr(node, "parent_bit_start", None)
+    end = getattr(node, "parent_bit_end", None)
+    if not root or start is None or end is None or start == end:
+        return None
+    return root, min(int(start), int(end)), max(int(start), int(end))
+
+
+def _bit_in_aggregate(graph, other: str, root: str, lo: int, hi: int) -> bool:
+    onode = graph.get_node(other)
+    if onode is None or getattr(onode, "parent", None) != root:
+        return False
+    if (onode.extra or {}).get("array_element"):
+        return False
+    bit = _target_physical_bit(other, onode)
+    return bit is not None and lo <= bit <= hi
+
+
+def _aggregate_covered(graph, value: str, values: set[str]) -> bool:
+    """A slice aggregate duplicates a bit child from the same root."""
+    info = _slice_aggregate_range(graph.get_node(value))
+    if info is None:
+        return False
+    root, lo, hi = info
+    return any(other != value and _bit_in_aggregate(graph, other, root, lo, hi)
+               for other in values)
+
+
+def _without_covered_bits(graph, values: set[str]) -> set[str]:
+    """Drop bit children covered by a parent bus or slice aggregate."""
+    out = set()
+    for value in values:
+        node = graph.get_node(value)
+        root = getattr(node, "parent", None) if node is not None else None
+        if root and root in values:
+            continue
+        if _aggregate_covered(graph, value, values):
+            continue
+        out.add(value)
+    return out
+
+
+def _parent_edge_redundant(graph, node_id, edge, parent) -> bool:
+    if has_typed_child_from(graph, node_id, edge, parent=parent):
+        return True
+    member_node = graph.get_node(node_id)
+    if member_node is None or not (member_node.extra or {}).get("packed_member"):
+        return False
+    for msrc in graph.predecessors(node_id):
+        for medge in graph.get_edges(msrc, node_id):
+            if (medge.kind == EdgeKind.DRIVER
+                    and (medge.extra or {}).get("concat_materialized")):
+                return True
+    return False
+
+
+def _folded_edge_conditional(edge) -> bool | None:
+    """Conditional state after constant fold: None = provably-false (skip)."""
+    truth = edge_condition_truth(edge)
+    if truth is False:
+        return None
+    if truth is True:
+        return False
+    return bool(getattr(edge, "condition", ""))
+
+
+def _driver_edge_state(graph, edge, dst: str, node_id: str, parent: str | None,
+                       target_bit: int | None,
+                       member_id: str | None = None) -> bool | None:
+    """True/False = unconditional/conditional driver edge; None = ignore."""
+    if getattr(edge.kind, "name", "") != "DRIVER":
+        return None
+    if parent is None or dst != parent or node_id == parent:
+        return _folded_edge_conditional(edge)
+    if _parent_edge_redundant(graph, node_id, edge, parent):
+        return None
+    if not _parent_edge_counts(graph, edge, parent, target_bit, member_id):
+        return None
+    return _folded_edge_conditional(edge)
+
+
+def _typed_driver_keys(graph, edge, node_id: str,
+                       parent: str | None) -> set[tuple]:
+    """Driver identity keys for class-3 children and their coarse parents."""
+    identities = typed_parent_identities(edge.extra)
+    if identities:
+        return {identity_key(identity) for identity in identities}
+    if not isinstance(getattr(edge, "src_end", None), (LiteralRef, RepeatRef)):
+        return set()
+    if not has_typed_child_from(graph, node_id, edge, parent=parent):
+        return set()
+    return {identity_key(typed_parent_identity(edge))}
+
+
 def _driver_sets(graph, stats_nodes: set[str], node_id: str,
-                 parent: str | None) -> tuple[set[str], set[str], bool]:
-    srcs: set[str] = set()
-    unconditional: set[str] = set()
+                 parent: str | None) -> tuple[int, int, bool]:
+    node = graph.get_node(node_id)
+    target_bit = _target_physical_bit(node_id, node) if parent is not None else None
+    if (target_bit is not None and parent in graph.nodes()
+            and _is_single_bit_target(node)):
+        return _bit_driver_sets(graph, node_id, parent)
+    return _whole_target_driver_sets(graph, stats_nodes, node_id, parent, target_bit)
+
+
+def _is_single_bit_target(node) -> bool:
+    if node is None:
+        return False
+    extra = getattr(node, "extra", None) or {}
+    if extra.get("array_element") or extra.get("is_array"):
+        return False
+    start = getattr(node, "parent_bit_start", None)
+    end = getattr(node, "parent_bit_end", None)
+    if start is not None and end is not None:
+        return int(start) == int(end)
+    width = getattr(node, "width", None)
+    return (isinstance(width, (tuple, list)) and len(width) >= 2
+            and int(width[0]) == int(width[1]))
+
+
+def _conditional_candidate_key(candidate) -> tuple | None:
+    """Identity for conditional-branch and overlapping-slice candidates.
+
+    Branch and slice groups share one counting set; the leading tag keeps
+    their identities disjoint so each group is still counted exactly once.
+    Parent-bus candidates keep source-id accounting.
+    """
+    if candidate.owner == "parent":
+        return None
+    branch = conditional_branch_key(candidate)
+    if branch is not None:
+        return ("conditional_branch", branch)
+    if candidate.owner == "slice":
+        overlap = slice_assignment_key(candidate)
+        if overlap is not None:
+            return ("slice_assignment", overlap)
+    return None
+
+
+def _bit_driver_sets(graph, node_id: str,
+                     parent: str) -> tuple[int, int, bool]:
+    legacy_srcs: set[str] = set()
+    legacy_unconditional: set[str] = set()
+    typed_keys: set[tuple] = set()
+    typed_unconditional: set[tuple] = set()
+    grouped_keys: set[tuple] = set()
+    grouped_unconditional: set[tuple] = set()
+    conditional = False
+    bit = _target_physical_bit(node_id, graph.get_node(node_id))
+    for candidate in bit_driver_candidates(graph, node_id, bit):
+        src = candidate.src
+        if src in (node_id, parent):
+            continue  # skip P71 self/port artifact
+        state = _driver_edge_state(graph, candidate.edge, candidate.dst,
+                                   node_id, parent, bit, node_id)
+        if state is None:
+            continue
+        # Conditional-branch grouping keeps C-243 one-assignment semantics for
+        # typed conditional arms (query authority unchanged; P215.3.2f only
+        # widens which edges are typed, not how a branch statement is counted).
+        grouped = _conditional_candidate_key(candidate)
+        if grouped is not None:
+            grouped_keys.add(grouped)
+            if state:
+                conditional = True
+            else:
+                grouped_unconditional.add(grouped)
+            continue
+        keys = _typed_driver_keys(graph, candidate.edge, node_id, parent)
+        if keys:
+            typed_keys.update(keys)
+            if state:
+                conditional = True
+            else:
+                typed_unconditional.update(keys)
+            continue
+        legacy_srcs.add(src)
+        if state:
+            conditional = True
+        else:
+            legacy_unconditional.add(src)
+    legacy_srcs = _without_covered_bits(graph, legacy_srcs)
+    legacy_unconditional = _without_covered_bits(graph, legacy_unconditional)
+    return (len(legacy_srcs) + len(typed_keys) + len(grouped_keys),
+            len(legacy_unconditional) + len(typed_unconditional)
+            + len(grouped_unconditional), conditional)
+
+def _collect_target_edge_sets(graph, stats_nodes, node_id, parent, target_bit,
+                              legacy_srcs, legacy_unconditional,
+                              typed_keys, typed_unconditional) -> bool:
     conditional = False
     for src, dst in graph.edges():
         if dst not in stats_nodes or src in (node_id, parent):
             continue  # skip P71 self/port artifact
-        for e in graph.get_edges(src, dst):
-            if getattr(e.kind, "name", "") != "DRIVER":
+        for edge in graph.get_edges(src, dst):
+            state = _driver_edge_state(graph, edge, dst, node_id, parent,
+                                       target_bit, node_id)
+            if state is None:
                 continue
-            srcs.add(src)
-            if getattr(e, "condition", ""):
+            keys = _typed_driver_keys(graph, edge, node_id, parent)
+            if keys:
+                typed_keys.update(keys)
+                if state:
+                    conditional = True
+                else:
+                    typed_unconditional.update(keys)
+                continue
+            legacy_srcs.add(src)
+            if state:
                 conditional = True
             else:
-                unconditional.add(src)
+                legacy_unconditional.add(src)
+    return conditional
 
-    def _without_covered_bits(values: set[str]) -> set[str]:
-        def covered(value: str) -> bool:
-            node = graph.get_node(value)
-            root = getattr(node, "parent", None) if node is not None else None
-            return bool(root and root in values)
-        return {v for v in values if not covered(v)}
 
-    return (_without_covered_bits(srcs),
-            _without_covered_bits(unconditional), conditional)
+def _whole_target_needs_overrides(node, parent) -> bool:
+    if node is None or parent is not None:
+        return False
+    width = getattr(node, "width", None)
+    extra = node.extra or {}
+    return (isinstance(width, (tuple, list))
+            and abs(int(width[0]) - int(width[1])) + 1 > 1
+            and not extra.get("packed_member") and not extra.get("array_element"))
+
+
+def _override_bit_children(graph, node_id):
+    for nid in list(graph.nodes()):
+        cnode = graph.get_node(nid)
+        if cnode is not None and getattr(cnode, "parent", None) == node_id:
+            yield nid
+
+
+def _override_child_edges(graph, nid):
+    for osrc in graph.predecessors(nid):
+        for oedge in graph.get_edges(osrc, nid):
+            if (oedge.kind == EdgeKind.DRIVER
+                    and not (oedge.extra or {}).get(
+                        "typed_applicability_parent")):
+                yield osrc, oedge
+
+
+def _collect_override_facts(graph, node_id, srcs, unconditional) -> bool:
+    conditional = False
+    for nid in _override_bit_children(graph, node_id):
+        for osrc, oedge in _override_child_edges(graph, nid):
+            state = _folded_edge_conditional(oedge)
+            if state is None:
+                continue
+            srcs.add(osrc)
+            if state:
+                conditional = True
+            else:
+                unconditional.add(osrc)
+    return conditional
+
+
+def _whole_target_driver_sets(graph, stats_nodes: set[str], node_id: str,
+                        parent: str | None, target_bit: int | None) -> tuple[int, int, bool]:
+    legacy_srcs: set[str] = set()
+    legacy_unconditional: set[str] = set()
+    typed_keys: set[tuple] = set()
+    typed_unconditional: set[tuple] = set()
+    override_srcs: set[str] = set()
+    override_unconditional: set[str] = set()
+    conditional = _collect_target_edge_sets(
+        graph, stats_nodes, node_id, parent, target_bit,
+        legacy_srcs, legacy_unconditional, typed_keys, typed_unconditional)
+    node = graph.get_node(node_id)
+    if _whole_target_needs_overrides(node, parent):
+        cond = _collect_override_facts(graph, node_id, override_srcs,
+                                       override_unconditional)
+        conditional = conditional or cond
+    legacy_srcs = _without_covered_bits(graph, legacy_srcs)
+    legacy_unconditional = _without_covered_bits(graph, legacy_unconditional)
+    legacy_srcs |= override_srcs
+    legacy_unconditional |= override_unconditional
+    return (len(legacy_srcs) + len(typed_keys),
+            len(legacy_unconditional) + len(typed_unconditional),
+            conditional)
+
+@dataclass(frozen=True)
+class DriverStatsResult:
+    count: int
+    multi_driver: bool
+    conditional: bool
+    unknown: QueryUnknown | None = None
+
+
+def _driver_is_conditional(graph, node_id: str, nid: str) -> bool:
+    for prev in graph.predecessors(node_id):
+        if prev != nid:
+            continue
+        for edge in graph.get_edges(prev, node_id):
+            if getattr(edge, "condition", ""):
+                return True
+    return False
+
+
+def _exact_subset_stats(graph, node_id: str, exact_nodes) -> tuple[int, bool, bool]:
+    ids = []
+    for node in exact_nodes:
+        nid = getattr(node, "id", None)
+        if nid and nid != node_id and nid not in ids:
+            ids.append(nid)
+    conditional = False
+    unconditional = 0
+    for nid in ids:
+        if graph.get_node(nid) is not None and _driver_is_conditional(
+                graph, node_id, nid):
+            conditional = True
+        else:
+            unconditional += 1
+    return len(ids), unconditional >= 2, conditional
+
+
+def _stats_target_or_early(graph, node_id):
+    """Return (stable_id, early_result); early_result set when no exact target."""
+    if graph is None or node_id is None:
+        return None, DriverStatsResult(0, False, False, None)
+    target = resolve_target(graph, node_id)
+    if target.unknown is not None:
+        return None, DriverStatsResult(0, False, False, target.unknown)
+    if not target.ok or target.node is None:
+        if target.resolution in ("ambiguous", "not_found"):
+            return None, DriverStatsResult(0, False, False, None)
+        return None, DriverStatsResult(0, False, False, target.unknown)
+    layout = classify_node(graph, target.node)
+    if layout.unknown is not None:
+        return None, DriverStatsResult(0, False, False, layout.unknown)
+    conn_unknown = connection_stats_unknown(graph, target.node.id)
+    if conn_unknown is not None:
+        return None, DriverStatsResult(0, False, False, conn_unknown)
+    return target.node.id, None
+
+
+def _literal_target_ids(graph, node_id: str) -> list[str]:
+    targets = [node_id]
+    prefix = node_id + "["
+    for nid in graph.nodes():
+        if nid[:len(prefix)] != prefix:
+            continue
+        node = graph.get_node(nid)
+        if node is not None and getattr(node, "parent", None) == node_id:
+            targets.append(nid)
+    return targets
+
+
+def _target_driver_identities(graph, dst: str):
+    for src in graph.predecessors(dst):
+        for edge in graph.get_edges(src, dst):
+            if edge.kind == EdgeKind.DRIVER:
+                identity = assignment_identity(edge)
+                if identity is not None:
+                    yield identity
+
+
+def _literal_assignment_identities(graph, node_id: str | None) -> int:
+    if graph is None or not node_id:
+        return 0
+    identities = set()
+    for dst in _literal_target_ids(graph, node_id):
+        identities.update(_target_driver_identities(graph, dst))
+    return len(identities)
+
+
+def _reconcile_exact_count(srcs: int, outcome, node_id: str | None = None,
+                           exact_expands: bool = False,
+                           graph=None) -> int:
+    """Blend structural edge count with the exact node subset (Q04).
+
+    The contract is "distinct exact drivers excluding the target/self node": a
+    self-loop keeps the driver list (``[a, y]``) but counts ``1``.  An all-
+    constant (literal-only) exact subset uses ``min(structural srcs, distinct
+    exact)`` (or distinct exact when structural stats see no sources), so a
+    constant-folded bitwise target (``(a & b) & 1'b0`` -> ``["1'b0"]``) counts
+    the canonical folded literal, not the superseded signal operands.  When a
+    whole target is driven by a bit-select source, structural stats see one
+    edge while the exact subset expands the bit through its parent bus, so the
+    exact subset is authoritative for that expansion.
+    """
+    if outcome is None:
+        return srcs
+    unique = {getattr(n, "id", None) for n in outcome.nodes} - {None}
+    if node_id is not None:
+        unique.discard(node_id)
+    if not unique:
+        return srcs
+    if _all_const_exact(outcome, unique) and outcome.unknown is None:
+        return _literal_exact_count(srcs, len(unique), node_id, graph)
+    if srcs == 0 or exact_expands:
+        return len(unique)
+    return min(srcs, len(unique))
+
+
+def _all_const_exact(outcome, unique) -> bool:
+    return all(
+        getattr(getattr(n, "kind", None), "name", "") == "CONST"
+        for n in outcome.nodes if getattr(n, "id", None) in unique)
+
+
+def _literal_exact_count(srcs: int, unique_count: int,
+                         node_id: str | None, graph) -> int:
+    identities = _literal_assignment_identities(graph, node_id)
+    if identities <= 1:
+        return min(srcs, unique_count) if srcs else unique_count
+    return srcs
+
+
+def _is_multi_bit_node(node) -> bool:
+    width = getattr(node, "width", None) if node is not None else None
+    return (isinstance(width, (tuple, list)) and len(width) >= 2
+            and int(width[0]) != int(width[1]))
+
+
+def _has_driver_edge(graph, src: str, dst: str) -> bool:
+    return any(e.kind == EdgeKind.DRIVER
+               for e in graph.get_edges(src, dst))
+
+
+def _bit_select_source_expansion(graph, node_id: str,
+                                 stats_nodes: set[str]) -> bool:
+    """True when a multi-bit target has a DRIVER source that is a bit child.
+
+    Structural ``_driver_sets`` counts such a bit-select edge as one source,
+    but the exact fanin subset expands the bit via its parent bus drivers.
+    """
+    if not _is_multi_bit_node(graph.get_node(node_id)):
+        return False
+    for src, dst in graph.edges():
+        if dst not in stats_nodes:
+            continue
+        snode = graph.get_node(src)
+        if snode is None or not getattr(snode, "parent", None):
+            continue
+        if _has_driver_edge(graph, src, dst):
+            return True
+    return False
+
+
+def driver_stats_outcome(graph, node_id: str | None, outcome=None) -> DriverStatsResult:
+    """Exact-subset stats with explicit unknown; conservative deps never counted.
+
+    [P218 Q04] The count is derived from the same exact driver subset the query
+    returns, so ``driver_count`` can never disagree with ``drivers`` (empty
+    drivers => 0; deep/transitive results count every distinct exact driver).
+    """
+    if outcome is not None and not outcome.nodes:
+        return DriverStatsResult(0, False, False, outcome.unknown)
+    stable, early = _stats_target_or_early(graph, node_id)
+    if early is not None:
+        return early
+    node = graph.get_node(stable)
+    parent = getattr(node, "parent", None) if node is not None else None
+    stats_nodes = _stats_nodes(graph, stable)
+    srcs, unconditional, conditional = _driver_sets(
+        graph, stats_nodes, stable, parent)
+    facts = connection_facts(graph, stable)
+    if facts:
+        srcs += len(facts)
+        unconditional += len(facts)
+    exact_expands = _bit_select_source_expansion(graph, stable, stats_nodes)
+    srcs = _reconcile_exact_count(srcs, outcome, stable, exact_expands,
+                                  graph=graph)
+    multi = _exact_multi_driver(stable, unconditional, conditional, outcome,
+                                exact_expands)
+    return DriverStatsResult(srcs, multi, conditional,
+                             outcome.unknown if outcome is not None else None)
+
+
+def _exact_multi_driver(stable, unconditional: int, conditional: bool,
+                        outcome, exact_expands: bool = False) -> bool:
+    """Q04: deep-expanded exact subset with >=2 non-self drivers is multi."""
+    if unconditional >= 2:
+        return True
+    if conditional or outcome is None or not exact_expands:
+        return False
+    exact_ids = {getattr(n, "id", None) for n in outcome.nodes} - {None, stable}
+    return len(exact_ids) >= 2
 
 
 def driver_stats(graph, node_id: str | None) -> tuple[int, bool, bool]:
-    """[iter_307 / PLAN P13.6] 直接驱动统计。
+    """Direct driver stats wrapper sharing the target outcome authority."""
+    result = driver_stats_outcome(graph, node_id)
+    return result.count, result.multi_driver, result.conditional
 
-    位节点统计同时合并 whole-bus 父边，避免 mixed bus+slice 冲突漏报。
-    """
-    if graph is None or node_id is None or node_id not in graph:
-        return 0, False, False
-    node = graph.get_node(node_id)
-    parent = getattr(node, "parent", None) if node is not None else None
-    srcs, unconditional, conditional = _driver_sets(
-        graph, _stats_nodes(graph, node_id), node_id, parent)
-    return len(srcs), len(unconditional) >= 2, conditional
 
 def detect_cycles(graph, root: str | None, reverse: bool,
                   max_nodes: int = 20000, max_edges: int = 100000) -> bool | None:
@@ -526,6 +1008,18 @@ def _hierarchy_kind(raw: str, candidate: str) -> str:
     return "segment_gap" if _one_segment_gap(req_parent, cand_parent) else "leaf_only"
 
 
+def _skip_bit_hint_suggestion(graph, node_id, node, all_nodes) -> bool:
+    if node is None:
+        return False
+    parent = getattr(node, "parent", None)
+    if parent not in all_nodes:
+        return False
+    extra = getattr(node, "extra", None) or {}
+    return (semantic_bit_index(graph, node_id) is not None
+            or bool(extra.get("array_element"))
+            or extra.get("ref_select") in ("bit", "range"))
+
+
 def signal_suggestions(graph, raw: str, max_suggestions: int = 10) -> list[dict]:
     """Rank leaf-name suggestions by hierarchy closeness (P202.3).
 
@@ -540,8 +1034,12 @@ def signal_suggestions(graph, raw: str, max_suggestions: int = 10) -> list[dict]
     if not leaf:
         return []
     rows = []
-    for node_id in graph.nodes():
+    all_nodes = set(graph.nodes())
+    for node_id in all_nodes:
         if leaf.lower() not in node_id.lower():
+            continue
+        node = graph.get_node(node_id) if hasattr(graph, "get_node") else None
+        if _skip_bit_hint_suggestion(graph, node_id, node, all_nodes):
             continue
         kind = _hierarchy_kind(norm, node_id)
         rows.append({
@@ -556,66 +1054,53 @@ def signal_suggestions(graph, raw: str, max_suggestions: int = 10) -> list[dict]
 
 def resolve_signal(graph, raw: str, max_candidates: int = 20,
                    accept_unique_segment_gap: bool = False) -> dict:
-    """[iter_329 / PLAN P33.1] 把用户信号解析到图节点，返回可解释结果。
-
-    status:
-      - exact: 完整 id 命中
-      - relative: 唯一后缀命中（u.a / a）
-      - bit_base_fallback: 位/切片节点不存在，但父总线存在（保留现有位查询回退）
-      - ambiguous: 多个候选
-      - not_found: 无候选
-    """
+    """Shared TargetOutcome-backed signal resolution (identity + query unknown)."""
     if graph is None:
         return {"ok": False, "status": "not_found", "resolved": None,
-                "candidates": [], "suggestions": [], "bit_fallback": False}
+                "candidates": [], "suggestions": [], "bit_fallback": False,
+                "query_unknown": None}
     raw = (raw or "").strip()
     if raw.startswith("$root."):
         raw = raw[len("$root."):]
-    nodes = set(graph.nodes())
-    if raw in nodes:
-        return {"ok": True, "status": "exact", "resolved": raw,
-                "candidates": [], "suggestions": [], "bit_fallback": False}
-
-    import re as _re
-    m = _re.match(r"^(.*)(\[[^\]]+\])$", raw or "")
-    if m:
-        base_raw, suffix = m.group(1), m.group(2)
-        base = resolve_signal(graph, base_raw, max_candidates=max_candidates,
-                              accept_unique_segment_gap=accept_unique_segment_gap)
-        if not base["ok"]:
-            if base["status"] == "ambiguous":
-                return base
-        elif base["resolved"]:
-            candidate = base["resolved"] + suffix
-            if candidate in nodes:
-                return {"ok": True, "status": "relative", "resolved": candidate,
-                        "candidates": [], "suggestions": [], "bit_fallback": False}
-            return {"ok": True, "status": "bit_base_fallback", "resolved": candidate,
-                    "base": base["resolved"], "candidates": [], "suggestions": [],
-                    "bit_fallback": True}
-
-    # 唯一后缀匹配：u.a -> top.u.a；a -> 唯一 top.a
-    suffix = "." + raw
-    matches = sorted(n for n in nodes if n.endswith(suffix))
-    if len(matches) == 1:
-        return {"ok": True, "status": "relative", "resolved": matches[0],
-                "candidates": [], "suggestions": [], "bit_fallback": False}
-    if len(matches) > 1:
-        return {"ok": False, "status": "ambiguous", "resolved": None,
-                "candidates": matches[:max_candidates], "suggestions": [],
-                "bit_fallback": False, "match_count": len(matches)}
-
-    details = signal_suggestions(graph, raw)
-    gaps = [d for d in details if d["suggestion_kind"] == "segment_gap"]
-    if accept_unique_segment_gap and len(gaps) == 1:
-        chosen = gaps[0]["id"]
-        return {"ok": True, "status": "segment_gap_accepted", "resolved": chosen,
-                "accepted_from": raw, "accepted_kind": "segment_gap",
-                "candidates": [], "suggestions": [], "suggestion_details": [],
-                "bit_fallback": False}
-    return {"ok": False, "status": "not_found", "resolved": None,
-            "candidates": [], "suggestions": [d["id"] for d in details],
-            "suggestion_details": details, "bit_fallback": False}
+    target = resolve_target(
+        graph, raw, accept_unique_segment_gap=accept_unique_segment_gap)
+    if target.resolution == "not_found" and accept_unique_segment_gap:
+        details = signal_suggestions(graph, raw)
+        gaps = [d for d in details if d["suggestion_kind"] == "segment_gap"]
+        if len(gaps) == 1:
+            chosen = gaps[0]["id"]
+            target = resolve_target(graph, chosen)
+            from sv_query.trace.core.query.query_provenance import TargetOutcome
+            target = TargetOutcome(
+                requested=raw, resolved_signal=chosen,
+                resolution="segment_gap_accepted", ok=True,
+                node=target.node, unknown=target.unknown)
+    candidates = []
+    suggestions = []
+    suggestion_details = []
+    if target.resolution == "ambiguous":
+        suffix = "." + raw
+        candidates = sorted(n for n in graph.nodes() if n.endswith(suffix))[
+            :max_candidates]
+    elif target.resolution == "not_found":
+        suggestion_details = signal_suggestions(graph, raw)
+        suggestions = [d["id"] for d in suggestion_details]
+    result = {
+        "ok": target.ok,
+        "status": target.resolution,
+        "resolved": target.resolved_signal,
+        "candidates": candidates,
+        "suggestions": suggestions,
+        "bit_fallback": target.resolution == "bit_unknown",
+        "query_unknown": target.unknown,
+    }
+    if suggestion_details:
+        result["suggestion_details"] = suggestion_details
+    if target.resolution == "segment_gap_accepted":
+        result["accepted_from"] = raw
+        result["accepted_kind"] = "segment_gap"
+        result["suggestion_details"] = []
+    return result
 
 
 def edge_evidence_dict(edge) -> dict:
@@ -676,18 +1161,8 @@ def resolution_fields(result: dict) -> dict:
 
 
 def _edge_condition_text(edge) -> str:
-    """[iter_318 / PLAN P22.1] 单条边的条件文本（优先 condition，退化 chain/effective）。"""
-    chain = getattr(edge, "condition_chain", None) or []
-    parts = [c.strip() for c in chain if c and c.strip()]
-    if len(parts) > 1:
-        # [iter_319] 嵌套 if/ternary: condition 只存最外层，chain 才是完整条件
-        return " && ".join(parts)
-    text = (getattr(edge, "condition", "") or "").strip()
-    if text:
-        return text
-    if parts:
-        return parts[0]
-    return (getattr(edge, "effective_condition", "") or "").strip()
+    """Single condition-text authority (bit_drivers.edge_condition_text)."""
+    return edge_condition_text(edge)
 
 
 # [iter_320 / PLAN P24.1] 多路径枚举上限：防止组合爆炸
@@ -710,6 +1185,8 @@ def _build_condition_adjacency(graph, reverse: bool) -> dict[str, list[tuple[str
     for src, dst in graph.edges():
         for edge in graph.get_edges(src, dst):
             if not _condition_edges(edge):
+                continue
+            if edge_condition_truth(edge) is False:
                 continue
             if reverse:
                 adj.setdefault(src, []).append((dst, edge))
@@ -760,10 +1237,27 @@ def _find_paths(node: str, root: str, back_adj: dict) -> tuple[list[list], bool]
     return paths, truncated
 
 
-def _path_condition(path: list, reverse: bool) -> tuple[str, list[str]]:
-    """一条路径的条件：path 是 node→root 的边序列；fanout 反向成 root→node。"""
+def _path_condition(path: list, reverse: bool) -> tuple[str | None, list[str]]:
+    """一条路径的条件：path 是 node→root 的边序列；fanout 反向成 root→node。
+
+    Returns ``(None, [])`` when any edge condition is provably false.  A path
+    whose every edge is provably true is unconditionally contributing: raw
+    path text is preserved while the selected condition text is empty.
+    """
     ordered = path if reverse else list(reversed(path))
-    parts = [c for c in (_edge_condition_text(e) for e in ordered) if c]
+    parts = []
+    all_true = True
+    for e in ordered:
+        truth = edge_condition_truth(e)
+        if truth is False:
+            return None, []
+        text = _edge_condition_text(e)
+        if text and truth is not True:
+            all_true = False
+        if text:
+            parts.append(text)
+    if all_true:
+        return "", parts
     combined = " && ".join(f"({c})" if len(parts) > 1 else c for c in parts)
     return combined, parts
 
@@ -789,8 +1283,15 @@ def _direct_paths(graph, nid: str, eps: list[str], reverse: bool) -> list[dict]:
         for edge in graph.get_edges(src, dst):
             if getattr(edge.kind, "name", "") == "BIT_SELECT":
                 continue
+            truth = edge_condition_truth(edge)
+            if truth is False:
+                continue
             text = _edge_condition_text(edge)
-            paths.append({"condition": text, "path": [text] if text else []})
+            raw_path = [text] if text else []
+            if truth is True:
+                paths.append({"condition": "", "path": raw_path})
+            else:
+                paths.append({"condition": text, "path": raw_path})
     return paths
 
 
@@ -843,7 +1344,8 @@ def _apply_paths(item: dict, path_infos: list[dict], truncated: bool) -> list[st
         "confidence": ("unknown" if any(a["analysis_incomplete"] for a in analyses)
                        else "atom_identity"),
         "four_state_safe": all(a["four_state_safe"] for a in analyses),
-        "tautology": any(a["tautology"] for a in analyses),
+        "tautology": (uncond is True) or any(
+            a["tautology"] for a in analyses),
         "unsat": bool(analyses) and all(a["unsat"] for a in analyses),
         "analysis_incomplete": any(a["analysis_incomplete"] for a in analyses),
         "error": None,
@@ -885,10 +1387,19 @@ def attach_edge_conditions(graph, items: list[dict], endpoints: list[str | None]
             paths, truncated = _find_paths(nid, root, adj)
             for path in paths:
                 text, raw = _path_condition(path, reverse)
+                if text is None:
+                    continue
                 path_infos.append({"condition": text, "path": raw})
         if not path_infos:
             # depth=1，或位提升等图上无完整路径：回退直接边（不猜测路径）
             path_infos = _direct_paths(graph, nid, eps, reverse)
+            truncated = False
+        if not path_infos and nid and root and nid != root:
+            for conds in bit_virtual_condition_paths(graph, nid, root):
+                parts = [c for c in conds if c]
+                combined = " && ".join(
+                    f"({c})" if len(parts) > 1 else c for c in parts)
+                path_infos.append({"condition": combined, "path": parts})
             truncated = False
         for c in _apply_paths(item, path_infos, truncated):
             if c not in all_conditions:
@@ -897,7 +1408,7 @@ def attach_edge_conditions(graph, items: list[dict], endpoints: list[str | None]
     return all_conditions
 
 
-def _node_to_dict(node) -> dict:
+def _node_to_dict(node, graph=None) -> dict:
     """[B2 2026-07-03] Convert TraceNode to dict with module + width info.
 
     暴露 module (for --module filter) + width_msb/width_lsb/width (for --width-min/max).
@@ -907,7 +1418,7 @@ def _node_to_dict(node) -> dict:
     if isinstance(width_tuple, (tuple, list)) and len(width_tuple) >= 2:
         width_msb = width_tuple[0]
         width_lsb = width_tuple[1]
-        width = max(0, width_msb - width_lsb + 1)
+        width = abs(width_msb - width_lsb) + 1
     else:
         width_msb = width_lsb = width = 0
     return {
@@ -919,13 +1430,13 @@ def _node_to_dict(node) -> dict:
         "width": width,
         "distance": getattr(node, "distance", 1) if hasattr(node, "distance") else 1,
         # [iter_303 / PLAN P13.2] 结果粒度标记（bit/bus/constant）
-        "precision": node_precision(node),
+        "precision": node_precision(node, graph),
         # [iter_304 / PLAN P13.3] 图元数据（signedness / 位段归属）
         "is_signed": getattr(node, "is_signed", None),
         "parent": getattr(node, "parent", None),
         "bit_range": getattr(node, "bit_range", None),
         # [iter_308 / PLAN P14.1] 动态索引（运行期决定）
-        "dynamic_index": node_is_dynamic(node),
+        "dynamic_index": node_or_parent_dynamic(graph, node),
         # P208.2c: dynamic update/select condition, value precision may stay known
         "dynamic_control": node_has_dynamic_control(node),
         # [iter_313 / PLAN P18.2] 函数调用结果（未 inline，仅诚实标记）
@@ -1042,12 +1553,10 @@ def _load_tracer_from_snapshot(
     Raises:
         ValueError: snapshot tag not found.
     """
-    from sv_query.trace.core.snapshot_manager import SnapshotManager
+    from sv_query.trace.core.snapshot_manager import SnapshotManager, require_snapshot
 
     manager = SnapshotManager()
-    snap = manager.load(tag)
-    if snap is None:
-        raise ValueError(f"Snapshot not found: {tag}")
+    snap = require_snapshot(manager, tag)
 
     tracer = UnifiedTracer(
         sources={}, log_level=log_level, preprocess_macros=preprocess_macros,

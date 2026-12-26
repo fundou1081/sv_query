@@ -179,7 +179,13 @@ endmodule
     assert loads["result"]["signals"][0]["count"] == 2
     rc, drivers = _run("drivers", "top.y", "--file", str(sv))
     assert rc == 0, drivers
-    assert drivers["result"]["signals"][0]["count"] == 2
+    # [P215.6 P215.4e exact typed connection] Both instance-array entries
+    # project their same-index bit facts: instance output/input bits plus the
+    # shared top.a[0] source; the old coarse bus-only list had 2 entries.
+    assert drivers["result"]["signals"][0]["count"] == 5
+    assert {d["id"] for d in drivers["result"]["signals"][0]["drivers"]} == {
+        "top.a[0]", "top.arr[0].a[0]", "top.arr[0].y",
+        "top.arr[1].a[0]", "top.arr[1].y"}
 
 
 def test_same_name_nested_instance_not_treated_as_array(tmp_path):
@@ -245,8 +251,11 @@ endmodule
 """)
     rc, drivers = _run("drivers", "top.y", "--file", str(sv))
     assert rc == 0, drivers
+    # [P215.6 P215.4e exact typed connection] Same-index bits through both
+    # generate-local instance entries and their shared top.a[0] source.
     assert [d["id"] for d in drivers["result"]["signals"][0]["drivers"]] == [
-        "top.G.G[0].y", "top.G.G[1].y"]
+        "top.G.G[0].a[0]", "top.G.G[0].y",
+        "top.G.G[1].a[0]", "top.G.G[1].y", "top.a[0]"]
     rc, nodes = _run("graph", "nodes", "--file", str(sv))
     ids = {n["id"] for n in nodes["result"]["nodes"]}
     assert "top.G.G[0].G[0]" not in ids

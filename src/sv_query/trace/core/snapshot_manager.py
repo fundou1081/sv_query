@@ -4,9 +4,10 @@
 # ==============================================================================
 # 目标: 管理快照文件 (# [iter_239 1b] 默认位置迁到缓存目录, 不再写项目目录)
 #
-# 快照格式:
+# 快照格式 (P215.5: envelope version 2.0 + graph payload graph_version 2.0):
 # {
-#   "version": "1.0",
+#   "version": "2.0",              # envelope (1.0/2.0 accepted)
+#   "graph_version": "2.0",        # graph schema (separate axis)
 #   "tag": "v1.2.3",
 #   "created_at": "ISO timestamp",
 #   "git_commit": "abc1234",
@@ -25,19 +26,23 @@ import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
+from sv_query.errors import SnapshotNotFoundError
+
 from .cache.ast_cache import resolve_cache_dir  # [iter_239] 缓存目录解析
+from .snapshot_schema import (  # P215.5 single version owner
+    LEGACY_GRAPH_SCHEMA_VERSION,
+    LEGACY_SNAPSHOT_VERSION,
+    SNAPSHOT_VERSION,
+    validate_graph_payload,
+    validate_snapshot_envelope,
+)
 
 logger = logging.getLogger(__name__)
-SNAPSHOT_VERSION = "1.0"
-SUPPORTED_SNAPSHOT_VERSIONS = frozenset({SNAPSHOT_VERSION})
 
 
 def validate_snapshot_version(data: dict, tag: str = "") -> None:
-    version = data.get("version")
-    if not isinstance(version, str) or version not in SUPPORTED_SNAPSHOT_VERSIONS:
-        raise ValueError(
-            f"unsupported snapshot version {version!r} for {tag or '<snapshot>'}; "
-            f"supported: {sorted(SUPPORTED_SNAPSHOT_VERSIONS)}")
+    """Envelope membership only (re-export for existing imports)."""
+    validate_snapshot_envelope(data, tag)
 
 
 # ----------------------------------------------------------------------------
@@ -53,6 +58,7 @@ def validate_snapshot_version(data: dict, tag: str = "") -> None:
 ENV_SNAPSHOT_DIR = "SVQ_SNAPSHOT_DIR"
 ENV_SNAPSHOT_MAX_MB = "SVQ_SNAPSHOT_MAX_MB"
 DEFAULT_SNAPSHOT_MAX_MB = 64.0
+_MISSING = object()
 #: 历史默认位置 (仅用于提示/迁移, 不再作为默认写入目标)
 LEGACY_SNAPSHOT_DIR = ".svq/snapshots"
 
@@ -67,9 +73,59 @@ def resolve_snapshot_dir(explicit: str | os.PathLike | None = None) -> Path:
     return resolve_cache_dir() / "snapshots"
 
 
+def _set_marker(data: dict, key: str, value: str | None) -> None:
+    """Add a provenance marker only when absent and a producer supplied one."""
+    if data.get(key) is None and value is not None:
+        data[key] = value
+
+
+def _normalize_input_provenance(data: dict) -> None:
+    """Validate an optional input envelope before re-stamping (P219 P2-1).
+
+    Absent envelope = caller passed a bare ``to_dict`` payload (normal save
+    path). Current 2.0 keeps markers; 1.0 strips them so legacy cannot launder
+    to fresh. Any other present value (0.9/1/None/...) is a structured error.
+    """
+    version = data.get("version", _MISSING)
+    if version is _MISSING or version == SNAPSHOT_VERSION:
+        return
+    if version != LEGACY_SNAPSHOT_VERSION:
+        raise ValueError(
+            f"invalid snapshot: unsupported input envelope version "
+            f"{version!r}; expected {SNAPSHOT_VERSION!r}/"
+            f"{LEGACY_SNAPSHOT_VERSION!r} or absent")
+    from .graph.models import _PROVENANCE_FAMILIES
+    for key, *_rest in _PROVENANCE_FAMILIES:
+        data.pop(key, None)
+
+
+def _stamp_graph_schema(data: dict) -> None:
+    """Stamp legacy 1.0 only when absent; present-null is malformed (S03)."""
+    graph_version = data.get("graph_version", _MISSING)
+    if graph_version is _MISSING:
+        data["graph_version"] = LEGACY_GRAPH_SCHEMA_VERSION
+    elif graph_version is None:
+        raise ValueError(
+            "invalid snapshot: graph_version is null (omit the key to "
+            "mean legacy 1.0)")
+
+
+def require_snapshot(manager: "SnapshotManager", tag: str,
+                     *, allow_legacy: bool = True) -> dict:
+    """Load a snapshot or raise the one shared ``SnapshotNotFoundError``.
+
+    ``SnapshotManager.load`` keeps its documented ``None`` contract for
+    ``show``/``compare``; every consumer that must fail loudly goes through
+    this helper so snapshot-missing is exactly one exception/code.
+    """
+    data = manager.load(tag)
+    if data is None:
+        raise SnapshotNotFoundError(f"Snapshot not found: {tag}")
+    return data
+
+
 class SnapshotManager:
     """[Golden] 快照管理器 - CRUD 操作
-
     金标准操作:
     - save: 保存新快照
     - list: 列出所有快照
@@ -118,6 +174,7 @@ class SnapshotManager:
                 if not isinstance(data, dict):
                     raise ValueError("snapshot root is not an object")
                 validate_snapshot_version(data, path.stem)
+                validate_graph_payload(data)
                 mig = data.get("module_graph") or {}
                 mig_instances = mig.get("instances") or {}
                 entry = {
@@ -139,7 +196,8 @@ class SnapshotManager:
                 if body_tag is not None and body_tag != path.stem:
                     entry["tag_mismatch"] = str(body_tag)
                 snapshots.append(entry)
-            except (OSError, ValueError, TypeError, AttributeError, json.JSONDecodeError) as e:
+            except (OSError, ValueError, TypeError, AttributeError,
+                json.JSONDecodeError, RecursionError) as e:
                 logger.warning("Failed to read snapshot %s: %s", path, e)
                 snapshots.append({
                     "tag": path.stem,
@@ -152,7 +210,20 @@ class SnapshotManager:
                 })
         return snapshots
 
-    def save(self, tag: str, graph_data: dict, git_commit: str = "", files: list[str] = None) -> str:
+    def save(self, tag: str, graph_data: dict, git_commit: str = "", files: list[str] = None,
+             port_layout_authority: str | None = None,
+             element_layout_authority: str | None = None,
+             expression_layout_authority: str | None = None,
+             procedural_layout_authority: str | None = None,
+             typed_applicability_authority: str | None = None,
+             concat_layout_authority: str | None = None,
+             bridge_layout_authority: str | None = None,
+             array_element_authority: str | None = None,
+             driver_contract_authority: str | None = None,
+             connection_provenance_authority: str | None = None,
+             formal_frame_authority: str | None = None,
+             top_modules: list[str] | None = None,
+             instance_parameters: dict | None = None) -> str:
         """[Golden] 保存快照
 
         Args:
@@ -160,6 +231,10 @@ class SnapshotManager:
             graph_data: SignalGraph.to_dict() 的结果
             git_commit: Git commit hash
             files: 相关的源文件列表
+            port_layout_authority: port-layout provenance marker to embed.
+                ``None`` (default) never promotes: the payload stays unmarked
+                (legacy). Fresh producers must pass the current schema id
+                explicitly (P2-12), which the CLI does from the graph object.
 
         Returns:
             快照文件路径
@@ -171,12 +246,33 @@ class SnapshotManager:
         path = self._snapshot_path(tag)
 
         data = dict(graph_data)  # 拷贝
-        data.setdefault("version", SNAPSHOT_VERSION)
+        _normalize_input_provenance(data)
+        _stamp_graph_schema(data)
+        data["version"] = SNAPSHOT_VERSION
         data["tag"] = tag
         data["git_commit"] = git_commit
         data["files"] = files or []
         data["created_at"] = datetime.now(UTC).isoformat()
+        if data.get("port_layout_authority") is None and port_layout_authority is not None:
+            data["port_layout_authority"] = port_layout_authority
+        _set_marker(data, "element_layout_authority", element_layout_authority)
+        _set_marker(data, "expression_layout_authority", expression_layout_authority)
+        _set_marker(data, "procedural_layout_authority", procedural_layout_authority)
+        _set_marker(data, "typed_applicability_authority",
+                    typed_applicability_authority)
+        _set_marker(data, "concat_layout_authority", concat_layout_authority)
+        _set_marker(data, "bridge_layout_authority", bridge_layout_authority)
+        _set_marker(data, "array_element_authority", array_element_authority)
+        _set_marker(data, "driver_contract_authority", driver_contract_authority)
+        _set_marker(data, "connection_provenance_authority",
+                    connection_provenance_authority)
+        _set_marker(data, "formal_frame_authority", formal_frame_authority)
+        if top_modules is not None:
+            data["top_modules"] = [str(t) for t in top_modules]
+        if instance_parameters is not None:
+            data["instance_parameters"] = instance_parameters
 
+        validate_graph_payload(data)
         payload = json.dumps(data, indent=2, ensure_ascii=False)
         size_bytes = len(payload.encode("utf-8"))
         if self.max_bytes > 0 and size_bytes > self.max_bytes:
@@ -221,11 +317,13 @@ class SnapshotManager:
         try:
             with open(path, encoding="utf-8") as f:
                 data = json.load(f)
-        except (OSError, json.JSONDecodeError, UnicodeDecodeError) as e:
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError,
+                RecursionError) as e:
             raise ValueError(f"invalid snapshot {tag}: {e}") from e
         if not isinstance(data, dict):
             raise ValueError(f"invalid snapshot {tag}: root is not an object")
         validate_snapshot_version(data, tag)
+        validate_graph_payload(data)
         return data
 
     def delete(self, tag: str) -> bool:

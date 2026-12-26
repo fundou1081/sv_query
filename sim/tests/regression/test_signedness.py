@@ -142,7 +142,8 @@ module top(input logic [7:0] a, output [7:0] s, output t);
   assign s = a & 4'shF;
   assign t = a[5];
 endmodule""")
-        assert _ids(tr, "top.s[5]") == {"1'b1", "top.a[5]"}
+        # Identity literal 1 is not a value dependency.
+        assert _ids(tr, "top.s[5]") == {"top.a[5]"}
 
     def test_unsigned_const_in_and_is_constant_zero(self):
         tr = _build("""

@@ -140,6 +140,7 @@ class SnapshotCapabilityError(RuntimeError):
             "rebuild from sources or use a complete snapshot")
         self.required = required
         self.available = available
+        self.error_code = "E_SNAPSHOT_NO_MIG"
 
 
 def _literal_include_target(line: str) -> str:
@@ -252,6 +253,9 @@ class UnifiedTracer:
         self._cache_key: str | None = None
         self._built_capabilities: frozenset[str] = frozenset()
         self._hydrated_without_sources = False
+        self._snapshot_top_modules: list[str] | None = None
+        self._snapshot_instance_parameters: dict | None = None
+        self._snapshot_parameters_authoritative = False
         self._preprocessed = False  # 标记是否已 preprocess
         self._top_modules = list(top_modules) if top_modules else None  # [iter_145]
         self._defines = dict(defines or {})
@@ -586,6 +590,45 @@ class UnifiedTracer:
         _main_logger.info(f"Loading graph from cache (key={cache_key[:8]}...)")
         from .core.module_instance_graph import ModuleInstanceGraph, PathResolver
         self._graph = SignalGraph.from_dict(payload["graph_data"])
+        # The cache entry was accepted only because its manifest graph_semantics
+        # matches the current build identity, so a cache hit is fresh (P215.3.3d).
+        from sv_query.trace.core.graph.models import (
+            ARRAY_ELEMENT_AUTHORITY,
+            BRIDGE_LAYOUT_AUTHORITY,
+            CONCAT_LAYOUT_AUTHORITY,
+            DRIVER_CONTRACT_AUTHORITY,
+            ELEMENT_LAYOUT_AUTHORITY,
+            EXPRESSION_IR_AUTHORITY,
+            EXPRESSION_LAYOUT_AUTHORITY,
+            FORMAL_FRAME_AUTHORITY,
+            PORT_LAYOUT_AUTHORITY,
+            PROCEDURAL_LAYOUT_AUTHORITY,
+            TYPED_APPLICABILITY_AUTHORITY,
+        )
+        self._graph.port_layout_authority = PORT_LAYOUT_AUTHORITY
+        self._graph.legacy_port_layout = False
+        self._graph.element_layout_authority = ELEMENT_LAYOUT_AUTHORITY
+        self._graph.legacy_element_layout = False
+        self._graph.expression_layout_authority = EXPRESSION_LAYOUT_AUTHORITY
+        self._graph.legacy_expression_layout = False
+        self._graph.procedural_layout_authority = PROCEDURAL_LAYOUT_AUTHORITY
+        self._graph.legacy_procedural_layout = False
+        self._graph.typed_applicability_authority = TYPED_APPLICABILITY_AUTHORITY
+        self._graph.legacy_typed_applicability = False
+        self._graph.concat_layout_authority = CONCAT_LAYOUT_AUTHORITY
+        self._graph.legacy_concat_layout = False
+        self._graph.bridge_layout_authority = BRIDGE_LAYOUT_AUTHORITY
+        self._graph.legacy_bridge_layout = False
+        self._graph.array_element_authority = ARRAY_ELEMENT_AUTHORITY
+        self._graph.legacy_array_element_layout = False
+        self._graph.driver_contract_authority = DRIVER_CONTRACT_AUTHORITY
+        self._graph.legacy_driver_contract_layout = False
+        self._graph.formal_frame_authority = FORMAL_FRAME_AUTHORITY
+        self._graph.legacy_formal_frame = False
+        # P215.5: a warm cache is IR-fresh (CACHE_VERSION guarantees old entries
+        # miss before this point; hydrate does not inspect markers).
+        self._graph.expression_ir_authority = EXPRESSION_IR_AUTHORITY
+        self._graph.legacy_expression_ir = False
         self._module_graph = (
             ModuleInstanceGraph.from_dict(mig_data)
             if mig_data is not None else None)
@@ -660,6 +703,8 @@ class UnifiedTracer:
                 PipelineStep("class", self._step_class, inputs=("adapter", "graph")),
                 PipelineStep("class_member", self._step_class_member, inputs=("adapter", "graph")),
                 PipelineStep("bit_select", self._step_bit_select, inputs=("adapter", "graph")),
+                PipelineStep("procedural_layout", self._step_procedural_layout,
+                             inputs=("adapter", "graph")),
                 PipelineStep("module_graph", self._step_module_graph,
                              inputs=("adapter", "graph"), outputs=("module_graph",)),
                 PipelineStep("path_resolver", self._step_path_resolver,
@@ -722,6 +767,7 @@ class UnifiedTracer:
                                target_module=ctx.get("target"))
         graph = builder.build()
         self._graph_builder = builder
+        self._endpoint_bind_stats = getattr(builder, "_endpoint_bind_stats", None)
         # [V2.A.2 cycle 17c] coverage_generator 需要 adapter 上的 AST 访问
         graph._adapter = adapter
         self._graph = graph
@@ -741,6 +787,21 @@ class UnifiedTracer:
 
     def _step_bit_select(self, ctx):
         BitSelectHandler(ctx["adapter"], ctx["graph"]).process()
+        return None
+
+    def _step_procedural_layout(self, ctx):
+        # P215.3.2e-2: single procedural authority for function return/formal
+        # layout, run after bit/array width passes so placeholders are final.
+        from .core.semantic.formal_frame import produce_formal_frames
+        from .core.semantic.layout_resolver import apply_subroutine_layouts
+        refreshed = apply_subroutine_layouts(ctx["adapter"], ctx["graph"])
+        produce_formal_frames(ctx["adapter"], ctx["graph"])
+        if refreshed and self._endpoint_bind_stats is not None:
+            # Post-step re-binds function-return edges; keep bind stats coherent
+            # with the final graph disposition (move from unsupported to bound).
+            self._endpoint_bind_stats.bound += refreshed
+            self._endpoint_bind_stats.unsupported = max(
+                0, self._endpoint_bind_stats.unsupported - refreshed)
         return None
 
     def _step_module_graph(self, ctx):
@@ -784,20 +845,36 @@ class UnifiedTracer:
         private attributes ad hoc. Snapshot does not contain class/covergroup
         semantic state; those are explicitly None/empty, not silently stale.
         """
-        from sv_query.trace.core.graph.models import SignalGraph
+        from sv_query.trace.core.graph.models import (
+            SignalGraph,
+            apply_snapshot_provenance,
+        )
         from sv_query.trace.core.module_instance_graph import ModuleInstanceGraph, PathResolver
 
         if not isinstance(snapshot, dict):
             raise ValueError("snapshot root is not an object")
         from .core.snapshot_manager import validate_snapshot_version
+        from .core.snapshot_schema import validate_graph_payload
         validate_snapshot_version(snapshot)
+        validate_graph_payload(snapshot)
         graph = SignalGraph.from_dict(snapshot)
+        apply_snapshot_provenance(graph, snapshot)
         mig_data = snapshot.get("module_graph")
         if mig_data is not None and not isinstance(mig_data, dict):
             raise ValueError("snapshot module_graph is not an object")
         mig = ModuleInstanceGraph.from_dict(mig_data) if mig_data else None
         self._graph = graph
         self._module_graph = mig
+        raw_tops = snapshot.get("top_modules")
+        self._snapshot_top_modules = (
+            [str(t) for t in raw_tops] if isinstance(raw_tops, list) else None)
+        raw_params = snapshot.get("instance_parameters")
+        if isinstance(raw_params, dict):
+            self._snapshot_instance_parameters = raw_params
+            self._snapshot_parameters_authoritative = True
+        else:
+            self._snapshot_instance_parameters = None
+            self._snapshot_parameters_authoritative = False
         # Snapshot carries graph + MIG only; class/covergroup state is absent.
         self._class_hierarchy = None
         self._class_build_errors = []
@@ -809,6 +886,13 @@ class UnifiedTracer:
         self._hydrated_without_sources = not bool(self._sources)
         self._build_phase = "hydrated"
         self._build_error = None
+
+    def parameters_authoritative(self) -> bool:
+        """True when instance-parameter metadata is available (live/fresh)."""
+        if getattr(self, "_hydrated_without_sources", False):
+            return bool(getattr(
+                self, "_snapshot_parameters_authoritative", False))
+        return True
 
     def get_graph(self) -> SignalGraph | None:
         return self._graph
@@ -979,13 +1063,17 @@ class UnifiedTracer:
             if len(parts) != 2:
                 continue
             parent_module, lhs_short = parts
+            del lhs_short
+            parent_path = parent_module
+            parent_node = self._graph.get_node(tree_key)
+            module = getattr(parent_node, "module", parent_module) if parent_node else parent_module
             seen: set[str] = set()
             for node in self._iter_op_nodes(tree):
                 op = node.get("op")
                 if op in self._OP_TERNARY:
-                    self._emit_ternary_op(parent_module, lhs_short, node, seen)
+                    self._emit_ternary_op(module, tree_key, parent_path, node, seen)
                 elif op in self._OP_CASE:
-                    self._emit_case_op(parent_module, lhs_short, node, seen)
+                    self._emit_case_op(module, tree_key, parent_path, node, seen)
 
     def _iter_op_nodes(self, node):
         """先序遍历表达式树，产出 Ternary/Case 节点。"""
@@ -1031,52 +1119,80 @@ class UnifiedTracer:
         if src in self._graph and dst in self._graph:
             self._graph.add_trace_edge(TraceEdge(src=src, dst=dst, kind=kind))
 
-    def _emit_ternary_op(self, parent_module, lhs_short, node, seen: set[str]) -> None:
+    def _resolve_op_ref(self, module: str, parent_path: str, label: str) -> str:
+        if label in self._graph:
+            return label
+        suffix = "." + label
+        best = ""
+        best_scope = ""
+        for node_id in self._graph.nodes():
+            if node_id[-len(suffix):] != suffix:
+                continue
+            scope = node_id[:-len(suffix)]
+            if scope != module and parent_path != scope \
+                    and parent_path[:len(scope) + 1] != scope + ".":
+                continue
+            if len(scope) > len(best_scope):
+                best = node_id
+                best_scope = scope
+        if best:
+            return best
+        return f"{module}.{label}"
+
+    def _emit_ternary_op(self, module, tree_key, parent_path, node, seen: set[str]) -> None:
         """OP_TERNARY + BRANCH_CONDITION/TRUE/FALSE/RESULT 边。"""
         from sv_query.trace.core.graph.models import EdgeKind, NodeKind
 
         children = node.get("children", []) or []
         cond_sigs = self._signal_refs(children[0]) if children else []
         sel_label = ", ".join(sorted(cond_sigs)) if cond_sigs else "?"
-        op_id = f"{parent_module}.{lhs_short}.ternary_{sel_label.replace(',', '_').replace(' ', '')}"
+        op_id = f"{tree_key}.ternary_{sel_label.replace(',', '_').replace(' ', '')}"
         if op_id in seen or op_id in self._graph:
             return
         seen.add(op_id)
-        if not self._add_op_node(op_id, f"?: ({sel_label})", parent_module,
+        if not self._add_op_node(op_id, f"?: ({sel_label})", module,
                                  NodeKind.OP_TERNARY, {"op": "Ternary", "sel_label": sel_label}):
             return
         for cond in cond_sigs:
-            self._link_op_edge(f"{parent_module}.{cond}", op_id, EdgeKind.BRANCH_CONDITION)
+            self._link_op_edge(
+                self._resolve_op_ref(module, parent_path, cond),
+                op_id, EdgeKind.BRANCH_CONDITION)
         for ci, edge_kind in ((1, EdgeKind.BRANCH_TRUE), (2, EdgeKind.BRANCH_FALSE)):
             branch = children[ci] if ci < len(children) else None
             if isinstance(branch, dict) and branch.get("op") == "SignalRef":
                 label = branch.get("label", "")
                 if label:
-                    self._link_op_edge(f"{parent_module}.{label}", op_id, edge_kind)
-        self._link_op_edge(op_id, f"{parent_module}.{lhs_short}", EdgeKind.BRANCH_RESULT)
+                    self._link_op_edge(
+                        self._resolve_op_ref(module, parent_path, label),
+                        op_id, edge_kind)
+        self._link_op_edge(op_id, tree_key, EdgeKind.BRANCH_RESULT)
 
-    def _emit_case_op(self, parent_module, lhs_short, node, seen: set[str]) -> None:
+    def _emit_case_op(self, module, tree_key, parent_path, node, seen: set[str]) -> None:
         """OP_CASE + CASE_SELECT/ITEM/RESULT 边。"""
         from sv_query.trace.core.graph.models import EdgeKind, NodeKind
 
         children = node.get("children", []) or []
         cond_sigs = self._signal_refs(children[0]) if children else []
         sel_label = ", ".join(sorted(cond_sigs)) if cond_sigs else "?"
-        op_id = f"{parent_module}.{lhs_short}.case_{sel_label.replace(',', '_').replace(' ', '')}"
+        op_id = f"{tree_key}.case_{sel_label.replace(',', '_').replace(' ', '')}"
         if op_id in seen or op_id in self._graph:
             return
         seen.add(op_id)
-        if not self._add_op_node(op_id, f"case ({sel_label})", parent_module,
+        if not self._add_op_node(op_id, f"case ({sel_label})", module,
                                  NodeKind.OP_CASE, {"op": "Case", "sel_label": sel_label}):
             return
         for cond in cond_sigs:
-            self._link_op_edge(f"{parent_module}.{cond}", op_id, EdgeKind.CASE_SELECT)
+            self._link_op_edge(
+                self._resolve_op_ref(module, parent_path, cond),
+                op_id, EdgeKind.CASE_SELECT)
         for item in children[1:]:
             if isinstance(item, dict) and item.get("op") == "SignalRef":
                 label = item.get("label", "")
                 if label:
-                    self._link_op_edge(f"{parent_module}.{label}", op_id, EdgeKind.CASE_ITEM)
-        self._link_op_edge(op_id, f"{parent_module}.{lhs_short}", EdgeKind.CASE_RESULT)
+                    self._link_op_edge(
+                        self._resolve_op_ref(module, parent_path, label),
+                        op_id, EdgeKind.CASE_ITEM)
+        self._link_op_edge(op_id, tree_key, EdgeKind.CASE_RESULT)
 
     # =========================================================================
     # 实例提取 API (Req-1: API 简化)
@@ -1210,6 +1326,53 @@ class UnifiedTracer:
         )
         return sorted(rows, key=lambda n: str(getattr(n, "id", n)))
 
+    def trace_fanout_outcome(
+        self,
+        signal: str,
+        module: str = None,
+        depth: int | None = None,
+        include_clock: bool = False,
+        include_reset: bool = False,
+        include_control: bool = False,
+        include_conditional: bool = False,
+    ):
+        """Trace fanout returning the immutable shared QueryOutcome."""
+        self.build_graph(required_capabilities={"graph", "mig"})
+        outcome = self._signal_tracer.trace_fanout_outcome(
+            signal, module, depth,
+            include_clock=include_clock,
+            include_reset=include_reset,
+            include_control=include_control,
+            include_conditional=include_conditional,
+        )
+        from .core.query.query_provenance import QueryOutcome
+        nodes = tuple(sorted(outcome.nodes,
+                             key=lambda n: str(getattr(n, "id", n))))
+        return QueryOutcome(nodes, outcome.unknown)
+
+    def make_id(self, signal: str, module: str = None) -> str:
+        """Resolve a (signal, module) query id exactly as the tracer does."""
+        self.build_graph(required_capabilities={"graph", "mig"})
+        return self._signal_tracer.make_id(signal, module)
+
+    def trace_fanin_outcome(self, signal: str, module: str = None,
+                            depth: int | None = None,
+                            include_clock: bool = False,
+                            include_reset: bool = False,
+                            include_control: bool = False):
+        """Trace fanin returning the immutable shared QueryOutcome."""
+        self.build_graph(required_capabilities={"graph", "mig"})
+        outcome = self._signal_tracer.trace_fanin_outcome(
+            signal, module, depth,
+            include_clock=include_clock,
+            include_reset=include_reset,
+            include_control=include_control,
+        )
+        from .core.query.query_provenance import QueryOutcome
+        nodes = tuple(sorted(outcome.nodes,
+                             key=lambda n: str(getattr(n, "id", n))))
+        return QueryOutcome(nodes, outcome.unknown)
+
     def trace_fanin(self, signal: str, module: str = None, depth: int | None = None,
                     include_clock: bool = False, include_reset: bool = False,
                     include_control: bool = False) -> list:
@@ -1240,17 +1403,21 @@ class UnifiedTracer:
         chain.loads.sort(key=lambda n: str(getattr(n, "id", n)))
         return chain
 
+    def trace_fanin_detailed_outcome(self, signal: str, module: str = None,
+                                     depth: int | None = None):
+        """Return (DriverInfo exact-only list, QueryOutcome)."""
+        self.build_graph(required_capabilities={"graph", "mig"})
+        rows, outcome = self._signal_tracer.trace_fanin_detailed_outcome(
+            signal, module, depth)
+        rows = sorted(rows, key=lambda d: (
+            getattr(d, "distance", None) or 0, str(getattr(d, "id", ""))))
+        from .core.query.query_provenance import QueryOutcome
+        nodes = tuple(sorted(outcome.nodes,
+                             key=lambda n: str(getattr(n, "id", n))))
+        return rows, QueryOutcome(nodes, outcome.unknown)
+
     def trace_fanin_detailed(self, signal: str, module: str = None, depth: int | None = None) -> list:
-        """[方案C] Trace signal fanin with detailed driver information
-
-        Args:
-            signal: signal name
-            module: module name (optional)
-            depth: 1=direct drivers only, N=recursive N levels, None=recursive all
-
-        Returns:
-            List[DriverInfo] - 驱动信息列表
-        """
+        """[方案C] Trace signal fanin with detailed driver information"""
         self.build_graph(required_capabilities={"graph", "mig"})
         rows = self._signal_tracer.trace_fanin_detailed(signal, module, depth)
         return sorted(rows, key=lambda d: (
@@ -1313,6 +1480,9 @@ class UnifiedTracer:
 
     def list_top_modules(self) -> list:
         """当前编译的顶层模块名（排序，去重）。"""
+        if self._hydrated_without_sources:
+            tops = self._snapshot_top_modules
+            return sorted(set(tops)) if tops is not None else []
         self.build_graph()
         try:
             root = self._get_compiler().get_root()
@@ -1328,6 +1498,16 @@ class UnifiedTracer:
         except Exception as e:
             _main_logger.warning("顶层模块枚举失败: %s", e)
             return []
+
+    def top_modules_authoritative(self) -> bool:
+        """Whether ``list_top_modules`` reflects real elaboration.
+
+        A hydrated snapshot without persisted ``top_modules`` is legacy: the
+        caller must treat its top state as unknown (``None``), never ``[]``.
+        """
+        if self._hydrated_without_sources:
+            return self._snapshot_top_modules is not None
+        return True
 
     def list_classes(self) -> list:
         """[iter_167] 编译域 class 名列表 (查询层槽展开判定用).

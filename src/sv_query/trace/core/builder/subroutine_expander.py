@@ -10,8 +10,37 @@ from typing import Any
 from sv_query.trace.core.graph.models import EdgeKind, NodeKind, SignalSource, TraceEdge, TraceNode
 
 from ..._safe import _safe_attr
+from ..semantic.scope_resolver import type_layout
 
 logger = logging.getLogger(__name__)
+
+
+def _return_node_id(func_def, prefix: str, call_name: str) -> str:
+    default = f"{prefix}.{call_name}"
+    hier = str(getattr(func_def, "hierarchicalPath", "") or "")
+    domain = f"{prefix}."
+    if hier and (hier == default or hier[:len(domain)] == domain):
+        return hier
+    return default
+
+
+def _return_node(func_def, prefix: str, call_name: str) -> TraceNode:
+    width, signed = type_layout(getattr(func_def, "returnType", None))
+    if width is None:
+        signed = None
+    return TraceNode(
+        id=_return_node_id(func_def, prefix, call_name),
+        name=call_name,
+        module=prefix,
+        kind=NodeKind.SIGNAL,
+        width=width,
+        is_signed=signed,
+        extra={
+            "layout_source": ("semantic" if width is not None else "unknown"),
+            "procedural_layout": "function_return",
+        },
+    )
+
 @dataclass
 class BranchInfo:
     """条件分支信息"""
@@ -139,17 +168,14 @@ class SubroutineExpander:
 
             # [FIX] 如果没有提取到信号(常量表达式或无参数函数),添加函数返回值节点和边
             if not signal_mapping and not cond_str:
-                func_return_id = (
-                    f"{call_site.lhs_name.split('.')[0] if '.' in call_site.lhs_name else 'top'}.{call_site.call_name}"
+                _prefix = (
+                    call_site.lhs_name.split(".")[0]
+                    if call_site.lhs_name and "." in call_site.lhs_name else "top"
                 )
+                func_return_id = _return_node_id(
+                    call_site.func_def, _prefix, call_site.call_name)
                 result.nodes.append(
-                    TraceNode(
-                        id=func_return_id,
-                        name=call_site.call_name,
-                        module=call_site.lhs_name.split(".")[0] if "." in call_site.lhs_name else "top",
-                        kind=NodeKind.SIGNAL,
-                        width=(1, 0),
-                    )
+                    _return_node(call_site.func_def, _prefix, call_site.call_name)
                 )
                 # [V8.3] 函数返回边带 source (op=Call)
                 func_ret_src = SignalSource(
@@ -212,17 +238,14 @@ class SubroutineExpander:
 
             # 如果没有提取到信号(可能是常量表达式),添加自环边表示函数返回值
             if not signal_mapping:
-                func_return_id = (
-                    f"{call_site.lhs_name.split('.')[0] if '.' in call_site.lhs_name else 'top'}.{call_site.call_name}"
+                _prefix = (
+                    call_site.lhs_name.split(".")[0]
+                    if call_site.lhs_name and "." in call_site.lhs_name else "top"
                 )
+                func_return_id = _return_node_id(
+                    call_site.func_def, _prefix, call_site.call_name)
                 result.nodes.append(
-                    TraceNode(
-                        id=func_return_id,
-                        name=call_site.call_name,
-                        module=call_site.lhs_name.split(".")[0] if "." in call_site.lhs_name else "top",
-                        kind=NodeKind.SIGNAL,
-                        width=(1, 0),
-                    )
+                    _return_node(call_site.func_def, _prefix, call_site.call_name)
                 )
                 # [V8.3] 简单函数返回边带 source (op=Call)
                 func_ret_src = SignalSource(
@@ -853,74 +876,3 @@ class SubroutineExpander:
 
         collect(body)
         return assignments
-
-
-class ParameterReplacer:
-    """参数替换 Visitor"""
-
-    def __init__(self, param_map: dict[str, str]):
-        self.param_map = param_map
-        self._cache = {}  # 缓存避免重复处理
-
-    def visit(self, node: Any) -> Any:
-        """访问 AST 节点"""
-        if node is None:
-            return None
-
-        node_id = id(node)
-        if node_id in self._cache:
-            return self._cache[node_id]
-
-        kind = str(getattr(node, "kind", ""))
-
-        # NamedValue - 检查是否需要替换
-        if "NamedValue" in kind:
-            sym = getattr(node, "symbol", None)
-            if sym:
-                name = _safe_attr(sym, "name", None)
-                if name and name in self.param_map:
-                    # 替换为实参
-                    replacement = self._create_named_value(self.param_map[name], node)
-                    self._cache[node_id] = replacement
-                    return replacement
-
-        # 递归遍历子节点
-        for attr_name in dir(node):
-            if attr_name.startswith("_"):
-                continue
-            try:
-                attr = getattr(node, attr_name)
-                if isinstance(attr, (list, tuple)):
-                    new_list = []
-                    changed = False
-                    for item in attr:
-                        if hasattr(item, "kind"):
-                            new_item = self.visit(item)
-                            if new_item is not item:
-                                changed = True
-                            new_list.append(new_item)
-                        else:
-                            new_list.append(item)
-                    if changed:
-                        setattr(node, attr_name, new_list)
-                elif hasattr(attr, "kind"):
-                    new_attr = self.visit(attr)
-                    if new_attr is not attr:
-                        setattr(node, attr_name, new_attr)
-            except Exception as e:
-                logger.debug("subroutine attr 替换失败: %s", e)
-
-        self._cache[node_id] = node
-        return node
-
-    def _create_named_value(self, name: str, ref_node: Any) -> Any:
-        """创建 NamedValue 节点"""
-        from pyslang.ast import NamedValueExpression
-
-        try:
-            # 尝试创建语义 AST 节点
-            driver = ValueDriver()
-            return NamedValueExpression(name=name, symbol=driver)
-        except Exception:
-            # 回退:返回原始节点
-            return ref_node

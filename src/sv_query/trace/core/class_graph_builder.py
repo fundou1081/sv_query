@@ -13,9 +13,15 @@
 import logging
 from dataclasses import dataclass, field
 
-from .semantic_adapter import SemanticAdapter
 from .class_hierarchy import ClassHierarchy
 from .graph.models import EdgeKind, NodeKind, SignalGraph, TraceEdge, TraceNode
+from .semantic.layout_resolver import (
+    LAYOUT_SOURCE,
+    LAYOUT_SOURCE_SEMANTIC,
+    LAYOUT_SOURCE_UNKNOWN,
+)
+from .semantic.scope_resolver import symbol_layout
+from .semantic_adapter import SemanticAdapter
 
 logger = logging.getLogger(__name__)
 
@@ -446,7 +452,11 @@ class ClassGraphBuilder:
             return
 
         node_id = f"{cls_name}.{prop_name}"
-        width = self._property_width(prop)
+        width, signed = self._property_layout(prop)
+        extra = self._class_prop_meta(prop)
+        extra[LAYOUT_SOURCE] = (LAYOUT_SOURCE_SEMANTIC if width is not None
+                                else LAYOUT_SOURCE_UNKNOWN)
+        extra["procedural_layout"] = "class_property"
 
         node = TraceNode(
             id=node_id,
@@ -454,7 +464,8 @@ class ClassGraphBuilder:
             module=cls_name,
             kind=NodeKind.CLASS_PROPERTY,
             width=width,
-            extra=self._class_prop_meta(prop),
+            is_signed=signed if width is not None else None,
+            extra=extra,
         )
         graph.add_trace_node(node)
         result.nodes.append(node)
@@ -1691,39 +1702,11 @@ class ClassGraphBuilder:
         except (UnicodeDecodeError, TypeError):
             return ""
 
-    def _property_width(self, prop) -> tuple:
-        """[V6.9] 从 semantic ClassProperty symbol 提取位宽。
+    def _property_layout(self, prop) -> tuple[tuple[int, int] | None, bool | None]:
+        """[P215.3.2e-2] Semantic class-property layout via the shared helper.
 
-        semantic ClassProperty 有 type 属性（PackedArrayType 等），
-        直接从 semantic API 获取宽度，不再走 syntax declaration。
+        The former syntax/``bitWidth`` fallback (and its ``(0,0)`` placeholder)
+        is deleted; a real/unknown property resolves to explicit ``None``.
         """
-        # 从 semantic type 获取 bitWidth
-        try:
-            bw = getattr(prop, "bitWidth", None)
-            if bw is not None and bw > 0:
-                return (0, bw - 1)
-        except Exception as e:
-            logger.warning("class property bitWidth 提取失败: %s", e)
-
-        # Fallback: 从 syntax declaration 获取
-        syntax = getattr(prop, "syntax", None)
-        if syntax:
-            decl = getattr(syntax, "declaration", None)
-            if decl:
-                data_type = getattr(decl, "dataType", None) or getattr(decl, "type", None)
-                if data_type:
-                    dims = getattr(data_type, "dimensions", None)
-                    if dims and hasattr(dims, "__iter__"):
-                        for dim in dims:
-                            if hasattr(dim, "specifier"):
-                                spec = dim.specifier
-                                if hasattr(spec, "selector"):
-                                    sel = spec.selector
-                        if hasattr(sel, "left") and hasattr(sel, "right"):
-                            try:
-                                left_val = int(str(sel.left.literal))
-                                right_val = int(str(sel.right.literal))
-                                return (left_val, right_val)
-                            except (ValueError, AttributeError) as _e:
-                                logger.debug("提取失败 ((ValueError, AttributeError)): %s", _e)
-        return (0, 0)
+        width, signed, _is_array, _dims = symbol_layout(prop)
+        return width, (signed if width is not None else None)

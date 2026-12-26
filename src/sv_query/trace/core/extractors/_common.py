@@ -16,14 +16,63 @@ import logging
 from typing import Any, Callable, Protocol
 
 from ..._safe import safe_attr, safe_str  # [iter_141] 非 utf8 pyslang 属性防崩
+from ..ast_utils import kind_matches, unwrap
 
 logger = logging.getLogger(__name__)
+
+def trailing_bit_slice(name: str) -> str:
+    """Return trailing signal selects, ignoring generate/path indices.
+
+    ``g0[0].a`` has no bit slice; ``g0[0].a[3:0]`` has ``[3:0]``.  The scanner
+    keeps this name parsing regex-free in trace/core; only bracket groups at
+    the very end (after the final identifier) are selects.
+    """
+    if not name:
+        return ""
+    pos = len(name)
+    start = None
+    while pos > 0 and name[pos - 1] == "]":
+        depth = 0
+        j = pos - 1
+        while j >= 0:
+            ch = name[j]
+            if ch == "]":
+                depth += 1
+            elif ch == "[":
+                depth -= 1
+                if depth == 0:
+                    start = j
+                    break
+            j -= 1
+        if j < 0:
+            return ""
+        pos = start
+    return name[start:] if start is not None else ""
+
+
+def _relative_hierarchy_path(symbol: Any, current_module: Any) -> str | None:
+    """Strip current-module prefix from a semantic symbol path, if it belongs
+    to this module's elaborate hierarchy."""
+    try:
+        path = safe_str(safe_attr(symbol, "hierarchicalPath", None))
+        module_path = (safe_str(safe_attr(current_module, "hierarchicalPath", None))
+                       if current_module is not None else "")
+    except (UnicodeDecodeError, TypeError, AttributeError):
+        return None
+    if not path or not module_path:
+        return None
+    prefix = module_path + "."
+    if path[:len(prefix)] == prefix:
+        return path[len(prefix):]
+    return None
+
 
 # [Step 3] BinaryOperator -> 可读符号映射表
 # 从 driver_extractor.py line 78-109 搬过来. 跟 pyslang AST BinaryOperator enum 对齐.
 # 之前作为类属性 _BINOP_SYMBOL, 现在变成模块级常量, 所有 extractor 可共享.
 try:
     from pyslang import BinaryOperator  # type: ignore
+    from pyslang.parsing import KnownSystemName  # type: ignore
     _BINOP_SYMBOL: dict[Any, str] = {
         BinaryOperator.Add: "+",
         BinaryOperator.ArithmeticShiftLeft: "<<<",
@@ -203,17 +252,6 @@ def safe_symbol_name(sym: Any) -> str | None:
         return None
 
 
-def scope_signal_name(name: str, ctx: dict | None) -> str:
-    """Apply generate-block scope to an unscoped RHS identifier."""
-    base = name.split("[", 1)[0] if name else ""
-    if not ctx or not base or "." in base:
-        return name
-    local_map = ctx.get("__scope_local_map__") or {}
-    scope = local_map.get(base) or (
-        ctx.get("__scope_path__") if base in (ctx.get("__scope_locals__") or ()) else None)
-    return f"{scope}.{name}" if scope else name
-
-
 def _expr_syntax_text(expr: Any) -> str | None:
     syntax = getattr(expr, "syntax", None)
     text = safe_str(syntax).strip() if syntax is not None else ""
@@ -378,6 +416,12 @@ def get_signal(
         syn_text = safe_str(getattr(signal, "syntax", None)) or ""
         lv = fold_constant(left, ctx)
         rv = fold_constant(right, ctx)
+        # Parameter/fn-call bounds: use the same pyslang eval authority as
+        # ``iter_bit_selects`` so the LHS id matches the canonical alias id.
+        if lv is None:
+            lv = _eval_to_int(left)
+        if rv is None:
+            rv = _eval_to_int(right)
         if lv is None:
             raw = getattr(left, "value", None) if left else None
             try:
@@ -419,6 +463,9 @@ def get_signal(
     if "HierarchicalValue" in sk:
         sym = getattr(signal, "symbol", None)
         if sym:
+            relative = _relative_hierarchy_path(sym, current_module)
+            if relative:
+                return relative
             sname = safe_str(safe_attr(sym, "name")).strip()
             if sname:
                 dd = getattr(sym, "declaringDefinition", None)
@@ -559,7 +606,11 @@ def _base_symbol_path(node) -> str:
         symbol = getattr(expr, "symbol", None)
         if symbol is not None:
             kind = str(getattr(symbol, "kind", "")).lower()
-            if any(word in kind for word in ("parameter", "enum", "genvar", "type", "formalargument")):
+            # P215.4f M-SUPPRESS: a formal/local is not blanked. Its semantic
+            # symbol carries the canonical subroutine path (top.f.x), so the
+            # select stays under <sub>.<formal> and never merges with a
+            # same-name module signal (top.x).
+            if any(word in kind for word in ("parameter", "enum", "genvar", "type")):
                 return ""
             try:
                 path = getattr(symbol, "hierarchicalPath", None)
@@ -957,6 +1008,225 @@ def _eval_to_int(expr: Any) -> int | None:
 
     return None
 
+
+def system_cast_name(expr: Any) -> str | None:
+    """Return ``$signed``/``$unsigned`` for a system cast call, else None.
+
+    pyslang represents these casts as semantic Call expressions whose
+    ``subroutine.subroutine`` is the system function name.  They are value
+    conversions, not user function invocations, so assignment extraction must
+    keep their operand dependency instead of treating the whole RHS as an
+    opaque function call.
+    """
+    if not kind_matches(expr, "Call"):
+        return None
+    subroutine = getattr(expr, "subroutine", None)
+    name = getattr(subroutine, "subroutine", None)
+    known = getattr(name, "knownNameId", None)
+    if known is KnownSystemName.__members__.get("$unsigned"):
+        return "$unsigned"
+    if known is KnownSystemName.__members__.get("$signed"):
+        return "$signed"
+    return None
+
+
+def conditional_core(expr: Any) -> Any | None:
+    """Return the ConditionalOp underneath transparent wrappers/casts.
+
+    Parentheses and implicit/type conversions are stripped by ``unwrap``.
+    Recognized ``$signed``/``$unsigned`` Calls are semantically transparent
+    around their argument for conditional traversal, so a cast-wrapped
+    conditional is still a conditional, not an opaque leaf.
+    """
+    node = unwrap(expr)
+    if node is None:
+        return None
+    if kind_matches(node, "ConditionalOp", "ConditionalExpression"):
+        return node
+    if system_cast_name(node) is None:
+        return None
+    arguments = getattr(node, "arguments", None)
+    for argument in arguments or ():
+        core = conditional_core(argument)
+        if core is not None:
+            return core
+    return None
+
+
+def ternary_branch_signals(
+    expr: Any,
+    extract_signals: Callable[[Any], list[str]],
+) -> set[str]:
+    """Collect signal leaves inside ternary arms, never their conditions.
+
+    Cast-wrapped nested conditionals are traversed recursively, so their
+    condition signals are excluded from the resulting leaf set (they remain
+    conditions, not data drivers).
+    """
+    core = conditional_core(expr)
+    if core is None:
+        return set()
+
+    def collect(cop: Any, acc: set[str]) -> None:
+        for arm in (getattr(cop, "left", None),
+                    getattr(cop, "right", None)):
+            if arm is None:
+                continue
+            nested = conditional_core(arm)
+            if nested is not None:
+                collect(nested, acc)
+                continue
+            for name in extract_signals(arm) or ():
+                if name:
+                    acc.add(name)
+
+    branches: set[str] = set()
+    collect(core, branches)
+    return branches
+
+
+def join_conditions(parts: list[str]) -> str:
+    """Join condition path fragments without touching semantic node text."""
+    text = ""
+    for part in parts:
+        if not part:
+            continue
+        text = text + " && " + part if text else part
+    return text
+
+
+def _constant_branch_literal(expr: Any) -> str | None:
+    """Format a constant ternary arm as a canonical literal.
+
+    Only whole expressions that evaluate to a known integer are accepted.
+    Width comes from the semantic expression type, so the literal keeps the
+    arm's exact SV width.  Signed wide literal branches are emitted with the
+    signed marker; the legacy bit expander deliberately refuses to fabricate
+    their extension bits.
+    """
+    value = _eval_to_int(expr)
+    typ = getattr(expr, "type", None)
+    width = getattr(typ, "bitWidth", None)
+    if value is None or width is None:
+        return None
+    width = int(width)
+    if width <= 0:
+        return None
+    value &= (1 << width) - 1
+    if width == 1:
+        return f"1'b{value & 1}"
+    signed = bool(getattr(typ, "isSigned", False))
+    return f"{width}'{'s' if signed else ''}d{value}"
+
+
+def _ternary_condition_texts(core: Any,
+                             condition_text: Callable[[Any], str]) -> list[str]:
+    texts: list[str] = []
+    raw_conditions = getattr(core, "conditions", None) or ()
+    for cond in raw_conditions:
+        cond_expr = getattr(cond, "expr", None) or getattr(cond, "expression", None)
+        if cond_expr is None:
+            continue
+        text = condition_text(cond_expr)
+        if text:
+            texts.append(text)
+    return texts
+
+
+def _ternary_arm_entries(
+    arm: Any,
+    path: list[str],
+    condition_text: Callable[[Any], str],
+    extract_signals: Callable[[Any], list[str]],
+    resolve_constant: Callable[[str], str | None] | None,
+) -> dict[str, tuple[list[str], Any]]:
+    if arm is None:
+        return {}
+    core = conditional_core(arm)
+    if core is not None:
+        return _ternary_arm_walk(
+            core, path, condition_text, extract_signals, resolve_constant)
+    entries: dict[str, tuple[list[str], Any]] = {}
+    for name in extract_signals(arm) or ():
+        if not name:
+            continue
+        key = resolve_constant(name) if resolve_constant is not None else None
+        key = key or name
+        if key and key not in entries:
+            entries[key] = (list(path), arm)
+    return entries
+
+
+def _ternary_arm_walk(
+    node: Any,
+    path: list[str],
+    condition_text: Callable[[Any], str],
+    extract_signals: Callable[[Any], list[str]],
+    resolve_constant: Callable[[str], str | None] | None,
+) -> dict[str, tuple[list[str], Any]]:
+    core = conditional_core(node)
+    if core is None:
+        return {}
+    cond_str = join_conditions(
+        _ternary_condition_texts(core, condition_text))
+    entries = _ternary_arm_entries(
+        getattr(core, "left", None), path + [cond_str],
+        condition_text, extract_signals, resolve_constant)
+    neg = f"!({cond_str})" if cond_str else ""
+    entries.update(_ternary_arm_entries(
+        getattr(core, "right", None), path + [neg],
+        condition_text, extract_signals, resolve_constant))
+    return entries
+
+
+def ternary_arm_conditions(
+    expr: Any,
+    condition_text: Callable[[Any], str],
+    extract_signals: Callable[[Any], list[str]],
+    resolve_constant: Callable[[str], str | None] | None = None,
+) -> dict[str, tuple[list[str], Any]]:
+    """Map every semantic signal leaf of a conditional expression to its arm.
+
+    The map follows the same condition path convention as
+    :func:`ternary_constant_branches`: true arms append the condition text,
+    false arms append its negation, and nested ternaries compose both paths.
+    Conversion wrappers, system casts and element/bit selects are transparent
+    for traversal; the leaf names come from the caller's semantic signal
+    extractor, while the original arm AST is preserved for source extraction.
+    """
+    return _ternary_arm_walk(
+        expr, [], condition_text, extract_signals, resolve_constant)
+
+
+def ternary_constant_branches(expr: Any, condition_text: Callable[[Any], str]):
+    """Yield ``(literal, condition_path)`` for constant ternary arm leaves.
+
+    Walks the semantic ConditionalOp tree and reuses the same condition path
+    convention as signal leaves (``g`` / ``!g`` / ``g && h``).  Non-ternary
+    arms are emitted only when they are constant expressions; a constant arm
+    is a real conditional driver candidate, not a signal leaf, and omitting it
+    would make downstream exact/verified claims unsound.
+    """
+    def walk(node: Any, path: list[str]):
+        if node is None:
+            return
+        core = conditional_core(node)
+        if core is not None:
+            cond_str = join_conditions(
+                _ternary_condition_texts(core, condition_text))
+            left = getattr(core, "left", None)
+            right = getattr(core, "right", None)
+            if left is not None:
+                yield from walk(left, path + [cond_str])
+            if right is not None:
+                neg = f"!({cond_str})" if cond_str else ""
+                yield from walk(right, path + [neg])
+            return
+        literal = _constant_branch_literal(node)
+        if literal is not None:
+            yield literal, list(path)
+
+    yield from walk(expr, [])
 
 def _get_base_name(node: Any) -> str | None:
     """[2026-08-28 06:38] 从 RangeSelect/ElementSelect 节点提取 base signal name.

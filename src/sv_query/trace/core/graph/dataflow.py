@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Iterator
 
 import networkx as nx
 
+from .bit_endpoints import bit_select_expand
 from .contracts import data_edge_view, is_data_edge
 from .models import SignalGraph
 from .search_budget import SearchBudget
@@ -141,6 +142,79 @@ class DataFlowResult:
 # ==============================================================================
 
 
+
+
+def _canonical_node(graph, node_id: str) -> str:
+    node = graph.get_node(node_id)
+    seen = set()
+    while node is not None and getattr(node, "parent", None):
+        parent = node.parent
+        if parent in seen:
+            break
+        seen.add(parent)
+        node = graph.get_node(parent)
+    return node.id if node is not None else node_id
+
+
+def _canonical_hop_conditions(graph, path, key_list):
+    sig = [set() for _ in range(max(0, len(key_list) - 1))]
+    pos = 0
+    for a, b in zip(path, path[1:], strict=False):
+        cb = _canonical_node(graph, b)
+        while pos + 1 < len(key_list) and key_list[pos + 1] != cb:
+            pos += 1
+        if pos + 1 >= len(key_list):
+            continue
+        sig[pos].update(getattr(e, "condition", "") or ""
+                        for e in graph.get_edges(a, b))
+    return tuple(tuple(sorted(s)) for s in sig)
+
+
+def _dedup_parent_bit_paths(graph, paths: list[list[str]]) -> list[list[str]]:
+    """One structural path: prefer its typed bit projection over the bus duplicate."""
+    best: dict[tuple[str, ...], tuple[int, list[str]]] = {}
+    order: list[tuple[str, ...]] = []
+    for path in paths:
+        canonical = [_canonical_node(graph, n) for n in path]
+        key_list = []
+        for node in canonical:
+            if not key_list or key_list[-1] != node:
+                key_list.append(node)
+        # Distinct condition lanes are keyed separately so neither is dropped.
+        # Aggregate conditions onto the canonical node sequence so bit/bus
+        # duplicates with different raw hop counts still collapse.
+        hop_conditions = _canonical_hop_conditions(graph, path, key_list)
+        key = (tuple(key_list), hop_conditions)
+        score = sum(1 for n in path if getattr(graph.get_node(n), "parent", None))
+        if key not in best:
+            order.append(key)
+            best[key] = (score, path)
+        elif score > best[key][0]:
+            best[key] = (score, path)
+    return [best[key][1] for key in order]
+
+def _effective_kind(graph, node_id: str) -> str:
+    """Kind of a node, lifting a bit child's kind from its declared parent.
+
+    Dataflow paths are typed-bit paths; a REG bit child is SIGNAL, so a
+    stage boundary must use the parent REG kind, not the leaf placeholder.
+    """
+    node = graph.get_node(node_id)
+    if node is None:
+        return "?"
+    kind = node.kind.name if hasattr(node.kind, "name") else str(node.kind)
+    parent = getattr(node, "parent", None)
+    if kind == "SIGNAL" and parent:
+        parent_node = graph.get_node(parent)
+        if parent_node is not None:
+            parent_kind = (parent_node.kind.name
+                           if hasattr(parent_node.kind, "name")
+                           else str(parent_node.kind))
+            if parent_kind != "SIGNAL":
+                return parent_kind
+    return kind
+
+
 class DataFlowGraph:
     """数据流图 - 基于 SignalGraph + MIG
 
@@ -240,6 +314,25 @@ class DataFlowGraph:
         chain = getattr(edge, "condition_chain", None) or []
         return " && ".join([c for c in chain if c])
 
+    def _segment_timing(self, from_signal: str, to_signal: str, edge) -> str | None:
+        """Assignment clock domain, projected through a typed bit edge.
+
+        Typed bit child edges are the same assignment as their parent-level
+        driver; the parent edge is the shared authority for its clock domain.
+        Detection uses node identity/parent links, never id suffix parsing.
+        """
+        timing = getattr(edge, "clock_domain", "") if edge is not None else ""
+        if timing:
+            return timing
+        src = _canonical_node(self.signal_graph, from_signal)
+        dst = _canonical_node(self.signal_graph, to_signal)
+        if src == from_signal and dst == to_signal:
+            return timing
+        for parent_edge in self.signal_graph.get_edges(src, dst):
+            if is_data_edge(parent_edge) and getattr(parent_edge, "clock_domain", ""):
+                return parent_edge.clock_domain
+        return timing
+
     def _build_segment(self, from_signal: str, to_signal: str) -> DataFlowSegment | None:
         """构建段信息 - 返回优先级最高的边
 
@@ -275,7 +368,7 @@ class DataFlowGraph:
             driver=edge.expression if hasattr(edge, "expression") else None,
             condition=self._edge_condition(edge),
             effective_condition=edge.effective_condition if hasattr(edge, "effective_condition") else None,
-            timing=edge.clock_domain if hasattr(edge, "clock_domain") else None,
+            timing=self._segment_timing(from_signal, to_signal, edge),
             assign_type=edge.assign_type if hasattr(edge, "assign_type") else "continuous",
             distance=1,
         )
@@ -318,7 +411,7 @@ class DataFlowGraph:
                     driver=edge.expression if hasattr(edge, "expression") else None,
                     condition=self._edge_condition(edge),
                     effective_condition=edge.effective_condition if hasattr(edge, "effective_condition") else None,
-                    timing=edge.clock_domain if hasattr(edge, "clock_domain") else None,
+                    timing=self._segment_timing(from_signal, to_signal, edge),
                     assign_type=edge.assign_type if hasattr(edge, "assign_type") else "continuous",
                     distance=1,
                 )
@@ -366,6 +459,19 @@ class DataFlowGraph:
             if self._expandable(current, nxt, target, cutoff):
                 current[nxt] = edge
                 stack.append(iter(graph.edges(nxt)))
+            elif self._depth_pruned(current, nxt, target, cutoff):
+                # P222 A04: the only reason this branch was pruned is the
+                # depth term, so the search is incomplete.  Mark it (never
+                # for the target/seen disjuncts, which are not truncation).
+                state.note("max_depth_reached")
+
+    @staticmethod
+    def _depth_pruned(
+        current: dict, nxt: str, target: str, cutoff: int
+    ) -> bool:
+        """The branch was pruned solely by the depth term (A04 truncation)."""
+        return (len(current) - 1 >= cutoff
+                and target not in current and nxt != target)
 
     @staticmethod
     def _next_unvisited_edge(
@@ -436,17 +542,9 @@ class DataFlowGraph:
 
             [P158.1] BIT_SELECT 是**结构边**: 只用于**位展开** (端点归一化),
             不作为数据路径的段。所以这里查的是**全图**, 而不是数据边视图。
+            [P217 I01] 复用唯一共享展开 helper。
             """
-            children = []
-            # BIT_SELECT 边的方向是: child → parent (如 byte_data[3:0] → byte_data)
-            # 所以我们需要找 signal 的前驱中有 BIT_SELECT 边的
-            if signal not in full_graph.nodes():
-                return children
-            for pred in full_graph.predecessors(signal):
-                edge = full_graph.get_edge(pred, signal)
-                if edge and edge.kind.name == "BIT_SELECT":
-                    children.append(pred)
-            return children
+            return bit_select_expand(full_graph, signal)
 
         # 获取总线的**位成员节点** (如 top.byte_data → top.byte_data[3:0])
         def _get_bit_select_members(signal):
@@ -460,14 +558,7 @@ class DataFlowGraph:
             让数据路径的**段**全部是数据边 (DRIVER/CONNECTION);
             BIT_SELECT 本身不作为路径的一段 (契约 §2.2)。
             """
-            members = []
-            if signal not in full_graph.nodes():
-                return members
-            for pred in full_graph.predecessors(signal):
-                edge = full_graph.get_edge(pred, signal)
-                if edge and edge.kind.name == "BIT_SELECT":
-                    members.append(pred)
-            return members
+            return bit_select_expand(full_graph, signal)
 
         # [FIX] 处理 struct 成员访问,如 pkt1.data → pkt2.data
         def _get_struct_parent_and_member(signal):
@@ -885,6 +976,7 @@ class DataFlowGraph:
         # Endpoint fidelity: parent/BIT_SELECT alternative targets must not be
         # reported as if they reached the requested destination.
         paths = [p for p in paths if p and p[-1] == to_signal]
+        paths = _dedup_parent_bit_paths(self.signal_graph, paths)
 
         budget_fields = {
             "truncated": state.truncated,
@@ -898,7 +990,7 @@ class DataFlowGraph:
             return DataFlowResult(
                 from_signal=from_signal,
                 to_signal=to_signal,
-                is_reachable=None if state.hard_truncated else False,
+                is_reachable=None if state.truncated else False,
                 paths_count=0,
                 **budget_fields,
             )
@@ -1005,9 +1097,13 @@ class DataFlowGraph:
         # path.  Count REG boundaries after the source; this keeps
         # input-port → 2-stage synchronizer at 2 while REG → REG is 1.
         reg_count = 0
+        seen_regs = set()
         for node_id in path[1:]:
-            node = self.signal_graph.get_node(node_id)
-            if node and node.kind.name == "REG":
+            canonical = _canonical_node(self.signal_graph, node_id)
+            node = self.signal_graph.get_node(canonical)
+            if (node and node.kind.name == "REG"
+                    and canonical not in seen_regs):
+                seen_regs.add(canonical)
                 reg_count += 1
 
         # 3. 算 stage breakdown (复用 detect_pipeline)
@@ -1059,10 +1155,8 @@ class DataFlowGraph:
         for _i, seg in enumerate(segments):
             # 这个 segment 的 stage = to_signal (终点) 所属的 stage
             # 起点可能是 stage N, 终点可能是 stage N (组合) or stage N+1 (REG boundary)
-            from_node = self.signal_graph.get_node(seg.from_signal)
-            to_node = self.signal_graph.get_node(seg.to_signal)
-            from_kind = from_node.kind.name if from_node else "?"
-            to_kind = to_node.kind.name if to_node else "?"
+            from_kind = _effective_kind(self.signal_graph, seg.from_signal)
+            to_kind = _effective_kind(self.signal_graph, seg.to_signal)
 
             from_stage = reg_to_stage.get(seg.from_signal)
             to_stage = reg_to_stage.get(seg.to_signal)

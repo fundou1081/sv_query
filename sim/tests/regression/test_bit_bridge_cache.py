@@ -60,7 +60,10 @@ class TestModeSwitchEndToEnd:
         monkeypatch.setenv("SVQ_BIT_BRIDGE", "full")
         _, g_full = _build(monkeypatch, tmp_path)
         n_full = len(g_full.nodes())
-        assert n_full > n_one, (n_one, n_full)
+        # [P215.6 F3b re-pin] typed_applicability is the single bit producer:
+        # both bridge modes materialize the same typed bits, so graph shape is
+        # identical; the cache still separates the two mode entries below.
+        assert n_full == n_one, (n_one, n_full)
         assert n_full >= 20, n_full
 
         monkeypatch.setenv("SVQ_BIT_BRIDGE", "one")

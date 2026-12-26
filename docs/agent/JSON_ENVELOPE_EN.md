@@ -39,9 +39,11 @@ carry `ok`.
 ## Error placement
 
 - operational failure: `rc=1`, `ok=false`, top-level/structured `error_code`;
-- hybrid business failure: `rc=0`, `ok=false`, `errors[].error_code` (for
-  `drivers`/`loads`/`trace evidence`/`trace profile` unknown targets),
-  typically `E_SIGNAL_NOT_FOUND`;
+- hybrid business failure: `rc=0`, `ok=false`, top-level `error_code` mirroring
+  `errors[0].error_code` (for `drivers`/`loads`/`trace evidence`/`trace profile`):
+  `E_SIGNAL_NOT_FOUND` for an unknown target, `E_SIGNAL_AMBIGUOUS` for an
+  ambiguous relative name. Both codes are inside the closed four-command
+  allowlist; strict commands return `rc=1` for ambiguity;
 - check both `ok` and `error_code`; exit code alone is not the contract.
 
 ## Recovery metadata
@@ -62,9 +64,29 @@ Usage failures with `--json` include additive recovery fields:
 ```
 
 `sv_query.cli._recovery` maps `E_USAGE`, `E_SIGNAL_NOT_FOUND`,
-`E_FILE_NOT_FOUND`, `E_FILELIST_NOT_FOUND`, `E_ELABORATION_FAILED`,
-`E_SNAPSHOT_NO_MIG` and `E_UNSUPPORTED_OP` to recovery guidance. They are
+`E_SIGNAL_AMBIGUOUS`, `E_FILE_NOT_FOUND`, `E_FILELIST_NOT_FOUND`,
+`E_ELABORATION_FAILED`, `E_SNAPSHOT_NO_MIG`, `E_SNAPSHOT_NOT_FOUND` and
+`E_UNSUPPORTED_OP` to recovery guidance. `E_SNAPSHOT_NOT_FOUND` is
+`retryable=false` and is one code for snapshot list/compare/delete,
+`--from-snapshot`, and live `GraphSession`/`session --serve`. They are
 additive; existing `ok`/`error`/`error_code` semantics do not change.
+
+## Consistency checks (`verify consistency`)
+
+- accepted **input tokens** (canonical order): `reciprocity,bit,connection`;
+  the `bit` check produces a result row whose `check` name is `bit_mapping`;
+- absent `--checks` / request key: all three checks; session `checks: []` /
+  `null` and CLI `--checks ""` verify nothing →
+  `verified=false`, `coverage_complete=false`, `checks=[]`;
+- CLI has no JSON-typed option: `--checks "[]"` / `--checks null` are literal
+  unknown tokens → `unknown` rows, not empty;
+- unknown check names are `unknown` rows (not an operational error; `ok=true`,
+  `verified=false`);
+- `params.checks` echoes the canonicalised request input tokens (e.g.
+  `--checks bit` → `["bit"]`), never result-row names;
+- CLI and session embed the same parser/summary formula (P223 B12).
+- Ambiguity / unresolved `--signal` remains a structured failure (`rc=1`) with
+  `E_SIGNAL_AMBIGUOUS` / `E_SIGNAL_NOT_FOUND`.
 
 ## Unknown vs false
 

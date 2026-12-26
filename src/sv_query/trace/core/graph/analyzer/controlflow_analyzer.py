@@ -338,6 +338,10 @@ class ControlFlowAnalyzer:
                         "(reset/clock branch has no data DRIVER edge; "
                         "condition from timing edge)")
 
+    @staticmethod
+    def _canon_cond(text: str) -> str:
+        return (text or "").replace(" ", "")
+
     def _check_warnings(self, result: ControlFlowAnalysis):
         """Warn on contradictions, but recognize legal if/else mutex branches.
 
@@ -346,19 +350,38 @@ class ControlFlowAnalyzer:
         per-source grouping would miss the `reset` vs `!reset` pair.
         """
         conds = [c for cd in result.conditioned_drivers for c in cd.conditions]
-        if len(conds) == 2:
-            c1, c2 = conds
-            if (self._is_negation(c1.expr, c2.expr)
-                    and self._is_simple_identifier_pair(c1.expr, c2.expr)):
-                result.warnings.append(
-                    f"[Mutex] if/else 互斥分支: {c1.expr} vs {c2.expr} (合法设计, 非矛盾)")
-            elif self._is_negation(c1.expr, c2.expr):
-                result.warnings.append(f"矛盾条件检测: {c1.expr} vs {c2.expr}")
-            return
-        for i, c1 in enumerate(conds):
-            for c2 in conds[i + 1:]:
-                if self._is_negation(c1.expr, c2.expr):
-                    result.warnings.append(f"矛盾条件检测: {c1.expr} vs {c2.expr}")
+        # P222 A02: de-duplicate condition expressions first so an identical
+        # repeated arm is never paired with itself, then classify every
+        # distinct unordered pair with one rule.
+        unique: list = []
+        seen_exprs: set[str] = set()
+        for c in conds:
+            expr = self._canon_cond(c.expr)
+            if expr in seen_exprs:
+                continue
+            seen_exprs.add(expr)
+            unique.append(c)
+        mutex_keys: set[tuple[str, str]] = set()
+        contradiction_keys: set[tuple[str, str]] = set()
+        for i, c1 in enumerate(unique):
+            for c2 in unique[i + 1:]:
+                if not self._is_negation(c1.expr, c2.expr):
+                    continue
+                ea = self._canon_cond(c1.expr)
+                eb = self._canon_cond(c2.expr)
+                key: tuple[str, str] = (ea, eb) if ea <= eb else (eb, ea)
+                if self._is_simple_identifier_pair(c1.expr, c2.expr):
+                    if key in mutex_keys:
+                        continue
+                    mutex_keys.add(key)
+                    result.warnings.append(
+                        f"[Mutex] if/else 互斥分支: {c1.expr} vs {c2.expr} (合法设计, 非矛盾)")
+                else:
+                    if key in contradiction_keys:
+                        continue
+                    contradiction_keys.add(key)
+                    result.warnings.append(
+                        f"矛盾条件检测: {c1.expr} vs {c2.expr}")
 
     def _is_simple_identifier_pair(self, expr1: str, expr2: str) -> bool:
         """检查两个表达式是否都是简单标识符 (a vs !a 形式)
@@ -382,19 +405,20 @@ class ControlFlowAnalyzer:
         return id1 is not None and id2 is not None and id1 == id2
 
     def _is_negation(self, expr1: str, expr2: str) -> bool:
-        """检查两个表达式是否互为否定"""
+        """P222 A02: complement only.
 
-        # 简化检测: a vs !a
-        def normalize(expr: str) -> str:
-            return expr.replace("!", "").replace(" ", "")
-
-        n1 = normalize(expr1)
-        n2 = normalize(expr2)
-
-        # 检查 !a vs a 或 a vs !a
-        if expr1.startswith("!") and n1 == n2:
-            return True
-        if expr2.startswith("!") and n2 == n1:
-            return True
-
+        ``X`` vs ``X`` is never a negation.  Complement means exactly one
+        operand is the other with a single leading ``!`` after whitespace
+        normalization.  ``!!a`` vs ``a`` and ``!(a&&b)`` vs ``(a&&b)`` are
+        deliberately not reported (conservative: prefer no false
+        contradiction).
+        """
+        n1 = self._canon_cond(expr1)
+        n2 = self._canon_cond(expr2)
+        if n1 == n2:
+            return False
+        if (n1[:1] == "!" and n1[1:2] != "!" and n1[1:2] != "("):
+            return n1[1:] == n2
+        if (n2[:1] == "!" and n2[1:2] != "!" and n2[1:2] != "("):
+            return n2[1:] == n1
         return False

@@ -22,9 +22,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from sv_query.trace.core.graph.dataflow import DataFlowGraph  # noqa: E402
-from sv_query.trace.core.query import session_ops  # noqa: E402
-from sv_query.trace.unified_tracer import UnifiedTracer  # noqa: E402
+# Legacy cases import sv_query lazily inside their case functions so that the
+# P218 matrix dispatch (which must stay independent of sv_query) can run
+# without loading it at module scope.
 
 BIT_SV = """module top(input logic [3:0] a, input logic [3:0] b,
   output logic [7:0] y);
@@ -72,7 +72,8 @@ endmodule
 """
 
 
-def _build_tracer(name: str, source: str) -> UnifiedTracer:
+def _build_tracer(name: str, source: str):
+    from sv_query.trace.unified_tracer import UnifiedTracer
     tracer = UnifiedTracer(sources={f"{name}.sv": source}, log_level="ERROR")
     tracer.build_graph(required_capabilities={"graph", "mig"})
     return tracer
@@ -135,6 +136,7 @@ def _bit_case(tmp: Path) -> dict:
 
 
 def _struct_case(tmp: Path) -> dict:
+    from sv_query.trace.core.query import session_ops
     tracer = _build_tracer("struct", STRUCT_SV)
     sim = _run_verilator(tmp, "struct", STRUCT_SV, STRUCT_TB)
     m = re.search(r"dout=([0-9a-fA-F]{2})", sim)
@@ -158,6 +160,7 @@ def _struct_case(tmp: Path) -> dict:
 
 
 def _latency_case(tmp: Path) -> dict:
+    from sv_query.trace.core.graph.dataflow import DataFlowGraph
     tracer = _build_tracer("lat", LAT_SV)
     sim = _run_verilator(tmp, "lat", LAT_SV, LAT_TB)
     qs = [int(x) for x in re.findall(r"q=([01])", sim)]
@@ -176,7 +179,27 @@ def _latency_case(tmp: Path) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", default="", help="optional JSON report path")
+    parser.add_argument("--matrix", default="", help="p218 differential table")
+    parser.add_argument("--check-table", action="store_true")
+    parser.add_argument("--regenerate", action="store_true")
+    parser.add_argument("--justify", default="")
     args = parser.parse_args(argv)
+    if args.matrix == "p218":
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "p218_oracle_gen", ROOT / "tools/p218_oracle_gen.py")
+        gen = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gen)
+        passthrough = []
+        if args.check_table:
+            passthrough.append("--check-table")
+        if args.out:
+            passthrough.extend(["--out", args.out])
+        if args.regenerate:
+            passthrough.append("--regenerate")
+        if args.justify:
+            passthrough.extend(["--justify", args.justify])
+        return gen.main(passthrough)
     if shutil.which("verilator") is None:
         print("verilator not found", file=sys.stderr)
         return 2

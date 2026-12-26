@@ -35,13 +35,31 @@
 # 难以归因回归。已单独记录, 建议 Step 4b 处理。
 # ==============================================================================
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable
 
 from ..ast_utils import kind_matches, unwrap
+from ..graph.conditional_branch import destination_is_selected, mark_conditional_branch
+from ..graph.endpoints import RepeatRef
 from ..graph.models import EdgeKind, NodeKind, TraceNode
 from ..semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver
-from ..semantic.scope_resolver import ScopeContext, resolve_expr
+from ..semantic.layout_resolver import (
+    STATUS_NOT_DECLARED,
+    apply_port_layout,
+    apply_ref_layout,
+    port_layout,
+    repair_known_layout,
+    signal_layout,
+)
+from ..semantic.scope_resolver import RefMeta, ScopeContext, resolve_expr
+from ._common import (
+    conditional_core,
+    system_cast_name,
+    ternary_arm_conditions,
+    ternary_branch_signals,
+    ternary_constant_branches,
+    trailing_bit_slice,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -72,50 +90,246 @@ class AssignHelpers:
 
 
 def _assignment_location(assign, h):
+    from ..assignment_source import assignment_source_location
+    return assignment_source_location(h.adapter, assign)
+
+
+def _single_lhs_ref(lhs, ctx) -> DriverRef | None:
+    """Return the one resolved LHS ref, or None for concat/unsupported LHS."""
+    if lhs is None:
+        return None
+    resolved = resolve_expr(lhs, ctx)
+    if len(resolved.ref_meta) != 1:
+        return None
+    return DriverRef.from_meta(resolved.ref_meta[0])
+
+
+def _replication_ref(rhs_expr, ctx):
+    # Assignment context may wrap a width-mismatched replication in an
+    # implicit Conversion (wider/truncated destination).  The conversion is
+    # transparent for identity; explicit signed/unsigned casts stay Calls and
+    # are refused here until they get their own policy.
+    rhs_expr = unwrap(rhs_expr)
+    if not kind_matches(rhs_expr, "Replication"):
+        return None
+    concat = getattr(rhs_expr, "concat", None)
+    operands = getattr(concat, "operands", None) or []
+    if len(operands) != 1:
+        return None
+    operand = unwrap(operands[0])
+    if not kind_matches(operand, "NamedValue", "IdentifierName",
+                        "RangeSelect", "ElementSelect"):
+        return None
+    resolved = resolve_expr(operand, ctx)
+    if len(resolved.ref_meta) != 1:
+        return None
+    ref = resolved.ref_meta[0]
+    if ref.dynamic or ref.array_element:
+        return None
+    # A whole multidimensional packed value has no flat bit identity yet; its
+    # RefMeta width is only the outer dimension, so binding a repeat would
+    # silently build the wrong number of bits.  Explicit element/range selects
+    # (select is not None) keep their declared selection.
+    if getattr(ref, "packed_dims", 1) > 1 and ref.select is None:
+        return None
+    return ref
+
+
+def _repeat_bounds(ref, result):
+    if ref.select is not None:
+        msb = getattr(ref.select, "msb", None)
+        lsb = getattr(ref.select, "lsb", None)
+        return (msb, lsb) if msb is not None and lsb is not None else None
+    if ref.width is not None:
+        return int(ref.width[0]), int(ref.width[1])
+    node = next((n for n in result.nodes if n.id == ref.id), None)
+    width = getattr(node, "width", None)
+    if not isinstance(width, (tuple, list)) or len(width) < 2:
+        return None
+    return int(width[0]), int(width[1])
+
+
+def _repeat_count(rhs_expr):
+    rhs_expr = unwrap(rhs_expr)
+    count = getattr(getattr(rhs_expr, "count", None), "value", None)
     try:
-        loc = h.adapter.get_source_location(assign)
-    except Exception:
+        repeat = int(count)
+    except (TypeError, ValueError):
         return None
-    if not loc or not loc[0]:
+    return repeat if repeat >= 1 else None
+
+
+def _replication_endpoint(rhs_expr, resolved, result, ctx):
+    ref = _replication_ref(rhs_expr, ctx)
+    if ref is None:
         return None
-    from ..assignment_source import disk_line
-    from ..graph.models import SourceLocation
-    line = disk_line(h.adapter, loc[0], loc[1])
-    return SourceLocation(file=loc[0], line_start=line, line_end=line,
-                          column=loc[2])
+    bounds = _repeat_bounds(ref, result)
+    repeat = _repeat_count(rhs_expr)
+    if bounds is None or repeat is None:
+        return None
+    return RepeatRef(ref.base_id or ref.id, bounds[0], bounds[1], repeat)
+
+
+def _driver_for_edge(edge, ref, resolved, dst_ref, segments=()):
+    """Build (driver, src_ref) for one edge; None = not attributable."""
+    if ref is not None:
+        src_ref = DriverRef.from_meta(ref)
+        driver = ResolvedDriver(
+            dst=edge.dst, dst_ref=dst_ref, refs=(src_ref,),
+            condition=edge.condition, source_text=resolved.source_text,
+            direct_copy=resolved.direct, segments=segments,
+        )
+        return driver, src_ref
+    if edge.src in resolved.constants:
+        driver = ResolvedDriver(
+            dst=edge.dst, dst_ref=dst_ref, constants=(edge.src,),
+            condition=edge.condition, source_text=resolved.source_text,
+            direct_copy=True, segments=segments)
+        return driver, None
+    return None
+
+
+def _edge_resolved_ref(edge, meta, resolved, result):
+    ref = meta.get(edge.src)
+    if ref is not None:
+        return ref
+    candidates = [m for m in resolved.ref_meta
+                  if m.dynamic and m.array_element
+                  and m.base_id == edge.src and m.id != edge.src]
+    if len(candidates) != 1:
+        return None
+    ref = candidates[0]
+    edge.src = ref.id
+    existing = _existing_node(result, ref.id)
+    if existing is None:
+        result.nodes.append(TraceNode(
+            id=ref.id, name=ref.id, module=result.nodes[0].module
+            if result.nodes else "", kind=NodeKind.SIGNAL, width=ref.width,
+            is_signed=ref.signed))
+    else:
+        repair_known_layout(existing, ref.width, ref.signed)
+    return ref
+
+
+_RETARGETABLE_SELECT_KINDS = frozenset({"bit", "range"})
+
+
+def _select_is_concretely_retargetable(dst_ref) -> bool:
+    """The resolved LHS select is a concrete numeric bit/range."""
+    select = getattr(dst_ref, "select", None)
+    if not select or len(select) < 3:
+        return False
+    if select[0] not in _RETARGETABLE_SELECT_KINDS:
+        return False
+    return isinstance(select[1], int) and isinstance(select[2], int)
+
+
+def _retargetable_resolved_id(edge, driver, dst_ref):
+    """P222 A07: the concrete destination id a driver edge may be moved to.
+
+    Only the audited class is retargetable: the RHS is unresolved (driver
+    carries an ``unsupported`` reason), the resolved LHS select is concrete
+    numeric, the resolved id differs from the raw id, and it is not a
+    synthesized child of an already-concrete destination.  A literal-RHS
+    assignment (``y[P]=a[4]``) resolves its driver and therefore keeps its
+    already-correct typed child; a symbolic range (``select=('range',None,2)``)
+    is never retargetable.
+    """
+    if driver is None or dst_ref is None:
+        return None
+    if not getattr(driver, "unsupported", ""):
+        return None
+    if not _select_is_concretely_retargetable(dst_ref):
+        return None
+    resolved_id = getattr(dst_ref, "id", "")
+    if not resolved_id or resolved_id == edge.dst:
+        return None
+    # A synthesized child of an already-concrete destination (e.g. a concat
+    # per-bit edge ``top.z[7:4][0]``) already belongs to that destination;
+    # never move it up onto the parent (that would duplicate slice edges).
+    if edge.dst[:len(resolved_id) + 1] == resolved_id + "[":
+        return None
+    return resolved_id
+
+
+def _drop_orphan_node(result, node_id) -> None:
+    """Remove a placeholder destination that no edge references any more."""
+    if any(e.src == node_id or e.dst == node_id for e in result.edges):
+        return
+    # A surviving child (``node.parent == node_id``) keeps the node alive even
+    # when no edge mentions it (P222 B22); dropping it would orphan the parent ref.
+    if any(getattr(n, "parent", None) == node_id for n in result.nodes):
+        return
+    result.nodes[:] = [n for n in result.nodes if n.id != node_id]
+
+
+def _retarget_resolved_destination(edge, driver, dst_ref, result, module_name):
+    """P222 A07: move an unresolved-RHS DRIVER edge to its typed destination."""
+    resolved_id = _retargetable_resolved_id(edge, driver, dst_ref)
+    if resolved_id is None:
+        return None
+    if not any(n.id == resolved_id for n in result.nodes):
+        result.nodes.append(TraceNode(
+            id=resolved_id, name=_relative_id(resolved_id, module_name),
+            module=module_name, kind=NodeKind.SIGNAL,
+            width=tuple(dst_ref.width) if dst_ref.width else None,
+            is_signed=dst_ref.signed))
+    return replace(driver, dst=resolved_id)
 
 
 def _attach_driver_contract(assign, module, module_name, genvar_ctx,
                            result, start: int, *, h) -> None:
-    """P212.4 bridge: attach typed driver metadata to existing edges."""
-    import os
-    if os.environ.get("SVQ_TYPED_DRIVER") != "1":
-        return
-    _lhs, rhs_expr = _extract_assign_lr(assign)
+    """Attach ResolvedDriver metadata to existing assign edges.
+
+    Endpoint writing belongs to EndpointBinder (P215.2.3). This function
+    only attaches the semantic driver used by that pass.
+    """
+    lhs, rhs_expr = _extract_assign_lr(assign)
     if rhs_expr is None:
         return
-    resolved = resolve_expr(
-        rhs_expr, ScopeContext.from_legacy_ctx(module_name, genvar_ctx, module))
+    ctx = ScopeContext.from_legacy_ctx(module_name, genvar_ctx, module)
+    resolved = resolve_expr(rhs_expr, ctx)
+    dst_ref = _single_lhs_ref(lhs, ctx)
+    repeat = _replication_endpoint(rhs_expr, resolved, result, ctx)
+    segments = ({"kind": "repeat", "base_id": repeat.signal_id,
+                 "msb": repeat.msb, "lsb": repeat.lsb,
+                 "count": repeat.count},) if repeat is not None else ()
     meta = {m.id: m for m in resolved.ref_meta}
     for edge in result.edges[start:]:
         if edge.kind != EdgeKind.DRIVER:
             continue
-        ref = meta.get(edge.src)
-        if ref is not None:
+        ref = _edge_resolved_ref(edge, meta, resolved, result)
+        built = _driver_for_edge(edge, ref, resolved, dst_ref, segments)
+        if built is not None:
+            driver, _src_ref = built
+            if driver.dst_ref is None:
+                driver = ResolvedDriver(
+                    dst=driver.dst, refs=driver.refs,
+                    constants=driver.constants,
+                    condition=driver.condition,
+                    source_text=driver.source_text,
+                    direct_copy=driver.direct_copy,
+                    unsupported="lhs_not_single_ref",
+                    segments=driver.segments)
+        elif repeat is not None:
             driver = ResolvedDriver(
-                dst=edge.dst,
-                refs=(DriverRef.from_meta(ref),),
-                condition=edge.condition,
-                source_text=resolved.source_text,
-                direct_copy=not resolved.branches,
-            )
-        elif edge.src and (edge.src[0].isdigit() or edge.src.startswith("'")):
-            driver = ResolvedDriver(
-                dst=edge.dst, constants=(edge.src,),
-                condition=edge.condition, source_text=resolved.source_text,
-                direct_copy=True)
+                dst=edge.dst, dst_ref=dst_ref, condition=edge.condition,
+                source_text=resolved.source_text, segments=segments)
         else:
-            continue
+            driver = ResolvedDriver(
+                dst=edge.dst, dst_ref=dst_ref, condition=edge.condition,
+                source_text=resolved.source_text,
+                unsupported="unresolved_source")
+        retargeted = _retarget_resolved_destination(
+            edge, driver, dst_ref, result, module_name)
+        if retargeted is not None:
+            old_dst = edge.dst
+            if edge.extra is None:
+                edge.extra = {}
+            edge.extra["retargeted_from"] = old_dst
+            edge.dst = retargeted.dst
+            driver = retargeted
+            _drop_orphan_node(result, old_dst)
         attach_resolved_driver(edge, driver)
 
 
@@ -175,6 +389,36 @@ def _handle_concat_assign(assign, raw_lhs, raw_rhs, module, result, module_name,
     if raw_lhs is None or raw_rhs is None:
         return False
     lhs_ir, rhs_ir = _concat_roots(raw_lhs, raw_rhs)
+    if lhs_ir.op == "Concat" and rhs_ir.op != "Concat":
+        # A function-call RHS has no concat IR layout and stays the P215.3.3c
+        # synthetic placeholder boundary (handled by _handle_call_assign).
+        if rhs_ir.op == "Call":
+            return False
+        from .concat_materialize import materialize_concat_lhs_nonconcat
+        if materialize_concat_lhs_nonconcat(raw_lhs, raw_rhs, module_name, result):
+            return True
+        # incompatible/dynamic LHS concat: explicit unknown, no fabrication.
+        # Keep declared destination identities but mark them refused so a bit
+        # query maps to unresolved_layout (never a synthetic exact node).
+        for op in (getattr(raw_lhs, "operands", None)
+                   or getattr(raw_lhs, "expressions", None) or ()):
+            name = h.get_signal(op) if not isinstance(op, str) else None
+            if not name:
+                continue
+            dst_id = f"{module_name}.{name}"
+            width, signed = _declared_layout(h, module, name)
+            _install_destination_node(result, dst_id, name, module_name,
+                                      width, signed,
+                                      preserve_existing=False)
+            node = _existing_node(result, dst_id)
+            if node is not None:
+                node.extra["layout_source"] = "unknown"
+        result.unknowns.append({
+            "kind": "concat_layout", "module": module_name,
+            "lhs": str(raw_lhs), "rhs": str(raw_rhs),
+            "reason": "concat LHS width mismatch/dynamic/unsupported",
+        })
+        return True
     if lhs_ir.op != "Concat" or rhs_ir.op != "Concat":
         return False
     # 提取 LHS 拼接中的所有位选信号
@@ -239,6 +483,8 @@ def _handle_concat_assign(assign, raw_lhs, raw_rhs, module, result, module_name,
             h.append_edge(result, src=src_id, dst=dst_id,
                           kind=EdgeKind.DRIVER, assign_type="continuous",
                           expression="")
+        from .concat_materialize import materialize_concat_pair
+        materialize_concat_pair(raw_lhs, raw_rhs, module_name, result)
         if raw_lhs is not None:
             lst = h.get_signal(raw_lhs)
             if lst and raw_rhs is not None:
@@ -276,7 +522,7 @@ def _handle_concat_assign(assign, raw_lhs, raw_rhs, module, result, module_name,
                     name=lhs_name,
                     module=module_name,
                     kind=NodeKind.SIGNAL,
-                    width=(1, 0),
+                    width=None,
                 )
             )
 
@@ -304,7 +550,7 @@ def _handle_concat_assign(assign, raw_lhs, raw_rhs, module, result, module_name,
                         name=rhs_sig,
                         module=module_name,
                         kind=NodeKind.SIGNAL,
-                        width=(1, 0),
+                        width=None,
                     )
                 )
             # [V4] factory 统一入口
@@ -325,26 +571,39 @@ def _handle_concat_assign(assign, raw_lhs, raw_rhs, module, result, module_name,
 
 
 
+def _is_whole_declaration_destination(raw_lhs, lhs: str, result, module_name: str) -> bool:
+    """True when ``lhs`` is one whole non-port declaration (P215.3.3c claim).
+
+    Bool-only by design: the caller keeps its existing per-handler placeholder
+    policy for the non-claimed shapes (selected/element/port/concat), so no
+    distinct reason enum is threaded. A ``lhs`` with a trailing select is
+    rejected via the shared ``trailing_bit_slice`` helper (same boundary 5d
+    uses) as a defense against a select-shaped canonical name.
+    """
+    if not lhs or raw_lhs is None:
+        return False
+    if trailing_bit_slice(lhs):
+        return False
+    if kind_matches(raw_lhs, "Concatenation", "AssignmentPattern"):
+        return False
+    if kind_matches(raw_lhs, "RangeSelect", "ElementSelect"):
+        return False
+    existing = _existing_node(result, f"{module_name}.{lhs}")
+    if existing is not None and getattr(existing, "is_port", False):
+        return False
+    return True
+
+
 def _handle_call_assign(assign, raw_lhs, raw_rhs, module, result, module_name, genvar_ctx: dict | None = None, *, h: 'AssignHelpers') -> bool:
     """[REFACTOR 2026-06-26] 5b: 处理 RHS 是 CallExpression (函数调用)."""
     if not (raw_rhs and hasattr(raw_rhs, "kind") and "Call" in str(raw_rhs.kind)):
         return False
-    # 先创建 LHS 节点(函数调用的目标)
-    lhs_name = None
-    if raw_lhs:
-        lhs_name = h.get_signal(raw_lhs)
-        if lhs_name:
-            dst_node_id = f"{module_name}.{lhs_name}"
-            if dst_node_id not in [n.id for n in result.nodes]:
-                result.nodes.append(
-                    TraceNode(
-                        id=dst_node_id,
-                        name=lhs_name,
-                        module=module_name,
-                        kind=NodeKind.SIGNAL,
-                        width=(1, 0),
-                    )
-                )
+    if system_cast_name(raw_rhs) is not None:
+        return False  # value conversion, not a user function invocation
+    # 5b destination identity/layout: same canonical path as normal assign 5d.
+    lhs_name, _rhs, _rhs_expr, _dst = _prepare_lhs_and_dst(
+        assign, module, result, module_name, genvar_ctx, h=h,
+        call_destination=True, raw_lhs=raw_lhs)
     # 调用 _handle_invocation,传入 lhs_name 作为目标
     h.handle_invocation(raw_rhs, {}, module, module_name, result, lhs_name)
     # [REFACTOR 2026-08-07 A计划] 函数调用赋值: assign y = func(a,b);
@@ -372,7 +631,10 @@ def _handle_binary_invocation_assign(assign, raw_lhs, raw_rhs, module, result, m
     invocations_found = h.find_invocations(raw_rhs)
     if not invocations_found:
         return False
-    lhs_name = h.get_signal(raw_lhs) if raw_lhs else None
+    # 5c destination identity/layout: same authority as 5b (P215.3.3c).
+    lhs_name, _rhs, _rhs_expr, _dst = _prepare_lhs_and_dst(
+        assign, module, result, module_name, genvar_ctx, h=h,
+        call_destination=True, raw_lhs=raw_lhs)
     for invocation in invocations_found:
         h.handle_invocation(invocation, {}, module, module_name, result, lhs_name)
     # [REFACTOR 2026-08-07 A计划] 二元+函数调用赋值: assign y = a & func(b);
@@ -391,38 +653,238 @@ def _handle_normal_assign(assign, module, result, module_name, genvar_ctx: dict 
     控制流 (~14 行)。每个 helper 自带 docstring 记录原位置与行为契约,
     行为 1:1 一致, 探针 byte-identical 验证。
     """
+    raw_lhs, raw_rhs = _extract_assign_lr(assign)
     lhs, rhs, rhs_expr, dst_node_id = _prepare_lhs_and_dst(
         assign, module, result, module_name, genvar_ctx, h=h,
+        raw_lhs=raw_lhs,
     )
     if not (lhs and (rhs or rhs_expr is not None)):
         return
     rhs_signals, has_conditional, check_expr, ternary_condition, expr_str = _resolve_rhs_signals(
         rhs_expr, rhs, module, genvar_ctx, h=h,
     )
+    ref_meta = _ref_meta_map(rhs_expr, module, module_name, genvar_ctx)
     if has_conditional:
+        queue_selected = destination_is_selected(raw_lhs)
         _build_ternary_edge_signals(
             check_expr, rhs_signals, ternary_condition, expr_str,
-            dst_node_id, module_name, module, result, genvar_ctx, h=h,
+            dst_node_id, module_name, module, result, genvar_ctx,
+            destination_selected=queue_selected, h=h, ref_meta=ref_meta,
         )
     else:
         _build_simple_edge_signals(
             rhs_signals, ternary_condition, expr_str, rhs_expr,
-            dst_node_id, module_name, module, result, h=h,
+            dst_node_id, module_name, module, result, h=h, ref_meta=ref_meta,
         )
+    # P215.4d M1: a concat RHS materializes canonical declared destination
+    # bits and shared literal/signal facts (one concat plan authority).
+    if raw_rhs is not None:
+        from .concat_materialize import materialize_concat_rhs
+        materialize_concat_rhs(raw_rhs, dst_node_id, module_name, result)
     # [REFACTOR 2026-08-07 A计划] 从完整 rhs 构建表达式树 (assign y = rhs)
     # rhs_expr 是完整 semantic 表达式，.syntax 建整棵树（含三元/嵌套运算）
     if lhs and rhs_expr is not None:
         h.store_expr_tree(lhs, rhs_expr, module_name, result, genvar_ctx=genvar_ctx)
 
 
-def _prepare_lhs_and_dst(assign, module, result, module_name, genvar_ctx, *, h: 'AssignHelpers'):
+def _declared_layout(h, module, name):
+    """Authoritative semantic width/signedness from the shared layout resolver.
+
+    A trailing select/element reference is not a whole declaration key; selected
+    refs get their own ``RefMeta`` from the per-leaf walk (P215.3.2e) and this
+    helper is whole-declaration-only.  The trailing parser stays display-only.
+    """
+    return signal_layout(h.adapter, module, name)
+
+
+def _relative_id(node_id: str, module_name: str) -> str:
+    """Strip a leading ``module_name.`` using a structural slice compare."""
+    prefix = module_name + "."
+    return node_id[len(prefix):] if node_id[:len(prefix)] == prefix else node_id
+
+
+def _ref_meta_map(rhs_expr, module, module_name, genvar_ctx) -> dict[str, RefMeta]:
+    """Per-leaf ``RefMeta`` keyed by module-relative ref id."""
+    if rhs_expr is None:
+        return {}
+    ctx = ScopeContext.from_legacy_ctx(module_name, genvar_ctx, module)
+    resolved = resolve_expr(rhs_expr, ctx)
+    out: dict[str, RefMeta] = {}
+    for meta in resolved.ref_meta:
+        out.setdefault(_relative_id(meta.id, module_name), meta)
+    return out
+
+
+def _ensure_node_for(result, module_name: str):
+    """Node factory used by ``apply_ref_layout`` to materialize parents."""
+    def ensure(node_id: str, _meta: RefMeta):
+        node = _existing_node(result, node_id)
+        if node is None:
+            node = TraceNode(id=node_id,
+                             name=_relative_id(node_id, module_name),
+                             module=module_name, kind=NodeKind.SIGNAL,
+                             width=None)
+            result.nodes.append(node)
+        return node
+    return ensure
+
+
+def _source_select_meta(meta: RefMeta | None) -> RefMeta | None:
+    """Only selected refs use the per-leaf fact for node creation.
+
+    Whole declarations keep the single declaration-layout path so the P215.3.3b
+    explicit-unknown contract (adapter map miss -> None) is preserved.
+    """
+    if meta is None:
+        return None
+    if meta.select is not None or meta.parents:
+        return meta
+    return None
+
+
+def _apply_source_layout(result, module_name: str, src_node_id: str,
+                         meta: RefMeta | None) -> None:
+    """Apply a per-leaf semantic fact through the sole writer."""
+    if meta is None:
+        return
+    node = _existing_node(result, src_node_id)
+    if node is None:
+        node = TraceNode(id=src_node_id,
+                         name=_relative_id(src_node_id, module_name),
+                         module=module_name, kind=NodeKind.SIGNAL, width=None)
+        result.nodes.append(node)
+    apply_ref_layout(node, meta, ensure_node=_ensure_node_for(result, module_name))
+
+
+def _ensure_source_node(result, module_name, rhs_name, ref_meta, h, module) -> str:
+    """Create/repair one RHS source node; selected refs use the sole writer."""
+    src_node_id = f"{module_name}.{rhs_name}"
+    meta = _source_select_meta((ref_meta or {}).get(rhs_name))
+    if meta is not None:
+        _apply_source_layout(result, module_name, src_node_id, meta)
+        return src_node_id
+    width, signed = _declared_layout(h, module, rhs_name)
+    existing = _existing_node(result, src_node_id)
+    if existing is None:
+        result.nodes.append(TraceNode(
+            id=src_node_id, name=rhs_name, module=module_name,
+            kind=NodeKind.SIGNAL, width=width, is_signed=signed))
+    else:
+        repair_known_layout(existing, width, signed)
+    return src_node_id
+
+
+def _selected_destination_meta(raw_lhs, h, module, module_name, genvar_ctx):
+    """Return the semantic fact for a selected 5d LHS, or None.
+
+    Whole declarations keep the declaration-layout path; a declared-port base
+    keeps the P215.3.3d authority (no element repair).
+    """
+    if raw_lhs is None:
+        return None
+    ctx = ScopeContext.from_legacy_ctx(module_name, genvar_ctx, module)
+    resolved = resolve_expr(raw_lhs, ctx)
+    if len(resolved.ref_meta) != 1:
+        return None
+    meta = resolved.ref_meta[0]
+    if meta.select is None:
+        return None
+    base = meta.base_id or ""
+    rel_base = _relative_id(base, module_name) if base else ""
+    if rel_base:
+        status = port_layout(h.adapter, module, rel_base).status
+        if status != STATUS_NOT_DECLARED:
+            return None
+    return meta
+
+
+def _maybe_apply_selected_destination(result, module_name, dst_node_id,
+                                      raw_lhs, h, module, genvar_ctx,
+                                      call_destination) -> bool:
+    """Apply the selected 5d destination fact; True when it was handled."""
+    if call_destination:
+        return False
+    meta = _selected_destination_meta(
+        raw_lhs, h, module, module_name, genvar_ctx)
+    if meta is None:
+        return False
+    _apply_source_layout(result, module_name, dst_node_id, meta)
+    return True
+
+
+def _existing_node(result, node_id: str):
+    for node in result.nodes:
+        if node.id == node_id:
+            return node
+    return None
+
+
+def _port_kind_for_direction(direction: str | None):
+    if direction == "output":
+        return NodeKind.PORT_OUT
+    if direction == "inout":
+        return NodeKind.PORT_INOUT
+    return NodeKind.PORT_IN
+
+
+def _install_destination_node(result, dst_node_id: str, lhs: str,
+                              module_name: str, width, signed,
+                              *, preserve_existing: bool,
+                              port_result=None) -> None:
+    """Create the destination node, or repair an existing one.
+
+    ``preserve_existing`` keeps a pre-existing node untouched (non-claimed
+    5b/5c placeholder policy); otherwise a known layout repairs None/(1,0)
+    through ``repair_known_layout`` and never overwrites known data.
+
+    When ``port_result`` is a declared-port authority result, a missing
+    destination is created as an ``is_port`` node and an existing one is
+    idempotently re-applied (P215.3.3d; port destinations are not 3.3c claims).
+    """
+    if port_result is not None and port_result.status != STATUS_NOT_DECLARED:
+        existing = _existing_node(result, dst_node_id)
+        if existing is None:
+            node = TraceNode(
+                id=dst_node_id, name=lhs, module=module_name,
+                kind=_port_kind_for_direction(port_result.direction),
+                width=None, is_port=True, is_signed=None)
+            diagnostic = apply_port_layout(node, port_result)
+            if diagnostic is not None:
+                result.unknowns.append(diagnostic)
+            result.nodes.append(node)
+        else:
+            diagnostic = apply_port_layout(existing, port_result)
+            if diagnostic is not None:
+                result.unknowns.append(diagnostic)
+        return
+    existing = _existing_node(result, dst_node_id)
+    if existing is None:
+        result.nodes.append(TraceNode(
+            id=dst_node_id, name=lhs, module=module_name,
+            kind=NodeKind.SIGNAL, width=width, is_signed=signed))
+    elif not preserve_existing:
+        repair_known_layout(existing, width, signed)
+
+
+def _prepare_lhs_and_dst(assign, module, result, module_name, genvar_ctx, *,
+                         h: 'AssignHelpers', call_destination: bool = False,
+                         raw_lhs=None):
     """[Step 4b 2026-08-28] 解构 assign + 准备 dst 节点.
 
-    行为 1:1 跟原 _handle_normal_assign 前置块段一致 (原行号 ~251-287)。
-    - 解构 lhs / rhs / rhs_expr (h.parse_assign)
+    - 解构 lhs / rhs / rhs_expr (h.parse_assign, same canonical identity path
+      as normal assign, producing a module-relative id)
     - 早返: 若 lhs 为空且 rhs/rhs_expr 均空 → 返回 None 元组
     - 处理 ScopedName (tb.data) → 在 instance 路径上建所有缺失父节点 (kind=PORT_IN)
-    - 创建 dst TraceNode
+    - 创建/修复 dst TraceNode
+
+    ``call_destination`` selects the P215.3.3c policy for 5b/5c:
+    - claimed whole declaration: canonical module-relative id + ``signal_layout``
+      (explicit None on unresolved); create or repair via ``repair_known_layout``
+    - non-claimed shape (selected/element/port/concat): width/signed ``None``
+      placeholder only, never write declaration layout, never overwrite known.
+
+    5d (``call_destination=False``) keeps its existing ``_declared_layout``
+    placeholder policy unchanged.
 
     返回 (lhs, rhs, rhs_expr, dst_node_id); 任一为 None 时主函数早返。
     """
@@ -444,7 +906,7 @@ def _prepare_lhs_and_dst(assign, module, result, module_name, genvar_ctx, *, h: 
                         name=parent_name,
                         module=module_name,
                         kind=NodeKind.PORT_IN,
-                        width=(1, 0),
+                        width=None,
                     )
                 )
         # [Plan E1.3 2026-08-10] 删除错误的 BIT_SELECT 边生成.
@@ -461,10 +923,28 @@ def _prepare_lhs_and_dst(assign, module, result, module_name, genvar_ctx, *, h: 
         # - case26 (golden_hier_top) 错 BIT_SELECT 边从 12 个 → 0
         # - viz.edges 减少 12 条无效边
         # - checker E1 filter 不再需要 filter 这类误报
-
     dst_node_id = f"{module_name}.{lhs}"
-    if dst_node_id not in [n.id for n in result.nodes]:
-        result.nodes.append(TraceNode(id=dst_node_id, name=lhs, module=module_name, kind=NodeKind.SIGNAL, width=(1, 0)))
+    port_result = port_layout(h.adapter, module, lhs)
+    if _maybe_apply_selected_destination(
+            result, module_name, dst_node_id, raw_lhs, h, module,
+            genvar_ctx, call_destination):
+        return lhs, rhs, rhs_expr, dst_node_id
+    if call_destination:
+        if not _is_whole_declaration_destination(raw_lhs, lhs, result, module_name):
+            # Non-claimed 5b/5c shape (selected/element/port/concat): explicit
+            # width/signed None placeholder, never declaration layout, never
+            # overwrite an existing node.  A declared port still takes its
+            # authority layout (ports are not 3.3c claims).
+            _install_destination_node(result, dst_node_id, lhs, module_name,
+                                      None, None, preserve_existing=True,
+                                      port_result=port_result)
+            return lhs, rhs, rhs_expr, dst_node_id
+        width, signed = signal_layout(h.adapter, module, lhs)
+    else:
+        width, signed = _declared_layout(h, module, lhs)
+    _install_destination_node(result, dst_node_id, lhs, module_name,
+                              width, signed, preserve_existing=False,
+                              port_result=port_result)
     return lhs, rhs, rhs_expr, dst_node_id
 
 
@@ -492,31 +972,9 @@ def _resolve_rhs_signals(rhs_expr, rhs, module, genvar_ctx, *, h: 'AssignHelpers
 
     # [V6.3+3 2026-07-27] Use ast_utils for wrapper unwrap and kind
     # matching. Replaces 4 duplicated unwrap blocks across this file.
-    has_conditional = False
-    check_expr = rhs_expr
-    for _ in range(10):  # 解包多层包装 (最多 10 层, $signed(Conditional) 需要 <10)
-        if check_expr is None:
-            break
-        if kind_matches(check_expr, "ConditionalOp", "ConditionalExpression"):
-            has_conditional = True
-            break
-        # [V6.9] Also unwrap Call (system function) — e.g. $signed(g ? x0 : x1)
-        # where the ternary is an argument to the system function call
-        ck = str(getattr(check_expr, "kind", ""))
-        if "Call" in ck:
-            args = getattr(check_expr, "arguments", None)
-            if args and hasattr(args, "__iter__") and not isinstance(args, str):
-                for arg in args:
-                    if kind_matches(arg, "ConditionalOp", "ConditionalExpression"):
-                        check_expr = arg
-                        has_conditional = True
-                        break
-            if has_conditional:
-                break
-        inner = unwrap(check_expr)
-        if inner is None or inner is check_expr:
-            break
-        check_expr = inner
+    conditional = conditional_core(rhs_expr)
+    has_conditional = conditional is not None
+    check_expr = conditional if conditional is not None else rhs_expr
 
     if not rhs_signals:
         # [Phase 8 / Fix F 2026-7-14] If rhs_expr is a compile-time symbol (parameter,
@@ -549,7 +1007,9 @@ def _resolve_rhs_signals(rhs_expr, rhs, module, genvar_ctx, *, h: 'AssignHelpers
 
 def _build_ternary_edge_signals(
     check_expr, rhs_signals, ternary_condition, expr_str,
-    dst_node_id, module_name, module, result, genvar_ctx=None, *, h: 'AssignHelpers',
+    dst_node_id, module_name, module, result, genvar_ctx=None,
+    destination_selected: bool = False, *, h: 'AssignHelpers',
+    ref_meta: dict[str, RefMeta] | None = None,
 ):
     """[Step 4b 2026-08-28] 为 ternary RHS 生成 DRIVER 边.
 
@@ -573,53 +1033,13 @@ def _build_ternary_edge_signals(
     all_signals = h.signal_visitor._extract_signals_from_expr(
         check_expr, genvar_ctx) or []
 
-    # [V6.9] 递归收集所有层的条件信号名
-    # g ? (h ? x0 : x1) : x2 → 条件信号 = {g, h}
-    def _collect_cond_signals(cond_op, acc_set):
-        if cond_op is None:
-            return
-        ck = str(getattr(cond_op, "kind", ""))
-        if "ConditionalOp" not in ck and "ConditionalExpression" not in ck:
-            return
-        rc = getattr(cond_op, "conditions", None)
-        if rc:
-            for c in rc:
-                ce = getattr(c, "expr", None) or getattr(c, "expression", None)
-                if ce:
-                    for s in (h.signal_visitor._extract_signals_from_expr(
-                            ce, genvar_ctx) or []):
-                        acc_set.add(s)
-        _collect_cond_signals(getattr(cond_op, "left", None), acc_set)
-        _collect_cond_signals(getattr(cond_op, "right", None), acc_set)
-    cond_sig_names = set()
-    _collect_cond_signals(check_expr, cond_sig_names)
-
-    # [FIX 2026-08-09 A方案] 用分支信号作为 leaf_signals, 而不是从 all_signals 排除条件信号.
-    # 原逻辑 'leaf_signals = [s for s in all_signals if s not in cond_sig_names]' 在
-    # 'z = (a > b) ? (a - b) : 8'd0' 这类嵌套表达式 cond 场景下丢边:
-    #   all_signals = {a, b}, cond_sig_names = {a, b} (a、b 同时出现在 cond 和 branch)
-    #   leaf_signals = {} → 0 条边生成 → z 在 viz.edges 里消失 → viz_to_elk 不会为 z
-    #   生成 case 框 → port_out 'z' 在 SVG 里孤儿.
-    # 修复: 递归收集 ternary 分支 (left/right) 里出现的所有信号, 这才是真正的
-    # 'driver 来源信号'. 'cond_sig_names' 仅用于去重/参考, 不作为排除集.
-    branch_sigs = set()
-    def _collect_branch_signals(cond_op):
-        if cond_op is None:
-            return
-        ck = str(getattr(cond_op, "kind", ""))
-        if "ConditionalOp" not in ck and "ConditionalExpression" not in ck:
-            return
-        for arm in [getattr(cond_op, "left", None), getattr(cond_op, "right", None)]:
-            if arm is None:
-                continue
-            ak = str(getattr(arm, "kind", ""))
-            if "ConditionalOp" in ak or "ConditionalExpression" in ak:
-                _collect_branch_signals(arm)
-            else:
-                for s in (h.signal_visitor._extract_signals_from_expr(
-                        arm, genvar_ctx) or []):
-                    branch_sigs.add(s)
-    _collect_branch_signals(check_expr)
+    # Branch leaves exclude every nested ternary's condition, including a
+    # conditional hidden under a recognized system cast.
+    branch_sigs = ternary_branch_signals(
+        check_expr,
+        lambda arm: h.signal_visitor._extract_signals_from_expr(
+            arm, genvar_ctx) or [],
+    )
 
     # [iter_101] 缺陷 D: localparam/parameter 引用 → 常量值 (如 'ZERO' → '8'd0').
     # 提取到函数级, 供 _extract_arm_signals (arm key) 与 leaf 过滤共用.
@@ -646,132 +1066,80 @@ def _build_ternary_edge_signals(
     # [iter_101] 缺陷 D: leaf 里的编译期常量名解析为常量值, 才能与 cond_map key 对齐
     leaf_signals = [(_resolve_const_value(s) or s) for s in all_signals if s in branch_sigs]
 
-    # [V6.9] 递归遍历 ConditionalOp 为每个 leaf 构建条件文本
-    # g ? (h ? x0 : x1) : x2 → x0:"g && h", x1:"g && !h", x2:"!g"
-    def _build_ternary_cond_map(cond_op, path=None):
-        result_map = {}
-        if path is None:
-            path = []
-        if cond_op is None:
-            return result_map
-        ck = str(getattr(cond_op, "kind", ""))
-        if "ConditionalOp" not in ck and "ConditionalExpression" not in ck:
-            return result_map
-
-        # 提取条件文本
-        cond_texts = []
-        raw_c = getattr(cond_op, "conditions", None)
-        if raw_c:
-            for c in raw_c:
-                ce = getattr(c, "expr", None)
-                if ce:
-                    ct = h.get_signal(ce, genvar_ctx) or str(ce).strip()
-                    if ct:
-                        cond_texts.append(ct)
-        cond_str = " && ".join(cond_texts) if cond_texts else ""
-
-        left = getattr(cond_op, "left", None)
-        right = getattr(cond_op, "right", None)
-
-        def _extract_arm_signals(arm_expr, cond_path):
-            """Extract all leaf signal names from a ternary arm.
-
-            Returns dict of {signal_name: (cond_list, arm_ast)} where cond_list
-            is the condition path and arm_ast is the original sub-expression AST
-            (preserved for source_op detection).
-
-            [iter_101] 缺陷 D: 分支是 localparam/parameter 引用时 (如
-            `? ZERO : ...`), 名字会被 compile-time 过滤 → 常量驱动边丢失.
-            解析为常量值 (ZERO → '8'd0'), 走常量边分支.
-            """
-            if arm_expr is None:
-                return {}
-            ak = str(getattr(arm_expr, "kind", ""))
-            if "ConditionalOp" in ak or "ConditionalExpression" in ak:
-                return _build_ternary_cond_map(arm_expr, cond_path)
-            # Preserve sub-expression AST for source_op extraction later
-            names = h.signal_visitor._extract_signals_from_expr(
-                arm_expr, genvar_ctx) or []
-            resolved = {}
-            for n in names:
-                if not n:
-                    continue
-                # [iter_101] 缺陷 D: 分支 localparam/parameter → 常量值 key
-                cv = _resolve_const_value(n)
-                key = cv if cv is not None else n
-                if key not in resolved:
-                    resolved[key] = (list(cond_path), arm_expr)
-            return resolved
-
-        # 递归 left (true 分支) / right (false 分支)
-        result_map.update(_extract_arm_signals(left, path + [cond_str]))
-        neg_cond = f"!({cond_str})" if cond_str else ""
-        result_map.update(_extract_arm_signals(right, path + [neg_cond]))
-
-        return result_map
-
-    cond_map = _build_ternary_cond_map(check_expr)
+    # One semantic traversal owns leaf extraction for all arm shapes
+    # (named values, conversions/casts, selects, nested ternaries).
+    cond_map = ternary_arm_conditions(
+        check_expr,
+        lambda ce: (h.get_signal(ce, genvar_ctx)
+                    or h.signal_visitor.get_source_text(ce) or ""),
+        lambda arm: h.signal_visitor._extract_signals_from_expr(
+            arm, genvar_ctx) or [],
+        _resolve_const_value,
+    )
     # cond_map: {signal_name: (cond_path_list, arm_ast)}
     signal_conditions = [(s, cond_map[s][0], cond_map[s][1]) for s in leaf_signals if s in cond_map]
 
     signal_conditions = h.filter_signal_conditions_by_module(
         signal_conditions, module=module
     )
+    existing = {(s, tuple(c for c in conds if c))
+                for s, conds, _arm in signal_conditions}
+    if destination_selected:
+        for literal, path in ternary_constant_branches(
+                check_expr,
+                lambda ce: h.get_signal(ce, genvar_ctx) or str(ce)):
+            clean_path = [c for c in path if c]
+            key = (literal, tuple(clean_path))
+            if key in existing:
+                continue
+            existing.add(key)
+            signal_conditions.append((literal, clean_path, None))
     for rhs_name, sig_cond_list, arm_ast in signal_conditions:
         if not rhs_name:
             continue
         sig_cond_str = " && ".join(sig_cond_list) if sig_cond_list else ""
-        bit_slice = ""
-        if "[" in rhs_name and "]" in rhs_name:
-            start = rhs_name.index("[")
-            bit_slice = rhs_name[start:]
+        bit_slice = trailing_bit_slice(rhs_name)
         if rhs_name and not rhs_name[0].isalpha() and not rhs_name.startswith("_"):
-            result.edges.append(
-                h.edge_factory.make_edge(
-                    src=rhs_name,
-                    dst=dst_node_id,
-                    kind=EdgeKind.DRIVER,
-                    assign_type="continuous",
-                    expression=rhs_name,
-                    bit_slice=bit_slice,
-                    sig_cond=sig_cond_str,
-                    condition=sig_cond_str,
-                    condition_chain=sig_cond_list if sig_cond_list else [],
-                )
+            edge = h.edge_factory.make_edge(
+                src=rhs_name,
+                dst=dst_node_id,
+                kind=EdgeKind.DRIVER,
+                assign_type="continuous",
+                expression=rhs_name,
+                bit_slice=bit_slice,
+                sig_cond=sig_cond_str,
+                condition=sig_cond_str,
+                condition_chain=sig_cond_list if sig_cond_list else [],
             )
+            if destination_selected:
+                mark_conditional_branch(edge)
+            result.edges.append(edge)
         else:
-            src_node_id = f"{module_name}.{rhs_name}"
-            if src_node_id not in [n.id for n in result.nodes]:
-                result.nodes.append(
-                    TraceNode(
-                        id=src_node_id,
-                        name=rhs_name,
-                        module=module_name,
-                        kind=NodeKind.SIGNAL,
-                        width=(1, 0),
-                    )
-                )
+            src_node_id = _ensure_source_node(
+                result, module_name, rhs_name, ref_meta, h, module)
             # [V6.5] 结构化驱动源 — 用保留下来的子表达式 AST 检测 source_op
             ds = h.build_signal_source(rhs_name, arm_ast, expr_str)
-            result.edges.append(
-                h.edge_factory.make_edge(
-                    src=src_node_id,
-                    dst=dst_node_id,
-                    kind=EdgeKind.DRIVER,
-                    assign_type="continuous",
-                    expression=expr_str,
-                    bit_slice=bit_slice,
-                    sig_cond=sig_cond_str,
-                    condition=sig_cond_str,
-                    condition_chain=sig_cond_list if sig_cond_list else [],
-                    source=ds,
-                )
+            edge = h.edge_factory.make_edge(
+                src=src_node_id,
+                dst=dst_node_id,
+                kind=EdgeKind.DRIVER,
+                assign_type="continuous",
+                expression=expr_str,
+                bit_slice=bit_slice,
+                sig_cond=sig_cond_str,
+                condition=sig_cond_str,
+                condition_chain=sig_cond_list if sig_cond_list else [],
+                source=ds,
             )
+            if destination_selected:
+                mark_conditional_branch(edge)
+            result.edges.append(edge)
 
 
 def _build_simple_edge_signals(
     rhs_signals, ternary_condition, expr_str, rhs_expr,
     dst_node_id, module_name, module, result, *, h: 'AssignHelpers',
+    ref_meta: dict[str, RefMeta] | None = None,
 ):
     """[Step 4b 2026-08-28] 为非 ternary RHS 生成 DRIVER 边.
 
@@ -783,10 +1151,7 @@ def _build_simple_edge_signals(
     for rhs_name in rhs_signals:
         if not rhs_name:
             continue
-        bit_slice = ""
-        if "[" in rhs_name and "]" in rhs_name:
-            start = rhs_name.index("[")
-            bit_slice = rhs_name[start:]
+        bit_slice = trailing_bit_slice(rhs_name)
         if rhs_name and not rhs_name[0].isalpha() and not rhs_name.startswith("_"):
             # [V4] factory 统一入口
             chain = [ternary_condition] if ternary_condition else []
@@ -802,17 +1167,8 @@ def _build_simple_edge_signals(
                 condition_chain=chain,
             )
         else:
-            src_node_id = f"{module_name}.{rhs_name}"
-            if src_node_id not in [n.id for n in result.nodes]:
-                result.nodes.append(
-                    TraceNode(
-                        id=src_node_id,
-                        name=rhs_name,
-                        module=module_name,
-                        kind=NodeKind.SIGNAL,
-                        width=(1, 0),
-                    )
-                )
+            src_node_id = _ensure_source_node(
+                result, module_name, rhs_name, ref_meta, h, module)
             # [V6.5] 结构化驱动源
             ds = h.build_signal_source(rhs_name, rhs_expr, expr_str)
             # [V4] factory 统一入口

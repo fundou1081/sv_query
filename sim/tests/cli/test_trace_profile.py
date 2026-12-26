@@ -82,12 +82,14 @@ def test_clock_reset_event_semantics():
 
 def test_bit_fallback_metadata():
     i = _profile("sync_fifo.data_out[3]")["result"]["signals"][0]
-    assert i["resolution"] == "bit_base_fallback"
-    assert i["resolved_signal"] == "sync_fifo.data_out"
+    assert i["resolution"] == "exact"
+    assert i["resolved_signal"] == "sync_fifo.data_out[3]"
+    assert i["precision"] == "bit"
     assert i["bit"]["parent"] == "sync_fifo.data_out"
     assert i["bit"]["select"] == "3"
     assert i["bit"]["kind"] == "bit"
     assert i["bit"]["offset"] == 3
+    assert "query_unknown" not in i
 
 
 TYPES = ROOT / "sim" / "tests" / "fixtures" / "json_contract" / "types.sv"

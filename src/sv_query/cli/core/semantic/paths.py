@@ -20,6 +20,50 @@ from sv_query.cli.core.semantic._bit_args import normalize_endpoint, parse_bits
 from sv_query.cli.core.semantic._common import build_tracer, emit, fail
 from sv_query.cli.core.semantic.trace_common import _load_tracer_from_snapshot, edge_evidence_dict
 from sv_query.errors import E_SIGNAL_NOT_FOUND
+from sv_query.trace.core.query.bit_projection import bit_projection_unknown
+from sv_query.trace.core.query.query_provenance import combine_unknown_payloads, unknown_dict
+
+
+def _projection_unknown_payload(tracer, spec, src, dst, src_id, dst_id,
+                                bit_info, directed, all_paths, canonical,
+                                search_result=None):
+    """P222 A08: unknown payload, consulted only when the search found nothing.
+
+    A proven data edge/path outranks the projection unknown; the unknown only
+    replaces a negative (``found:false``/empty) conclusion.
+    """
+    if not (spec.positional or spec.named):
+        return None
+    projection = bit_projection_unknown(tracer, (src_id, dst_id))
+    if projection is None:
+        return None
+    bit_info["coarse_fallback"] = True
+    payload = {
+        "ok": True, "src": src, "dst": dst,
+        "src_resolved": src_id, "dst_resolved": dst_id,
+        "bits": bit_info, "directed": directed,
+        "mode": "data" if directed else "structural",
+        "found": None, "hop_count": None, "path": None,
+        "query_unknown": unknown_dict(projection),
+    }
+    if all_paths:
+        payload.update({"count": 0,
+                        "truncated": bool(getattr(search_result, "truncated", False)),
+                        "truncation_reason": getattr(search_result, "truncation_reason", ""),
+                        "expansions": getattr(search_result, "expansions", 0),
+                        "all_paths": []})
+    elif canonical:
+        payload.update({"canonical": True,
+                        "canonical_policy": "max_nodes_then_lexicographic",
+                        "candidate_count": 0,
+                        "candidate_truncated": bool(getattr(search_result, "truncated", False)),
+                        "truncated": bool(getattr(search_result, "truncated", False)),
+                        "truncation_reason": getattr(search_result, "truncation_reason", ""),
+                        "expansions": getattr(search_result, "expansions", 0)})
+    else:
+        payload.update({"path_src": None, "path_dst": None,
+                        "endpoint_normalized": False})
+    return payload
 
 
 def paths_cmd(
@@ -47,7 +91,7 @@ def paths_cmd(
     bits: str = typer.Option(
         None, "--bits",
         help="[iter_309 P15] 位级端点: 两个逗号分隔位索引（src_bit,dst_bit）；"
-             "位节点缺失时回落总线并在 JSON 标 coarse_fallback"),
+             "位节点缺失/布局未知时输出显式 unknown（不回落总线）"),
     file: Path = typer.Option(None, "--file", "-f", help="SystemVerilog source file"),
     filelist: str = typer.Option(None, "--filelist", help="filelist (.f/.fl) for multi-file projects"),
     from_snapshot: str = typer.Option(None, "--from-snapshot",
@@ -107,13 +151,51 @@ def paths_cmd(
         fail(str(e), json_output, pretty)
         return
     src_id, dst_id = src_info["resolved"], dst_info["resolved"]
-    bit_info = {"src": src_info, "dst": dst_info}
-    coarse = bool(src_info["coarse_fallback"] or dst_info["coarse_fallback"])
-    # 位/范围节点缺失 → 总线结果，显式告知调用方（不静默）
-    bit_info["coarse_fallback"] = coarse
+    bit_info = {"src": src_info, "dst": dst_info,
+                "coarse_fallback": False}
+    unknown = (src_info.get("precision") == "unknown"
+               or dst_info.get("precision") == "unknown"
+               or src_id is None or dst_id is None)
+    if unknown:
+        query_unknown = combine_unknown_payloads(
+            src_info.get("query_unknown"), dst_info.get("query_unknown"))
+        mode = "data" if directed else "structural"
+        payload = {
+            "ok": True, "src": src, "dst": dst,
+            "src_resolved": src_info.get("resolved"),
+            "dst_resolved": dst_info.get("resolved"),
+            "bits": bit_info, "directed": directed,
+            "mode": mode, "found": None, "hop_count": None, "path": None,
+            "query_unknown": query_unknown,
+        }
+        if all_paths:
+            payload.update({
+                "count": 0, "truncated": False,
+                "truncation_reason": "", "expansions": 0,
+                "all_paths": [],
+            })
+        elif canonical:
+            payload.update({
+                "canonical": True,
+                "canonical_policy": "max_nodes_then_lexicographic",
+                "candidate_count": 0, "candidate_truncated": False,
+                "truncated": False, "truncation_reason": "",
+                "expansions": 0,
+            })
+        else:
+            # [P217 I01] one-path mode exposes the actual path endpoints.
+            payload.update({"path_src": None, "path_dst": None,
+                            "endpoint_normalized": False})
+        if query_unknown is None:
+            payload.pop("query_unknown")
+        emit(data=payload, json_output=json_output, pretty=pretty)
+        return
 
     known = set(graph.nodes()) if graph is not None else set()
-    unknown = [x for x in (src_id, dst_id) if x not in known]
+    from sv_query.trace.core.query.constant_fold import is_constant_id
+    from sv_query.trace.core.query.query_provenance import resolve_target
+    unknown = [x for x in (src_id, dst_id)
+               if x not in known and resolve_target(graph, x).node is None]
     if unknown:
         leaf = unknown[0].rsplit(".", 1)[-1]
         fail("signal id not found in graph", json_output, pretty, unknown=unknown,
@@ -122,12 +204,68 @@ def paths_cmd(
              next=(f"sv_query graph nodes --filelist <filelist> "
                    f"--match {leaf} --json"))
 
+    if is_constant_id(src_id) or is_constant_id(dst_id):
+        found, path = _constant_path_info(tracer, src_id, dst_id, directed)
+        mode = "data" if directed else "structural"
+        path_src = path[0] if path else None
+        path_dst = path[-1] if path else None
+        base = {"ok": True, "src": src, "dst": dst, "src_resolved": src_id,
+                "dst_resolved": dst_id, "bits": bit_info, "directed": directed,
+                "mode": mode}
+        if all_paths:
+            data = {**base, "count": 1 if found else 0, "truncated": False,
+                    "truncation_reason": "", "expansions": 0,
+                    "all_paths_endpoints": ([{
+                        "path_src": path_src, "path_dst": path_dst,
+                        "endpoint_normalized": bool(path)}] if found else []),
+                    "all_paths_schema": "node_id_lists",
+                    "all_paths": [path] if found else []}
+            emit(data, json_output, pretty)
+            return
+        if canonical:
+            data = {**base, "canonical": True,
+                    "canonical_policy": "max_nodes_then_lexicographic",
+                    "candidate_count": 1 if found else 0,
+                    "candidate_truncated": False, "truncated": False,
+                    "truncation_reason": "", "expansions": 0,
+                    "found": found,
+                    "hop_count": (len(path) - 1) if path else None,
+                    "path": path,
+                    "path_src": path_src, "path_dst": path_dst,
+                    "endpoint_normalized": bool(path)}
+            emit(data, json_output, pretty)
+            return
+        data = {**base, "found": found,
+                "hop_count": (len(path) - 1) if path else None,
+                "path": path, "path_src": path_src, "path_dst": path_dst,
+                "endpoint_normalized": bool(path)}
+        emit(data, json_output, pretty)
+        return
+
+    # P222 A08: the projection unknown is consulted only after a search finds
+    # nothing (see the found:false branches below): a proven data edge/path
+    # outranks an unsupported projection, matching A01 and §3.1.
+
+    def _endpoint_projection(path, want_src, want_dst):
+        path_src = path[0] if path else None
+        path_dst = path[-1] if path else None
+        return {"path_src": path_src, "path_dst": path_dst,
+                "endpoint_normalized": bool(
+                    path and (path_src != want_src or path_dst != want_dst))}
+
     def _edge_ev(path):
         out = []
         for a, b in zip(path, path[1:]):
             edges = graph.get_edges(a, b)
             out.append(edge_evidence_dict(edges[0]) if edges else None)
         return out
+
+    def _unknown_if_empty(is_empty, search_result=None):
+        if not is_empty:
+            return None
+        return _projection_unknown_payload(
+            tracer, spec, src, dst, src_id, dst_id, bit_info,
+            directed, all_paths, canonical, search_result=search_result)
 
     if canonical and all_paths:
         fail("--canonical is mutually exclusive with --all", json_output, pretty)
@@ -145,6 +283,10 @@ def paths_cmd(
             directed=directed, max_expansions=max_expansions, deadline=deadline,
         )
         found = result.paths
+        unknown_payload = _unknown_if_empty(not found, result)
+        if unknown_payload is not None:
+            emit(unknown_payload, json_output, pretty)
+            return
         data = {"ok": True, "src": src, "dst": dst, "src_resolved": src_id,
                 "dst_resolved": dst_id, "bits": bit_info, "directed": directed,
                 "mode": mode,
@@ -153,6 +295,12 @@ def paths_cmd(
                 "truncated": result.truncated,
                 "truncation_reason": result.truncation_reason,
                 "expansions": result.expansions,
+                # per-element endpoint projection (one-path fields are
+                # top-level; --all keeps node-list schema and exposes the same
+                # endpoint facts positionally).
+                "all_paths_endpoints": [
+                    _endpoint_projection(p, src_id, dst_id) for p in found],
+                "all_paths_schema": "node_id_lists",
                 "all_paths": found}
         if evidence:
             data["edge_evidence"] = [_edge_ev(p) for p in found]
@@ -167,6 +315,10 @@ def paths_cmd(
         candidates = result.paths
         # 确定性: 节点数最多, tie-break 用字典序最大; 不依赖图遍历顺序。
         best = max(candidates, key=lambda p: (len(p), tuple(p))) if candidates else None
+        unknown_payload = _unknown_if_empty(best is None, result)
+        if unknown_payload is not None:
+            emit(unknown_payload, json_output, pretty)
+            return
         data = {
             "ok": True, "src": src, "dst": dst, "src_resolved": src_id,
             "dst_resolved": dst_id, "bits": bit_info, "directed": directed,
@@ -182,6 +334,7 @@ def paths_cmd(
             "found": best is not None,
             "hop_count": (len(best) - 1) if best else None,
             "path": best,
+            **_endpoint_projection(best, src_id, dst_id),
         }
         if evidence and best:
             data["edge_evidence"] = _edge_ev(best)
@@ -191,11 +344,45 @@ def paths_cmd(
 
     one = resolver.find_path(src_id, dst_id, directed=directed,
                  )
+    unknown_payload = _unknown_if_empty(one is None)
+    if unknown_payload is not None:
+        emit(unknown_payload, json_output, pretty)
+        return
+    path_src = one[0] if one else None
+    path_dst = one[-1] if one else None
+    endpoint_normalized = bool(
+        one and (path_src != src_id or path_dst != dst_id))
     data = {"ok": True, "src": src, "dst": dst, "src_resolved": src_id,
             "dst_resolved": dst_id, "bits": bit_info, "directed": directed,
             "mode": mode,
             "found": one is not None,
-            "hop_count": (len(one) - 1) if one else None, "path": one}
+            "hop_count": (len(one) - 1) if one else None, "path": one,
+            "path_src": path_src, "path_dst": path_dst,
+            "endpoint_normalized": endpoint_normalized}
     if evidence and one:
         data["edge_evidence"] = _edge_ev(one)
     emit(data, json_output, pretty)
+
+
+def _constant_path_info(tracer, src_id, dst_id, directed):
+    from sv_query.trace.core.query.constant_fold import is_constant_id
+    if is_constant_id(src_id):
+        const_id, sig_id, const_is_dst = src_id, dst_id, False
+    elif is_constant_id(dst_id):
+        const_id, sig_id, const_is_dst = dst_id, src_id, True
+    else:
+        return None
+    if is_constant_id(sig_id):
+        return False, None
+    trace = getattr(tracer, "trace_fanin_outcome", None)
+    if trace is None:
+        return False, None
+    outcome = trace(sig_id, depth=1)
+    drivers = {x.id for x in outcome.nodes}
+    found = const_id in drivers
+    if found and const_is_dst and directed:
+        found = False
+    return found, ([src_id, dst_id] if found else None)
+
+
+

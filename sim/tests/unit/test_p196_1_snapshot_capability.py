@@ -55,6 +55,8 @@ def test_unified_tracer_guard_does_not_empty_snapshot(tmp_path, monkeypatch):
     monkeypatch.setenv("SVQ_SNAPSHOT_DIR", str(tmp_path / "snaps"))
     source = GraphSession(filelist=FL)
     snap = source.graph.to_dict()
+    # to_dict() is a graph payload; add the envelope for a loadable snapshot.
+    snap["version"] = "2.0"
     tracer = UnifiedTracer(sources={}, log_level="ERROR")
     tracer.load_snapshot(snap)
     before = tracer.get_graph().nodes()

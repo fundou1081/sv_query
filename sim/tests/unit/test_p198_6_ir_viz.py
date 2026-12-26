@@ -59,7 +59,8 @@ def test_driver_info_without_ir_is_none(tmp_path):
     tracer = UnifiedTracer(sources={str(sv): sv.read_text()}, log_level="ERROR")
     tracer.build_graph()
     drivers = tracer.trace_fanin_detailed("top.q")
-    assert drivers and drivers[0].expression_ir is None
+    # [P215.6 F4/F7] procedural IR attachment now supplies expression_ir.
+    assert drivers and drivers[0].expression_ir is not None
 
 
 def test_parsed_ir_feeds_bridge_and_collector(tmp_path):

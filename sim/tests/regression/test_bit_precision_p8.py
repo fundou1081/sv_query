@@ -77,7 +77,8 @@ module top(input [7:0] a, output [7:0] s, output t, u);
   assign t = a[1];
   assign u = s[1];
 endmodule''')
-        assert _ids(tr, "top.s[1]") == {"1'b1", "top.a[1]"}
+        # AND with identity literal 1 has no value dependency on that literal.
+        assert _ids(tr, "top.s[1]") == {"top.a[1]"}
 
     def test_and_zero_extension_no_signal_dep(self):
         """a & 4'hF 的 bit5：常量零扩展 → 恒 0，a 不是依赖（不得高估）。"""

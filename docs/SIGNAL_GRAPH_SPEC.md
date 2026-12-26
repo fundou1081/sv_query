@@ -164,7 +164,13 @@ GraphBuilder(adapter, target_module)  .build()  →  SignalGraph
 | `is_function_call` | `bool` | 是否函数调用边 |
 | `source` | `SignalSource` | 结构化信号源 (V6.6, driver/load 共享) |
 | `condition_chain` | `list[str]` | 嵌套条件累积链 (V7.0, AND 语义) |
+| `src_end` / `dst_end` | `dict\|None` | typed endpoint (`signal`/`bit`/`range`/`literal`/`repeat`；`null` = 未 typed) |
+| `precision` | `str\|None` | `bit`/`bus`/`coarse`；`null` = 未 typed |
+| `expr_id` / `assignment_id` | `str` | 表达式 IR / 赋值引用（P215.5 起缺 provenance 时显式 unknown） |
 | `extra` | `dict` | 扩展 metadata |
+
+> P215.5: snapshot envelope (`version`) 与 graph payload schema
+> (`graph_version`) 是两条独立轴；fresh `to_dict()` 写 `graph_version=2.0`。
 
 ### 2.6 DriverInfo (models.py:222)
 
@@ -204,7 +210,7 @@ gate:
 
 ```text
 configure_instances -> extract_nodes -> extract_edges -> special_signals
--> bit_nodes -> slice_bits -> array_elements -> struct_members
+-> bit_nodes -> typed_applicability -> array_elements -> struct_members
 -> struct_assigns -> upgrade_regs -> port_ternary -> wrapper_passthrough
 -> filter_target -> bus_bit_bridges -> bit_bridge_synth -> gen_block_map
 -> expression_ir -> packed_member_layout -> dynamic_provenance

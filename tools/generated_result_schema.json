@@ -108,7 +108,9 @@
       ]
     },
     "dataflow analyze": {
-      "optional": [],
+      "optional": [
+        "query_unknown"
+      ],
       "properties": {
         "all_conditions": {},
         "bits": {},
@@ -123,6 +125,7 @@
         "paths_count": {},
         "primary_is_async": {},
         "primary_latency_cycles": {},
+        "query_unknown": {},
         "risk_model": {},
         "search_status": {},
         "timing_risk": {},
@@ -349,21 +352,29 @@
     "paths": {
       "optional": [
         "all_paths",
+        "all_paths_endpoints",
+        "all_paths_schema",
         "candidate_count",
         "candidate_truncated",
         "canonical",
         "canonical_policy",
         "count",
         "edge_evidence",
+        "endpoint_normalized",
         "expansions",
         "found",
         "hop_count",
         "path",
+        "path_dst",
+        "path_src",
+        "query_unknown",
         "truncated",
         "truncation_reason"
       ],
       "properties": {
         "all_paths": {},
+        "all_paths_endpoints": {},
+        "all_paths_schema": {},
         "bits": {},
         "candidate_count": {},
         "candidate_truncated": {},
@@ -374,12 +385,16 @@
         "dst": {},
         "dst_resolved": {},
         "edge_evidence": {},
+        "endpoint_normalized": {},
         "expansions": {},
         "found": {},
         "hop_count": {},
         "mode": {},
         "ok": {},
         "path": {},
+        "path_dst": {},
+        "path_src": {},
+        "query_unknown": {},
         "src": {},
         "src_resolved": {},
         "truncated": {},
@@ -427,6 +442,7 @@
         "members": {},
         "module_type": {},
         "parameters": {},
+        "parameters_authoritative": {},
         "parent": {},
         "ports": {},
         "scope": {},
@@ -441,6 +457,7 @@
         "children",
         "ports",
         "parameters",
+        "parameters_authoritative",
         "signals",
         "members",
         "instances"

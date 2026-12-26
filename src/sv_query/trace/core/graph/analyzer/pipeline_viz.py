@@ -101,7 +101,7 @@ def detect_pipeline(
             continue
 
         # 1-bit control reg
-        w = abs(node.width[0] - node.width[1]) + 1 if node.width[0] >= node.width[1] else 1
+        w = abs(node.width[0] - node.width[1]) + 1
         if w == 1 and sc == SignalClass.CONTROL:
             info.control_regs.append(node_id)
             continue

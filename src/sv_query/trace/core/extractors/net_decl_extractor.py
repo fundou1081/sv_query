@@ -31,6 +31,12 @@
 from typing import Any, Callable
 
 from ..graph.models import EdgeKind, NodeKind, SignalSource, SourceLocation, TraceNode
+from ..semantic.driver_contract import (
+    DriverRef,
+    ResolvedDriver,
+    attach_resolved_driver,
+)
+from ..semantic.layout_resolver import repair_known_layout, signal_layout
 
 
 def create_net_decl_edges(
@@ -84,9 +90,11 @@ def create_net_decl_edges(
         # [iter_105] 所有 net 都建节点/补宽度 (含无 init 的 `wire [N:M] x;`) —
         # 之前只有带 init 的建节点, 无 init 的惰性由 ensure_signal_node 建 (1,0) 假宽度.
         lhs_id = f"{module_name}.{lhs_name}"
+        net_width, net_signed = signal_layout(adapter, module, lhs_name)
+        from ..semantic.layout_resolver import signal_packed_dims
         _ensure_net_node(result, lhs_id, lhs_name, module_name,
-                         adapter.extract_data_width(net_decl),
-                         adapter.extract_data_signed(net_decl))
+                         net_width, net_signed,
+                         signal_packed_dims(adapter, module, lhs_name))
 
         try:
             init = getattr(net_decl, "initializer", None)
@@ -150,8 +158,8 @@ def create_net_decl_edges(
             g_short = g_name
 
         # [iter_101] 缺陷 B: generate 内 wire 也用声明位宽建节点 (ensure_signal_node 硬编码 1 位)
-        _ensure_net_node(result, g_lhs_id, g_short, module_name, g_decl.get("width"),
-                         g_decl.get("signed"))
+        g_width, g_signed = signal_layout(adapter, module, g_hp or g_lhs_id)
+        _ensure_net_node(result, g_lhs_id, g_short, module_name, g_width, g_signed)
         # expr tree (换入 entry ctx, weights[i] → 数值), 用 g_lhs_id 当 tree_key 区分
         store_expr_tree(g_lhs_id, g_init, "", result, genvar_ctx=g_ctx)
         g_rhs_str = get_signal(g_init) or ""
@@ -193,27 +201,26 @@ def _net_location(adapter, net_decl):
 
 
 def _ensure_net_node(result, node_id: str, name: str, module_name: str, width,
-                     signed: bool | None = None) -> None:
-    """[iter_101] 创建 net 声明节点, 用声明位宽 (缺陷 B 修复).
+                     signed: bool | None = None,
+                     packed_dims: int | None = None) -> None:
+    """创建/修复 net 声明节点；布局由共享 strict resolver 提供。
 
-    ensure_signal_node 硬编码 width=(1,0) — `wire [15:0] x = ...` 的位宽
-    被忽略 (下游 width 消费错误). 本 helper 用 extract_data_width 的结果建节点;
-    已存在则跳过, 但 [iter_105] 若已存在节点是 ensure_signal_node 的 (1,0)
-    假宽度而声明宽度已知 (如无 init 的 `wire [7:0] x;`), 补成真宽度.
+    P215.3.3b: the generic signal helper now creates explicit-unknown nodes; a
+    known declaration width/signedness repairs a None/(1,0) placeholder through
+    `repair_known_layout`, and never overwrites an existing known width.
     """
     for n in result.nodes:
         if n.id == node_id:
-            if (width is not None and width != (1, 0)
-                    and n.width == (1, 0)):
-                n.width = width
-            # [iter_297 / PLAN P9.1] 懒建节点 signedness 未知 → 声明已知时补上
-            if n.is_signed is None and signed is not None:
-                n.is_signed = signed
+            repair_known_layout(n, width, signed)
+            if packed_dims and packed_dims > 1:
+                n.extra = n.extra or {}
+                n.extra["packed_dims"] = packed_dims
             return
+    extra = {"packed_dims": packed_dims} if packed_dims and packed_dims > 1 else {}
     result.nodes.append(
         TraceNode(id=node_id, name=name, module=module_name,
-                  kind=NodeKind.SIGNAL, width=width or (1, 0),
-                  is_signed=signed)
+                  kind=NodeKind.SIGNAL, width=width,
+                  is_signed=signed, extra=extra)
     )
 
 
@@ -240,6 +247,21 @@ def _emit_driver_edges(
         本次发射的边数
     """
     count = 0
+    literals = _constant_net_init(init) if not rhs_signals else None
+    if literals is not None:
+        _ensure_literal_node(result, literals)
+        append_edge(
+            result,
+            src=literals,
+            dst=lhs_id,
+            kind=EdgeKind.DRIVER,
+            assign_type="continuous",
+            expression=literals,
+            source_location=source_location,
+        )
+        _attach_net_driver(result, _last_edge(result), lhs_id,
+                           constants=(literals,))
+        return 1
     for src_name in rhs_signals:
         src_id = f"{module_name}.{src_name}"
         ensure_signal_node(result, src_id, src_name, module_name)
@@ -265,5 +287,86 @@ def _emit_driver_edges(
             ),
             source_location=source_location,
         )
+        _attach_net_driver(result, _last_edge(result), lhs_id,
+                           refs=(src_id,),
+                           direct_copy=(rhs_expr_str == src_name))
         count += 1
     return count
+
+
+def _constant_net_init(init) -> str | None:
+    """Canonical literal token for a constant net initializer, else None.
+
+    Uses the semantic ``constant`` text (already canonical ``W'dVALUE``); an
+    unsized/x/z literal stays unresolved (no fabricated value).
+    """
+    text = str(getattr(init, "constant", "") or "")
+    if not text:
+        return None
+    from ..builder.passes.endpoint_compiler import parse_literal
+    if parse_literal(text) is None:
+        return None
+    return text
+
+
+def _ensure_literal_node(result, token: str) -> None:
+    from ..builder.passes.endpoint_compiler import parse_literal
+    parsed = parse_literal(token)
+    if parsed is None:
+        return
+    width = parsed[0]
+    for node in result.nodes:
+        if node.id == token:
+            return
+    result.nodes.append(TraceNode(
+        id=token, name=token, module="", kind=NodeKind.CONST,
+        width=(0, 0) if width == 1 else (width - 1, 0),
+        is_signed=parsed[2]))
+
+
+def _find_result_node(result, node_id: str):
+    for node in result.nodes:
+        if node.id == node_id:
+            return node
+    return None
+
+
+def _driver_ref(result, node_id: str) -> DriverRef:
+    node = _find_result_node(result, node_id)
+    width = getattr(node, "width", None) if node is not None else None
+    signed = getattr(node, "is_signed", None) if node is not None else None
+    if isinstance(width, (tuple, list)) and len(width) >= 2:
+        width = (int(width[0]), int(width[1]))
+    else:
+        width = None
+    return DriverRef(id=node_id, base_id=node_id, width=width, signed=signed,
+                     array_element=False, dynamic=False, select=None,
+                     packed_dims=1)
+
+
+def _last_edge(result):
+    return result.edges[-1] if result.edges else None
+
+
+def _attach_net_driver(result, edge, lhs_id: str, *, refs=(), constants=(),
+                       direct_copy: bool = True):
+    """M5: supported net-init edge gets a complete DriverRef contract.
+
+    An unresolved source (width None) or an unpacked array element keeps the
+    graph edge contractless so unsupported/real net-inits stay explicit
+    ``missing_driver`` (3.3b control); no fabricated width is attached.
+    """
+    if edge is None or getattr(getattr(edge, "kind", None), "name", "") != "DRIVER":
+        return
+    if refs:
+        for ref in refs:
+            node = _find_result_node(result, ref)
+            if node is None or getattr(node, "width", None) is None:
+                return
+            if (getattr(node, "extra", None) or {}).get("array_element"):
+                return
+    driver = ResolvedDriver(
+        dst=lhs_id, dst_ref=_driver_ref(result, lhs_id),
+        refs=tuple(_driver_ref(result, ref) for ref in refs),
+        constants=tuple(constants), direct_copy=direct_copy)
+    attach_resolved_driver(edge, driver)

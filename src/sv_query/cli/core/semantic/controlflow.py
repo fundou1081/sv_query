@@ -149,15 +149,26 @@ def analyze(
     graph_builder._module_graph = tracer._module_graph
 
     analyzer = ControlFlowAnalyzer(graph_builder)
-    if signal not in graph.nodes():
-        msg = f"signal not found: {signal!r}"
+    from sv_query.cli.core.semantic.trace_common import resolve_signal
+    _res = resolve_signal(graph, signal)
+    if not _res["ok"]:
+        code = ("E_SIGNAL_AMBIGUOUS" if _res["status"] == "ambiguous"
+                else "E_SIGNAL_NOT_FOUND")
+        if _res["status"] == "not_found":
+            msg = f"signal not found: {signal!r}"
+        else:
+            msg = f"signal {signal!r} {_res['status']}"
         data = {"ok": False, "command": "controlflow", "error": msg,
-                "errors": [msg]}
+                "error_code": code,
+                "errors": [{"signal": signal, "resolution": _res["status"],
+                            "candidates": _res.get("candidates", []),
+                            "suggestions": _res.get("suggestions", [])}]}
         if json_output:
             emit_json(data, pretty)
         else:
             print(f"Error: {msg}", file=sys.stderr)
         raise typer.Exit(code=1)
+    signal = _res["resolved"]
 
     # [iter_261] 子视图: 只输出扁平条件列表 (原 `controlflow conditions`)
     if conditions_only:

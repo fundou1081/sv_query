@@ -56,6 +56,18 @@ sv_query verify claim \
 
 `verify claim` 的 claim 键是 **`type`**，不是 `kind`。  
 状态是 `verified / contradicted / unknown`；`unknown` 不等于 false。
+claim 必填字段缺失/类型错 → `E_INVALID_REQUEST`（不是 `unknown` 结论）；
+`verify consistency --checks` 的**输入 token** 是 `reciprocity,bit,connection`（规范
+顺序；结果行里 `bit` 检查的名字是 `bit_mapping`）。CLI 缺省 = 三个检查；`--checks ""`
+（空字符串）= 不验证（`verified:false`）；CLI 没有 JSON 数组/null 选项，`--checks "[]"` /
+`--checks null` 是字面 token → unknown 行。session 请求缺省 = 三个检查，`checks: []` /
+`null` = 不验证。未知名字是 `unknown` 行（`ok:true`）；CLI 与 session 共用同一解析。
+
+`params <实例路径>` 同时支持顶层模块名（live 模式）；fresh snapshot 保存并恢复
+`instance_parameters`（rows + `module_type`），与 live full result 等价；legacy snapshot
+（缺键/null）显式报告需要 live sources，不伪造参数。`scope` 所有结果含
+`parameters_authoritative`（live/fresh true，legacy false）。`snapshot save PATH --filelist F` 以
+filelist 为准（PATH 被忽略并回报 `ignored_path`）。
 
 ## 4. 结构与 scope
 

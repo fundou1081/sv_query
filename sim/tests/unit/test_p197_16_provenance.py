@@ -24,7 +24,8 @@ def test_bit_query_with_parent_bus_driver_is_low_confidence(tmp_path):
         "endmodule\n")
     tracer = UnifiedTracer(sources={str(sv): sv.read_text()}, log_level="ERROR")
     tracer.build_graph()
-    assert tracer.trace_detailed("top.y[3]").confidence == "low"
+    # typed children are exact bit facts: pure semantic-bit drivers => high
+    assert tracer.trace_detailed("top.y[3]").confidence == "high"
     assert tracer.trace_detailed("top.y").confidence == "high"
 
 

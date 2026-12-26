@@ -12,9 +12,15 @@ from . import errors as _errors
 from .trace._safe import safe_attr
 from .trace.core.graph.dataflow import DataFlowGraph
 from .trace.core.query import session_ops
+from .trace.core.query.query_provenance import (
+    QueryOutcome,
+    outcome_precision,
+    resolve_target,
+    semantic_node_precision,
+    unknown_dict,
+)
 from .trace.core.query.session_ops import SessionQueryError  # noqa: F401
 from .trace.core.query.verification import ClaimValidationError
-from .trace.core.snapshot_manager import SnapshotManager
 from .trace.unified_tracer import SnapshotCapabilityError, UnifiedTracer
 
 
@@ -22,6 +28,12 @@ class SignalNotFoundError(ValueError):
     """Structured query error for a missing graph endpoint."""
 
     error_code = _errors.E_SIGNAL_NOT_FOUND
+
+
+class SignalAmbiguousError(ValueError):
+    """Structured query error for an ambiguous graph endpoint (P217 C02)."""
+
+    error_code = _errors.E_SIGNAL_AMBIGUOUS
 
 
 class InvalidClaimError(ClaimValidationError):
@@ -53,9 +65,11 @@ class GraphSession:
         if from_snapshot:
             if file or filelist:
                 raise ValueError("from_snapshot is mutually exclusive with file/filelist")
-            snapshot = SnapshotManager().load(from_snapshot)
-            if snapshot is None:
-                raise ValueError(f"Snapshot not found: {from_snapshot}")
+            from sv_query.trace.core.snapshot_manager import (
+                SnapshotManager,
+                require_snapshot,
+            )
+            snapshot = require_snapshot(SnapshotManager(), from_snapshot)
             self.tracer = UnifiedTracer(sources={}, log_level=log_level)
             self.tracer.load_snapshot(snapshot)
         else:
@@ -205,12 +219,88 @@ class GraphSession:
     def _query_path(path: object) -> str:
         return session_ops.normalize_query_path(path)
 
+    def _query_projection(self, signal: str, module: str | None,
+                          direction: str, depth: int | None) -> dict:
+        graph = self.tracer.get_graph()
+        # Resolve with the same module-qualified id the tracer uses; a raw
+        # duplicate leaf name would otherwise report a spurious `ambiguous`.
+        query_id = self.tracer.make_id(signal, module)
+        target = resolve_target(graph, query_id)
+        if target.unknown is not None or not target.ok or target.node is None:
+            unknown = target.unknown
+            if unknown is None and target.resolution in (
+                    "bit_unknown", "packed_element_missing",
+                    "array_element_missing", "unresolved_layout"):
+                from .trace.core.query.query_provenance import make_unknown
+                unknown = make_unknown(target.resolution)
+            resolution = target.resolution
+            precision = "unknown"
+            coarse_fallback = False
+            rows = []
+            outcome = QueryOutcome((), unknown)
+        else:
+            if direction == "fanin":
+                rows_raw, outcome = self.tracer.trace_fanin_detailed_outcome(
+                    signal, module=module, depth=depth)
+                rows = rows_raw
+            else:
+                outcome = self.tracer.trace_fanout_outcome(
+                    signal, module=module, depth=depth)
+                rows = list(outcome.nodes)
+            resolution = target.resolution
+            precision, coarse_fallback = outcome_precision(
+                graph, target, outcome.unknown,
+                [semantic_node_precision(n, graph) for n in outcome.nodes])
+        return {
+            "target": target, "outcome": outcome, "rows": rows,
+            "resolution": resolution, "precision": precision,
+            "coarse_fallback": bool(coarse_fallback),
+        }
+
+    @staticmethod
+    def _projection_meta(info: dict) -> dict:
+        target = info["target"]
+        outcome = info["outcome"]
+        unknown = outcome.unknown or target.unknown
+        precision = info["precision"]
+        if unknown is not None:
+            precision = "unknown"
+        meta = {
+            "resolution": info["resolution"],
+            "precision": precision,
+            "bit_fallback": info["resolution"] == "bit_unknown",
+            "coarse_fallback": info.get("coarse_fallback", False),
+        }
+        payload = unknown_dict(unknown)
+        if payload is not None:
+            meta["query_unknown"] = payload
+        return meta
+
+    @staticmethod
+    def _require_resolved_identity(info: dict) -> None:
+        """[P217 C02] Unknown/ambiguous target is a failure, not count:0.
+
+        Resolvable unknown-layout targets (bit_unknown / *_missing /
+        unresolved_layout) keep ``ok:true`` + ``query_unknown``; only an
+        unresolved identity raises.  Session failure envelope is
+        ``{ok:false, error_code, error:{type,message}}`` (no per-signal rows).
+        """
+        resolution = info["resolution"]
+        if resolution == "ambiguous":
+            raise SignalAmbiguousError(
+                f"signal target is ambiguous: {info['target'].requested!r}")
+        if resolution == "not_found":
+            raise SignalNotFoundError(
+                f"signal id not found in graph: {info['target'].requested!r}")
+
     def drivers(self, signal: str, *, depth: int | None = None,
                 module: str | None = None) -> dict:
         self._ensure_open()
         self._require_mig()
         signal = self._query_path(signal)
-        rows = self.tracer.trace_fanin_detailed(signal, module=module, depth=depth)
+        info = self._query_projection(signal, module, "fanin", depth)
+        self._require_resolved_identity(info)
+        rows = info["rows"]
         return {
             "signal": signal,
             "drivers": [{
@@ -223,6 +313,7 @@ class GraphSession:
                 "distance": d.distance,
             } for d in rows],
             "count": len(rows),
+            **self._projection_meta(info),
         }
 
     def loads(self, signal: str, *, depth: int | None = None,
@@ -230,7 +321,9 @@ class GraphSession:
         self._ensure_open()
         self._require_mig()
         signal = self._query_path(signal)
-        rows = self.tracer.trace_fanout(signal, module=module, depth=depth)
+        info = self._query_projection(signal, module, "fanout", depth)
+        self._require_resolved_identity(info)
+        rows = info["rows"]
         return {
             "signal": signal,
             "loads": [{
@@ -239,6 +332,7 @@ class GraphSession:
                 "module": n.module,
             } for n in rows],
             "count": len(rows),
+            **self._projection_meta(info),
         }
 
     def paths(self, src: str, dst: str, *, directed: bool = False) -> dict:
@@ -254,11 +348,16 @@ class GraphSession:
         if resolver is None:
             raise ValueError("path resolver unavailable")
         path = resolver.find_path(src, dst, directed=directed)
+        path_src = path[0] if path else None
+        path_dst = path[-1] if path else None
         return {"src": src, "dst": dst, "directed": directed,
                 "mode": "data" if directed else "structural",
                 "found": path is not None,
                 "hop_count": (len(path) - 1) if path else None,
-                "path": path}
+                "path": path,
+                "path_src": path_src, "path_dst": path_dst,
+                "endpoint_normalized": bool(
+                    path and (path_src != src or path_dst != dst))}
 
     def dataflow(self, src: str, dst: str, *, max_paths: int = 100) -> dict:
         self._ensure_open()
@@ -266,7 +365,7 @@ class GraphSession:
         src, dst = self._query_path(src), self._query_path(dst)
         graph = self.graph
         if src not in graph.nodes() or dst not in graph.nodes():
-            raise ValueError("signal id not found in graph")
+            raise SignalNotFoundError("signal id not found in graph")
         result = DataFlowGraph(graph, self.tracer.get_module_graph()).analyze(
             src, dst, max_paths=max_paths)
         return {
@@ -299,7 +398,7 @@ class GraphSession:
         except ClaimValidationError as exc:
             raise InvalidClaimError(str(exc)) from None
 
-    def verify_consistency(self, *, checks=("connection",), signal=None,
+    def verify_consistency(self, *, checks=session_ops.DEFAULT_CONSISTENCY_CHECKS, signal=None,
                            max_nodes: int = 200, full: bool = False) -> dict:
         self._ensure_open()
         self._require_mig()
@@ -323,18 +422,22 @@ class GraphSession:
             )
 
         def drivers(request):
+            session_ops.require(request, "signal")
             return self.drivers(request.get("signal"), depth=request.get("depth"),
                                 module=request.get("module"))
 
         def loads(request):
+            session_ops.require(request, "signal")
             return self.loads(request.get("signal"), depth=request.get("depth"),
                               module=request.get("module"))
 
         def paths(request):
+            session_ops.require(request, "src", "dst")
             return self.paths(request.get("src"), request.get("dst"),
                               directed=bool(request.get("directed")))
 
         def dataflow(request):
+            session_ops.require(request, "src", "dst")
             return self.dataflow(request.get("src"), request.get("dst"),
                                  max_paths=int(request.get("max_paths", 100)))
 
@@ -344,14 +447,23 @@ class GraphSession:
                                   depth=request.get("depth"))
 
         def scope(request):
+            session_ops.require(request, "path")
             return self.scope(request.get("path"))
 
         def verify_claim(request):
+            session_ops.require(request, "claim")
             return self.verify_claim(request.get("claim"))
 
         def verify_consistency(request):
+            # [P217 C01 / P222 A05] An absent key uses the shared default
+            # (all checks); explicit ``[]`` / ``null`` verify nothing.
+            missing = object()
+            raw_checks = request.get("checks", missing)
+            checks = (session_ops.DEFAULT_CONSISTENCY_CHECKS
+                      if raw_checks is missing else raw_checks)
+            checks = () if checks is None else checks
             return self.verify_consistency(
-                checks=request.get("checks") or ("connection",),
+                checks=checks,
                 signal=request.get("signal"),
                 max_nodes=int(request.get("max_nodes", 200)),
                 full=bool(request.get("full")),

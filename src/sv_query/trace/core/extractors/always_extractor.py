@@ -34,9 +34,26 @@ from typing import Any, Callable
 
 from pyslang.pyslang.ast import ExpressionKind, StatementKind, UnaryOperator  # [V6.9] semantic AST only
 
-from ..ast_utils import kind_matches, unwrap
+from ..graph.conditional_branch import destination_is_selected, mark_conditional_branch
 from ..graph.models import EdgeKind, NodeKind, TraceNode
-from ._common import safe_symbol_name  # [iter_141] symbol 名安全提取 (非 utf8 防护)
+from ..semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver, get_resolved_driver
+from ..semantic.layout_resolver import (
+    STATUS_NOT_DECLARED,
+    apply_port_layout,
+    apply_ref_layout_result,
+    port_layout,
+)
+from ..semantic.scope_resolver import ScopeContext, resolve_expr
+from ._common import (  # [iter_141] symbol 名安全提取 (非 utf8 防护)
+    conditional_core,
+    join_conditions,
+    safe_symbol_name,
+    system_cast_name,
+    ternary_arm_conditions,
+    ternary_branch_signals,
+    ternary_constant_branches,
+    trailing_bit_slice,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +89,24 @@ _EXCLUDED_SYMBOL_KINDS = {
     "Genvar",           # generate variable (compile-time)
 }
 
+
+
+def _attach_procedural_ir(edge, rhs_expr) -> None:
+    """Attach the raw procedural RHS expression tree for typed bit mapping."""
+    if edge is None or rhs_expr is None:
+        return
+    from ..expression_builder import build_expr
+    try:
+        root = build_expr(rhs_expr)
+    except (ValueError, TypeError) as exc:
+        # Explicit degradation: unsupported procedural RHS keeps an auditable
+        # marker; it is never silently treated as a typed expression.
+        edge.extra = edge.extra or {}
+        edge.extra["procedural_ir_error"] = "ir_build_failed"
+        edge.extra["procedural_ir_error_detail"] = str(exc)
+        return
+    edge.extra = edge.extra or {}
+    edge.extra["procedural_expr_root"] = root
 
 def _extract_clock_from_always(n, *, h: 'AlwaysHelpers',
                                exclude: set[str] | None = None) -> str:
@@ -148,6 +183,151 @@ def _extract_clock_from_event_ctrl(n, *, h: 'AlwaysHelpers',
 
 
 
+def _always_scope(module, module_name, ga, genvar_ctx):
+    if ga is None:
+        return None
+    scope_path = str(ga.get("scope_path", "") or "")
+    if not scope_path:
+        return None
+    local_scopes = ga.get("local_scopes", {}) or {}
+    return ScopeContext(
+        module_path=module_name,
+        scope_path=scope_path,
+        locals={str(name): str(scope) for name, scope in local_scopes.items()},
+        genvars=genvar_ctx or {},
+        module=module,
+    )
+
+
+def _scope_name(scope, name):
+    if scope is None or not name:
+        return name
+    return scope.relative_name(name)
+
+
+def _scope_ctx(scope, ctx):
+    if scope is None:
+        return ctx
+    out = dict(ctx)
+    out["__scope_path__"] = scope.scope_path
+    out["__scope_local_map__"] = dict(scope.locals)
+    return out
+
+
+def _always_expr_ctx(module, module_name, scope, genvar_ctx):
+    if scope is not None:
+        return scope
+    return ScopeContext(module_name, "", {}, genvar_ctx or {}, module)
+
+
+def _apply_always_ref_layouts(result, module_name, resolved):
+    """Apply selected-ref layout facts for always RHS expressions.
+
+    Only element/select refs with their own semantic fact (or intermediate
+    parents) go through the sole writer, mirroring the assign path; whole
+    declarations keep their existing declaration-layout authority.
+    """
+    if resolved is None:
+        return
+    for meta in resolved.ref_meta or ():
+        if getattr(meta, "select", None) is None and not getattr(meta, "parents", ()):
+            continue
+        if not getattr(meta, "id", ""):
+            continue
+        apply_ref_layout_result(result, module_name, meta.id, meta)
+
+
+def _driver_inputs(edge, resolved, result):
+    refs = []
+    if resolved is not None:
+        refs = [m for m in resolved.ref_meta
+                if m.id == edge.src or m.base_id == edge.src]
+    constants = (edge.src,) if resolved is not None and edge.src in resolved.constants else ()
+    node = next((n for n in result.nodes if n.id == edge.src), None)
+    if not refs and not constants:
+        extra = getattr(node, "extra", None) or {}
+        refs = [DriverRef.from_node_fact(
+            node_id=edge.src, base_id=edge.src,
+            width=getattr(node, "width", None),
+            signed=getattr(node, "is_signed", None),
+            array_element=bool(extra.get("array_element", False)),
+            select=None,
+            packed_dims=int(extra.get("packed_dims", 1)),
+        )]
+    return refs, constants, node
+
+
+def _always_dst_ref(lhs, ctx):
+    if lhs is None:
+        return None
+    resolved = resolve_expr(lhs, ctx)
+    if len(resolved.ref_meta) != 1:
+        return None
+    return DriverRef.from_meta(resolved.ref_meta[0])
+
+
+def _always_driver(edge, resolved, result, dst_ref=None):
+    refs, constants, node = _driver_inputs(edge, resolved, result)
+    drivers = []
+    for m in refs:
+        width = m.width if m.width is not None else getattr(node, "width", None)
+        signed = (m.signed if m.signed is not None
+                  else getattr(node, "is_signed", None))
+        drivers.append(DriverRef.from_node_fact(
+            node_id=m.id, base_id=m.base_id, width=width, signed=signed,
+            array_element=bool(getattr(m, "array_element", False)),
+            select=(m.select.kind, m.select.msb, m.select.lsb) if m.select else None,
+            packed_dims=int(getattr(m, "packed_dims", 1)),
+            dynamic=bool(getattr(m, "dynamic", False)),
+        ))
+    direct = bool(resolved is not None and resolved.direct and len(refs) == 1)
+    return ResolvedDriver(dst=edge.dst, dst_ref=dst_ref, refs=tuple(drivers),
+                          constants=constants, condition=edge.condition,
+                          direct_copy=direct)
+
+
+def _source_matches(entry, edge):
+    return any(m.id == edge.src or m.base_id == edge.src
+               for m in entry[0].ref_meta)
+
+
+def _constant_matches(entry, edge):
+    return edge.src in entry[0].constants
+
+
+def _exact_entry(entries, edge):
+    return [e for e in entries if e[1] == edge.condition
+            and (_source_matches(e, edge) or _constant_matches(e, edge))]
+
+
+def _only_match(entries):
+    return entries[0] if len(entries) == 1 else None
+
+
+def _select_driver_entry(entries, edge):
+    exact = _exact_entry(entries, edge)
+    if exact:
+        return exact[-1]
+    by_source = _only_match([e for e in entries if _source_matches(e, edge)])
+    if by_source:
+        return by_source
+    by_constant = _only_match([e for e in entries if _constant_matches(e, edge)])
+    if by_constant:
+        return by_constant
+    by_condition = [e for e in entries if e[1] == edge.condition]
+    return by_condition[-1] if by_condition else None
+
+
+def _attach_always_drivers(result, start, resolved_by_dst):
+    for edge in result.edges[start:]:
+        if edge.kind != EdgeKind.DRIVER or get_resolved_driver(edge) is not None:
+            continue
+        entry = _select_driver_entry(resolved_by_dst.get(edge.dst, []), edge)
+        resolved = entry[0] if entry else None
+        dst_ref = entry[2] if entry else None
+        attach_resolved_driver(edge, _always_driver(edge, resolved, result, dst_ref))
+
+
 def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = None, *, h: 'AlwaysHelpers'):
     """[REFACTOR 2026-06-26] 处理 always 块 (含 always_ff/always_comb/always_latch).
 
@@ -161,19 +341,22 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
     # (e.g. `for(i...) begin: gen always_ff @(posedge clk) acc[i] <= data_in; end`)
     # 在 GenerateBlockArray.entries 里, 需要 get_generate_always_blocks 补上,
     # 否则 generate 内所有 procedural 赋值没有 DRIVER 边。
-    all_always = list(h.adapter.get_always_blocks(module))
+    edge_start = len(result.edges)
+    resolved_by_dst = {}
+    all_always = [(a, None, None) for a in h.adapter.get_always_blocks(module)]
     for ga in h.adapter.get_generate_always_blocks(module):
-        all_always.append((ga["always"], ga["genvar_ctx"]))
+        all_always.append((ga["always"], ga["genvar_ctx"], ga))
 
     for item_ga in all_always:
-        always = item_ga[0] if isinstance(item_ga, tuple) else item_ga
-        ga_ctx = item_ga[1] if isinstance(item_ga, tuple) else None
+        always, ga_ctx, ga = item_ga
+        scope = _always_scope(module, module_name, ga, ga_ctx)
         # [铁律29] 使用 _collect_stmts_with_context 包装方法
         # 内部使用 StatementCollectorVisitor
         stmts_ctx = _collect_stmts_with_context(always, h=h, genvar_ctx=ga_ctx)
         for item in stmts_ctx:
             # [铁律29] StatementCollectorVisitor 返回 (node, ctx, ItemType)
             stmt, ctx, item_type = item
+            call_ctx = _scope_ctx(scope, ctx)
             from ..edge_factory import set_assignment_context
             set_assignment_context(ctx.get("source_location"))
             # [#8 2026-08-28] 把 genvar_ctx 塞进 adapter._genvar_context (id-keyed),
@@ -191,7 +374,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
             # 如果是 invocation,暂不处理赋值
             if False:  # [V6.9] ItemType removed
                 # [NEW] 处理 task/function 调用
-                h.handle_invocation(stmt, ctx, module, module_name, result)
+                h.handle_invocation(stmt, call_ctx, module, module_name, result)
                 continue
 
             # [FIX] 检测 RHS 是否为函数调用InvocationExpression
@@ -199,20 +382,26 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
             if "Assignment" in rhs_kind:
                 raw_rhs = getattr(stmt, "right", None) or getattr(stmt, "left", None)
                 rhs_kind = str(getattr(raw_rhs, "kind", None)) if raw_rhs else ""
-                if "Invocation" in rhs_kind or "Call" in rhs_kind:
+                if (("Invocation" in rhs_kind or "Call" in rhs_kind)
+                        and system_cast_name(raw_rhs) is None):
                     # 函数调用 RHS: 提取 lhs 并调用 _handle_invocation
                     raw_lhs = getattr(stmt, "left", None)
                     lhs_name = h.get_signal(raw_lhs) if raw_lhs else None
-                    h.handle_invocation(raw_rhs, ctx, module, module_name, result, lhs_name)
+                    h.handle_invocation(raw_rhs, call_ctx, module, module_name, result, lhs_name)
                     continue
 
             lhs, rhs, rhs_expr = h.parse_assign(stmt)
+            raw_assignment = stmt.expr if hasattr(stmt, "expr") else stmt
+            destination_selected = destination_is_selected(
+                getattr(raw_assignment, "left", None))
+            lhs_scope = _scope_name(scope, lhs)
             if lhs and (rhs or rhs_expr):
                 # [FIX] 检测 RHS 是否为函数调用
                 rhs_kind = str(getattr(rhs, "kind", None)) if rhs else ""
-                if "Invocation" in rhs_kind or "Call" in rhs_kind:
+                if (("Invocation" in rhs_kind or "Call" in rhs_kind)
+                        and system_cast_name(rhs) is None):
                     # 函数调用: 调用 _handle_invocation 处理
-                    h.handle_invocation(rhs, ctx, module, module_name, result, lhs)
+                    h.handle_invocation(rhs, call_ctx, module, module_name, result, lhs)
                     continue
 
             if not lhs:
@@ -222,20 +411,20 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                 if raw_expr:
                     ek = str(getattr(raw_expr, "kind", ""))
                     if "Invocation" in ek or "Call" in ek:
-                        h.handle_invocation(raw_expr, ctx, module, module_name, result)
+                        h.handle_invocation(raw_expr, call_ctx, module, module_name, result)
                         continue
                 # [iter_076 #42/#43] flattener 保留 Call 整体后, stmt 本身可能是
                 # CallExpression (无 .expr 包装) — 直接调 handle_invocation
                 # 做完整形参映射 (param_map + internal_drivers → output 边).
                 stmt_kind = str(getattr(stmt, "kind", ""))
                 if "Call" in stmt_kind or "Invocation" in stmt_kind:
-                    h.handle_invocation(stmt, ctx, module, module_name, result)
+                    h.handle_invocation(stmt, call_ctx, module, module_name, result)
                     continue
 
             if lhs and (rhs or rhs_expr):
                 # Only upgrade to REG if there's a clock context (always_ff)
                 is_always_ff = bool(ctx.get("clock"))
-                dst_node_id = f"{module_name}.{lhs}"
+                dst_node_id = f"{module_name}.{lhs_scope}"
                 existing = next((n for n in result.nodes if n.id == dst_node_id), None)
                 if existing:
                     if is_always_ff:
@@ -247,17 +436,58 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                             existing.is_port = was_port
                 else:
                     kind = NodeKind.REG if is_always_ff else NodeKind.SIGNAL
-                    result.nodes.append(
-                        TraceNode(id=dst_node_id, name=lhs, module=module_name, kind=kind, width=(1, 0))
+                    port_result = port_layout(h.adapter, module, lhs)
+                    if port_result.status != STATUS_NOT_DECLARED:
+                        # P215.3.3d: a declared port is authority-owned; never
+                        # create a non-port (1,0) shadow (case N-REG-PORT keeps
+                        # is_port=True when kind upgrades to REG).
+                        direction_kind = {
+                            "output": NodeKind.PORT_OUT,
+                            "inout": NodeKind.PORT_INOUT,
+                        }.get(port_result.direction or "", NodeKind.PORT_IN)
+                        if is_always_ff and direction_kind is NodeKind.PORT_OUT:
+                            direction_kind = NodeKind.REG
+                        node = TraceNode(
+                            id=dst_node_id, name=lhs, module=module_name,
+                            kind=direction_kind, width=None, is_port=True,
+                            is_signed=None)
+                        diagnostic = apply_port_layout(node, port_result)
+                        if diagnostic is not None:
+                            result.unknowns.append(diagnostic)
+                        result.nodes.append(node)
+                    else:
+                        result.nodes.append(
+                            TraceNode(id=dst_node_id, name=lhs, module=module_name, kind=kind, width=(1, 0))
+                        )
+
+                expr_ctx = _always_expr_ctx(module, module_name, scope, ga_ctx)
+                resolved = resolve_expr(rhs_expr, expr_ctx)
+                _apply_always_ref_layouts(result, module_name, resolved)
+                dst_ref = _always_dst_ref(getattr(stmt, "left", None), expr_ctx)
+                if dst_ref is None:
+                    node = next((n for n in result.nodes if n.id == dst_node_id), None)
+                    dst_extra = getattr(node, "extra", None) or {}
+                    dst_ref = DriverRef.from_node_fact(
+                        node_id=dst_node_id, base_id=dst_node_id,
+                        width=getattr(node, "width", None),
+                        signed=getattr(node, "is_signed", None),
+                        array_element=bool(dst_extra.get("array_element", False)),
+                        select=None,
+                        packed_dims=int(dst_extra.get("packed_dims", 1)),
                     )
+                resolved_by_dst.setdefault(dst_node_id, []).append(
+                    (resolved, ctx.get("condition", ""), dst_ref))
 
                 # [V6.9] 如果 ctx["leaf_name"] 存在, 说明 ternary 已在 _flatten_assignments
-                # 中展开。直接使用 leaf_name + ctx["condition"] 创建 edge.                    # [V6.9] 如果 ctx["leaf_name"] 存在, 说明 ternary 已在 _flatten_assignments
+                # 中展开。直接使用 leaf_name + ctx["condition"] 创建 edge.
+
+                # [V6.9] 如果 ctx["leaf_name"] 存在, 说明 ternary 已在 _flatten_assignments
                 # 中展开。直接使用 leaf_name + ctx["condition"] 创建 edge.
                 leaf_from_ctx = ctx.get("leaf_name", "")
                 if leaf_from_ctx:
                     sig_cond = ctx.get("condition", "")
-                    src_node_id = f"{module_name}.{leaf_from_ctx}"
+                    leaf_scope = _scope_name(scope, leaf_from_ctx)
+                    src_node_id = f"{module_name}.{leaf_scope}"
                     if src_node_id not in [n.id for n in result.nodes]:
                         result.nodes.append(
                             TraceNode(
@@ -265,10 +495,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                                 module=module_name, kind=NodeKind.SIGNAL, width=(1, 0)
                             )
                         )
-                    bit_slice = ""
-                    if "[" in leaf_from_ctx and "]" in leaf_from_ctx:
-                        start = leaf_from_ctx.index("[")
-                        bit_slice = leaf_from_ctx[start:]
+                    bit_slice = trailing_bit_slice(leaf_from_ctx)
                     result.edges.append(
                         h.edge_factory.make_edge(
                             src=src_node_id, dst=dst_node_id,
@@ -336,6 +563,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                 # [NEW] 使用 rhs_expr (来自 _parse_assign) 提取所有驱动源
                 # [FIX 2026-7-15] Pass module for Syntax AST resolution
                 rhs_signals = h.get_all_real_signals(rhs_expr, module=module, genvar_ctx=genvar_ctx) if rhs_expr else [rhs]
+                rhs_signals = [_scope_name(scope, n) for n in rhs_signals]
                 if not rhs_signals:
                     # [Phase 8 / Fix F 2026-7-14] Skip if compile-time symbol
                     # [FIX 2026-7-15] Pass module for Syntax AST resolution
@@ -357,18 +585,9 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                 #   - kind_matches handles ConditionalOp/ConditionalExpression aliases
                 #   - unwrap strips Paren/Conversion/ImplicitCast wrappers
                 # Replaces 13 lines of substring checks and ad-hoc unwrap.
-                has_conditional = False
-                check_expr = rhs_expr
-                for _ in range(5):  # 解包多层包装
-                    if check_expr is None:
-                        break
-                    if kind_matches(check_expr, "ConditionalOp", "ConditionalExpression"):
-                        has_conditional = True
-                        break
-                    inner = unwrap(check_expr)
-                    if inner is None or inner is check_expr:
-                        break
-                    check_expr = inner
+                conditional = conditional_core(rhs_expr)
+                has_conditional = conditional is not None
+                check_expr = conditional if conditional is not None else rhs_expr
 
                 if has_conditional:
                     # [Phase 8 / Fix F.6 2026-7-15] Filter compile-time symbols
@@ -378,74 +597,49 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                     # [V6.9 FIX] semantic_adapter returns list[str] (ALL signals).
                     # Must separate condition signals from leaf signals.
                     all_signals2 = h.signal_visitor._extract_signals_from_expr(check_expr) or []
-                    cond_sig_names2 = set()
-                    def _collect2(cop, acc):
-                        if cop is None:
-                            return
-                        ck2 = str(getattr(cop, "kind", ""))
-                        if "ConditionalOp" not in ck2 and "ConditionalExpression" not in ck2:
-                            return
-                        rc2 = getattr(cop, "conditions", None)
-                        if rc2:
-                            for c in rc2:
-                                ce = getattr(c, "expr", None) or getattr(c, "expression", None)
-                                if ce:
-                                    for s in (h.signal_visitor._extract_signals_from_expr(ce) or []):
-                                        acc.add(s)
-                        _collect2(getattr(cop, "left", None), acc)
-                        _collect2(getattr(cop, "right", None), acc)
-                    _collect2(check_expr, cond_sig_names2)
-                    leaf_signals2 = [s for s in all_signals2 if s not in cond_sig_names2]
+                    branch_signals2 = ternary_branch_signals(
+                        check_expr,
+                        lambda arm: (
+                            h.signal_visitor._extract_signals_from_expr(arm)
+                            or []),
+                    )
+                    leaf_signals2 = [
+                        s for s in all_signals2 if s in branch_signals2]
 
-                    # [V6.9] 构建每个 leaf 的条件文本
-                    def _build_cond_map(cond_op, path=None):
-                        result = {}
-                        if path is None:
-                            path = []
-                        if cond_op is None:
-                            return result
-                        ck = str(getattr(cond_op, "kind", ""))
-                        if "ConditionalOp" not in ck and "ConditionalExpression" not in ck:
-                            return result
-                        cond_texts = []
-                        rc = getattr(cond_op, "conditions", None)
-                        if rc:
-                            for c in rc:
-                                ce = getattr(c, "expr", None)
-                                if ce:
-                                    ct = h.get_signal(ce) or str(ce).strip()
-                                    if ct:
-                                        cond_texts.append(ct)
-                        cs = " && ".join(cond_texts) if cond_texts else ""
-                        left = getattr(cond_op, "left", None)
-                        right = getattr(cond_op, "right", None)
-                        if left:
-                            lk = str(getattr(left, "kind", ""))
-                            if "ConditionalOp" in lk or "ConditionalExpression" in lk:
-                                result.update(_build_cond_map(left, path + [cs]))
-                            elif "NamedValue" in lk:
-                                name = h.get_signal(left) or ""
-                                fc = " && ".join([p for p in path + [cs] if p])
-                                if name:
-                                    result[name] = fc
-                        if right:
-                            rk = str(getattr(right, "kind", ""))
-                            if "ConditionalOp" in rk or "ConditionalExpression" in rk:
-                                result.update(_build_cond_map(right, path + [f"!({cs})"]))
-                            elif "NamedValue" in rk:
-                                name = h.get_signal(right) or ""
-                                neg = f"!({cs})" if cs else ""
-                                fc = " && ".join([p for p in path + [neg] if p])
-                                if name:
-                                    result[name] = fc
-                        return result
-
-                    cond_map = _build_cond_map(check_expr)
-                    signal_conditions = [(s, cond_map.get(s, "")) for s in leaf_signals2]
+                    # One semantic traversal owns leaf extraction for all arm
+                    # shapes, matching continuous assignment attribution.
+                    cond_map = ternary_arm_conditions(
+                        check_expr,
+                        lambda ce: (h.get_signal(ce)
+                                    or h.signal_visitor.get_source_text(ce)
+                                    or ""),
+                        lambda arm: (
+                            h.signal_visitor._extract_signals_from_expr(arm)
+                            or []),
+                    )
+                    signal_conditions = [
+                        (_scope_name(scope, s),
+                         join_conditions(cond_map[s][0])
+                         if s in cond_map else "")
+                        for s in leaf_signals2]
 
                     signal_conditions = h.filter_signal_conditions_by_module(
                         signal_conditions, module=module
                     )
+                    constant_keys = set()
+                    existing_keys = {(name, cond) for name, cond in signal_conditions}
+                    if destination_selected:
+                        for literal, path in ternary_constant_branches(
+                                check_expr,
+                                lambda ce: h.get_signal(ce) or str(ce)):
+                            clean_path = [c for c in path if c]
+                            cond = join_conditions(clean_path)
+                            key = (literal, cond)
+                            if key in existing_keys:
+                                continue
+                            existing_keys.add(key)
+                            constant_keys.add(key)
+                            signal_conditions.append(key)
                     # [V6.3+1 2026-07-27 FIX] combine the outer condition (from
                     # case/if ctx, e.g. "sel_d == 2'd0") with the inner ternary
                     # sig_cond (e.g. "sel_f") so the edge shows the full
@@ -466,25 +660,30 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                             full_chain = (list(outer_chain) if outer_chain else []) + [sig_cond]
                         else:
                             full_chain = list(outer_chain) if outer_chain else []
-                        bit_slice = ""
-                        if "[" in sig_rhs_name and "]" in sig_rhs_name:
-                            start = sig_rhs_name.index("[")
-                            bit_slice = sig_rhs_name[start:]
+                        edge_ctx = ctx
+                        if destination_selected:
+                            edge_ctx = dict(ctx)
+                            if combined_cond:
+                                edge_ctx["condition"] = combined_cond
+                                edge_ctx.pop("effective_condition", None)
+                        bit_slice = trailing_bit_slice(sig_rhs_name)
                         if sig_rhs_name and not sig_rhs_name[0].isalpha() and not sig_rhs_name.startswith("_"):
-                            result.edges.append(
-                                h.edge_factory.make_edge(
-                                    src=sig_rhs_name,
-                                    dst=dst_node_id,
-                                    kind=EdgeKind.DRIVER,
-                                    assign_type="nonblocking",
-                                    expression=sig_rhs_name,
-                                    bit_slice=bit_slice,
-                                    clock_domain=ctx.get("clock", ""),
-                                    sig_cond=combined_cond,
-                                    condition_chain=full_chain,
-                                    ctx=ctx,
-                                )
+                            edge = h.edge_factory.make_edge(
+                                src=sig_rhs_name,
+                                dst=dst_node_id,
+                                kind=EdgeKind.DRIVER,
+                                assign_type="nonblocking",
+                                expression=sig_rhs_name,
+                                bit_slice=bit_slice,
+                                clock_domain=ctx.get("clock", ""),
+                                sig_cond=combined_cond,
+                                condition_chain=full_chain,
+                                ctx=edge_ctx,
                             )
+                            if destination_selected:
+                                mark_conditional_branch(edge)
+                            _attach_procedural_ir(edge, rhs_expr)
+                            result.edges.append(edge)
                         else:
                             src_node_id = f"{module_name}.{sig_rhs_name}"
                             if src_node_id not in [n.id for n in result.nodes]:
@@ -499,29 +698,28 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                                 )
                             # [V6.5] 结构化驱动源
                             ds = h.build_signal_source(sig_rhs_name, check_expr, expr_str)
-                            result.edges.append(
-                                h.edge_factory.make_edge(
-                                    src=src_node_id,
-                                    dst=dst_node_id,
-                                    kind=EdgeKind.DRIVER,
-                                    assign_type="nonblocking",
-                                    expression=expr_str,
-                                    bit_slice=bit_slice,
-                                    clock_domain=ctx.get("clock", ""),
-                                    sig_cond=combined_cond,
-                                    condition_chain=full_chain,
-                                    ctx=ctx,
-                                    source=ds,
-                                )
+                            edge = h.edge_factory.make_edge(
+                                src=src_node_id,
+                                dst=dst_node_id,
+                                kind=EdgeKind.DRIVER,
+                                assign_type="nonblocking",
+                                expression=expr_str,
+                                bit_slice=bit_slice,
+                                clock_domain=ctx.get("clock", ""),
+                                sig_cond=combined_cond,
+                                condition_chain=full_chain,
+                                ctx=edge_ctx,
+                                source=ds,
                             )
+                            if destination_selected:
+                                mark_conditional_branch(edge)
+                            _attach_procedural_ir(edge, rhs_expr)
+                            result.edges.append(edge)
                 else:
                     for rhs_name in rhs_signals:
                         if not rhs_name:
                             continue
-                        bit_slice = ""
-                        if "[" in rhs_name and "]" in rhs_name:
-                            start = rhs_name.index("[")
-                            bit_slice = rhs_name[start:]
+                        bit_slice = trailing_bit_slice(rhs_name)
                         if rhs_name and not rhs_name[0].isalpha() and not rhs_name.startswith("_"):
                             sig_cond = ctx.get("condition", "")
                             result.edges.append(
@@ -553,24 +751,24 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                             # [V6.5] 结构化驱动源
                             ds = h.build_signal_source(rhs_name, rhs_expr, expr_str)
                             sig_cond = ctx.get("condition", "")
-                            result.edges.append(
-                                h.edge_factory.make_edge(
-                                    src=src_node_id,
-                                    dst=dst_node_id,
-                                    kind=EdgeKind.DRIVER,
-                                    assign_type="nonblocking",
-                                    bit_slice=bit_slice,
-                                    expression=expr_str,
-                                    sig_cond=sig_cond,
-                                    condition=sig_cond,
-                                    condition_chain=[sig_cond] if sig_cond else [],
-                                    ctx=ctx,
-                                    source=ds,
-                                )
+                            edge = h.edge_factory.make_edge(
+                                src=src_node_id,
+                                dst=dst_node_id,
+                                kind=EdgeKind.DRIVER,
+                                assign_type="nonblocking",
+                                bit_slice=bit_slice,
+                                expression=expr_str,
+                                sig_cond=sig_cond,
+                                condition=sig_cond,
+                                condition_chain=[sig_cond] if sig_cond else [],
+                                ctx=ctx,
+                                source=ds,
                             )
+                            _attach_procedural_ir(edge, rhs_expr)
+                            result.edges.append(edge)
 
                 # [NEW] CLOCK 边: always_ff 块内创建 clk -> dst (CLOCK) 边
-                clock_signal = ctx.get("clock", "")
+                clock_signal = _scope_name(scope, ctx.get("clock", ""))
                 if clock_signal:
                     clock_node_id = f"{module_name}.{clock_signal}"
                     if clock_node_id not in [n.id for n in result.nodes]:
@@ -596,7 +794,7 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
                     )
 
                 # [NEW] RESET 边: always_ff 块内创建 rst -> dst (RESET) 边
-                reset_signal = ctx.get("reset", "")
+                reset_signal = _scope_name(scope, ctx.get("reset", ""))
                 if reset_signal:
                     reset_node_id = f"{module_name}.{reset_signal}"
                     if reset_node_id not in [n.id for n in result.nodes]:
@@ -633,6 +831,9 @@ def _create_always_edges(module, result, module_name, genvar_ctx: dict | None = 
 )
 
 
+
+
+    _attach_always_drivers(result, edge_start, resolved_by_dst)
 
 
 def _add_condition_drivers(dst_node_id: str,

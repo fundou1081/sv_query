@@ -93,15 +93,75 @@ def parse_bits(raw: str | None, names: tuple[str, ...] = ("src", "dst")) -> BitS
     return BitSpec(positional=[_parse_range(t) for t in tokens])
 
 
+_RESOLUTION_KIND = {
+    "bit_unknown": "bit_unknown",
+    "packed_element_missing": "packed_element_missing",
+    "array_element_missing": "array_element_missing",
+    "unresolved_layout": "unresolved_layout",
+}
+
+
+def _unknown_endpoint(requested_bit, requested_range, target, kind: str) -> dict:
+    from sv_query.trace.core.query.query_provenance import unknown_dict
+    return {
+        "requested_bit": requested_bit,
+        "requested_range": requested_range,
+        "resolved": None,
+        "precision": "unknown",
+        "coarse_fallback": False,
+        "kind": kind,
+        "query_unknown": unknown_dict(target.unknown),
+    }
+
+
+def _unknown_target_endpoint(target, layout, requested_bit, requested_range):
+    from sv_query.trace.core.query.query_provenance import make_unknown
+    unknown_target = target
+    if unknown_target.unknown is None:
+        unknown_target = type(target)(
+            requested=target.requested,
+            resolved_signal=target.resolved_signal,
+            resolution=target.resolution, ok=target.ok,
+            node=target.node,
+            unknown=layout.unknown or make_unknown("unknown_layout"))
+    return _unknown_endpoint(requested_bit, requested_range,
+                             unknown_target, "unresolved_layout")
+
+
+def _endpoint_for_target(graph, requested_bit, requested_range, signal, span_kind):
+    from sv_query.trace.core.query.query_provenance import (
+        classify_node,
+        resolve_target,
+    )
+    target = resolve_target(graph, signal)
+    if not target.ok or target.node is None:
+        if target.resolution in ("ambiguous", "not_found"):
+            return {"requested_bit": requested_bit,
+                    "requested_range": requested_range,
+                    "resolved": signal, "precision": "bus",
+                    "coarse_fallback": False, "kind": "bus"}
+        kind = _RESOLUTION_KIND.get(target.resolution, "unresolved_layout")
+        return _unknown_endpoint(requested_bit, requested_range, target, kind)
+    layout = classify_node(graph, target.node)
+    if target.unknown is not None or layout.unknown is not None:
+        return _unknown_target_endpoint(
+            target, layout, requested_bit, requested_range)
+    if layout.precision == "bit":
+        return {"requested_bit": requested_bit, "requested_range": None,
+                "resolved": target.resolved_signal, "precision": "bit",
+                "coarse_fallback": False, "kind": "bit"}
+    return {"requested_bit": requested_bit, "requested_range": requested_range,
+            "resolved": target.resolved_signal, "precision": "bus",
+            "coarse_fallback": False, "kind": span_kind}
+
+
 def normalize_endpoint(graph, signal: str, span: BitRange | int | None) -> dict:
-    """信号 + 可选位/范围 → 图节点 id + 精度信息。"""
+    """信号 + 可选位/范围 -> 图节点 id + 精度/显式 unknown 形状 (§3.7)。"""
     signal = str(signal).strip()
     if signal.startswith("$root."):
         signal = signal[len("$root."):]
     if span is None:
-        return {"requested_bit": None, "requested_range": None,
-                "resolved": signal, "precision": "bus",
-                "coarse_fallback": False, "kind": "bus"}
+        return _endpoint_for_target(graph, None, None, signal, "bus")
     if isinstance(span, int):
         span = BitRange(span, span)
     if re.search(r"\[\d+(?::\d+)?\]$", signal):
@@ -112,28 +172,33 @@ def normalize_endpoint(graph, signal: str, span: BitRange | int | None) -> dict:
     if span.is_single:
         candidate = f"{signal}[{span.hi}]"
         if candidate in nodes:
-            return {"requested_bit": span.hi, "requested_range": None,
-                    "resolved": candidate, "precision": "bit",
-                    "coarse_fallback": False, "kind": "bit"}
-        if signal in nodes:
-            return {"requested_bit": span.hi, "requested_range": None,
-                    "resolved": signal, "precision": "bus",
-                    "coarse_fallback": True, "kind": "bit_fallback"}
+            return _endpoint_for_target(
+                graph, span.hi, None, candidate, "bit")
+        from sv_query.trace.core.query.query_provenance import resolve_target
+        target = resolve_target(graph, candidate)
+        if target.ok and target.node is None:
+            kind = _RESOLUTION_KIND.get(target.resolution, "unresolved_layout")
+            return _unknown_endpoint(span.hi, None, target, kind)
+        if target.node is not None:
+            return _endpoint_for_target(graph, span.hi, None, candidate, "bit")
         return {"requested_bit": span.hi, "requested_range": None,
                 "resolved": signal, "precision": "unknown",
-                "coarse_fallback": False, "kind": "bit_unknown"}
+                "coarse_fallback": False, "kind": "bit_unknown",
+                "query_unknown": None}
 
-    # 范围：先按给定 hi:lo，再尝试反向（SV 两种声明顺序都可能出现）
     for cand in (f"{signal}[{span.hi}:{span.lo}]",
                  f"{signal}[{span.lo}:{span.hi}]"):
         if cand in nodes:
-            return {"requested_bit": None, "requested_range": span.label(),
-                    "resolved": cand, "precision": "bus",
-                    "coarse_fallback": False, "kind": "range"}
-    if signal in nodes:
-        return {"requested_bit": None, "requested_range": span.label(),
-                "resolved": signal, "precision": "bus",
-                "coarse_fallback": True, "kind": "range_fallback"}
+            return _endpoint_for_target(
+                graph, None, span.label(), cand, "range")
+    from sv_query.trace.core.query.query_provenance import resolve_target
+    for cand in (f"{signal}[{span.hi}:{span.lo}]",
+                 f"{signal}[{span.lo}:{span.hi}]"):
+        target = resolve_target(graph, cand)
+        if target.ok and target.node is None:
+            kind = _RESOLUTION_KIND.get(target.resolution, "unresolved_layout")
+            return _unknown_endpoint(None, span.label(), target, kind)
     return {"requested_bit": None, "requested_range": span.label(),
             "resolved": signal, "precision": "unknown",
-            "coarse_fallback": False, "kind": "range_unknown"}
+            "coarse_fallback": False, "kind": "bit_unknown",
+            "query_unknown": None}

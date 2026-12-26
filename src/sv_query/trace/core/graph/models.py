@@ -14,6 +14,124 @@ import networkx as nx
 # coverage_models 不反向依赖 graph.models, 无循环 import 风险
 from ..coverage_models import SourceLocation
 from ..expression_ir import AssignmentExpr, ExpressionStore
+from ..snapshot_schema import (
+    GRAPH_SCHEMA_VERSION,
+    LEGACY_SNAPSHOT_VERSION,
+    SNAPSHOT_VERSION,
+    validate_graph_payload,
+    validate_snapshot_envelope,
+)
+from .connection_record import (
+    ConnectionRecordTable,
+    record_from_dict,
+)
+from .endpoints import (
+    EdgeEnd,
+    Precision,
+    edge_end_from_dict,
+    edge_end_to_dict,
+    precision_from_value,
+    precision_to_value,
+)
+
+#: Port-layout schema id stored as snapshot payload / graph object metadata.
+#: It is intentionally NOT part of ``SignalGraph.to_dict``: the six graph
+#: baselines and ``check_graph_fingerprint`` stay byte-compatible (P215.3.3d).
+PORT_LAYOUT_AUTHORITY = "p215.3.3d-v1"
+#: P215.3.2e milestone 3.2e-1 fact-family markers (additive snapshot metadata,
+#: never a ``SignalGraph.to_dict`` schema field).
+ELEMENT_LAYOUT_AUTHORITY = "p215.3.2e-element-v1"
+EXPRESSION_LAYOUT_AUTHORITY = "p215.3.2e-expr-v1"
+#: P215.3.2e milestone 3.2e-2 procedural/class-property fact-family marker.
+PROCEDURAL_LAYOUT_AUTHORITY = "p215.3.2e-proc-v1"
+#: P215.3.2g typed applicability authority (the only synthesized DRIVER bit
+#: producer).  Additive 1.0 snapshot payload marker; P215.5 owns v2.  Any
+#: pre-g marker (including ``p215.3.2f-v2``) is stale/legacy.
+TYPED_APPLICABILITY_AUTHORITY = "p215.3.2g-v1"
+#: P215.4d additive fact-family markers (snapshot 1.0 only; P215.5 owns v2).
+#: A family marker is only emitted by the phase that materializes that family's
+#: facts, so a not-yet-produced family stays legacy-unknown.
+CONCAT_LAYOUT_AUTHORITY = "p215.4d-concat-v1"
+BRIDGE_LAYOUT_AUTHORITY = "p215.4d-bridge-v1"
+ARRAY_ELEMENT_AUTHORITY = "p215.4d-array-v1"
+DRIVER_CONTRACT_AUTHORITY = "p215.4d-driver-v1"
+#: P215.4e typed port/instance connection provenance authority (additive 1.0).
+CONNECTION_PROVENANCE_AUTHORITY = "p215.4e-connection-v1"
+#: P215.4f typed subroutine formal/local frame authority (additive 1.0).
+FORMAL_FRAME_AUTHORITY = "p215.4f-formal-v1"
+#: P215.5 expression-IR provenance authority.  Pre-5.13 attachment staleness is
+#: a provenance axis, not an ``IR_VERSION`` wire bump: exact marker = current,
+#: absent/unknown/future = legacy (conservative explicit-unknown).
+EXPRESSION_IR_AUTHORITY = "p215.5-ir-v1"
+
+
+_PROVENANCE_FAMILIES = (
+    ("port_layout_authority", PORT_LAYOUT_AUTHORITY,
+     "port_layout_authority", "legacy_port_layout"),
+    ("element_layout_authority", ELEMENT_LAYOUT_AUTHORITY,
+     "element_layout_authority", "legacy_element_layout"),
+    ("expression_layout_authority", EXPRESSION_LAYOUT_AUTHORITY,
+     "expression_layout_authority", "legacy_expression_layout"),
+    ("procedural_layout_authority", PROCEDURAL_LAYOUT_AUTHORITY,
+     "procedural_layout_authority", "legacy_procedural_layout"),
+    ("typed_applicability_authority", TYPED_APPLICABILITY_AUTHORITY,
+     "typed_applicability_authority", "legacy_typed_applicability"),
+    ("concat_layout_authority", CONCAT_LAYOUT_AUTHORITY,
+     "concat_layout_authority", "legacy_concat_layout"),
+    ("bridge_layout_authority", BRIDGE_LAYOUT_AUTHORITY,
+     "bridge_layout_authority", "legacy_bridge_layout"),
+    ("array_element_authority", ARRAY_ELEMENT_AUTHORITY,
+     "array_element_authority", "legacy_array_element_layout"),
+    ("driver_contract_authority", DRIVER_CONTRACT_AUTHORITY,
+     "driver_contract_authority", "legacy_driver_contract_layout"),
+    ("connection_provenance_authority", CONNECTION_PROVENANCE_AUTHORITY,
+     "connection_provenance_authority", "legacy_connection_provenance"),
+    ("formal_frame_authority", FORMAL_FRAME_AUTHORITY,
+     "formal_frame_authority", "legacy_formal_frame"),
+    ("expression_ir_authority", EXPRESSION_IR_AUTHORITY,
+     "expression_ir_authority", "legacy_expression_ir"),
+)
+
+
+def _save_authority_markers(data: dict, graph) -> None:
+    for key, _value, authority_attr, _legacy in _PROVENANCE_FAMILIES:
+        marker = getattr(graph, authority_attr, None)
+        if marker:
+            data[key] = marker
+
+
+def _apply_provenance_family(graph, data, key, authority, authority_attr,
+                             legacy_attr) -> None:
+    value = data.get(key) if isinstance(data, dict) else None
+    setattr(graph, authority_attr, authority if value == authority else None)
+    setattr(graph, legacy_attr, value != authority)
+
+
+def apply_snapshot_provenance(graph: "SignalGraph", data: dict) -> None:
+    """Set provenance flags on ``graph`` from a snapshot payload.
+
+    An exact current marker is fresh; anything missing/unknown/future is
+    legacy (P215.5 D11/I7 no-launder).  This is the single load-side decision
+    for every **public deserialization path** (``from_dict`` / ``from_json`` /
+    ``load_snapshot`` / ``SnapshotManager``); absence of a marker is exactly
+    what ``to_dict`` writes for a legacy graph, so a marker-less payload stays
+    legacy.  The warm-cache hydrate path is a separate, intentional
+    "fresh by cache identity" path (it re-stamps fresh after ``from_dict``);
+    a semantics change must bump ``GRAPH_SEMANTICS_VERSION`` so stale caches
+    miss.
+    """
+    legacy_envelope = (isinstance(data, dict)
+                       and data.get("version") == LEGACY_SNAPSHOT_VERSION)
+    for family in _PROVENANCE_FAMILIES:
+        if legacy_envelope:
+            # [P218 S02] A v1 envelope never guarantees current provenance;
+            # a present marker must not launder it to fresh. Absent envelope
+            # (direct from_dict/from_json) keeps the marker rule (D12).
+            _key, _value, authority_attr, legacy_attr = family
+            setattr(graph, authority_attr, None)
+            setattr(graph, legacy_attr, True)
+            continue
+        _apply_provenance_family(graph, data, *family)
 
 
 def _filter_json_safe(d: dict | None) -> dict:
@@ -34,7 +152,8 @@ def _filter_json_safe(d: dict | None) -> dict:
         except (TypeError, ValueError):
             continue
         out[k] = v
-    return out
+    # Normalize tuple -> list exactly as a JSON roundtrip would.
+    return _json.loads(_json.dumps(out))
 
 
 # [Stage 1] TraceEdge.source_location 字段用 SourceLocation
@@ -296,6 +415,11 @@ class TraceEdge:
     # 互斥关系由渲染器自动推导: 按 (dst, chain[:-1]) 分组, >=2 条边 → mux/case
     condition_chain: list[str] = field(default_factory=list)
     extra: dict[str, Any] = field(default_factory=dict)
+    # Typed endpoints. None = legacy / not yet typed, NOT coarse; a producer
+    # that deliberately skips bit mapping must write Precision.COARSE.
+    src_end: EdgeEnd | None = None
+    dst_end: EdgeEnd | None = None
+    precision: Precision | None = None
 
 
 @dataclass
@@ -408,6 +532,56 @@ class SignalGraph(nx.DiGraph):
         self._expression_store = ExpressionStore()
         self._assignments: dict[str, AssignmentExpr] = {}
         self._unknowns: list[dict] = []
+        # [P215.3.3d] Snapshot/cache provenance.  A freshly constructed graph is
+        # current; snapshot loaders downgrade unmarked/unknown payloads to
+        # legacy (conservative port-claim policy).  Never serialized here.
+        self.port_layout_authority: str | None = PORT_LAYOUT_AUTHORITY
+        self.legacy_port_layout: bool = False
+        # P215.3.2e-1 fact families: element + expression layout authority.
+        self.element_layout_authority: str | None = ELEMENT_LAYOUT_AUTHORITY
+        self.legacy_element_layout: bool = False
+        self.expression_layout_authority: str | None = EXPRESSION_LAYOUT_AUTHORITY
+        self.legacy_expression_layout: bool = False
+        self.procedural_layout_authority: str | None = PROCEDURAL_LAYOUT_AUTHORITY
+        self.legacy_procedural_layout: bool = False
+        # P215.3.2f: typed applicability is the single DRIVER bit-production
+        # authority.  Unmarked 1.0 payloads are legacy (claim path stays unknown).
+        self.typed_applicability_authority: str | None = TYPED_APPLICABILITY_AUTHORITY
+        self.legacy_typed_applicability: bool = False
+        # P215.4d fact families.  Fresh defaults carry the current schema id;
+        # the emitting phase clears the marker for a family it has not yet
+        # produced so an intermediate snapshot cannot claim it exact.
+        self.concat_layout_authority: str | None = CONCAT_LAYOUT_AUTHORITY
+        self.legacy_concat_layout: bool = False
+        self.bridge_layout_authority: str | None = BRIDGE_LAYOUT_AUTHORITY
+        self.legacy_bridge_layout: bool = False
+        self.array_element_authority: str | None = ARRAY_ELEMENT_AUTHORITY
+        self.legacy_array_element_layout: bool = False
+        self.driver_contract_authority: str | None = DRIVER_CONTRACT_AUTHORITY
+        self.legacy_driver_contract_layout: bool = False
+        # P215.4e connection provenance: graph-level serialized record table.
+        self.connection_provenance_authority: str | None = CONNECTION_PROVENANCE_AUTHORITY
+        self.legacy_connection_provenance: bool = False
+        # P215.4f typed subroutine formal/local family (snapshot 1.0 additive).
+        self.formal_frame_authority: str | None = FORMAL_FRAME_AUTHORITY
+        self.legacy_formal_frame: bool = False
+        # P215.5 expression-IR provenance: fresh build is current; a v1/absent
+        # marker snapshot downgrades IR-sensitive queries to explicit unknown.
+        self.expression_ir_authority: str | None = EXPRESSION_IR_AUTHORITY
+        self.legacy_expression_ir: bool = False
+        self._connection_records = ConnectionRecordTable()
+        # [P217 I02] True edge-insertion order.  ``nx.edges()`` groups by node
+        # adjacency, not by the order edges were added, so serializing from it
+        # loses insertion order and reload reorders in-edges for a shared
+        # destination (order-sensitive consumers then pick different paths).
+        self._edge_sequence: list[TraceEdge] = []
+
+    @property
+    def connection_records(self) -> ConnectionRecordTable:
+        return self._connection_records
+
+    def add_connection_record(self, record) -> None:
+        self._connection_records.add(record)
 
     def add_unknown(self, unknown: dict) -> None:
         self._unknowns.append(dict(unknown))
@@ -521,11 +695,15 @@ class SignalGraph(nx.DiGraph):
                 and existing_edge.bit_slice == edge.bit_slice
                 and existing_edge.source_location == edge.source_location
                 and existing_edge.condition_chain == edge.condition_chain
+                and existing_edge.src_end == edge.src_end
+                and existing_edge.dst_end == edge.dst_end
+                and existing_edge.precision == edge.precision
             ):
                 return  # 完全重复，跳过
 
         # 添加新边到列表
         self._edge_data[key].append(edge)
+        self._edge_sequence.append(edge)
         # [V8.1 fix] 同步 TraceEdge 属性到 networkx 边, 供 viz_data_builder 使用
         # 注意: expression 可能包含大段源码 (三目等场景), 不传以避免膨胀
         super().add_edge(edge.src, edge.dst,
@@ -657,9 +835,12 @@ class SignalGraph(nx.DiGraph):
     def to_dict(self) -> dict:
         """[Golden] 完整序列化 SignalGraph 为可 JSON 化的字典
 
-        金标准输出格式:
+        金标准输出格式 (P215.5 self-describing graph payload; no envelope
+        ``version``)::
+
         {
-            "version": "1.0",
+            "graph_version": "2.0",
+            "<family>_authority": "...",   # only for a fresh graph
             "created_at": "ISO timestamp",
             "node_count": int,
             "edge_count": int,
@@ -706,11 +887,11 @@ class SignalGraph(nx.DiGraph):
                 )
 
         edges_data = []
-        for src, dst in self.edges():
-            edges = self._edge_data.get((src, dst), [])
-            for edge in edges:
-                edges_data.append(
-                    {
+        # [P217 I02] Serialize in true edge-insertion order so a reload
+        # reproduces the live in-edge order (adjacency order would drift).
+        for edge in self._edge_sequence:
+            edges_data.append(
+                {
                         "src": edge.src,
                         "dst": edge.dst,
                         "kind": edge.kind.name if isinstance(edge.kind, EdgeKind) else str(edge.kind),
@@ -738,11 +919,18 @@ class SignalGraph(nx.DiGraph):
                         "extra": _filter_json_safe(edge.extra),
                         "expr_id": edge.expr_id,
                         "assignment_id": edge.assignment_id,
+                        # Typed endpoints always serialize (None included) so
+                        # the snapshot field set stays derivable from
+                        # dataclasses.fields(TraceEdge); old snapshots lack
+                        # these keys and restore to None.
+                        "src_end": edge_end_to_dict(edge.src_end),
+                        "dst_end": edge_end_to_dict(edge.dst_end),
+                        "precision": precision_to_value(edge.precision),
                     }
                 )
 
-        return {
-            "version": "1.0",
+        data = {
+            "graph_version": GRAPH_SCHEMA_VERSION,
             "created_at": "",  # 由调用方填充
             "node_count": len(nodes_data),
             # [P199.6] canonical unique (src,dst) pairs vs raw parallel records.
@@ -757,12 +945,21 @@ class SignalGraph(nx.DiGraph):
             "runtime_system_nodes": sorted(self._runtime_system_nodes),
             "expr_trees": dict(self._expr_trees),
             "const_map": dict(self._const_map),
-            "func_info": dict(self._func_info),
+            "func_info": {k: (list(v) if v is not None else None)
+                          for k, v in self._func_info.items()},
             "expression_store": self._expression_store.to_dict(),
             "assignments": {aid: a.to_ref_dict()
                             for aid, a in sorted(self._assignments.items())},
             "unknowns": [dict(u) for u in self._unknowns],
+            # P215.4e: graph-level connection provenance table (sole serialized
+            # authority; sorted by record_id).  Edges/nodes reference the id
+            # only (no per-edge record duplication).
+            "connection_records": self._connection_records.to_list(),
         }
+        # A fresh graph is self-describing: emit every current family marker.
+        # A legacy-loaded graph has ``authority=None`` and omits its markers.
+        _save_authority_markers(data, self)
+        return data
 
     @classmethod
     def from_dict(cls, data: dict) -> "SignalGraph":
@@ -771,7 +968,9 @@ class SignalGraph(nx.DiGraph):
         金标准:
         - 遍历 nodes 重建 TraceNode
         - 遍历 edges 重建 TraceEdge
+        - P215.5 先按 graph payload schema 校验版本/端点 kind/cross-rule
         """
+        validate_graph_payload(data)
         graph = cls()
 
         # 恢复节点
@@ -853,9 +1052,21 @@ class SignalGraph(nx.DiGraph):
                 # 过滤未知键, 前向兼容 (新格式多出的键不至于炸旧 reader 的构造)
                 known = {k: v for k, v in src_data.items() if k in _SIGNAL_SOURCE_FIELDS}
                 source = SignalSource(**known) if known else None
+            src_id = edge_dict["src"]
+            dst_id = edge_dict["dst"]
+            try:
+                src_end = edge_end_from_dict(edge_dict.get("src_end"))
+                dst_end = edge_end_from_dict(edge_dict.get("dst_end"))
+                precision = precision_from_value(edge_dict.get("precision"))
+            except ValueError as exc:
+                # Include edge identity: a malformed endpoint deep in a large
+                # snapshot must be locatable without guessing.
+                raise ValueError(
+                    f"SignalGraph.from_dict: edge {src_id!r} -> {dst_id!r}: {exc}"
+                ) from None
             edge = TraceEdge(
-                src=edge_dict["src"],
-                dst=edge_dict["dst"],
+                src=src_id,
+                dst=dst_id,
                 kind=kind,
                 assign_type=edge_dict.get("assign_type", ""),
                 condition=edge_dict.get("condition", ""),
@@ -873,6 +1084,9 @@ class SignalGraph(nx.DiGraph):
                 extra=dict(edge_dict.get("extra") or {}),
                 expr_id=edge_dict.get("expr_id", ""),
                 assignment_id=edge_dict.get("assignment_id", ""),
+                src_end=src_end,
+                dst_end=dst_end,
+                precision=precision,
             )
             graph.add_trace_edge(edge)
 
@@ -897,6 +1111,21 @@ class SignalGraph(nx.DiGraph):
                 for aid, a in raw_assignments.items()
             }
         graph.set_expression_ir(store, assignments)
+        # P215.4e connection provenance table (strict; malformed -> ValueError).
+        raw_records = data.get("connection_records", [])
+        if raw_records is None:
+            raw_records = []
+        if not isinstance(raw_records, list):
+            raise ValueError("SignalGraph.from_dict: connection_records must be a list")
+        seen_record_ids: set[str] = set()
+        for raw in raw_records:
+            record = record_from_dict(raw)
+            if record.record_id in seen_record_ids:
+                raise ValueError(
+                    f"SignalGraph.from_dict: duplicate connection record_id "
+                    f"{record.record_id!r}")
+            seen_record_ids.add(record.record_id)
+            graph._connection_records.add(record)
         for edge_list in graph._edge_data.values():
             for edge in edge_list:
                 has_expr = bool(edge.expr_id)
@@ -920,6 +1149,11 @@ class SignalGraph(nx.DiGraph):
                         "SignalGraph.from_dict: expr_id does not match assignment "
                         f"{edge.assignment_id!r} on {edge.src} -> {edge.dst}")
 
+        # [P217 S01] Provenance is decided on every public deserialization
+        # path.  A marker-less payload (what to_dict writes for a legacy graph)
+        # must stay legacy; otherwise a to_json/from_json roundtrip launders
+        # legacy provenance to fresh.
+        apply_snapshot_provenance(graph, data)
         return graph
 
     def to_json(self, indent: int = 2) -> str:
@@ -950,6 +1184,8 @@ class SignalGraph(nx.DiGraph):
         from datetime import datetime
 
         data = self.to_dict()
+        # ``to_dict`` already carries provenance; stamp the envelope explicitly.
+        data["version"] = SNAPSHOT_VERSION
         data["tag"] = tag
         data["git_commit"] = git_commit
         data["files"] = files or []
@@ -960,9 +1196,14 @@ class SignalGraph(nx.DiGraph):
 
     @classmethod
     def load_snapshot(cls, path: str) -> "SignalGraph":
-        """[Golden] 从文件加载快照"""
+        """[Golden] 从文件加载快照 (provenance-aware)."""
         import json
 
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
+        validate_snapshot_envelope(data)
+        validate_graph_payload(data)
+        # ``from_dict`` is the public-roundtrip load-side provenance authority;
+        # it applies provenance from ``data``, so no second external decision is
+        # needed here.
         return cls.from_dict(data)

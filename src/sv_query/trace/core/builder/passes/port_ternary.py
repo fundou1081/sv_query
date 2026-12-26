@@ -124,10 +124,27 @@ def _add_port_ternary_driver(ctx: GraphBuildContext, src: str, dst: str, cond: s
     if any(e.kind == EdgeKind.DRIVER and e.assign_type != "port_ternary"
            for e in ctx.graph.get_edges(src, dst)):
         return
-    ctx.graph.add_trace_edge(TraceEdge(
+    from ...semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver
+    src_node = ctx.graph.get_node(src)
+    dst_node = ctx.graph.get_node(dst)
+    dst_ref = DriverRef(
+        id=dst, base_id=dst,
+        width=getattr(dst_node, "width", None),
+        signed=getattr(dst_node, "is_signed", None),
+        array_element=False, dynamic=False, select=None, packed_dims=0)
+    src_ref = DriverRef(
+        id=src, base_id=src,
+        width=getattr(src_node, "width", None),
+        signed=getattr(src_node, "is_signed", None),
+        array_element=False, dynamic=False, select=None, packed_dims=0)
+    edge = TraceEdge(
         src=src, dst=dst, kind=EdgeKind.DRIVER,
         assign_type="port_ternary", condition=cond,
         condition_chain=[cond], expression=text,
-    ))
+    )
+    attach_resolved_driver(edge, ResolvedDriver(
+        dst=dst, dst_ref=dst_ref, refs=(src_ref,), condition=cond,
+        source_text=text, direct_copy=True, segments=()))
+    ctx.graph.add_trace_edge(edge)
 
 

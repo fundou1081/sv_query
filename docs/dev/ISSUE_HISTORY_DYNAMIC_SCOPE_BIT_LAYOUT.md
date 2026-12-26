@@ -116,7 +116,7 @@ focused parity-only               0 failed (pass invoked manually)
 ```
 
 Current public default remains old bit expansion; typed layout is **not**
-default. The current full gate is 3809 passed / 4 xfailed.
+default. The full gate at that point was 3809 pass / 4 xfail.
 
 ## 6. Review artifacts (complete)
 

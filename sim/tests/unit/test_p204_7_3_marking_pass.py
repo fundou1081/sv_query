@@ -46,7 +46,11 @@ endmodule
 """)
     ctx = GraphBuildContext(tracer.get_graph(), tracer._get_adapter())
     mark_function_calls(ctx)
-    assert _marked(tracer.get_graph(), "function_call")
+    # [P215.6 F2b -> P215.4f D7 re-pin] COMPLETE calls are exact and
+    # unmarked; the marking pass records call_completeness instead.
+    assert not _marked(tracer.get_graph(), "function_call")
+    node = tracer.get_graph().get_node("top.f")
+    assert (node.extra or {})["call_completeness"] == "COMPLETE"
 
 
 def test_runtime_system_call_marking_runs_over_real_graph():

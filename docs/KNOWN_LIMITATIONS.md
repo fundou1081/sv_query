@@ -1,6 +1,6 @@
 # 已知限制
 
-> 更新: 2026-12-08 (0.3.17 beta：P208 corrections / graph semantics 62)
+> 更新: 2026-12-24 (0.3.17 beta：P215.6 CLOSED / graph semantics 85 / cache 5.29 / snapshot 2.0)
 > 测试状态: 见 [INDEX.md 当前基线](INDEX.md#-当前基线-单一真相源--计数只写在这里)
 >
 > **架构决策**: `docs/architecture/case27_signal_graph_completeness_decision.md` (D1-D5 锁定, 含 v11-only)
@@ -127,7 +127,16 @@ pyslang 11 **能**报 `MissingTimeScale`，但条件是**混合设计**：
 **验收**: `sim/tests/unit/test_path_directed_parity.py` 锁定三条不变式 ——
 ① `paths --directed` 与 `dataflow analyze` 对同一对信号结论一致 (6 对)
 ② 逆流查询有向不可达、无向可达 (语义差异显式)
-③ 任何返回路径的最后一项必须等于请求的 dst
+③ 任何返回路径的最后一项必须等于请求的 dst —— **例外 (P217 I01)**: 仅当
+`paths --directed` 无法找到整体总线数据边、需要做 typed-bit 端点归一化时，路径以
+真实数据边在 bit 级给出；此时 `path[0]`/`path[-1]` 是 `path_src`/`path_dst`
+(BIT_SELECT 成员)，请求端点仍单独报告在 `src`/`dst`，并由 `endpoint_normalized:true`
+显式标注；路径每一跳都必须是 `DATA_EDGE_KINDS` (BIT_SELECT 不作路径段)。
+未归一化的对仍满足 `path[0]==src`、`path[-1]==dst`。端点归一化用于有向单路径
+(`paths` one-path / `GraphSession.paths`)，并同样扩展 `--all` / `--canonical` 的
+可达性 (归一化时其 `all_paths` / `path` 元素为 bit 级真实数据边路径)；单路径模式额外
+以 `path_src`/`path_dst`/`endpoint_normalized` 显式报告归一化端点；`--all`/`--canonical`
+的 `all_paths`/`path` 是数组元素，不附带这三个字段 (需要端点元数据时用单路径模式)。
 
 **遗留**: 影子节点仍留在图里 (占 30~38%)，只用于"按模块定义名查询"。
 `--from-snapshot` 无 MIG 与 `distance` 恒为 1 已分别在 iter_278 修复；
@@ -263,7 +272,8 @@ pyslang 11 **能**报 `MissingTimeScale`，但条件是**混合设计**：
 4. packed struct/union 聚合宽度/signedness、成员位段、成员位级查询桥已建模（P11/P12：
    `fanin(p.a[1])` → `p[5]`）；但更深层成员节点（`o.inner.a`）不会自动创建
 5. `SVQ_BIT_BRIDGE=full` 在超大设计（新增位节点 > 30000）会部分展开（显式 warning）；
-   默认 `one` 模式不做纯总线合成
+   默认 `one` 模式不做纯总线合成。P215.3.2g 起该开关**仅影响 CONNECTION 位桥**，
+   不再合成 DRIVER 位桥（legacy DRIVER 位生产者已删除）
 
 > **F3 已修（iter_291）**：切片赋值按位展开（逐位节点 + 偏移映射），
 > `y[5]`（`y[7:4]=a[3:0]`）现在精确回答 `a[1]`；`y=a[7:4]` → `y[2]` 回答 `a[6]`。
@@ -303,6 +313,30 @@ pyslang 11 **能**报 `MissingTimeScale`，但条件是**混合设计**：
 > 默认 `SVQ_BIT_BRIDGE=one`（只补"一侧已有位节点"的连接，不改 iter_126 契约）；
 > `=full` 时纯总线连接也按同索引合成位节点（verilog-axi 图 14.2k→31.5k 节点，
 > 构建时间不变、gzip 0.4→0.7MB）。表达式/算术赋值两种模式都不展开。
+>
+> **P215.3.2g（legacy DRIVER 位生产者删除）**：`expand_slice_bit_nodes`、DRIVER
+> 位桥分支和死生产者 `typed_bit_layout` 已删除，`typed_applicability` 成为唯一
+> **synthesized** DRIVER 位生产者。显式 RTL 位/切片边仍保留（未被标记但合法）。
+> 非适用形状（whole-multidim、element-only、dynamic、concat/cast/unary、
+> parameterized repeat、unknown width、missing-driver、task-formal）只保留粗粒度
+> DRIVER 边作为显式 unknown：位查询可能回落总线/为空，且绝不 `verified`。
+> `SVQ_BIT_BRIDGE` 的 `one|full` 自此仅收敛 CONNECTION 桥。精确→粗粒度/unknown
+> 的恢复（concat 余位空 fanin、常量 ternary 字面量、unpacked element 位）属 P215.4。
+> **P218 Q07（packed-multidim element）**：`assign y = p[0]`（`p` 为
+> `[1:0][3:0]`）只对 `y[0]` 给出 coarse_fallback/bus；`y[1..3]` 为
+> `unsupported_expression_mapping` explicit unknown，绝不 `verified`。该逐位
+> 不一致是已接受 scope，soundness pin 见 `test_p218_soundness_negatives.py`。
+> **P218 Q03 表达式 IR 覆盖**：`~^`（Xnor）与 `{2{a}}`（RepeatRef）目前在
+> 表达式 IR 中解析为 `Unknown`，位查询保持 explicit unknown，绝不当精确；
+> 记为 P219 解析器 follow-up（contract matrix `q03_xnor`/`q03_repeatref`）。
+>
+> **P222 位投影口径（A01/A03/A06/A07/A08）**：含表达式 IR 的参数化索引/
+> repeat/part-select 在低 depth、总线 `loads`、`verify claim bit`、`paths --bits`
+> 上都返回 explicit `unsupported_expression_mapping` unknown，绝不 `contradicted`
+> / `found:false` / 空集。`loads a` 现聚合直接静态 part-select 切片（含被包含/
+> 重叠切片）到其真实总线父；A07 的 `y[P]=a[Q]` 会把 DRIVER 边重定向到已解析的
+> 具体 `y[2]`，但符号范围（`y[P+:2]`）与字面 RHS 保持既有精确边不动。参数常量
+> 代换仍是后续 feature，P222 只保证 sound unknown。
 
 ### 4. 测试已知失败（2026-07-29 历史快照 — 不代表当前状态）
 
@@ -848,3 +882,60 @@ Multi-dimensional instance arrays (e.g. `leaf arr[2][2]`) are not supported;
 currently this can surface as an `E_INTERNAL` `InstanceArraySymbol` error rather
 than a structured `E_UNSUPPORTED_ARRAY` result. 1D instance arrays are covered
 by P202.6.
+
+### 3.31 P223 practical-use audit — fixed / deferred residuals
+
+**Fixed (P223)**: B02 top-instance `params`/`scope.parameters` in live mode;
+B09 controlflow relative names; B10 request echo (`file:null`, `filelist`);
+B11 `verify consistency` failure `error_code`; B12/B12x shared checks
+parser+summary (CLI==session, canonical order, empty→`verified:false`);
+B13 missing session args → `E_INVALID_REQUEST`; B14 claim required-field schema
+→ `E_INVALID_REQUEST`; B15 one `E_SNAPSHOT_NOT_FOUND` (`retryable:false`) across
+CLI snapshot commands/`--from-snapshot`/`GraphSession`/serve; B16 snapshot save
+PATH/`--filelist` truthfulness (`ignored_path`); B17 quiet JSON serve
+(`--verbose` escape); B18 snapshot `top_modules` metadata (legacy `null/null`);
+B19 ambiguity inside the closed two-code allowlist; Q04 `driver_count` counts
+**distinct exact drivers excluding the target/self node** (self-loop keeps the
+driver list but counts 1, so `driver_count != len(drivers)` is documented);
+B22 orphan-parent ref; B23 projection unknown carries truncation budget;
+P221-Q04/vocab/C07/C08.
+
+**P223 deferred these eight items to P224 (historical; all now fixed — see the
+P224 section below)**: B01, B03, B04, B05, B06, B08, B21, and B02-snapshot.
+The old per-item “still broken” descriptions are superseded by the P224 fixed
+block below.
+
+**B07 (no-action)**: `paths --all/--canonical` default depth truncation is
+labelled (`truncated` + `truncation_reason=max_depth_reached`) and
+`--max-depth` recovers; long-chain visibility gate pins it.
+
+### 3.30 P220 O-1 bounded residual (recorded)
+
+The P218 O-1 `parent_range_out_of_bounds` residual is pinned by
+`sim/tests/regression/test_p218_invariants.py` as an exact multiset:
+`golden_dataflow_39_cordic_pipeline` = 24 nodes, `golden_dataflow_41_...` = 4.
+The P218 design estimate said 20+4; the measured base count is 24+4 (nested
+`iteration[1..3]` nodes). Any new/removed violation fails the test.
+
+## P224 deferred semantic residuals (2026-12-26)
+
+**Fixed (P224)**: B01 chain-mismatch dynamic-index child now classifies as
+explicit `dynamic_index` unknown (generic marker-only `mem`/`mem[i]` rows stay
+neutral, no `query_unknown` row); B03 bit/scalar-whole ternary conditions and
+conflict use the shared per-bit driver facts and composed condition paths; B04
+concat slice+bit granularity canonicalizes to coarse concat segments
+(`driver_count == len(distinct canonical drivers)` for concat rows); B05
+constant condition conjunction folding (only provably 0/1 literals fold; x/z
+conservative); B06 in-result-width shift fill is constant `1'b0` (signed
+arithmetic right sign preserved; out-of-result-width stays `[]`); B08 iterative
+driver/loads traversal handles 500/1000-stage chains; B21 scalar 1-bit target
+projects IR at bit 0; B02-snapshot fresh snapshots persist additive
+`instance_parameters` (rows + `module_type`), authoritative `params`/`scope`
+match live, legacy snapshots stay explicit limitation/`parameters_authoritative=false`
+and malformed metadata is an explicit invalid snapshot.
+
+**Retained explicit boundaries (P224)**: dynamic-index condition-consumer
+modelling is not inferred (data-edge explicit unknown only); legacy snapshots
+without `instance_parameters` lack parameter metadata; `is_dynamic_index`
+numeric-base-literal rule-15 audit item remains open/out-of-scope; B07
+no-action unchanged.

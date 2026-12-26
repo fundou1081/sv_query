@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from ...graph.models import EdgeKind
 from ..context import GraphBuildContext
 
 
@@ -67,6 +68,58 @@ def _assignment_ir(ctx: GraphBuildContext, assign, module, module_name, store, a
     return aid, store.add(rhs_expr), targets
 
 
+def _assignment_location(ctx: GraphBuildContext, assign):
+    """Assignment source location normalized to disk line/column."""
+    adapter = getattr(ctx, "adapter", None)
+    if adapter is None:
+        return None
+    from ...assignment_source import assignment_source_location
+    return assignment_source_location(adapter, assign)
+
+
+def _edge_matches_assignment(edge, location) -> bool:
+    if location is None:
+        return False  # without location evidence, do not guess attribution
+    edge_loc = getattr(edge, "source_location", None)
+    if edge_loc is None:
+        return False
+    if edge_loc.file != location.file or edge_loc.line_start != location.line_start:
+        return False
+    if location.column is not None and edge_loc.column != location.column:
+        return False
+    return True
+
+
+
+
+def _assign_edges_for_target(graph, target, location, root_id, aid) -> None:
+    if target not in graph.nodes():
+        return
+    for src in graph.predecessors(target):
+        for edge in graph.get_edges(src, target):
+            if edge.kind != EdgeKind.DRIVER:
+                continue
+            if not _edge_matches_assignment(edge, location):
+                continue
+            edge.expr_id = root_id
+            edge.assignment_id = aid
+
+
+def _assign_retargeted_edges(graph, target, location, root_id, aid) -> None:
+    """P222 A07: a retargeted DRIVER edge is no longer a predecessor of the raw
+    LHS id, so attach the assignment IR through its recorded origin."""
+    for src, dst in graph.edges():
+        for edge in graph.get_edges(src, dst):
+            if edge.kind != EdgeKind.DRIVER:
+                continue
+            if (edge.extra or {}).get("retargeted_from") != target:
+                continue
+            if not _edge_matches_assignment(edge, location):
+                continue
+            edge.expr_id = root_id
+            edge.assignment_id = aid
+
+
 def attach_expression_ir(ctx: GraphBuildContext) -> None:
     """Attach semantic expression IR for continuous assignments (P198.3)."""
     from ...expression_ir import ExpressionStore
@@ -84,12 +137,28 @@ def attach_expression_ir(ctx: GraphBuildContext) -> None:
             if built is None:
                 continue
             aid, root_id, targets = built
+            location = _assignment_location(ctx, assign)
             for target in targets:
-                for edge in ctx.graph._edge_data_for_dst(target):
-                    if edge.kind.name != "DRIVER":
-                        continue
-                    edge.expr_id = root_id
-                    edge.assignment_id = aid
+                _assign_edges_for_target(ctx.graph, target, location, root_id, aid)
+                _assign_retargeted_edges(
+                    ctx.graph, target, location, root_id, aid)
+    _attach_procedural_store(ctx.graph, store, assignments)
     ctx.graph.set_expression_ir(store, assignments)
+
+
+def _attach_procedural_store(graph, store, assignments) -> None:
+    for src, dst in list(graph.edges()):
+        for edge in graph.get_edges(src, dst):
+            root = (edge.extra or {}).pop("procedural_expr_root", None)
+            if root is None:
+                continue
+            from ...expression_ir import AssignmentExpr
+            eid = store.add(root)
+            aid = "proc:" + eid
+            assignments[aid] = AssignmentExpr(
+                lhs=root, rhs=root, assign_type="always_comb")
+            edge.expr_id = eid
+            edge.assignment_id = aid
+            edge.extra["procedural_ir"] = True
 
 

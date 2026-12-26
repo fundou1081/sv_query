@@ -71,6 +71,13 @@ def test_a13_timeout_budget_covers_bit_hints():
         def out_degree(self, _node):
             return 1
 
+        class Node:
+            extra = {}
+            bit_range = "[0]"
+
+        def get_node(self, _node_id):
+            return self.Node() if "[" in _node_id else None
+
     class Result:
         is_reachable = False
         paths_count = 0

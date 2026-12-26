@@ -35,7 +35,7 @@ sv_query capabilities --json | jq '.json_contract'
 |---|---|---|
 | `signal` / `index` | string / int | 请求信号与批内位置 |
 | `precision` | `bit`/`bus`/`unknown` | 答案粒度 |
-| `coarse_fallback` | boolean | 位查询混入总线/常量 → 降级解读 |
+| `coarse_fallback` | boolean | exact 位查询混入总线/常量粒度节点时为 true；UNKNOWN 行恒为 false |
 | `dynamic_index` | boolean | 运行期索引影响 → unknown |
 | `function_call` | boolean | 函数调用影响（未 inline）→ unknown |
 | `runtime_system_call` | boolean | `$random` 等运行期系统调用 → unknown |
@@ -253,7 +253,7 @@ member：`id/name/kind/module/width`；instance：`id/name/kind/module/width`。
 | 字段 | 类型 | 语义 |
 |---|---|---|
 | `resolved_signal` | `string|null` | 解析后的图节点 id |
-| `resolution` | `exact|relative|bit_base_fallback|not_found|ambiguous|internal` | 解析方式 |
+| `resolution` | `exact|relative|segment_gap_accepted|bit_unknown|packed_element_missing|array_element_missing|unresolved_layout|not_found|ambiguous|internal` | 解析方式；UNKNOWN 由 `precision`/`query_unknown` 表达 |
 | `candidates` | `array<string>` | ambiguous 时的候选 |
 | `suggestions` | `array<string>` | not_found 时的近似名 |
 | `error` | `string` | per-signal 错误（成功为空串） |
@@ -264,14 +264,34 @@ member：`id/name/kind/module/width`；instance：`id/name/kind/module/width`。
 
 - **exact**：完整 id 命中。
 - **relative**：唯一后缀命中（`u.a` → `top.u.a`）。
-- **bit_base_fallback**：`y[3]` 位节点不存在但父总线存在；`resolved_signal`
-  仍是完整位 id，查询保留原回退语义。
+- **bit_unknown / packed_element_missing / array_element_missing / unresolved_layout**：
+  位/元素节点未物化或布局不可解析；`resolved_signal` 仍是完整请求 id，
+  `precision` 为 `unknown` 并带 `query_unknown{kind,reason,dependencies}`；
+  不再回退父总线（P215.4c）。
 - **ambiguous**：多个候选 → `ok=false`，`errors[].error_code=E_SIGNAL_AMBIGUOUS`，
-  `candidates[]` 给出候选。
+  `candidates[]` 给出候选。逐 signal 的四条 hybrid 命令（`drivers`/`loads`/
+  `trace evidence`/`trace profile`）保持 `rc=0`，顶层 `error_code` 镜像
+  `errors[0].error_code`；严格命令（`verify consistency --signal`、
+  `controlflow analyze` 等）歧义为 `rc=1` + `error_code=E_SIGNAL_AMBIGUOUS`。
+  两个 code（`E_SIGNAL_NOT_FOUND`/`E_SIGNAL_AMBIGUOUS`）是封闭失败 allowlist 内
+  的两类，逐行断言、互不替代（P223 B19）。
 - **not_found**：无候选 → `ok=false`，`errors[].error_code=E_SIGNAL_NOT_FOUND`，
   不再返回 `ok=true + drivers=[]`。
 
 > 这是 grounding P0 的第一步：空结果不再等价于“信号不存在”。
+
+- **snapshot 不存在**：统一为 `error_code=E_SNAPSHOT_NOT_FOUND`（`retryable=false`），
+  覆盖 `snapshot list/compare/delete`、`--from-snapshot` 以及 live
+  `GraphSession`/`session --serve`；不再混用 `E_INVALID_REQUEST`/`E_INVALID_INPUT`。
+- **verify consistency checks**：接受输入 token `reciprocity,bit,connection`（规范
+  顺序；结果行中 `bit` 检查的 `check` 名为 `bit_mapping`）。CLI 缺省 = 三个检查，
+  `--checks ""` = 不验证；CLI 的 `--checks "[]"` / `--checks null` 是字面 token →
+  `unknown` 行。session 缺省 = 三个检查，`checks: []` / `null` = 不验证；未知名字是
+  `unknown` 行；CLI 与 session 共用同一解析与 summary（P223 B12）。
+  `params.checks` 回显规范化后的请求输入 token（`--checks bit` → `["bit"]`）。
+- **claim 必填字段**：`CLAIM_REQUIRED_FIELDS`（driver `signal,driver`；path
+  `from,to`；connection `instance,port,internal`；bit `target,source`）缺失或非
+  字符串 → `E_INVALID_REQUEST`（CLI 与 session），不再是 `ok=true/unknown`。
 
 ---
 
@@ -433,7 +453,7 @@ member：`id/name/kind/module/width`；instance：`id/name/kind/module/width`。
 - clock/reset 边沿来自 evidence 的 always 文本；没有 always 证据 → `edge=null`；
 - `active_low` 仅从条件（`!rst`/`==0`）推断；不按信号名推断，仍无法判断 → null；
 - `type.known=false`：P39.2 只给 NodeKind，不伪装 enum/struct/array 类型；
-- `bit` 对 `bit_base_fallback` 使用请求的 `[3]` 作为 select/offset，parent 是 canonical 总线。
+- `bit` 仅在精确语义位元数据存在时给出 select/offset；UNKNOWN 行 `bit=null`（无父总线推导）。
 
 ---
 
@@ -703,7 +723,7 @@ fanin signal 新增：
 - `mode=full`：遍历所有信号节点，不抽样；`truncated=false`；
 - 排除范围显式：
   - `non_signal`：实例/class/表达式节点；
-  - `bit_like`：位/切片节点（使用父总线 fallback，严格 edge reciprocity 不适用）；
+  - `bit_like`：位/切片节点（P215.4c 起不使用父总线 fallback；UNKNOWN 时显式 unknown，严格 edge reciprocity 不适用）；
   - `constant`：字面量驱动/负载；
 - `coverage.bit_level_reciprocity = not_applicable`；
 - 全图完整检查的是**非位信号节点**；位级一致性由 `bit_mapping` 单独检查。

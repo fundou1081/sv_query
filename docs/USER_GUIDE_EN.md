@@ -157,9 +157,9 @@ They keep query semantics, including truncation/unknown markers
 and enclosing source chains. Use the default output when the full trees are
 needed.
 
-`stats` is not exposed in the session. `verify_consistency` currently
-implements the `connection` check; unsupported checks return `unknown`, not a
-false `verified`. Session `paths` carries `directed` and `mode`
+`stats` is not exposed in the session. `verify_consistency` implements all
+three checks (`connection`, `reciprocity`, `bit`); unsupported check names
+return `unknown`, not a false `verified`. Session `paths` carries `directed` and `mode`
 (`data`/`structural`); it is the same graph view as CLI `paths --directed` when
 `directed=true`. The machine-readable contract is in:
 
@@ -216,6 +216,25 @@ bit         required: target, source
 
 `driver` is depth-1 by default; set `transitive=true` for deep fanin.
 Unresolved endpoints and unsupported claim types return `unknown`, not false.
+A claim missing a required field (or with a non-string field) is a request error
+`E_INVALID_REQUEST`, not an `unknown` verdict.
+
+`verify consistency --checks` **input tokens** are `reciprocity,bit,connection`
+(canonical order; the result row for the `bit` check is named `bit_mapping`).
+CLI: absent = all three checks; `--checks ""` (empty string) = verify nothing
+(`verified:false`, `coverage_complete:false`). CLI has no JSON array/null option:
+`--checks "[]"` / `--checks null` are literal tokens → `unknown` rows. Session
+request: absent = all three; `checks: []` / `null` = verify nothing. Unknown
+names are `unknown` rows (`ok:true`, `verified:false`). CLI and session share
+one parser/summary.
+
+`params <path>` also resolves a top-module name in live mode. Fresh snapshots persist
+additive `instance_parameters` (rows + `module_type`), so `params --from-snapshot`
+matches live full results; legacy snapshots (missing metadata or explicit null) report
+the explicit live-sources/re-save limitation and never fabricate rows. `scope` results
+include `parameters_authoritative` on all branches (live/fresh=true, legacy=false).
+`snapshot save PATH --filelist F` builds from the
+filelist, ignores PATH, and reports `ignored_path` (non-fatal).
 
 Claim results are:
 

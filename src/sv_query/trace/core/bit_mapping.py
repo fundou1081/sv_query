@@ -18,6 +18,13 @@ class SourceBit:
     bit: int
 
 
+@dataclass(frozen=True)
+class ConstBit:
+    """A folded constant output bit (e.g. ``1'b0`` shift fill)."""
+
+    token: str
+
+
 def _base_name(signal: str) -> str:
     name = signal.rsplit(".", 1)[-1]
     return name.split("[", 1)[0]
@@ -70,6 +77,17 @@ def _res_slice(expr, out_bit, source_filter):
     return _result(expr.children[0], min(expr.bit_range) + out_bit, source_filter)
 
 
+def _out_of_range_cast_result(expr, child, source_filter):
+    if not (expr.signed or child.signed):
+        return [ConstBit("1'b0")] if expr.width is not None else []
+    if child.op == "Literal":
+        sign = _token_literal_bit(child.literal, child.width - 1)
+        if sign is not None and expr.width is not None:
+            return [ConstBit(sign)]
+        return []
+    return _result(child, child.width - 1, source_filter)
+
+
 def _res_cast(expr, out_bit, source_filter):
     if not expr.children:
         return None
@@ -77,10 +95,27 @@ def _res_cast(expr, out_bit, source_filter):
     if child.op in ("ShiftLeftArithmetic", "ShiftRightArithmetic"):
         return _result(child, out_bit, source_filter)
     if child.width is not None and out_bit >= child.width:
-        if child.op == "Literal" or not (expr.signed or child.signed):
-            return []  # known zero extension
-        return _result(child, child.width - 1, source_filter)
+        return _out_of_range_cast_result(expr, child, source_filter)
     return _result(child, out_bit, source_filter)
+
+
+_NO_SHIFT_FILL = object()
+
+
+def _shift_in_width(expr, out_bit) -> bool:
+    if expr.width is None:
+        return True
+    return 0 <= out_bit < expr.width
+
+
+def _shift_fill_result(expr, out_bit, child, delta, source_filter):
+    if child.width is None or not (delta < 0 or delta >= child.width):
+        return _NO_SHIFT_FILL
+    in_width = _shift_in_width(expr, out_bit)
+    if (expr.op == "ShiftRightArithmetic" and delta >= child.width
+            and child.signed):
+        return _result(child, child.width - 1, source_filter)
+    return [ConstBit("1'b0")] if in_width else []
 
 
 def _res_shift(expr, out_bit, source_filter):
@@ -88,19 +123,57 @@ def _res_shift(expr, out_bit, source_filter):
     if amount is None or not expr.children:
         return None
     child = expr.children[0]
-    left = expr.op in ("ShiftLeft", "ShiftLeftArithmetic")
+    left = expr.op == "ShiftLeft" or expr.op == "ShiftLeftArithmetic"
     delta = out_bit - amount if left else out_bit + amount
-    if (expr.op == "ShiftRightArithmetic" and child.width is not None
-            and delta >= child.width):
-        if child.signed:
-            return _result(child, child.width - 1, source_filter)
-        return []
+    fill = _shift_fill_result(expr, out_bit, child, delta, source_filter)
+    if fill is not _NO_SHIFT_FILL:
+        return fill
     return _result(child, delta, source_filter)
+
+
+_BITWISE_OPERAND_OPS = frozenset({
+    "Slice", "SignalRef", "And", "Or", "Xor", "Xnor"})
+
+
+def _not_operand(expr):
+    while expr.op == "Cast" and expr.children:
+        expr = expr.children[0]
+    return expr
+
+
+def _res_not(expr, out_bit, source_filter):
+    if not expr.children:
+        return None
+    child = _not_operand(expr.children[0])
+    if expr.width == 1 and child.width not in (None, 1):
+        return None  # logical reduction, not a bitwise copy
+    if child.op not in _BITWISE_OPERAND_OPS:
+        return None
+    return _result(child, out_bit, source_filter)
+
+
+def _res_binary(expr, out_bit, source_filter):
+    """Bitwise binary ops keep the same index in every operand."""
+    if len(expr.children) < 2:
+        return None
+    out: list[SourceBit] = []
+    for child in expr.children:
+        part = _result(child, out_bit, source_filter)
+        if part is None:
+            return None
+        out.extend(part)
+    return out
 
 
 def _res_ternary(expr, out_bit, source_filter):
     if len(expr.children) != 3:
         return None
+    from .query.constant_fold import constant_expr_truth
+    truth = constant_expr_truth(expr.children[0])
+    if truth is True:
+        return _result(expr.children[1], out_bit, source_filter)
+    if truth is False:
+        return _result(expr.children[2], out_bit, source_filter)
     left = _result(expr.children[1], out_bit, source_filter)
     right = _result(expr.children[2], out_bit, source_filter)
     if left is None or right is None:
@@ -112,7 +185,9 @@ _RESULT_HANDLERS = {
     "SignalRef": _res_signal, "Concat": _res_concat, "Slice": _res_slice,
     "Cast": _res_cast, "ShiftLeft": _res_shift, "ShiftRight": _res_shift,
     "ShiftLeftArithmetic": _res_shift, "ShiftRightArithmetic": _res_shift,
-    "Ternary": _res_ternary, "Literal": lambda *_: [],
+    "And": _res_binary, "Or": _res_binary, "Xor": _res_binary,
+    "Xnor": _res_binary, "Not": _res_not, "Ternary": _res_ternary,
+    "Literal": lambda *_: [],
 }
 
 
@@ -123,9 +198,30 @@ def _result(expr: Expr, out_bit: int, source_filter: str | None):
     return handler(expr, out_bit, source_filter) if handler else None
 
 
+def _split_outcome(items):
+    if items is None:
+        return None, ()
+    sources = [it for it in items if isinstance(it, SourceBit)]
+    constants = [it.token for it in items if isinstance(it, ConstBit)]
+    return sources, tuple(constants)
+
+
+def output_source_bits_outcome(expr: Expr, out_bit: int, source: str):
+    """Return ``(sources, constants)`` for output bit ``out_bit``.
+
+    ``sources is None`` means unsupported mapping; ``([], ())`` means a
+    genuine no-dependency / literal-constant output.
+    """
+    return _split_outcome(_result(expr, out_bit, source))
+
+
 def output_source_bits(expr: Expr, out_bit: int, source: str) -> list[SourceBit] | None:
-    """Bits of ``source`` that determine output bit ``out_bit``."""
-    return _result(expr, out_bit, source)
+    """Legacy list-only adapter: bits of ``source`` determining ``out_bit``.
+
+    Folded constants are dropped for legacy graph-build callers.
+    """
+    sources, _constants = _split_outcome(_result(expr, out_bit, source))
+    return sources
 
 
 def _in_signal(expr, source, bit, offset):
@@ -196,9 +292,38 @@ def _in_shift(expr, source, bit, offset):
     return out
 
 
+def _in_not(expr, source, bit, offset):
+    if not expr.children:
+        return None
+    child = _not_operand(expr.children[0])
+    if expr.width == 1 and child.width not in (None, 1):
+        return None
+    if child.op not in _BITWISE_OPERAND_OPS:
+        return None
+    return _input(child, source, bit, offset)
+
+
+def _in_binary(expr, source, bit, offset):
+    if len(expr.children) < 2:
+        return None
+    out: list[int] = []
+    for child in expr.children:
+        vals = _input(child, source, bit, offset)
+        if vals is None:
+            return None
+        out.extend(vals)
+    return out
+
+
 def _in_ternary(expr, source, bit, offset):
     if len(expr.children) != 3:
         return None
+    from .query.constant_fold import constant_expr_truth
+    truth = constant_expr_truth(expr.children[0])
+    if truth is True:
+        return _input(expr.children[1], source, bit, offset)
+    if truth is False:
+        return _input(expr.children[2], source, bit, offset)
     left = _input(expr.children[1], source, bit, offset)
     right = _input(expr.children[2], source, bit, offset)
     if left is None or right is None:
@@ -210,7 +335,9 @@ _INPUT_HANDLERS = {
     "SignalRef": _in_signal, "Concat": _in_concat, "Slice": _in_slice,
     "Cast": _in_cast, "ShiftLeft": _in_shift, "ShiftRight": _in_shift,
     "ShiftLeftArithmetic": _in_shift, "ShiftRightArithmetic": _in_shift,
-    "Ternary": _in_ternary, "Literal": lambda *_: [],
+    "And": _in_binary, "Or": _in_binary, "Xor": _in_binary,
+    "Xnor": _in_binary, "Not": _in_not, "Ternary": _in_ternary,
+    "Literal": lambda *_: [],
 }
 
 
@@ -222,3 +349,52 @@ def _input(expr: Expr, source: str, bit: int, output_offset: int = 0):
 def input_output_bits(expr: Expr, source: str, bit: int) -> list[int] | None:
     """Output bits affected by a one-bit input source."""
     return _input(expr, source, bit, 0)
+
+
+_BINARY_OPS = frozenset({"And", "Or", "Xor", "Xnor"})
+
+
+def _cast_literal_bit(expr, out_bit: int) -> str | None:
+    if not expr.children:
+        return None
+    child = expr.children[0]
+    if child.width is not None and out_bit >= child.width:
+        if child.signed:
+            return _literal_bit(child, child.width - 1)
+        return "1'b0"
+    return _literal_bit(child, out_bit)
+
+
+def _token_literal_bit(token: str, out_bit: int) -> str | None:
+    from .query.bit_algebra import parse_const_token
+    parsed = parse_const_token(token)
+    if parsed is None:
+        return None
+    value, width, signed = parsed
+    if out_bit >= width:
+        if signed and width > 0:
+            return f"1'b{(value >> (width - 1)) & 1}"
+        return "1'b0"
+    if out_bit < 0:
+        return None
+    return f"1'b{(value >> out_bit) & 1}"
+
+
+def _literal_bit(expr, out_bit: int) -> str | None:
+    if expr.op == "Cast":
+        return _cast_literal_bit(expr, out_bit)
+    if expr.op != "Literal":
+        return None
+    return _token_literal_bit(expr.literal, out_bit)
+
+
+def constant_bits(expr: Expr, out_bit: int) -> list[str] | None:
+    """Literal operand bits contributing to ``out_bit`` (bitwise binaries)."""
+    if expr.op not in _BINARY_OPS:
+        return None
+    bits: list[str] = []
+    for child in expr.children:
+        bit = _literal_bit(child, out_bit)
+        if bit is not None:
+            bits.append(bit)
+    return bits

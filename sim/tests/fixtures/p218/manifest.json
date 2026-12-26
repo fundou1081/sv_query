@@ -1,0 +1,521 @@
+{
+  "fixtures": [
+    {
+      "id": "copy_equal",
+      "class": "T",
+      "file": "copy_equal.sv",
+      "axes": {
+        "op": "copy",
+        "dir": "descending",
+        "width": "equal",
+        "signed": false
+      },
+      "dst": {
+        "name": "y",
+        "msb": 3,
+        "lsb": 0
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 3,
+          "lsb": 0
+        }
+      ]
+    },
+    {
+      "id": "copy_extend",
+      "class": "T",
+      "file": "copy_extend.sv",
+      "axes": {
+        "op": "copy",
+        "dir": "descending",
+        "width": "extend",
+        "signed": false
+      },
+      "dst": {
+        "name": "y",
+        "msb": 7,
+        "lsb": 0
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 3,
+          "lsb": 0
+        }
+      ]
+    },
+    {
+      "id": "copy_trunc",
+      "class": "T",
+      "file": "copy_trunc.sv",
+      "axes": {
+        "op": "copy",
+        "dir": "descending",
+        "width": "truncate",
+        "signed": false
+      },
+      "dst": {
+        "name": "y",
+        "msb": 3,
+        "lsb": 0
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 7,
+          "lsb": 0
+        }
+      ]
+    },
+    {
+      "id": "copy_signed_extend",
+      "class": "T",
+      "file": "copy_signed_extend.sv",
+      "axes": {
+        "op": "copy",
+        "dir": "descending",
+        "width": "extend",
+        "signed": true
+      },
+      "dst": {
+        "name": "y",
+        "msb": 7,
+        "lsb": 0
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 3,
+          "lsb": 0
+        }
+      ]
+    },
+    {
+      "id": "part_select_desc",
+      "class": "T",
+      "file": "part_select_desc.sv",
+      "axes": {
+        "op": "part_select",
+        "dir": "descending",
+        "width": "equal",
+        "signed": false,
+        "slice": [
+          5,
+          2
+        ]
+      },
+      "dst": {
+        "name": "y",
+        "msb": 3,
+        "lsb": 0
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 7,
+          "lsb": 0
+        }
+      ]
+    },
+    {
+      "id": "part_select_asc_nonzero_lsb",
+      "class": "T",
+      "file": "part_select_asc_nonzero_lsb.sv",
+      "axes": {
+        "op": "part_select",
+        "dir": "ascending",
+        "width": "equal",
+        "signed": false,
+        "slice": [
+          4,
+          7
+        ]
+      },
+      "dst": {
+        "name": "y",
+        "msb": 0,
+        "lsb": 1
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 0,
+          "lsb": 7
+        }
+      ]
+    },
+    {
+      "id": "asc_copy",
+      "class": "T",
+      "file": "asc_copy.sv",
+      "axes": {
+        "op": "copy",
+        "dir": "ascending",
+        "width": "equal",
+        "signed": false
+      },
+      "dst": {
+        "name": "y",
+        "msb": 0,
+        "lsb": 3
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 0,
+          "lsb": 3
+        }
+      ]
+    },
+    {
+      "id": "asc_zero_ext",
+      "class": "T",
+      "file": "asc_zero_ext.sv",
+      "axes": {
+        "op": "copy",
+        "dir": "ascending",
+        "width": "extend",
+        "signed": false
+      },
+      "dst": {
+        "name": "y",
+        "msb": 0,
+        "lsb": 7
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 3,
+          "lsb": 0
+        }
+      ]
+    },
+    {
+      "id": "asc_signed_extend",
+      "class": "T",
+      "file": "asc_signed_extend.sv",
+      "axes": {
+        "op": "copy",
+        "dir": "ascending",
+        "width": "extend",
+        "signed": true
+      },
+      "dst": {
+        "name": "y",
+        "msb": 0,
+        "lsb": 7
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 3,
+          "lsb": 0
+        }
+      ]
+    },
+    {
+      "id": "asc_trunc",
+      "class": "T",
+      "file": "asc_trunc.sv",
+      "axes": {
+        "op": "copy",
+        "dir": "ascending",
+        "width": "truncate",
+        "signed": false
+      },
+      "dst": {
+        "name": "y",
+        "msb": 0,
+        "lsb": 3
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 7,
+          "lsb": 0
+        }
+      ]
+    },
+    {
+      "id": "multi_lane",
+      "class": "T",
+      "file": "multi_lane.sv",
+      "axes": {
+        "op": "copy",
+        "dir": "descending",
+        "width": "equal",
+        "signed": false,
+        "fanout": "multi_dest"
+      },
+      "dst": {
+        "name": "y",
+        "msb": 3,
+        "lsb": 0
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 1,
+          "lsb": 0
+        }
+      ]
+    },
+    {
+      "id": "wide_part_select",
+      "class": "N",
+      "file": "wide_part_select.sv",
+      "axes": {
+        "op": "part_select",
+        "dir": "descending",
+        "width": "equal",
+        "signed": false,
+        "slice": [
+          11,
+          4
+        ]
+      },
+      "dst": {
+        "name": "y",
+        "msb": 7,
+        "lsb": 0
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 15,
+          "lsb": 0
+        }
+      ],
+      "src_slice": {
+        "name": "a",
+        "msb": 11,
+        "lsb": 4
+      }
+    },
+    {
+      "id": "bitwise_and",
+      "class": "T",
+      "file": "bitwise_and.sv",
+      "axes": {
+        "op": "bitwise_and",
+        "dir": "descending",
+        "width": "equal",
+        "signed": false
+      },
+      "dst": {
+        "name": "y",
+        "msb": 3,
+        "lsb": 0
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 3,
+          "lsb": 0
+        },
+        {
+          "name": "b",
+          "msb": 3,
+          "lsb": 0
+        }
+      ]
+    },
+    {
+      "id": "bitwise_or",
+      "class": "T",
+      "file": "bitwise_or.sv",
+      "axes": {
+        "op": "bitwise_or",
+        "dir": "descending",
+        "width": "equal",
+        "signed": false
+      },
+      "dst": {
+        "name": "y",
+        "msb": 3,
+        "lsb": 0
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 3,
+          "lsb": 0
+        },
+        {
+          "name": "b",
+          "msb": 3,
+          "lsb": 0
+        }
+      ]
+    },
+    {
+      "id": "bitwise_xor",
+      "class": "T",
+      "file": "bitwise_xor.sv",
+      "axes": {
+        "op": "bitwise_xor",
+        "dir": "descending",
+        "width": "equal",
+        "signed": false
+      },
+      "dst": {
+        "name": "y",
+        "msb": 3,
+        "lsb": 0
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 3,
+          "lsb": 0
+        },
+        {
+          "name": "b",
+          "msb": 3,
+          "lsb": 0
+        }
+      ]
+    },
+    {
+      "id": "bitwise_not",
+      "class": "T",
+      "file": "bitwise_not.sv",
+      "axes": {
+        "op": "bitwise_not",
+        "dir": "descending",
+        "width": "equal",
+        "signed": false
+      },
+      "dst": {
+        "name": "y",
+        "msb": 3,
+        "lsb": 0
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 3,
+          "lsb": 0
+        }
+      ]
+    },
+    {
+      "id": "ternary",
+      "class": "T",
+      "file": "ternary.sv",
+      "axes": {
+        "op": "ternary",
+        "dir": "descending",
+        "width": "equal",
+        "signed": false
+      },
+      "dst": {
+        "name": "y",
+        "msb": 3,
+        "lsb": 0
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 3,
+          "lsb": 0
+        },
+        {
+          "name": "b",
+          "msb": 3,
+          "lsb": 0
+        },
+        {
+          "name": "s",
+          "msb": 0,
+          "lsb": 0
+        }
+      ],
+      "control_inputs": [
+        {
+          "name": "s",
+          "msb": 0,
+          "lsb": 0
+        }
+      ]
+    },
+    {
+      "id": "fixed_shift",
+      "class": "T",
+      "file": "fixed_shift.sv",
+      "axes": {
+        "op": "shift",
+        "dir": "descending",
+        "width": "equal",
+        "signed": false
+      },
+      "dst": {
+        "name": "y",
+        "msb": 3,
+        "lsb": 0
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 3,
+          "lsb": 0
+        }
+      ]
+    },
+    {
+      "id": "concat_and_bits",
+      "class": "T",
+      "file": "concat_and_bits.sv",
+      "axes": {
+        "op": "bitwise_and",
+        "dir": "descending",
+        "width": "equal",
+        "signed": false,
+        "nested": "concat"
+      },
+      "dst": {
+        "name": "y",
+        "msb": 1,
+        "lsb": 0
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 3,
+          "lsb": 0
+        },
+        {
+          "name": "b",
+          "msb": 3,
+          "lsb": 0
+        }
+      ]
+    },
+    {
+      "id": "arith_shift",
+      "class": "T",
+      "file": "arith_shift.sv",
+      "axes": {
+        "op": "shift",
+        "dir": "descending",
+        "width": "equal",
+        "signed": true,
+        "arith": true
+      },
+      "dst": {
+        "name": "y",
+        "msb": 3,
+        "lsb": 0
+      },
+      "free_inputs": [
+        {
+          "name": "a",
+          "msb": 3,
+          "lsb": 0
+        }
+      ]
+    }
+  ]
+}

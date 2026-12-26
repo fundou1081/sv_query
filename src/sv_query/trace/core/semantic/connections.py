@@ -5,12 +5,10 @@
 # _fixed_names/_genvar_context/_spec_members 等), 无独立状态。
 """connections 域: 实例连接/表达式→信号名/索引求值"""
 import logging
-from typing import Callable, Iterator
 
-import pyslang
+from pyslang import ast as _past
 
-from ..._safe import _safe_attr, _safe_str, clean_name, safe_attr, safe_str
-from ..ast_utils import is_syntax_list, iter_syntax_list
+from ..._safe import _safe_attr, _safe_str
 
 logger = logging.getLogger(__name__)
 
@@ -27,9 +25,10 @@ class ConnectionsMixin:
         """
         if sel is None:
             return None
-        k = str(getattr(sel, "kind", ""))
+        k = getattr(sel, "kind", None)
+        K = _past.ExpressionKind
         try:
-            if "Literal" in k:
+            if k == K.IntegerLiteral:
                 # pyslang IntegerLiteral: str() 是类名, 数值在 .value (SVInt)
                 _v = getattr(sel, "value", None)
                 if _v is not None:
@@ -41,27 +40,27 @@ class ConnectionsMixin:
                     return int(str(sel))
                 except (ValueError, TypeError):
                     return None
-            if "Conversion" in k:
+            if k == K.Conversion:
                 for _a in ("operand", "value", "inner", "expr"):
                     _v = getattr(sel, _a, None)
                     if _v is not None:
                         return self._eval_select_index(_v, gidx)
                 return None
-            if "NamedValue" in k:
+            if k == K.NamedValue:
                 # generate entry 内 NamedValue selector 视为 loop var → gidx
                 return gidx
-            if "BinaryOp" in k:
-                l = self._eval_select_index(getattr(sel, "left", None), gidx)
-                r = self._eval_select_index(getattr(sel, "right", None), gidx)
-                if l is None or r is None:
+            if k == K.BinaryOp:
+                left_val = self._eval_select_index(getattr(sel, "left", None), gidx)
+                right_val = self._eval_select_index(getattr(sel, "right", None), gidx)
+                if left_val is None or right_val is None:
                     return None
-                op = str(getattr(sel, "op", ""))
-                if "Add" in op or "+" in op:
-                    return l + r
-                if "Sub" in op or "-" in op:
-                    return l - r
-                if "Mul" in op or "*" in op:
-                    return l * r
+                op = getattr(sel, "op", None)
+                if op == _past.BinaryOperator.Add:
+                    return left_val + right_val
+                if op == _past.BinaryOperator.Subtract:
+                    return left_val - right_val
+                if op == _past.BinaryOperator.Multiply:
+                    return left_val * right_val
             return None
         except Exception:
             return None
@@ -78,9 +77,10 @@ class ConnectionsMixin:
         """
         if expr is None:
             return None
-        k = str(getattr(expr, "kind", ""))
+        k = getattr(expr, "kind", None)
+        K = _past.ExpressionKind
         try:
-            if "RangeSelect" in k:
+            if k == K.RangeSelect:
                 # [iter_119] semantic RangeSelectExpression: left/right 在 expr 上
                 # (无 .selector), selectionKind 区分 +: (IndexedUp) / -: (IndexedDown)
                 # / 普通 [msb:lsb] (Simple). iter_118 S2 四级嵌套 .a(a[i*4+:4]) /
@@ -102,17 +102,17 @@ class ConnectionsMixin:
                 b = self._eval_select_index(getattr(expr, "right", None), _gi)
                 if a is None or b is None:
                     return f"{base}[?]"
-                selkind = str(getattr(expr, "selectionKind", ""))
-                if "IndexedUp" in selkind:
+                selkind = getattr(expr, "selectionKind", None)
+                if selkind == _past.RangeSelectionKind.IndexedUp:
                     # [base+:width] → 位 [base+width-1 : base]
                     hi, lo = a + b - 1, a
-                elif "IndexedDown" in selkind:
+                elif selkind == _past.RangeSelectionKind.IndexedDown:
                     # [base-:width] → 位 [base : base-width+1]
                     hi, lo = a, a - b + 1
                 else:
                     hi, lo = max(a, b), min(a, b)
                 return f"{base}[{hi}:{lo}]"
-            if "ElementSelect" in k:
+            if k == K.ElementSelect:
                 val = getattr(expr, "value", None)
                 sel = getattr(expr, "selector", None)
                 # base: value 的 symbol 名 (也可能是嵌套 select → 递归)
@@ -134,8 +134,8 @@ class ConnectionsMixin:
                     if _val is not None:
                         idx = str(_val)
                 return f"{base}[{idx}]"
-            # NamedValue / Identifier: 直接信号名
-            if "NamedValue" in k or "Identifier" in k:
+            # NamedValue: 直接信号名
+            if k in (K.NamedValue, K.ArbitrarySymbol):
                 if hasattr(expr, "symbol") and expr.symbol is not None:
                     try:
                         return str(expr.symbol.name)
@@ -147,112 +147,57 @@ class ConnectionsMixin:
 
 
 
-    def get_instance_connection(self, instance) -> list:
-        """获取实例的端口连接
+    def get_instance_port_connections(self, instance) -> list:
+        """P215.4e M1: structured connection descriptors (single producer).
 
-        Semantic AST: 从 InstanceSymbol.portConnections 获取
+        Returns every port connection descriptor in declaration order,
+        including unconnected and unresolved relations.  This is the sole
+        authority; ``get_instance_connection`` delegates to it.
+        """
+        from .connection_provenance import describe_port_connection
+        from .port_direction import port_direction
+
+        inst_sym = getattr(instance, "_symbol", instance)
+        gen_index = self._genvar_index_from_hp(instance)
+
+        def _eval(sel):
+            return self._eval_select_index(sel, gen_index)
+
+        descriptors = []
+        for conn in getattr(inst_sym, "portConnections", ()) or ():
+            port = getattr(conn, "port", None)
+            iface_def = getattr(port, "interfaceDef", None) if port is not None else None
+            if iface_def is not None:
+                descriptors.append(_interface_descriptor(
+                    describe_port_connection, conn, port, iface_def, _eval))
+                continue
+            descriptors.append(describe_port_connection(
+                conn, port_direction(port), _eval, _port_bit_width(port)))
+        return descriptors
+
+    @staticmethod
+    def _descriptor_legacy_pairs(desc) -> list:
+        """Resolved legacy ``(port, signal)`` pairs for one descriptor."""
+        port = desc.port_name
+        if not port:
+            return []
+        builder = _LEGACY_PAIR_BUILDERS.get(desc.source_expr_kind)
+        return builder(desc, port) if builder is not None else []
+
+    def get_instance_connection(self, instance) -> list:
+        """获取实例的端口连接 (D7 compatibility wrapper).
+
+        Thin wrapper over :meth:`get_instance_port_connections`: preserves the
+        old list-of-``(port, signal_name)`` shape/order for resolved legacy
+        pairs; omits unconnected/unresolved descriptors and never emits a
+        synthetic ``base[?]``.
+
         Returns:
             [(port_name, signal_name), ...]
         """
         connections = []
-
-        # 如果是包装器,从 _symbol 获取
-        if hasattr(instance, "_symbol"):
-            inst_sym = instance._symbol
-        else:
-            inst_sym = instance
-
-        # [D5] v11 InstanceSymbol always has portConnections
-        for conn in inst_sym.portConnections:
-            # port 属性有 name
-            port_name = "?"
-            if hasattr(conn, "port"):
-                try:
-                    port_name = str(conn.port.name)
-                except (UnicodeDecodeError, TypeError):
-                    port_name = "<id:non-utf8>"
-
-            # expression 是 NamedValue,其 symbol 是信号
-            # 也可能是 Assignment 表达式 (用于 output 端口连接，如 .q(signal))
-            signal_name = "?"
-            if hasattr(conn, "expression") and hasattr(conn.expression, "symbol"):
-                # NamedValue expression
-                try:
-                    signal_name = str(conn.expression.symbol.name)
-                except (UnicodeDecodeError, TypeError):
-                    signal_name = "<id:non-utf8>"
-            elif hasattr(conn, "expression"):
-                expr = conn.expression
-                # Check if it's an Assignment expression (output port connection)
-                expr_kind = str(getattr(expr, "kind", ""))
-                if "Assignment" in expr_kind:
-                    # For Assignment expression (.q(signal)), signal is in left side
-                    left = getattr(expr, "left", None)
-                    if left:
-                        # [iter_109] left 可能是 ElementSelect (如 .xo(arr[i+1])) —
-                        # 原有 left.symbol 直接取 base 名会丢索引且 ElementSelect 无 symbol.
-                        sig = self._conn_expr_to_signal(left, instance)
-                        if sig:
-                            signal_name = sig
-                        elif hasattr(left, "symbol"):
-                            try:
-                                signal_name = str(left.symbol.name)
-                            except (UnicodeDecodeError, TypeError):
-                                signal_name = "<id:non-utf8>"
-                # [iter_109] 顶层 ElementSelect/RangeSelect (如 .x(arr[i])):
-                # 之前未处理 → signal_name 停留 "?" → 整条 conn 被丢 (generate-for
-                # 数组元素实例连接全灭, verilog_cordic_core 暴露).
-                elif "ElementSelect" in expr_kind or "RangeSelect" in expr_kind:
-                    sig = self._conn_expr_to_signal(expr, instance)
-                    if sig:
-                        signal_name = sig
-                # [iter_136] Conversion 壳 (端口位宽 ≠ 连接位宽 / 类型转换时,
-                # pyslang 给 input 表达式包 Conversion, operand 才是真表达式):
-                # 不剥壳 → signal_name 停留 "?" → 整条 conn 静默丢 (无 warning,
-                # 违反 AGENTS.md §2) — iter_119 观察真身: leafm `input a` 1 位接
-                # a[j*2+:2] 2 位切片, 嵌套 fixture 4/4 input 连接全缺, fanin 断
-                # 在 u_leaf.a。output 侧是 Assignment(left=RangeSelect) 不受影响。
-                elif "Conversion" in expr_kind:
-                    operand = getattr(expr, "operand", None)
-                    # 链式剥壳 (防 Conversion(Conversion(...)))
-                    while (operand is not None
-                           and "Conversion" in str(getattr(operand, "kind", ""))):
-                        operand = getattr(operand, "operand", None)
-                    if operand is not None:
-                        sig = self._conn_expr_to_signal(operand, instance)
-                        if sig:
-                            signal_name = sig
-                # [V15.2 2026-08-13] 方向 A: pyslang semantic AST 处理 ConcatenationExpression
-                # 当 .port(expr) 的 expr 是 {a, b, c} 时, 原逻辑 (NamedValue/Assignment)
-                # 不命中 → 整条 conn 被丢弃. 现在走 semantic AST 的 ConcatenationExpression.operands,
-                # 每个 operand emit 一条 (port_name, signal_name) conn.
-                # 例: .din({3'b0, offsetted}) → ('din', 'offsetted') (跳过 IntegerLiteral const)
-                #     让 connection_extractor 生成 offsetted → u_clamp_u.din 跨实例连线
-                elif "Concatenation" in expr_kind and hasattr(expr, "operands"):
-                    for operand in expr.operands:
-                        op_kind_str = str(getattr(operand, "kind", ""))
-                        # 跳过 const literals (IntegerLiteral, RealLiteral, etc.)
-                        if "Literal" in op_kind_str:
-                            continue
-                        # NamedValueExpression: operand.symbol.name
-                        if hasattr(operand, "symbol") and operand.symbol is not None:
-                            try:
-                                connections.append((port_name, str(operand.symbol.name)))
-                                continue
-                            except (UnicodeDecodeError, TypeError) as e:
-                                logger.warning("提取失败: %s", e)
-                        # ElementSelect / RangeSelect (e.g. din[7:0]):
-                        # operand.expr 是 inner NamedValue
-                        inner = getattr(operand, "expr", None)
-                        if inner is not None and hasattr(inner, "symbol") and inner.symbol is not None:
-                            try:
-                                connections.append((port_name, str(inner.symbol.name)))
-                            except (UnicodeDecodeError, TypeError) as e:
-                                logger.warning("提取失败: %s", e)
-
-            if port_name != "?" and signal_name != "?":
-                connections.append((port_name, signal_name))
-
+        for desc in self.get_instance_port_connections(instance):
+            connections.extend(self._descriptor_legacy_pairs(desc))
         return connections
 
     # =========================================================================
@@ -300,3 +245,72 @@ class ConnectionsMixin:
             except (UnicodeDecodeError, TypeError):
                 return "<id:non-utf8>"
         return "unknown"
+
+
+def _port_bit_width(port) -> int | None:
+    try:
+        bit_width = getattr(getattr(port, "type", None), "bitWidth", None)
+    except Exception:
+        return None
+    return bit_width if isinstance(bit_width, int) and bit_width > 0 else None
+
+
+def _interface_descriptor(describe, conn, port, iface_def, evaluate):
+    desc = describe(conn, "interface", evaluate, None)
+    desc.direction = "interface"
+    desc.source_expr_kind = "interface"
+    try:
+        desc.interface_name = str(getattr(iface_def, "name", "") or "") or None
+    except (UnicodeDecodeError, TypeError):
+        desc.interface_name = None
+    modport = getattr(port, "modport", None)
+    desc.modport_name = str(modport) if modport is not None else None
+    return desc
+
+
+def _pair_signal(desc, port):
+    if not desc.operands:
+        return []
+    return _name_pair(port, desc.operands[0].signal_name)
+
+
+def _pair_element(desc, port):
+    if desc.element_base is None:
+        return []
+    return [(port, f"{desc.element_base}[{desc.element_index}]")]
+
+
+def _pair_part_select(desc, port):
+    if desc.range_base is None:
+        return []
+    return [(port, f"{desc.range_base}[{desc.range_msb}:{desc.range_lsb}]")]
+
+
+def _pair_operands(desc, port):
+    return _operand_pairs(port, desc.operands) if desc.operands else []
+
+
+_LEGACY_PAIR_BUILDERS = {
+    "signal": _pair_signal,
+    "array_element": _pair_element,
+    "part_select": _pair_part_select,
+    "concat": _pair_operands,
+    "repeat": _pair_operands,
+}
+
+
+def _name_pair(port, name):
+    return [(port, name)] if name else []
+
+
+def _operand_pairs(port, operands) -> list:
+    from .connection_provenance import OperandKind
+    pairs = []
+    for operand in operands:
+        if not operand.signal_name:
+            continue
+        if operand.kind == OperandKind.SIGNAL:
+            pairs.append((port, operand.signal_name))
+        elif operand.kind == OperandKind.RANGE:
+            pairs.append((port, f"{operand.signal_name}[{operand.msb}:{operand.lsb}]"))
+    return pairs

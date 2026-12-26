@@ -23,14 +23,35 @@ def split_bit_range(node_id: str, bus_id: str) -> dict[str, str] | None:
     return {"msb": msb, "lsb": lsb}
 
 
+def _is_bit_hint_node(graph, node_id: str, node, inner: str) -> bool:
+    from sv_query.trace.core.query.query_provenance import semantic_bit_index
+    extra = getattr(node, "extra", None) or {}
+    # Packed/array elements are not bit-selects; exclude them explicitly.
+    if extra.get("array_element") or extra.get("packed_member"):
+        return False
+    # A range entry (``bus[hi:lo]``) is a bit-range road sign; keep it.
+    if ":" in inner:
+        return True
+    return (semantic_bit_index(graph, node_id) is not None
+            or extra.get("ref_select") in ("bit", "range")
+            or getattr(node, "bit_range", None) is not None
+            or bool(extra.get("dynamic")))
+
+
 def descendant_bit_nodes(graph, bus_id: str) -> list[dict]:
-    """List direct bit-select nodes for a bus, with parent/range metadata."""
+    """List direct semantic bit-select nodes for a bus (hint-only)."""
     if bus_id.endswith("]"):
         return []
     rows = []
     for node_id in graph.nodes():
         bit_range = split_bit_range(str(node_id), bus_id)
         if bit_range is None:
+            continue
+        node = graph.get_node(str(node_id))
+        if node is None:
+            continue
+        inner = str(node_id)[len(bus_id) + 1:-1]
+        if not _is_bit_hint_node(graph, str(node_id), node, inner):
             continue
         rows.append({
             "id": str(node_id),

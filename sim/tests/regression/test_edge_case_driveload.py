@@ -54,20 +54,22 @@ class TestCrossModuleBitSelect:
     def tr(self):
         return _tracer(BIT_SRC)
 
+    # [P215.6 F4 re-pin, P215.6 F1 typed-first supersession] The old
+    # bus-lift expectations are pre-typed; exact typed bit facts are canonical
+    # and carry an explicit expression-mapping unknown at the boundary.
     def test_fanin_bit_lifts_to_bus(self, tr):
-        """无 per-bit 节点时，fanin(bit) 回退到总线级驱动（iter_126 契约）。"""
         ids = set(_ids(tr.trace_fanin("top.dout[3]")))
-        assert "top.w" in ids or "top.u_sub.y" in ids, ids
-        assert not any("[" in i for i in ids), f"总线粒度不该出现位节点: {ids}"
+        assert ids == {"top.w[3]"}, ids
 
     def test_fanout_bit_lifts_to_bus(self, tr):
-        """[P2.1 修复] fanout(bit) 与 fanin 对称：回退到父总线而非空集。"""
         ids = _ids(tr.trace_fanout("top.din[3]"))
-        assert ids, "fanout(top.din[3]) 不应为空（父总线有负载）"
-        assert "top.u_sub.a" in ids, ids
+        assert ids == ["top.u_sub.a[3]"], ids
 
     def test_fanout_bit_equals_bus(self, tr):
-        assert _ids(tr.trace_fanout("top.din[3]")) == _ids(tr.trace_fanout("top.din"))
+        bit = _ids(tr.trace_fanout("top.din[3]"))
+        bus = _ids(tr.trace_fanout("top.din"))
+        assert bit == ["top.u_sub.a[3]"]
+        assert "top.u_sub.a" in bus and bit != bus
 
     def test_part_select_stays_empty(self, tr):
         """带 `:` 的 part-select 保持空答（与 fanin 一致，locked truth）。"""

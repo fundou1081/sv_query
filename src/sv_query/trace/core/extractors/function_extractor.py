@@ -26,12 +26,18 @@
 # - 副作用仅通过 append result.nodes/result.edges。
 # - 内部互调 _xxx(...) 带 h=h 自动转发。
 # ==============================================================================
+import logging
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from ..._safe import safe_attr, safe_str  # [iter_141] 非 utf8 防崩
+from ..ast_utils import kind_matches
 from ..builder.subroutine_expander import CallSiteInfo
 from ..graph.models import EdgeKind, NodeKind, SignalSource, TraceNode
-from ..._safe import safe_attr, safe_str  # [iter_141] 非 utf8 防崩
+from ..semantic.driver_contract import DriverRef, ResolvedDriver, attach_resolved_driver, get_resolved_driver
+from ..semantic.scope_resolver import ScopeContext, type_layout
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -246,7 +252,7 @@ def _handle_invocation(invocation, ctx, module, module_name, result, lhs_name=No
     if receiver_class_name:
         task_def = _find_class_method(receiver_class_name, call_name, h=h)
     if not task_def:
-        task_def = _find_task_definition(module, call_name, h=h)
+        task_def = _find_task_definition(module, call_name, h=h, invocation=invocation)
     if not task_def and receiver_class_name:
         # E7 backlog: 继承方法 (sub_packet extends packet, set 在父类) —
         # _find_class_method 需沿 extends 链; 现未支持, 显式记录
@@ -385,7 +391,9 @@ def _parse_invocation_call(invocation, *, h: 'FunctionHelpers') -> tuple | None:
                 expr = _operand
             is_semantic = hasattr(expr, "symbol")
             kind_str = str(getattr(expr, "kind", ""))
-            if not hasattr(expr, "expr") and not is_semantic and "Assignment" not in kind_str:
+            if (not hasattr(expr, "expr") and not is_semantic
+                    and not kind_matches(expr, "Assignment")
+                    and not kind_matches(expr, "RangeSelect", "ElementSelect")):
                 continue
             # NamedArgument: .in(a) 格式，name 字段存参数名
             # [iter_076 #42 fix] pyslang 语义 AST 中 NamedValueExpression.name
@@ -410,9 +418,11 @@ def _parse_invocation_call(invocation, *, h: 'FunctionHelpers') -> tuple | None:
                 if lhs:
                     while hasattr(lhs, "kind") and "Assignment" in str(lhs.kind):
                         lhs = getattr(lhs, "left", None)
-                    if lhs and hasattr(lhs, "kind") and "NamedValue" in str(lhs.kind):
-                        # [iter_076 #42 fix] output 实参的 LHS 是 NamedValue —
-                        # get_signal 直接可用 (与 input 实参同一路径, 无 fallback).
+                    if lhs and (kind_matches(lhs, "NamedValue")
+                                or kind_matches(lhs, "RangeSelect",
+                                                "ElementSelect")):
+                        # [iter_076 #42 fix] output 实参的 LHS 是 NamedValue
+                        # (or P215.4f sliced actual y[7:4]) — get_signal 直接可用.
                         arg_name = h.get_signal(lhs)
                         if arg_name:
                             call_args.append(arg_name.strip())
@@ -461,11 +471,19 @@ def _parse_invocation_call(invocation, *, h: 'FunctionHelpers') -> tuple | None:
 
 
 
-def _find_task_definition(module, call_name, *, h: 'FunctionHelpers') -> tuple:
+def _find_task_definition(module, call_name, *, h: 'FunctionHelpers',
+                          invocation=None) -> tuple:
     """[REFACTOR 2026-06-26] 找 task/function 定义.
 
     Returns (task_def, def_params). Both may be None/empty.
+
+    P215.3.2e-2: prefer the invocation's own semantic ``subroutine`` symbol so
+    a generate-local function resolves to its canonical scope instead of a
+    name scan across unrelated scopes.  Fall back to the module/CU scans.
     """
+    sub = getattr(invocation, "subroutine", None) if invocation is not None else None
+    if sub is not None and kind_matches(sub, "Subroutine"):
+        return sub
     # 查找 task 定义 - 在 module 中查找
     task_def = None
     for task in h.adapter.get_task_declarations(module):
@@ -503,7 +521,198 @@ def _find_task_definition(module, call_name, *, h: 'FunctionHelpers') -> tuple:
     return task_def
 
 
+def _strict_layout(ty) -> tuple[tuple[int, int] | None, bool | None]:
+    """Semantic type layout with unknown width implying unknown signedness."""
+    width, signed = type_layout(ty)
+    return width, (signed if width is not None else None)
 
+
+def _subroutine_return_layout(task_def) -> tuple[tuple[int, int] | None, bool | None]:
+    return _strict_layout(getattr(task_def, "returnType", None))
+
+
+def _subroutine_path(task_def, module_name: str, func_name: str) -> str:
+    """Canonical function return-node id (generate-local keeps its scope)."""
+    default = f"{module_name}.{func_name}"
+    hier = str(getattr(task_def, "hierarchicalPath", "") or "")
+    domain = f"{module_name}."
+    if hier and (hier == default or hier[:len(domain)] == domain):
+        return hier
+    return default
+
+
+_DIRECTION_MAP = {
+    "ArgumentDirection.In": "in",
+    "ArgumentDirection.Out": "out",
+    "ArgumentDirection.InOut": "inout",
+    "ArgumentDirection.Ref": "ref",
+    "In": "in", "Out": "out", "InOut": "inout", "Ref": "ref",
+    "input": "in", "in": "in", "output": "out", "out": "out",
+    "inout": "inout", "ref": "ref",
+}
+_OUTPUT_DIRECTIONS = frozenset({"out", "inout", "ref"})
+
+
+def _normalize_param_direction(direction: Any) -> str:
+    """Normalize semantic/legacy direction spelling (InOut/Ref are explicit)."""
+    return _DIRECTION_MAP.get(str(direction or ""), "unknown")
+
+
+_HEX_LETTERS = {
+    "a": True, "b": True, "c": True, "d": True, "e": True, "f": True,
+    "A": True, "B": True, "C": True, "D": True, "E": True, "F": True,
+    "x": True, "X": True, "z": True, "Z": True, "?": True, "_": True,
+}
+_BASE_LETTERS = {
+    "b": True, "B": True, "o": True, "O": True,
+    "d": True, "D": True, "h": True, "H": True,
+}
+_FILL_LETTERS = {
+    "0": True, "1": True, "x": True, "X": True,
+    "z": True, "Z": True, "?": True,
+}
+
+
+def _is_digit(char: str) -> bool:
+    return "0" <= char <= "9"
+
+
+def _size_scan_end(text: str) -> int:
+    index = 1 if text[0] == "-" else 0
+    while index < len(text) and (_is_digit(text[index])
+                                 or text[index] == "_"):
+        index += 1
+    return index
+
+
+def _is_literal_char(char: str) -> bool:
+    return _is_digit(char) or bool(_HEX_LETTERS.get(char))
+
+
+def _all_literal_chars(text: str, index: int) -> bool:
+    for char in text[index:]:
+        if not _is_literal_char(char):
+            return False
+    return True
+
+
+def _is_literal_body(text: str, index: int) -> bool:
+    if index < len(text) and (text[index] == "s" or text[index] == "S"):
+        index += 1
+    if index >= len(text):
+        return False
+    if _FILL_LETTERS.get(text[index]) and index + 1 == len(text):
+        return True
+    if not _BASE_LETTERS.get(text[index]):
+        return False
+    return _all_literal_chars(text, index + 1)
+
+
+def _is_literal_token(text: str) -> bool:
+    """True only for a whole Verilog integer literal, never a select/expr."""
+    if not text:
+        return False
+    index = _size_scan_end(text)
+    if index < len(text) and text[index] == "'":
+        return _is_literal_body(text, index + 1)
+    return index == len(text) and index > 0
+
+
+def _is_system_rhs(rhs: str) -> bool:
+    base, _suffix = _split_select(rhs)
+    return base[:1] == "$"
+
+
+def _should_stop_rhs(rhs: str, seen: set[str], depth: int) -> bool:
+    return rhs in seen or depth > 8
+
+
+def _split_select(text: str) -> tuple[str, str]:
+    for index, char in enumerate(text):
+        if char == "[":
+            return text[:index], text[index:]
+    return text, ""
+
+
+def _with_select(ids: list[str], suffix: str) -> list[str]:
+    if not suffix:
+        return ids
+    return [item + suffix for item in ids]
+
+
+def _resolve_task_rhs(adapter_rhs: str, param_map: dict[str, str],
+                      internal_drivers: dict[str, list[str]],
+                      module_name: str, formal_names: set[str],
+                      depth: int = 0, seen: set[str] | None = None):
+    """Resolve one RHS token to actual-level sources (F1 contract).
+
+    Returns ``(actuals, literals, self_ref)``.  Locals chain through
+    ``internal_drivers``; formals map through ``param_map``; a signal outside
+    the subroutine scope is a real module signal; an unmapped formal or a
+    self-reference is explicit ``self_ref`` (never fabricated).
+    """
+    actuals: list[str] = []
+    literals: list[str] = []
+    if not adapter_rhs:
+        return actuals, literals, False
+    base, suffix = _split_select(adapter_rhs)
+    if not suffix and _is_literal_token(base):
+        return actuals, [base], False
+    seen = seen or set()
+    if _should_stop_rhs(adapter_rhs, seen, depth):
+        return actuals, literals, False
+    seen.add(adapter_rhs)
+    if base[:1] == "$":
+        return actuals, literals, True  # runtime system call: explicit unknown
+    if base in param_map:
+        return _with_select([param_map[base]], suffix), literals, False
+    if base in internal_drivers and base not in formal_names:
+        local_actuals, local_literals, local_self = _resolve_local_rhs(
+            base, param_map, internal_drivers, module_name, formal_names,
+            depth, seen)
+        return _with_select(local_actuals, suffix), local_literals, local_self
+    return _resolve_fallback(base, suffix, formal_names, actuals, literals)
+
+
+def _resolve_fallback(base: str, suffix: str, formal_names: set[str],
+                      actuals: list[str], literals: list[str]):
+    if base in formal_names:
+        # Unmapped formal or formal self-reference: explicit unknown, never a
+        # fabricated bare module-scoped signal.
+        return actuals, literals, True
+    return [base + suffix], [], False
+
+
+def _resolve_local_rhs(base: str, param_map: dict[str, str],
+                       internal_drivers: dict[str, list[str]],
+                       module_name: str, formal_names: set[str],
+                       depth: int, seen: set[str]):
+    actuals: list[str] = []
+    literals: list[str] = []
+    for nested in internal_drivers[base]:
+        sub_actuals, sub_literals, _sub_self = _resolve_task_rhs(
+            nested, param_map, internal_drivers, module_name,
+            formal_names, depth + 1, seen)
+        actuals.extend(sub_actuals)
+        literals.extend(sub_literals)
+    return actuals, literals, False
+
+
+def _return_node(task_def, module_name: str, func_name: str) -> TraceNode:
+    width, signed = _subroutine_return_layout(task_def)
+    node_id = _subroutine_path(task_def, module_name, func_name)
+    return TraceNode(
+        id=node_id,
+        name=func_name,
+        module=module_name,
+        kind=NodeKind.SIGNAL,
+        width=width,
+        is_signed=signed,
+        extra={
+            "layout_source": ("semantic" if width is not None else "unknown"),
+            "procedural_layout": "function_return",
+        },
+    )
 
 
 def _class_members_by_name(class_name: str, *, h: 'FunctionHelpers') -> list:
@@ -575,7 +784,6 @@ def _expand_nested_class_calls(method_def, receiver_id, receiver_class_name,
         if node is None:
             return
         k = str(getattr(node, 'kind', ''))
-        sk = str(getattr(node, 'statementKind', ''))
         if 'Call' in k or 'Invocation' in k:
             found.append(node)
             return
@@ -754,6 +962,62 @@ def _member_class_name(class_name: str, member_name: str, *, h: 'FunctionHelpers
     return None
 
 
+def _ensure_summary_node(module_name, lhs_name, call_arg, result):
+    dst_id = f"{module_name}.{lhs_name}"
+    src_id = f"{module_name}.{call_arg}"
+    ids = {n.id for n in result.nodes}
+    if dst_id not in ids:
+        result.nodes.append(TraceNode(
+            id=dst_id, name=lhs_name, module=module_name,
+            kind=NodeKind.SIGNAL, width=(1, 0)))
+    if src_id not in ids:
+        result.nodes.append(TraceNode(
+            id=src_id, name=call_arg, module=module_name,
+            kind=NodeKind.SIGNAL, width=(1, 0)))
+    return src_id, dst_id
+
+
+def _add_argument_summaries(module_name, lhs_name, param_map, func_name,
+                            ctx, result, *, h):
+    """Function result depends on its arguments: add summary data edges."""
+    if not lhs_name:
+        return
+    for call_arg in sorted(set(param_map.values())):
+        if not call_arg:
+            continue
+        src_id, dst_id = _ensure_summary_node(
+            module_name, lhs_name, call_arg, result)
+        if src_id == dst_id:
+            continue
+        if any(e.kind == EdgeKind.DRIVER for e in result.edges
+               if e.src == src_id and e.dst == dst_id):
+            continue
+        source = SignalSource(
+            signal=call_arg, full_expression=f"{func_name}({call_arg})", op="Call")
+        result.edges.append(h.edge_factory.make_edge(
+            src=src_id, dst=dst_id, kind=EdgeKind.DRIVER,
+            assign_type="continuous", ctx=ctx, source=source))
+
+
+def _attach_function_drivers(result, start):
+    for edge in result.edges[start:]:
+        if edge.kind != EdgeKind.DRIVER or get_resolved_driver(edge) is not None:
+            continue
+        node = next((n for n in result.nodes if n.id == edge.src), None)
+        extra = getattr(node, "extra", None) or {}
+        ref = DriverRef.from_node_fact(
+            node_id=edge.src, base_id=edge.src,
+            width=getattr(node, "width", None),
+            signed=getattr(node, "is_signed", None),
+            array_element=bool(extra.get("array_element", False)),
+            select=None,
+            packed_dims=int(extra.get("packed_dims", 1)),
+        )
+        attach_resolved_driver(edge, ResolvedDriver(
+            dst=edge.dst, refs=(ref,), condition=edge.condition,
+            direct_copy=False, unsupported="function_summary"))
+
+
 def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_name,
                                  call_name, call_args, named_args, task_def, *, h: 'FunctionHelpers',
                                  receiver_id=None, receiver_class_name=None):
@@ -764,6 +1028,10 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
     receiver_class_name: [iter_157 E5/E13] receiver 的类型名 (嵌套调用解析
     成员 receiver 用), None = module 调用。
     """
+    edge_start = len(result.edges)
+    scope = ScopeContext.from_legacy_ctx(module_name, ctx, module)
+    if lhs_name:
+        lhs_name = scope.relative_name(lhs_name)
     try:
         # 内部计算 def_params
         if "Task" in str(getattr(task_def, "kind", "")):
@@ -807,6 +1075,8 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
             task_def, "subroutineKind", None
         ) == task_def.subroutineKind.Function or "Function" in str(getattr(task_def, "kind", ""))
 
+        param_map = {name: scope.relative_name(value)
+                     for name, value in param_map.items()}
         # 建立映射: def_param_name -> call_arg_name (反向映射,用于查找调用参数)
         reverse_param_map = {}  # call_arg_name -> def_param_name
         for def_param_name, call_arg_name in param_map.items():
@@ -826,6 +1096,8 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
 
         if is_function:
             func_name = h.adapter.get_function_name(task_def)
+            _add_argument_summaries(
+                module_name, lhs_name, param_map, func_name, ctx, result, h=h)
 
             # [NEW] 使用 SubroutineExpander 展开函数
             # 条件: 有条件分支的函数 OR 无内部驱动的简单函数(常量赋值)
@@ -887,18 +1159,12 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
                 # (func_return_id = module_name.func_name, e.g. top.get) 不适用 —
                 # class 返回值 = return 语句表达式 (成员), 走下方 class 返回展开。
                 if is_function and lhs_name and not receiver_id:
-                    func_return_id = f"{module_name}.{func_name}"
+                    func_return_id = _subroutine_path(task_def, module_name, func_name)
                     dst_id = f"{module_name}.{lhs_name}"
                     if func_return_id != dst_id:  # Avoid self-loop
                         if func_return_id not in [n.id for n in result.nodes]:
                             result.nodes.append(
-                                TraceNode(
-                                    id=func_return_id,
-                                    name=func_name,
-                                    module=module_name,
-                                    kind=NodeKind.SIGNAL,
-                                    width=(1, 0),
-                                )
+                                _return_node(task_def, module_name, func_name)
                             )
                         if dst_id not in [n.id for n in result.nodes]:
                             result.nodes.append(
@@ -912,16 +1178,14 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
                             full_expression=func_name,
                             op="Call",
                         )
-                        result.edges.append(
-                            h.edge_factory.make_edge(
-                                src=func_return_id,
-                                dst=dst_id,
-                                kind=EdgeKind.DRIVER,
-                                assign_type="continuous",
-                                ctx=ctx,
-                                source=func_source,
-                            )
-                        )
+                        result.edges.append(h.edge_factory.make_edge(
+                            src=func_return_id,
+                            dst=dst_id,
+                            kind=EdgeKind.DRIVER,
+                            assign_type="continuous",
+                            ctx=ctx,
+                            source=func_source,
+                        ))
 
                 if rhs_ast:
                     # 用 _get_all_signals 提取所有信号
@@ -1009,7 +1273,8 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
                                 # For functions, internal signals drive the function return value,
                                 # not directly the assignment LHS. The LHS is driven via
                                 # gray_conv -> out (created separately above).
-                                dst_node_id = f"{module_name}.{func_name}"
+                                dst_node_id = _subroutine_path(
+                                    task_def, module_name, func_name)
 
                                 if src_node_id not in [n.id for n in result.nodes]:
                                     result.nodes.append(
@@ -1023,13 +1288,7 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
                                     )
                                 if dst_node_id not in [n.id for n in result.nodes]:
                                     result.nodes.append(
-                                        TraceNode(
-                                            id=dst_node_id,
-                                            name=lhs_name,
-                                            module=module_name,
-                                            kind=NodeKind.SIGNAL,
-                                            width=(1, 0),
-                                        )
+                                        _return_node(task_def, module_name, func_name)
                                     )
 
                                 # [V8.3] 函数入参边带 source (标记为 Call 参数)
@@ -1061,63 +1320,97 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
             if not param_name:
                 continue
 
-            direction_str = str(direction) if direction else ""
-            is_output = "out" in direction_str.lower()
+            direction_kind = _normalize_param_direction(direction)
+            is_output = direction_kind in _OUTPUT_DIRECTIONS
 
-            if is_output and param_name in internal_drivers:
-                # output 参数被赋值
-                rhs_sources = internal_drivers[param_name]
-                for rhs_src in rhs_sources:
-                    # 跳过字面量(如数字常量),只处理信号
-                    # rhs_src 是内部变量,找到它映射到哪个调用参数
-                    # [NEW] 剥离位选择后缀:v[i] -> v, data[3] -> data
-                    base_signal = rhs_src.split("[")[0] if "[" in rhs_src else rhs_src
-                    rhs_call_arg = param_map.get(base_signal)
-                    if not rhs_call_arg:
+            if is_output:
+                # M-CALLDEST: one destination contract for Out/InOut/Ref.
+                dst_actual = param_map.get(param_name)
+                if not dst_actual:
+                    continue  # NO_BINDING: absent actual, never fabricated
+                dst_node_id = f"{module_name}.{dst_actual}"
+                formal_names = set(param_map.keys())
+                produced = 0
+                runtime_seen = False
+                runtime_deps: list[str] = []
+
+                for rhs_src in internal_drivers.get(param_name, []):
+                    if _is_system_rhs(rhs_src):
+                        runtime_seen = True
                         continue
-                    # 跳过数字字面量(简单判断:如果 rhs_src 是纯数字)
-                    if rhs_src.isdigit():
+                    actuals, literals, self_ref = _resolve_task_rhs(
+                        rhs_src, param_map, internal_drivers, module_name,
+                        formal_names)
+                    if self_ref:
                         continue
-                    # 跳过 task 参数的自环 (r = r | ...)
-                    # 如果 rhs_call_arg 等于目标 output 参数本身,则是自环
-                    if rhs_call_arg == param_map.get(param_name):
-                        continue  # 跳过 output 参数到自身的驱动
-
-                    # 建立边: rhs_call_arg -> param_map[param_name] (output 参数)
-                    src_node_id = f"{module_name}.{rhs_call_arg}"
-                    dst_node_id = f"{module_name}.{param_map[param_name]}"
-
-                    # 确保节点存在
-                    if src_node_id not in [n.id for n in result.nodes]:
-                        result.nodes.append(
-                            TraceNode(
-                                id=src_node_id,
-                                name=rhs_call_arg,
-                                module=module_name,
-                                kind=NodeKind.SIGNAL,
-                                width=(1, 0),
+                    for actual in actuals:
+                        src_node_id = f"{module_name}.{actual}"
+                        if src_node_id == dst_node_id:
+                            self_ref = True
+                            continue
+                        if src_node_id not in [n.id for n in result.nodes]:
+                            result.nodes.append(
+                                TraceNode(
+                                    id=src_node_id,
+                                    name=actual,
+                                    module=module_name,
+                                    kind=NodeKind.SIGNAL,
+                                    width=(1, 0),
+                                )
+                            )
+                        result.edges.append(
+                            h.edge_factory.make_edge(
+                                src=src_node_id,
+                                dst=dst_node_id,
+                                kind=EdgeKind.DRIVER,
+                                assign_type="nonblocking",
+                                ctx=ctx,
                             )
                         )
-                    if dst_node_id not in [n.id for n in result.nodes]:
-                        result.nodes.append(
-                            TraceNode(
-                                id=dst_node_id,
-                                name=param_map[param_name],
-                                module=module_name,
-                                kind=NodeKind.REG,
-                                width=(1, 0),
+                        produced += 1
+                        runtime_deps.append(src_node_id)
+                    for literal in literals:
+                        result.edges.append(
+                            h.edge_factory.make_edge(
+                                src=literal,
+                                dst=dst_node_id,
+                                kind=EdgeKind.DRIVER,
+                                assign_type="nonblocking",
+                                ctx=ctx,
                             )
                         )
+                        produced += 1
+                    if self_ref:
+                        continue
 
-                    result.edges.append(
-                        h.edge_factory.make_edge(
-                            src=src_node_id,
-                            dst=dst_node_id,
-                            kind=EdgeKind.DRIVER,
-                            assign_type="nonblocking",
-                            ctx=ctx,
+                if dst_node_id not in [n.id for n in result.nodes]:
+                    result.nodes.append(
+                        TraceNode(
+                            id=dst_node_id,
+                            name=dst_actual,
+                            module=module_name,
+                            kind=NodeKind.REG,
+                            width=(1, 0),
                         )
                     )
+                markers = getattr(result, "node_markers", None)
+                if markers is not None:
+                    if runtime_seen:
+                        markers.append((dst_node_id, {
+                            "runtime_system_call": True,
+                            "runtime_dependencies": runtime_deps,
+                            "call_completeness": "PARTIAL",
+                            "call_completeness_reason": "runtime_system_call",
+                        }))
+                    elif produced == 0:
+                        markers.append((dst_node_id, {
+                            "task_formal_unmodeled": True,
+                            "call_completeness": "PARTIAL",
+                            "call_completeness_reason": "task_formal_unmodeled",
+                        }))
+                    else:
+                        markers.append((dst_node_id, {
+                            "call_completeness": "COMPLETE"}))
 
         # [iter_151 C1 class 方法调用] receiver_id 非 None (p.set(x) 型):
         # 方法体内**成员赋值** (data = d / addr = d + 1) 展开为调用点作用域
@@ -1222,6 +1515,7 @@ def _create_invocation_edges(invocation, ctx, module, module_name, result, lhs_n
                     import traceback as _tb
                     logger.warning("nested class call expand failed: %s",
                                    _tb.format_exc(limit=4))
+        _attach_function_drivers(result, edge_start)
         # [REFACTOR 2026-06-26] silent (preserve original except: pass behavior)
         return
     except Exception:

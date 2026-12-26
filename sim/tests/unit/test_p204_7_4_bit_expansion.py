@@ -5,7 +5,6 @@ from sv_query.trace.core.builder.context import GraphBuildContext
 from sv_query.trace.core.builder.passes.bit_expansion import (
     create_hierarchical_bit_nodes,
     expand_bus_conn_bit_bridges,
-    expand_slice_bit_nodes,
     synthesize_missing_bit_bridges,
 )
 from sv_query.trace.unified_tracer import UnifiedTracer
@@ -34,7 +33,6 @@ def test_bit_expansion_passes_are_context_driven_and_idempotent():
     before = (graph.number_of_nodes(), graph.number_of_edges())
     ctx = _ctx(tracer)
     create_hierarchical_bit_nodes(ctx)
-    expand_slice_bit_nodes(ctx)
     expand_bus_conn_bit_bridges(ctx)
     synthesize_missing_bit_bridges(ctx)
     assert (graph.number_of_nodes(), graph.number_of_edges()) == before

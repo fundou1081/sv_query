@@ -37,11 +37,13 @@ module top(input [7:0] a, output [7:0] y);
   assign y = f(a);
 endmodule"""}, log_level="ERROR")
     g = t.build_graph()
-    assert g.get_node("top.f").extra.get("function_call") is True
-    assert g.get_node("top.y").extra.get("function_call") is True
+    # [P215.6 F2b -> P215.4f D7 re-pin] COMPLETE calls are exact/unmarked;
+    # the durable provenance is call_completeness, which must roundtrip.
+    assert g.get_node("top.f").extra.get("function_call") is None
+    assert g.get_node("top.f").extra.get("call_completeness") == "COMPLETE"
     g2 = SignalGraph.from_dict(g.to_dict())
-    assert g2.get_node("top.f").extra.get("function_call") is True
-    assert "top.f" in g2._function_nodes
+    assert g2.get_node("top.f").extra.get("call_completeness") == "COMPLETE"
+    assert g2.get_node("top.f").extra.get("function_call") is None
 
 
 def test_static_signal_not_marked():

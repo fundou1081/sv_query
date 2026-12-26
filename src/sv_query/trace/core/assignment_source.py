@@ -21,6 +21,20 @@ def _compiler_text(compiler, filename: str) -> str:
     return next((t for k, t in sources.items() if Path(k).name == name), "")
 
 
+def assignment_source_location(adapter, assign):
+    """Normalize one assignment's source location to disk line/column."""
+    try:
+        loc = adapter.get_source_location(assign)
+    except Exception:
+        return None
+    if not loc or not loc[0]:
+        return None
+    from .graph.models import SourceLocation
+    line = disk_line(adapter, loc[0], loc[1])
+    return SourceLocation(file=loc[0], line_start=line, line_end=line,
+                          column=loc[2])
+
+
 def disk_line(adapter, filename: str, line: int) -> int:
     """Map a preprocessed semantic line back to the on-disk file line."""
     if not filename or not line:

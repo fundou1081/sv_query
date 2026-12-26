@@ -261,8 +261,8 @@
   不得伪装成到达目标。
 - **解决**: 源→目标的有向数据流：路径、条件、时钟域、寄存器边界
   延迟、异步跨越、timing risk。
-- **输入**: `dataflow analyze <from> <to> [--max-paths N] [--bits s,d]
-  [--evidence]`
+- **输入**: `dataflow analyze <from> <to> [--max-paths N] [--max-depth 50]
+  [--bits s,d] [--evidence]`
 - **result**: `from_signal`, `to_signal`, `from_resolved`, `to_resolved`,
   `bits`, `is_reachable`, `paths_count`, `intermediate_signals[]`,
   `primary_latency_cycles`, `primary_is_async`, `all_conditions[]`,
@@ -271,7 +271,9 @@
   is_async_crossing/latency_note/stage_breakdown`。
   segment：`from_signal/to_signal/driver/condition/timing/assign_type/
   distance`（`--evidence` 时加 `evidence`）。
-- **坑**: `is_reachable:false` 是正常结论。`timing_risk` 是模型输出，
+- **坑**: `is_reachable:false` 是正常结论；但 `is_reachable:null` +
+  `truncated:true`（reason 如 `max_depth_reached`）表示搜索未完成，不能当
+  "不可达"。`timing_risk` 是模型输出，
   不是 STA 证明。`latency_cycles` 是寄存器边界口径，不是仿真周期。
 - **例**: `sv_query dataflow analyze top.a top.y --filelist rtl.f --json`
 
@@ -380,6 +382,7 @@
 - **坑**: `verified:true` 要求全部 check 通过、无 unknown，且 **无 truncated**；
   sample/`truncated:true` 时 `verified:false`、`coverage_complete:false`，
   结论只覆盖样本。默认采样（`mode:"sample"`），`--full` 才全量。
+  absent `--checks` = 全部三类（与 session 一致）；`[]`/`null` 显式什么都不验。
 - **例**: `sv_query verify consistency --filelist rtl.f --json`
 
 #### `verify claim`

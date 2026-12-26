@@ -327,6 +327,11 @@ class FailureCase:
     argv: tuple[str, ...]
     fixture: str | None = None
     no_failure_reason: str | None = None
+    expected_error_code: str | None = None
+    label: str | None = None
+
+    def display_label(self) -> str:
+        return self.label or self.command
 
 
 CORE_FAILURE_MANIFEST: tuple[FailureCase, ...] = (
@@ -460,6 +465,37 @@ CORE_FAILURE_MANIFEST: tuple[FailureCase, ...] = (
         ("graph", "subgraph", "sync_fifo.nope", "-f", FIX_SYNC_FIFO,
          "--depth", "1", "--json"),
         FIX_SYNC_FIFO,
+    ),
+    # P223 B19: four dedicated ambiguity rows (one per hybrid command). These
+    # are NOT covered by the existing not-found rows: an ambiguous code cannot
+    # satisfy a not-found row and vice versa.
+    FailureCase(
+        "drivers",
+        ("drivers", "clk", "--filelist", FIX_M3, "--json"),
+        FIX_M3,
+        expected_error_code="E_SIGNAL_AMBIGUOUS",
+        label="drivers (ambiguous)",
+    ),
+    FailureCase(
+        "loads",
+        ("loads", "clk", "--filelist", FIX_M3, "--json"),
+        FIX_M3,
+        expected_error_code="E_SIGNAL_AMBIGUOUS",
+        label="loads (ambiguous)",
+    ),
+    FailureCase(
+        "trace evidence",
+        ("trace", "evidence", "clk", "--filelist", FIX_M3, "--json"),
+        FIX_M3,
+        expected_error_code="E_SIGNAL_AMBIGUOUS",
+        label="trace evidence (ambiguous)",
+    ),
+    FailureCase(
+        "trace profile",
+        ("trace", "profile", "clk", "--filelist", FIX_M3, "--json"),
+        FIX_M3,
+        expected_error_code="E_SIGNAL_AMBIGUOUS",
+        label="trace profile (ambiguous)",
     ),
 )
 
@@ -809,12 +845,21 @@ def observe_failure(run: CaseRun) -> FailureObservation:
 
 
 def failure_manifest_problems() -> list[str]:
-    """Static manifest checks: count, registry coverage, fixtures, argv."""
+    """Static manifest checks: count, registry coverage, fixtures, argv.
+
+    P223 B19: the manifest is 26 not-found rows (one per core standard command)
+    plus 4 dedicated ambiguity rows (one per hybrid command). Duplicate
+    commands are allowed only when their expected codes differ.
+    """
     problems: list[str] = []
     names = [case.command for case in CORE_FAILURE_MANIFEST]
-    duplicates = sorted({name for name in names if names.count(name) > 1})
+    keyed = [(case.command, case.expected_error_code)
+             for case in CORE_FAILURE_MANIFEST]
+    duplicates = sorted({key for key in keyed if keyed.count(key) > 1})
     if duplicates:
-        problems.append(f"duplicate manifest commands: {', '.join(duplicates)}")
+        problems.append(
+            "duplicate manifest (command, expected_error_code): "
+            + ", ".join(f"{cmd}/{code}" for cmd, code in duplicates))
     expected = set(core_standard_commands())
     actual = set(names)
     missing = sorted(expected - actual)
@@ -823,9 +868,34 @@ def failure_manifest_problems() -> list[str]:
         problems.append(f"missing core standard commands: {', '.join(missing)}")
     if extra:
         problems.append(f"non-core-standard commands in manifest: {', '.join(extra)}")
-    if len(CORE_FAILURE_MANIFEST) != 26:
+    notfound = {case.command for case in CORE_FAILURE_MANIFEST
+                if case.expected_error_code is None}
+    missing_notfound = sorted(expected - notfound)
+    if missing_notfound:
         problems.append(
-            f"manifest has {len(CORE_FAILURE_MANIFEST)} cases, expected 26"
+            "missing not-found failure case for command(s): "
+            + ", ".join(missing_notfound))
+    ambiguous = {case.command for case in CORE_FAILURE_MANIFEST
+                 if case.expected_error_code == AMBIGUITY_ERROR_CODE}
+    hybrid = set(HYBRID_ALLOWLIST)
+    missing_ambiguous = sorted(hybrid - ambiguous)
+    if missing_ambiguous:
+        problems.append(
+            "missing ambiguity failure case for hybrid command(s): "
+            + ", ".join(missing_ambiguous))
+    for case in CORE_FAILURE_MANIFEST:
+        if (case.expected_error_code == AMBIGUITY_ERROR_CODE
+                and case.command not in hybrid):
+            problems.append(
+                f"{case.command}: ambiguity row is only allowed on hybrid commands")
+        if (case.expected_error_code is not None
+                and case.expected_error_code != AMBIGUITY_ERROR_CODE):
+            problems.append(
+                f"{case.command}: unexpected expected_error_code "
+                f"{case.expected_error_code!r}")
+    if len(CORE_FAILURE_MANIFEST) != 30:
+        problems.append(
+            f"manifest has {len(CORE_FAILURE_MANIFEST)} cases, expected 30"
         )
     for case in CORE_FAILURE_MANIFEST:
         if not case.argv:
@@ -845,7 +915,7 @@ def failure_manifest_problems() -> list[str]:
 def _run_failure_case(case: FailureCase, execute: MatrixRunner,
                       env: dict[str, str]) -> FailureEntry:
     if case.no_failure_reason:
-        return FailureEntry(case.command, case.argv, case.fixture,
+        return FailureEntry(case.display_label(), case.argv, case.fixture,
                             "no_failure_input", case.no_failure_reason, None)
     try:
         run = execute(case.argv, env)
@@ -858,7 +928,7 @@ def _run_failure_case(case: FailureCase, execute: MatrixRunner,
         )
     else:
         observation = observe_failure(run)
-    return FailureEntry(case.command, case.argv, case.fixture,
+    return FailureEntry(case.display_label(), case.argv, case.fixture,
                         "observed", None, observation)
 
 
@@ -882,7 +952,7 @@ def failure_inventory(runner: MatrixRunner | None = None,
     observations = [e.observation for e in entries if e.observation is not None]
     classes = Counter(o.classification for o in observations)
     summary = {
-        "expected_commands": 26,
+        "expected_commands": 30,
         "entries": len(entries),
         "observed": len(observations),
         "no_failure_input": sum(1 for e in entries
@@ -965,6 +1035,7 @@ HYBRID_ALLOWLIST: tuple[str, ...] = (
     "trace profile",
 )
 HYBRID_ERROR_CODE = "E_SIGNAL_NOT_FOUND"
+AMBIGUITY_ERROR_CODE = "E_SIGNAL_AMBIGUOUS"
 
 
 def strict_failure_violations(run: CaseRun) -> list[str]:
@@ -979,8 +1050,13 @@ def strict_failure_violations(run: CaseRun) -> list[str]:
     return problems
 
 
-def hybrid_failure_violations(run: CaseRun) -> list[str]:
-    """Hybrid rule: rc=0 + ok=false + per-error E_SIGNAL_NOT_FOUND."""
+def hybrid_failure_violations(run: CaseRun,
+                              expected_code: str = HYBRID_ERROR_CODE) -> list[str]:
+    """Hybrid rule: rc=0 + ok=false + per-error code matching this row.
+
+    Existing not-found rows require ``E_SIGNAL_NOT_FOUND``; dedicated
+    ambiguity rows require ``E_SIGNAL_AMBIGUOUS`` (no row accepts both).
+    """
     problems = [] if run.rc == 0 else [f"rc={run.rc}, expected 0"]
     root, parse_problems = _parse_root(run)
     problems.extend(parse_problems)
@@ -994,10 +1070,10 @@ def hybrid_failure_violations(run: CaseRun) -> list[str]:
         return problems
     for index, error in enumerate(errors):
         code = error.get("error_code") if isinstance(error, dict) else None
-        if code != HYBRID_ERROR_CODE:
+        if code != expected_code:
             problems.append(
                 f"errors[{index}].error_code={code!r}, expected "
-                f"{HYBRID_ERROR_CODE!r}"
+                f"{expected_code!r}"
             )
     return problems
 
@@ -1019,18 +1095,25 @@ def _run_failure_contract_case(case: FailureCase, execute: MatrixRunner,
                                env: dict[str, str]) -> CaseOutcome:
     if case.no_failure_reason:
         return CaseOutcome(
-            case.command, "no_failure_input", None,
+            case.display_label(), "no_failure_input", None,
             (f"no failure input recorded: {case.no_failure_reason}",),
         )
     hybrid = case.command in HYBRID_ALLOWLIST
     kind = "hybrid" if hybrid else "strict"
-    validator = hybrid_failure_violations if hybrid else strict_failure_violations
+    label = case.display_label()
+    if hybrid:
+        expected_code = case.expected_error_code or HYBRID_ERROR_CODE
+
+        def validator(run: CaseRun) -> list[str]:
+            return hybrid_failure_violations(run, expected_code)
+    else:
+        validator = strict_failure_violations
     try:
         run = execute(case.argv, env)
     except (OSError, subprocess.TimeoutExpired) as exc:
         problem = f"execution failed: {type(exc).__name__}: {exc}"
-        return CaseOutcome(case.command, kind, None, (problem,))
-    return CaseOutcome(case.command, kind, run.rc, tuple(validator(run)))
+        return CaseOutcome(label, kind, None, (problem,))
+    return CaseOutcome(label, kind, run.rc, tuple(validator(run)))
 
 
 def run_matrix_failure(
@@ -1051,7 +1134,7 @@ def render_matrix_failure(
     outcomes: list[CaseOutcome],
     manifest_problems: list[str] | None = None,
 ) -> bool:
-    print("P182.1f failure contract matrix (26 core standard commands)")
+    print("P182.1f failure contract matrix (26 command not-found + 4 hybrid ambiguity = 30 cases)")
     problems = [] if manifest_problems is None else manifest_problems
     if problems:
         print("manifest: FAIL")
@@ -1068,7 +1151,7 @@ def render_matrix_failure(
             print(f"  - {problem}")
     passed = sum(1 for outcome in outcomes if outcome.passed)
     ok = (not problems and passed == len(outcomes)
-          and len(outcomes) == 26)
+          and len(outcomes) == 30)
     print(f"matrix-failure: {'PASS' if ok else 'FAIL'} "
           f"({passed}/{len(outcomes)})")
     return ok
@@ -1159,7 +1242,7 @@ def _parser() -> argparse.ArgumentParser:
                       help="record one failure input per core standard command "
                            "(observation only, non-gating)")
     mode.add_argument("--matrix-failure", action="store_true",
-                      help="gate rc/ok/error_code for the 26 failure inputs "
+                      help="gate rc/ok/error_code for the 30 failure inputs "
                            "(strict + 4-command hybrid allowlist)")
     mode.add_argument("--direct-contract", action="store_true",
                       help="static direct-envelope contract check (no CLI execution)")

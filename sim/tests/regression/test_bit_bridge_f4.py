@@ -51,17 +51,18 @@ endmodule''')
         ids = _ids(tr, "top.w[3]")
         assert "top.u.a[3]" in ids and "top.a[3]" in ids, ids
 
-    def test_pure_bus_stays_coarse(self):
-        """两侧都没有位节点 → 保持总线粒度（iter_126 契约不变）。"""
+    def test_pure_bus_bit_query_is_exact(self):
+        """[P215.6 P215.4e authoritative] typed CONNECTION => exact bit chain."""
         tr = _build(PASS_SRC)
-        assert _ids(tr, "top.y[3]") == {"top.u.y"}
+        assert _ids(tr, "top.y[3]") == {"top.a[3]", "top.u.a[3]"}
 
 
 class TestFullMode:
-    def test_pure_bus_is_bit_precise(self, monkeypatch):
+    def test_pure_bus_bit_query_is_exact_under_p215_1(self, monkeypatch):
         monkeypatch.setenv("SVQ_BIT_BRIDGE", "full")
         tr = _build(PASS_SRC)
-        assert _ids(tr, "top.y[3]") == {"top.u.a[3]", "top.a[3]"}
+        # [P215.6 P215.4e authoritative] typed CONNECTION exact bit chain.
+        assert _ids(tr, "top.y[3]") == {"top.a[3]", "top.u.a[3]"}
         assert _ids(tr, "top.a[3]", kind="fanout") == {
             "top.u.a[3]", "top.u.y[3]", "top.y[3]"}
 
@@ -102,10 +103,10 @@ class TestModeHandling:
     def test_invalid_mode_falls_back_to_one(self, monkeypatch):
         monkeypatch.setenv("SVQ_BIT_BRIDGE", "bogus")
         tr = _build(PASS_SRC)
-        assert _ids(tr, "top.y[3]") == {"top.u.y"}
+        assert _ids(tr, "top.y[3]") == {"top.a[3]", "top.u.a[3]"}
 
     def test_mode_can_be_switched_off_with_one(self, monkeypatch):
-        """显式 one：纯总线仍粗粒度（默认行为可复现）。"""
+        """Explicit one: typed connection bits remain exact in both modes."""
         monkeypatch.setenv("SVQ_BIT_BRIDGE", "one")
         tr = _build(PASS_SRC)
-        assert _ids(tr, "top.y[3]") == {"top.u.y"}
+        assert _ids(tr, "top.y[3]") == {"top.a[3]", "top.u.a[3]"}

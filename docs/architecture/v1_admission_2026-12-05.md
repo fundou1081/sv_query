@@ -31,7 +31,7 @@ is explicitly not an admission gate.
 | G6 | External benchmark | P194.5d charter executed and archived, or a documented waiver with no accuracy/speed claim | `P1945D_ACCEPTANCE_CHARTER_2026-11-27.md` |
 | G7 | External users | at least 3 independent users/teams, each with ≥1 real design; no unresolved false-verified P1 | `P193_TRIALS.json` + feedback records |
 | G8 | Operational | wheel/sdist + clean venv smoke; Ubuntu/macOS Python 3.11/3.12 CI green; no telemetry/upload | release workflow, privacy gate |
-| G9 | Docs | English agent contracts (query-protocol/capabilities/envelope) and 1.0 migration guide | docs/agent, `MIGRATION_1_0.md` |
+| G9 | Docs | English agent contracts (query-protocol/capabilities/envelope) and 1.0 migration guide | docs/agent, `MIGRATION_1_0_EN.md` |
 | G10 | Maintainability | graph/query/order fingerprint; marker/test-hygiene/mypy ratchets; no unexplained ratchet growth | `graph_fingerprint_baseline.json`, ratio tools |
 | G11 | Limitations | every KNOWN_LIMITATION has an owner, observable behavior, and an accepted fix/defer decision | `KNOWN_LIMITATIONS*`, issues |
 

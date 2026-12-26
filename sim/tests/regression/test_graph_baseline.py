@@ -34,6 +34,13 @@ CASES: dict[str, dict] = {
     "wrapper_chain": {"filelist": "sim/tests/fixtures/wrapper_chain/filelist.f"},
     "generate_forms": {"filelist": "sim/tests/fixtures/generate_forms/filelist.f"},
     "scheduler_minimal": {"filelist": "sim/tests/fixtures/scheduler_minimal/filelist.f"},
+    # [P217 Q01] dedicated ascending width-mismatch cases (LSB-aligned bits);
+    # captured from empty with Verilator justification (a[3]=1 -> y[4]=1).
+    "asc_zero_ext": {"files": ["sim/tests/fixtures/p217/asc_zero_ext.sv"]},
+    "asc_trunc": {"files": ["sim/tests/fixtures/p217/asc_trunc.sv"]},
+    "asc_partsel": {"files": ["sim/tests/fixtures/p217/asc_partsel.sv"]},
+    "asc_signed": {"files": ["sim/tests/fixtures/p217/asc_signed.sv"]},
+    "asc_nonzero_lsb": {"files": ["sim/tests/fixtures/p217/asc_nonzero_lsb.sv"]},
 }
 
 

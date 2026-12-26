@@ -17,7 +17,8 @@ def test_dynamic_select_keeps_clog2_arguments():
     expected = "uart_top.rx_fifo.mem[wr_ptr_q[$clog2(SIZE)-1:0]]"
     assert expected in ids
     node = graph.get_node(expected)
-    assert node is not None and node.kind.name == "REG"
+    # [P215.6] dynamic element inherits structural SIGNAL kind; width says element.
+    assert node is not None and node.kind.name == "SIGNAL"
     assert node.width == (7, 0)
     assert (node.extra or {}).get("array_element") is True
     assert (node.extra or {}).get("dynamic_element") is True

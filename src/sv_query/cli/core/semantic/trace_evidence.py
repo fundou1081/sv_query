@@ -26,6 +26,11 @@ from sv_query.cli.core.semantic.trace_common import (
     resolution_fields,
     resolve_signal,
 )
+from sv_query.trace.core.query.query_provenance import (
+    UNKNOWN_RESOLUTIONS,
+    classify_node,
+    unknown_dict,
+)
 from sv_query.trace.core.source_assignment import (
     find_functional_assignment as _find_functional_assignment,
 )
@@ -301,18 +306,37 @@ def evidence(
                         suggestions=_res.get("suggestions"),
                     )
                 _query_sig = _res["resolved"]
-                if chain:
-                    evidences = resolver.resolve_chain(_query_sig)
-                    ev_dicts = [_evidence_to_dict(e) for e in evidences]
+                unknown = _res.get("query_unknown")
+                node = _graph.get_node(_query_sig) if _query_sig else None
+                if unknown is None and node is not None:
+                    unknown = classify_node(_graph, node).unknown
+                if unknown is not None or _res.get("status") in UNKNOWN_RESOLUTIONS:
+                    row = {
+                        "signal": sig,
+                        "index": i,
+                        "evidence": [],
+                        "error": "",
+                        "precision": "unknown",
+                        **resolution_fields(_res),
+                    }
+                    payload = unknown_dict(unknown)
+                    if payload is not None:
+                        row["query_unknown"] = payload
+                    signals_result.append(row)
                 else:
-                    ev_dicts = _resolve_evidence_dict(resolver, _graph, _query_sig, _sources)
-                signals_result.append({
-                    "signal": sig,
-                    "index": i,
-                    "evidence": ev_dicts,
-                    "error": "",
-                    **resolution_fields(_res),
-                })
+                    if chain:
+                        evidences = resolver.resolve_chain(_query_sig)
+                        ev_dicts = [_evidence_to_dict(e) for e in evidences]
+                    else:
+                        ev_dicts = _resolve_evidence_dict(resolver, _graph, _query_sig, _sources)
+                    signals_result.append({
+                        "signal": sig,
+                        "index": i,
+                        "evidence": ev_dicts,
+                        "error": "",
+                        "precision": classify_node(_graph, node).precision if node else "bus",
+                        **resolution_fields(_res),
+                    })
             except Exception as sig_err:
                 # [A3 2026-07-04] Per-signal failure → record error, continue
                 from sv_query.cli.errors import code_for_exception, make_error
@@ -349,6 +373,8 @@ def evidence(
             },
             "errors": per_signal_errors,
         }
+        if per_signal_errors:
+            data["error_code"] = per_signal_errors[0].get("error_code")
 
         # [FIX 2026-07-05] single-signal backward compat: 顶级 evidence field
         if len(signals_result) == 1 and not chain:

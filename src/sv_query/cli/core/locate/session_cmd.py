@@ -62,8 +62,8 @@ def _serve(filelist: str | None, from_snapshot: str | None, file: str | None) ->
         )
     except Exception as exc:
         try:
-            print(_json.dumps(error_response(None, E_INVALID_REQUEST, str(exc))),
-                  flush=True)
+            code = getattr(exc, "error_code", E_INVALID_REQUEST) or E_INVALID_REQUEST
+            print(_json.dumps(error_response(None, code, str(exc))), flush=True)
         except BrokenPipeError:
             return
         raise typer.Exit(code=1) from None
@@ -94,10 +94,13 @@ def session_cmd(
     from_snapshot: str = typer.Option(None, "--from-snapshot", help="[serve] load graph/MIG from snapshot tag"),
     json_output: bool = typer.Option(False, "--json", "-j", help="JSON output (recommended)"),
     pretty: bool = typer.Option(False, "--pretty", "-p", help="Pretty JSON"),
+    verbose: bool = typer.Option(False, "--verbose", help="[serve] let build diagnostics reach stderr"),
 ) -> None:
     """Execute one Session request, or a local stdio graph session with --serve."""
     if serve:
-        _serve(filelist=filelist, from_snapshot=from_snapshot, file=file)
+        from sv_query.trace.core.compiler import quiet_context
+        with quiet_context(enabled=not verbose):
+            _serve(filelist=filelist, from_snapshot=from_snapshot, file=file)
         return
     if not request:
         fail("--request is required unless --serve is used", json_output,

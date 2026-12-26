@@ -61,15 +61,17 @@ class TestPrecisionMarkers:
             ("top.a[1]", "bit")]
 
     def test_bit_query_coarse_fallback(self, tmp_path):
-        """纯总线 one 模式：位查询回落到总线 → precision=bus + coarse=true。"""
+        """Typed connection bit query is exact bit precision (no fallback)."""
         f = _write(tmp_path, "bus.sv", BUS)
         data = _run("fanin", "top.y[3]", "--file", f)
         sig = _signal(data)
         assert data["ok"] is True
-        assert sig["precision"] == "bus"
-        assert sig["coarse_fallback"] is True
+        assert sig["resolution"] == "exact"
+        assert sig["precision"] == "bit"
+        assert sig["coarse_fallback"] is False
+        assert sig["bit_fallback"] is False
         assert [(d["id"], d["precision"]) for d in sig["drivers"]] == [
-            ("top.u.y", "bus")]
+            ("top.a[3]", "bit"), ("top.u.a[3]", "bit")]
 
     def test_bus_query_not_marked_coarse(self, tmp_path):
         f = _write(tmp_path, "bus.sv", BUS)
@@ -114,11 +116,12 @@ endmodule""")
         assert d["is_signed"] is True
 
     def test_filters_do_not_hide_coarse_fallback(self, tmp_path):
-        """过滤掉总线节点后，coarse_fallback 仍应为 true（判定在过滤前）。"""
+        """UNKNOWN query_unknown survives filters (explicit unknown, no fallback)."""
         f = _write(tmp_path, "bus.sv", BUS)
-        data = _run("fanin", "top.y[3]", "--file", f,
-                    "--exclude", "top.u.y")
+        data = _run("fanin", "top.y[9]", "--file", f,
+                    "--exclude", "*")
         sig = _signal(data)
         assert sig["count"] == 0
-        assert sig["precision"] == "bus"
-        assert sig["coarse_fallback"] is True
+        assert sig["precision"] == "unknown"
+        assert sig["coarse_fallback"] is False
+        assert sig["query_unknown"]["kind"] == "bit_node_missing"

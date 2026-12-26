@@ -173,12 +173,15 @@ endmodule
         self.assertEqual(param_map.get('XLEN'), '32', f"XLEN should be 32, got {param_map}")
 
         # Verify node widths are correctly evaluated
-        trans_id_nodes = [n for n in graph.nodes() if 'trans_id' in n.lower() and 'dut.' in n]
-        for node_id in trans_id_nodes:
-            node = graph.get_node(node_id)
-            # TRANS_ID_BITS=7 means [6:0], width=(6,0)
-            if 'in' in node_id.lower() and 'trans_id' in node_id.lower():
-                self.assertEqual(node.width, (6, 0), f"trans_id_in should be (6,0), got {node.width}")
+        # [P215.6 F1 re-pin] Typed bit children exist post-P215 and carry the
+        # canonical per-bit width (0,0); the declared parameter width lives on
+        # the parent port node. Old loop asserted (6,0) on every matched id.
+        parent = graph.get_node("dut.trans_id_in")
+        self.assertEqual(parent.width, (6, 0),
+                         f"trans_id_in should be (6,0), got {parent.width}")
+        bit = graph.get_node("dut.trans_id_in[6]")
+        self.assertIsNotNone(bit)
+        self.assertEqual(bit.width, (0, 0))
 
         print("✓ struct.member parameter access handled")
         print(f"  Parameters: {param_map}")

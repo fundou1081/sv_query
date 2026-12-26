@@ -30,9 +30,12 @@ def test_exact_root_and_bit_parent(tmp_path):
     assert items[0]["canonical"] == "sync_fifo.data_out"
     assert items[0]["resolution"] == "exact"
     assert items[1]["canonical"] == "sync_fifo.clk"
-    assert items[2]["resolution"] == "bit_parent"
-    assert items[2]["canonical"] == "sync_fifo.data_out"
-    assert items[2]["bit_suffix"] == "[3]"
+    # [P215.6 F8a re-pin] P215 typed production materializes the concrete
+    # data_out[3] node, so lookup is exact (old bit_parent fallback was for a
+    # missing bit node).
+    assert items[2]["resolution"] == "exact"
+    assert items[2]["canonical"] == "sync_fifo.data_out[3]"
+    assert items[2]["bit_suffix"] is None
 
 
 def test_not_found_is_strict(tmp_path):
@@ -83,3 +86,13 @@ def test_unnamed_generate_paths_and_type(tmp_path):
     prof = json.loads(r.stdout)["result"]["signals"][0]
     assert prof["type"]["known"] is True
     assert prof["type"]["name"] == "logic"
+
+
+def test_missing_bit_node_falls_back_to_bit_parent(tmp_path):
+    """[P215.6 F8 P2] if the typed bit node is absent, bit_parent remains."""
+    d = _lookup(tmp_path, "sync_fifo.data_out[99]")
+    item = d["result"]["paths"][0]
+    assert item["found"] is True
+    assert item["resolution"] == "bit_parent"
+    assert item["canonical"] == "sync_fifo.data_out"
+    assert item["bit_suffix"] == "[99]"

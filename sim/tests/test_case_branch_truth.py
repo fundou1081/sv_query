@@ -45,6 +45,19 @@ def _edge_triples(graph, with_cond=True):
     return out
 
 
+
+def _non_typed_bit_nodes(graph) -> set[str]:
+    """Exclude P215 typed single-bit children from base-structure truth."""
+    out = set()
+    for nid in graph.nodes():
+        node = graph.get_node(nid)
+        pbs = getattr(node, "parent_bit_start", None) if node is not None else None
+        pbe = getattr(node, "parent_bit_end", None) if node is not None else None
+        if pbs is not None and pbs == pbe:
+            continue
+        out.add(nid)
+    return out
+
 class TestWithCaseTruth(unittest.TestCase):
     """[1:1 truth] golden_dataflow_9_case: 普通 4 分支 case"""
 
@@ -57,7 +70,7 @@ class TestWithCaseTruth(unittest.TestCase):
         """节点集精确: sel + a/b/c/d + y (无常量节点)."""
         expected = {f"{self.m}.sel", f"{self.m}.a", f"{self.m}.b",
                     f"{self.m}.c", f"{self.m}.d", f"{self.m}.y"}
-        self.assertEqual(set(self.g.nodes()), expected, "with_case 节点集偏离")
+        self.assertEqual(_non_typed_bit_nodes(self.g), expected, "with_case 节点集偏离")
 
     def test_branch_conditions_exact(self):
         """5 条 DRIVER 边条件精确 (含字面量归一化: 2'b00→'2'b0')."""
@@ -69,7 +82,7 @@ class TestWithCaseTruth(unittest.TestCase):
             (f"{m}.c", f"{m}.y", "DRIVER", "sel == 2'b10"),
             (f"{m}.d", f"{m}.y", "DRIVER", "sel == default"),
         }
-        self.assertEqual(_edge_triples(self.g), expected,
+        self.assertEqual({t for t in _edge_triples(self.g) if "[" not in t[0] and "[" not in t[1]}, expected,
                          "with_case 分支条件边偏离")
 
     def test_y_kind(self):
@@ -87,10 +100,10 @@ class TestNestedCaseTruth(unittest.TestCase):
 
     def test_node_set_exact(self):
         """节点集精确: 9 节点含 8'd0/8'd255 常量."""
-        expected = {"8'd0", "8'd255", f"{self.m}.a", f"{self.m}.b",
+        expected = {"8'd0", "8'd255", "1'b0", "1'b1", f"{self.m}.a", f"{self.m}.b",
                     f"{self.m}.c", f"{self.m}.d", f"{self.m}.sel",
                     f"{self.m}.sub_sel", f"{self.m}.y"}
-        self.assertEqual(set(self.g.nodes()), expected, "nested_case 节点集偏离")
+        self.assertEqual(_non_typed_bit_nodes(self.g), expected, "nested_case 节点集偏离")
 
     def test_compound_conditions_exact(self):
         """11 条 DRIVER 边, 复合条件 'sel == X && sub_sel == Y' 精确."""
@@ -109,7 +122,7 @@ class TestNestedCaseTruth(unittest.TestCase):
             (f"{m}.d", f"{m}.y", "DRIVER", "sel == 2'b10 && sub_sel == 2'b0"),
             (f"{m}.d", f"{m}.y", "DRIVER", "sel == 2'b10 && sub_sel == 2'b1"),
         }
-        self.assertEqual(_edge_triples(self.g), expected,
+        self.assertEqual({t for t in _edge_triples(self.g) if "[" not in t[0] and "[" not in t[1]}, expected,
                          "nested_case 复合条件边偏离")
 
 
@@ -123,10 +136,10 @@ class TestIfCaseMixedTruth(unittest.TestCase):
 
     def test_node_set_exact(self):
         """节点集精确: 9 节点 (无中间信号)."""
-        expected = {"8'd0", f"{self.m}.a", f"{self.m}.b", f"{self.m}.c",
+        expected = {"8'd0", "1'b0", f"{self.m}.a", f"{self.m}.b", f"{self.m}.c",
                     f"{self.m}.clk", f"{self.m}.en", f"{self.m}.mode",
                     f"{self.m}.rst_n", f"{self.m}.y"}
-        self.assertEqual(set(self.g.nodes()), expected, "if_case_mixed 节点集偏离")
+        self.assertEqual(_non_typed_bit_nodes(self.g), expected, "if_case_mixed 节点集偏离")
 
     def test_driver_conditions_exact(self):
         """5 条 DRIVER 边: 复位 + en 分支 + case 分支 (复合条件精确)."""
@@ -142,7 +155,7 @@ class TestIfCaseMixedTruth(unittest.TestCase):
             (f"{m}.c", f"{m}.y", "DRIVER", "!(!rst_n) && en && mode == 2'b1"),
         }
         self.assertEqual(
-            {t for t in _edge_triples(self.g) if t[2] == "DRIVER"}, expected,
+            {t for t in _edge_triples(self.g) if t[2] == "DRIVER" and "[" not in t[0] and "[" not in t[1]}, expected,
             "if_case_mixed DRIVER 条件边偏离")
 
     def test_clock_reset_conditions_exact(self):

@@ -24,10 +24,17 @@ python3 tools/check_iter_markers.py
 python3 tools/check_test_hygiene.py
 python3 tools/check_graph_fingerprint.py --check
 python3 tools/check_cli_layers.py
+python3 tools/check_envelope_contract.py --matrix-failure
 python3 tools/gen_cli_surface.py --check
 python3 tools/gen_agent_skill.py --check
 python3 tools/sync_agent_skill.py --check
 python3 tools/gen_session_ops.py --check
+# P218 B0: CI-runnable adversarial acceptance (no Verilator needed).
+# Verilator oracle/mutation gates stay manual closure preconditions (CI has no
+# Verilator): tools/verilator_oracle.py --matrix p218 --check-table and
+# tools/run_mutation_gate.py.
+python3 tools/gen_p218_contract_matrix.py --check
+python3 tools/run_python_mutation_gate.py
 # P172.2: never run the ratchet as a silent no-op on a clean worktree.
 # CI sets SVQ_GATE_BASE; local default checks the last commit (HEAD~1).
 if [[ -n "${SVQ_GATE_BASE:-}" ]]; then
@@ -40,7 +47,8 @@ else
   python3 tools/check_line_budget.py --check
 python3 tools/check_crap.py
 fi
-python3 tools/check_plan.py
+./svq-plan check
+./svq-ledger check --base process-2026-12-15.3
 # P181.6: lint the cumulative diff, not a clean-worktree no-op.
 if [[ -n "${SVQ_GATE_BASE:-}" ]]; then
   SVQ_LINT_BASE="${SVQ_GATE_BASE}" bash tools/run_lint.sh

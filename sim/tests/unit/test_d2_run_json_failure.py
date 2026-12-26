@@ -175,7 +175,10 @@ def _graph_dict(tag: str) -> dict:
     graph.add_trace_node(TraceNode("top.a", "a", "top", NodeKind.SIGNAL, (0, 0)))
     graph.add_trace_node(TraceNode("top.b", "b", "top", NodeKind.REG, (0, 0)))
     graph.add_trace_edge(TraceEdge("top.a", "top.b", EdgeKind.DRIVER))
-    return {"tag": tag, **graph.to_dict()}
+    # [P215.6 F7] version-first validation: fixture carries the v2 envelope so
+    # corrupt-kind rows exercise the intended kind validation, not the envelope
+    # layer; valid compare remains a true v1/v2 negative control.
+    return {"version": "2.0", "tag": tag, **graph.to_dict()}
 
 
 def _write_snapshot(dir_path: Path, tag: str, corrupt: str | None = None) -> None:

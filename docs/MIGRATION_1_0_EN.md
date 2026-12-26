@@ -1,6 +1,6 @@
 # Migrating to sv_query 1.0 (English)
 
-**Current status**: 0.3.15 beta. **1.0 is not released and has no date.**
+**Current status**: 0.3.17 beta. **1.0 is not released and has no date.**
 
 1.0 means a stable contract plus measured external utility, not complete
 SystemVerilog semantics. The admission gates are in the
@@ -44,6 +44,7 @@ automatic bug discovery
 
 ## Before 1.0
 
-The remaining product gates are external trial users (P193.10) and the external
-benchmark decision (P194.5d). Until both are resolved, keep the beta caveat in
-downstream documentation.
+The remaining product gate is the external validation closure (P216), which
+merges the former P193.10 / P210.1 / P194.5d external-validation leaves. Until
+P216 is resolved with real external inputs, keep the beta caveat in downstream
+documentation.

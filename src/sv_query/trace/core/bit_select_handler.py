@@ -21,9 +21,18 @@ bit_select_handler.py - Bit Select 节点处理模块
 
 import logging
 
-from .._safe import safe_attr, safe_str  # [iter_184]
-
 from sv_query.trace.core.semantic_adapter import SemanticAdapter
+
+from .._safe import safe_attr, safe_str  # [iter_184]
+from .graph.bit_metadata import apply_element_bit_metadata
+from .semantic.layout_resolver import (
+    apply_port_layout,
+    declared_port_ids,
+    has_authoritative_layout,
+    port_layout,
+    repair_known_layout,
+    signal_layout,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -39,16 +48,26 @@ class BitSelectHandler:
         """
         self.adapter = adapter
         self.graph = graph
-        self.signal_widths: dict[str, tuple[int, int]] = {}  # 信号名 → (msb, lsb)
+        self.signal_widths: dict[str, tuple[int, int] | None] = {}  # 信号名 → (msb, lsb)
 
-    def process(self) -> None:
-        """处理所有模块的位选节点"""
-        # Phase 1: 提取所有模块的信号位宽
+    def apply_declared_widths(self) -> dict:
+        """Phase 1 authority: declared widths for module/instance nodes.
+
+        P215.3.2f needs the authoritative declared layout before the typed
+        applicability producer runs; the same method is invoked later by
+        ``process()`` and is idempotent (it only repairs placeholders).
+        """
         self._extract_all_widths()
         # [iter_353 / PLAN P52.1] module 定义的 width 还要传播到实例节点；
         # 旧实现只更新 module 定义节点 (axi_vfifo_enc.out_hdr_next)，
         # 实例节点 (axi_vfifo.axi_vfifo_enc_inst.out_hdr_next) 仍是 (1,0)。
         self._propagate_instance_widths()
+        return self.signal_widths
+
+    def process(self) -> None:
+        """处理所有模块的位选节点"""
+        # Phase 1: 提取所有模块的信号位宽
+        self.apply_declared_widths()
 
         # Phase 2: 处理位选节点
         self._create_hierarchical_bit_nodes()
@@ -63,20 +82,31 @@ class BitSelectHandler:
         for module in self.adapter.get_modules():
             module_name = self.adapter.get_module_name(module)
 
-            # 提取 Port 位宽
+            # 提取 Port 位宽 (P215.3.3d declaration authority)
+            port_names = set()
             for port_decl in self.adapter.get_port_declarations(module):
                 port_name = self.adapter.get_port_name(port_decl)
                 if port_name:
                     port_name = self.adapter.clean_name(port_name)
-                    width = self.adapter.extract_port_width(port_decl)
-                    self.signal_widths[f"{module_name}.{port_name}"] = width
+                    port_names.add(port_name)
+                    layout = port_layout(self.adapter, module, port_name)
+                    self.signal_widths[f"{module_name}.{port_name}"] = layout.width
 
-            # 提取 Internal Signal 位宽
+            # 提取 Internal Signal 位宽 (port declaration layout is owned by
+            # P215.3.3d; the port data-decl branch also uses the authority).
             for data_decl in self.adapter.get_data_declarations(module):
-                decl_names = self._get_data_decl_names(data_decl)
-                width = self.adapter.extract_data_width(data_decl)
-                for name in decl_names:
+                for name in self._get_data_decl_names(data_decl):
                     full_name = f"{module_name}.{name}"
+                    if name in port_names:
+                        layout = port_layout(self.adapter, module, name)
+                        self.signal_widths[full_name] = layout.width
+                        node = self.graph.get_node(full_name)
+                        if node is not None:
+                            diagnostic = apply_port_layout(node, layout)
+                            if diagnostic is not None:
+                                self.graph.add_unknown(diagnostic)
+                        continue
+                    width, signed = signal_layout(self.adapter, module, name)
                     self.signal_widths[full_name] = width
 
                     # [iter_353 / PLAN P52.1] 只更新已有节点，不在 module
@@ -84,94 +114,12 @@ class BitSelectHandler:
                     # 在实例路径下（旧 names 为空时这条创建路径未触发）。
                     node = self.graph.get_node(full_name)
                     if node is not None:
-                        node.width = width
+                        repair_known_layout(node, width, signed)
 
         # === 处理 Class 中的属性 ===
-        # [FIX 2026-06-26] pyslang binary garbage in cls.name
-        for cls in self.adapter.get_classes():
-            cls_name = ""
-            try:
-                raw_name = getattr(cls, "name", None)
-                if raw_name:
-                    cls_name = raw_name.value if hasattr(raw_name, "value") else str(raw_name).strip()
-            except (UnicodeDecodeError, TypeError):
-                continue
-            if not cls_name:
-                continue
-
-            # 遍历 ClassPropertyDeclaration
-            for item in getattr(cls, "items", []):
-                kind_str = str(getattr(item, "kind", ""))
-                if "ClassPropertyDeclaration" in kind_str:
-                    # 提取属性名和位宽
-                    decl = getattr(item, "declaration", None)
-                    if decl:
-                        prop_name = getattr(decl, "name", None)
-                        if prop_name:
-                            prop_name = prop_name.value if hasattr(prop_name, "value") else str(prop_name).strip()
-
-                        # 提取位宽
-                        width = (0, 0)
-                        type_node = getattr(decl, "type", None)
-                        if type_node:
-                            dims = getattr(type_node, "dimensions", None)
-                            if dims:
-                                for dim in dims:
-                                    if hasattr(dim, "kind") and str(dim.kind) == "SyntaxKind.VariableDimension":
-                                        spec = getattr(dim, "specifier", None)
-                                        if spec and hasattr(spec, "selector"):
-                                            sel = spec.selector
-                                            msb = self._extract_int_value(getattr(sel, "left", None))
-                                            lsb = self._extract_int_value(getattr(sel, "right", None))
-                                            width = (msb, lsb)
-                                            break
-
-                        if prop_name:
-                            full_name = f"{cls_name}.{prop_name}"
-                            self.signal_widths[full_name] = width
-
-                            # 确保节点存在
-                            if full_name not in self.graph.nodes():
-                                from sv_query.trace.core.graph.models import NodeKind, TraceNode
-
-                                node = TraceNode(
-                                    id=full_name,
-                                    name=prop_name,
-                                    module=cls_name,
-                                    kind=NodeKind.CLASS_PROPERTY,
-                                    width=width,
-                                )
-                                self.graph.add_trace_node(node)
-                            else:
-                                node = self.graph.get_node(full_name)
-                                if node:
-                                    node.width = width
-
-    def _extract_int_value(self, expr) -> int:
-        """从表达式中提取整数值"""
-        if expr is None:
-            return 0
-        # LiteralExpressionSyntax: expr.literal.valueText
-        if hasattr(expr, "literal"):
-            lit = expr.literal
-            if hasattr(lit, "valueText"):
-                try:
-                    return int(lit.valueText)
-                except (ValueError, TypeError) as _e:
-                    logger.debug("位宽 int 转换失败: %s", _e)
-        # 直接的值属性
-        if hasattr(expr, "value"):
-            v = expr.value
-            if isinstance(v, (int, float)):
-                return int(v)
-        # text 属性
-        if hasattr(expr, "text"):
-            try:
-                return int(expr.text)
-            except (ValueError, TypeError) as _e:
-                logger.debug("位宽 int 转换失败: %s", _e)
-        return 0
-
+        # [P215.3.2e-2] The duplicate class-property syntax/default width writer
+        # (and its (0,0) placeholder) was deleted.  Class-property layout is
+        # owned solely by ClassGraphBuilder._property_layout (semantic type).
     def _get_data_decl_names(self, data_decl) -> list[str]:
         """从 DataDeclaration 提取所有声明的信号名
 
@@ -335,6 +283,15 @@ class BitSelectHandler:
                 continue
 
             applied: set[str] = set()
+            try:
+                ports = self.adapter.get_port_declarations(sym)
+            except Exception as e:
+                ports = []
+                logger.debug("实例 %s port declarations 失败: %s", hp, e)
+            port_names = {
+                self.adapter.clean_name(self.adapter.get_port_name(port))
+                for port in ports
+            }
             # 1) 实例 body 的变量/线网声明（parameter 已解析）
             try:
                 decls = self.adapter.get_data_declarations(sym)
@@ -342,33 +299,37 @@ class BitSelectHandler:
                 decls = []
                 logger.debug("实例 %s data declarations 失败: %s", hp, e)
             for decl in decls:
-                w = self.adapter.extract_data_width(decl)
-                if not _usable(w):
-                    continue
                 for name in self._get_data_decl_names(decl):
                     node_id = f"{hp}.{name}"
                     node = self.graph.get_node(node_id)
+                    if name in port_names:
+                        layout = port_layout(self.adapter, sym, name)
+                        if node is not None:
+                            diagnostic = apply_port_layout(node, layout)
+                            if diagnostic is not None:
+                                self.graph.add_unknown(diagnostic)
+                            applied.add(node_id)
+                        continue
+                    width, signed = signal_layout(self.adapter, sym, name)
                     if node is not None:
-                        node.width = w
+                        repair_known_layout(node, width, signed)
                         applied.add(node_id)
-            # 2) 实例端口声明（parameter 已解析）
-            try:
-                ports = self.adapter.get_port_declarations(sym)
-            except Exception as e:
-                ports = []
-                logger.debug("实例 %s port declarations 失败: %s", hp, e)
+            # 2) 实例端口声明（parameter 已解析; declaration authority, scalar
+            # (0,0) is a known value and must not be skipped as "unusable").
             for port in ports:
                 name = self.adapter.get_port_name(port)
                 if not name:
                     continue
-                w = self.adapter.extract_port_width(port)
-                if not _usable(w):
-                    continue
+                name = self.adapter.clean_name(name)
                 node_id = f"{hp}.{name}"
                 node = self.graph.get_node(node_id)
-                if node is not None:
-                    node.width = w
-                    applied.add(node_id)
+                if node is None:
+                    continue
+                diagnostic = apply_port_layout(
+                    node, port_layout(self.adapter, sym, name))
+                if diagnostic is not None:
+                    self.graph.add_unknown(diagnostic)
+                applied.add(node_id)
             # 3) module 定义 map fallback（只补实例 body 没覆盖的节点）
             mod_type = getattr(getattr(inst, "type", None), "value", None)
             if not mod_type:
@@ -385,6 +346,10 @@ class BitSelectHandler:
                 if node is not None and _usable(width):
                     node.width = width
 
+
+    def _declared_port_ids(self) -> set[str]:
+        """Instance-qualified ids of declared ports (shared authority helper)."""
+        return declared_port_ids(self.adapter)
 
     def _create_hierarchical_bit_nodes(self):
         """为位选节点创建父子关系和属性
@@ -415,12 +380,19 @@ class BitSelectHandler:
 
         # 收集 (child_id, parent_id, msb, lsb) —— 语义遍历替代 regex
         found: list[tuple[str, str, int, int]] = []
+        found_single: list[tuple[str, str, int]] = []
         for i in range(len(pyslang_root.topInstances)):
             mod = pyslang_root.topInstances[i]
             # [iter_184 加, iter_185 定性] safe_attr 兜住 name getter 异常。真因
             # 是 SourceManager 生命周期 (iter_185) 已修, 此处保留为廉价防御。
             instance_path = safe_str(safe_attr(mod, "name", "")) or ''
             for hit in iter_bit_selects(mod, instance_path=instance_path):
+                if (hit.select_kind == 'ElementSelect'
+                        and hit.element_width == 1 and hit.index is not None
+                        and hit.base_chain):
+                    parent_id = (hit.base_chain[-2] if len(hit.base_chain) >= 2
+                                 else hit.base_chain[0])
+                    found_single.append((hit.full_id, parent_id, hit.index))
                 if hit.select_kind != 'RangeSelect':
                     continue
                 # msb/lsb 无法折叠成常量 (如 `data[i]` 符号下标) 时跳过:
@@ -439,7 +411,15 @@ class BitSelectHandler:
 
             # 确保父节点存在
             if parent_id not in self.graph.nodes():
-                parent_width = self.signal_widths.get(parent_id, (1, 0))
+                if parent_id in self._declared_port_ids():
+                    # A declared port parent must already exist from the
+                    # authority/connection producer.  Never synthesize a
+                    # non-port shadow from signal_widths (P215.3.3d census).
+                    logger.warning(
+                        "declared port parent %s absent; skipping bit-select "
+                        "parent synthesis (port census failure)", parent_id)
+                    continue
+                parent_width = None
                 module = parent_id.rsplit(".", 1)[0] if "." in parent_id else ""
                 name = parent_id.rsplit(".", 1)[-1] if "." in parent_id else parent_id
 
@@ -456,11 +436,15 @@ class BitSelectHandler:
             child_node = self.graph.get_node(child_id)
             if child_node:
                 child_node.bit_range = f"[{msb}:{lsb}]"
-                child_node.parent = parent_id
+                if not child_node.parent:
+                    child_node.parent = parent_id
                 # parent_bit_start 是 LSB 侧 (值小的), parent_bit_end 是 MSB 侧 (值大的)
                 child_node.parent_bit_start = min(msb, lsb)
                 child_node.parent_bit_end = max(msb, lsb)
-                child_node.width = (max(msb, lsb), min(msb, lsb))
+                # P215.3.2e: apply_ref_layout owns element/select width; this
+                # later pass stays read-only on a semantic/unknown-tagged node.
+                if not has_authoritative_layout(child_node):
+                    child_node.width = (max(msb, lsb), min(msb, lsb))
 
                 if child_node.kind is None:
                     child_node.kind = NodeKind.SIGNAL
@@ -472,6 +456,15 @@ class BitSelectHandler:
                 kind=EdgeKind.BIT_SELECT,
             )
             self.graph.add_trace_edge(agg_edge)
+
+        # Single-bit packed selects also need authoritative range metadata.
+        # Path A historically only repaired RangeSelect nodes; without this,
+        # pre-existing d[i] nodes had parent but no bit position, making a
+        # shared bit-coverage decision impossible.
+        for child_id, parent_id, index in found_single:
+            apply_element_bit_metadata(
+                self.graph.get_node(child_id), parent_id, index,
+                parent_node=self.graph.get_node(parent_id))
 
     def _get_pyslang_root(self):
         """取 pyslang semantic root。
@@ -502,3 +495,12 @@ class BitSelectHandler:
             (msb, lsb) 元组
         """
         return self.signal_widths.get(signal_id, (1, 0))
+
+
+def apply_declared_signal_widths(adapter: SemanticAdapter, graph) -> dict:
+    """Single declared-layout authority shared with ``BitSelectHandler``.
+
+    Used by the graph builder before the typed applicability producer so an
+    always/function destination is not a ``(1,0)`` placeholder at that point.
+    """
+    return BitSelectHandler(adapter, graph).apply_declared_widths()

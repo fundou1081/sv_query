@@ -57,9 +57,14 @@ class TestPathsBits:
         d = _json(_run(["paths", "top.a", "top.y", "--bits", "1,3",
                         "--directed", "--file", _file(tmp_path), "--json"]))
         assert d["src_resolved"] == "top.a[1]"
-        assert d["dst_resolved"] == "top.y"
-        assert d["bits"]["dst"]["precision"] == "bus"
-        assert d["bits"]["coarse_fallback"] is True
+        assert d["dst_resolved"] is None
+        assert d["bits"]["dst"]["resolved"] is None
+        assert d["bits"]["dst"]["precision"] == "unknown"
+        assert d["bits"]["dst"]["coarse_fallback"] is False
+        assert d["bits"]["dst"]["kind"] == "bit_unknown"
+        assert d["bits"]["dst"]["query_unknown"]["kind"] == "bit_node_missing"
+        assert d["found"] is None and d["path"] is None
+        assert d["query_unknown"]["kind"] == "bit_node_missing"
 
     def test_bits_count_mismatch_fails(self, tmp_path):
         r = _run(["paths", "top.a", "top.y", "--bits", "1",
@@ -138,9 +143,12 @@ class TestBitRangesAndMapping:
     def test_paths_range_fallback(self, tmp_path):
         d = _json(_run(["paths", "top.a", "top.y", "--bits", "3:0,3:0",
                         "--directed", "--file", _file(tmp_path), "--json"]))
-        assert d["src_resolved"] == "top.a"
-        assert d["dst_resolved"] == "top.y"
-        assert d["bits"]["coarse_fallback"] is True
+        assert d["src_resolved"] is None
+        assert d["dst_resolved"] is None
+        assert d["bits"]["src"]["kind"] == "bit_unknown"
+        assert d["bits"]["coarse_fallback"] is False
+        assert d["found"] is None
+        assert d["query_unknown"]["kind"] == "bit_node_missing"
 
     def test_paths_explicit_missing_endpoint_fails(self, tmp_path):
         r = _run(["paths", "top.a", "top.y", "--bits", "src=1",

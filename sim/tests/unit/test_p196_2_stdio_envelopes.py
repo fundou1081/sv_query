@@ -39,8 +39,11 @@ def test_startup_failure_is_structured():
     assert len(lines) == 1
     line = lines[0]
     assert line["ok"] is False
-    assert line["error_code"] == "E_INVALID_REQUEST"
-    assert line["error"]["type"] == "InvalidRequest"
+    # Serve startup uses the shared filelist resolution code (not a generic
+    # invalid request); P223 widened the session vocabulary so the type now
+    # mirrors the code (previously the HandlerFailed fallback).
+    assert line["error_code"] == "E_FILELIST_NOT_FOUND"
+    assert line["error"]["type"] == "FilelistNotFound"
     assert "op" not in line
 
 

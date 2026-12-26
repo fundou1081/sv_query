@@ -1,7 +1,3 @@
-# ==============================================================================
-# graph_builder.py - Builder Layer
-# ==============================================================================
-
 from __future__ import annotations
 
 import logging
@@ -12,13 +8,17 @@ from .builder.graph_pipeline import GraphPipeline, Stage
 from .builder.passes.bit_expansion import (
     create_hierarchical_bit_nodes,
     expand_bus_conn_bit_bridges,
-    expand_slice_bit_nodes,
     synthesize_missing_bit_bridges,
 )
+from .builder.passes.connection_mapping import (
+    map_connection_records,
+    validate_connection_records,
+)
 from .builder.passes.expression_ir import attach_expression_ir
+from .builder.passes.generate_block_map import capture_generate_block_map
 from .builder.passes.instances import configure_instance_paths, find_target_top
 from .builder.passes.interface import (
-    bridge_interface_member_signals,
+    materialize_interface_provenance,
     set_interface_modport_dirs,
 )
 from .builder.passes.marking import (
@@ -32,20 +32,37 @@ from .builder.passes.struct_layout import (
     collect_struct_members,
     expand_struct_assignments,
 )
+from .builder.passes.typed_applicability import apply_typed_applicability
 from .builder.subroutine_expander import SubroutineExpander
 from .connection_extractor import ConnectionExtractor  # [P1 cycle 9b] re-export 保兼容
 from .driver_extractor import DriverExtractor  # [P1 cycle 8] re-export 保兼容
+from .graph.array_metadata import ArrayInfo, array_bounds
 from .graph.models import EdgeKind, NodeKind, SignalGraph, TraceEdge
+from .semantic.endpoint_binder import EndpointBinder
+from .semantic.layout_resolver import has_authoritative_layout
 from .semantic_adapter import SemanticAdapter
 
 logger = logging.getLogger(__name__)
-
 __all__ = ["GraphBuilder"]
 def _array_element_meta(node_id, node):
     if node is not None and node.parent:
         return node.parent, not node_id.rsplit("[", 1)[-1].rstrip("]").isdigit()
     m = match(r"^(.+)\[([^\]]+)\]$", node_id)
     return (m.group(1), not m.group(2).isdigit()) if m else (None, False)
+
+
+def _inherit_packed_dims(node, parent) -> None:
+    dims = (parent.extra or {}).get("packed_dims")
+    if dims and dims > 1:
+        node.extra["packed_dims"] = dims
+
+def _backfill_array_element_width(node, parent) -> None:
+    """Only a non-authoritative placeholder may take the array parent width."""
+    if (node.width in (None, (1, 0), (0, 0))
+            and not has_authoritative_layout(node)
+            and parent.width not in (None, (1, 0), (0, 0))):
+        node.width, node.is_signed = parent.width, parent.is_signed
+        node.bit_range = node.parent_bit_start = node.parent_bit_end = None
 class GraphBuilder:
     def __init__(self, adapter: SemanticAdapter, target_module: str | None = None):
         """[Phase 3 2026-07-11] GraphBuilder + target_module filter.
@@ -82,6 +99,8 @@ class GraphBuilder:
         self._instance_paths: list[tuple[str, object]] = []
         #: Resolved GraphPipeline order for the last build (read-only diagnostics).
         self.stage_order: list[str] = []
+        #: [P215.4e M2] one cached ExtractorResult per extractor per build.
+        self._extractor_results: dict[str, object] = {}
 
     def build(self) -> SignalGraph:
         """建图：extract + 21 个声明式 pass（顺序由 provides/requires 推导）。"""
@@ -119,13 +138,6 @@ class GraphBuilder:
                 requires={"nodes", "edges"},
                 provides={"bit_nodes"},
                 note="按 RTL 位选建位节点",
-            ),
-            Stage(
-                "slice_bits",
-                self._expand_slice_bit_nodes,
-                requires={"bit_nodes"},
-                provides={"slice_bits"},
-                note="[iter_291] 切片赋值展开成逐位节点 (LHS/RHS 切片 → 位对位 DRIVER)",
             ),
             Stage(
                 "array_elements",
@@ -169,6 +181,13 @@ class GraphBuilder:
                 note="wrapper 端口 ↔ 内部同名子端口直通边（纯图实现）",
             ),
             Stage(
+                "connection_provenance",
+                self._validate_connection_records,
+                requires={"nodes", "edges", "instances"},
+                provides={"connection_provenance"},
+                note="[P215.4e M1] validate/normalize the connection record table",
+            ),
+            Stage(
                 "filter_target",
                 self._filter_by_target,
                 requires={"bit_nodes"},
@@ -176,16 +195,25 @@ class GraphBuilder:
                 note="target_module 给定时裁剪子树（无 target 时内部直接返回）",
             ),
             Stage(
+                "connection_mapping",
+                self._map_connection_records,
+                requires={"filtered", "connection_provenance", "bit_nodes",
+                          "array_elements"},
+                provides={"connection_mapping"},
+                note="[P215.4e M2] materialize typed connection endpoints; prune "
+                     "records for filtered nodes; no placeholders",
+            ),
+            Stage(
                 "bus_bit_bridges",
                 self._expand_bus_conn_bit_bridges,
-                requires={"bit_nodes", "filtered"},
+                requires={"bit_nodes", "filtered", "connection_mapping"},
                 provides={"bus_bit_bridges"},
                 note="必须在 filter_target 之后：只给最终保留节点建位桥",
             ),
             Stage(
                 "bit_bridge_synth",
                 self._synthesize_missing_bit_bridges,
-                requires={"bus_bit_bridges", "array_elements"},
+                requires={"bus_bit_bridges", "array_elements", "connection_mapping"},
                 provides={"bit_bridge_synth"},
                 note="[iter_293] bus↔bus 端口/赋值桥: 缺位一侧合成位节点（模式见 env）",
             ),
@@ -209,13 +237,18 @@ class GraphBuilder:
             Stage(
                 "packed_member_layout",
                 self._apply_packed_member_layout,
-                requires={"instances", "nodes", "edges", "special_flags", "bit_nodes", "slice_bits",
+                requires={"instances", "nodes", "edges", "special_flags", "bit_nodes",
                      "array_elements", "struct_members", "struct_assigns", "reg_nodes",
                      "port_ternary", "wrapper_passthrough", "filtered", "bus_bit_bridges",
                      "bit_bridge_synth", "gen_block_map", "expression_ir"},
                 provides={"packed_member_layout"},
                 note="[iter_299 / P11.2] packed member widths/ranges after all nodes exist",
             ),
+            Stage("typed_applicability",
+                  lambda: apply_typed_applicability(self.graph),
+                  requires={"packed_member_layout"},
+                  provides={"typed_applicability"},
+                  note="[P215.6 F1] typed DRIVER bits after declared member layout"),
             Stage(
                 "dynamic_provenance",
                 self._mark_dynamic_provenance,
@@ -239,191 +272,31 @@ class GraphBuilder:
             ),
         ])
         self.stage_order = pipeline.run()
+        from .builder.passes.endpoint_compiler import attach_alias_contracts
+        from .builder.passes.interface import bridge_interface_member_signals
+        attach_alias_contracts(self.graph)
+        bridge_interface_member_signals(GraphBuildContext(
+            self.graph, self.adapter, target_module=self.target_module))
+        self._endpoint_bind_stats = EndpointBinder(mark_unsupported=True).bind_graph(self.graph)
         return self.graph
 
     def _attach_expression_ir(self):
         attach_expression_ir(GraphBuildContext(
             self.graph, self.adapter, instance_paths=self._instance_paths))
 
-    def _expand_slice_bit_nodes(self):
-        expand_slice_bit_nodes(GraphBuildContext(
-            self.graph, self.adapter, target_module=self.target_module,
-            root=getattr(self.adapter, "_root", None)))
+    def _validate_connection_records(self):
+        validate_connection_records(self.graph)
+
+    def _map_connection_records(self):
+        map_connection_records(self.graph)
 
     def _expand_bus_conn_bit_bridges(self):
         expand_bus_conn_bit_bridges(GraphBuildContext(
             self.graph, self.adapter, target_module=self.target_module,
             root=getattr(self.adapter, "_root", None)))
-
     def _capture_generate_block_map(self):
-        """[V16.11.1 2026-08-18] Capture pyslang GenerateBlockArray/GenerateBlock.name → LHS base signal mapping.
-
-        V16.10.3 用启发式 (信号名 bufN → gen_stageN):
-          - 仅凑巧对 case29 有效 (3 个 generate block 恰好叫 gen_stage1/2/3)
-          - 对 case27 (gen_accum 块, acc[] 信号) 完全失败: 0 个 genblk 分组
-
-        V16.11 用 pyslang native API 真读 GenerateBlockArray.name (for-loop 型):
-          - 遍历 target_top.body 找 GenerateBlockArray.name (e.g. 'gen_accum', 'gen_stage1')
-          - 遍历 entries → ContinuousAssign → assignment.left (ElementSelect) → .value.symbol.name
-          - 存入 graph._gen_block_map: {signal_short_name → gen_block_real_label}
-
-        V16.11.1 扩展 (case30/case31):
-          - 新增 GenerateBlock (if/case 型) 处理 — case30/31 的 generate 不是 Array, 直接 iterate item
-          - 新增 NamedValue LHS 支持 — case30/31 的 LHS 是简单信号 (e.g. result) 而非 ElementSelect (e.g. buf[i])
-
-        用法: viz_data_builder 把 graph._gen_block_map 复制到 viz.meta.datapath.gen_block_map,
-             elk_bridge 用真值替代启发式归位.
-        """
-        def _extract_lhs_base_signal(left_expr):
-            """从 LHS 表达式提取 base signal 短名.
-
-            支持三种 pyslang LHS 形态:
-            - ElementSelect (arr[i]): case27/29 for-loop generate 内的 buf[i+1]
-              → left.value.symbol (NamedValue→NetSymbol)
-            - NamedValue (x): case30/31 if/case generate 内的 result = ...
-              → left.symbol (NetSymbol) 或 left.expression.symbol
-            - 其他 (e.g. HierarchicalReference 链): 防御性 fallback 拿名字
-            """
-            if left_expr is None:
-                return ''
-            kind_str = str(getattr(left_expr, 'kind', ''))
-            sym = None
-            if 'ElementSelect' in kind_str:
-                base = getattr(left_expr, 'value', None) or getattr(left_expr, 'base', None)
-                if base is not None:
-                    sym = getattr(base, 'symbol', None)
-            elif 'NamedValue' in kind_str:
-                sym = getattr(left_expr, 'symbol', None)
-                if sym is None:
-                    expr = getattr(left_expr, 'expression', None)
-                    if expr is not None:
-                        sym = getattr(expr, 'symbol', None)
-            if sym is None:
-                return ''
-            sig_name = getattr(sym, 'name', '') or ''
-            if not sig_name:
-                sig_name = str(sym).strip().strip()
-            return sig_name
-
-        def _extract_lhs_constant_index(left_expr):
-            """[V16.14 F-N3 2026-08-19] 从 ElementSelect.selector 提取 élaboré constant index.
-
-            pyslang 11.x 在 semantic AST 中会 fold genvar 表达式到 constant. 例如:
-              case27 src: assign acc[i+1] = acc[i] + prod; (genvar i loop)
-              entry[0].selector.constant = 1   (i=0 → 0+1=1)
-              entry[1].selector.constant = 2
-              ...
-            通过 left.selector.constant 拿 constant, 转 int 返. 失败返 None.
-            """
-            if left_expr is None:
-                return None
-            if 'ElementSelect' not in str(getattr(left_expr, 'kind', '')):
-                return None
-            sel = getattr(left_expr, 'selector', None)
-            if sel is None:
-                return None
-            cv = getattr(sel, 'constant', None)
-            if cv is None:
-                return None
-            try:
-                if hasattr(cv, 'integer'):
-                    return int(cv.integer)
-                if hasattr(cv, 'value'):
-                    return int(cv.value)
-                return int(str(cv))
-            except (TypeError, ValueError):
-                return None
-
-        try:
-            target_top = self._find_target_top(self.target_module or '')
-            if target_top is None:
-                return
-            # [V16.11 2026-08-18] 1st pass: GenerateBlockArray (for-loop 型)
-            # entries[i].sub 里的 ContinuousAssign, case27/29 都走这条路
-            for item in target_top.body:
-                kind = str(getattr(item, 'kind', ''))
-                if 'GenerateBlockArray' not in kind:
-                    continue
-                gb_name = getattr(item, 'name', '')
-                if not gb_name:
-                    continue
-                entries = getattr(item, 'entries', None)
-                if not entries:
-                    continue
-                for entry_idx, entry in enumerate(entries):
-                    for sub in entry:
-                        sk = str(getattr(sub, 'kind', ''))
-                        if 'ContinuousAssign' not in sk and 'Assign' not in sk:
-                            continue
-                        asg = getattr(sub, 'assignment', None)
-                        if asg is None:
-                            continue
-                        left = getattr(asg, 'left', None)
-                        sig_name = _extract_lhs_base_signal(left)
-                        if not sig_name:
-                            continue
-                        # [V16.14 F-N3 2026-08-19] 提取 LHS element constant index (pyslang selector.constant)
-                        # 并存 _gen_iter_map. key 策略:
-                        #  - 有 constant (case27): 用 per-element key 'acc[1]', 'acc[2]'.
-                        #    elk_bridge 顶层按 dst_short='acc[1]' 查 → entry_idx=0,
-                        #    'acc[2]' → entry_idx=1 → 4 个独立 cluster (gen_accum i=0/1/2/3)
-                        #  - 无 constant (case30 NamedValue 'result' / case29 退化): 仍存 base 名,
-                        #    case29 里所有 sub-iter (chain_out dst) 都查到 base 'buf3' → entry_idx=0,
-                        #    累加语义由 viz_data_builder regex 提供 (gen_stage1 i=0/1/2)
-                        const_idx = _extract_lhs_constant_index(left)
-                        self.graph._gen_block_map[sig_name] = gb_name
-                        if const_idx is not None:
-                            # per-element key (case27 主路径)
-                            full_pattern = f'{sig_name}[{const_idx}]'
-                            self.graph._gen_iter_map[full_pattern] = entry_idx
-                            # 总是也存 base (兼容 case30 NamedValue 退化路径)
-                            self.graph._gen_iter_map.setdefault(sig_name, entry_idx)
-                        else:
-                            # NamedValue / 其他 (case30/31 result, case29 buffer buf3 退化)
-                            self.graph._gen_iter_map.setdefault(sig_name, entry_idx)
-
-            # [V16.11.2 2026-08-18] 2nd pass: GenerateBlock (if/case 型, case30/case31)
-            # 不是 GenerateBlockArray, 直接 iterate item 拿 sub
-            # 优雅修复: 用 pyslang 原生 isUninstantiated 过滤 inactive branch
-            # (case30 MODE=1 时 gen_subtractor.isUninstantiated=True → skip)
-            # (case31 SEL=2 时 gen_adder/gen_default isUninstantiated=True → skip)
-            for item in target_top.body:
-                kind = str(getattr(item, 'kind', ''))
-                if 'GenerateBlockArray' in kind:
-                    continue  # 已在 1st pass 处理
-                if 'GenerateBlock' not in kind:
-                    continue
-                # [V16.11.2] pyslang 提供 isUninstantiated 属性优雅区分 active vs inactive branch
-                if getattr(item, 'isUninstantiated', False):
-                    continue  # inactive branch: pyslang 已经决定排除, 不 capture
-                gb_name = getattr(item, 'name', '')
-                if not gb_name:
-                    continue
-                try:
-                    for sub in item:
-                        sk = str(getattr(sub, 'kind', ''))
-                        if 'ContinuousAssign' not in sk and 'Assign' not in sk:
-                            continue
-                        asg = getattr(sub, 'assignment', None)
-                        if asg is None:
-                            continue
-                        sig_name = _extract_lhs_base_signal(getattr(asg, 'left', None))
-                        if not sig_name:
-                            continue
-                        self.graph._gen_block_map[sig_name] = gb_name
-                except Exception as e:
-                    logger.warning("gen_block 映射写入失败: %s", e)
-
-            import sys
-            if self.graph._gen_block_map:
-                print(
-                    f"[V16.11.1] captured {len(self.graph._gen_block_map)} generate block labels: "
-                    f"{dict(list(self.graph._gen_block_map.items())[:5])}{'...' if len(self.graph._gen_block_map) > 5 else ''}",
-                    file=sys.stderr,
-                )
-        except Exception as e:
-            # [P0 核实 2026-08-29] 失败显式记录 (原 print 调试残留)
-            logger.warning("_capture_generate_block_map failed: %s", e)
+        capture_generate_block_map(self.graph, self.target_module,
+                                   self._find_target_top)
 
     def _configure_instance_paths(self):
         self._instance_paths = configure_instance_paths(GraphBuildContext(
@@ -553,7 +426,8 @@ class GraphBuilder:
         declared = getattr(getattr(member, "declaredType", None), "type", None)
         for candidate in (typ, declared):
             if candidate is not None and bool(getattr(candidate, "isUnpackedArray", False)):
-                return getattr(candidate, "elementType", None)
+                return ArrayInfo(getattr(candidate, "elementType", None),
+                                 array_bounds(candidate))
         return None
 
     def _semantic_array_symbols(self) -> dict[str, dict[str, object]]:
@@ -577,10 +451,20 @@ class GraphBuilder:
         return arrays
 
     @staticmethod
-    def _mark_array_base(node, elem, *, set_width: bool = True) -> None:
+    def _mark_array_base(node, info, *, set_width: bool = True) -> None:
+        elem = getattr(info, "elem", info)
+        bounds = getattr(info, "bounds", None)
         node.extra["is_array"] = True
-        bw = getattr(elem, "bitWidth", None)
-        if set_width and isinstance(bw, int) and bw > 0:
+        from .semantic.scope_resolver import _packed_dimensions
+        dims = _packed_dimensions(elem)
+        if dims > 1:
+            node.extra["packed_dims"] = dims
+        if bounds:
+            node.extra["array_bounds"] = dict(bounds)
+            node.extra["array_count"] = bounds["count"]
+        if getattr(node, "is_port", False):  # 3.3d: authority owns port width
+            return
+        if set_width and isinstance((bw := getattr(elem, "bitWidth", None)), int) and bw > 0:
             node.width = (0, 0) if bw == 1 else (bw - 1, 0)
             node.is_signed = bool(getattr(elem, "isSigned", False))
 
@@ -608,10 +492,7 @@ class GraphBuilder:
         self._fix_array_element_widths()
 
     def _fix_array_element_widths(self):
-        """[iter_307 / PLAN P13.6] unpacked array 元素节点宽度回填。
-
-        `logic [7:0] mem [0:3];` 的元素节点 `mem[1]` 之前是 (1,0)，这里回填元素宽度。
-        """
+        """[iter_307 / PLAN P13.6] unpacked array 元素宽度回填（仅占位节点；语义/unknown 只读）。"""
         self._mark_unpacked_arrays()
         for node_id in list(self.graph.nodes()):
             node = self.graph.get_node(node_id)
@@ -619,27 +500,29 @@ class GraphBuilder:
             parent = self.graph.get_node(parent_id) if parent_id else None
             if node is None or parent is None or not (parent.extra or {}).get("is_array"):
                 continue
-            if parent.width not in (None, (1, 0)):
-                node.width, node.is_signed = parent.width, parent.is_signed
-                node.bit_range = node.parent_bit_start = node.parent_bit_end = None
+            _backfill_array_element_width(node, parent)
             node.parent = parent_id
             node.extra.setdefault("array_element", True)
+            _inherit_packed_dims(node, parent)
             if dynamic:
                 node.extra.setdefault("dynamic_element", True)
 
     def _apply_packed_member_layout(self):
         apply_packed_member_layout(GraphBuildContext(
-            self.graph, self.adapter,
-            struct_members=self._struct_members,
+            self.graph, self.adapter, struct_members=self._struct_members,
             struct_layouts=self._struct_layouts))
+        from .extractors.concat_materialize import materialize_concat_member_facts, repair_concat_member_unknown
+        materialize_concat_member_facts(self.graph)
+        repair_concat_member_unknown(self.graph)
 
     def _expand_struct_assignments(self):
         expand_struct_assignments(GraphBuildContext(
-            self.graph, self.adapter,
-            struct_members=self._struct_members,
+            self.graph, self.adapter, struct_members=self._struct_members,
             struct_layouts=self._struct_layouts))
 
     def _create_hierarchical_bit_nodes(self):
+        from .bit_select_handler import apply_declared_signal_widths
+        apply_declared_signal_widths(self.adapter, self.graph)  # P215.3.2f P2-6
         create_hierarchical_bit_nodes(GraphBuildContext(
             self.graph, self.adapter, target_module=self.target_module,
             root=getattr(self.adapter, "_root", None)))
@@ -647,39 +530,65 @@ class GraphBuilder:
     def get_extractor(self, name: str) -> object | None:
         return self._extractors.get(name)
 
+    def _extractor_result(self, name, extractor):
+        """[P215.4e M2] extract each extractor exactly once per build."""
+        cached = self._extractor_results.get(name)
+        if cached is None:
+            cached = extractor.extract()
+            self._extractor_results[name] = cached
+        return cached
+
     def _extract_all_nodes(self):
-        for _name, extractor in self._extractors.items():
-            result = extractor.extract()
+        markers: list[tuple[str, dict]] = []
+        for name, extractor in self._extractors.items():
+            result = self._extractor_result(name, extractor)
             for node in result.nodes:
                 self.graph.add_trace_node(node)
+            markers.extend(getattr(result, "node_markers", ()) or ())
+        for node_id, patch in markers:
+            node = self.graph.get_node(node_id)
+            if node is not None:
+                extra = dict(node.extra or {})
+                extra.update(patch)
+                node.extra = extra
 
     def _extract_all_edges(self):
-        for _name, extractor in self._extractors.items():
-            result = extractor.extract()
-            for edge in result.edges:
-                self.graph.add_trace_edge(edge)
-            # [REFACTOR 2026-08-07 A计划] 收集 expr_trees/const_map/func_info (从 semantic AST, 消灭 viz 源码重读)
-            if getattr(result, 'expr_trees', None):
-                self.graph._expr_trees.update(result.expr_trees)
-            if getattr(result, 'const_map', None):
-                self.graph._const_map.update(result.const_map)
-            if getattr(result, 'func_info', None):
-                self.graph._func_info.update(result.func_info)
-            for unknown in getattr(result, 'unknowns', ()) or ():
-                self.graph.add_unknown(unknown)
-            # [iter_129] interface 成员桥需要 connection 结果里的端口连接信息
-            if getattr(result, 'interface_links', None):
-                if not hasattr(self.graph, "_interface_links"):
-                    self.graph._interface_links = []
-                self.graph._interface_links.extend(result.interface_links)
-
+        for name, extractor in self._extractors.items():
+            result = self._extractor_result(name, extractor)
+            self._absorb_extractor_result(result)
+        from .semantic.endpoint_binder import EndpointBinder
+        self._endpoint_bind_stats = EndpointBinder().bind_graph(self.graph)
         # [P0-3] 设置 interface 信号的 modport_dir
         self._set_interface_modport_dirs()
-        # [iter_129] interface 成员级桥 (实例端口成员 ↔ interface 实例成员)
-        self._bridge_interface_member_signals()
+        # P215.4e M2: single record-driven interface member materialization.
+        self._materialize_interface_provenance()
 
-    def _bridge_interface_member_signals(self):
-        bridge_interface_member_signals(GraphBuildContext(self.graph, self.adapter))
+    def _absorb_extractor_result(self, result) -> None:
+        for record in getattr(result, "connection_records", ()) or ():
+            self.graph.add_connection_record(record)
+        for edge in result.edges:
+            self.graph.add_trace_edge(edge)
+        self._absorb_semantic_metadata(result)
+        for unknown in getattr(result, "unknowns", ()) or ():
+            self.graph.add_unknown(unknown)
+        # [iter_129] interface 成员桥需要 connection 结果里的端口连接信息
+        links = getattr(result, "interface_links", None)
+        if links:
+            if not hasattr(self.graph, "_interface_links"):
+                self.graph._interface_links = []
+            self.graph._interface_links.extend(links)
+
+    def _absorb_semantic_metadata(self, result) -> None:
+        # [REFACTOR 2026-08-07 A计划] 收集 expr_trees/const_map/func_info (从 semantic AST, 消灭 viz 源码重读)
+        for attr, target in (("expr_trees", self.graph._expr_trees),
+                             ("const_map", self.graph._const_map),
+                             ("func_info", self.graph._func_info)):
+            value = getattr(result, attr, None)
+            if value:
+                target.update(value)
+
+    def _materialize_interface_provenance(self):
+        materialize_interface_provenance(GraphBuildContext(self.graph, self.adapter))
 
     def _set_interface_modport_dirs(self):
         set_interface_modport_dirs(GraphBuildContext(self.graph, self.adapter))
@@ -703,7 +612,7 @@ class GraphBuilder:
     def _synthesize_missing_bit_bridges(self):
         synthesize_missing_bit_bridges(GraphBuildContext(
             self.graph, self.adapter, target_module=self.target_module,
-            root=getattr(self.adapter, "_root", None)))
+            root=getattr(self.adapter, "_root", None), instance_paths=self._instance_paths))
 
     def _lower_port_ternaries(self):
         lower_port_ternaries(GraphBuildContext(self.graph, self.adapter))
@@ -827,7 +736,6 @@ class GraphBuilder:
 
     def stats(self) -> dict:
         return {"nodes": self.graph.number_of_nodes(), "edges": self.graph.number_of_edges(), **self.graph.stats()}
-
 
 # ==============================================================================
 # [补丁] 修复多事件敏感信号列表的时钟提取 (2026-05-09)

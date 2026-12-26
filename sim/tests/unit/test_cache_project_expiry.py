@@ -150,6 +150,17 @@ class TestBackwardCompatibility:
             "oldkey-v2-tall", project_key="deadbeef")
         assert hit is not None and hit["data"]["graph_data"]["n"] == 2
 
+    def test_previous_cache_version_is_invalidated(self, cache):
+        """Previous graph schema must not be reused after a cutover."""
+        path = cache._cache_path("oldschema-v2-tall")
+        body = {"version": "5.4", "sources_hash": "oldschema-v2-tall",
+                "cached_at": "", "data": {"graph_data": {"n": 2}}}
+        with gzip.open(path, "wt", encoding="utf-8") as f:
+            json.dump(body, f)
+        hit = ASTCache(cache_dir=str(cache.cache_dir)).get_by_key(
+            "oldschema-v2-tall", project_key="deadbeef")
+        assert hit is None
+
     def test_legacy_participates_in_age_expiry(self, cache, monkeypatch):
         monkeypatch.setenv(ENV_CACHE_MAX_AGE_DAYS, "1")
         legacy = cache._cache_path("oldkey-v2-tall")

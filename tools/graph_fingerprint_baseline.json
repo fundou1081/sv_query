@@ -1,27 +1,29 @@
 {
   "fixtures": {
     "golden_mini": {
-      "graph_sha": "5fc234031bb7282a9c5ea18069961a73ee396816f16343707adfbbded1e5ea5b",
-      "query_sha": "4eb64793809e13e5a7dd553e75b5d23adba6e5387292d7abdc81fe604f35c0a9",
+      "graph_sha": "8343bebc33047f1a50c8deca2bfa71d993e76a60a561ee61b95341774f29098f",
+      "query_sha": "f873ddde1dc28fefde7dc51683e69cc883695025c7306751c78ca6ed02405804",
       "stage_order": [
         "configure_instances",
         "extract_nodes",
         "extract_edges",
         "special_signals",
         "bit_nodes",
-        "slice_bits",
         "array_elements",
         "struct_members",
         "struct_assigns",
         "upgrade_regs",
         "port_ternary",
         "wrapper_passthrough",
+        "connection_provenance",
         "filter_target",
+        "connection_mapping",
         "bus_bit_bridges",
         "bit_bridge_synth",
         "gen_block_map",
         "expression_ir",
         "packed_member_layout",
+        "typed_applicability",
         "dynamic_provenance",
         "function_calls",
         "runtime_system_calls"

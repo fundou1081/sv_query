@@ -34,8 +34,9 @@ sv_query capabilities --json
 | `E_SIGNAL_AMBIGUOUS` | 相对名匹配多个节点 | 用完整层次路径或 `--module` |
 | `E_TARGET_NOT_FOUND` | module/instance 不存在 | `hierarchy` / `instances` |
 | `E_SNAPSHOT_NO_MIG` | snapshot 缺 MIG | 用当前版本重建 snapshot |
+| `E_SNAPSHOT_NOT_FOUND` | snapshot tag 不存在 | `snapshot list --json` 查看有效 tag（`retryable=false`） |
 | `E_UNSUPPORTED_OP` | session 未暴露该 op | `capabilities --json` → `json_contract.session` |
-| `E_INVALID_REQUEST` | session request 形状错 | 提供非空字符串 `op` |
+| `E_INVALID_REQUEST` | 请求非法/缺必填字段 | 提供非空字符串 `op` 及必需参数（`signal`、`src`/`dst`、`path`、`claim`）；claim 缺必填字段属于请求错误，不是 `unknown` 结论 |
 | `E_INTERNAL` | 未预期内部错误 | 重试一次；附 rc/stdout/命令报 bug |
 | `E_INVALID_INPUT` | 输入形状/参数非法 | 看 `hint`；`sv_query <command> --help` |
 | `E_SKILL_TARGET_EXISTS` | 安装目录非空 | 换空目录或显式 `--force` |

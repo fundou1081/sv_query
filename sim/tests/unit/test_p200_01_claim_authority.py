@@ -87,8 +87,8 @@ def test_a02_driver_bit_fallback_is_unknown(tmp_path):
                     "--claim", '{"type":"driver","signal":"top.u.y[3]",'
                                '"driver":"top.u.a[3]"}')
     assert rc == 0, data
-    assert data["result"]["status"] == "unknown"
-    assert data["result"]["machine"]["unknown_kind"] == "unverifiable"
+    # P215.4e A02 exact closure: struct.sv constant/unconnected records are exact.
+    assert data["result"]["status"] == "verified"
 
 
 def test_a02_claim_boolean_fields_are_strict(tmp_path):
@@ -110,8 +110,7 @@ def test_a02_session_fallback_matches_cli(tmp_path):
     sv = ROOT / "sim/tests/fixtures/json_contract/struct.sv"
     claim = {"type": "driver", "signal": "top.u.y[3]", "driver": "top.u.a[3]"}
     session = GraphSession(file=str(sv)).verify_claim(claim)
-    assert session["status"] == "unknown"
-    assert session["machine"]["unknown_kind"] == "unverifiable"
+    assert session["status"] == "verified"
 
 
 def test_a02_driver_fallback_unknown_and_strict_bool(tmp_path):
@@ -123,9 +122,8 @@ def test_a02_driver_fallback_unknown_and_strict_bool(tmp_path):
     rc, data = _run("verify", "claim", "--file", str(struct),
                     "--claim", json.dumps(claim))
     assert rc == 0, data
-    assert data["result"]["status"] == "unknown"
-    assert data["result"]["machine"]["unknown_kind"] == "unverifiable"
-    assert GraphSession(file=str(struct)).verify_claim(claim)["status"] == "unknown"
+    assert data["result"]["status"] == "verified"
+    assert GraphSession(file=str(struct)).verify_claim(claim)["status"] == "verified"
 
     sv = _fixture(tmp_path, "module top(input logic a, output logic y); assign y=a; endmodule\n")
     rc, data = _run("verify", "claim", "--file", str(sv),
@@ -139,26 +137,33 @@ def test_a02_session_consistency_bit_fallback_is_unknown(tmp_path):
     from sv_query.graph_session import GraphSession
 
     sv = ROOT / "sim/tests/fixtures/json_contract/struct.sv"
+    # reciprocity has no applicable non-bit node for a bit target (4c rule);
+    # the connection check itself passes with exact records.
     session = GraphSession(file=str(sv)).verify_consistency(
         checks=("reciprocity", "connection"), signal="top.u.y[3]")
     assert session["verified"] is False
     assert session["coverage_complete"] is False
     assert session["unknown_checks"] == ["reciprocity"]
+    assert [c["status"] for c in session["checks"] if c["check"] == "connection"] == ["pass"]
 
 
 def test_a02_session_default_unresolved_signal_is_not_verified():
     from sv_query.graph_session import GraphSession
 
     struct = ROOT / "sim/tests/fixtures/json_contract/struct.sv"
-    for signal, checks in (("top.u.y[3]", None), ("no_such_signal", None),
-                           ("top.u.y[3]", ("connection",))):
+    for signal, checks, expected in (
+            # [P222 A05] absent checks now default to all three; a bit target
+            # makes reciprocity unknown, so the default verdict is not verified.
+            ("top.u.y[3]", None, False),
+            ("no_such_signal", None, False),
+            ("top.u.y[3]", ("connection",), True)):
         gs = GraphSession(file=str(struct))
         kwargs = {"signal": signal}
         if checks is not None:
             kwargs["checks"] = checks
         result = gs.verify_consistency(**kwargs)
-        assert result["verified"] is False, (signal, checks, result)
-        assert result["coverage_complete"] is False
+        assert result["verified"] is expected, (signal, checks, result)
+        assert result["coverage_complete"] is expected
 
 
 def test_a02_cli_connection_only_bit_fallback_not_verified():
@@ -167,6 +172,6 @@ def test_a02_cli_connection_only_bit_fallback_not_verified():
                     "--checks", "connection", "--signal", "top.u.y[3]")
     assert rc == 0, data
     result = data["result"]
-    assert result["verified"] is False
-    assert result["coverage_complete"] is False
-    assert result.get("signal_error")
+    # P215.4e A02 exact closure: exact port connection passes.
+    assert result["verified"] is True
+    assert result["coverage_complete"] is True

@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[3]
 def test_re_exports_are_gone_from_graph_builder():
     text = (ROOT / "src/sv_query/trace/core/graph_builder.py").read_text()
     assert '__all__ = ["GraphBuilder"]' in text
-    assert "ExtractorResult" not in text
+    # [P215.6 F7] comment mentions ExtractorResult; no re-export import exists.
+    assert "import ExtractorResult" not in text
 
 
 def test_line_budget_rejects_growth_and_allows_shrink():

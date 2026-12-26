@@ -41,10 +41,13 @@ RTL/filelist/snapshot
 |---|---|
 | Python 实现 | [CODING_STYLE](docs/dev/CODING_STYLE.md) |
 | 语义/路径/证据 | [SEMANTIC_CONTRACTS](docs/dev/SEMANTIC_CONTRACTS.md) |
+| 大规模语义修复 | [REPAIR_PLAYBOOK](docs/dev/REPAIR_PLAYBOOK.md)（矩阵先行 / consumer inventory / 批量复审） |
 | 测试 | [TESTING.md](TESTING.md) |
 | 命令面 | [COMMAND_SURFACE_RATCHET](docs/dev/COMMAND_SURFACE_RATCHET.md) |
 | bit-select hints | [BIT_SELECT_HINTS](docs/dev/BIT_SELECT_HINTS.md) |
 | 用户查询 | [USER_GUIDE](docs/USER_GUIDE.md) / [query-protocol](.agents/skills/query-protocol/SKILL.md) |
+| 新项目流程组件参考 | [docs/process_components/README.md](docs/process_components/README.md) |
+| 重试/停止/流程反思 | [iteration skill](.agents/skills/iteration/SKILL.md) |
 
 ## 3. 铁律
 
@@ -82,16 +85,34 @@ tag 前必须通过 `tools/release_preflight.py --tag <tag> --review <artifact> 
 
 ## 4. 工作流程
 
-1. 更新 `PLAN.md`；
+> 多 agent 的现行分工与协作流程（独立、非规范性记录，复盘/优化依据）：
+> [AGENT_WORKFLOW_RECORD](docs/dev/AGENT_WORKFLOW_RECORD.md)。
+>
+> **Flow v2（2026-12-19 采纳）**: gate-first（scheduler 固化的 required-gate 在
+> 请求 WIP review 前必须绿）；design/WIP 仅 P0/P1 阻断，P2 登记 owner；同一
+> leaf 两轮独立 review 仍 P0/P1 则缩 scope/拆 leaf/换设计，不得无限加轮；
+> worker timeout 立即检查续跑。细则与边界见 AGENT_WORKFLOW_RECORD §2.2、
+> CODE_REVIEW_PROTOCOL §3.2.1、TESTING.md「Flow v2 gate-first」。
+
+0. 任何变更先走 [dev loop](docs/dev/dev_loop.md)，并选择 profile：issue_fix /
+   new_feature / arch_update；先定 profile，再按对应门禁执行。多变量语义修复
+   还必须先按 [REPAIR_PLAYBOOK](docs/dev/REPAIR_PLAYBOOK.md) 写变体矩阵和
+   consumer inventory。
+1. 更新 `PLAN.md`：当前阶段每个计划项写 `(目的: ...)`；当前项/活跃叶子写
+   `[前置: 无]` 或 `[前置: P...]`，并在 `current item` 下写“当前主任务”块
+   （前置/选择理由/目的/本步只做/完成判据/禁止/下一步）；发现矛盾先按
+   [PLANNING_DISCIPLINE](docs/dev/PLANNING_DISCIPLINE.md) 做历史调整；更新后
+   重新扫描全部未完成叶子，判断是否需要新增前置条件，并写回 `[前置:]`；
+   计划更新用 `./svq-plan begin-update` → 复核 → `stamp --all` → `check`，不得手改复核号；
 2. 做窄的可观察改动；
 3. 补测试与文档；
-4. 跑：
-   ```bash
-   bash tools/run_gates.sh
-   python3 tools/check_plan.py
-   python3 tools/check_docs.py --strict
-   ```
-5. P0/P1 或语义/缓存/session/verification 改动，必须由**独立 worker 只读审查**
+4. 按门禁分层跑（细则见 [TESTING.md](TESTING.md)「门禁分层」）：
+   - **中间修复轮**：目标测试 + 受影响回归 + static gates（scanner/CRAP/docs/plan/fingerprint，按改动面另跑 mypy/ruff）；**不重复跑完整 canonical**。
+   - **最终收口/发布前**：对最终冻结树跑一次完整 `bash tools/run_gates.sh`；此后若再改代码/测试/工具，必须重新冻结并重跑；仅做 docs/claims/review artifact 收口时按 [RELEASE_DISCIPLINE](docs/dev/RELEASE_DISCIPLINE.md) 例外处理，不重跑全量但需最终 addendum review。
+   - **中间 delta 独立复审**：可核对冻结树的 full-gate 日志并跑定向/静态检查，不要求重复全量；**P0/P1 的独立复审不可省略**。最终提交/发布必须覆盖最终冻结树。
+5. 同一任务在失败后准备重试、或 review 出现重复 P1 / 新语义轴时，先读
+   [iteration skill](.agents/skills/iteration/SKILL.md)，按预算决定 fix/redesign/block/reflect。
+6. P0/P1 或语义/缓存/session/verification 改动，必须由**独立 worker 只读审查**
    （[CODE_REVIEW_PROTOCOL](docs/dev/CODE_REVIEW_PROTOCOL.md)）。审查发现 P0/P1
    必须重改并复审；未关闭不得提交发布。
 
@@ -101,6 +122,8 @@ tag 前必须通过 `tools/release_preflight.py --tag <tag> --review <artifact> 
 python3 -m pytest sim/tests/ -m "not opensource" -q -p no:randomly
 python3 run_cli.py capabilities --json
 python3 run_cli.py stats --filelist <filelist> --json
+./svq-plan status --json
+./svq-plan audit --json
 ```
 
 ## 6. 汇报

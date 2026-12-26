@@ -17,13 +17,15 @@ def _row(claim_id: str) -> str:
 
 def test_a27_claim_rows_match_evidence():
     assert "E_ELABORATION_FAILED" in _row("C-26")
-    assert "32" in _row("C-39")
+    assert "39" in _row("C-39")
     assert "test_p200_08_query_service.py" in _row("C-58")
-    assert "scanner 2781 findings/10 allowed/0 new" in _row("C-104")
+    assert "scanner 2527 findings/10 allowed/0 new" in _row("C-104")
 
     sys.path.insert(0, str(ROOT / "tools"))
     import check_core_except as gate
-    assert "32" in _row("C-39") and len(gate.CORE_FILES) == 32
+    # [P224] core file census is 39 (Authority A constant_fold.py added;
+    # CLAIMS C-39 updated).
+    assert "39" in _row("C-39") and len(gate.CORE_FILES) == 39
 
 
 def test_a27_scanner_count_matches_claim():
@@ -33,7 +35,19 @@ def test_a27_scanner_count_matches_claim():
     assert proc.returncode == 0, proc.stderr[-400:]
     data = json.loads(proc.stdout)
     assert data["ok"] is True
-    assert len(data["findings"]) == 2781
+    # [P215.6 F7] proven scanner delta 2717 -> 2546 (171 structural removals);
+    # [P217] removes 2545 -> 2543 (key-presence sentinel replaces string
+    # membership scans; no new findings, no allowlist additions).
+    # [P219] 2543 -> 2542: graph_version absent-vs-null sentinel replaces a
+    # string-membership scan (no new findings, no allowlist additions).
+    # [P223] 2539 -> 2532: consolidated paths drop 9 legacy string-method hits
+    # and checks tokenisation stays in its baselined consistency_cmd context;
+    # no new findings, no allowlist additions.
+    # [P224] 2532 -> 2527: shared condition-text composition refactors remove
+    # duplicated string-form hits; 5 lead-approved fingerprints registered via
+    # --update-baseline (trace_common virtual bit-path join; bit_drivers edge
+    # condition-text strip/join); no broad allowlist, no unregistered new hits.
+    assert len(data["findings"]) == 2527
 
 
 def test_a27_paths_and_filelist_wording():

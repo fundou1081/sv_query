@@ -3,6 +3,12 @@ from __future__ import annotations
 import logging
 
 from ...graph.models import EdgeKind, TraceEdge
+from ...semantic.driver_contract import (
+    DriverRef,
+    ResolvedDriver,
+    attach_resolved_driver,
+    get_resolved_driver,
+)
 from ..context import GraphBuildContext
 
 logger = logging.getLogger(__name__)
@@ -179,6 +185,43 @@ def apply_packed_member_layout(ctx: GraphBuildContext):
     MAX_MEMBER_NODES = 5000
     created = 0
 
+    def _sync_member_refs(node_id: str, width, signed) -> None:
+        """Refresh resolved DriverRefs that point at this member node.
+
+        Manual always/function producers may have captured the pre-layout
+        ``(1,0)`` placeholder before the struct pass knew the member width.
+        Only refs for this member id with a placeholder/unknown width move.
+        """
+        if width is None or width == (1, 0):
+            return
+        for dst in ctx.graph.successors(node_id):
+            for edge in ctx.graph.get_edges(node_id, dst):
+                driver = get_resolved_driver(edge)
+                if driver is None or not driver.refs:
+                    continue
+                updated = False
+                refs = []
+                for ref in driver.refs:
+                    if ref.id == node_id and (ref.width is None
+                                              or ref.width == (1, 0)):
+                        ref = DriverRef.from_node_fact(
+                            node_id=ref.id, base_id=ref.base_id,
+                            width=width, signed=signed,
+                            array_element=ref.array_element,
+                            select=ref.select, packed_dims=ref.packed_dims,
+                            dynamic=ref.dynamic)
+                        updated = True
+                    refs.append(ref)
+                if updated:
+                    attach_resolved_driver(edge, ResolvedDriver(
+                        dst=driver.dst, dst_ref=driver.dst_ref,
+                        refs=tuple(refs), constants=driver.constants,
+                        condition=driver.condition,
+                        source_text=driver.source_text,
+                        direct_copy=driver.direct_copy,
+                        unsupported=driver.unsupported,
+                        segments=driver.segments))
+
     def walk(members, parent_id, parent_node):
         nonlocal created
         for item in members:
@@ -220,6 +263,7 @@ def apply_packed_member_layout(ctx: GraphBuildContext):
                 if node.extra is None:
                     node.extra = {}
                 node.extra["packed_member"] = True
+            _sync_member_refs(node_id, node.width, node.is_signed)
             walk(item.get("children") or [], node_id, node)
 
     def _resolve_struct_target(path: str) -> str:
@@ -299,14 +343,38 @@ def expand_struct_assignments(ctx: GraphBuildContext):
                     dst_member_id not in ctx.graph.nodes():
                 blocked_members.setdefault(dst_struct, set()).add(member)
                 continue
-            ctx.graph.add_trace_edge(TraceEdge(
+            edge = TraceEdge(
                 src=src_member_id, dst=dst_member_id,
                 kind=orig.kind,
                 assign_type=getattr(orig, "assign_type", "continuous"),
                 expression=f"{src_struct}.{chosen[0]}",
                 condition=getattr(orig, "condition", "") or "",
                 condition_chain=list(getattr(orig, "condition_chain", ()) or ()),
-                source_location=getattr(orig, "source_location", None)))
+                source_location=getattr(orig, "source_location", None))
+            if edge.kind == EdgeKind.DRIVER:
+                src_node = ctx.graph.get_node(src_member_id)
+                dst_node = ctx.graph.get_node(dst_member_id)
+                src_extra = getattr(src_node, "extra", None) or {}
+                dst_extra = getattr(dst_node, "extra", None) or {}
+                attach_resolved_driver(edge, ResolvedDriver(
+                    dst=dst_member_id,
+                    dst_ref=DriverRef.from_node_fact(
+                        node_id=dst_member_id, base_id=dst_member_id,
+                        width=getattr(dst_node, "width", None),
+                        signed=getattr(dst_node, "is_signed", None),
+                        array_element=bool(dst_extra.get("array_element", False)),
+                        select=None,
+                        packed_dims=int(dst_extra.get("packed_dims", 1))),
+                    refs=(DriverRef.from_node_fact(
+                        node_id=src_member_id, base_id=src_member_id,
+                        width=getattr(src_node, "width", None),
+                        signed=getattr(src_node, "is_signed", None),
+                        array_element=bool(src_extra.get("array_element", False)),
+                        select=None,
+                        packed_dims=int(src_extra.get("packed_dims", 1))),),
+                    source_text=f"{src_struct}.{chosen[0]}",
+                    direct_copy=True))
+            ctx.graph.add_trace_edge(edge)
             added += 1
         return added
 

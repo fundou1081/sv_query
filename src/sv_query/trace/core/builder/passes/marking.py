@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pyslang import ast as _past
+
 from ...graph.contracts import CONTROL_EDGE_KINDS, DATA_EDGE_KINDS
 from ..context import GraphBuildContext
 
@@ -508,10 +510,9 @@ def mark_dynamic_provenance(ctx: GraphBuildContext) -> None:
             cond = cond_text(e).strip()
             if e.kind.name in data_kinds and runtime_index(expr, module):
                 data_seeds.add(dst)
-            if e.kind.name in data_kinds and is_dynamic_id(_src):
-                base = _src.rsplit("[", 1)[0]
-                if base in graph_nodes:
-                    data_seeds.add(base)
+            # [P218 Q05] A dynamic *read* does not taint the array base: that
+            # would make static sibling reads false-unknown. Only a dynamic
+            # write (handled below via incoming DRIVER) taints base/elements.
             if e.kind.name in data_kinds and dst in value_select:
                 for ref in node_refs(expr, module):
                     expr_data_targets.setdefault(ref, set()).add(dst)
@@ -626,6 +627,19 @@ def mark_dynamic_provenance(ctx: GraphBuildContext) -> None:
         if node.extra is None:
             node.extra = {}
         node.extra["dynamic"] = True
+    # A dynamic element edge also tags its declared base (contract C-190). The
+    # base tag is metadata for neighbor/dynamic detection; array-element value
+    # queries must not inherit it (see node_or_parent_dynamic).
+    for nid in data_seeds:
+        if not is_dynamic_id(nid):
+            continue
+        node = ctx.graph.get_node(nid)
+        base = getattr(node, "parent", None) if node is not None else None
+        base_node = ctx.graph.get_node(base) if base in graph_nodes else None
+        if base_node is not None:
+            if base_node.extra is None:
+                base_node.extra = {}
+            base_node.extra["dynamic"] = True
     for nid in control_seen:
         node = ctx.graph.get_node(nid)
         if node is None:
@@ -635,6 +649,59 @@ def mark_dynamic_provenance(ctx: GraphBuildContext) -> None:
         node.extra["dynamic_control"] = True
     ctx.graph._dynamic_nodes = data_seen
     ctx.graph._dynamic_control_nodes = control_seen
+
+
+
+_RUNTIME_CALL_NAMES = frozenset({
+    "$random", "$urandom", "$urandom_range", "$time", "$stime",
+    "$realtime", "$value$plusargs", "$test$plusargs",
+})
+
+
+def _callee_has_runtime_call(body) -> bool:
+    """Semantic AST scan: callee body invokes a runtime-valued system call."""
+    if body is None or not hasattr(body, "visit"):
+        return False
+    found = [False]
+
+    def visit(node) -> bool:
+        if getattr(node, "kind", None) == _past.ExpressionKind.Call:
+            sub = getattr(node, "subroutine", None)
+            name = getattr(sub, "name", None) if sub is not None else None
+            if name is None:
+                name = getattr(node, "subroutineName", None)
+            if name in _RUNTIME_CALL_NAMES:
+                found[0] = True
+        return True
+
+    body.visit(visit)
+    return found[0]
+
+
+def _dynamic_under(ctx: GraphBuildContext, path: str) -> bool:
+    dot_prefix = path + "."
+    bit_prefix = path + "["
+    for nid in ctx.graph.nodes():
+        if nid != path and nid[:len(dot_prefix)] != dot_prefix and nid[:len(bit_prefix)] != bit_prefix:
+            continue
+        node = ctx.graph.get_node(nid)
+        extra = getattr(node, "extra", None) or {}
+        if extra.get("dynamic") or extra.get("dynamic_control"):
+            return True
+    return False
+
+
+def _call_completeness(ctx: GraphBuildContext, path: str, sym) -> tuple[str, str]:
+    """D7 single classifier: COMPLETE / PARTIAL / UNRESOLVED_CALLEE / NO_BINDING."""
+    if sym is None:
+        return "UNRESOLVED_CALLEE", "function_call"
+    if _dynamic_under(ctx, path):
+        return "PARTIAL", "dynamic_index"
+    if _callee_has_runtime_call(getattr(sym, "body", None)):
+        return "PARTIAL", "runtime_system_call"
+    # A complete call whose body ignores its arguments still has a valid
+    # binding; dataflow-edge absence is not a NO_BINDING signal (P2-3).
+    return "COMPLETE", ""
 
 
 def mark_function_calls(ctx: GraphBuildContext) -> None:
@@ -651,6 +718,7 @@ def mark_function_calls(ctx: GraphBuildContext) -> None:
     seeds = set()
     function_names: set[str] = set()
     function_nodes: set[str] = set()
+    function_symbols: dict[str, object] = {}
 
     def function_leaf(path: str) -> str:
         leaf = path.rsplit(".", 1)[-1]
@@ -671,6 +739,7 @@ def mark_function_calls(ctx: GraphBuildContext) -> None:
                     if path:
                         leaf = function_leaf(path)
                         function_names.add(leaf)
+                        function_symbols[path] = member
                         if path in ctx.graph.nodes():
                             seeds.add(path)
                             function_nodes.add(path)
@@ -696,6 +765,7 @@ def mark_function_calls(ctx: GraphBuildContext) -> None:
             return
         leaf = function_leaf(path)
         function_names.add(leaf)
+        function_symbols[path] = sym
         if path in ctx.graph.nodes():
             seeds.add(path)
             function_nodes.add(path)
@@ -765,6 +835,26 @@ def mark_function_calls(ctx: GraphBuildContext) -> None:
         ctx.graph._function_nodes = set()
         return
 
+    # D7: classify each call once; COMPLETE calls are never blanket-marked.
+    active_seeds: set[str] = set()
+    for path in seeds:
+        status, reason = _call_completeness(
+            ctx, path, function_symbols.get(path))
+        node = ctx.graph.get_node(path)
+        if node is not None:
+            if node.extra is None:
+                node.extra = {}
+            node.extra["call_completeness"] = status
+            if reason:
+                node.extra["call_completeness_reason"] = reason
+        if status != "COMPLETE":
+            active_seeds.add(path)
+
+    if not active_seeds:
+        ctx.graph._function_nodes = set()
+        return
+    seeds = active_seeds
+
     children_by_parent: dict[str, list[str]] = {}
     for nid in ctx.graph.nodes():
         node = ctx.graph.get_node(nid)
@@ -799,6 +889,12 @@ def mark_function_calls(ctx: GraphBuildContext) -> None:
                 seen.add(nid)
                 frontier.append(nid)
 
+    ordered_seeds = sorted(active_seeds)
+    seed_extras = []
+    for sid in ordered_seeds:
+        snode = ctx.graph.get_node(sid)
+        if snode is not None:
+            seed_extras.append((sid, dict(snode.extra or {})))
     for nid in seen:
         node = ctx.graph.get_node(nid)
         if node is None:
@@ -806,6 +902,19 @@ def mark_function_calls(ctx: GraphBuildContext) -> None:
         if node.extra is None:
             node.extra = {}
         node.extra["function_call"] = True
+        if not node.extra.get("call_completeness"):
+            for sid, extra in seed_extras:
+                if nid == sid or nid[:len(sid) + 1] == sid + ".":
+                    node.extra["call_completeness"] = extra.get(
+                        "call_completeness")
+                    node.extra["call_completeness_reason"] = extra.get(
+                        "call_completeness_reason")
+                    break
+            if not node.extra.get("call_completeness") and seed_extras:
+                node.extra["call_completeness"] = seed_extras[0][1].get(
+                    "call_completeness")
+                node.extra["call_completeness_reason"] = seed_extras[0][1].get(
+                    "call_completeness_reason")
     ctx.graph._function_nodes = seen
 
 

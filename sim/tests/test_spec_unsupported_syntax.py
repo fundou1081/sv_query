@@ -113,7 +113,9 @@ class TestUnsupportedSyntaxGolden:
         result = _build_stats(FIXTURE_DIR / 'probe_replication_rhs.sv')
         assert result['ok']
         edges = result['result']['edges']
-        assert edges.get('DRIVER', 0) == 1, \
+        # [P215.6 F5 re-pin] replication expands to typed bit drivers:
+        # 1 bus coarse carrier + 12 typed bit edges.
+        assert edges.get('DRIVER', 0) == 13, \
             f"RHS replication 期望 1 DRIVER (q → y), got {edges}"
 
 

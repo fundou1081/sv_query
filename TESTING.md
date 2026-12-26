@@ -1,6 +1,6 @@
 # TESTING.md — 测试指南
 
-> 最后更新: 2026-11-23 (P196.5 reconciliation)
+> 最后更新: 2026-12-24 (P217 CLOSED: full canonical 4508 passed / 0 failed / 126 deselected + static all pass; C-259 verified; P218 current)
 
 ## 📌 当前基线（**引用** [docs/INDEX.md 当前基线](docs/INDEX.md#-当前基线-单一真相源--计数只写在这里)）
 
@@ -9,9 +9,11 @@
 
 | 项 | 值（引自 INDEX） | 说明 |
 |---|---|---|
-| 全量 (canonical) | **3809 passed / 4 xfailed / 0 failed** | `sim/tests/`, `-m "not opensource"`；0 skipped / 0 unexecuted / 126 deferred；35 subtests（2026-12-11 P212.4b bit parity（3809 pass + 4 xfail））。**0 skipped 不代表测试健康**，见 §语义测试 |
+| 全量 (canonical) | **4883 passed / 0 failed / 126 deselected** | `sim/tests/`, `-m "not opensource"`；0 skipped / 0 unexecuted / 126 deferred；35 subtests（2026-12-27 P224 closure；full canonical pass；cache 5.29 / graph semantics 90 / snapshot 2.0；log sha 0487d0fd…）。**0 skipped 不代表测试健康**，见 §语义测试 |
 | 回归基线 (unit + regression) | 见 INDEX | `-m "not opensource"` |
 | CLI / integration | 见 INDEX | `sim/tests/cli sim/tests/integration` |
+
+**P224 matrices**: unit `test_p224_dynamic_index.py`, `test_p224_bit_ternary.py`, `test_p224_concat_granularity.py`, `test_p224_const_ternary.py`, `test_p224_shift_fill.py`, `test_p224_scalar_bit_exact.py`, `test_p224_snapshot_params.py`; regression `test_p224_longchain_iterative.py`; deliberate re-pins P223 deferred invariants/Q04/top-params/longchain, P218 Q03/Q04 shift, P197.13 slice lanes, `test_p158_9_2_snapshot_surface.py` instance_parameters key. Static: semantic-regex scanner (5 lead-approved condition-text fingerprints, 2527/10 allowed/0 new), fingerprint 8343bebc3304, CRAP/lint, core-except 39 files, docs/plan/ledger/agent-docs. Full canonical remains the closure gate.
 
 **Tool（Node）测试 —— 与上面的 Python 基线是两套，互不加总**：
 
@@ -26,6 +28,54 @@ python3 -m pytest sim/tests/ -m "not opensource" -q -p no:randomly
 # 提交前全量门禁（Node tool，独立于 Python 基线）
 cd tools/agent/svq-query-tool && npm test
 ```
+
+## P224 deferred-residual matrices
+
+P224 targets B01/B03/B04/B05/B06/B08/B21/B02-snapshot in the new
+`sim/tests/unit/test_p224_*.py` + `sim/tests/regression/test_p224_longchain_iterative.py`
+suites, with deliberate re-pins in P218/P197.13/P223 suites. Query-local CONST
+consumers (drivers/stats/conflict/verify-claim/paths/evidence), literal-only Q04
+multiplicity, B05 folded-condition metadata, whole-bus partial-shift semantics,
+iterative 100/200/400 equivalence + 500/1000 exact scale, and fresh/legacy/malformed
+snapshot parameter metadata are pinned. Focused gate:
+`python3 -m pytest sim/tests/unit/test_p224_*.py sim/tests/regression/test_p224_longchain_iterative.py sim/tests/unit/test_p223_* sim/tests/unit/test_p200_13_claims_docs.py sim/tests/cli/test_json_contract.py -q -p no:randomly` plus reconstructed static gates.
+
+## 门禁分层（修复迭代 vs 最终收口）
+
+> 2026-12-15 P215.3.2d 收口约定。全量 canonical 是**冻结/收口门禁**，不是每一轮局部修复的迭代门禁。
+> 修复流程、变体矩阵和 consumer inventory 见
+> [REPAIR_PLAYBOOK](docs/dev/REPAIR_PLAYBOOK.md)。
+> 这套分层节省重复的全量运行，**不改变** P0/P1 必须独立复审、必须复现原失败、必须验证新行为的要求。
+
+| 阶段 | 必跑 | 不必跑 |
+|---|---|---|
+| 中间修复轮（单条 finding 修复） | 目标测试 + 受影响回归 + static gates（`check_semantic_regex.py`、`check_crap.py`、`check_docs.py --strict`、`./svq-plan check`、`./svq-ledger check --base process-2026-12-15.3`、`check_graph_fingerprint.py --check`、按改动面的 mypy/ruff） | 不重复跑完整 canonical |
+| 中间 delta 独立复审 | 核对冻结 patch/tree hash 与 full-gate 日志 hash；独立跑目标/受影响测试和 static gates，复现原失败并验证新行为 | 不要求每轮独立重跑完整 canonical |
+| 最终收口/发布前 | 对**最终冻结树**跑一次完整 `bash tools/run_gates.sh` | 跑完后不得再改代码/测试/工具；docs/claims/review artifact 收口修订按 [RELEASE_DISCIPLINE](docs/dev/RELEASE_DISCIPLINE.md) 例外处理，不重跑全量，但须 docs/static 与最终 addendum review；代码/测试/工具若修改则重新冻结并重跑 |
+| 最终评审 | 最终冻结树（含 docs/claims 收口）的独立 review artifact；必要时补最终 SHA 的 addendum | 不能用中间 delta 的日志替代最终结论 |
+
+规则：
+
+1. 中间轮可以在 finding 之间批处理修复；只有最终收口需要完整 canonical。
+2. 最终提交前，全量日志必须与最终冻结代码/测试树匹配：待提交 patch/diff 的 code/test/tool 内容与日志对应冻结树一致，日志时间晚于已纳入该冻结树的改动；允许在提交前冻结工作区运行，无需先 commit 再跑。
+3. 中间 delta 复审可以引用冻结树的 full-gate 日志，但必须独立核对 hash 并跑定向/静态验证；不能只凭实现者摘要关闭 P0/P1。
+4. 最终收口或发布评审必须覆盖最终冻结树；HEAD/SHA 移动后，旧日志不能直接当作最终证据。代码/测试/工具不变、仅做 review artifact/bookkeeping 收口时，按 RELEASE_DISCIPLINE 规则允许 docs-only 后续提交，不重跑全量，最终 addendum 必须覆盖该 delta。
+5. 本分层不适用于“省掉复审”：P0/P1 未独立关闭、或 final SHA 未有评审结论时，不得宣称完成。
+
+### Flow v2 gate-first（2026-12-19 采纳）
+
+当前 agent 工作流按 [AGENT_WORKFLOW_RECORD §2.2](docs/dev/AGENT_WORKFLOW_RECORD.md)：
+
+- design gate 通过后，scheduler 先固化该 leaf 的 required-gate 脚本与选择（design-gate
+  base 到实现树的 changed tests + 受影响 EXTRA + static no-pytest gate），并写进 WIP
+  prompt；implementation worker 必须先在同一最终树跑绿并给出日志路径/sha，才可请求
+  WIP review。worker 自选子集不等于 scheduler 的 required selection；scheduler 复核
+  （必要时重跑）日志。WIP 修复导致 source/test/tool 再改动后必须重跑。
+- P0/P1 才阻断；P2 登记 owner 后批量处理。design/WIP 的 r1 + 一次 re-review 后仍
+  P0/P1>0，scheduler 必须缩 scope/拆 leaf 或换设计方向，不允许继续无界加轮。
+- worker timeout/停顿按 timebox 立即检查并续跑，不得留隔夜空档。
+- 这些规则不取消独立复审，也不把 required targeted gate 说成 full canonical；当前
+  用户授权的增量系列 full canonical 仍留到 P215.6。
 
 ## 快速启动
 
