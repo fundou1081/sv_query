@@ -736,7 +736,8 @@ JSON_CONTRACT = {
         },
         "scope": {
             "result_fields": ["scope", "canonical_id", "kind", "module_type", "parent",
-                              "children", "ports", "parameters", "signals",
+                              "children", "ports", "parameters",
+                              "parameters_authoritative", "signals",
                               "members", "instances"],
             "port_fields": "scope_port",
             "signal_fields": "scope_signal",

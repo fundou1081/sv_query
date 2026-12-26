@@ -442,6 +442,7 @@
         "members": {},
         "module_type": {},
         "parameters": {},
+        "parameters_authoritative": {},
         "parent": {},
         "ports": {},
         "scope": {},
@@ -456,6 +457,7 @@
         "children",
         "ports",
         "parameters",
+        "parameters_authoritative",
         "signals",
         "members",
         "instances"
