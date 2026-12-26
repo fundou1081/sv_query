@@ -301,33 +301,47 @@ def list_cmd(
                   f"{_edge_count_text(s):<12} {files}")
 
 
+def _emit_snapshot_not_found(tag: str, json_output: bool,
+                            pretty: bool = False, deleted: bool = False):
+    payload = {"ok": False, "tag": tag, "error": "snapshot not found",
+               "error_code": "E_SNAPSHOT_NOT_FOUND",
+               **recovery_for("E_SNAPSHOT_NOT_FOUND")}
+    if deleted:
+        payload["deleted"] = False
+    if json_output:
+        print(json.dumps(payload, indent=2 if pretty else None,
+                         ensure_ascii=False))
+    else:
+        print(f"Snapshot not found: {tag}")
+    raise typer.Exit(code=1) from None
+
+
+def _print_snapshot_detail_text(info: dict, tag: str) -> None:
+    print(f"Tag: {tag}")
+    print(f"Created: {info.get('created_at', '')}")
+    print(f"Git commit: {info.get('git_commit', 'N/A')}")
+    print(f"Files: {len(info.get('files', []))}")
+    for f in info.get("files", []):
+        print(f"  - {f}")
+    print(f"Nodes: {info['node_count']}")
+    raw = info.get('edge_record_count', 0)
+    print(f"Edges: {info['edge_count']} unique / {raw} records" if raw
+          else f"Edges: {info['edge_count']} unique / unknown records")
+    if info.get("elaboration_errors"):
+        print(f"\nElaboration errors: {len(info['elaboration_errors'])}")
+
+
 def _emit_snapshot_detail(manager, tag: str, json_output: bool) -> None:
     """[iter_262] 单个快照详情 (原 `snapshot show` 的实现, 由 `snapshot list TAG` 分派)。"""
     try:
         require_snapshot(manager, tag)
     except _SnapshotNotFoundError:
-        if json_output:
-            print(json.dumps({"ok": False, "tag": tag,
-                              "error": "snapshot not found",
-                              "error_code": "E_SNAPSHOT_NOT_FOUND",
-                              **recovery_for("E_SNAPSHOT_NOT_FOUND")},
-                             indent=2))
-        else:
-            print(f"Snapshot not found: {tag}")
-        raise typer.Exit(code=1) from None
+        _emit_snapshot_not_found(tag, json_output)
     except ValueError as exc:
         logger.debug("corrupt snapshot %s; show() surfaces the error: %s", tag, exc)
     info = manager.show(tag)
     if not info:
-        if json_output:
-            print(json.dumps({"ok": False, "tag": tag,
-                              "error": "snapshot not found",
-                              "error_code": "E_SNAPSHOT_NOT_FOUND",
-                              **recovery_for("E_SNAPSHOT_NOT_FOUND")},
-                             indent=2))
-        else:
-            print(f"Snapshot not found: {tag}")
-        raise typer.Exit(code=1)
+        _emit_snapshot_not_found(tag, json_output)
 
     if info.get("error"):
         if json_output:
@@ -339,23 +353,12 @@ def _emit_snapshot_detail(manager, tag: str, json_output: bool) -> None:
 
     if info.get("tag_mismatch"):
         print(f"Warning: filename tag {tag!r} != body tag {info['tag_mismatch']!r}",
-              file=__import__("sys").stderr)
+              file=sys.stderr)
 
     if json_output:
         print(json.dumps(info, indent=2))
     else:
-        print(f"Tag: {tag}")
-        print(f"Created: {info.get('created_at', '')}")
-        print(f"Git commit: {info.get('git_commit', 'N/A')}")
-        print(f"Files: {len(info.get('files', []))}")
-        for f in info.get("files", []):
-            print(f"  - {f}")
-        print(f"Nodes: {info['node_count']}")
-        raw = info.get('edge_record_count', 0)
-        print(f"Edges: {info['edge_count']} unique / {raw} records" if raw
-              else f"Edges: {info['edge_count']} unique / unknown records")
-        if info.get("elaboration_errors"):
-            print(f"\nElaboration errors: {len(info['elaboration_errors'])}")
+        _print_snapshot_detail_text(info, tag)
 
 
 def _delete_json_guard(tag: str, force: bool, json_output: bool,
@@ -381,15 +384,7 @@ def delete(
     try:
         require_snapshot(manager, tag)
     except _SnapshotNotFoundError:
-        if json_output:
-            print(json.dumps({"ok": False, "tag": tag, "deleted": False,
-                              "error": "snapshot not found",
-                              "error_code": "E_SNAPSHOT_NOT_FOUND",
-                              **recovery_for("E_SNAPSHOT_NOT_FOUND")},
-                             indent=2 if pretty else None, ensure_ascii=False))
-            raise typer.Exit(code=1) from None
-        print(f"Snapshot not found: {tag}")
-        raise typer.Exit(code=1) from None
+        _emit_snapshot_not_found(tag, json_output, pretty=pretty, deleted=True)
     except ValueError as exc:
         logger.debug("corrupt snapshot %s still exists and can be deleted: %s",
                      tag, exc)

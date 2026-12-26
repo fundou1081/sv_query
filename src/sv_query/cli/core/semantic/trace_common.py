@@ -783,14 +783,20 @@ def driver_stats_outcome(graph, node_id: str | None, outcome=None) -> DriverStat
         srcs += len(facts)
         unconditional += len(facts)
     srcs = _reconcile_exact_count(srcs, outcome, stable)
-    multi = unconditional >= 2
-    if not multi and not conditional and outcome is not None:
-        exact_ids = {getattr(n, "id", None) for n in outcome.nodes} - {None}
-        exact_ids.discard(stable)
-        if len(exact_ids) >= 2:
-            multi = True
+    multi = _exact_multi_driver(stable, unconditional, conditional, outcome)
     return DriverStatsResult(srcs, multi, conditional,
                              outcome.unknown if outcome is not None else None)
+
+
+def _exact_multi_driver(stable, unconditional: int, conditional: bool,
+                        outcome) -> bool:
+    """Q04: deep-expanded exact subset with >=2 non-self drivers is multi."""
+    if unconditional >= 2:
+        return True
+    if conditional or outcome is None:
+        return False
+    exact_ids = {getattr(n, "id", None) for n in outcome.nodes} - {None, stable}
+    return len(exact_ids) >= 2
 
 
 def driver_stats(graph, node_id: str | None) -> tuple[int, bool, bool]:

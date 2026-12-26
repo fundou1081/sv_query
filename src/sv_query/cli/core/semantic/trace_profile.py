@@ -508,6 +508,20 @@ def _profile_signal(tracer, graph, sig: str, evidence_resolver=None, type_lookup
     }
 
 
+def _profile_envelope(signals, out, errors, params) -> dict:
+    data = {
+        "ok": not errors,
+        "command": "trace_profile",
+        "params": params,
+        "result": {"signals": out, "total_signals": len(signals),
+                   "failed_signals": len(errors)},
+        "errors": errors,
+    }
+    if errors:
+        data["error_code"] = errors[0].get("error_code")
+    return data
+
+
 def profile(
     signal: str = typer.Argument(None, help="Signal to profile (e.g., top.q). Optional with --batch/--batch-file."),
     file: Path = typer.Option(None, "--file", "-f", help="SystemVerilog source file"),
@@ -561,17 +575,9 @@ def profile(
                     "driver_count": 0, "load_count": 0,
                     "error": str(e),
                 })
-        data = {
-            "ok": not errors,
-            "command": "trace_profile",
-            "params": {"signals": signals, "file": str(file) if file else None,
-                       "filelist": filelist, "batch_file": batch_file, "batch": batch},
-            "result": {"signals": out, "total_signals": len(signals),
-                       "failed_signals": len(errors)},
-            "errors": errors,
-        }
-        if errors:
-            data["error_code"] = errors[0].get("error_code")
+        params = {"signals": signals, "file": str(file) if file else None,
+                  "filelist": filelist, "batch_file": batch_file, "batch": batch}
+        data = _profile_envelope(signals, out, errors, params)
         if json_output:
             emit_json(data, pretty)
         else:
