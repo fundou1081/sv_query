@@ -28,17 +28,17 @@
 
 ## 计划修订
 
-plan revision : 233
+plan revision : 234
 last update : 2026-12-26
 last changed item : P224
 
 ## 当前项
 
-current item : P224 post-P223 deferred semantic residuals (目的: 关闭 P223 deferred B01/B03–B06/B08/B21 + B02 snapshot-top-params) [前置: P223] [复核: r233] <待做>
+current item : P224 post-P223 deferred semantic residuals (目的: 关闭 P223 deferred B01/B03–B06/B08/B21 + B02 snapshot-top-params) [前置: P223] [复核: r234] <待做>
 
 ## 🎯 当前主任务（每次开工先读）
 
-**P224 post-P223 deferred semantic residuals（待做；design re-review r2 READY WITH CAVEATS P0=0/P1=0/P2=4；design gate open；implementation pending）。**
+**P224 post-P223 deferred semantic residuals（进行中；implementation checkpoint 5df3860 not merged；5 new semantic-regex findings need approval；WIP review pending）。**
 
 ```text
 前置     P223 已收口（4845 passed + static，closure READY）
@@ -1585,6 +1585,11 @@ current item : P224 post-P223 deferred semantic residuals (目的: 关闭 P223 d
 > **计划修正（2026-12-26，P224 design gate open）**：design re-review r2 READY
 > WITH CAVEATS P0=0/P1=0/P2=4；design gate OPEN。implementation pending。
 
+> **计划修正（2026-12-26，P224 implementation checkpoint）**：worker checkpoint
+> `/tmp/svq_p224_impl` 5df3860（未合 main）实现 8 项 P224；P224 tests 25 pass
+> + regressions; static mostly pass；5 new semantic-regex findings（condition text
+> composition）需 lead approval/baseline，未合 main；WIP review pending。
+
 ## 计划树
 
 P0 建图层与查询层的结构化拆分 <已完成>
@@ -2523,7 +2528,7 @@ P158 review remediation backlog <已完成>
 -- P158.12.7 skills 文档漂移（命令面 39+6；可参考 replay/agent-3530f163 旁路分支内容重做） <已完成>
 
 
-P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r233] <阻塞>
+P216 external validation closure (P193.10/P210.1/P194.5d merged; external inputs pending) [前置: 无] [复核: r234] <阻塞>
   合并证据包 1 (原 P193.10): 2–3 个异构 trial users + feedback loop（前置 P193.1–P193.9 已完成）
   合并证据包 2 (原 P210.1): complete external fixtures（SPI snapshot、OpenTitan tlul generated file）
   合并证据包 3 (原 P194.5d): defensible external benchmark harness + real token measurement（P194.5h 已完成，外部 benchmark/charter 仍需外部输入）
@@ -2575,7 +2580,7 @@ P223 post-P221 practical-use audit low-risk triage + hardening (目的: 19 low-r
   审计 issue register: docs/dev/P222_PRACTICAL_USE_AUDIT_ISSUES.md（B01–B19 + P221 closure P2 residuals）
   完成判据: 每项 fix/defer/no-action 有 owner + common/corner/long-chain gates + full canonical + independent closure review
 
-P224 post-P223 deferred semantic residuals (目的: 关闭 P223 deferred B01/B03–B06/B08/B21 + B02 snapshot-top-params) [前置: P223] [复核: r233] <待做>
+P224 post-P223 deferred semantic residuals (目的: 关闭 P223 deferred B01/B03–B06/B08/B21 + B02 snapshot-top-params) [前置: P223] [复核: r234] <待做>
   来源: P223 design §7/§10/§13; P222 issue register B01/B03–B06/B08/B21 + snapshot top-params
   范围: dynamic-index child layout, ternary condition/conflict, concat granularity, constant-false ternary, shift fill zero, deep recursion, scalar IR false exact, top params snapshot
   完成判据: 逐项 fix/defer no-action + owner；common/corner/long-chain 回归；最终 full canonical + closure
