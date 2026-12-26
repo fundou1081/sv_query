@@ -158,13 +158,10 @@ def _override_source_edges(graph, target_id):
 
 def _override_fact_nodes(graph, node_id, edge, src_node):
     """Projected override sources (constant-fold aware) for one bit child."""
-    try:
-        from .bit_drivers import bit_driver_facts
-        facts = [f for f in bit_driver_facts(graph, node_id)
-                 if getattr(f, "edge", None) is edge
-                 and getattr(f, "node", None) is not None]
-    except Exception:
-        facts = []
+    from .bit_drivers import bit_driver_facts
+    facts = [f for f in bit_driver_facts(graph, node_id)
+             if getattr(f, "edge", None) is edge
+             and getattr(f, "node", None) is not None]
     if facts:
         out = []
         seen = set()
@@ -235,4 +232,3 @@ def project_whole_target_overrides(graph, target_id, result):
                 kept.append(mapped_node)
                 seen.add(mapped_node.id)
     return kept
-

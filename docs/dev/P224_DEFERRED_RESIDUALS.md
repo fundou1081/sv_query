@@ -1150,6 +1150,13 @@ convention before claiming closure.
   visible, 500-stage slice-chain loads/fanout smoke; `_find_loads`/
   `_collect_all_loads`/static-slice recursion converted to iterative generator
   trampoline.
+- **Fingerprint recapture**: `graph_sha` stayed `8343bebc3304`; `query_sha` was
+  recaptured (was stale from P218) because B05 metadata alignment now reports
+  `condition_analysis.tautology=true` for the unconditional `calc_chain.s5 <- calc_chain.s4`
+  driver; enumerated diff is exactly that one boolean (drivers query only; evidence
+  and verify unchanged). Also removed the silent broad `except Exception` fallback in
+  `whole_target._override_fact_nodes`; `bit_driver_facts` handles absent/unknown inputs
+  explicitly, so the handler only masked real errors and now propagates them.
 - **P2-6 matrix gaps**: golden mem row explicit no-query_unknown/precision/dynamic;
   snapshot null legacy/missing keys/class+generate authoritative; surface fresh key;
   B06 verify/paths/evidence/out-of-width; B21 packed metadata; B05 tautology/
