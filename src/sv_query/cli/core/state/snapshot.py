@@ -308,8 +308,8 @@ def _emit_snapshot_detail(manager, tag: str, json_output: bool) -> None:
         else:
             print(f"Snapshot not found: {tag}")
         raise typer.Exit(code=1) from None
-    except ValueError:
-        pass  # corrupt payload: show() surfaces the structured error below
+    except ValueError as exc:
+        logger.debug("corrupt snapshot %s; show() surfaces the error: %s", tag, exc)
     info = manager.show(tag)
     if not info:
         if json_output:
@@ -383,8 +383,9 @@ def delete(
             raise typer.Exit(code=1) from None
         print(f"Snapshot not found: {tag}")
         raise typer.Exit(code=1) from None
-    except ValueError:
-        pass  # corrupt payload still exists on disk and can be deleted
+    except ValueError as exc:
+        logger.debug("corrupt snapshot %s still exists and can be deleted: %s",
+                     tag, exc)
     _delete_json_guard(tag, force, json_output, pretty)
     if not force:
         confirm = input(f"Delete snapshot '{tag}'? [y/N]: ")
@@ -450,10 +451,12 @@ def compare(
     manager = SnapshotManager()
     try:
         snap1 = require_snapshot(manager, tag1)
+    except _SnapshotNotFoundError:
+        _snapshot_compare_error(tag1, json_output, pretty)
+    try:
         snap2 = require_snapshot(manager, tag2)
-    except _SnapshotNotFoundError as exc:
-        missing = str(exc).rsplit(": ", 1)[-1]
-        _snapshot_compare_error(missing, json_output, pretty)
+    except _SnapshotNotFoundError:
+        _snapshot_compare_error(tag2, json_output, pretty)
 
     # [FIX 2026-06-12] 直接用 SnapshotManager.compare (内置逻辑)
     result = manager.compare(tag1, tag2) or {}

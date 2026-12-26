@@ -201,6 +201,14 @@ coverage: {mode, checked, total, truncated, reason}
 **验收**：P158.6 增加截断/sample/unknown 状态机测试；SPI reciprocity
 默认 sample 结果不得再顶层 `verified:true`。
 
+### 4.5 driver_count 契约（P223 Q04）
+
+`driver_count` 是**不同 exact driver 的去重数量，排除目标/自身节点**。
+自驱动行（`assign y = y | a`）保留 driver 列表 `[top.a, top.y]`（长度 2），
+但 `driver_count = 1`；因此 `driver_count` 与 `len(drivers)` 不保证相等，
+自环场景必须分别断言。未知/全常量保守子集保留结构计数（`srcs`）；concat 的
+切片+位粒度去重留待 P224 B04。
+
 ---
 
 ## 5. Snapshot 契约

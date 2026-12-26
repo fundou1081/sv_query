@@ -25,6 +25,7 @@ source 11/11 丢、node.extra 16 条丢 —— 本迭代已全部补齐。
 | TraceEdge.src_end / dst_end（P213.1，P214.4 起含 literal/repeat） | ✅ 序列化 | typed endpoint：`signal` / `bit` / `range` / `literal` / `repeat`；`null` = 尚未 typed/unknown（**不是** `coarse`）；损坏的 kind/字段显式 `ValueError`。P215.5 起 snapshot 2.0/graph schema 2.0 允许全部五种；snapshot 1.0（graph schema 1.0）只允许 signal/bit/range，含 literal/repeat 显式 `ValueError` |
 | TraceEdge.precision（P213.1） | ✅ 序列化 | `bit` / `bus` / `coarse`；`null` = 尚未 typed；未知值显式 `ValueError`，不回退 |
 | MIG（module_graph） | ✅ 序列化 | `snapshot save` 恒随图保存（`state/snapshot.py:124`） |
+| 顶层 payload `top_modules`（P223 B18） | ✅ 加法元数据 | fresh save 写入有序去重顶层模块名；hydrate 后 `list_top_modules()` 返回它；**缺失 = legacy/unknown**：trace 的 `top_modules`/`top_ambiguous` 返回 `null/null`（不是 `[]/false`）。快照不存在统一 `E_SNAPSHOT_NOT_FOUND` (`retryable=false`) |
 | class hierarchy / covergroup | ❌ **显式不保证** | `load_snapshot` 显式置 None/[]（`unified_tracer.py:470`），不静默沿用陈旧状态 |
 | 顶层 payload `port_layout_authority`（P215.3.3d） | ✅ 加法元数据 | 值为 `p215.3.3d-v1` 时端口声明布局可用；缺失/未知/未来值按 legacy 端口声明策略加载（端口相关 claim 拒绝）。P215.5 起为 `SignalGraph.to_dict` 字段（fresh graph 自描述）；缺失/未知/未来值按 legacy 加载 |
 | 顶层 payload `element_layout_authority` / `expression_layout_authority`（P215.3.2e-1） | ✅ 加法元数据 | 值分别为 `p215.3.2e-element-v1` / `p215.3.2e-expr-v1` 时元素/表达式布局可用；缺失/未知/未来值按该 fact family 的 legacy 加载，claim 路径强制元素/选择引用为显式 unknown（`query/verification.py`），不是 inert marker。P215.5 起为 `SignalGraph.to_dict` 字段（fresh graph 自描述）；缺失/未知/未来值按 legacy 加载 |
@@ -65,13 +66,14 @@ empty -> building -> ready
 ```
 
 `failed` 不对外返回半图；重试 build 可恢复。`hydrated` 的 MIG/class 派生语义仍受限，
-依赖命令应显式 unknown，而不是 not_found。
+依赖命令应显式 unknown，而不是 not_found。旧快照（无 `top_modules`）的顶层状态
+同样是 unknown（`null`），不是 `[]/false`。
 
 ## 2. 命令级矩阵（--from-snapshot 支持面）
 
 | 命令 | 快照依赖 | 快照下行为 |
 |---|---|---|
-| `snapshot save/list/compare/delete` | —（state 写入方） | graph+MIG 恒同存 |
+| `snapshot save/list/compare/delete` | —（state 写入方） | graph+MIG+`top_modules` 恒同存；`snapshot save PATH --filelist F` 以 filelist 为准并回报 `ignored_path`（非致命；仅 PATH 或仅 filelist 均可；两者皆缺 → `E_INVALID_INPUT`）；缺失 tag → `E_SNAPSHOT_NOT_FOUND` |
 | `trace fanin` / `trace fanout` | graph-only | 等价（字段补齐后含条件语义） |
 | `trace impact`（exp） | graph-only | 等价；风险分未标定的限制与 live 相同 |
 | `dataflow analyze` | graph 为主（MIG 可选增强） | 等价；条件语义依赖 condition_chain（已补齐，有 parity 测试） |

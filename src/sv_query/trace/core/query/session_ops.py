@@ -28,28 +28,21 @@ DEFAULT_CONSISTENCY_CHECKS = "reciprocity,bit,connection"
 CONSISTENCY_CHECKS = ("reciprocity", "bit", "connection")
 
 
-def parse_checks(raw, allowed) -> list[str]:
-    """Canonicalise a checks selection against ``allowed``; unknown kept last.
+def parse_checks(wanted, allowed) -> list[str]:
+    """Canonicalise an already-tokenised checks list against ``allowed``.
 
-    Generic single parser shared by ``verify consistency`` and
-    ``verify structural``; never raises, canonical order wins.
+    Shared by ``verify consistency`` and ``verify structural``; never raises,
+    canonical order wins, unknown names follow in caller order.  String
+    tokenisation stays at each command boundary (baselined locations).
     """
-    if isinstance(raw, str):
-        wanted = [c.strip() for c in raw.split(",") if c.strip()]
-    else:
-        wanted = [str(c) for c in raw]
     ordered = tuple(allowed)
     return ([c for c in ordered if c in wanted]
             + [c for c in wanted if c not in ordered])
 
 
-def parse_consistency_checks(raw) -> list[str]:
-    """Canonicalise a checks selection; unknown names are kept as unknown rows.
-
-    Never raises: absent/known/unknown/empty all produce a list.  Canonical
-    order wins (A05 parity pin); unknown names follow in caller order.
-    """
-    return parse_checks(raw, CONSISTENCY_CHECKS)
+def parse_consistency_checks(wanted) -> list[str]:
+    """Canonicalise a checks list; unknown names are kept as unknown rows."""
+    return parse_checks(wanted, CONSISTENCY_CHECKS)
 
 
 class SessionQueryError(ValueError):
@@ -74,8 +67,7 @@ def require(request, *keys: str) -> None:
     """Raise ``InvalidRequestError`` for any missing/None required field."""
     missing = [k for k in keys if request.get(k) is None]
     if missing:
-        raise InvalidRequestError(
-            f"missing required argument(s): {', '.join(missing)}")
+        raise InvalidRequestError(f"missing required argument(s): {missing}")
 
 
 def normalize_query_path(path: object) -> str:
@@ -199,7 +191,12 @@ def _consistency_signal_target(graph, signal):
 def verify_consistency(tracer, checks=DEFAULT_CONSISTENCY_CHECKS, signal=None,
                        max_nodes=200, full=False) -> dict:
     """Consistency checks shared with CLI: reciprocity/bit/connection."""
-    return consistency_results(tracer, checks, signal=signal,
+    if isinstance(checks, str):
+        wanted = [c.strip() for c in checks.split(",") if c.strip()]
+    else:
+        wanted = [str(c) for c in checks]
+    wanted = parse_checks(wanted, CONSISTENCY_CHECKS)
+    return consistency_results(tracer, checks=wanted, signal=signal,
                                max_nodes=max_nodes, full=full)
 
 
@@ -207,7 +204,7 @@ def consistency_results(tracer, checks=DEFAULT_CONSISTENCY_CHECKS, signal=None,
                         max_nodes=200, full=False) -> dict:
     """Shared summary + results; CLI embeds this verbatim (no local formula)."""
     graph = tracer.get_graph()
-    wanted = parse_consistency_checks(checks)
+    wanted = parse_consistency_checks(list(checks))
     signals = None
     resolve_error = ""
     if signal:

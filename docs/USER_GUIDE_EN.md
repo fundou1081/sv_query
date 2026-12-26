@@ -216,6 +216,18 @@ bit         required: target, source
 
 `driver` is depth-1 by default; set `transitive=true` for deep fanin.
 Unresolved endpoints and unsupported claim types return `unknown`, not false.
+A claim missing a required field (or with a non-string field) is a request error
+`E_INVALID_REQUEST`, not an `unknown` verdict.
+
+`verify consistency --checks`: absent = all three checks in canonical order
+(`reciprocity,bit_mapping,connection`); explicit empty (`""`/`[]`/`null`) =
+verify nothing (`verified:false`, `coverage_complete:false`); unknown names are
+`unknown` rows (`ok:true`, `verified:false`). CLI and session share one parser.
+
+`params <path>` also resolves a top-module name in live mode; snapshot mode has
+no symbol bodies and reports an explicit live-source limitation instead of
+fabricating parameters. `snapshot save PATH --filelist F` builds from the
+filelist, ignores PATH, and reports `ignored_path` (non-fatal).
 
 Claim results are:
 

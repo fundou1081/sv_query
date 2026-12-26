@@ -56,6 +56,14 @@ sv_query verify claim \
 
 `verify claim` 的 claim 键是 **`type`**，不是 `kind`。  
 状态是 `verified / contradicted / unknown`；`unknown` 不等于 false。
+claim 必填字段缺失/类型错 → `E_INVALID_REQUEST`（不是 `unknown` 结论）；
+`verify consistency --checks` 缺省 = 三个检查（`reciprocity,bit_mapping,connection`，
+规范顺序），显式空 `""`/`[]`/`null` = 不验证（`verified:false`），未知检查名是
+`unknown` 行（`ok:true`）；CLI 与 session 行为一致。
+
+`params <实例路径>` 同时支持顶层模块名（live 模式）；snapshot 模式没有符号体，
+显式报告需要 live sources，不伪造参数。`snapshot save PATH --filelist F` 以
+filelist 为准（PATH 被忽略并回报 `ignored_path`）。
 
 ## 4. 结构与 scope
 

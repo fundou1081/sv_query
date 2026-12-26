@@ -62,8 +62,6 @@ def test_not_found_rows_still_require_signal_not_found():
 
 
 def test_third_code_is_rejected_by_both_row_classes():
-    import sys
-    sys.path.insert(0, str(helpers.ROOT / "tools"))
     import check_envelope_contract as tool
     from check_envelope_contract import CaseRun
 

@@ -269,11 +269,27 @@ member：`id/name/kind/module/width`；instance：`id/name/kind/module/width`。
   `precision` 为 `unknown` 并带 `query_unknown{kind,reason,dependencies}`；
   不再回退父总线（P215.4c）。
 - **ambiguous**：多个候选 → `ok=false`，`errors[].error_code=E_SIGNAL_AMBIGUOUS`，
-  `candidates[]` 给出候选。
+  `candidates[]` 给出候选。逐 signal 的四条 hybrid 命令（`drivers`/`loads`/
+  `trace evidence`/`trace profile`）保持 `rc=0`，顶层 `error_code` 镜像
+  `errors[0].error_code`；严格命令（`verify consistency --signal`、
+  `controlflow analyze` 等）歧义为 `rc=1` + `error_code=E_SIGNAL_AMBIGUOUS`。
+  两个 code（`E_SIGNAL_NOT_FOUND`/`E_SIGNAL_AMBIGUOUS`）是封闭失败 allowlist 内
+  的两类，逐行断言、互不替代（P223 B19）。
 - **not_found**：无候选 → `ok=false`，`errors[].error_code=E_SIGNAL_NOT_FOUND`，
   不再返回 `ok=true + drivers=[]`。
 
 > 这是 grounding P0 的第一步：空结果不再等价于“信号不存在”。
+
+- **snapshot 不存在**：统一为 `error_code=E_SNAPSHOT_NOT_FOUND`（`retryable=false`），
+  覆盖 `snapshot list/compare/delete`、`--from-snapshot` 以及 live
+  `GraphSession`/`session --serve`；不再混用 `E_INVALID_REQUEST`/`E_INVALID_INPUT`。
+- **verify consistency checks**：缺失 = 三个检查（规范顺序
+  `reciprocity,bit_mapping,connection`）；显式空（`""`/`[]`/`null`）= 不验证
+  （`verified=false`、`coverage_complete=false`）；未知名字是 `unknown` 行；
+  CLI 与 session 共用同一解析与 summary（P223 B12）。
+- **claim 必填字段**：`CLAIM_REQUIRED_FIELDS`（driver `signal,driver`；path
+  `from,to`；connection `instance,port,internal`；bit `target,source`）缺失或非
+  字符串 → `E_INVALID_REQUEST`（CLI 与 session），不再是 `ok=true/unknown`。
 
 ---
 

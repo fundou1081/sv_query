@@ -883,6 +883,39 @@ currently this can surface as an `E_INTERNAL` `InstanceArraySymbol` error rather
 than a structured `E_UNSUPPORTED_ARRAY` result. 1D instance arrays are covered
 by P202.6.
 
+### 3.31 P223 practical-use audit — fixed / deferred residuals
+
+**Fixed (P223)**: B02 top-instance `params`/`scope.parameters` in live mode;
+B09 controlflow relative names; B10 request echo (`file:null`, `filelist`);
+B11 `verify consistency` failure `error_code`; B12/B12x shared checks
+parser+summary (CLI==session, canonical order, empty→`verified:false`);
+B13 missing session args → `E_INVALID_REQUEST`; B14 claim required-field schema
+→ `E_INVALID_REQUEST`; B15 one `E_SNAPSHOT_NOT_FOUND` (`retryable:false`) across
+CLI snapshot commands/`--from-snapshot`/`GraphSession`/serve; B16 snapshot save
+PATH/`--filelist` truthfulness (`ignored_path`); B17 quiet JSON serve
+(`--verbose` escape); B18 snapshot `top_modules` metadata (legacy `null/null`);
+B19 ambiguity inside the closed two-code allowlist; Q04 `driver_count` counts
+**distinct exact drivers excluding the target/self node** (self-loop keeps the
+driver list but counts 1, so `driver_count != len(drivers)` is documented);
+B22 orphan-parent ref; B23 projection unknown carries truncation budget;
+P221-Q04/vocab/C07/C08.
+
+**Deferred to P224 (not fixed; owner P224)**:
+- B01 dynamic-read `req_i[ptr]` classification/completeness (still explicit
+  unknown `unknown_layout`, never false exact);
+- B03 bit-ternary branch conditions; B04 concat slice+bit granularity
+  (`driver_count` stays `len(distinct)` until then); B05 constant-false ternary;
+  B06 shift-fill constant; B21 scalar-bit `a0 & 1'b0` — one shared
+  constant-folding/projection authority in P224;
+- B08 iterative deep fanin (~500 stages raises explicit error, never
+  `ok=true`+empty);
+- B02 snapshot `params <top>`/`scope.parameters` (no symbol bodies after
+  hydration; live mode fixed).
+
+**B07 (no-action)**: `paths --all/--canonical` default depth truncation is
+labelled (`truncated` + `truncation_reason=max_depth_reached`) and
+`--max-depth` recovers; long-chain visibility gate pins it.
+
 ### 3.30 P220 O-1 bounded residual (recorded)
 
 The P218 O-1 `parent_range_out_of_bounds` residual is pinned by

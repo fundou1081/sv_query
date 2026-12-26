@@ -118,11 +118,7 @@ def consistency_cmd(
         tracer = _build(file, filelist, log_level, from_snapshot=from_snapshot,
                         preprocess_macros=preprocess_macros)
         graph = tracer.get_graph()
-        from sv_query.trace.core.query.session_ops import (
-            consistency_results,
-            parse_consistency_checks,
-        )
-        wanted = parse_consistency_checks(checks)
+        from sv_query.trace.core.query.session_ops import verify_consistency
         if signal:
             r = resolve_signal(graph, signal)
             if not r["ok"]:
@@ -136,8 +132,9 @@ def consistency_cmd(
                                     "suggestions": r.get("suggestions", [])}]}
                 _emit(data, json_output, pretty)
                 raise typer.Exit(code=1)
-        summary = consistency_results(
-            tracer, checks=wanted, signal=signal, max_nodes=max_nodes, full=full)
+        summary = verify_consistency(
+            tracer, checks=checks, signal=signal, max_nodes=max_nodes, full=full)
+        wanted = [c["check"] for c in summary["checks"]]
         data = {
             "ok": True,
             "command": "verify_consistency",
@@ -224,8 +221,9 @@ def structural_cmd(
 ) -> None:
     """结构审查：sibling 端口集合对称性；只输出候选 + 证据。"""
     try:
+        wanted = [c.strip() for c in checks.split(",") if c.strip()]
         from sv_query.trace.core.query.session_ops import parse_checks
-        wanted = parse_checks(checks, ("symmetry",))
+        wanted = parse_checks(wanted, ("symmetry",))
         unknown = [c for c in wanted if c != "symmetry"]
         if unknown:
             from sv_query.cli.errors import ErrorCode, make_error
