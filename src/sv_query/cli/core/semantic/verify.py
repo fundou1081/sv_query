@@ -21,7 +21,10 @@ from sv_query.cli._output import emit_json
 from sv_query.cli.core.semantic.trace_common import _load_tracer_from_snapshot, resolve_signal
 from sv_query.trace.core.compiler import CompilationError
 from sv_query.trace.core.query import verification as shared_verify
-from sv_query.trace.core.query.consistency import _check_bit_mapping  # noqa: F401
+from sv_query.trace.core.query.consistency import (  # noqa: F401
+    _check_bit_mapping,
+    _check_reciprocity,
+)
 from sv_query.trace.core.query.session_ops import DEFAULT_CONSISTENCY_CHECKS
 from sv_query.trace.core.query.structural import StructuralError, symmetry_findings
 from sv_query.trace.core.query.verification import ClaimValidationError

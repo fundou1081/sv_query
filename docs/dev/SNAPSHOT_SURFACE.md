@@ -86,6 +86,7 @@ empty -> building -> ready
 | `tb_join` | RTL 侧快照（`--from-snapshot` 必填）+ **TB 源文件仍 live 读取** | RTL 免 parse；TB 侧仍需 `--tb-file` |
 | `trace evidence` | graph + **源码文本（semantic adapter）** | **降级为 location-only**：source_location（file/line）完整，源码 snippets 不可用（快照不存源码文本）。实测确认（2026-11-11） |
 | `verify consistency` / `verify claim` | graph + MIG | 等价（结构一致性检查不依赖源码文本） |
+| `params`（P223 B02） | 无符号体（仅 live 可用） | `--from-snapshot` 显式报 "requires live sources"，不伪造参数列表（live 顶层参数已修） |
 
 ## 3. 不支持 --from-snapshot 的命令（现状记录）
 

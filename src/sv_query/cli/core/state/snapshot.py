@@ -84,6 +84,16 @@ def _get_tracer_from_filelist(filelist, preprocess_macros=True):
     return tracer, file_paths_list
 
 
+def _emit_save_error(code: str, message: str, json_output: bool, pretty: bool):
+    if json_output:
+        from sv_query.cli.errors import ErrorCode, make_error
+        print(json.dumps(make_error(ErrorCode(code), message),
+                         indent=2 if pretty else None, ensure_ascii=False))
+    else:
+        print(f"Error: {message}", file=sys.stderr)
+    raise typer.Exit(code=1) from None
+
+
 @snapshot_app.command()
 def save(
     path: Path = typer.Argument(None, help="File or directory to snapshot (optional when --filelist is given)"),
@@ -121,7 +131,9 @@ def save(
             tracer, files = _get_tracer_from_filelist(filelist, preprocess_macros=preprocess_macros)
         else:
             if path is None:
-                raise ValueError("either PATH or --filelist is required")
+                _emit_save_error("E_INVALID_INPUT",
+                                 "either PATH or --filelist is required",
+                                 json_output, pretty)
             tracer, files = _get_tracer_from_file(
                 path, preprocess_macros=preprocess_macros)
         graph = tracer.get_graph()
@@ -224,14 +236,10 @@ def save(
                 more = f", ... +{len(failed_files) - 5}" if len(failed_files) > 5 else ""
                 print(f"      Failed files: {shown}{more}")
 
+    except typer.Exit:
+        raise
     except Exception as e:
-        if json_output:
-            from sv_query.cli.errors import code_for_exception, make_error
-            print(json.dumps(make_error(code_for_exception(e), str(e)),
-                             indent=2 if pretty else None, ensure_ascii=False))
-        else:
-            print(f"Error: {e}", file=sys.stderr)
-        raise typer.Exit(code=1) from None
+        _emit_save_error("E_INVALID_REQUEST", str(e), json_output, pretty)
 
 
 def _edge_count_text(info: dict) -> str:
