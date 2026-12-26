@@ -26,8 +26,9 @@ import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
-from .cache.ast_cache import resolve_cache_dir  # [iter_239] 缓存目录解析
 from sv_query.errors import SnapshotNotFoundError
+
+from .cache.ast_cache import resolve_cache_dir  # [iter_239] 缓存目录解析
 from .snapshot_schema import (  # P215.5 single version owner
     LEGACY_GRAPH_SCHEMA_VERSION,
     LEGACY_SNAPSHOT_VERSION,

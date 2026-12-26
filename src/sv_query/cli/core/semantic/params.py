@@ -15,6 +15,29 @@ import typer
 from sv_query.cli.core.semantic._common import build_tracer, emit, fail
 
 
+def _load_params_tracer(file, filelist, from_snapshot, log_level: str,
+                        json_output: bool, pretty: bool):
+    if not from_snapshot:
+        return build_tracer(file, filelist, log_level)
+    if file or filelist:
+        fail("--from-snapshot is mutually exclusive with --file/--filelist",
+             json_output, pretty)
+    from sv_query.cli.core.semantic.trace_common import _load_tracer_from_snapshot
+    return _load_tracer_from_snapshot(from_snapshot, log_level=log_level)
+
+
+def _module_type(tracer, path: str):
+    try:
+        for w in tracer._get_adapter().get_module_instances():
+            sym = getattr(w, "_symbol", None)
+            if getattr(sym, "hierarchicalPath", None) == path:
+                mtype = getattr(getattr(sym, "type", None), "value", None)
+                return str(mtype) if mtype else None
+    except Exception as exc:
+        logging.getLogger(__name__).debug("module type lookup failed: %s", exc)
+    return None
+
+
 def params_cmd(
     path: str = typer.Argument(..., help="实例路径 (如 top.u_dut)"),
     file: Path = typer.Option(None, "--file", "-f", help="SystemVerilog source file"),
@@ -29,17 +52,10 @@ def params_cmd(
 
     例: sv_query params top.u_child --filelist project.f --json
     """
-    if from_snapshot:
-        if file or filelist:
-            fail("--from-snapshot is mutually exclusive with --file/--filelist",
-                 json_output, pretty)
-        from sv_query.cli.core.semantic.trace_common import _load_tracer_from_snapshot
-        tracer = _load_tracer_from_snapshot(from_snapshot, log_level=log_level)
-    else:
-        tracer = build_tracer(file, filelist, log_level)
-        if tracer is None:
-            return
-
+    tracer = _load_params_tracer(
+        file, filelist, from_snapshot, log_level, json_output, pretty)
+    if tracer is None:
+        return
     if getattr(tracer, "_hydrated_without_sources", False):
         fail("parameter lookup requires live sources (snapshot has no symbol bodies)",
              json_output, pretty, path=path,
@@ -50,17 +66,6 @@ def params_cmd(
     if rows is None:
         fail("instance not found", json_output, pretty, path=path,
              hint="用 `sv_query instances --json` 列可用实例")
-
-    target_sym = None
-    try:
-        adapter = tracer._get_adapter()
-        for w in adapter.get_module_instances():
-            sym = getattr(w, "_symbol", None)
-            if getattr(sym, "hierarchicalPath", None) == path:
-                target_sym = sym
-                break
-    except Exception as exc:
-        logging.getLogger(__name__).debug("module type lookup failed: %s", exc)
-    mtype = getattr(getattr(target_sym, "type", None), "value", None)
-    emit({"ok": True, "instance": path, "module_type": str(mtype) if mtype else None,
+    emit({"ok": True, "instance": path,
+          "module_type": _module_type(tracer, path),
           "count": len(rows), "parameters": rows}, json_output, pretty)

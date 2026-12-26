@@ -15,11 +15,10 @@ from sv_query.cli._paths import PROJECT_ROOT, ensure_on_path  # noqa: E402
 ensure_on_path(PROJECT_ROOT)
 
 
+from sv_query.cli._recovery import recovery_for
+from sv_query.errors import SnapshotNotFoundError as _SnapshotNotFoundError
 from sv_query.trace.core.snapshot_manager import SnapshotManager, require_snapshot
 from sv_query.trace.unified_tracer import UnifiedTracer
-
-from sv_query.errors import SnapshotNotFoundError as _SnapshotNotFoundError
-from sv_query.cli._recovery import recovery_for
 
 snapshot_app = typer.Typer(help="Snapshot management for graph diff")
 
